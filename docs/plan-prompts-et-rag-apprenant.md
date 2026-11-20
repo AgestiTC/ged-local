@@ -11,7 +11,7 @@ le 19/11 (v1.203.0) en GARDE-FOUS, pas en fragments** (décision de Thomas) : au
 l'identique, les factoriser aurait changé le texte de 25 à 30 prompts ; `prompts.GARDE_FOUS` (JSON seul,
 ne rien inventer, en français) — une version modifiée doit garder celles de son origine, sinon refus
 (`tests/test_prompts_garde_fous.py`). **Piste A terminée.** **B0 point zéro mesuré et B1 fait le 19/11
-(v1.205.0)** — voir l'état de B0/B1 au § 3.2. **B2 fait le 19/11 (v1.206.0)**, **B3 le 20/11 (v1.207.0)**, **B6 le 20/11 (v1.208.0)** — § 3.2. Reste : B4, B5, B7.
+(v1.205.0)** — voir l'état de B0/B1 au § 3.2. **B2 fait le 19/11 (v1.206.0)**, **B3 le 20/11 (v1.207.0)**, **B6 et B7 le 20/11 (v1.208.0, v1.209.0)** — § 3.2. Reste : B4, B5 (quand des retours existent).
 
 > **Statut** : plan validé, rien n'est codé (13/11/2026) — décisions Q1 à Q7 tranchées (§ 5). Demande de Thomas relayée par la session
 > AIGUILLEUR : instruire deux pistes, (A) la gestion des prompts, (B) un RAG « qui apprend ».
@@ -261,6 +261,15 @@ survit au redémarrage, invalidée par `_update_version`.
 écrasées** par un réenrichissement. Elles deviennent aussi des exemples pour l'enrichissement
 (quelques corrections proches injectées comme exemples dans le prompt `enrichissement`, via le
 registre de la piste A).
+
+> **État de B7 (20/11/2026, v1.209.0)** : `metadonnees_ia.champs_manuels` (TEXT[]) + `corrige_le` ;
+> `categorie_manuelle` (A3a) gardé et tenu d'accord par `services/corrections.py` (seul endroit qui pose
+> les marques). Tout champ du `PATCH /documents/{id}/metadata` est marqué ; `rendre_a_ia` les lève.
+> Protégés contre : l'enrichissement (`corrections.valeurs_a_ecrire`), `_update_version` (fiche reposée
+> réduite aux corrections au lieu d'être effacée), `regles_classement.appliquer` et `_ajouter_tags`.
+> Exemples : jusqu'à 3 corrections de catégorie, les plus proches par dossier commun puis extension, parmi
+> les 300 plus récentes ; prompt `enrichissement.exemples` inséré entre les consignes et le document.
+> `normalisation.py` (accents/casse) n'est pas concerné. UI : `CategorieFiche`, `MarqueCorrection`.
 
 **B8 — Reclassement (optionnel).** Un modèle de reclassement sur les 20 premiers candidats,
 **seulement si B0 montre que B1 à B4 ne suffisent pas**. Demanderait un nouvel usage

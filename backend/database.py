@@ -348,6 +348,9 @@ async def init_db() -> None:
     # Liste fermée des catégories (prompts A3) : lues par l'ORM à chaque lecture de fiche.
     await garantir_colonnes("metadonnees_ia", {"categorie_origine": "TEXT",
                                                "categorie_manuelle": "BOOLEAN NOT NULL DEFAULT false"})
+    # Corrections faites à la main, protégées des réenrichissements (plan RAG, B7).
+    await garantir_colonnes("metadonnees_ia", {"champs_manuels": "TEXT[] NOT NULL DEFAULT '{}'",
+                                               "corrige_le": "TIMESTAMPTZ"})
     await _migration(["CREATE INDEX IF NOT EXISTS idx_documents_doublon_de ON documents (doublon_de) "
                       "WHERE doublon_de IS NOT NULL"])
 

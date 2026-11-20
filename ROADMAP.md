@@ -237,7 +237,10 @@ Thomas relayée par l'AIGUILLEUR ; décisions Q1 à Q7 tranchées le 13/11.
   filtre par retour dans Journaux.
 - [x] **B6** *(20/11, v1.208.0)* : faits du mode Question gardés en base (`faits_documents`), repris
   tant que le texte envoyé et le prompt n'ont pas changé — plus de relecture IA après un redémarrage.
-- [ ] B4, B5, B7 (classement appris, fiches réponses, corrections protégées) · B8 sur preuve
+- [x] **B7** *(20/11, v1.209.0)* : corrections de la fiche marquées (`champs_manuels`), jamais réécrites
+  par l'IA (réanalyse, nouvelle version, règle) ; catégorie corrigeable dans la fiche ; « Rendre à
+  l'IA » ; corrections proches montrées en exemples à l'enrichissement.
+- [ ] B4, B5 (classement appris, fiches réponses) — quand des retours 👍/👎 existent · B8 sur preuve
 
 ### Session 2026-11-13 — Gestion des partages NAS : une entrée par partage, plus « tout le NAS »
 

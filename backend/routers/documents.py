@@ -24,6 +24,8 @@ from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import FileResponse
+from typing import Literal
+
 from pydantic import BaseModel
 from sqlalchemy import func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -38,6 +40,7 @@ from models.metadata import MetadonneeIA
 from models.source import Source
 from models.version import Version
 from models.embedding import Embedding
+from services import corrections
 from services.extraction import MARQUE_ANCIEN_RESUME
 from services.job_handlers import ECHECS_ENRICH_MAX, TYPES_ENRICH
 
@@ -53,6 +56,10 @@ class MetadataUpdate(BaseModel):
     niveau_confidentialite: str | None = None
     mots_cles: list[str] | None = None
     entites: dict | None = None   # {personnes:[], organisations:[], lieux:[], dates:[]} — éditable
+    # Rend des champs corrigés à la main à l'IA (B7) : leur valeur reste, le prochain enrichissement
+    # pourra la remplacer.
+    rendre_a_ia: list[Literal["categorie", "sous_categorie", "tags", "resume", "mots_cles", "entites",
+                              "niveau_confidentialite"]] | None = None
 router = APIRouter()
 
 
@@ -123,6 +130,9 @@ def _meta_to_dict(meta: MetadonneeIA) -> dict:
         "niveau_confidentialite": meta.niveau_confidentialite,
         "modele_utilise": meta.modele_utilise,
         "created_at": meta.created_at.isoformat() if meta.created_at else None,
+        # Champs corrigés à la main, que l'IA ne réécrit plus (B7).
+        "corrige_main": sorted(corrections.manuels(meta), key=corrections.CHAMPS.index),
+        "corrige_le": meta.corrige_le.isoformat() if meta.corrige_le else None,
     }
 
 
@@ -1021,22 +1031,34 @@ async def update_document_metadata(
         meta = MetadonneeIA(document_id=doc_uuid)
         db.add(meta)
 
+    # Chaque champ fourni est une correction faite à la main (B7) : marquée, l'IA ne la réécrit plus
+    # (ni réenrichissement, ni nouvelle version du fichier, ni règle d'emplacement). La catégorie reste
+    # aussi hors de portée du regroupement sur la liste fermée (prompts A3).
+    corriges: list[str] = []
     if data.tags is not None:
         meta.tags = data.tags
+        corriges.append("tags")
     if data.categorie is not None:
-        meta.categorie = data.categorie
-        # Choix de l'utilisateur : hors de portée du regroupement sur la liste fermée (prompts A3).
-        meta.categorie_manuelle = True
+        meta.categorie = data.categorie.strip() or None
+        corriges.append("categorie")
     if data.sous_categorie is not None:
-        meta.sous_categorie = data.sous_categorie
+        meta.sous_categorie = data.sous_categorie.strip() or None
+        corriges.append("sous_categorie")
     if data.resume is not None:
         meta.resume = data.resume
+        corriges.append("resume")
     if data.niveau_confidentialite is not None:
         meta.niveau_confidentialite = data.niveau_confidentialite
+        corriges.append("niveau_confidentialite")
     if data.mots_cles is not None:
         meta.mots_cles = data.mots_cles
+        corriges.append("mots_cles")
     if data.entites is not None:
         meta.entites = data.entites
+        corriges.append("entites")
+    corrections.marquer(meta, corriges)
+    if data.rendre_a_ia:
+        corrections.rendre_a_ia(meta, data.rendre_a_ia)
 
     await db.flush()
     log.info("Métadonnées mises à jour", document_id=document_id)

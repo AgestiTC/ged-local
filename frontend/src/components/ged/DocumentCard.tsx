@@ -13,6 +13,8 @@ import type { Document, MetadonneeIA } from '../../types'
 import { copierTexte as copyToClipboard } from '../../utils/clipboard'
 import { chaineSansContenu, enrichissementTermine, statutDocument, suivreChaine } from '../../utils/chaineJobs'
 import TagManager from './TagManager'
+import CategorieFiche from './CategorieFiche'
+import MarqueCorrection from './MarqueCorrection'
 import VersionHistory from './VersionHistory'
 import DocumentLinks from './DocumentLinks'
 import LoadingSpinner from '../common/LoadingSpinner'
@@ -130,8 +132,7 @@ export default function DocumentCard({ documentId, onClose, onUseInReport, onOpe
     if (!doc) return
     const base = meta?.entites ?? { personnes: [], organisations: [], lieux: [], dates: [] }
     const nouvelles = { ...base, [cat]: valeurs }
-    await documentsApi.patchMetadata(doc.id, { entites: nouvelles })
-    setMeta(m => ({ ...(m ?? baseMeta()), entites: nouvelles }))
+    setMeta(await documentsApi.patchMetadata(doc.id, { entites: nouvelles }))   // porte la marque B7
   }
 
   const handleUseInReport = () => {
@@ -446,34 +447,30 @@ export default function DocumentCard({ documentId, onClose, onUseInReport, onOpe
                     métadonnées OU pour un média catalogué (photo…) → on peut toujours annoter. */}
                 {(meta || doc.statut === 'catalogued') && (
                   <>
-                    {/* Catégorie */}
-                    {meta?.categorie && (
-                      <div>
-                        <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">Catégorie</h3>
-                        <div className="flex items-center gap-2 text-sm">
-                          <FolderOpen size={13} className="text-gray-400" />
-                          <span className="text-gray-700">{meta.categorie}</span>
-                          {meta.sous_categorie && (
-                            <span className="text-gray-400 text-xs">/ {meta.sous_categorie}</span>
-                          )}
-                        </div>
-                      </div>
-                    )}
+                    {/* Catégorie — corrigeable à la main ; corrigée, l'IA ne la remplace plus (B7) */}
+                    <CategorieFiche documentId={doc.id} meta={meta} onMeta={setMeta} />
 
                     {/* Tags */}
                     <div>
-                      <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">Tags</h3>
+                      <h3 className="flex flex-wrap items-center gap-2 text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">
+                        Tags
+                        <MarqueCorrection documentId={doc.id} meta={meta} champs={['tags']} onMeta={setMeta} />
+                      </h3>
                       <TagManager
                         documentId={doc.id}
                         tags={meta?.tags ?? []}
                         onUpdate={tags => setMeta(m => ({ ...(m ?? baseMeta()), tags }))}
+                        onMeta={setMeta}
                       />
                     </div>
 
                     {/* Résumé */}
                     <div>
                       <div className="flex items-center justify-between mb-2">
-                        <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Résumé</h3>
+                        <h3 className="flex flex-wrap items-center gap-2 text-xs font-semibold text-gray-500 uppercase tracking-wide">
+                          Résumé
+                          <MarqueCorrection documentId={doc.id} meta={meta} champs={['resume']} onMeta={setMeta} />
+                        </h3>
                         {!editingResume && (
                           <button
                             onClick={() => { setEditingResume(true); setResumeEdit(meta?.resume ?? '') }}
@@ -518,7 +515,10 @@ export default function DocumentCard({ documentId, onClose, onUseInReport, onOpe
                     {/* Entités — ÉDITABLES, toujours visibles (fiche uniforme : on peut annoter
                         n'importe quel fichier, photo comprise). Chaque catégorie a son « +Modifier ». */}
                     <div>
-                      <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">Entités</h3>
+                      <h3 className="flex flex-wrap items-center gap-2 text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">
+                        Entités
+                        <MarqueCorrection documentId={doc.id} meta={meta} champs={['entites']} onMeta={setMeta} />
+                      </h3>
                       <div className="space-y-2 text-xs">
                         {([
                           ['personnes', 'Personnes'], ['organisations', 'Organisations'],
@@ -545,12 +545,16 @@ export default function DocumentCard({ documentId, onClose, onUseInReport, onOpe
 
                     {/* Mots-clés (éditables, comme les tags) */}
                     <div>
-                      <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">Mots-clés</h3>
+                      <h3 className="flex flex-wrap items-center gap-2 text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">
+                        Mots-clés
+                        <MarqueCorrection documentId={doc.id} meta={meta} champs={['mots_cles']} onMeta={setMeta} />
+                      </h3>
                       <TagManager
                         documentId={doc.id}
                         field="mots_cles"
                         tags={meta?.mots_cles ?? []}
                         onUpdate={mc => setMeta(m => ({ ...(m ?? baseMeta()), mots_cles: mc }))}
+                        onMeta={setMeta}
                       />
                     </div>
 

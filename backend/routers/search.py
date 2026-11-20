@@ -702,7 +702,11 @@ async def list_categories(db: AsyncSession = Depends(get_db)):
     result = await db.execute(stmt)
     rows = result.all()
 
+    from services import categories as liste_fermee
     return {
         "total": len(rows),
         "categories": [{"categorie": row[0], "nb_documents": row[1]} for row in rows],
+        # Liste fermée (A3) + catégories imposées par les règles : ce que propose la correction (B7).
+        "liste": [*liste_fermee.LISTE[:-1], *sorted(await liste_fermee.valides_en_plus(db) - set(liste_fermee.LISTE)),
+                  liste_fermee.AUTRE],
     }

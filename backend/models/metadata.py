@@ -33,6 +33,11 @@ class MetadonneeIA(Base):
     categorie_origine: Mapped[str | None] = mapped_column(Text, comment="Catégorie avant regroupement (A3)")
     categorie_manuelle: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false",
                                                      comment="Catégorie corrigée à la main")
+    # Corrections faites à la main (plan RAG, B7) : champs que l'IA ne réécrit plus (services/corrections.py).
+    champs_manuels: Mapped[list[str]] = mapped_column(ARRAY(Text), default=list, server_default="{}",
+                                                      comment="Champs corrigés à la main (B7)")
+    corrige_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True),
+                                                        comment="Dernière correction à la main (B7)")
     sous_categorie: Mapped[str | None] = mapped_column(Text)
     tags: Mapped[list[str] | None] = mapped_column(ARRAY(Text), comment="Tags extraits par le LLM")
     resume: Mapped[str | None] = mapped_column(Text, comment="Résumé auto-généré")
