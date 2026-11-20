@@ -245,12 +245,30 @@ async def dossiers_series_a_renommer(depot: Depot, emp: Emplacement,
     return sortie
 
 
-async def _en_attente_de_renommage(db: AsyncSession, emp: Emplacement) -> set[str]:
+async def _en_attente_de_renommage(db: AsyncSession, depot: Depot, emp: Emplacement) -> set[str]:
     """Les dossiers de série dont le renommage n'est pas refusé : leurs packs attendent le nouveau nom
-    (sinon ils seraient vidés dans l'ancien, puis le renommage échouerait sur un chemin disparu)."""
-    return set((await db.execute(select(PlanProposition.chemin).where(
-        PlanProposition.emplacement_id == emp.id, PlanProposition.est_dossier.is_(True),
-        PlanProposition.nouveau_nom.is_not(None), PlanProposition.statut != "refusee"))).scalars().all())
+    (sinon ils seraient vidés dans l'ancien, puis le renommage échouerait sur un chemin disparu).
+
+    Un renommage déjà RANGÉ ne fait plus rien attendre dès que l'inventaire montre le nouveau nom (le
+    scan qui suit le rangement est passé) : un dossier qui porte alors l'ancien nom est un NOUVEAU
+    téléchargement (ex. `Quantum.Leap.1989.iNTEGRALE…` recréé à côté de `Quantum Leap 1989`), et ses
+    packs restaient écartés pour toujours. Avant ce scan, l'inventaire montre encore l'ancien dossier :
+    ses packs attendent, comme avant."""
+    lignes = (await db.execute(select(PlanProposition.chemin, PlanProposition.statut, PlanProposition.nouveau_nom)
+                               .where(PlanProposition.emplacement_id == emp.id, PlanProposition.est_dossier.is_(True),
+                                      PlanProposition.nouveau_nom.is_not(None),
+                                      PlanProposition.statut != "refusee"))).all()
+    attente: set[str] = set()
+    voisins: dict[str, set[str]] = {}
+    for chemin, statut, nouveau in lignes:
+        if statut == "rangee":
+            parent = posixpath.dirname(chemin)
+            if parent not in voisins:
+                voisins[parent] = {n.casefold() for n in await depot.enfants(emp.id, parent)}
+            if nouveau.casefold() in voisins[parent]:
+                continue   # renommage fait et vu par le scan : terminé
+        attente.add(chemin)
+    return attente
 
 
 async def candidats(depot: Depot, emp: Emplacement, noeuds_racine: set[str],
@@ -306,7 +324,7 @@ async def nouveaux_elements(db: AsyncSession, depot: Depot, emp: Emplacement) ->
     connus = set((await db.execute(select(PlanProposition.chemin).where(
         PlanProposition.emplacement_id == emp.id))).scalars().all())
     racine, racines_series = _racines(noeuds)
-    attente = await _en_attente_de_renommage(db, emp)
+    attente = await _en_attente_de_renommage(db, depot, emp)
     return sorted(c for c in await chemins_candidats(depot, emp, racine, racines_series) - connus
                   if posixpath.dirname(c) not in attente)
 

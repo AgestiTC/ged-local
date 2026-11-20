@@ -6,6 +6,25 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.211.1] — 2026-11-20 — Une série retéléchargée après son renommage n'est plus oubliée
+
+### Corrigé
+- **Rangement › Plan** : quand un dossier de série au nom de téléchargement a été renommé et rangé
+  (`Quantum.Leap.1989.iNTEGRALE…` → `Quantum Leap 1989`), l'ancien nom continuait de « faire attendre » ses
+  packs. Si la série revenait plus tard sous ce même nom technique (nouvelle saison téléchargée à côté du
+  dossier renommé), ses packs n'étaient **jamais proposés**, ni signalés par la cloche. Un renommage rangé
+  ne fait plus rien attendre dès que le scan qui suit le rangement a vu le nouveau nom ; avant ce scan, les
+  packs attendent toujours (l'inventaire montre encore l'ancien dossier).
+
+### À savoir
+- Quantum Leap en prod n'était pas bloqué : le renommage est rangé depuis le 16/11 et ses 5 saisons
+  (`Code.Quantum.S01` à `S05`) sont proposées vers `Series/Quantum Leap 1989/S01…S05` — **à valider puis
+  ranger** dans Rangement › Plan.
+
+Aucune étape applicative.
+
+---
+
 ## [v1.211.0] — 2026-11-20 — Une réponse validée resservira
 
 ### Ajouté
