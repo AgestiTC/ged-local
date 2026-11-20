@@ -460,6 +460,18 @@ _enregistrer(Prompt(
 ))
 
 _enregistrer(Prompt(
+    cle="chat.fiche_validee",
+    usage="chat",
+    sortie="texte",
+    description="Chat avec la GED : réponse déjà validée par un utilisateur pour une question proche (plan RAG B5, routers/generate.py).",
+    texte="""Une question proche a déjà reçu une réponse VALIDÉE par un utilisateur (le {date}), d'après ces documents : {sources}.
+Question d'alors : {question}
+Réponse validée : {reponse}
+Si elle répond à la question posée, appuie-toi dessus et dis-le (« déjà répondu le {date}, d'après … ») ; sinon, ignore-la.""",
+    variables=("date", "sources", "question", "reponse"),
+))
+
+_enregistrer(Prompt(
     cle="chat.ged.vide",
     usage="chat",
     sortie="texte",

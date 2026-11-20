@@ -351,6 +351,8 @@ async def init_db() -> None:
     # Corrections faites à la main, protégées des réenrichissements (plan RAG, B7).
     # Le classement apprend des retours (plan RAG, B4) : vecteur de chaque question jugée.
     await garantir_colonnes("rag_retours", {"embedding_question": "JSONB", "modele_embedding": "TEXT"})
+    # Réponses validées = fiches réponses (plan RAG, B5) : empreintes des sources à la validation.
+    await garantir_colonnes("rag_retours", {"empreintes_sources": "JSONB"})
     await garantir_colonnes("metadonnees_ia", {"champs_manuels": "TEXT[] NOT NULL DEFAULT '{}'",
                                                "corrige_le": "TIMESTAMPTZ"})
     await _migration(["CREATE INDEX IF NOT EXISTS idx_documents_doublon_de ON documents (doublon_de) "

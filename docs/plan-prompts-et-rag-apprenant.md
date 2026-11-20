@@ -11,7 +11,7 @@ le 19/11 (v1.203.0) en GARDE-FOUS, pas en fragments** (décision de Thomas) : au
 l'identique, les factoriser aurait changé le texte de 25 à 30 prompts ; `prompts.GARDE_FOUS` (JSON seul,
 ne rien inventer, en français) — une version modifiée doit garder celles de son origine, sinon refus
 (`tests/test_prompts_garde_fous.py`). **Piste A terminée.** **B0 point zéro mesuré et B1 fait le 19/11
-(v1.205.0)** — voir l'état de B0/B1 au § 3.2. **B2 fait le 19/11 (v1.206.0)**, **B3 le 20/11 (v1.207.0)**, **B6, B7 et B4 le 20/11 (v1.208.0 à v1.210.0)** — § 3.2. Reste : B5 (quand des retours existent).
+(v1.205.0)** — voir l'état de B0/B1 au § 3.2. **B2 fait le 19/11 (v1.206.0)**, **B3 le 20/11 (v1.207.0)**, **B6, B7, B4 et B5 le 20/11 (v1.208.0 à v1.211.0)** — § 3.2. Piste B faite jusqu'à B7 ; B8 seulement sur preuve.
 
 > **Statut** : plan validé, rien n'est codé (13/11/2026) — décisions Q1 à Q7 tranchées (§ 5). Demande de Thomas relayée par la session
 > AIGUILLEUR : instruire deux pistes, (A) la gestion des prompts, (B) un RAG « qui apprend ».
@@ -253,6 +253,19 @@ disparaître un document), réversible, et **gardé seulement si B0 montre un ga
 réponse** interrogeable, avec ses sources. Elle est proposée en tête quand une question proche
 revient (« déjà répondu le …, d'après … »). **Elle est invalidée automatiquement** quand une de
 ses sources change d'empreinte ou passe `absent` — c'est ce qui la distingue d'un cache.
+
+> **État de B5 (20/11/2026, v1.211.0)** : `services/reponses_validees.py`. Pas de table : fiche = question
+> du journal + retour positif (👍, ou correction même après 👎). `rag_retours.empreintes_sources` =
+> `{id: hash}` des sources retenues (celles de la réponse moins les « hors sujet ») AU MOMENT de chaque
+> geste positif ; NULL sinon (`JSONB(none_as_null=True)` — sans ça, le JSON `null` passait `IS NOT NULL`) ;
+> jamais de fiche sans source. Vecteur de la question : celui de B4 (`completer_vecteurs` traite aussi les
+> fiches). Recherche : cosinus ≥ 0,90 (plus strict que B4), la plus proche ACTIVE (toutes ses sources
+> présentes, non `absent`, même hash) ; `sources_accessibles` = point d'accroche des droits par partage
+> (Q5 ; aujourd'hui tout utilisateur voit la GED). Chat : prompt `chat.fiche_validee` en message système
+> (remplace `chat.ged.vide` si aucun extrait), en-tête `X-Rag-Fiche` ; mode Question : champ `fiche` ;
+> `reglages.fiche` au journal. Réglage `rag_fiches` (« 1 »). Vérifié sur PostgreSQL : 👍 → empreinte,
+> 👎 → NULL, correction → fiche ; question proche → retrouvée (0,98) ; hash changé → plus proposée,
+> détail « périmée ».
 
 **B6 — Faits persistés.** Le cache `_FAITS_CACHE` devient une table `faits_documents` (la
 `faits_emploi` du plan Questions, généralisée) : faits extraits par document, **indexés par

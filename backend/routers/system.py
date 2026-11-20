@@ -130,6 +130,7 @@ class ConfigUpdate(BaseModel):
     audit_retention_jours: str | None = None   # conservation du journal d'audit (0 = tout garder)
     rag_questions_retention_jours: str | None = None   # journal des questions à l'IA (B2 ; 180 j, 0 = tout garder)
     rag_apprentissage: str | None = None   # « 1 » : le classement apprend des retours 👍/👎 (B4 ; éteint par défaut)
+    rag_fiches: str | None = None   # « 0 » : ne plus proposer les réponses validées (B5 ; allumé par défaut)
     # Concurrence du worker (réglable à chaud) : budgets GPU (Ollama) et I/O (réseau/disque).
     concurrence_gpu: str | None = None
     concurrence_io: str | None = None
