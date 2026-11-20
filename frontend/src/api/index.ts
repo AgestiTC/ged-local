@@ -1190,6 +1190,9 @@ export interface SyncRecap {
   echecs?: number
   /** Les premiers d'entre eux, nommés (le nombre, lui, est exact). */
   fichiers_en_echec?: string[]
+  /** Sous-dossiers que le NAS a refusé d'ouvrir (droits du compte) : sautés, leurs documents laissés tels quels. */
+  nb_dossiers_illisibles?: number
+  dossiers_illisibles?: string[]
 }
 export interface SourceInput {
   libelle: string; type: 'local' | 'smb'

@@ -66,14 +66,20 @@ function resumeRecap(recap?: Record<string, SyncRecap> | null): string | null {
     t.deplaces && `↔${t.deplaces} déplacé(s)`, t.revenus && `⟲${t.revenus} revenu(s)`,
     t.absents && `−${t.absents} absent(s)`,
   ].filter(Boolean) as string[]
-  const texte = parts.length ? `${parts.join(' · ')} — ${t.inchanges} inchangé(s)` : `Aucun écart — ${t.inchanges} à jour`
+  let texte = parts.length ? `${parts.join(' · ')} — ${t.inchanges} inchangé(s)` : `Aucun écart — ${t.inchanges} à jour`
+  // Dossiers que le NAS a refusé d'ouvrir : non lus, leurs documents restent tels quels (jamais « absents »).
+  const illisibles = vals.reduce((n, r) => n + (r.nb_dossiers_illisibles || 0), 0)
+  if (illisibles) texte = `⚠ ${illisibles} dossier${illisibles > 1 ? 's' : ''} non lu${illisibles > 1 ? 's' : ''} (droits du compte) · ${texte}`
   return t.echecs ? `${texteEchecs(t.echecs)} · ${texte}` : texte
 }
 
 /** Les fichiers en échec nommés, pour l'info-bulle : de quoi aller voir. */
 function fichiersEnEchec(recap?: Record<string, SyncRecap> | null): string | undefined {
   const noms = Object.values(recap || {}).flatMap(r => r.fichiers_en_echec || [])
-  return noms.length ? `En échec :\n${noms.join('\n')}` : undefined
+  const dossiers = Object.values(recap || {}).flatMap(r => r.dossiers_illisibles || [])
+  const blocs = [noms.length ? `En échec :\n${noms.join('\n')}` : '',
+    dossiers.length ? `Dossiers non lus (droits du compte) :\n${dossiers.join('\n')}` : ''].filter(Boolean)
+  return blocs.length ? blocs.join('\n\n') : undefined
 }
 
 export default function SourcesManager() {
