@@ -11,7 +11,7 @@ le 19/11 (v1.203.0) en GARDE-FOUS, pas en fragments** (décision de Thomas) : au
 l'identique, les factoriser aurait changé le texte de 25 à 30 prompts ; `prompts.GARDE_FOUS` (JSON seul,
 ne rien inventer, en français) — une version modifiée doit garder celles de son origine, sinon refus
 (`tests/test_prompts_garde_fous.py`). **Piste A terminée.** **B0 point zéro mesuré et B1 fait le 19/11
-(v1.205.0)** — voir l'état de B0/B1 au § 3.2. **B2 fait le 19/11 (v1.206.0)**, **B3 le 20/11 (v1.207.0)** — § 3.2. Reste : B4 et suivants.
+(v1.205.0)** — voir l'état de B0/B1 au § 3.2. **B2 fait le 19/11 (v1.206.0)**, **B3 le 20/11 (v1.207.0)**, **B6 le 20/11 (v1.208.0)** — § 3.2. Reste : B4, B5, B7.
 
 > **Statut** : plan validé, rien n'est codé (13/11/2026) — décisions Q1 à Q7 tranchées (§ 5). Demande de Thomas relayée par la session
 > AIGUILLEUR : instruire deux pistes, (A) la gestion des prompts, (B) un RAG « qui apprend ».
@@ -245,6 +245,16 @@ ses sources change d'empreinte ou passe `absent` — c'est ce qui la distingue d
 `faits_emploi` du plan Questions, généralisée) : faits extraits par document, **indexés par
 empreinte du document** et par version du prompt d'extraction. Partagée entre les 2 workers,
 survit au redémarrage, invalidée par `_update_version`.
+
+> **État de B6 (20/11/2026, v1.208.0)** : table `faits_documents` (`models/fait_document.py`), clé =
+> (`document_id`, `extraction`) — `extraction` = clé du prompt (`qa.extraire`), ce qui la généralise à
+> d'autres extractions. Une ligne ne sert que si `empreinte_texte` (SHA-256 du nom + texte ENVOYÉS, donc
+> une ré-extraction OCR invalide aussi, pas seulement un nouveau hash de fichier) et `empreinte_prompt`
+> (SHA-256 du prompt servi, donc aussi un changement de l'origine dans le code) correspondent ; sinon
+> relecture et remplacement. `version_prompt` et `modele` sont informatifs. Supprimée par cascade avec le
+> document et explicitement par `_update_version`. Base indisponible → on relit (jamais d'échec de la
+> question) ; écriture concurrente des 2 processus → IntegrityError ignorée. Le cache mémoire
+> `_FAITS_CACHE` est retiré.
 
 **B7 — Corrections de métadonnées tracées.** Une catégorie ou des étiquettes corrigées à la main
 (`PATCH /documents/{id}/metadata`) sont marquées « corrigé par l'utilisateur » et **ne sont plus

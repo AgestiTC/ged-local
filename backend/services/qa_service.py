@@ -14,8 +14,9 @@ Répond à une question en langage naturel sur la GED, avec raisonnement entité
 """
 from __future__ import annotations
 
+import hashlib
 import re
-from collections import OrderedDict
+import uuid
 from datetime import date
 
 from logger import get_logger
@@ -30,10 +31,11 @@ MAX_CANDIDATS = 8           # documents examinés (borne les appels LLM d'extrac
 TXT_MAX = 6000              # troncature du texte extrait envoyé à l'extraction
 _TYPES_DEFAUT = ["fiche de paie", "bulletin de salaire"]
 
-# Cache LRU des faits extraits par document (mémoïse ③ : une même question rejouée, ou deux
-# questions partageant un document, ne repaient pas l'appel LLM). Clé = document_id.
-_FAITS_CACHE: "OrderedDict[str, dict]" = OrderedDict()
-_FAITS_CACHE_MAX = 500
+# Faits extraits par document (③), gardés EN BASE (`faits_documents`, plan RAG B6) : une question
+# rejouée, ou deux questions partageant un document, ne repaient pas l'appel LLM — même après un
+# redémarrage, et quel que soit le processus du backend qui répond. Une ligne ne sert que pour le
+# même texte envoyé ET le même prompt (empreintes) ; un échec n'est jamais gardé.
+EXTRACTION = "qa.extraire"
 
 # Prompts : registre `services/prompts.py`, clés « qa.comprendre » et « qa.extraire ».
 
@@ -173,45 +175,123 @@ def _periode_extraite(deb: str | None, fin: str | None, nom: str) -> tuple[date,
     return pf if (pf and pf[0].year > 1900) else None
 
 
+def empreinte(*parties: str) -> str:
+    """SHA-256 hexadécimal de parties de texte (séparateur sans ambiguïté). Fonction pure."""
+    h = hashlib.sha256()
+    for p in parties:
+        h.update(p.encode("utf-8"))
+        h.update(b"\x00")
+    return h.hexdigest()
+
+
+def faits_vers_json(fait: dict) -> dict:
+    """Faits → JSON stockable (la période (date, date) devient deux dates ISO). Fonction pure."""
+    per = fait.get("periode")
+    return {**fait, "periode": [per[0].isoformat(), per[1].isoformat()] if per else None}
+
+
+def faits_depuis_json(d: dict) -> dict:
+    """Inverse de `faits_vers_json`. Une période illisible est ignorée (faits gardés). Fonction pure."""
+    per = d.get("periode")
+    try:
+        periode = (date.fromisoformat(per[0]), date.fromisoformat(per[1])) if per else None
+    except (TypeError, ValueError, IndexError):
+        periode = None
+    return {"est_paie": bool(d.get("est_paie")), "employeur": d.get("employeur"),
+            "salarie": d.get("salarie"), "periode": periode}
+
+
+def _uuid(did: str) -> uuid.UUID | None:
+    try:
+        return uuid.UUID(str(did))
+    except ValueError:
+        return None
+
+
+async def _lire_faits(did: str, emp_texte: str, emp_prompt: str) -> dict | None:
+    """Faits gardés pour CE texte et CE prompt, sinon None. Une base indisponible = pas de faits (on relit)."""
+    doc_id = _uuid(did)
+    if doc_id is None:
+        return None
+    from database import AsyncSessionLocal
+    from models.fait_document import FaitDocument
+    try:
+        async with AsyncSessionLocal() as db:
+            ligne = await db.get(FaitDocument, (doc_id, EXTRACTION))
+            if ligne and ligne.empreinte_texte == emp_texte and ligne.empreinte_prompt == emp_prompt:
+                return faits_depuis_json(ligne.faits or {})
+    except Exception as exc:  # noqa: BLE001 — la mémoire des faits ne doit jamais faire échouer une question
+        log.warning("Q&R : lecture des faits gardés impossible", doc=did, erreur=str(exc))
+    return None
+
+
+async def _ecrire_faits(did: str, emp_texte: str, emp_prompt: str, modele: str, fait: dict) -> None:
+    """Garde (ou remplace) les faits du document. Ne lève jamais : au pire, on relira la prochaine fois."""
+    doc_id = _uuid(did)
+    if doc_id is None:
+        return
+    from sqlalchemy.exc import IntegrityError
+
+    from database import AsyncSessionLocal
+    from models.fait_document import FaitDocument
+    valeurs = {"empreinte_texte": emp_texte, "empreinte_prompt": emp_prompt,
+               "version_prompt": prompts.version_servie(EXTRACTION), "modele": modele,
+               "faits": faits_vers_json(fait)}
+    try:
+        async with AsyncSessionLocal() as db:
+            ligne = await db.get(FaitDocument, (doc_id, EXTRACTION))
+            if ligne is None:
+                db.add(FaitDocument(document_id=doc_id, extraction=EXTRACTION, **valeurs))
+            else:
+                for k, v in valeurs.items():
+                    setattr(ligne, k, v)
+            await db.commit()
+    except IntegrityError:
+        # L'autre processus vient d'écrire la même ligne, ou le document a été supprimé entre-temps.
+        log.info("Q&R : faits déjà gardés ou document disparu", doc=did)
+    except Exception as exc:  # noqa: BLE001
+        log.warning("Q&R : faits non gardés", doc=did, erreur=str(exc))
+
+
 async def extraire_un(cand: dict, model: str) -> dict:
-    """Extrait les faits d'UN candidat (cache LRU par document_id). Résilient (faits vides si échec)."""
+    """
+    Extrait les faits d'UN candidat. Déjà lus pour ce texte et ce prompt → repris de la base, sans
+    appel à l'IA (B6). Résilient : faits vides si l'IA échoue (et rien n'est gardé).
+    """
     did = cand["id"]
-    if did in _FAITS_CACHE:
-        _FAITS_CACHE.move_to_end(did)
-        # ⚠️ Réinjecter "id" : le cache ne stocke que les faits (employeur/période…), pas l'id —
-        # l'omettre faisait planter `_doc_sortie` (KeyError 'id') sur toute question rejouant un
-        # document déjà analysé → 502 « IA injoignable ? 'id' ». Corrigé.
-        return {"id": did, **_FAITS_CACHE[did],
-                **{k: cand.get(k) for k in ("nom", "extension", "categorie", "score", "pertinence")}}
+    contexte = {k: cand.get(k) for k in ("nom", "extension", "categorie", "score", "pertinence")}
+    texte = cand.get("texte") or ""
+    if not texte.strip():   # rien à lire : faits vides, sans IA ni base
+        return {"id": did, "est_paie": False, "employeur": None, "salarie": None, "periode": None, **contexte}
 
-    fait = {"est_paie": False, "employeur": None, "salarie": None, "periode": None}
-    echec = False   # un échec n'est JAMAIS mis en cache (le prochain appel doit pouvoir réussir)
-    if cand.get("texte", "").strip():
-        try:
-            with prompts.usage_pour("qa.extraire"):
-                rep = await OllamaService().generate(
-                    f"{prompts.texte('qa.extraire')}\n\nNOM : {cand['nom']}\nTEXTE :\n{cand['texte']}",
-                    model=model, format="json",
-                )
-            d = lire_objet(rep) or {}
-            fait = {
-                "est_paie": bool(d.get("est_paie")),
-                "employeur": (str(d.get("employeur")).strip() or None) if d.get("employeur") else None,
-                "salarie": (str(d.get("salarie")).strip() or None) if d.get("salarie") else None,
-                "periode": _periode_extraite(d.get("periode_debut"), d.get("periode_fin"), cand["nom"]),
-            }
-        except ErreurGeco:
-            raise   # ErreurGeco : un refus définitif de GECO n'est jamais avalé (ni 2e essai : un renvoi renverrait le contenu)
-        except Exception as exc:  # noqa: BLE001
-            echec = True
-            log.warning("Q&R : extraction échouée", doc=cand["nom"], erreur=str(exc))
+    prompt = prompts.texte(EXTRACTION)
+    emp_texte = empreinte(cand["nom"], texte)
+    emp_prompt = empreinte(prompt)
+    gardes = await _lire_faits(did, emp_texte, emp_prompt)
+    if gardes is not None:
+        return {"id": did, **gardes, **contexte}
 
-    if not echec:
-        _FAITS_CACHE[did] = fait
-        if len(_FAITS_CACHE) > _FAITS_CACHE_MAX:
-            _FAITS_CACHE.popitem(last=False)
-    return {"id": did, **fait, "nom": cand["nom"], "extension": cand["extension"],
-            "categorie": cand["categorie"], "score": cand["score"], "pertinence": cand.get("pertinence")}
+    try:
+        with prompts.usage_pour(EXTRACTION):
+            rep = await OllamaService().generate(
+                f"{prompt}\n\nNOM : {cand['nom']}\nTEXTE :\n{texte}",
+                model=model, format="json",
+            )
+        d = lire_objet(rep) or {}
+        fait = {
+            "est_paie": bool(d.get("est_paie")),
+            "employeur": (str(d.get("employeur")).strip() or None) if d.get("employeur") else None,
+            "salarie": (str(d.get("salarie")).strip() or None) if d.get("salarie") else None,
+            "periode": _periode_extraite(d.get("periode_debut"), d.get("periode_fin"), cand["nom"]),
+        }
+    except ErreurGeco:
+        raise   # ErreurGeco : un refus définitif de GECO n'est jamais avalé (ni 2e essai : un renvoi renverrait le contenu)
+    except Exception as exc:  # noqa: BLE001 — un échec n'est JAMAIS gardé : le prochain appel doit pouvoir réussir
+        log.warning("Q&R : extraction échouée", doc=cand["nom"], erreur=str(exc))
+        return {"id": did, "est_paie": False, "employeur": None, "salarie": None, "periode": None, **contexte}
+
+    await _ecrire_faits(did, emp_texte, emp_prompt, model, fait)
+    return {"id": did, **fait, **contexte}
 
 
 async def extraire_faits(candidats: list[dict], model: str) -> list[dict]:

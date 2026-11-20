@@ -6,6 +6,21 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.208.0] — 2026-11-20 — Le mode Question ne relit plus un document déjà lu
+
+### Modifié
+- **GED › mode Question** : ce que l'IA a lu dans chaque document (paie ou non, employeur, salarié,
+  période) est désormais **gardé en base** (`faits_documents`). Une question qui retombe sur un document
+  déjà lu ne rappelle plus l'IA — même après un redémarrage, et quel que soit le processus du backend
+  qui répond. Avant, ce souvenir vivait en mémoire : perdu à chaque mise à jour, et en double.
+- Le souvenir ne sert que pour le **même texte** et le **même prompt** : une extraction relancée (OCR),
+  une nouvelle version du fichier ou une modification du prompt `qa.extraire` dans Paramètres › Prompts système
+  font relire le document. Il disparaît avec le document ; un échec de l'IA n'est jamais gardé.
+
+Aucune étape applicative : la table se crée au démarrage et se remplit au fil des questions.
+
+---
+
 ## [v1.207.1] — 2026-11-20 — Le calcul du plan de classement n'échoue plus sur une proposition déjà en base
 
 ### Corrigé
