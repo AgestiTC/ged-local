@@ -197,8 +197,7 @@ async def calculer(db, depot, emp, bibliotheques) -> dict:
             compte["gardees"] += 1
             continue
         if p is None:
-            p = PlanProposition(emplacement_id=emp.id, chemin=r.chemin)
-            db.add(p)
+            p = await plan.proposition_pour(db, emp.id, r.chemin)
         p.est_dossier, p.taille, p.destination, p.nouveau_nom, p.contenu = False, r.taille, r.dossier, r.nouveau, False
         p.noeud_id = p.regle_id = None
         p.par, p.raison, p.confiance, p.statut = r.par, r.raison, 1.0, "proposee"

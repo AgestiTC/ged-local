@@ -278,3 +278,42 @@ async def test_le_verrou_du_plan_est_sans_effet_sous_sqlite():
     async with verrou_plan(1):
         pass
     assert cle_verrou_plan(1) != cle_verrou_plan(2)
+
+
+async def test_une_proposition_deja_en_base_n_est_pas_inseree_une_seconde_fois(db_session, depot, media):
+    """Prod (uq_plan_proposition, `(2, Media-Antho) already exists`) : un calcul charge les propositions
+    existantes à son DÉBUT et n'écrit qu'à sa FIN — des heures plus tard pour un calcul IA. Une ligne
+    écrite entre-temps pour le même chemin (un autre calcul du même emplacement) faisait échouer TOUT le
+    calcul. Désormais la ligne existante est reprise et mise à jour."""
+    from sqlalchemy import insert
+    emp, _ = media
+    await plan.charger_modele_media(db_session, depot, emp)
+
+    async def ia_pendant_qu_un_autre_calcul_ecrit(c, noeuds):
+        if c.chemin == "01_Liste":   # l'autre calcul a écrit sa proposition pendant que celui-ci tournait
+            await db_session.execute(insert(PlanProposition).values(
+                emplacement_id=emp.id, chemin="01_Liste", est_dossier=True, taille=0,
+                statut="sans_place", par=None, raison="écrit par l'autre calcul"))
+        return "Films", "ressemble à un film", 0.7
+
+    r = await plan.calculer(db_session, depot, emp, ia=ia_pendant_qu_un_autre_calcul_ecrit)
+    assert r["statut"] == "termine"
+    lignes = [p for p in (await db_session.execute(select(PlanProposition))).scalars().all()
+              if p.chemin == "01_Liste"]
+    assert len(lignes) == 1
+    assert (lignes[0].par, lignes[0].destination) == ("ia", "Films")   # le calcul a bien écrit la sienne
+
+
+async def test_une_ligne_de_renommage_au_meme_chemin_ne_bloque_pas_le_calcul(db_session, depot, media):
+    """`calculer` ne charge que les propositions SANS `nouveau_nom` : une ligne de renommage au même
+    chemin était invisible pour lui, et il tentait d'insérer un doublon."""
+    emp, _ = media
+    await plan.charger_modele_media(db_session, depot, emp)
+    db_session.add(PlanProposition(emplacement_id=emp.id, chemin="01_Liste", est_dossier=True, taille=0,
+                                   statut="refusee", nouveau_nom="Liste", par="regle"))
+    await db_session.commit()
+    r = await plan.calculer(db_session, depot, emp, ia=_ia_films)
+    assert r["statut"] == "termine"
+    lignes = [p for p in (await db_session.execute(select(PlanProposition))).scalars().all()
+              if p.chemin == "01_Liste"]
+    assert len(lignes) == 1 and lignes[0].nouveau_nom is None and lignes[0].destination == "Films"
