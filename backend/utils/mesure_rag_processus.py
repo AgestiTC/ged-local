@@ -22,7 +22,8 @@ import json
 import time
 
 
-async def mesurer_jeu(jeu: dict, fusion: str | None = None, limite: int = 20) -> dict:
+async def mesurer_jeu(jeu: dict, fusion: str | None = None, limite: int = 20,
+                      apprentissage: bool | None = None) -> dict:
     from database import AsyncSessionLocal
     from routers import search as recherche
     from services import fusion_recherche, runtime_config
@@ -35,6 +36,8 @@ async def mesurer_jeu(jeu: dict, fusion: str | None = None, limite: int = 20) ->
         if fusion not in fusion_recherche.METHODES:
             raise SystemExit(f"fusion inconnue : {fusion} ({', '.join(fusion_recherche.METHODES)})")
         recherche.FUSION_DEFAUT = fusion
+    from services import apprentissage_rag
+    apprentissage_rag.FORCER = apprentissage   # None = le réglage de la base ; True/False pour comparer (B4)
     modele = runtime_config.usage_model("embeddings") or ""
     for q in jeu["questions"]:
         recherche._EMBED_CACHE[(modele, q["question"])] = await OllamaService().embed(
@@ -49,6 +52,7 @@ async def mesurer_jeu(jeu: dict, fusion: str | None = None, limite: int = 20) ->
                     "resultats": [{"id": r.get("id"), "nom": r.get("nom")} for r in rep["resultats"]]})
     mesure = mesurer(cas)
     mesure.update({"fusion": recherche.FUSION_DEFAUT, "version_jeu": jeu.get("version"),
+                   "apprentissage": apprentissage_rag.actif(),
                    "moteurs": sorted({c["moteur"] for c in cas}),
                    "duree_recherches_s": round(time.monotonic() - debut, 1)})
     return mesure
@@ -59,10 +63,14 @@ def main() -> None:
     p.add_argument("jeu", help="fichier du jeu de questions de référence")
     p.add_argument("--fusion", help="ponderee | rrf (défaut : celle de routers/search.py)")
     p.add_argument("--limite", type=int, default=20)
+    g = p.add_mutually_exclusive_group()
+    g.add_argument("--apprentissage", dest="apprentissage", action="store_const", const=True,
+                   help="classement ajusté par les retours (B4), quel que soit le réglage")
+    g.add_argument("--sans-apprentissage", dest="apprentissage", action="store_const", const=False)
     a = p.parse_args()
     with open(a.jeu, encoding="utf-8") as f:
         jeu = json.load(f)
-    print(json.dumps(asyncio.run(mesurer_jeu(jeu, a.fusion, a.limite)), ensure_ascii=False))
+    print(json.dumps(asyncio.run(mesurer_jeu(jeu, a.fusion, a.limite, a.apprentissage)), ensure_ascii=False))
 
 
 if __name__ == "__main__":

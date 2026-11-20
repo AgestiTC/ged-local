@@ -11,7 +11,7 @@ le 19/11 (v1.203.0) en GARDE-FOUS, pas en fragments** (décision de Thomas) : au
 l'identique, les factoriser aurait changé le texte de 25 à 30 prompts ; `prompts.GARDE_FOUS` (JSON seul,
 ne rien inventer, en français) — une version modifiée doit garder celles de son origine, sinon refus
 (`tests/test_prompts_garde_fous.py`). **Piste A terminée.** **B0 point zéro mesuré et B1 fait le 19/11
-(v1.205.0)** — voir l'état de B0/B1 au § 3.2. **B2 fait le 19/11 (v1.206.0)**, **B3 le 20/11 (v1.207.0)**, **B6 et B7 le 20/11 (v1.208.0, v1.209.0)** — § 3.2. Reste : B4, B5 (quand des retours existent).
+(v1.205.0)** — voir l'état de B0/B1 au § 3.2. **B2 fait le 19/11 (v1.206.0)**, **B3 le 20/11 (v1.207.0)**, **B6, B7 et B4 le 20/11 (v1.208.0 à v1.210.0)** — § 3.2. Reste : B5 (quand des retours existent).
 
 > **Statut** : plan validé, rien n'est codé (13/11/2026) — décisions Q1 à Q7 tranchées (§ 5). Demande de Thomas relayée par la session
 > AIGUILLEUR : instruire deux pistes, (A) la gestion des prompts, (B) un RAG « qui apprend ».
@@ -235,6 +235,19 @@ l'utilisateur : un clic, jamais obligatoire.
 questions passées **proches** (cosinus de leurs embeddings) et appliquer un bonus aux documents
 jugés pertinents, une pénalité à ceux jugés hors sujet. Effet borné (un retour ne fait pas
 disparaître un document), réversible, et **gardé seulement si B0 montre un gain**.
+
+> **État de B4 (20/11/2026, v1.210.0)** : `services/apprentissage_rag.py`. Vecteur de la question jugée
+> (préfixe 1024-d, `rag_retours.embedding_question` + `modele_embedding`), calculé en tâche de fond après
+> un retour qui juge des sources, et repris par le worker (boucle de maintenance, 20 par passage) ; un
+> changement de modèle d'embeddings le fait recalculer. Pour une question : votes des questions jugées à
+> cosinus ≥ 0,80, pondérés de 0 (au seuil) à 1 (identique), +1 pertinent / −1 hors sujet ; score × (1 +
+> 0,3·tanh(vote)). Appliqué dans `routers/search.search` (avant le tri « pertinents d'abord » ; gate
+> inchangé ; `question` = la question d'origine pour le chat), et dans `qa_service.repondre`. Réglage
+> `rag_apprentissage` (« 0 » par défaut) ; case dans Journaux (admin) avec le bilan. Mesure :
+> `python -m utils.mesure_rag_processus jeu.json --apprentissage` vs `--sans-apprentissage`.
+> **Au 20/11 : 0 question et 0 retour en prod** — rien à mesurer ; le jeu de référence de B0 n'a pas de
+> retours, il faudra juger les sources de ses questions (ou de vraies questions proches) pour voir un effet.
+> Vérifié sur PostgreSQL jetable (vraie recherche plein texte) : jugé pertinent 3e → 1er, hors sujet 1er → 3e.
 
 **B5 — Réponses validées = connaissances.** Une réponse 👍 ou corrigée devient une **fiche
 réponse** interrogeable, avec ses sources. Elle est proposée en tête quand une question proche

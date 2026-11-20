@@ -105,6 +105,8 @@ export default function JournalQuestions({ tous = false }: { tous?: boolean }) {
   const [origine, setOrigine] = useState<OrigineQuestion | ''>('')
   const [avis, setAvis] = useState<FiltreAvis | ''>('')
   const [bilan, setBilan] = useState<{ utile: number; inutile: number; corrigees: number } | null>(null)
+  const [apprentissage, setApprentissage] =
+    useState<{ actif: boolean; questions_jugees: number; vectorisees: number } | null>(null)
   const [chargement, setChargement] = useState(false)
   const [erreur, setErreur] = useState<string | null>(null)
   const [ouverte, setOuverte] = useState<string | null>(null)
@@ -115,6 +117,7 @@ export default function JournalQuestions({ tous = false }: { tous?: boolean }) {
     try {
       const r = await journalQuestionsApi.lister({ tous, origine: origine || undefined, avis: avis || undefined, limit: 100 })
       setQuestions(r.questions); setTotal(r.total); setRetention(r.retention_jours); setBilan(r.retours ?? null)
+      setApprentissage(r.apprentissage ?? null)
     } catch {
       setErreur('Journal indisponible')
     } finally { setChargement(false) }
@@ -164,6 +167,18 @@ export default function JournalQuestions({ tous = false }: { tous?: boolean }) {
     }
   }
 
+  // Le classement apprend des retours (B4) : éteint par défaut, à allumer une fois la mesure B0 faite.
+  const basculerApprentissage = async () => {
+    if (!apprentissage) return
+    const avant = apprentissage
+    setApprentissage({ ...avant, actif: !avant.actif })
+    try {
+      await systemApi.updateConfig({ rag_apprentissage: avant.actif ? '0' : '1' })
+    } catch {
+      setApprentissage(avant); setErreur('Réglage non enregistré')
+    }
+  }
+
   return (
     <div className="pt-1 space-y-2">
       <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -210,6 +225,18 @@ export default function JournalQuestions({ tous = false }: { tous?: boolean }) {
           </button>
         </span>
       </div>
+      {tous && apprentissage && (
+        <label className="flex flex-wrap items-center gap-1.5 text-xs text-gray-500" data-testid="apprentissage-classement"
+          title="Pour une nouvelle question, les documents jugés pertinents pour des questions proches montent, ceux jugés hors sujet descendent (au plus ±30 % du score ; aucun document n'est masqué). Éteindre annule l'effet aussitôt.">
+          <input type="checkbox" checked={apprentissage.actif} onChange={basculerApprentissage} />
+          Le classement des documents apprend des retours « pertinent / hors sujet »
+          <span className="text-gray-400">
+            — {apprentissage.questions_jugees} question{apprentissage.questions_jugees > 1 ? 's' : ''} avec des sources jugées
+            {apprentissage.vectorisees < apprentissage.questions_jugees
+              && ` (${apprentissage.questions_jugees - apprentissage.vectorisees} en préparation)`}
+          </span>
+        </label>
+      )}
       {erreur && <p className="text-xs text-red-500">{erreur}</p>}
 
       {chargement && questions.length === 0 ? (

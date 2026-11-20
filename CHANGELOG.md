@@ -6,6 +6,27 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.210.0] — 2026-11-20 — Le classement peut apprendre de vos retours (éteint par défaut)
+
+### Ajouté
+- **Journaux › Questions posées à l'IA** (administrateur) : case **« Le classement des documents apprend
+  des retours pertinent / hors sujet »**, avec le nombre de questions dont des sources ont été jugées.
+  Allumée : pour une nouvelle question, les documents jugés **pertinents** pour des questions **proches**
+  (même sens, autrement dite) montent, ceux jugés **hors sujet** descendent — dans la recherche de la GED,
+  le chat et le mode Question. Effet **borné** (au plus ±30 % du score : aucun document n'est masqué) et
+  **réversible** (décocher, ou effacer la question ou son retour, annule l'effet aussitôt).
+- La mesure de la qualité de recherche (B0) compare les deux : `--apprentissage` / `--sans-apprentissage`.
+
+### Choix assumés
+- **Éteint par défaut** : au 20/11, aucun retour n'existe encore en production, donc aucun gain mesurable.
+  Le plan ne l'allume que si la mesure montre un gain.
+- Un 👍/👎 seul (sans juger les documents) ne change pas le classement : il ne dit pas quel document
+  était bon.
+
+Aucune étape applicative : les colonnes se créent au démarrage ; le réglage reste éteint.
+
+---
+
 ## [v1.209.0] — 2026-11-20 — Vos corrections ne sont plus défaites par l'IA
 
 ### Ajouté

@@ -240,7 +240,10 @@ Thomas relayée par l'AIGUILLEUR ; décisions Q1 à Q7 tranchées le 13/11.
 - [x] **B7** *(20/11, v1.209.0)* : corrections de la fiche marquées (`champs_manuels`), jamais réécrites
   par l'IA (réanalyse, nouvelle version, règle) ; catégorie corrigeable dans la fiche ; « Rendre à
   l'IA » ; corrections proches montrées en exemples à l'enrichissement.
-- [ ] B4, B5 (classement appris, fiches réponses) — quand des retours 👍/👎 existent · B8 sur preuve
+- [x] **B4** *(20/11, v1.210.0)* : le classement apprend des sources jugées sur des questions proches
+  (cosinus ≥ 0,80, ±30 % au plus) — **éteint par défaut**, à allumer dans Journaux si la mesure B0
+  `--apprentissage` montre un gain une fois des retours donnés.
+- [ ] B5 (fiches réponses validées) — quand des retours 👍/👎 existent · B8 sur preuve
 
 ### Session 2026-11-13 — Gestion des partages NAS : une entrée par partage, plus « tout le NAS »
 

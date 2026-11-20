@@ -602,6 +602,8 @@ async def search(
         default=False,
         description="Marquer tous les résultats pertinents (neutralise le gate de pertinence)",
     ),
+    question: str | None = Query(default=None, include_in_schema=False,
+                                 description="Question d'origine (chat) pour l'apprentissage B4 ; défaut = q"),
     db: AsyncSession = Depends(get_db),
 ):
     """
@@ -614,6 +616,16 @@ async def search(
                                 categorie=categorie, extension=extension, charger_texte=False)
     resultats_candidats, cos_abs, ids_texte = h.candidats, h.cos_abs, h.ids_texte
     moteur_semantique, repli_texte = h.moteur_semantique, h.repli_texte
+
+    # Le classement apprend des retours (plan RAG, B4) : les documents jugés pertinents pour des
+    # questions proches montent, ceux jugés hors sujet descendent — effet borné, gate inchangé.
+    from services import apprentissage_rag
+    # Appel direct (mesure B0, chat) sans `question` : FastAPI n'est pas passé par là, la valeur par
+    # défaut est l'objet `Query`, pas None.
+    question = question if isinstance(question, str) and question.strip() else q
+    resultats_candidats, nb_ajustes = apprentissage_rag.ajuster(
+        resultats_candidats, await apprentissage_rag.votes_pour(question, db),
+        cle=lambda t: str(t[0].id), score=lambda t: t[2], avec_score=lambda t, s: (t[0], t[1], s))
 
     # Gate appliqué à TOUS les candidats (pas seulement à la page) : `nb_pertinents` doit
     # répondre « aucun document pertinent » pour la recherche entière, pas pour la page 1.
@@ -656,6 +668,7 @@ async def search(
         # les résultats ne viennent que du texte, l'écran doit le dire.
         "moteur_semantique": moteur_semantique,
         "repli_texte": repli_texte,
+        "apprentissage": nb_ajustes,   # documents dont le rang a bougé grâce aux retours (B4)
         "resultats": [
             {
                 **_doc_resultat(d, m, s),

@@ -149,6 +149,9 @@ _DEFAULTS = {
     # Conservation du journal des questions posées à l'IA sur les documents (plan RAG, B2), en jours.
     # 180 par défaut (décision Q3 du 13/11/2026) ; 0 = tout garder. Purgé par le worker.
     "rag_questions_retention_jours": lambda: "180",
+    # Le classement apprend des retours 👍/👎 sur les sources (plan RAG, B4). Éteint par défaut : le
+    # plan ne le garde que si la mesure B0 montre un gain. « 1 » = allumé.
+    "rag_apprentissage": lambda: "0",
     # Taille MAX d'un fichier rapatrié en temporaire pour extraction (Mo). Au-delà, le fichier est
     # RÉFÉRENCÉ sans être téléchargé : un ZIP de 8,9 Go avait saturé le disque du LXC (incident 21/07).
     "index_taille_max_mo": lambda: "2048",
