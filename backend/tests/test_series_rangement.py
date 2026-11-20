@@ -247,3 +247,31 @@ async def test_nom_propre_deja_pris_pas_de_renommage(tmp_path, db_session, depot
     props = await _calcul(db_session, depot, emp)
     assert f"Series/{QUANTUM}" not in props                                    # ce serait une fusion
     assert props[f"Series/{QUANTUM}/Code.Quantum.S02.MULTi"].destination == f"Series/{QUANTUM}/S02"
+
+
+async def test_serie_retelechargee_apres_renommage_ses_packs_sont_proposes(db_session, depot, quantum):
+    """20/11/2026 : un renommage RANGÉ faisait encore attendre l'ancien nom. Si la série est retéléchargée
+    sous son nom technique à côté du dossier renommé, ses packs restaient écartés pour toujours."""
+    emp, r = quantum
+    props = await _calcul(db_session, depot, emp)
+    p = props[f"Series/{QUANTUM}"]
+    await plan.decider(db_session, p, "validee", "tclement")
+    lot = await deplacements.creer_lot(db_session, depot, emp, "renommage", "tclement", [p.id])
+    lot = await deplacements.appliquer(db_session, lot, emp, racine_autorisee=None)
+    assert lot.statut == "range", lot.message
+
+    # Avant le scan qui suit le rangement, l'inventaire montre encore l'ancien dossier : on attend.
+    assert await plan.nouveaux_elements(db_session, depot, emp) == []
+
+    # Après ce scan, le renommage est terminé ; puis la série revient sous son nom technique (saison 6).
+    await Scanner(depot, emp, Exclusions()).executer()
+    _ecrire(r / "Series" / QUANTUM / "Code.Quantum.S06.MULTi.1080p.WEB.H265-TyHD" / "Code.Quantum.S06E01.mkv", 100)
+    await Scanner(depot, emp, Exclusions()).executer()
+
+    pack = f"Series/{QUANTUM}/Code.Quantum.S06.MULTi.1080p.WEB.H265-TyHD"
+    assert pack in await plan.nouveaux_elements(db_session, depot, emp)        # la cloche le voit
+    await plan.calculer(db_session, depot, emp, ia=None)
+    props = {x.chemin: x for x in (await db_session.execute(select(PlanProposition))).scalars().all()}
+    assert props[pack].statut == "proposee"
+    assert props[pack].destination == f"Series/{QUANTUM}/S06"                  # jamais de fusion avec le voisin
+    assert props[f"Series/{QUANTUM}"].statut == "rangee"                       # l'historique du renommage reste
