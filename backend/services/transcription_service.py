@@ -144,6 +144,24 @@ async def check_health() -> bool:
     base = _base_url()
     if not base:
         return False
+    # Proxy Voxtral de PC-GAME : `/voxtral/state` dit, en quelques millisecondes, si Voxtral LUI-MÊME
+    # répond (en veille compris : il se réveille à la transcription suivante). À privilégier sur
+    # `/v1/models`, que ce proxy fusionne avec la liste d'Ollama : une passerelle Ollama injoignable
+    # y fait attendre 30 s et passait la pastille au rouge alors que la transcription n'en dépend pas
+    # (20/11/2026). Un autre serveur (faster-whisper, Speaches…) répond 404 ici : on retombe sur les
+    # chemins génériques.
+    try:
+        async with httpx.AsyncClient(timeout=_TIMEOUT_SONDE, headers=_headers()) as client:
+            r = await client.get(f"{base}/voxtral/state")
+        if r.status_code == 200:
+            try:
+                return r.json().get("sleeping") is not None   # None = vLLM injoignable derrière le proxy
+            except ValueError:
+                pass
+    except (httpx.ConnectError, httpx.ConnectTimeout):
+        return False   # serveur injoignable : inutile d'essayer les autres chemins
+    except httpx.HTTPError:
+        pass
     for chemin in ("/v1/models", "/health", "/"):
         try:
             async with httpx.AsyncClient(timeout=_TIMEOUT_SONDE, headers=_headers()) as client:

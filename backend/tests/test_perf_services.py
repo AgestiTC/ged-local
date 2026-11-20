@@ -95,7 +95,7 @@ async def test_sonde_transcription_injoignable_abandonne_au_premier_refus(monkey
     monkeypatch.setattr(httpx, "AsyncClient",
                         lambda **kw: vrai_client(transport=httpx.MockTransport(refuser), **kw))
     assert await transcription_service.check_health() is False
-    assert essais == ["/v1/models"]
+    assert essais == ["/voxtral/state"]
 
 
 @pytest.mark.asyncio
@@ -157,3 +157,49 @@ async def test_la_sonde_ollama_se_nomme_aupres_de_la_passerelle(monkeypatch):
                         lambda **kw: vrai_client(transport=httpx.MockTransport(repondre), **kw))
     assert await _etat_service("http://passerelle:21450", "/api/tags", headers=entetes_projet()) == "ok"
     assert recues[0].headers["X-AI-Project"] == "ged-local"
+
+
+def _serveur(monkeypatch, routes: dict):
+    """Serveur de transcription simulé : chemin → (code, corps JSON) ; chemin absent = 404."""
+    import httpx
+
+    from services import transcription_service
+
+    essais: list[str] = []
+
+    def repondre(requete: httpx.Request) -> httpx.Response:
+        essais.append(requete.url.path)
+        code, corps = routes.get(requete.url.path, (404, {}))
+        if code == "lent":
+            raise httpx.ReadTimeout("trop lent", request=requete)
+        return httpx.Response(code, json=corps)
+
+    vrai_client = httpx.AsyncClient
+    monkeypatch.setattr(transcription_service, "_base_url", lambda: "http://192.0.2.1:8012")
+    monkeypatch.setattr(httpx, "AsyncClient",
+                        lambda **kw: vrai_client(transport=httpx.MockTransport(repondre), **kw))
+    return essais
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("etat, attendu", [
+    ({"sleeping": True, "busy": 0, "idle_s": 9}, True),     # en veille : se réveille à la demande
+    ({"sleeping": False, "busy": 1, "idle_s": 0}, True),
+    ({"sleeping": None, "busy": 0, "idle_s": 0}, False),    # vLLM injoignable derrière le proxy
+])
+async def test_proxy_voxtral_juge_sur_son_etat_sans_v1_models(monkeypatch, etat, attendu):
+    """20/11/2026 : `/v1/models` du proxy attendait une passerelle Ollama injoignable → pastille rouge à tort."""
+    from services import transcription_service
+
+    essais = _serveur(monkeypatch, {"/voxtral/state": (200, etat), "/v1/models": ("lent", None)})
+    assert await transcription_service.check_health() is attendu
+    assert essais == ["/voxtral/state"]
+
+
+@pytest.mark.asyncio
+async def test_autre_serveur_sans_etat_voxtral_sonde_comme_avant(monkeypatch):
+    from services import transcription_service
+
+    essais = _serveur(monkeypatch, {"/v1/models": (200, {"data": []})})
+    assert await transcription_service.check_health() is True
+    assert essais == ["/voxtral/state", "/v1/models"]

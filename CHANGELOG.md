@@ -6,6 +6,22 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.210.1] — 2026-11-20 — La pastille « Transcription » juge Voxtral, pas Ollama
+
+### Corrigé
+- La pastille **Transcription** interroge d'abord l'état de Voxtral (`/voxtral/state` du proxy de
+  PC-GAME : quelques millisecondes, veille comprise) au lieu de sa liste de modèles, que ce proxy
+  fusionne avec celle d'Ollama : une passerelle Ollama injoignable la faisait passer au rouge alors que
+  la transcription n'en dépend pas. Un autre serveur de transcription est sondé comme avant.
+
+### À savoir (hors Matothèque, relevé le 20/11)
+- Le proxy Voxtral visait l'ancienne adresse d'AIGUILLEUR (.105) : corrigé dans `O:\Github\voxtral\.env`.
+- La pastille reste rouge tant que la règle de pare-feu « Voxtral 8012 - Matotheque .83 seulement » de
+  PC-GAME ne vaut que pour le profil Privé : la carte Ethernet est passée en profil Public, la prod
+  n'atteint plus le port 8012 (transcription et dictée réellement injoignables depuis la prod).
+
+---
+
 ## [v1.210.0] — 2026-11-20 — Le classement peut apprendre de vos retours (éteint par défaut)
 
 ### Ajouté
