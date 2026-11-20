@@ -22,6 +22,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from logger import get_logger
@@ -422,6 +423,28 @@ async def proposer_par_ia(c: Candidat, noeuds: list[PlanNoeud]) -> tuple[str | N
 # --------------------------------------------------------------------------- #
 # Calcul des propositions                                                      #
 # --------------------------------------------------------------------------- #
+async def proposition_pour(db: AsyncSession, emplacement_id: int, chemin: str) -> PlanProposition:
+    """La proposition de `chemin`, créée si elle n'existe pas — SANS jamais en insérer une seconde.
+
+    Un calcul charge les propositions au début et n'écrivait qu'au commit final, des heures plus tard
+    pour un calcul IA : une ligne apparue entre-temps pour le même chemin (autre calcul du même
+    emplacement, ou ligne d'un autre type — renommage — que sa requête ne charge pas) faisait échouer
+    TOUT le calcul sur `uq_plan_proposition` (prod, 20/11/2026 : `(2, Media-Antho) already exists`).
+    L'insertion se fait donc tout de suite, dans un SAVEPOINT ; si elle bute sur la contrainte, la
+    ligne existante est reprise et l'appelant la met à jour."""
+    p = PlanProposition(emplacement_id=emplacement_id, chemin=chemin)
+    try:
+        async with db.begin_nested():
+            db.add(p)
+    except IntegrityError:
+        existante = (await db.execute(select(PlanProposition).where(
+            PlanProposition.emplacement_id == emplacement_id, PlanProposition.chemin == chemin))).scalar_one()
+        log.warning("Plan de classement : proposition déjà en base, reprise", emplacement_id=emplacement_id,
+                    chemin=chemin, statut=existante.statut, nouveau_nom=existante.nouveau_nom)
+        return existante
+    return p
+
+
 async def calculer(db: AsyncSession, depot: Depot, emp: Emplacement, *, ia: ProposeurIA | None = None,
                    arret: Callable[[], bool] | None = None, nouveaux_seulement: bool = False) -> dict:
     """Recalcule les propositions d'un emplacement. Règles d'abord ; l'IA (si fournie) pour le reste.
@@ -513,11 +536,10 @@ async def calculer(db: AsyncSession, depot: Depot, emp: Emplacement, *, ia: Prop
         else:
             statut = "proposee"
         if p is None:
-            p = PlanProposition(emplacement_id=emp.id, chemin=c.chemin)
-            db.add(p)
+            p = await proposition_pour(db, emp.id, c.chemin)
         p.est_dossier, p.taille, p.destination, p.noeud_id, p.regle_id = c.est_dossier, c.taille, dest, noeud_id, regle_id
         p.par, p.raison, p.confiance, p.statut = par, raison, confiance, statut
-        p.contenu = c.contenu
+        p.contenu, p.nouveau_nom = c.contenu, None   # un déplacement : une ligne de renommage reprise le devient
         p.valide_par = p.valide_le = None
         p.calcule_le = datetime.now(timezone.utc)
         compte[statut] += 1
@@ -548,8 +570,7 @@ async def _renommer_dossiers_series(db: AsyncSession, depot: Depot, emp: Emplace
             p.nouveau_nom == r.nouveau and p.statut in ("validee", "refusee", "rangee")))
         if not garder:
             if p is None:
-                p = PlanProposition(emplacement_id=emp.id, chemin=r.chemin)
-                db.add(p)
+                p = await proposition_pour(db, emp.id, r.chemin)
             p.est_dossier, p.taille, p.destination, p.nouveau_nom, p.contenu = True, r.taille, r.rubrique, r.nouveau, False
             p.noeud_id, p.regle_id = noeud_series[r.rubrique].id, None
             p.par, p.confiance, p.statut = "regle", 1.0, "proposee"
