@@ -17,6 +17,7 @@ import { useModeles } from '../../hooks/useModeles'
 import { useChatStore } from '../../stores/chatStore'
 import { OptionsModeles } from '../common/OptionsModeles'
 import SourcesGed from './SourcesGed'
+import FicheValidee from '../ia/FicheValidee'
 import { BadgeIaChat, PhraseVideChat } from '../ia/BadgesIa'
 import PropositionRepli from '../ia/PropositionRepli'
 import { FenetreJournalQuestions } from '../ia/JournalQuestions'
@@ -152,6 +153,8 @@ export default function ChatPanel() {
           <div key={i} className={clsx('flex gap-2', m.role === 'user' ? 'justify-end' : 'justify-start')}>
             {m.role === 'assistant' && <Bot size={18} className="text-violet-500 mt-1 shrink-0" />}
             <div className="max-w-[80%] min-w-0">
+              {/* Réponse déjà validée pour une question proche (B5) : annoncée en tête. */}
+              {m.role === 'assistant' && m.fiche && <FicheValidee fiche={m.fiche} />}
               <div className={clsx('rounded-2xl px-3.5 py-2 text-sm whitespace-pre-wrap break-words',
                 m.role === 'user' ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-800')}>
                 {m.content || <span className="text-gray-400">…</span>}

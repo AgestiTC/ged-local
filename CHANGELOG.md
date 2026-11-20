@@ -6,6 +6,32 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.211.0] — 2026-11-20 — Une réponse validée resservira
+
+### Ajouté
+- Une réponse de l'IA marquée **👍** ou **corrigée** devient une **réponse validée**. Quand une question
+  **proche** revient (la même, autrement dite), elle est proposée en tête : **« 📌 Déjà répondu le …,
+  d'après … »** — dans le **chat** (l'IA s'appuie dessus) et en **mode Question** (avec son texte).
+- Elle n'est proposée que si **ses sources n'ont pas changé** depuis la validation : une source modifiée,
+  absente ou supprimée la retire d'elle-même. Le détail du journal dit si elle est active ou périmée, et
+  pourquoi.
+- **Journaux › Questions posées à l'IA** (administrateur) : case « Proposer les réponses validées »
+  (allumée), avec le nombre de réponses validées.
+
+### Choix assumés
+- Ses sources = celles de la réponse, **sans** les documents jugés « hors sujet » ; sans aucune source,
+  pas de réponse validée (rien ne permettrait de la périmer).
+- Une réponse validée sert aussi aux autres utilisateurs (décision Q5) — Matothèque n'ayant pas de droits
+  par document, tout utilisateur voit déjà ces sources.
+- Elle est effacée avec sa question (conservation de 180 jours, effacement par l'utilisateur).
+
+### Corrigé
+- Les colonnes JSON des retours enregistrent un vrai NULL (et non le JSON `null`) quand une valeur est retirée.
+
+Aucune étape applicative : la colonne se crée au démarrage.
+
+---
+
 ## [v1.210.1] — 2026-11-20 — La pastille « Transcription » juge Voxtral, pas Ollama
 
 ### Corrigé

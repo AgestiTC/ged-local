@@ -105,25 +105,30 @@ async def lister(request: Request, origine: str | None = None, tous: bool = Fals
     lignes = (await db.execute(select(RagQuestion, RagRetour).outerjoin(RagRetour, jointure).where(*filtres)
                                .order_by(RagQuestion.created_at.desc()).limit(limit).offset(offset))).all()
     # Apprentissage du classement (B4) : réglage et retours qui jugent des documents (toutes questions).
-    from services import apprentissage_rag
+    from services import apprentissage_rag, reponses_validees
+    nb_fiches = (await db.execute(select(func.count()).where(RagRetour.empreintes_sources.isnot(None)))).scalar_one()
     jugees = (await db.execute(select(func.count(), func.count(RagRetour.embedding_question))
                                .where(cast(RagRetour.sources, Text) != "{}"))).one()
     return {"total": total, "retention_jours": journal_questions.retention_jours(),
             "retours": {"utile": bilan[0], "inutile": bilan[1], "corrigees": bilan[2]},
             "apprentissage": {"actif": apprentissage_rag.actif(), "questions_jugees": jugees[0],
                               "vectorisees": jugees[1]},
+            # Réponses validées proposées pour une question proche (B5) : réglage et fiches existantes.
+            "fiches": {"actif": reponses_validees.actif(), "nombre": nb_fiches},
             "questions": [_resume(q, r) for q, r in lignes]}
 
 
 @router.get("/journal-questions/{qid}")
 async def detail(qid: str, request: Request, db: AsyncSession = Depends(get_db)) -> dict:
     """Une question complète : réglages, sources et passages, prompts et versions, réponse, retour."""
+    from services import reponses_validees
     q = await _une(qid, request, db)
     r = await db.get(RagRetour, q.id)
     _, qui = role_appelant(request)
     return {**_resume(q, r), "question": q.question, "reglages": q.reglages or {}, "sources": q.sources or [],
             "prompts": q.prompts or [], "reponse": q.reponse,
-            "retour": _retour(r), "peut_juger": q.auteur == qui}
+            "retour": _retour(r), "peut_juger": q.auteur == qui,
+            "fiche": await reponses_validees.etat_de(db, q, r)}
 
 
 class RetourIn(BaseModel):
@@ -164,6 +169,15 @@ async def juger(qid: str, body: RetourIn, request: Request, taches: BackgroundTa
                 jugees[doc_id] = jugement
         r.sources = jugees   # nouvel objet : SQLAlchemy ne suit pas les mutations d'un JSONB en place
 
+    # Réponse validée (👍 ou corrigée) = fiche réponse (B5) : empreintes des sources retenues MAINTENANT
+    # (chaque geste sur cette réponse la revalide) ; sinon plus de fiche.
+    from services import reponses_validees
+    if reponses_validees.est_positif(r.avis, r.correction):
+        r.empreintes_sources = await reponses_validees.empreintes_pour(
+            db, reponses_validees.sources_retenues(q.sources, r.sources))
+    else:
+        r.empreintes_sources = None
+
     if not (r.avis or r.correction or r.sources):
         # Tout retiré : pas de ligne vide qui compterait comme « jugée ».
         if r in db.new:
@@ -174,7 +188,7 @@ async def juger(qid: str, body: RetourIn, request: Request, taches: BackgroundTa
         return {"retour": None}
     await db.commit()
     await db.refresh(r)
-    if r.sources and r.embedding_question is None:
+    if (r.sources or r.empreintes_sources) and r.embedding_question is None:
         # Vecteur de la question pour l'apprentissage du classement (B4) — APRÈS la réponse : le clic
         # ne doit pas attendre Ollama. Raté (Ollama occupé), le worker le reprend.
         from services import apprentissage_rag

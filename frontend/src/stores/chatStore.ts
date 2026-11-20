@@ -95,13 +95,14 @@ export const useChatStore = create<ChatState>()(persist((set, get) => ({
       }, ac.signal, (meta) => {
         // Sources GED de CETTE réponse (en-têtes) et ligne du journal (retour B3), rattachées au message
         // assistant en cours. La ligne du journal existe aussi quand le mode Auto n'a rien consulté.
-        if (!meta.gedUtilise && !meta.journalId) return
+        if (!meta.gedUtilise && !meta.journalId && !meta.fiche) return
         set((s) => {
           const c = [...s.messages]
           c[c.length - 1] = {
             ...c[c.length - 1],
             ...(meta.gedUtilise ? { gedSources: meta.sources } : {}),
             ...(meta.journalId ? { journalId: meta.journalId } : {}),
+            ...(meta.fiche ? { fiche: meta.fiche } : {}),
           }
           return { messages: c }
         })

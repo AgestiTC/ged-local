@@ -160,14 +160,13 @@ async def completer_vecteurs(limite: int = LOT_VECTEURS) -> int:
             lignes = (await db.execute(
                 select(RagRetour, RagQuestion.question)
                 .join(RagQuestion, RagQuestion.id == RagRetour.question_id)
-                # Seulement les retours qui jugent des documents (`{}` = 👍/👎 ou correction seuls).
-                .where(RagRetour.sources.isnot(None), cast(RagRetour.sources, Text) != "{}",
+                # Retours qui jugent des documents (B4) ou réponses validées avec sources = fiches (B5).
+                # `sources == {}` sans fiche = 👍/👎 sans source : rien à retrouver.
+                .where(or_(cast(RagRetour.sources, Text) != "{}", RagRetour.empreintes_sources.isnot(None)),
                        or_(RagRetour.embedding_question.is_(None), RagRetour.modele_embedding.is_distinct_from(modele)))
                 .limit(limite)
             )).all()
             for retour, question in lignes:
-                if not retour.sources:
-                    continue
                 vecteur = await OllamaService().embed(question, model=modele or None, timeout=60.0)
                 if not vecteur:
                     continue

@@ -243,7 +243,10 @@ Thomas relayée par l'AIGUILLEUR ; décisions Q1 à Q7 tranchées le 13/11.
 - [x] **B4** *(20/11, v1.210.0)* : le classement apprend des sources jugées sur des questions proches
   (cosinus ≥ 0,80, ±30 % au plus) — **éteint par défaut**, à allumer dans Journaux si la mesure B0
   `--apprentissage` montre un gain une fois des retours donnés.
-- [ ] B5 (fiches réponses validées) — quand des retours 👍/👎 existent · B8 sur preuve
+- [x] **B5** *(20/11, v1.211.0)* : réponse 👍 ou corrigée = réponse validée, proposée en tête pour une
+  question proche (cosinus ≥ 0,90), retirée d'elle-même quand une source change (empreintes) — chat et
+  mode Question ; case dans Journaux.
+- [ ] B8 sur preuve (seulement si B0 montre que B1 à B4 ne suffisent pas)
 
 ### Session 2026-11-13 — Gestion des partages NAS : une entrée par partage, plus « tout le NAS »
 

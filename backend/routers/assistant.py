@@ -153,8 +153,15 @@ async def poser_question(body: QuestionIn, request: Request) -> dict:
         log.error("Assistant question échouée", question=body.question[:80], erreur=str(exc))
         erreur = HTTPException(status_code=502, detail=f"IA injoignable ? {exc}")
 
+    # Réponse déjà validée pour une question proche (plan RAG, B5) : proposée en tête par l'écran.
+    fiche = None
+    if rep is not None:
+        from services import reponses_validees
+        fiche = await reponses_validees.trouver_isole(body.question, journal_questions.auteur_de(request))
+
     # Journal des questions (plan RAG, B2) — réussie ou non : une question sans réponse se juge aussi.
-    reglages = {"modele_demande": (body.model or "").strip() or None}
+    reglages = {"modele_demande": (body.model or "").strip() or None,
+                "fiche": fiche["question_id"] if fiche else None}
     if rep is not None:
         reglages.update(intent=rep.get("intent"), confiance=rep.get("confiance"), approchant=rep.get("approchant"))
     qid = await journal_questions.ouvrir(
@@ -166,4 +173,4 @@ async def poser_question(body: QuestionIn, request: Request) -> dict:
         statut="erreur" if erreur else "ok", duree_ms=int((time.monotonic() - t0) * 1000))
     if erreur:
         raise erreur
-    return {**rep, "journal_id": qid}
+    return {**rep, "journal_id": qid, "fiche": fiche}

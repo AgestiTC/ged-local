@@ -9,6 +9,7 @@ import { useState, type ReactNode } from 'react'
 import { Brain, ChevronDown, ChevronRight, FileText, Loader2, Search, SearchX } from 'lucide-react'
 import type { QAReponse, QADocument, Confiance } from '../../api'
 import RetourReponse from '../ia/RetourReponse'
+import FicheValidee from '../ia/FicheValidee'
 
 // Tranches de pertinence (mêmes seuils que le classement de la recherche GED) pour ranger les
 // documents APPROCHANTS quand aucune réponse n'est ancrée → sections repliables.
@@ -88,7 +89,27 @@ function RichText({ texte }: { texte: string }) {
   )
 }
 
-export default function AnswerCard({
+type PropsCarte = {
+  answer: QAReponse | null
+  loading: boolean
+  query: string
+  onOpen?: (id: string) => void
+  carteDoc?: (d: QADocument) => ReactNode
+}
+
+/** Réponse déjà validée pour une question proche (B5), proposée EN TÊTE, puis la réponse du moment. */
+export default function AnswerCard(props: PropsCarte) {
+  const fiche = !props.loading ? props.answer?.fiche : null
+  if (!fiche) return <CorpsReponse {...props} />
+  return (
+    <div>
+      <FicheValidee fiche={fiche} />
+      <CorpsReponse {...props} />
+    </div>
+  )
+}
+
+function CorpsReponse({
   answer, loading, query, onOpen, carteDoc,
 }: {
   answer: QAReponse | null

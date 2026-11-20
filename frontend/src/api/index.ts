@@ -1092,6 +1092,7 @@ export interface SystemConfig {
   audit_retention_jours?: ConfigEntry
   rag_questions_retention_jours?: ConfigEntry
   rag_apprentissage?: ConfigEntry
+  rag_fiches?: ConfigEntry
   concurrence_gpu?: ConfigEntry; concurrence_io?: ConfigEntry
   lots_ia_plage_debut?: ConfigEntry; lots_ia_plage_fin?: ConfigEntry
   prewarm_enabled?: ConfigEntry
@@ -1143,6 +1144,7 @@ export interface ConfigUpdate {
   audit_retention_jours?: string  // conservation du journal d'audit (0 = tout garder)
   rag_questions_retention_jours?: string  // journal des questions à l'IA (B2 ; 180 par défaut, 0 = tout garder)
   rag_apprentissage?: string  // « 1 » : le classement apprend des retours 👍/👎 (B4 ; éteint par défaut)
+  rag_fiches?: string  // « 0 » : ne plus proposer les réponses validées (B5 ; allumé par défaut)
   concurrence_gpu?: string; concurrence_io?: string   // concurrence worker (GPU / I/O)
   rattrapage_nuit_heure?: string; rattrapage_nuit_plafond?: string   // rattrapage de nuit (plafond 0 = coupé)
   lots_ia_plage_debut?: string; lots_ia_plage_fin?: string   // plage des lots IA, « HH:MM » (vides = toujours)
@@ -1284,7 +1286,16 @@ export interface QAReponse {
   documents: QADocument[]
   approchant: boolean        // true → réponse vide, `documents` = candidats approchants (repli honnête)
   journal_id?: string | null // ligne du journal des questions (plan RAG, B2) ; null si le journal était indisponible
+  fiche?: FicheReponse | null // réponse déjà validée pour une question proche (B5), proposée en tête
 }
+
+/** Réponse validée (👍 ou corrigée) dont les sources n'ont pas changé — proposée pour une question proche (B5). */
+export interface FicheReponse {
+  question_id: string; question: string; reponse: string; corrigee: boolean; date: string | null
+  sources: { id: string; nom: string | null }[]; proximite: number
+}
+/** Ce qu'en dit le chat (en-tête `X-Rag-Fiche`) : l'IA a reçu le texte, l'écran l'annonce. */
+export interface FicheIndice { question_id: string; date: string | null; corrigee: boolean; sources: string[] }
 
 // ─── Journal des questions posées à l'IA (plan RAG, B2) ─────────────────────────
 // Chacun voit et efface les siennes ; l'administrateur, avec `tous`, celles de tout le monde.
@@ -1302,6 +1313,8 @@ export interface QuestionJournalDetail extends QuestionJournal {
   reponse: string | null
   retour: RetourReponse | null
   peut_juger: boolean   // seule la personne qui a posé la question juge sa réponse
+  /** Fiche réponse de cette question (B5) : active, périmée (une source a changé) ou aucune. */
+  fiche?: { etat: 'active' | 'perimee' | 'aucune'; raison: string | null }
 }
 
 // Retours sur une réponse (plan RAG, B3) : un clic, jamais obligatoire. Chaque champ s'envoie seul ;
@@ -1326,6 +1339,8 @@ export const journalQuestionsApi = {
       retours: { utile: number; inutile: number; corrigees: number }
       /** Apprentissage du classement (B4) : réglage, questions dont des sources sont jugées, vecteurs prêts. */
       apprentissage?: { actif: boolean; questions_jugees: number; vectorisees: number }
+      /** Réponses validées proposées pour une question proche (B5) : réglage et nombre de fiches. */
+      fiches?: { actif: boolean; nombre: number }
     }>('/journal-questions', { params }).then(r => r.data),
   detail: (id: string) => apiClient.get<QuestionJournalDetail>(`/journal-questions/${id}`).then(r => r.data),
   juger: (id: string, patch: RetourPatch) =>
@@ -1356,8 +1371,9 @@ export type ChatMessage = {
   erreurIaLocale?: boolean   // l'échec vient de l'IA LOCALE (pose la proposition « passer sur IA GECO ») ; jamais persisté ni envoyé
   journalId?: string         // ligne du journal des questions (B2) → point d'accroche du retour 👍/👎 (B3)
   retour?: RetourReponse | null   // retour donné sur cette réponse (gardé avec la conversation)
+  fiche?: FicheIndice             // réponse déjà validée pour une question proche, donnée à l'IA (B5)
 }
-export type ChatMeta = { gedUtilise: boolean; sources: GedSource[]; journalId?: string }
+export type ChatMeta = { gedUtilise: boolean; sources: GedSource[]; journalId?: string; fiche?: FicheIndice }
 
 /**
  * Lit les en-têtes `X-Ged-Utilise` ("1"|"0") et `X-Ged-Sources` (JSON → percent-encoding, cf.
@@ -1379,7 +1395,20 @@ export function lireEntetesGed(headers: Pick<Headers, 'get'>): ChatMeta {
   }
   // `X-Rag-Question` : présent dès que la question est journalisée (GED Auto ou Toujours), même sans source.
   const journalId = headers.get('X-Rag-Question') || undefined
-  return { gedUtilise: utilise && sources.length > 0, sources, ...(journalId ? { journalId } : {}) }
+  // `X-Rag-Fiche` (B5) : réponse déjà validée pour une question proche — même encodage que X-Ged-Sources.
+  let fiche: FicheIndice | undefined
+  const brutFiche = headers.get('X-Rag-Fiche')
+  if (brutFiche) {
+    try {
+      const f = JSON.parse(decodeURIComponent(brutFiche)) as Partial<FicheIndice>
+      if (f && typeof f.question_id === 'string') {
+        fiche = { question_id: f.question_id, date: typeof f.date === 'string' ? f.date : null,
+          corrigee: f.corrigee === true, sources: Array.isArray(f.sources) ? f.sources.filter(n => typeof n === 'string') : [] }
+      }
+    } catch { /* en-tête corrompu : pas d'annonce */ }
+  }
+  return { gedUtilise: utilise && sources.length > 0, sources, ...(journalId ? { journalId } : {}),
+    ...(fiche ? { fiche } : {}) }
 }
 
 /** Réponse non-OK du serveur au chat : le message est celui du serveur (`detail`), affichable tel quel. */

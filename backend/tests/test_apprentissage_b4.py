@@ -193,3 +193,4 @@ class TestVecteurs:
         await _jugee(db_session, {DOC_A: "pertinent"})
         corps = (await client.get("/api/journal-questions?tous=true")).json()
         assert corps["apprentissage"] == {"actif": False, "questions_jugees": 1, "vectorisees": 1}
+        assert corps["fiches"] == {"actif": True, "nombre": 0}

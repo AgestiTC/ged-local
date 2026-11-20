@@ -147,6 +147,26 @@ _ENTETE_SOURCES_MAX = 3000       # taille MAX de la valeur ENCODÉE (les proxys 
 _QUESTION_MAX = 500              # question transmise à `comprendre`
 
 
+_FICHE_MAX = 4000   # caractères d'une réponse validée donnés à l'IA (une correction peut aller à 20 000)
+
+
+def _date_fr(iso: str | None) -> str:
+    """« 2026-11-20T… » → « 20/11/2026 » (vide si illisible)."""
+    return f"{iso[8:10]}/{iso[5:7]}/{iso[:4]}" if iso and len(iso) >= 10 else ""
+
+
+def _entete_fiche(fiche: dict) -> str:
+    """`X-Rag-Fiche` (B5) : JSON {question_id, date, corrigee, sources[noms]} percent-encodé, comme X-Ged-Sources."""
+    noms = [str(s.get("nom") or "")[:_NOM_SOURCE_MAX] for s in fiche["sources"][:_NB_SOURCES_ENTETE]]
+    valeur = {"question_id": fiche["question_id"], "date": fiche["date"], "corrigee": fiche["corrigee"],
+              "sources": noms}
+    texte = quote(json.dumps(valeur, ensure_ascii=False), safe="")
+    while noms and len(texte) > _ENTETE_SOURCES_MAX:
+        noms.pop()
+        texte = quote(json.dumps(valeur, ensure_ascii=False), safe="")
+    return texte
+
+
 def _entetes_ged(ctx: ContexteGed) -> dict[str, str]:
     """
     En-têtes de réponse destinés au front. Un en-tête HTTP est ASCII : `X-Ged-Sources` =
@@ -434,9 +454,20 @@ async def chat(body: ChatRequest, request: Request):
         mode == "toujours" or _question_peut_etre_documentaire(derniere))
     if recherche_ged:
         ctx = await _contexte_ged(derniere, auto=(mode == "auto"))
+    # Réponse déjà validée pour une question proche (plan RAG, B5) : donnée à l'IA comme appui, et
+    # annoncée à l'écran (en-tête `X-Rag-Fiche`). Pas en « Jamais » : ce mode ignore la GED.
+    fiche = None
+    if derniere and mode != "jamais":
+        from services import reponses_validees
+        fiche = await reponses_validees.trouver_isole(derniere, journal_questions.auteur_de(request))
+    if fiche:
+        messages = [{"role": "system", "content": prompts.rendre(
+            "chat.fiche_validee", date=_date_fr(fiche["date"]),
+            sources=", ".join(str(s.get("nom") or "?") for s in fiche["sources"]) or "—",
+            question=fiche["question"][:500], reponse=fiche["reponse"][:_FICHE_MAX])}] + messages
     if ctx.contexte:
         messages = [{"role": "system", "content": prompts.texte("chat.ged.extraits") + ctx.contexte}] + messages
-    elif ctx.documentaire:
+    elif ctx.documentaire and not fiche:
         # Question documentaire sans aucun extrait : on interdit d'inventer (étape 2 du plan).
         messages = [{"role": "system", "content": prompts.texte("chat.ged.vide")}] + messages
         log.info("Chat — question documentaire sans extrait", mode=mode)
@@ -453,11 +484,14 @@ async def chat(body: ChatRequest, request: Request):
         cles = [body.consigne_systeme]
         if recherche_ged:
             cles.append("qa.comprendre")
-        cles.append("chat.ged.extraits" if ctx.contexte else "chat.ged.vide" if ctx.documentaire else None)
+        cles.append("chat.ged.extraits" if ctx.contexte else "chat.ged.vide" if ctx.documentaire and not fiche else None)
+        if fiche:
+            cles.append("chat.fiche_validee")
         qid = await journal_questions.ouvrir(
             origine="chat", auteur=journal_questions.auteur_de(request), question=derniere,
             reglages={"ged_mode": mode, "modele_demande": (body.model or "").strip() or None,
-                      "documentaire": ctx.documentaire, "nb_messages": len(body.messages)},
+                      "documentaire": ctx.documentaire, "nb_messages": len(body.messages),
+                      "fiche": fiche["question_id"] if fiche else None},
             sources=ctx.sources if ctx.contexte else [], modele=modele, prompts_cles=cles)
 
     async def flux():
@@ -499,6 +533,8 @@ async def chat(body: ChatRequest, request: Request):
     entetes = _entetes_ged(ctx)
     if qid:
         entetes["X-Rag-Question"] = qid
+    if fiche:
+        entetes["X-Rag-Fiche"] = _entete_fiche(fiche)
     return StreamingResponse(flux(), media_type="text/plain; charset=utf-8", headers=entetes)
 
 
