@@ -6,6 +6,20 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.207.1] — 2026-11-20 — Le calcul du plan de classement n'échoue plus sur une proposition déjà en base
+
+### Corrigé
+- **Rangement › Plan** : « Calcul du plan de classement n'a pas abouti … `uq_plan_proposition` » (vu sur
+  `Media-Antho`). Le calcul IA lisait les propositions au début et n'écrivait les nouvelles qu'à la fin,
+  des heures plus tard : une proposition écrite entre-temps pour le même dossier faisait échouer TOUT le
+  calcul. Chaque proposition est désormais écrite tout de suite ; si elle existe déjà, elle est reprise
+  et mise à jour (plan, renommage des séries, titres d'épisodes).
+
+Aucune donnée à nettoyer (la contrainte a empêché tout doublon). **Après livraison** : relancer
+« Calculer » sur la Médiathèque, ou laisser faire le calcul IA de la nuit.
+
+---
+
 ## [v1.207.0] — 2026-11-20 — 👍 / 👎 sur les réponses de l'IA
 
 ### Ajouté
