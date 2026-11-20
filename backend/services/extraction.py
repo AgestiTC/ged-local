@@ -31,6 +31,7 @@ from models.document import Document
 from services import categories, clamav_service, classement_echecs, front_matter, ia_echecs, prompts, regles_classement, \
     transcription_service
 from models.embedding import Embedding
+from models.fait_document import FaitDocument
 from models.metadata import MetadonneeIA
 from models.version import Version
 from utils.hash_utils import compute_sha256
@@ -920,6 +921,9 @@ class ExtractionService:
         # Supprimer embeddings et métadonnées obsolètes (seront régénérés)
         await db.execute(delete(Embedding).where(Embedding.document_id == doc.id))
         await db.execute(delete(MetadonneeIA).where(MetadonneeIA.document_id == doc.id))
+        # Faits lus par l'IA en mode Question (B6) : périmés avec l'ancien contenu (l'empreinte du
+        # texte suffirait à les écarter, on ne garde simplement pas de lignes mortes).
+        await db.execute(delete(FaitDocument).where(FaitDocument.document_id == doc.id))
 
         # Mettre à jour le document avec le nouveau hash
         stat = file_path.stat()

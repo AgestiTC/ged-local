@@ -235,7 +235,9 @@ Thomas relayée par l'AIGUILLEUR ; décisions Q1 à Q7 tranchées le 13/11.
 - [x] **B3** *(20/11, v1.207.0)* : retours 👍/👎, réponse corrigée et pertinence de chaque source
   (`rag_retours`, un par question, celui de son auteur) — chat, mode Question, détail du journal ; bilan et
   filtre par retour dans Journaux.
-- [ ] B4 à B7 (classement appris, fiches réponses, faits persistés, corrections protégées) · B8 sur preuve
+- [x] **B6** *(20/11, v1.208.0)* : faits du mode Question gardés en base (`faits_documents`), repris
+  tant que le texte envoyé et le prompt n'ont pas changé — plus de relecture IA après un redémarrage.
+- [ ] B4, B5, B7 (classement appris, fiches réponses, corrections protégées) · B8 sur preuve
 
 ### Session 2026-11-13 — Gestion des partages NAS : une entrée par partage, plus « tout le NAS »
 

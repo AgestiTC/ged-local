@@ -1537,20 +1537,20 @@ class TestErreurGecoNonAvalee:
     async def test_qa_comprendre_et_extraire_un_ne_mettent_rien_en_cache(self):
         from services import qa_service
         from services.ollama_service import ErreurGeco, erreur_http_geco
-        qa_service._FAITS_CACHE.clear()
+        ecrire = AsyncMock()
         cand = {"id": "doc-1", "nom": "a.pdf", "texte": "du texte", "extension": "pdf", "categorie": None,
                 "score": 1, "pertinence": 1}
-        with patch("services.qa_service.OllamaService") as cls:
+        with (patch("services.qa_service.OllamaService") as cls,
+              patch.object(qa_service, "_lire_faits", AsyncMock(return_value=None)),
+              patch.object(qa_service, "_ecrire_faits", ecrire)):
             cls.return_value.generate = AsyncMock(side_effect=erreur_http_geco(403))
             with pytest.raises(ErreurGeco):
                 await qa_service.comprendre("question ?", GECO)
             with pytest.raises(ErreurGeco):
                 await qa_service.extraire_un(cand, GECO)
-        assert "doc-1" not in qa_service._FAITS_CACHE
-        with patch("services.qa_service.OllamaService") as cls:       # échec ORDINAIRE : pas non plus en cache
-            cls.return_value.generate = AsyncMock(side_effect=RuntimeError("panne"))
+            cls.return_value.generate = AsyncMock(side_effect=RuntimeError("panne"))   # échec ORDINAIRE : pas non plus gardé
             await qa_service.extraire_un(cand, "llama3.1")
-        assert "doc-1" not in qa_service._FAITS_CACHE
+        ecrire.assert_not_awaited()   # faits gardés en base (B6) : rien n'est écrit sur un échec
 
     @pytest.mark.asyncio
     async def test_extraire_faits_borne_a_4_et_annule_au_premier_refus(self):
