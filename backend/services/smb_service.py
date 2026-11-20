@@ -14,6 +14,7 @@ import tempfile
 from pathlib import Path
 
 from smb.SMBConnection import SMBConnection
+from smb.smb_structs import OperationFailure
 
 from logger import get_logger
 
@@ -107,8 +108,21 @@ class WalkAnnule(Exception):
     """Levée quand l'énumération SMB est annulée (drapeau `cancel_event` positionné)."""
 
 
+#: Dossiers non lus nommés au plus dans un résultat (le nombre, lui, est exact).
+MAX_ILLISIBLES_NOMMES = 20
+
+
+class FichiersSMB(list):
+    """La liste des fichiers d'un parcours SMB, plus `illisibles` : les sous-dossiers que le NAS a
+    refusé d'ouvrir (droit retiré au compte…), sautés au lieu de faire échouer tout le parcours."""
+
+    def __init__(self, fichiers=(), illisibles=()):
+        super().__init__(fichiers)
+        self.illisibles: list[str] = list(illisibles)
+
+
 def _walk_files_sync(hote, partage, chemin, identifiant, secret, domaine, extensions,
-                     cancel_event=None) -> list[dict]:
+                     cancel_event=None) -> FichiersSMB:
     """Liste récursivement les fichiers (filtrés par extension) avec taille et date de modif.
     Retourne [{rel, taille, mtime}] — taille : cataloguer les médias sans fetch ; mtime (epoch)
     : détecter les fichiers modifiés lors d'une synchro incrémentale, sans rien télécharger.
@@ -120,11 +134,23 @@ def _walk_files_sync(hote, partage, chemin, identifiant, secret, domaine, extens
         raise WalkAnnule()
     conn = _connect(hote, identifiant, secret, domaine)
     fichiers: list[dict] = []
+    illisibles: list[str] = []
+    racine = chemin or "/"
     try:
         def _rec(rel: str):
             if cancel_event is not None and cancel_event.is_set():
                 raise WalkAnnule()
-            for f in conn.listPath(partage, rel or "/"):
+            try:
+                entrees = conn.listPath(partage, rel or "/")
+            except OperationFailure:
+                if rel == racine:
+                    raise   # la racine du périmètre refusée : un échec franc, comme avant
+                # Un sous-dossier fermé au compte (ex. `homes/Tom/Rapport-PDF`, 14/11/2026) : on le saute
+                # et on le NOMME, au lieu d'arrêter toute l'indexation sans créer une seule fiche.
+                log.warning("Dossier SMB illisible — sauté", partage=partage, dossier=rel)
+                illisibles.append(rel)
+                return
+            for f in entrees:
                 if f.filename in (".", "..") or _est_temp(f.filename):
                     continue
                 sous = f"{rel.rstrip('/')}/{f.filename}"
@@ -142,10 +168,10 @@ def _walk_files_sync(hote, partage, chemin, identifiant, secret, domaine, extens
                             # → None, et la synchro retombe alors sur la comparaison de taille.
                             "mtime": float(getattr(f, "last_write_time", 0) or 0) or None,
                         })
-        _rec(chemin or "/")
+        _rec(racine)
     finally:
         conn.close()
-    return fichiers
+    return FichiersSMB(fichiers, illisibles)
 
 
 # ─── Écriture SMB (déplacement vers corbeille) ────────────────────────────────
@@ -241,9 +267,9 @@ async def fetch_to_temp(hote, partage, chemin, identifiant=None, secret=None, do
 
 
 async def walk_files(hote, partage, chemin, identifiant=None, secret=None, domaine=None,
-                     extensions=None, cancel_event=None) -> list[dict]:
-    """Retourne [{rel, taille, mtime}] (récursif, filtré par extension). `cancel_event` rend
-    l'énumération annulable (voir `_walk_files_sync`)."""
+                     extensions=None, cancel_event=None) -> FichiersSMB:
+    """Retourne [{rel, taille, mtime}] (récursif, filtré par extension) ; `.illisibles` = les
+    sous-dossiers refusés, sautés. `cancel_event` rend l'énumération annulable (voir `_walk_files_sync`)."""
     return await asyncio.to_thread(_walk_files_sync, hote, partage, chemin, identifiant,
                                    secret, domaine, extensions, cancel_event)
 

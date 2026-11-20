@@ -50,11 +50,15 @@ MAX_ECHECS_NOMMES = 20
 
 # ─── Énumération de la source ────────────────────────────────────────────────
 
-async def _lister_smb(src, partage: str, chemin: str, secret: str | None, extensions) -> dict[str, dict]:
-    """{chemin_logique -> {chemin, taille, mtime, rel}} pour un sous-dossier d'un partage."""
+async def _lister_smb(src, partage: str, chemin: str, secret: str | None, extensions,
+                     illisibles: list[str] | None = None) -> dict[str, dict]:
+    """{chemin_logique -> {chemin, taille, mtime, rel}} pour un sous-dossier d'un partage. Les
+    sous-dossiers refusés par le NAS sont ajoutés à `illisibles` (chemins smb:// complets)."""
     entrees = await smb_service.walk_files(
         src.hote, partage, chemin, src.identifiant, secret, src.domaine, extensions
     )
+    if illisibles is not None:
+        illisibles.extend(f"smb://{src.hote}/{partage}{rel}" for rel in getattr(entrees, "illisibles", []))
     distants = {}
     for e in entrees:
         chemin_doc = f"smb://{src.hote}/{partage}{e['rel']}"
@@ -345,10 +349,11 @@ async def synchroniser(src, partage: str | None, chemin: str, secret: str | None
     if ctx:
         await ctx.report(progress=0, message="Énumération de la source…")
 
+    illisibles: list[str] = []
     if src.type == "smb":
         if not partage:
             raise ValueError("partage requis pour une source SMB")
-        distants = await _lister_smb(src, partage, chemin, secret, extensions)
+        distants = await _lister_smb(src, partage, chemin, secret, extensions, illisibles)
         prefixe = f"smb://{src.hote}/{partage}{chemin.rstrip('/')}".rstrip("/") + "/"
     else:
         distants = await _lister_local(src, chemin, extensions)
@@ -356,6 +361,15 @@ async def synchroniser(src, partage: str | None, chemin: str, secret: str | None
         prefixe = str(sous_chemin(src.chemin_base, chemin)).rstrip("/") + "/"
 
     indexes = await _lister_index(prefixe)
+    # Un dossier que le NAS a refusé d'ouvrir n'a pas été LU : ses documents déjà indexés ne sont pas
+    # « absents », on ne sait rien d'eux. On les écarte de la comparaison (ni absent, ni revenu).
+    if illisibles:
+        prefixes = tuple(d.rstrip("/") + "/" for d in illisibles)
+        indexes = {c: i for c, i in indexes.items() if not c.startswith(prefixes)}
+        log.warning("Synchro — dossiers non lus, laissés tels quels", source=src.libelle, chemin=chemin,
+                    nb=len(illisibles), dossiers=illisibles[:smb_service.MAX_ILLISIBLES_NOMMES])
+    recap_illisibles = ({"nb_dossiers_illisibles": len(illisibles),
+                         "dossiers_illisibles": illisibles[:smb_service.MAX_ILLISIBLES_NOMMES]} if illisibles else {})
 
     # 🔴 GARDE-FOU : un walk qui ne renvoie RIEN alors que l'index contient des documents
     # signifie presque toujours un incident (partage démonté, droits perdus, dossier renommé),
@@ -390,7 +404,7 @@ async def synchroniser(src, partage: str | None, chemin: str, secret: str | None
             await ctx.report(progress=100, message="Aucun écart de contenu")
         return {"nouveaux": 0, "modifies": 0, "absents": nb_absents, "deplaces": nb_deplaces,
                 "revenus": nb_revenus, "inchanges": ecarts["inchanges"], "traites": 0,
-                "copies": 0, "echecs": 0, "fichiers_en_echec": [], "annule": False}
+                "copies": 0, "echecs": 0, "fichiers_en_echec": [], "annule": False, **recap_illisibles}
 
     from routers.sources import _extraction_service
     service = _extraction_service()
@@ -427,4 +441,4 @@ async def synchroniser(src, partage: str | None, chemin: str, secret: str | None
             "echecs": len(en_echec),
             # Les premiers seulement : de quoi aller voir, sans gonfler le récap stocké en base.
             "fichiers_en_echec": en_echec[:MAX_ECHECS_NOMMES],
-            "annule": annule}
+            "annule": annule, **recap_illisibles}

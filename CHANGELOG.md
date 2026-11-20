@@ -6,6 +6,22 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.212.0] — 2026-11-20 — Un dossier fermé sur le NAS n'arrête plus l'indexation
+
+### Corrigé
+- **GED › Sources** : un seul sous-dossier que le NAS refuse d'ouvrir (droit retiré au compte de la
+  source, ex. `homes/Tom/Rapport-PDF`) faisait échouer **toute** l'indexation, sans créer une seule fiche.
+  Il est désormais **sauté**, le reste est indexé, et la fin de la tâche **nomme les dossiers non lus**.
+  Une racine de partage refusée reste un échec franc.
+- **Synchro** : les documents déjà indexés sous un dossier non lu ne sont plus marqués « absents » —
+  on ne sait rien d'eux, ils restent tels quels.
+- Paramètres › Sources : le résumé de synchro dit « ⚠ N dossier(s) non lu(s) (droits du compte) », et
+  l'info-bulle les nomme.
+
+Aucune étape applicative.
+
+---
+
 ## [v1.211.1] — 2026-11-20 — Une série retéléchargée après son renommage n'est plus oubliée
 
 ### Corrigé

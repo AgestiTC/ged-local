@@ -164,7 +164,12 @@ async def _index_smb(hote, partage, chemin, identifiant, secret, domaine, cle_pr
     except (TypeError, ValueError):
         taille_max = 2048 * 1024 * 1024
     nb_media = sum(1 for e in fichiers if media_a_cataloguer(Path(e["rel"]).suffix))
-    log.info("Indexation source SMB", hote=hote, partage=partage, nb=len(fichiers), nb_media_catalogue=nb_media)
+    illisibles = list(getattr(fichiers, "illisibles", []))
+    log.info("Indexation source SMB", hote=hote, partage=partage, nb=len(fichiers), nb_media_catalogue=nb_media,
+             nb_dossiers_illisibles=len(illisibles))
+    if cle_progression and illisibles and cle_progression in _progression:
+        # Remontés dans le résultat du job : « N dossier(s) non lu(s) », avec les premiers nommés.
+        _progression[cle_progression]["illisibles"] = illisibles
     if cle_progression:
         _prog_total(cle_progression, len(fichiers))
     try:

@@ -455,9 +455,14 @@ async def handler_indexation(ctx: JobContext) -> dict:
     finally:
         # Le compteur de ce job ne sert plus à personne : on le retire (sinon il s'accumule).
         prg = srcmod._progression.pop(cle, None) or {}
+    illisibles = prg.get("illisibles") or []
     log.info("Job indexation terminé", source_id=sid, annule=annule,
-             total=prg.get("total"), fait=prg.get("fait"))
-    return {"total": prg.get("total"), "indexes": prg.get("fait"), "annule": annule}
+             total=prg.get("total"), fait=prg.get("fait"), nb_dossiers_illisibles=len(illisibles))
+    resultat = {"total": prg.get("total"), "indexes": prg.get("fait"), "annule": annule}
+    if illisibles:
+        from services.smb_service import MAX_ILLISIBLES_NOMMES
+        resultat.update(nb_dossiers_illisibles=len(illisibles), dossiers_illisibles=illisibles[:MAX_ILLISIBLES_NOMMES])
+    return resultat
 
 
 @register("sync_source")
