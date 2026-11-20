@@ -7,6 +7,7 @@ import { Tag, X, Plus, Check } from 'lucide-react'
 import { clsx } from 'clsx'
 import { documentsApi } from '../../api'
 import { useToast } from '../common/Toast'
+import type { MetadonneeIA } from '../../types'
 
 interface Props {
   documentId: string
@@ -19,10 +20,12 @@ interface Props {
   onSave?: (valeurs: string[]) => Promise<void>
   labelSingulier?: string
   onUpdate?: (valeurs: string[]) => void
+  /** Fiche renvoyée par le serveur après un PATCH direct (porte la marque « corrigé à la main », B7). */
+  onMeta?: (meta: MetadonneeIA) => void
   readonly?: boolean
 }
 
-export default function TagManager({ documentId, tags, field = 'tags', onSave, labelSingulier, onUpdate, readonly = false }: Props) {
+export default function TagManager({ documentId, tags, field = 'tags', onSave, labelSingulier, onUpdate, onMeta, readonly = false }: Props) {
   const [editing, setEditing] = useState(false)
   const [localTags, setLocalTags] = useState<string[]>(tags)
   const [nouveauTag, setNouveauTag] = useState('')
@@ -66,6 +69,7 @@ export default function TagManager({ documentId, tags, field = 'tags', onSave, l
         const payload = field === 'tags' ? { tags: aEnvoyer } : { mots_cles: aEnvoyer }
         const meta = await documentsApi.patchMetadata(documentId, payload)
         onUpdate?.((field === 'tags' ? meta.tags : meta.mots_cles) ?? aEnvoyer)
+        onMeta?.(meta)
       }
       setEditing(false)
       toast.success('Enregistré')

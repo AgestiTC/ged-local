@@ -13,6 +13,7 @@ import type {
   GenerateReportRequest,
   Job,
   MetadonneeIA,
+  ChampCorrigeable,
   PromptPreset,
   Template,
 } from '../types'
@@ -116,7 +117,9 @@ export const documentsApi = {
   getMetadata: (id: string) =>
     apiClient.get<MetadonneeIA>(`/documents/${id}/metadata`).then(r => r.data),
 
-  patchMetadata: (id: string, data: Partial<Pick<MetadonneeIA, 'tags' | 'categorie' | 'sous_categorie' | 'resume' | 'niveau_confidentialite' | 'mots_cles' | 'entites'>>) =>
+  // Chaque champ envoyé est une correction faite à la main (B7) ; `rendre_a_ia` lève la protection.
+  patchMetadata: (id: string, data: Partial<Pick<MetadonneeIA, 'tags' | 'categorie' | 'sous_categorie' | 'resume' | 'niveau_confidentialite' | 'mots_cles' | 'entites'>>
+    & { rendre_a_ia?: ChampCorrigeable[] }) =>
     apiClient.patch<MetadonneeIA>(`/documents/${id}/metadata`, data).then(r => r.data),
 
   getVersions: (id: string) =>
@@ -632,7 +635,8 @@ export const searchApi = {
     apiClient.get<{ total: number; tags: Array<{ tag: string; nb_documents: number }> }>('/search/tags').then(r => r.data),
 
   getCategories: () =>
-    apiClient.get<{ total: number; categories: Array<{ categorie: string; nb_documents: number }> }>(
+    // `liste` = liste fermée + catégories des règles, proposée à la correction (B7).
+    apiClient.get<{ total: number; categories: Array<{ categorie: string; nb_documents: number }>; liste?: string[] }>(
       '/search/categories'
     ).then(r => r.data),
 }

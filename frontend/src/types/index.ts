@@ -59,7 +59,14 @@ export interface MetadonneeIA {
   mots_cles?: string[]
   niveau_confidentialite: 'normal' | 'confidentiel' | 'restreint'
   modele_utilise?: string
+  /** Champs corrigés à la main, que l'IA ne réécrit plus (plan RAG, B7). */
+  corrige_main?: ChampCorrigeable[]
+  corrige_le?: string | null
 }
+
+/** Champs d'une fiche IA qu'une correction faite à la main protège (B7). */
+export type ChampCorrigeable = 'categorie' | 'sous_categorie' | 'tags' | 'resume' | 'mots_cles' | 'entites'
+  | 'niveau_confidentialite'
 
 // --- Jobs ---
 

@@ -28,7 +28,7 @@ from sqlalchemy.orm import selectinload
 from config import get_settings
 from logger import get_logger
 from models.document import Document
-from services import categories, clamav_service, classement_echecs, front_matter, ia_echecs, prompts, regles_classement, \
+from services import categories, clamav_service, corrections, classement_echecs, front_matter, ia_echecs, prompts, regles_classement, \
     transcription_service
 from models.embedding import Embedding
 from models.fait_document import FaitDocument
@@ -141,6 +141,13 @@ def _niveau_conf(valeur) -> str:
     """Normalise le niveau de confidentialité IA vers une valeur autorisée (défaut « normal »)."""
     n = valeur.strip().lower() if isinstance(valeur, str) else ""
     return n if n in _NIVEAUX_CONF else "normal"
+
+
+def _entites(data: dict) -> dict:
+    """Entités de la réponse IA, toujours un objet : `None` s'écrirait en JSON `null`, que le déclencheur
+    de recherche de `metadonnees_ia` refuse (`jsonb_each`) — l'enrichissement entier échouait."""
+    e = data.get("entites")
+    return e if isinstance(e, dict) else {}
 
 
 def _sans_nul(t: str) -> str:
@@ -876,7 +883,7 @@ class ExtractionService:
         meta = (await db.execute(select(MetadonneeIA).where(MetadonneeIA.document_id == doc.id))).scalar_one_or_none()
         if meta is None:
             db.add(MetadonneeIA(document_id=doc.id, tags=tags, niveau_confidentialite="normal"))
-        else:
+        elif "tags" not in corrections.manuels(meta):   # étiquettes corrigées à la main (B7) : intouchées
             meta.tags = regles_classement.fusionner(meta.tags or [], tags)
         await db.flush()
 
@@ -918,9 +925,17 @@ class ExtractionService:
         await db.flush()
         await _purger_archives(db, doc.id)
 
-        # Supprimer embeddings et métadonnées obsolètes (seront régénérés)
+        # Supprimer embeddings et métadonnées obsolètes (seront régénérés) — SAUF les corrections faites
+        # à la main (B7) : la fiche est reposée réduite à elles, l'IA remplira le reste.
+        ancienne_meta = (await db.execute(
+            select(MetadonneeIA).where(MetadonneeIA.document_id == doc.id))).scalar_one_or_none()
+        garde = corrections.instantane(ancienne_meta)
         await db.execute(delete(Embedding).where(Embedding.document_id == doc.id))
         await db.execute(delete(MetadonneeIA).where(MetadonneeIA.document_id == doc.id))
+        if ancienne_meta is not None:
+            db.expunge(ancienne_meta)   # supprimée en SQL : la session ne doit plus la suivre
+        if garde is not None:
+            db.add(corrections.reposer(doc.id, garde))
         # Faits lus par l'IA en mode Question (B6) : périmés avec l'ancien contenu (l'empreinte du
         # texte suffirait à les écarter, on ne garde simplement pas de lignes mortes).
         await db.execute(delete(FaitDocument).where(FaitDocument.document_id == doc.id))
@@ -989,9 +1004,12 @@ class ExtractionService:
 
         # Le NOM DU FICHIER est souvent le signal le plus fiable pour classer (ex.
         # « TC-Carburant.pdf » → note de frais), surtout quand un scan rend peu de texte OCR.
+        # Corrections faites à la main sur des documents proches (B7) : montrées comme exemples.
+        exemples = await corrections.exemples_pour(db, doc)
         prompt = (
             f"{prompts.texte('enrichissement')}\n\n"
-            f"Nom du fichier : {doc.nom or '(inconnu)'}\n\n"
+            + (f"{exemples}\n\n" if exemples else "")
+            + f"Nom du fichier : {doc.nom or '(inconnu)'}\n\n"
             f"Document à analyser :\n{texte_tronque}"
         )
 
@@ -1088,19 +1106,17 @@ class ExtractionService:
                 categorie, sous_categorie, tags_finaux = impose["categorie"], impose["sous_categorie"], impose["tags"]
 
             if existing_meta:
-                if existing_meta.categorie_manuelle:
-                    # Corrigée à la main : un nouvel enrichissement ne l'écrase plus.
-                    categorie, origine = existing_meta.categorie, existing_meta.categorie_origine
-                existing_meta.categorie = categorie
-                existing_meta.categorie_origine = origine
-                existing_meta.sous_categorie = sous_categorie
-                existing_meta.tags = tags_finaux
-                existing_meta.resume = data.get("resume")
-                existing_meta.langue = data.get("langue")
-                existing_meta.entites = data.get("entites")
-                existing_meta.mots_cles = data.get("mots_cles") or []
-                existing_meta.niveau_confidentialite = _niveau_conf(data.get("niveau_confidentialite"))
-                existing_meta.modele_utilise = modele
+                # Champs corrigés à la main (B7 ; la catégorie depuis A3a) : un nouvel enrichissement ne
+                # les écrase plus — la valeur de l'utilisateur reste, l'IA remplit le reste.
+                valeurs = corrections.valeurs_a_ecrire(existing_meta, {
+                    "categorie": categorie, "categorie_origine": origine, "sous_categorie": sous_categorie,
+                    "tags": tags_finaux, "resume": data.get("resume"), "langue": data.get("langue"),
+                    "entites": _entites(data), "mots_cles": data.get("mots_cles") or [],
+                    "niveau_confidentialite": _niveau_conf(data.get("niveau_confidentialite")),
+                    "modele_utilise": modele,
+                })
+                for champ, valeur in valeurs.items():
+                    setattr(existing_meta, champ, valeur)
                 meta = existing_meta
             else:
                 meta = MetadonneeIA(
@@ -1111,7 +1127,7 @@ class ExtractionService:
                     tags=tags_finaux,
                     resume=data.get("resume"),
                     langue=data.get("langue"),
-                    entites=data.get("entites"),
+                    entites=_entites(data),
                     mots_cles=data.get("mots_cles") or [],
                     niveau_confidentialite=_niveau_conf(data.get("niveau_confidentialite")),
                     modele_utilise=modele,

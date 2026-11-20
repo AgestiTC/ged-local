@@ -6,6 +6,31 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.209.0] — 2026-11-20 — Vos corrections ne sont plus défaites par l'IA
+
+### Ajouté
+- **Fiche document › Catégorie › Corriger** : la catégorie et la sous-catégorie se corrigent enfin à la
+  main (la liste fermée est proposée, une catégorie à soi reste possible).
+- Tout champ corrigé à la main sur la fiche (catégorie, étiquettes, résumé, entités, mots-clés) porte la
+  marque **« corrigé à la main »** et n'est plus remplacé par l'IA : ni « Relancer l'IA », ni le rattrapage
+  de nuit, ni une **nouvelle version du fichier** (avant, elle effaçait toute la fiche, corrections
+  comprises), ni une règle de classement d'emplacement. **« Rendre à l'IA »** lève la marque.
+- Vos corrections de catégorie servent d'**exemples** à l'IA pour classer les documents proches (même
+  dossier d'abord) — prompt `enrichissement.exemples`, modifiable dans Paramètres › Prompts système.
+
+### Corrigé
+- Un enrichissement dont la réponse de l'IA n'avait pas d'« entités » échouait sous PostgreSQL (JSON
+  `null` refusé par l'index de recherche) : il écrit désormais des entités vides.
+
+### Choix assumés
+- Une correction l'emporte sur une règle de classement d'emplacement : c'est le choix le plus précis.
+- Les catégories déjà corrigées avant cette version (A3a) sont reprises telles quelles ; les étiquettes,
+  résumés, etc. corrigés AVANT cette version ne portent pas la marque (rien ne les distinguait).
+
+Aucune étape applicative : les colonnes se créent au démarrage.
+
+---
+
 ## [v1.208.0] — 2026-11-20 — Le mode Question ne relit plus un document déjà lu
 
 ### Modifié

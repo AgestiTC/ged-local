@@ -387,6 +387,17 @@ La catégorie est obligatoirement l'une des valeurs listées, écrite à l'ident
 ))
 
 _enregistrer(Prompt(
+    cle="enrichissement.exemples",
+    usage="enrichissement",
+    sortie="texte",
+    description="Ajouté au prompt « enrichissement » quand l'utilisateur a corrigé à la main la catégorie de "
+    "documents proches : ces corrections servent d'exemples (plan RAG B7, services/corrections.py).",
+    texte="""Exemples de documents proches dont l'utilisateur a corrigé le classement à la main. Pour un document semblable, suis ses choix :
+{exemples}""",
+    variables=("exemples",),
+))
+
+_enregistrer(Prompt(
     cle="vision",
     usage="vision",
     sortie="texte",

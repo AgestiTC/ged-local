@@ -116,11 +116,15 @@ async def appliquer(db: AsyncSession, doc, regle: RegleClassement, tags_en_plus:
         )
         db.add(meta)
     else:
-        if regle.classement == "fixe" or not meta.categorie:
+        # Une correction faite à la main (B7) l'emporte sur la règle : c'est le choix le plus précis.
+        from services import corrections
+        manuels = corrections.manuels(meta)
+        if "categorie" not in manuels and (regle.classement == "fixe" or not meta.categorie):
             meta.categorie = regle.categorie or meta.categorie
-        if regle.classement == "fixe" or not meta.sous_categorie:
+        if "sous_categorie" not in manuels and (regle.classement == "fixe" or not meta.sous_categorie):
             meta.sous_categorie = regle.sous_categorie or meta.sous_categorie
-        meta.tags = fusionner(tags, meta.tags or [])
+        if "tags" not in manuels:
+            meta.tags = fusionner(tags, meta.tags or [])
     await db.flush()
     log.info("Règle de classement appliquée", doc_id=str(doc.id), regle=regle.libelle,
              classement=regle.classement, tags=tags)
