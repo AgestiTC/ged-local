@@ -31,5 +31,9 @@ class RagRetour(Base):
     correction: Mapped[str | None] = mapped_column(Text, comment="réponse corrigée par l'utilisateur")
     sources: Mapped[dict | None] = mapped_column(
         JSONB, comment="{id du document: pertinent | hors_sujet} — seulement les documents jugés")
+    # Vecteur de la question (préfixe 1024-d) pour retrouver les questions proches (B4), et le modèle
+    # d'embeddings qui l'a produit (un autre modèle = vecteur recalculé).
+    embedding_question: Mapped[list | None] = mapped_column(JSONB, comment="vecteur de la question (B4)")
+    modele_embedding: Mapped[str | None] = mapped_column(Text, comment="modèle du vecteur (B4)")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())

@@ -914,6 +914,9 @@ async def _backup_scheduler() -> None:
         # Journal des questions posées à l'IA (rag_questions_retention_jours ; 180 j par défaut).
         from services import journal_questions
         await journal_questions.purger_anciens()
+        # Vecteurs des questions jugées qui n'en ont pas encore (apprentissage du classement, B4).
+        from services import apprentissage_rag
+        await apprentissage_rag.completer_vecteurs()
         # Échecs IA : 30 jours suffisent à voir une tendance (ia_echecs.CONSERVATION_JOURS).
         from services import ia_echecs
         await ia_echecs.purger()

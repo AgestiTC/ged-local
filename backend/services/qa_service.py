@@ -452,6 +452,12 @@ async def repondre(question: str, model: str | None = None) -> dict:
 
     async with AsyncSessionLocal() as db:
         candidats = await recuperer(intent, db)
+        # Le classement apprend des retours (plan RAG, B4) : même ajustement borné que la GED.
+        from services import apprentissage_rag
+        candidats, _ = apprentissage_rag.ajuster(
+            candidats, await apprentissage_rag.votes_pour(question, db),
+            cle=lambda c: c["id"], score=lambda c: c.get("score") or 0.0,
+            avec_score=lambda c, s: {**c, "score": round(s, 3)})
     t_recup = time.monotonic()
 
     faits = await extraire_faits(candidats, model)

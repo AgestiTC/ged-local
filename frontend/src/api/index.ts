@@ -1091,6 +1091,7 @@ export interface SystemConfig {
   notif_idees_frequence?: ConfigEntry
   audit_retention_jours?: ConfigEntry
   rag_questions_retention_jours?: ConfigEntry
+  rag_apprentissage?: ConfigEntry
   concurrence_gpu?: ConfigEntry; concurrence_io?: ConfigEntry
   lots_ia_plage_debut?: ConfigEntry; lots_ia_plage_fin?: ConfigEntry
   prewarm_enabled?: ConfigEntry
@@ -1141,6 +1142,7 @@ export interface ConfigUpdate {
   notif_idees_frequence?: string  // cloche : bilan « idées d'évolution » — mensuel | trimestriel | desactive
   audit_retention_jours?: string  // conservation du journal d'audit (0 = tout garder)
   rag_questions_retention_jours?: string  // journal des questions à l'IA (B2 ; 180 par défaut, 0 = tout garder)
+  rag_apprentissage?: string  // « 1 » : le classement apprend des retours 👍/👎 (B4 ; éteint par défaut)
   concurrence_gpu?: string; concurrence_io?: string   // concurrence worker (GPU / I/O)
   rattrapage_nuit_heure?: string; rattrapage_nuit_plafond?: string   // rattrapage de nuit (plafond 0 = coupé)
   lots_ia_plage_debut?: string; lots_ia_plage_fin?: string   // plage des lots IA, « HH:MM » (vides = toujours)
@@ -1322,6 +1324,8 @@ export const journalQuestionsApi = {
     apiClient.get<{
       total: number; retention_jours: number; questions: QuestionJournal[]
       retours: { utile: number; inutile: number; corrigees: number }
+      /** Apprentissage du classement (B4) : réglage, questions dont des sources sont jugées, vecteurs prêts. */
+      apprentissage?: { actif: boolean; questions_jugees: number; vectorisees: number }
     }>('/journal-questions', { params }).then(r => r.data),
   detail: (id: string) => apiClient.get<QuestionJournalDetail>(`/journal-questions/${id}`).then(r => r.data),
   juger: (id: string, patch: RetourPatch) =>

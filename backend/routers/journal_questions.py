@@ -12,9 +12,9 @@ from __future__ import annotations
 import uuid
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
-from sqlalchemy import case, delete, func, select
+from sqlalchemy import Text, case, cast, delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from database import get_db
@@ -104,8 +104,14 @@ async def lister(request: Request, origine: str | None = None, tous: bool = Fals
                               .outerjoin(RagRetour, jointure).where(*filtres))).scalar_one()
     lignes = (await db.execute(select(RagQuestion, RagRetour).outerjoin(RagRetour, jointure).where(*filtres)
                                .order_by(RagQuestion.created_at.desc()).limit(limit).offset(offset))).all()
+    # Apprentissage du classement (B4) : réglage et retours qui jugent des documents (toutes questions).
+    from services import apprentissage_rag
+    jugees = (await db.execute(select(func.count(), func.count(RagRetour.embedding_question))
+                               .where(cast(RagRetour.sources, Text) != "{}"))).one()
     return {"total": total, "retention_jours": journal_questions.retention_jours(),
             "retours": {"utile": bilan[0], "inutile": bilan[1], "corrigees": bilan[2]},
+            "apprentissage": {"actif": apprentissage_rag.actif(), "questions_jugees": jugees[0],
+                              "vectorisees": jugees[1]},
             "questions": [_resume(q, r) for q, r in lignes]}
 
 
@@ -128,7 +134,8 @@ class RetourIn(BaseModel):
 
 
 @router.put("/journal-questions/{qid}/retour")
-async def juger(qid: str, body: RetourIn, request: Request, db: AsyncSession = Depends(get_db)) -> dict:
+async def juger(qid: str, body: RetourIn, request: Request, taches: BackgroundTasks,
+                db: AsyncSession = Depends(get_db)) -> dict:
     """Enregistre le retour (un clic suffit : chaque champ s'envoie seul). Rend le retour tel qu'il est gardé."""
     q = await _une(qid, request, db)
     _, qui = role_appelant(request)
@@ -167,6 +174,11 @@ async def juger(qid: str, body: RetourIn, request: Request, db: AsyncSession = D
         return {"retour": None}
     await db.commit()
     await db.refresh(r)
+    if r.sources and r.embedding_question is None:
+        # Vecteur de la question pour l'apprentissage du classement (B4) — APRÈS la réponse : le clic
+        # ne doit pas attendre Ollama. Raté (Ollama occupé), le worker le reprend.
+        from services import apprentissage_rag
+        taches.add_task(apprentissage_rag.completer_vecteurs, 5)
     return {"retour": _retour(r)}
 
 
