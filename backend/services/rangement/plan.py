@@ -329,6 +329,22 @@ async def nouveaux_elements(db: AsyncSession, depot: Depot, emp: Emplacement) ->
                   if posixpath.dirname(c) not in attente)
 
 
+def normaliser_sous(sous: str | None) -> str | None:
+    """Le dossier auquel on limite un calcul ou un lot (« Choisir ce qu'on range », 14/11/2026), relatif à
+    l'emplacement : `Tom/Factures`. Vide, « / » ou absent = tout l'emplacement. Un `..` est refusé."""
+    s = (sous or "").replace("\\", "/").strip().strip("/")
+    if not s:
+        return None
+    if ".." in s.split("/"):
+        raise ValueError("Le dossier ne peut pas remonter (« .. »).")
+    return s
+
+
+def dans_le_dossier(chemin: str, sous: str | None) -> bool:
+    """`chemin` est-il `sous` ou en dessous ? Sans `sous`, tout l'emplacement en est."""
+    return sous is None or chemin == sous or chemin.startswith(sous + "/")
+
+
 def _racines(noeuds) -> tuple[set[str], set[str]]:
     """(nœuds de 1er niveau, ceux d'entre eux rangés par la règle des séries)."""
     racine = {n.chemin for n in noeuds if "/" not in n.chemin}
@@ -464,10 +480,14 @@ async def proposition_pour(db: AsyncSession, emplacement_id: int, chemin: str) -
 
 
 async def calculer(db: AsyncSession, depot: Depot, emp: Emplacement, *, ia: ProposeurIA | None = None,
-                   arret: Callable[[], bool] | None = None, nouveaux_seulement: bool = False) -> dict:
+                   arret: Callable[[], bool] | None = None, nouveaux_seulement: bool = False,
+                   sous: str | None = None) -> dict:
     """Recalcule les propositions d'un emplacement. Règles d'abord ; l'IA (si fournie) pour le reste.
     `nouveaux_seulement` (après un scan, étape 11) : ne traite que les éléments sans proposition, et ne
-    retire rien — l'IA n'est pas réinterrogée sur ce qu'elle a déjà proposé."""
+    retire rien — l'IA n'est pas réinterrogée sur ce qu'elle a déjà proposé.
+    `sous` (« commencer petit », 14/11/2026) : seuls les éléments de ce dossier sont calculés, et seules
+    LEURS propositions disparues sont retirées ; le reste de l'emplacement n'est pas touché."""
+    sous = normaliser_sous(sous)
     partage = partage_de(emp)
     noeuds = list((await db.execute(select(PlanNoeud).where(PlanNoeud.partage == partage))).scalars().all()) \
         if partage else []
@@ -494,11 +514,13 @@ async def calculer(db: AsyncSession, depot: Depot, emp: Emplacement, *, ia: Prop
     #: L'IA a lâché une fois (injoignable, délai) : on ne l'attend plus pour les suivants. Sans ça, chaque
     #: élément attendait ~25 s ses nouvelles tentatives — 4 min pour 9 dossiers à l'essai du 13/11/2026.
     ia_hors_service: str | None = None
-    attente = await _renommer_dossiers_series(db, depot, emp, noeud_series, compte, nouveaux_seulement)
+    attente = await _renommer_dossiers_series(db, depot, emp, noeud_series, compte, nouveaux_seulement, sous)
     vus: set[str] = set()
     for c in await candidats(depot, emp, racine, racines_series):
         if arret is not None and arret():
             break
+        if not dans_le_dossier(c.chemin, sous):
+            continue
         if c.parent in attente:
             # Son dossier de série va être renommé : le pack attend le nouveau nom (il sera proposé
             # au calcul qui suit le rangement). Une proposition ouverte vers l'ancien nom est retirée.
@@ -563,17 +585,19 @@ async def calculer(db: AsyncSession, depot: Depot, emp: Emplacement, *, ia: Prop
         compte[statut] += 1
     if not nouveaux_seulement and (arret is None or not arret()):
         for chemin, p in existantes.items():   # disparus de la carte : la proposition n'a plus d'objet
-            if chemin not in vus and not p.nouveau_nom:   # un renommage d'épisode a son propre calcul
+            if chemin not in vus and not p.nouveau_nom and dans_le_dossier(chemin, sous):
+                # (un renommage d'épisode a son propre calcul ; hors du dossier choisi, on ne sait rien)
                 await db.delete(p)
                 compte["retirees"] += 1
     await db.commit()
-    log.info("Plan de classement calculé", emplacement_id=emp.id, ia_hors_service=bool(ia_hors_service), **compte)
-    return {"statut": "termine", **compte, "ia_hors_service": ia_hors_service}
+    log.info("Plan de classement calculé", emplacement_id=emp.id, sous=sous,
+             ia_hors_service=bool(ia_hors_service), **compte)
+    return {"statut": "termine", **compte, "ia_hors_service": ia_hors_service, "sous": sous}
 
 
 async def _renommer_dossiers_series(db: AsyncSession, depot: Depot, emp: Emplacement,
                                     noeud_series: dict[str, PlanNoeud], compte: dict,
-                                    nouveaux_seulement: bool) -> set[str]:
+                                    nouveaux_seulement: bool, sous: str | None = None) -> set[str]:
     """Propose le renommage des dossiers de série au nom technique (un renommage SUR PLACE, comme un
     titre d'épisode : `nouveau_nom`, destination = la rubrique). Une décision humaine est gardée tant
     que le nom proposé ne change pas. Rend les dossiers dont le renommage n'est pas refusé."""
@@ -584,6 +608,11 @@ async def _renommer_dossiers_series(db: AsyncSession, depot: Depot, emp: Emplace
     attente: set[str] = set()
     for r in voulus:
         p = existantes.get(r.chemin)
+        if not dans_le_dossier(r.chemin, sous):
+            # Hors du dossier choisi : on n'y touche pas, mais son contenu attend toujours le renommage.
+            if p is None or p.statut != "refusee":
+                attente.add(r.chemin)
+            continue
         garder = p is not None and (nouveaux_seulement or (
             p.nouveau_nom == r.nouveau and p.statut in ("validee", "refusee", "rangee")))
         if not garder:
@@ -602,7 +631,7 @@ async def _renommer_dossiers_series(db: AsyncSession, depot: Depot, emp: Emplace
     if not nouveaux_seulement:
         chemins = {r.chemin for r in voulus}
         for chemin, p in existantes.items():
-            if chemin not in chemins and p.statut == "proposee":
+            if chemin not in chemins and p.statut == "proposee" and dans_le_dossier(chemin, sous):
                 await db.delete(p)
                 compte["retirees"] += 1
     await db.flush()

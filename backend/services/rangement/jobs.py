@@ -228,7 +228,8 @@ async def _handler_plan(ctx: job_worker.JobContext) -> dict:
             avec_ia = ctx.type != "plan_regles" and p.get("ia", True)
             return await plan.calculer(db, depot, emp, ia=plan.proposer_par_ia if avec_ia else None,
                                        arret=lambda: ctx.cancelled,
-                                       nouveaux_seulement=bool(p.get("nouveaux_seulement")))
+                                       nouveaux_seulement=bool(p.get("nouveaux_seulement")),
+                                       sous=p.get("sous"))
 
 
 def cle_verrou_plan(emplacement_id: int) -> str:

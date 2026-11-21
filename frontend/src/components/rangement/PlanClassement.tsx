@@ -14,6 +14,7 @@ import { useToast } from '../common/Toast'
 import { confirmerTexte, saisirTexte } from '../common/Confirmation'
 import { tailleLisible } from '../../utils/formatInventaire'
 import LotsRangement from './LotsRangement'
+import { dansLeDossier, dossiersProposables, normaliserDossier } from './choixRangement'
 
 const LIBELLES_STATUT: Record<StatutProposition, string> = {
   proposee: 'À décider', validee: 'Validées', refusee: 'Refusées', en_place: 'Déjà bien placés', sans_place: 'Sans place',
@@ -36,7 +37,13 @@ export function emplacementsDuPlan(liste: EmplacementInventaire[]): EmplacementI
 }
 
 /** Message après « Calculer » : lancé, ou déjà en file (aucun calcul de plus). PURE. */
-export function messageCalcul(statut: string, ia: boolean): string {
+export function messageCalcul(statut: string, ia: boolean, sous = ''): string {
+  const dossier = normaliserDossier(sous)
+  const base = messageCalculBase(statut, ia)
+  return dossier ? `${base} Seulement le dossier « ${dossier} ».` : base
+}
+
+function messageCalculBase(statut: string, ia: boolean): string {
   if (statut === 'deja_en_file') {
     return ia ? "Un calcul (règles + IA) attend déjà pour cet emplacement : c'est lui qui fera le travail, rien n'est relancé en double."
       : "Un calcul par les règles attend déjà pour cet emplacement : rien n'est relancé en double."
@@ -55,6 +62,9 @@ export default function PlanClassement() {
   const [filtre, setFiltre] = useState<StatutProposition>('proposee')
   const [occupe, setOccupe] = useState(false)
   const [nouvelleRegle, setNouvelleRegle] = useState({ type: 'motif_nom', valeur: '', noeud_id: 0, priorite: 50 })
+  // Choisir ce qu'on range (14/11/2026) : un dossier de l'emplacement limite la liste, le calcul et le lot.
+  const [sous, setSous] = useState('')
+  const dossier = normaliserDossier(sous)
 
   const emp = emplacements?.find(e => e.id === choisi) ?? null
   const partage = emp ? partageDe(emp) : ''
@@ -77,23 +87,27 @@ export default function PlanClassement() {
   }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { void charger() }, [choisi])
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { setSous('') }, [choisi])
 
+  const dossiers = useMemo(() => dossiersProposables(props.map(p => p.chemin)), [props])
+  const dansPerimetre = useMemo(() => props.filter(p => dansLeDossier(p.chemin, dossier)), [props, dossier])
   const compte = useMemo(() => {
     const c: Record<string, number> = {}
-    props.forEach(p => { c[p.statut] = (c[p.statut] ?? 0) + 1 })
+    dansPerimetre.forEach(p => { c[p.statut] = (c[p.statut] ?? 0) + 1 })
     return c
-  }, [props])
-  const visibles = props.filter(p => p.statut === filtre)
+  }, [dansPerimetre])
+  const visibles = dansPerimetre.filter(p => p.statut === filtre)
   // Renommages d'épisodes encore ouverts, par série (`Series/<série>/S01/…`) : ils n'ont pas de règle,
   // donc pas de « Valider ses propositions » — sans ce regroupement, un clic par fichier.
   const renommagesParSerie = useMemo(() => {
     const m = new Map<string, number>()
-    props.forEach(p => {
+    dansPerimetre.forEach(p => {
       const morceaux = p.chemin.split('/')
       if (p.nouveau_nom && p.statut === 'proposee' && morceaux.length > 2) m.set(morceaux[1], (m.get(morceaux[1]) ?? 0) + 1)
     })
     return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0], 'fr'))
-  }, [props])
+  }, [dansPerimetre])
   const nbRenommages = renommagesParSerie.reduce((s, [, n]) => s + n, 0)
   const validerRenommages = (serie?: string) => {
     if (!emp) return
@@ -109,8 +123,8 @@ export default function PlanClassement() {
     if (!emp) return
     setOccupe(true)
     try {
-      const r = await planApi.calculer(emp.id, ia)
-      toast.success(messageCalcul(r.statut, ia))
+      const r = await planApi.calculer(emp.id, ia, dossier)
+      toast.success(messageCalcul(r.statut, ia, dossier))
       await charger()
     } catch (err) { toast.error(extractApiError(err, 'Action impossible')) } finally { setOccupe(false) }
   }
@@ -170,6 +184,17 @@ export default function PlanClassement() {
                 className="px-2 py-1.5 border border-gray-300 rounded hover:bg-gray-50"><RefreshCw size={15} /></button>
             </div>
           </div>
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <label className="text-gray-600" htmlFor="plan-sous">Limiter au dossier</label>
+            <input id="plan-sous" list="plan-sous-liste" value={sous} onChange={e => setSous(e.target.value)}
+              placeholder="tout l'emplacement" className="px-2 py-1 text-sm border border-gray-300 rounded font-mono w-72 max-w-full" />
+            <datalist id="plan-sous-liste">{dossiers.map(d => <option key={d} value={d} />)}</datalist>
+            {dossier && <button type="button" onClick={() => setSous('')}
+              className="text-xs px-2 py-1 border border-gray-300 rounded hover:bg-gray-50">Tout l'emplacement</button>}
+            <span className="text-xs text-gray-500">
+              {dossier ? `Liste, calcul et lot ne portent que sur « ${dossier} » — pour commencer petit.`
+                : "Pour commencer petit : choisis un dossier, la liste, le calcul et le lot s'y limitent."}</span>
+          </div>
           <div className="flex flex-wrap gap-1" role="tablist">
             {(Object.keys(LIBELLES_STATUT) as StatutProposition[]).map(s => (
               <button key={s} type="button" role="tab" aria-selected={filtre === s} onClick={() => setFiltre(s)}
@@ -204,8 +229,9 @@ export default function PlanClassement() {
               </ul>
             </div>
           )}
-          {props.length === 0 && <p className="text-sm text-gray-500">Pas encore de propositions : lance un calcul.</p>}
-          {props.length > 0 && visibles.length === 0 && <p className="text-sm text-gray-500">Rien dans cette catégorie.</p>}
+          {dansPerimetre.length === 0 && <p className="text-sm text-gray-500">
+            {dossier ? `Aucune proposition dans « ${dossier} » : lance un calcul pour ce dossier.` : 'Pas encore de propositions : lance un calcul.'}</p>}
+          {dansPerimetre.length > 0 && visibles.length === 0 && <p className="text-sm text-gray-500">Rien dans cette catégorie.</p>}
           <ul className="space-y-2">
             {visibles.map(p => (
               <li key={p.id} className="border border-gray-200 rounded-lg p-3 min-w-0">
@@ -249,7 +275,7 @@ export default function PlanClassement() {
         </section>
       )}
 
-      {emp && noeuds.length > 0 && <LotsRangement emplacementId={emp.id} apresChangement={() => void charger()} />}
+      {emp && noeuds.length > 0 && <LotsRangement emplacementId={emp.id} sous={dossier} apresChangement={() => void charger()} />}
 
       {emp && noeuds.length > 0 && (
         <div className="grid gap-4 xl:grid-cols-2">

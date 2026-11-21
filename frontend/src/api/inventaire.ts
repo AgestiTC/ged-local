@@ -176,8 +176,10 @@ export const planApi = {
   supprimerRegle: (id: number) => apiClient.delete(`/inventaire/plan/regles/${id}`).then(r => r.data),
   titres: (emplacementId: number) =>
     apiClient.post<Lancement>(`/inventaire/plan/titres/${emplacementId}`).then(r => r.data),
-  calculer: (emplacementId: number, ia: boolean) =>
-    apiClient.post<Lancement>(`/inventaire/plan/calcul/${emplacementId}`, null, { params: { ia } }).then(r => r.data),
+  /** `sous` : seulement ce dossier de l'emplacement (vide = tout). */
+  calculer: (emplacementId: number, ia: boolean, sous = '') =>
+    apiClient.post<Lancement>(`/inventaire/plan/calcul/${emplacementId}`, null,
+      { params: { ia, sous: sous || undefined } }).then(r => r.data),
   propositions: (emplacementId: number) =>
     apiClient.get<{ propositions: PlanProposition[]; compte: Record<string, number> }>(
       '/inventaire/plan/propositions', { params: { emplacement_id: emplacementId } }).then(r => r.data),
@@ -222,11 +224,14 @@ export interface LotRangement {
 }
 
 export const rangementApi = {
-  apercu: (emplacementId: number) =>
+  /** `sous` : seulement ce dossier de l'emplacement (vide = tout). */
+  apercu: (emplacementId: number, sous = '') =>
     apiClient.post<{ operations: OperationLot[]; nb: number; octets: number }>(
-      '/inventaire/rangement/apercu', { emplacement_id: emplacementId }).then(r => r.data),
-  creerLot: (emplacementId: number, libelle: string) =>
-    apiClient.post<LotRangement>('/inventaire/rangement/lots', { emplacement_id: emplacementId, libelle }).then(r => r.data),
+      '/inventaire/rangement/apercu', { emplacement_id: emplacementId, sous: sous || null }).then(r => r.data),
+  /** `propositionIds` : les cases cochées de l'aperçu (une liste vide ne range RIEN). */
+  creerLot: (emplacementId: number, libelle: string, propositionIds: number[], sous = '') =>
+    apiClient.post<LotRangement>('/inventaire/rangement/lots',
+      { emplacement_id: emplacementId, libelle, proposition_ids: propositionIds, sous: sous || null }).then(r => r.data),
   lots: (emplacementId: number) =>
     apiClient.get<{ lots: LotRangement[] }>('/inventaire/rangement/lots', { params: { emplacement_id: emplacementId } }).then(r => r.data.lots),
   appliquer: (lotId: string, retirerVides = false) =>

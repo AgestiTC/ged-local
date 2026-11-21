@@ -36,6 +36,7 @@ from models.reorg import ReorgMove
 from services.rangement.deplacements_smb import Coupure, EcritureRefusee, RangeurSmb, nom_libre_sans_casse
 from services.rangement.depot import Connu, Depot, Emplacement, chemin_enfant
 from services.rangement.erreurs import InventaireRefus, RangementRefuse
+from services.rangement.plan import dans_le_dossier, normaliser_sous
 from services.rangement.scan import contient
 
 log = get_logger(__name__)
@@ -60,17 +61,26 @@ def nom_libre(nom: str, pris: set[str], est_dossier: bool) -> str:
 
 
 async def apercu(db: AsyncSession, depot: Depot, emp: Emplacement,
-                 proposition_ids: list[int] | None = None) -> list[dict]:
+                 proposition_ids: list[int] | None = None, sous: str | None = None) -> list[dict]:
     """Ce que ferait un lot : les propositions VALIDÉES (toutes, ou celles désignées), avec leur nom
-    final. Calculé dans l'inventaire (l'API ne voit pas le disque) ; revérifié au moment de ranger."""
+    final. Calculé dans l'inventaire (l'API ne voit pas le disque) ; revérifié au moment de ranger.
+    `proposition_ids` : la sélection cochée — une liste VIDE ne désigne rien (avant le 21/11/2026, elle
+    valait « tout », et décocher tout aurait rangé toutes les validées). `sous` : seulement ce dossier."""
     if not (emp.sur_serveur or emp.est_smb):
         raise RangementRefuse("Seul un emplacement du NAS se range depuis le serveur.")
+    if proposition_ids is not None and not proposition_ids:
+        return []
+    try:
+        sous = normaliser_sous(sous)
+    except ValueError as exc:
+        raise RangementRefuse(str(exc)) from exc
     q = select(PlanProposition).where(PlanProposition.emplacement_id == emp.id,
                                       PlanProposition.statut == "validee",
                                       PlanProposition.destination.is_not(None))
-    if proposition_ids:
+    if proposition_ids is not None:
         q = q.where(PlanProposition.id.in_(proposition_ids))
-    props = (await db.execute(q.order_by(PlanProposition.chemin))).scalars().all()
+    props = [p for p in (await db.execute(q.order_by(PlanProposition.chemin))).scalars().all()
+             if dans_le_dossier(p.chemin, sous)]
     deja_pris: dict[str, dict[str, Connu]] = {}
     ops: list[dict] = []
     # SMB ne distingue pas la casse : « Photo.jpg » prend la place de « photo.jpg ».
@@ -125,8 +135,8 @@ def _taille(c: Connu) -> int:
 
 
 async def creer_lot(db: AsyncSession, depot: Depot, emp: Emplacement, libelle: str, par: str | None,
-                    proposition_ids: list[int] | None = None) -> PlanLot:
-    ops = await apercu(db, depot, emp, proposition_ids)
+                    proposition_ids: list[int] | None = None, sous: str | None = None) -> PlanLot:
+    ops = await apercu(db, depot, emp, proposition_ids, sous)
     if not ops:
         raise RangementRefuse("Rien à ranger : aucune proposition validée à déplacer.")
     lot = PlanLot(id=uuid.uuid4(), emplacement_id=emp.id, libelle=(libelle or "").strip()[:200] or "Lot de rangement",
