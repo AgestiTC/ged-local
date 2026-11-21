@@ -6,6 +6,27 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.213.0] — 2026-11-21 — Choisir ce qu'on range
+
+### Ajouté
+- **Rangement › Plan de classement** : champ **« Limiter au dossier »** (ex. `Tom/Factures`, avec les
+  dossiers de l'emplacement proposés). La liste des propositions, le **calcul** (règles seules ou règles + IA)
+  et l'**aperçu du lot** ne portent plus que sur ce dossier — pour commencer petit. Un calcul limité ne
+  touche à rien hors de son dossier (aucune proposition retirée ailleurs).
+- **Aperçu du lot** : une **case par élément**, tout coché au départ, « Tout cocher / Tout décocher ».
+  Seules les lignes cochées entrent dans le lot ; le compteur dit « N / total ». Le libellé du lot porte
+  le dossier choisi.
+
+### Corrigé
+- Un lot demandé avec une sélection **vide** prenait… **toutes** les propositions validées. Une liste vide
+  ne désigne désormais rien (« Rien à ranger »), et le bouton « Ranger ce lot » est grisé sans case cochée.
+- Anti-empilement des calculs : un calcul de tout l'emplacement qui attend couvre un calcul limité ; un
+  calcul limité ne couvre que son dossier.
+
+Aucune étape applicative. Les rangements restent faits par Thomas, depuis l'application.
+
+---
+
 ## [v1.212.0] — 2026-11-20 — Un dossier fermé sur le NAS n'arrête plus l'indexation
 
 ### Corrigé

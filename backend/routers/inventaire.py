@@ -546,13 +546,18 @@ async def supprimer_regle(regle_id: int, db: AsyncSession = Depends(get_db)) -> 
 
 
 @router.post("/plan/calcul/{emplacement_id}", status_code=202)
-async def calculer_propositions(emplacement_id: int, ia: bool = True, depot: Depot = Depends(obtenir_depot),
+async def calculer_propositions(emplacement_id: int, ia: bool = True, sous: str | None = None,
+                                depot: Depot = Depends(obtenir_depot),
                                 db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
     """Recalcule les propositions (tâche du worker : l'IA locale peut prendre du temps). Sans IA
     (« Règles seules »), un autre type de tâche, hors GPU : il n'attend ni la plage horaire des lots ni
-    la pause IA."""
+    la pause IA. `sous` : seulement ce dossier de l'emplacement (« commencer petit »)."""
     if await depot.emplacement(emplacement_id) is None:
         raise HTTPException(404, "Emplacement inconnu.")
+    try:
+        sous = plan_classement.normaliser_sous(sous)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
     type_job = "plan_propositions" if ia else "plan_regles"
     # Anti-empilement (18/11/2026) : le 16/11, quatre « Recalculer » dans la journée ont attendu la plage
     # IA puis sont partis ensemble à 22 h — quatre fois les ~600 appels IA de la Médiathèque. Un calcul
@@ -563,11 +568,16 @@ async def calculer_propositions(emplacement_id: int, ia: bool = True, depot: Dep
     en_attente = (await db.execute(_select(Job.id, Job.parametres).where(
         Job.type == type_job, Job.statut == "pending"))).all()
     for jid, params in en_attente:
-        if int((params or {}).get("emplacement_id", -1)) == emplacement_id:
+        params = params or {}
+        # Le calcul qui attend couvre-t-il celui demandé ? Tout l'emplacement couvre un dossier ; un
+        # dossier ne couvre que lui-même et ce qu'il contient.
+        if int(params.get("emplacement_id", -1)) == emplacement_id and (
+                params.get("sous") is None or (sous is not None and plan_classement.dans_le_dossier(sous, params["sous"]))):
             return {"job_id": str(jid), "statut": "deja_en_file"}
-    job_id = await job_worker.enqueue(db, type_job,
-                                      {"emplacement_id": emplacement_id, "ia": ia,
-                                                               "cible": f"emplacement:{emplacement_id}"})
+    parametres = {"emplacement_id": emplacement_id, "ia": ia, "cible": f"emplacement:{emplacement_id}"}
+    if sous is not None:
+        parametres["sous"] = sous
+    job_id = await job_worker.enqueue(db, type_job, parametres)
     await db.commit()
     return {"job_id": job_id, "statut": "demarre"}
 
@@ -664,7 +674,10 @@ def _lot_json(lot: PlanLot) -> dict[str, Any]:
 
 class LotEntrant(BaseModel):
     emplacement_id: int
+    #: Les propositions cochées dans l'aperçu ; absent = toutes les validées, liste vide = aucune.
     proposition_ids: list[int] | None = None
+    #: Seulement ce dossier de l'emplacement (« commencer petit »).
+    sous: str | None = None
     libelle: str = ""
 
 
@@ -676,7 +689,7 @@ async def apercu_lot(corps: LotEntrant, depot: Depot = Depends(obtenir_depot),
     if emp is None:
         raise HTTPException(404, "Emplacement inconnu.")
     try:
-        ops = await deplacements.apercu(db, depot, emp, corps.proposition_ids)
+        ops = await deplacements.apercu(db, depot, emp, corps.proposition_ids, corps.sous)
     except deplacements.RangementRefuse as exc:
         raise HTTPException(400, str(exc)) from exc
     return {"operations": ops, "nb": len(ops), "octets": sum(o["taille"] for o in ops)}
@@ -689,7 +702,8 @@ async def creer_lot(corps: LotEntrant, depot: Depot = Depends(obtenir_depot),
     if emp is None:
         raise HTTPException(404, "Emplacement inconnu.")
     try:
-        lot = await deplacements.creer_lot(db, depot, emp, corps.libelle, audit.auteur_courant(), corps.proposition_ids)
+        lot = await deplacements.creer_lot(db, depot, emp, corps.libelle, audit.auteur_courant(),
+                                           corps.proposition_ids, corps.sous)
     except deplacements.RangementRefuse as exc:
         raise HTTPException(400, str(exc)) from exc
     return _lot_json(lot)

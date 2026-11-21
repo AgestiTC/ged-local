@@ -2,23 +2,31 @@
  * Rangement › Plan de classement › Ranger (étape 10) — déplacer pour de vrai, par lots, avec annulation.
  * Seules les propositions VALIDÉES entrent dans un lot ; l'aperçu est obligatoire ; on déplace sans jamais
  * supprimer ; un lot s'annule d'un clic (les fichiers reviennent, le journal garde tout).
+ * Choisir ce qu'on range (14/11/2026) : le lot se limite au dossier choisi au-dessus (`sous`), et seules
+ * les lignes COCHÉES de l'aperçu y entrent — pour commencer petit.
  */
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { ChevronRight, FolderMinus, Loader2, PackageCheck, Undo2 } from 'lucide-react'
 import { extractApiError } from '../../api'
 import { rangementApi, type LotRangement, type OperationLot } from '../../api/inventaire'
 import { useToast } from '../common/Toast'
 import { confirmerTexte } from '../common/Confirmation'
 import { tailleLisible } from '../../utils/formatInventaire'
+import { normaliserDossier, selectionLot } from './choixRangement'
 
 const STATUTS: Record<string, string> = {
   pret: 'prêt', en_cours: 'en cours', range: 'rangé', partiel: 'rangé en partie', refuse: 'refusé',
   annule: 'annulé', annule_partiel: 'annulé en partie',
 }
 
-export default function LotsRangement({ emplacementId, apresChangement }: { emplacementId: number; apresChangement: () => void }) {
+export default function LotsRangement({ emplacementId, sous = '', apresChangement }: {
+  emplacementId: number; sous?: string; apresChangement: () => void
+}) {
   const toast = useToast()
+  const dossier = normaliserDossier(sous)
   const [apercu, setApercu] = useState<{ operations: OperationLot[]; octets: number } | null>(null)
+  const [coches, setCoches] = useState<Set<number>>(new Set())
+  const choix = useMemo(() => selectionLot(apercu?.operations ?? [], coches), [apercu, coches])
   const [lots, setLots] = useState<LotRangement[]>([])
   const [occupe, setOccupe] = useState(false)
   // Retirer ensuite les dossiers que le lot aura vidés (packs de série) : demandé par Thomas, 15/11/2026.
@@ -29,23 +37,35 @@ export default function LotsRangement({ emplacementId, apresChangement }: { empl
   }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { setApercu(null); void chargerLots() }, [emplacementId])
+  // Un autre dossier choisi : l'aperçu affiché ne vaut plus.
+  useEffect(() => { setApercu(null) }, [dossier])
 
   const voirApercu = async () => {
     setOccupe(true)
-    try { setApercu(await rangementApi.apercu(emplacementId)) }
+    try {
+      const a = await rangementApi.apercu(emplacementId, dossier)
+      setApercu(a); setCoches(new Set(a.operations.map(o => o.proposition_id)))   // tout coché au départ
+    }
     catch (err) { toast.error(extractApiError(err, 'Aperçu impossible')) }
     finally { setOccupe(false) }
   }
 
+  const basculer = (id: number) => setCoches(c => {
+    const n = new Set(c)
+    if (n.has(id)) n.delete(id); else n.add(id)
+    return n
+  })
+
   const ranger = async () => {
-    if (!apercu) return
+    if (!apercu || choix.ids.length === 0) return
     const ok = await confirmerTexte(
-      `Déplacer ${apercu.operations.length} élément(s) (${tailleLisible(apercu.octets)}) sur le NAS ? Rien n'est supprimé, et le lot s'annule d'un clic.`,
+      `Déplacer ${choix.nb} élément(s) (${tailleLisible(choix.octets)}) sur le NAS ? Rien n'est supprimé, et le lot s'annule d'un clic.`,
       'Ranger ce lot')
     if (!ok) return
     setOccupe(true)
     try {
-      const lot = await rangementApi.creerLot(emplacementId, `Lot du ${new Date().toLocaleString('fr-FR')}`)
+      const libelle = `Lot du ${new Date().toLocaleString('fr-FR')}${dossier ? ` — ${dossier}` : ''}`
+      const lot = await rangementApi.creerLot(emplacementId, libelle, choix.ids, dossier)
       await rangementApi.appliquer(lot.id, retirerVides)
       toast.success('Rangement lancé — il se suit dans « Tâches ». Actualise ensuite.')
       setApercu(null); await chargerLots(); apresChangement()
@@ -74,7 +94,8 @@ export default function LotsRangement({ emplacementId, apresChangement }: { empl
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-sm font-semibold text-gray-700 flex items-center gap-2"><PackageCheck size={16} /> Ranger ce qui est validé</h2>
         <button type="button" disabled={occupe} onClick={() => void voirApercu()}
-          className="text-sm px-3 py-1.5 border border-gray-300 rounded hover:bg-gray-50 disabled:opacity-50">Voir l'aperçu du lot</button>
+          className="text-sm px-3 py-1.5 border border-gray-300 rounded hover:bg-gray-50 disabled:opacity-50">
+          {dossier ? `Voir l'aperçu du lot (dossier « ${dossier} »)` : "Voir l'aperçu du lot"}</button>
       </div>
       <p className="text-xs text-gray-500">Seules les propositions <strong>validées</strong> sont rangées. On déplace sans jamais supprimer un fichier
         (seuls les dossiers qu'un lot a vidés peuvent être retirés, et l'annulation les recrée) ;
@@ -83,11 +104,20 @@ export default function LotsRangement({ emplacementId, apresChangement }: { empl
       {apercu && (
         <div className="space-y-2">
           {apercu.operations.length === 0
-            ? <p className="text-sm text-gray-500">Rien à ranger : valide d'abord des propositions.</p>
+            ? <p className="text-sm text-gray-500">Rien à ranger{dossier ? ` dans « ${dossier} »` : ''} : valide d'abord des propositions.</p>
             : <>
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <span className="text-gray-600">Décoche ce qui ne doit pas partir dans ce lot.</span>
+                  <button type="button" onClick={() => setCoches(new Set(apercu.operations.map(o => o.proposition_id)))}
+                    className="px-2 py-0.5 border border-gray-300 rounded hover:bg-gray-50">Tout cocher</button>
+                  <button type="button" onClick={() => setCoches(new Set())}
+                    className="px-2 py-0.5 border border-gray-300 rounded hover:bg-gray-50">Tout décocher</button>
+                </div>
                 <ul className="max-h-72 overflow-auto text-xs space-y-1 border border-gray-100 rounded p-2">
                   {apercu.operations.map(o => (
-                    <li key={o.proposition_id} className="flex flex-wrap items-center gap-1 min-w-0">
+                    <li key={`${o.proposition_id}:${o.source}`} className="flex flex-wrap items-center gap-1 min-w-0">
+                      <input type="checkbox" checked={coches.has(o.proposition_id)} onChange={() => basculer(o.proposition_id)}
+                        aria-label={`Ranger ${o.source}`} />
                       <span className="font-mono truncate" title={o.source}>{o.source}</span>
                       <ChevronRight size={12} className="text-gray-400" />
                       <span className="font-mono text-blue-700 truncate">{o.dossier}/{o.nom}</span>
@@ -97,11 +127,11 @@ export default function LotsRangement({ emplacementId, apresChangement }: { empl
                   ))}
                 </ul>
                 <div className="flex flex-wrap items-center gap-3">
-                  <button type="button" disabled={occupe} onClick={() => void ranger()}
+                  <button type="button" disabled={occupe || choix.ids.length === 0} onClick={() => void ranger()}
                     className="flex items-center gap-1 text-sm px-3 py-1.5 bg-amber-600 text-white rounded hover:bg-amber-700 disabled:opacity-50">
                     {occupe ? <Loader2 size={15} className="animate-spin" /> : <PackageCheck size={15} />} Ranger ce lot
                   </button>
-                  <span className="text-xs text-gray-600">{apercu.operations.length} élément(s) · {tailleLisible(apercu.octets)}</span>
+                  <span className="text-xs text-gray-600">{choix.nb} / {apercu.operations.length} élément(s) · {tailleLisible(choix.octets)}</span>
                   <label className="flex items-center gap-1 text-xs text-gray-700">
                     <input type="checkbox" checked={retirerVides} onChange={e => setRetirerVides(e.target.checked)} />
                     Retirer ensuite les dossiers vidés (packs de séries)
