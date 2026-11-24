@@ -6,6 +6,26 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.215.0] — 2026-11-24 — Chaque message du chat laisse une trace, sans son texte
+
+### Ajouté
+- **Journaux › Traçabilité** : chaque message envoyé au chat laisse une ligne « Message au chat ». Ça
+  vaut pour la bulle de chat, la page IA Internet et le diagnostic IA, qui passent tous par la même route.
+  La ligne indique qui, quand, quel modèle, la durée, l'issue (réponse, erreur, interrompue), la taille de
+  la question et de la réponse, le mode GED et si le message est parti chez GECO.
+- **Jamais le contenu** : ni la question, ni la réponse, ni le nom des documents cités — décision de
+  Thomas. La ligne est écrite à la fin de la réponse, même si l'utilisateur l'arrête en cours. Un
+  journal indisponible ne bloque pas le chat.
+
+### À savoir
+- Le **journal des questions** (Journaux › « Questions posées à l'IA », plan RAG B2) garde toujours, lui, le texte des
+  questions posées en mode « Auto » ou « Toujours », pour juger les réponses. Il est distinct de la
+  Traçabilité, et ce changement ne le modifie pas.
+
+Aucune étape applicative.
+
+---
+
 ## [v1.214.1] — 2026-11-24 — Ménage : une route sans appelant retirée, un test à retardement corrigé
 
 ### Retiré

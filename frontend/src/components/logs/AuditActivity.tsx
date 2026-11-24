@@ -26,6 +26,7 @@ const ACTION_LABEL: Record<string, string> = {
   presentation: 'Présentation', reorg_apply: 'Réorganisation', reorg_undo: 'Annulation réorg',
   index_connector: 'Indexation connecteur', index_wiki: 'Indexation wiki', demo: 'Démo',
   ecriture: 'Modification / export', job_annuler: 'Tâche annulée', job_prioriser: 'Tâche passée devant',
+  chat: 'Message au chat',   // une ligne par message, SANS contenu (24/11/2026) ; « quoi » = le modèle
 }
 const lab = (a: string) => ACTION_LABEL[a] ?? a
 

@@ -91,6 +91,10 @@ l'administrateur chez GECO, une IA externe, par Internet.
 - Un modèle local choisi à la main dans une liste reste local, même bouton sur GECO.
 - Chaque envoi laisse une ligne dans *Journaux › Traçabilité* (qui, quand, modèle, taille),
   sans le texte envoyé.
+- Plus largement, **chaque message du chat**, local ou GECO (bulle de chat, IA Internet,
+  diagnostic IA), laisse une ligne « Message au chat » : qui, quand, modèle, durée, tailles de la
+  question et de la réponse, mode GED. **Jamais le texte** de la conversation (décision du
+  24/11/2026).
 - **Penser à revenir sur IA LOCAL** après usage : le réglage ne s'éteint pas tout seul.
 - **Accès de secours** (`outils.auth --suspendre` ou `--eteindre`) : tant que l'authentification
   est suspendue ou éteinte, rien ne part chez GECO et le bouton ne peut pas être activé.

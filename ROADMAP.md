@@ -318,9 +318,10 @@ Plan : [docs/plan-liste-modeles.md](docs/plan-liste-modeles.md) · branche `feat
 - [ ] **Limites connues de l'IA GECO** (détail : fin de `docs/plan-liste-modeles.md`) : pas de
   filtre de confidentialité sur ce qui part ; une tâche GECO est rejouée après un plantage du
   worker ; le journal d'activité garde le texte complet des rapports (antérieur à l'étape 5).
-- [ ] **Journal d'activité du chat** — pas codé. Aujourd'hui : trois lignes techniques dans le
-  fichier de log, rien dans le journal d'activité, conversation non conservée. **Décision de
-  Thomas attendue** : une ligne par message sans contenu, ou aussi le texte des conversations ?
+- [x] **Journal d'activité du chat** — *(FAIT v1.215.0, 24/11 : décision de Thomas = **une ligne par
+  message, sans le contenu**. Action `chat` dans `audit_events` : auteur, modèle, durée, issue, tailles,
+  mode GED, GECO ou non — jamais la question ni la réponse.)* Avant : trois lignes techniques dans le
+  fichier de log, rien dans le journal d'activité, conversation non conservée.
 - [ ] **Écrans non contrôlés à l'œil** lors de la vérification : Regroupements, modèle préféré
   d'un prompt, page Hugging Face, diagnostic IA, contenu du tableau comparatif (structure vue).
 - [ ] **Constats mineurs des relectures, non traités** :
