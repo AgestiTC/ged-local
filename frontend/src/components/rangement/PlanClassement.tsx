@@ -4,7 +4,8 @@
  * l'étape 10. Trois blocs : les PROPOSITIONS (valider / corriger / refuser), l'ARBRE du plan
  * (dossiers cibles, verrouillés quand Plex en dépend), les RÈGLES (dans leur ordre de priorité).
  */
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { Check, ChevronRight, Lock, Loader2, Plus, RefreshCw, Sparkles, Trash2, Pencil, X, Wand2, ListChecks } from 'lucide-react'
 import { clsx } from 'clsx'
 import { extractApiError } from '../../api'
@@ -14,7 +15,8 @@ import { useToast } from '../common/Toast'
 import { confirmerTexte, saisirTexte } from '../common/Confirmation'
 import { tailleLisible } from '../../utils/formatInventaire'
 import LotsRangement from './LotsRangement'
-import { dansLeDossier, dossiersProposables, normaliserDossier } from './choixRangement'
+import { dansLeDossier, normaliserDossier } from './choixRangement'
+import ChoixDossier from './ChoixDossier'
 import { SANS_DESTINATION } from '../../utils/commandeIndisponible'
 
 const LIBELLES_STATUT: Record<StatutProposition, string> = {
@@ -66,6 +68,10 @@ export default function PlanClassement() {
   // Choisir ce qu'on range (14/11/2026) : un dossier de l'emplacement limite la liste, le calcul et le lot.
   const [sous, setSous] = useState('')
   const dossier = normaliserDossier(sous)
+  // Lien direct (24/11/2026, bouton « Renommer ces fichiers » de la Carte) :
+  // `?onglet=plan&emplacement=<id>&sous=<chemin>` ouvre l'emplacement, limité à ce dossier.
+  const [params] = useSearchParams()
+  const demande = useRef({ emplacement: Number(params.get('emplacement')) || null, sous: params.get('sous') ?? '' })
 
   const emp = emplacements?.find(e => e.id === choisi) ?? null
   const partage = emp ? partageDe(emp) : ''
@@ -74,7 +80,9 @@ export default function PlanClassement() {
     inventaireApi.etat().then(r => {
       const serveur = emplacementsDuPlan(r.emplacements)
       setEmplacements(serveur)
-      if (serveur.length) setChoisi(serveur[0].id)
+      const voulu = serveur.find(e => e.id === demande.current.emplacement)
+      if (!voulu) demande.current.sous = ''   // emplacement sans plan : on n'applique pas son dossier ailleurs
+      if (serveur.length) setChoisi((voulu ?? serveur[0]).id)
     }).catch(err => toast.error(extractApiError(err, "Lecture de l'inventaire impossible")))
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -89,9 +97,12 @@ export default function PlanClassement() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { void charger() }, [choisi])
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { setSous('') }, [choisi])
+  useEffect(() => {
+    if (choisi === null) return
+    setSous(demande.current.sous)   // le dossier du lien direct, une seule fois ; ensuite, changer d'emplacement le vide
+    demande.current.sous = ''
+  }, [choisi])
 
-  const dossiers = useMemo(() => dossiersProposables(props.map(p => p.chemin)), [props])
   const dansPerimetre = useMemo(() => props.filter(p => dansLeDossier(p.chemin, dossier)), [props, dossier])
   const compte = useMemo(() => {
     const c: Record<string, number> = {}
@@ -187,9 +198,7 @@ export default function PlanClassement() {
           </div>
           <div className="flex flex-wrap items-center gap-2 text-sm">
             <label className="text-gray-600" htmlFor="plan-sous">Limiter au dossier</label>
-            <input id="plan-sous" list="plan-sous-liste" value={sous} onChange={e => setSous(e.target.value)}
-              placeholder="tout l'emplacement" className="px-2 py-1 text-sm border border-gray-300 rounded font-mono w-72 max-w-full" />
-            <datalist id="plan-sous-liste">{dossiers.map(d => <option key={d} value={d} />)}</datalist>
+            <ChoixDossier emplacementId={emp.id} valeur={sous} onValider={setSous} />
             {dossier && <button type="button" onClick={() => setSous('')}
               className="text-xs px-2 py-1 border border-gray-300 rounded hover:bg-gray-50">Tout l'emplacement</button>}
             <span className="text-xs text-gray-500">

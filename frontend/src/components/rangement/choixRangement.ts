@@ -36,3 +36,64 @@ export function selectionLot(operations: OperationLot[], coches: Set<number>): {
     octets: retenues.reduce((s, o) => s + o.taille, 0),
   }
 }
+
+// --------------------------------------------------------------------------- //
+// Saisie du dossier (24/11/2026) : « serie/ncis » donnait 0 proposition — la    //
+// comparaison suivait la casse, et la liste ne connaissait que les dossiers     //
+// qui avaient déjà des propositions. On propose les VRAIS dossiers, à la frappe. //
+// --------------------------------------------------------------------------- //
+
+/** Forme de comparaison d'un nom : sans casse ni accents. */
+export function cleNom(nom: string): string {
+  return nom.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+}
+
+/** « Series/nc » → parents `['Series']`, fragment `nc` ; « Series/ » → fragment vide. */
+export function decouperSaisie(saisie: string): { parents: string[]; fragment: string } {
+  const morceaux = saisie.replace(/\\/g, '/').replace(/^\s*\/+/, '').split('/')
+  const fragment = morceaux.pop() ?? ''
+  return { parents: morceaux.map(m => m.trim()).filter(Boolean), fragment: fragment.trim() }
+}
+
+/** Le vrai nom d'un morceau saisi parmi `noms` : égal sans casse ni accents, sinon le plus court de ceux
+ * qui commencent par lui (« serie » → « Series » plutôt que « Séries-anciennes ») ; null si aucun, ou si
+ * deux candidats aussi courts l'un que l'autre restent en lice (ambigu). */
+export function nomReel(saisi: string, noms: string[]): string | null {
+  const c = cleNom(saisi.trim())
+  if (!c) return null
+  const egal = noms.find(n => cleNom(n) === c)
+  if (egal) return egal
+  const debut = noms.filter(n => cleNom(n).startsWith(c)).sort((a, b) => a.length - b.length)
+  if (debut.length === 0 || (debut.length > 1 && debut[1].length === debut[0].length)) return null
+  return debut[0]
+}
+
+/** Suggestions : les noms qui contiennent le fragment (casse et accents ignorés), ceux qui commencent
+ * par lui d'abord, puis l'ordre alphabétique. */
+export function filtrerNoms(noms: string[], fragment: string, max = 12): string[] {
+  const c = cleNom(fragment)
+  return noms
+    .filter(n => cleNom(n).includes(c))
+    .sort((a, b) => Number(!cleNom(a).startsWith(c)) - Number(!cleNom(b).startsWith(c)) || a.localeCompare(b, 'fr'))
+    .slice(0, max)
+}
+
+/** Le chemin réel d'une suite de morceaux saisis, niveau par niveau (`lister(parent)` rend les
+ * sous-dossiers réels de `parent`, '' = racine) ; null dès qu'un niveau est introuvable. */
+export async function resoudreChemin(morceaux: string[], lister: (parent: string) => Promise<string[]>): Promise<string | null> {
+  let chemin = ''
+  for (const m of morceaux) {
+    const reel = nomReel(m, await lister(chemin))
+    if (reel === null) return null
+    chemin = chemin ? `${chemin}/${reel}` : reel
+  }
+  return chemin
+}
+
+/** Lien vers Rangement › Plan de classement, emplacement et dossier déjà choisis. */
+export function lienPlan(emplacementId: number, chemin: string): string {
+  const p = new URLSearchParams({ onglet: 'plan', emplacement: String(emplacementId) })
+  const dossier = normaliserDossier(chemin)
+  if (dossier) p.set('sous', dossier)
+  return `/rangement?${p.toString()}`
+}

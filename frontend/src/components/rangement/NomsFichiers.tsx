@@ -1,14 +1,16 @@
 /**
  * Rangement › Carte — « Noms de fichiers » : combien de fichiers sont mal nommés, par catégorie et par
  * raison, avec des exemples. D'après Paramètres › Rangement — règles de nommage (16/11/2026).
- * Lecture seule : rien n'est renommé d'ici.
+ * Lecture seule : rien n'est renommé d'ici. Le bouton « Renommer ces fichiers » (24/11/2026) mène au Plan de
+ * classement, limité au dossier affiché : c'est là que les renommages se proposent, se valident et se rangent.
  */
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Loader2 } from 'lucide-react'
+import { ArrowRight, Loader2 } from 'lucide-react'
 import { inventaireApi, type BilanNommage } from '../../api/inventaire'
 import { nombre, tailleLisible } from '../../utils/formatInventaire'
 import Barre from './Barre'
+import { lienPlan } from './choixRangement'
 
 export function pourcent(part: number, total: number): number {
   return total > 0 ? Math.round((part / total) * 100) : 0
@@ -44,6 +46,15 @@ export default function NomsFichiers({ emplacementId, chemin, relecture }: { emp
             {' '}sur {nombre(bilan.analyses)} fichier(s) examiné(s) ({pourcent(bilan.mal_nommes, bilan.analyses)} %)
             {bilan.octets_mal_nommes > 0 && <span className="text-gray-500"> · {tailleLisible(bilan.octets_mal_nommes)}</span>}
           </p>
+          {bilan.mal_nommes > 0 && (
+            <div className="flex flex-wrap items-center gap-2">
+              <Link to={lienPlan(emplacementId, chemin)}
+                className="inline-flex items-center gap-1 text-sm px-3 py-1.5 bg-blue-600 text-white rounded hover:bg-blue-700">
+                Renommer ces fichiers <ArrowRight size={14} aria-hidden /></Link>
+              <span className="text-xs text-gray-500">Ouvre le Plan de classement sur ce dossier : rien n'est renommé
+                avant ta validation et « Ranger ce lot », annulable.</span>
+            </div>
+          )}
           <ul className="space-y-1.5">
             {bilan.categories.map(c => (
               <li key={c.code} className="grid grid-cols-[9rem_minmax(0,1fr)_6rem] items-center gap-2 text-sm">
