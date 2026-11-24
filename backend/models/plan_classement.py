@@ -25,7 +25,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
 )
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from models.document import Base
@@ -92,6 +92,10 @@ class PlanProposition(Base):
     contenu: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false",
                                           comment="déplacer le CONTENU du dossier (pack de série vidé dans S01)")
     nouveau_nom: Mapped[str | None] = mapped_column(Text, comment="renommage sur place (titre d'épisode)")
+    # Aperçu (24/11/2026) : le nom que chaque épisode recevra de « Titres des épisodes (Plex) » une fois
+    # rangé — {"par": "regle"|"plex", "noms": [[nom actuel, nom prévu], …]}. Jamais appliqué tel quel.
+    # `none_as_null` : sans lui, None s'écrit en JSON `null` et « a un aperçu » ne se filtre plus en SQL.
+    noms_prevus: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True), comment="aperçu du futur nom des épisodes")
 
 
 

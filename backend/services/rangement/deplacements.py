@@ -98,8 +98,12 @@ async def apercu(db: AsyncSession, depot: Depot, emp: Emplacement,
                 continue   # déjà fait, ou le nom est pris : on ne l'écrase pas
             place[p.nouveau_nom] = Connu(p.nouveau_nom, p.est_dossier, p.taille, None)
             ops.append({"proposition_id": p.id, "source": p.chemin, "dossier": dest_dossier, "nom": p.nouveau_nom,
-                        "renomme": False, "renommage": True, "est_dossier": p.est_dossier, "taille": p.taille})
+                        "renomme": False, "renommage": True, "est_dossier": p.est_dossier, "taille": p.taille,
+                        "nom_prevu": None})
             continue
+        # Aperçu seulement (24/11/2026) : le nom que l'épisode recevra de « Titres des épisodes (Plex) ».
+        # Le lot range sous `nom` ; `nom_prevu` ne sert qu'à l'affichage.
+        prevus = dict(p.noms_prevus["noms"]) if p.noms_prevus else {}
         if p.contenu:
             # Pack de série vidé dans sa saison : chaque élément qu'il contient part, sous SON nom.
             if dest_dossier == p.chemin:
@@ -126,7 +130,8 @@ async def apercu(db: AsyncSession, depot: Depot, emp: Emplacement,
             final = libre(nom, set(place), est_dossier)
             place[final] = Connu(final, est_dossier, taille, None)
             ops.append({"proposition_id": p.id, "source": source, "dossier": dest_dossier,
-                        "nom": final, "renomme": final != nom, "est_dossier": est_dossier, "taille": taille})
+                        "nom": final, "renomme": final != nom, "est_dossier": est_dossier, "taille": taille,
+                        "nom_prevu": prevus.get(nom)})
     return ops
 
 

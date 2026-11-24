@@ -208,6 +208,18 @@ async def calculer(db, depot, emp, bibliotheques) -> dict:
         if chemin not in vus and p.statut == "proposee":
             await db.delete(p)
             compte["retirees"] += 1
+    # Aperçu (24/11/2026) : les épisodes PAS ENCORE rangés (pack à vider dans sa saison, épisode seul)
+    # reçoivent leur futur nom avec le titre de Plex, lu à leur emplacement actuel. Rien n'est renommé.
+    compte["apercus"] = 0
+    for p in (await db.execute(select(PlanProposition).where(
+            PlanProposition.emplacement_id == emp.id, PlanProposition.nouveau_nom.is_(None),
+            PlanProposition.noms_prevus.is_not(None),
+            PlanProposition.statut.in_(("proposee", "validee"))))).scalars().all():
+        prevus = await plan.noms_prevus_de(depot, emp, p.chemin, p.est_dossier, p.contenu, p.destination,
+                                           p.taille, index)
+        if prevus is not None:
+            p.noms_prevus = prevus
+            compte["apercus"] += 1
     await db.commit()
     return {"statut": "termine", **compte}
 

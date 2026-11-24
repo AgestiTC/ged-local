@@ -6,6 +6,51 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.217.0] — 2026-11-24 — Le futur nom des épisodes, visible avant de ranger
+
+### Ajouté
+- **Rangement › Plan de classement — aperçu du futur nom** : sous une proposition de la règle des séries
+  (un pack vidé dans sa saison, un épisode seul), une liste dépliable montre le nom que chaque épisode
+  recevra ensuite : `NCIS.2003.S09E18.MULTi.1080p.mkv → NCIS - S09E18 - Le Fantôme.mkv`. Les
+  sous-titres et les fiches `.nfo` suivent leur vidéo.
+  - Dès « Règles seules » ou « Calculer », le nom apparaît **sans titre** (`NCIS - S09E18.mkv`).
+  - **« Titres des épisodes (Plex) »** complète l'aperçu avec les titres français de Plex, lus à
+    l'emplacement **actuel** des fichiers. Inutile d'attendre qu'ils soient rangés.
+  - Un nouveau calcul garde les titres de Plex tant que l'élément et sa destination ne changent pas.
+- **Aperçu du lot** : chaque fichier indique « puis, avec « Titres des épisodes » : <nom> ».
+
+### À savoir
+- C'est un **aperçu** : le lot range toujours les fichiers sous leur nom actuel. Le renommage reste une
+  seconde validation, avec « Titres des épisodes (Plex) » une fois les fichiers rangés.
+
+### Étapes applicatives
+- Les propositions déjà calculées n'ont pas encore d'aperçu : relancer **« Règles seules »** sur le
+  dossier, puis **« Titres des épisodes (Plex) »** pour avoir les titres. La colonne de base s'ajoute
+  seule au démarrage.
+
+---
+
+## [v1.216.1] — 2026-11-24 — Le nom de modèle choisi part tel qu'il a été vérifié
+
+### Corrigé
+- **Assistant « Question », présentations, regroupements** : un nom de modèle saisi avec une espace en
+  trop passait la vérification (faite sur le nom nettoyé), puis partait brut vers Ollama, qui répondait
+  « modèle introuvable ». C'est maintenant le nom vérifié qui part. Un champ fait uniquement d'espaces vaut
+  « Auto » jusqu'au bout, au lieu de partir tel quel.
+- **Regroupements** : un champ modèle rempli d'espaces faisait ignorer le modèle préféré du groupe. Il
+  s'applique de nouveau.
+- **Toutes les routes de génération** : un nom de modèle de plus de 200 caractères est refusé (erreur 422)
+  avant toute lecture des listes de modèles.
+
+### Vérifié
+- Un utilisateur non administrateur qui envoie un nom de modèle inconnu, bouton sur GECO, reçoit « non
+  installé » sans qu'aucune requête parte vers la liste GECO. C'était déjà le cas depuis l'étape 5a ; un
+  test le prouve désormais sur les 10 routes.
+
+Aucune étape applicative.
+
+---
+
 ## [v1.216.0] — 2026-11-24 — Séries rangées les unes dans les autres, bouton « Renommer », dossier proposé à la frappe
 
 ### Corrigé
@@ -37,27 +82,6 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
   **« Règles seules »**. Valider, puis **« Ranger ce lot »**. Après le scan qui suit, relancer « Règles
   seules » pour les saisons de NCIS Origins et Tony&Ziva. Ensuite, **« Titres des épisodes (Plex) »**,
   une fois que Plex a revu la bibliothèque.
-
----
-
-## [v1.215.1] — 2026-11-24 — Le nom de modèle choisi part tel qu'il a été vérifié
-
-### Corrigé
-- **Assistant « Question », présentations, regroupements** : un nom de modèle saisi avec une espace en
-  trop passait la vérification (faite sur le nom nettoyé), puis partait brut vers Ollama, qui répondait
-  « modèle introuvable ». C'est maintenant le nom vérifié qui part. Un champ fait uniquement d'espaces vaut
-  « Auto » jusqu'au bout, au lieu de partir tel quel.
-- **Regroupements** : un champ modèle rempli d'espaces faisait ignorer le modèle préféré du groupe. Il
-  s'applique de nouveau.
-- **Toutes les routes de génération** : un nom de modèle de plus de 200 caractères est refusé (erreur 422)
-  avant toute lecture des listes de modèles.
-
-### Vérifié
-- Un utilisateur non administrateur qui envoie un nom de modèle inconnu, bouton sur GECO, reçoit « non
-  installé » sans qu'aucune requête parte vers la liste GECO. C'était déjà le cas depuis l'étape 5a ; un
-  test le prouve désormais sur les 10 routes.
-
-Aucune étape applicative.
 
 ---
 
