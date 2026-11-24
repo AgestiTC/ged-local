@@ -317,3 +317,37 @@ async def test_une_ligne_de_renommage_au_meme_chemin_ne_bloque_pas_le_calcul(db_
     lignes = [p for p in (await db_session.execute(select(PlanProposition))).scalars().all()
               if p.chemin == "01_Liste"]
     assert len(lignes) == 1 and lignes[0].nouveau_nom is None and lignes[0].destination == "Films"
+
+
+async def test_valider_tout_ne_valide_que_les_ouvertes_qui_ont_une_destination(client, db_session, depot, media):
+    """« Valider tout » (24/11/2026) : l'écran envoie les propositions affichées ; le serveur ne valide que
+    celles de l'emplacement encore ouvertes AVEC une destination. Une refusée, une sans place, un id d'ailleurs :
+    ignorés. Rien n'est déplacé (c'est « Ranger ce lot »)."""
+    emp, _ = media
+    await client.post(f"/api/inventaire/plan/modele/{emp.id}")
+    await plan.calculer(db_session, depot, emp, ia=None)
+    lst = (await client.get("/api/inventaire/plan/propositions", params={"emplacement_id": emp.id})).json()["propositions"]
+    ouvertes = [p for p in lst if p["statut"] == "proposee" and p["destination"]]
+    assert len(ouvertes) >= 2
+    refusee = ouvertes.pop()
+    await client.post(f"/api/inventaire/plan/propositions/{refusee['id']}/decision", json={"statut": "refusee"})
+    sans_place = [p for p in lst if p["statut"] == "sans_place" or not p["destination"]]
+
+    ids = [p["id"] for p in lst] + [999_999]
+    r = await client.post("/api/inventaire/plan/propositions/valider", json={"emplacement_id": emp.id, "ids": ids})
+    assert r.status_code == 200
+    assert r.json() == {"validees": len(ouvertes), "ignorees": len(ids) - len(ouvertes)}
+
+    apres = {p["id"]: p for p in (await client.get("/api/inventaire/plan/propositions",
+                                                     params={"emplacement_id": emp.id})).json()["propositions"]}
+    assert all(apres[p["id"]]["statut"] == "validee" for p in ouvertes)
+    assert apres[refusee["id"]]["statut"] == "refusee"
+    assert all(apres[p["id"]]["statut"] == p["statut"] for p in sans_place)
+
+    # Rejouer ne valide rien de plus ; un autre emplacement ne touche à rien ; une liste vide non plus.
+    assert (await client.post("/api/inventaire/plan/propositions/valider",
+                              json={"emplacement_id": emp.id, "ids": ids})).json()["validees"] == 0
+    assert (await client.post("/api/inventaire/plan/propositions/valider",
+                              json={"emplacement_id": emp.id + 999, "ids": ids})).json()["validees"] == 0
+    assert (await client.post("/api/inventaire/plan/propositions/valider",
+                              json={"emplacement_id": emp.id, "ids": []})).json() == {"validees": 0, "ignorees": 0}

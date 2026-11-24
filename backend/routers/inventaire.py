@@ -19,7 +19,7 @@ from datetime import datetime, timezone
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel, StringConstraints
+from pydantic import BaseModel, Field, StringConstraints
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from database import get_db
@@ -637,6 +637,29 @@ async def valider_par_regle(regle_id: int, emplacement_id: int, db: AsyncSession
         p.statut, p.valide_par, p.valide_le = "validee", qui, maintenant
     await db.commit()
     return {"validees": len(props)}
+
+
+class ValiderTout(BaseModel):
+    emplacement_id: int
+    #: Les propositions affichées dans « À décider » (le filtre « Limiter au dossier » appliqué).
+    ids: list[int] = Field(default_factory=list, max_length=20_000)
+
+
+@router.post("/plan/propositions/valider")
+async def valider_tout(corps: ValiderTout, db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
+    """« Valider tout » (24/11/2026) : valide d'un coup les propositions AFFICHÉES. Le serveur ne garde que
+    celles de cet emplacement encore ouvertes (`proposee`) et qui ont une destination — une proposition
+    sans destination se décide une à une (« Plutôt vers »). Rien ne bouge avant « Ranger ce lot »."""
+    if not corps.ids:
+        return {"validees": 0, "ignorees": 0}
+    props = (await db.execute(_select(PlanProposition).where(
+        PlanProposition.emplacement_id == corps.emplacement_id, PlanProposition.id.in_(corps.ids),
+        PlanProposition.statut == "proposee", PlanProposition.destination.is_not(None)))).scalars().all()
+    qui, maintenant = audit.auteur_courant(), datetime.now(timezone.utc)
+    for p in props:
+        p.statut, p.valide_par, p.valide_le = "validee", qui, maintenant
+    await db.commit()
+    return {"validees": len(props), "ignorees": len(set(corps.ids)) - len(props)}
 
 
 @router.post("/plan/renommages/valider")

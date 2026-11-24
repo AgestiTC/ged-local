@@ -6,6 +6,22 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.220.0] — 2026-11-24 — « Valider tout » dans le plan de classement
+
+### Ajouté
+- **Rangement › Plan de classement › À décider** : un bouton **« Valider tout (N) »** valide d'un coup les
+  propositions affichées, après une confirmation qui en donne le nombre.
+  - Il suit **« Limiter au dossier »** : limité à un dossier, il ne valide que ce dossier.
+  - Une proposition **sans destination** n'est pas validée : elle se décide une à une (« Plutôt vers »).
+    Leur nombre est indiqué à côté du bouton.
+  - Une proposition déjà refusée ou déjà validée n'est pas touchée.
+- Comme pour une validation à l'unité, **rien ne bouge** avant « Ranger ce lot », et le lot s'annule d'un
+  clic. Chaque proposition validée garde le nom de la personne qui a validé.
+
+Aucune étape applicative.
+
+---
+
 ## [v1.219.3] — 2026-11-24 — Un rapport ne perd plus le début de ses documents en silence
 
 ### Corrigé
