@@ -23,6 +23,7 @@ import DocumentPreview from '../components/ged/DocumentPreview'
 import { useToast } from '../components/common/Toast'
 import type { Document } from '../types'
 import { confirmerTexte } from '../components/common/Confirmation'
+import { SANS_SOURCE } from '../utils/commandeIndisponible'
 
 function formatBytes(n?: number) {
   if (!n || n <= 0) return '0 o'
@@ -153,12 +154,11 @@ function IndexedDuplicates({ toast }: { toast: ReturnType<typeof useToast> }) {
               {sources.map(s => <option key={s.id} value={s.id}>{s.libelle}{s.hote ? ` (${s.hote})` : ''}</option>)}
             </select>
           )}
-          {sources.length > 0 && (
-            <button type="button" onClick={() => setShowPicker(v => !v)}
-              className="flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-md border border-gray-200 text-gray-600 hover:bg-gray-50 shrink-0">
-              <FolderSearch size={14} /> {showPicker ? 'Fermer' : 'Explorer un dossier…'}
-            </button>
-          )}
+          <button type="button" onClick={() => setShowPicker(v => !v)} disabled={sources.length === 0}
+            title={sources.length === 0 ? SANS_SOURCE : undefined}
+            className="flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-md border border-gray-200 text-gray-600 hover:bg-gray-50 disabled:opacity-50 disabled:hover:bg-transparent disabled:cursor-not-allowed shrink-0">
+            <FolderSearch size={14} /> {showPicker ? 'Fermer' : 'Explorer un dossier…'}
+          </button>
         </div>
 
         {showPicker && sources.length > 0 && (

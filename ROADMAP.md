@@ -2956,7 +2956,10 @@ par défaut.** Prérequis strict : **authentification active** (sinon le module 
 
 ### ⚠️ Ne plus masquer une commande faute de donnée (leçon v1.84.3)
 
-- [ ] **Auditer les `&&` qui conditionnent un bouton à une donnée.** Le bouton « Diffuser »
+- [x] **Auditer les `&&` qui conditionnent un bouton à une donnée.** *(FAIT v1.213.2, 24/11 : 4 commandes
+      corrigées — « Explorer un dossier » de Doublons, Liens, Paramètres › images sans source, « Valider »
+      d'une proposition de rangement sans destination ; textes dans `utils/commandeIndisponible.ts` ; les
+      autres `&&` relèvent de l'état d'écran ou des droits.)* Le bouton « Diffuser »
       était écrit `r.flux_url && <bouton/>` : aucune ressource du seed ne portant de flux, il
       n'est **jamais apparu**. Fonction livrée, testée, déployée — et cherchée en vain par
       l'utilisateur. Une commande absente ne s'explique pas : mieux vaut l'afficher, grisée, et

@@ -6,6 +6,26 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.213.2] — 2026-11-24 — Une commande indisponible se montre, grisée, et dit pourquoi
+
+### Corrigé
+- **Doublons**, **Liens** et **Paramètres › images** : le bouton « Explorer un dossier… » / « Cibler un
+  dossier… » / « Explorer… » n'apparaissait pas tant qu'aucune source de fichiers n'était déclarée — sans
+  rien dire. Il est maintenant toujours là, grisé, et son infobulle renvoie à Paramètres › Sources de
+  fichiers.
+- **Rangement › Plan** : une proposition sans destination n'avait pas de bouton « Valider ». Il est là,
+  grisé, et explique qu'il faut choisir la destination dans « Plutôt vers ».
+
+### Audit
+- Revue des boutons et liens conditionnés par `&&` dans tout le frontend (leçon v1.84.3, le bouton
+  « Diffuser » jamais apparu). Les autres conditions sont légitimes : état de l'écran (filtre actif, mode
+  édition), droits (administrateur, auteur de la tâche), ou lien sans objet (pas d'URL de notice, pas de
+  document lié) ; la dictée vidéo affichait déjà « Dictée indisponible ».
+
+Aucune étape applicative.
+
+---
+
 ## [v1.213.1] — 2026-11-24 — Un secret enregistré se dit « enregistré »
 
 ### Corrigé

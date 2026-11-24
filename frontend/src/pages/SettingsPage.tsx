@@ -55,6 +55,7 @@ import type { DossierSurveille, PromptPreset, Template } from '../types'
 import { confirmerTexte } from '../components/common/Confirmation'
 import SecretEnregistre from '../components/common/SecretEnregistre'
 import { apresEnregistrementSecrets, placeholderSecret } from '../utils/secretsConfig'
+import { SANS_SOURCE } from '../utils/commandeIndisponible'
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -2173,12 +2174,11 @@ export default function SettingsPage() {
                     {imgSources.map(s => <option key={s.id} value={s.id}>{s.libelle}{s.hote ? ` (${s.hote})` : ''}</option>)}
                   </select>
                 )}
-                {imgSources.length > 0 && (
-                  <button type="button" onClick={() => setImgPicker(v => !v)}
-                    className="flex items-center gap-1 px-2 py-1 rounded-md border border-violet-300 text-violet-700 bg-white hover:bg-violet-50">
-                    <FolderOpen size={13} /> {imgPicker ? 'Fermer' : 'Explorer…'}
-                  </button>
-                )}
+                <button type="button" onClick={() => setImgPicker(v => !v)} disabled={imgSources.length === 0}
+                  title={imgSources.length === 0 ? SANS_SOURCE : undefined}
+                  className="flex items-center gap-1 px-2 py-1 rounded-md border border-violet-300 text-violet-700 bg-white hover:bg-violet-50 disabled:opacity-50 disabled:hover:bg-white disabled:cursor-not-allowed">
+                  <FolderOpen size={13} /> {imgPicker ? 'Fermer' : 'Explorer…'}
+                </button>
                 {imgPrefixe && (
                   <span className="flex items-center gap-1.5 px-2 py-1 rounded-md bg-white text-violet-700 border border-violet-200 min-w-0">
                     <span className="truncate font-mono max-w-xs" title={imgPrefixe}>{imgPrefixeLabel}</span>
