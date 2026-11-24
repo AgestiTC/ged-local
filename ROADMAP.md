@@ -2968,7 +2968,7 @@ par défaut.** Prérequis strict : **authentification active** (sinon le module 
       `huggingface_token`, `huggingface_password`, `gdrive_client_secret`, `dropbox_app_secret`,
       `transcription_api_key`). Le mécanisme `secretsDefinis` existe depuis v1.84.3, il n'est
       câblé que sur `ha_token`. Même défaut partout : champ vide lu comme « non enregistré ».
-- [ ] **`hidden="until-found"` sur `CollapsibleSection`** (retour de la session `_modele`).
+- [x] **`hidden="until-found"` sur `CollapsibleSection`** *(LIVRÉ v1.214.0, 24/11 : attribut posé par ref, écouteur `beforematch` natif, repli `hidden` nu si non supporté, vérifié dans Chrome par fragment `#:~:text=`)* (retour de la session `_modele`).
       Un `hidden` nu retire le contenu de la recherche du navigateur exactement comme le
       démontage — `until-found` le laisse indexable et **déplie la section** quand le Ctrl+F y
       trouve un mot. Trois pièges : React ne câble pas `beforematch` (`addEventListener` sur une

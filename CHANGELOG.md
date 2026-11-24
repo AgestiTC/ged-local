@@ -6,6 +6,22 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.214.0] — 2026-11-24 — Ctrl+F trouve aussi le contenu des sections repliées
+
+### Ajouté
+- **Sections repliables** (Paramètres, Journaux, Administration, Dossiers) : une section repliée reste
+  trouvable par la recherche du navigateur (Ctrl+F), et **se déplie toute seule** quand le mot cherché
+  s'y trouve — chevron et mémorisation suivent. Avant, le contenu replié était invisible pour Ctrl+F.
+  Chrome et Edge ; sur un navigateur qui ne le sait pas, la section reste simplement repliée, comme avant.
+- Le bouton d'en-tête d'une section annonce son état (`aria-expanded`) aux lecteurs d'écran.
+
+Les sections à chargement coûteux (Journaux : échecs IA, questions, audit) restent démontées une fois
+repliées : elles ne sont donc pas trouvables avant d'être ouvertes.
+
+Aucune étape applicative.
+
+---
+
 ## [v1.213.2] — 2026-11-24 — Une commande indisponible se montre, grisée, et dit pourquoi
 
 ### Corrigé
