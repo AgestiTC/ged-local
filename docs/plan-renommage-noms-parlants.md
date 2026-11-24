@@ -38,7 +38,11 @@ Fonction pure `titre_parlant(nom) -> (titre, annee | None)` dans un module parta
 Dans le calcul du plan (`plan.py`) : pour une vidéo d'une rubrique Films / Dessins animés / Spectacles
 (catégories de `nommage.py`, à étendre), si le nom n'est pas au format choisi, poser `nouveau_nom`
 = `Titre (Année).ext` — **y compris quand l'élément est « déjà rangé »** (cas de la capture). Une
-décision humaine existante est gardée. Le dossier d'un film (pack) : même règle, à confirmer avec Thomas.
+décision humaine existante est gardée. **Le dossier d'un film** (pack au nom de téléchargement, ex.
+`Zootopie.2016.MULTI…-GRP/`) **est renommé lui aussi** : `Zootopie (2016)/` — décision de Thomas du
+24/11/2026. Même mécanisme que le renommage proposé d'un dossier de série (v1.190.0) : une proposition
+pour le dossier, et le fichier qu'il contient garde son propre renommage ; les deux se valident ensemble.
+Un dossier qui contient plusieurs œuvres (collection, « Films 2016 ») n'est PAS renommé.
 
 ### Étape 3 — Titre officiel par Plex quand il existe
 `plex.py` sait déjà relier un fichier à son élément Plex : prendre titre + année de Plex en priorité
