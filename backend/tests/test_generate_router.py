@@ -2,13 +2,12 @@
 Tests d'intégration — routers/generate.py
 ==========================================
 Teste les endpoints de génération de rapports :
-  GET  /generate/models     → proxy vers Ollama, fallback sur les défauts
   POST /generate/report     → création job + background task SSE
   GET  /generate/status/{job_id} → statut d'un job
 """
 
 import uuid
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, patch
 
 import pytest
 import pytest_asyncio
@@ -44,64 +43,6 @@ def _isole_generation():
 
     with patch("routers.generate._resoudre_complet", new=AsyncMock(side_effect=_resoudre)):
         yield
-
-
-# ─── GET /generate/models ─────────────────────────────────────────────────────
-
-class TestListModels:
-    @pytest.mark.asyncio
-    async def test_retourne_modeles_ollama(self, client):
-        """Quand Ollama répond, retourne la liste des modèles."""
-        async with client as c:
-            with patch("routers.generate.OllamaService") as mock_cls:
-                instance = MagicMock()
-                instance.list_models = AsyncMock(return_value=[
-                    "mixtral:latest",
-                    "mistral:latest",
-                    "llama3.1:latest",
-                ])
-                mock_cls.return_value = instance
-
-                resp = await c.get("/api/generate/models")
-
-        assert resp.status_code == 200
-        data = resp.json()
-        assert "models" in data
-        assert len(data["models"]) == 3
-        names = [m["name"] for m in data["models"]]
-        assert "mixtral:latest" in names
-
-    @pytest.mark.asyncio
-    async def test_fallback_si_ollama_indisponible(self, client):
-        """Si Ollama est inaccessible, retourne les modèles par défaut de la config."""
-        async with client as c:
-            with patch("routers.generate.OllamaService") as mock_cls:
-                instance = MagicMock()
-                instance.list_models = AsyncMock(side_effect=ConnectionError("Ollama down"))
-                mock_cls.return_value = instance
-
-                resp = await c.get("/api/generate/models")
-
-        # Doit retourner 200 avec des modèles par défaut (pas d'erreur 500)
-        assert resp.status_code == 200
-        data = resp.json()
-        assert "models" in data
-        assert len(data["models"]) >= 1  # Au moins un modèle par défaut
-
-    @pytest.mark.asyncio
-    async def test_format_reponse(self, client):
-        """Chaque modèle doit avoir un champ 'name'."""
-        async with client as c:
-            with patch("routers.generate.OllamaService") as mock_cls:
-                instance = MagicMock()
-                instance.list_models = AsyncMock(return_value=["mistral:latest"])
-                mock_cls.return_value = instance
-
-                resp = await c.get("/api/generate/models")
-
-        for m in resp.json()["models"]:
-            assert "name" in m
-            assert isinstance(m["name"], str)
 
 
 # ─── POST /generate/report ────────────────────────────────────────────────────

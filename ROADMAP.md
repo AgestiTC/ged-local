@@ -144,7 +144,9 @@ couvrir les besoins métier prioritaires et à brancher les connecteurs cloud.
   refusée dans le cockpit → doit passer « Refusée — décidé par svc-cockpit (cockpit) » au relevé suivant.
 - [x] Étape 6b — **Réglages** (Thomas, 16/11) : droit DSM **suppression** pour `svc-ged`, Source de l'étape 0, projet
   `gestion-projet-appli` **déclaré** dans *Paramètres › Wiki BookStack › Passerelle* (livre `Cockpit Projets`).
-- [ ] Constat au passage : `test_reprises_differees.py::…pending_fantomes_ne_touche_pas_un_reporte` échoue **déjà sur
+- [x] *(CORRIGÉ v1.214.1, 24/11 : le test datait ses jobs avec l'heure réelle face à une horloge figée au 12/11 —
+  bombe à retardement du TEST, pas du worker ; suite backend verte, 3 716 tests.)* Constat au passage :
+  `test_reprises_differees.py::…pending_fantomes_ne_touche_pas_un_reporte` échoue **déjà sur
   `main` depuis v1.190.1**, toujours en v1.195.0 (sans lien avec ce chantier) — à regarder.
 
 ### Session 2026-11-16 — Corriger une page du wiki : « Proposer une modification » — **✅ LIVRÉ en v1.193.0 → v1.195.0**
@@ -334,7 +336,7 @@ Plan : [docs/plan-liste-modeles.md](docs/plan-liste-modeles.md) · branche `feat
   - après enregistrement de l'adresse GECO, l'état affiché peut rester l'ancien quelques
     secondes (propagation du réglage entre les deux processus du backend).
 - [x] **Documentation** — `README-UTILISATEUR.md` (§ 7) et `CLAUDE.md` mis à jour avec l'étape 5.
-- [ ] **Ménage** — `GET /api/generate/models` n'a plus d'appelant dans l'interface (seulement
+- [x] *(FAIT v1.214.1, 24/11 : route, ses tests et le faux e2e supprimés.)* **Ménage** — `GET /api/generate/models` n'a plus d'appelant dans l'interface (seulement
   `frontend/e2e/fixtures.ts`, dont le commentaire est périmé) : à supprimer ou à aligner.
 - Écart assumé : la liste des échecs IA reste triée par nombre d'échecs, pas par nom.
 

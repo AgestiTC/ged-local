@@ -68,7 +68,6 @@ GET /api/generate/compare/download/{job_id}
 GET /api/generate/compare/resultat/{job_id}
 GET /api/generate/compare/stream/{job_id}
 GET /api/generate/fill-template/download/{job_id}
-GET /api/generate/models
 GET /api/generate/status/{job_id}
 GET /api/generate/stream/{job_id}
 GET /api/journal-questions

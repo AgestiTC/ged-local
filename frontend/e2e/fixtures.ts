@@ -165,22 +165,6 @@ export async function mockTagsAndCategoriesAPI(page: Page) {
   })
 }
 
-export async function mockModelsAPI(page: Page) {
-  // Proxy backend — ModelSelector appelle /api/generate/models (évite CORS Ollama)
-  await page.route('**/api/generate/models', async (route: Route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({
-        models: [
-          { name: 'mixtral:latest' },
-          { name: 'mistral:latest' },
-        ],
-      }),
-    })
-  })
-}
-
 export async function mockStatsAPI(page: Page) {
   await page.route('**/api/documents/stats*', async (route: Route) => {
     await route.fulfill({
@@ -301,7 +285,6 @@ export const test = base.extend<{ mockedPage: Page }>({
     await mockSearchAPI(page)
     await mockFoldersAPI(page)
     await mockTagsAndCategoriesAPI(page)
-    await mockModelsAPI(page)
     await mockStatsAPI(page)
     await mockPromptsAPI(page)
     await mockTemplatesAPI(page)

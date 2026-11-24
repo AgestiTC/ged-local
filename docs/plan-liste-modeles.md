@@ -1,6 +1,6 @@
 # Plan — Liste des modèles groupée par origine et triée (GECO / MATO)
 
-> **État au 18/11/2026** : **livré** : étapes 1 à 4 en v1.166.0, IA GECO (étape 5, réservée à l'administrateur, éteinte par défaut) en v1.168.0, adresse de la liste GECO + « Tester » en v1.171.0. Restent les points ouverts de la ROADMAP (limites connues, journal du chat, ménage de `/api/generate/models`).
+> **État au 18/11/2026** : **livré** : étapes 1 à 4 en v1.166.0, IA GECO (étape 5, réservée à l'administrateur, éteinte par défaut) en v1.168.0, adresse de la liste GECO + « Tester » en v1.171.0. Restent les points ouverts de la ROADMAP (limites connues, journal du chat) ; ménage de `/api/generate/models` fait en v1.214.1.
 
 > Branche : `feat/liste-modeles` · ouvert le 12/11/2026
 
@@ -150,7 +150,9 @@ Critères : tests vitest verts ; `tsc` sans erreur.
 - Emplacements 10 et 11 : même ordre et même intertitre ; ces deux écrans ne concernent que
   des modèles MATO, les trier par ordre alphabétique.
 - Paramètres : un champ pour `modeles_externes_url` et l'état de la liste GECO (`externes_etat`).
-- `GET /api/generate/models` : le supprimer s'il n'a plus d'appelant, sinon l'aligner.
+- `GET /api/generate/models` : le supprimer s'il n'a plus d'appelant, sinon l'aligner. *(SUPPRIMÉ en v1.214.1 :
+  aucun appelant, et il donnait la liste des modèles au rôle utilisateur alors que `/api/system/models` est
+  réservé à l'administrateur.)*
 
 Critères : plus aucun `models.map(m => <option` hors de `OptionsModeles` ; les onze emplacements
 présentent le même ordre ; aucun modèle GECO ne peut être choisi nulle part ; un rôle non-admin

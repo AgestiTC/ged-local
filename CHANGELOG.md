@@ -6,6 +6,23 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.214.1] — 2026-11-24 — Ménage : une route sans appelant retirée, un test à retardement corrigé
+
+### Retiré
+- **`GET /api/generate/models`** : plus rien ne l'appelait depuis la refonte de la liste des modèles (v1.166.0),
+  qui passe par `/api/system/models`. Elle donnait pourtant la liste des modèles installés à tout utilisateur
+  connecté, alors que la route officielle est réservée à l'administrateur. Aucun autre projet ne l'appelait.
+
+### Corrigé (tests)
+- `test_reprises_differees.py` : le test du nettoyage des tâches « fantômes » échouait depuis le 14/11 sans
+  qu'aucun code n'ait changé. Il datait ses tâches avec l'heure réelle alors que le worker lisait une horloge
+  figée au 12/11 : passé deux jours, la tâche paraissait trop récente pour être nettoyée. Les dates partent
+  maintenant de l'horloge figée. Le worker, lui, était juste. Suite backend entièrement verte.
+
+Aucune étape applicative.
+
+---
+
 ## [v1.214.0] — 2026-11-24 — Ctrl+F trouve aussi le contenu des sections repliées
 
 ### Ajouté
