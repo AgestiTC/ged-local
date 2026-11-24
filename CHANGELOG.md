@@ -6,6 +6,32 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.219.0] — 2026-11-24 — Le planning prévient avant ses échéances
+
+### Ajouté
+- **Alertes d'échéance des jalons** (planning d'un dossier, ex. « Devenir parent ») dans la cloche 🔔, et
+  donc aussi en notification Windows :
+  - un **rendez-vous pris** ou un examen daté (semaines d'aménorrhée) : « Dans 3 jours : … » quand il
+    arrive dans la semaine, puis « Demain : … » ou « Aujourd'hui : … », avec la date et l'heure ;
+  - une **démarche obligatoire** dont on ne connaît que la période : « À faire à partir du mardi 15 juin :
+    … », avec l'échéance réglementaire, dans la semaine qui précède le début de sa période ;
+  - un simple conseil sans date précise ne prévient pas, pour que la cloche reste lue.
+- Chaque alerte n'arrive **qu'une fois**, même lue ; un jalon coché « fait » ne prévient plus. Le clic
+  ouvre le dossier directement sur l'onglet **Planning**.
+- Le contrôle tourne **toutes les heures** dans le worker. Les heures de silence s'appliquent.
+- **Paramètres › Notifications › Mes alertes** : nouvelle case « Échéances du planning », cochée par
+  défaut. C'est la première alerte ouverte à **tous** les utilisateurs, pas seulement à l'administrateur.
+
+### À savoir
+- Les dates calculées (examens en SA, périodes) partent de la **date du terme** saisie dans Paramètres ›
+  Dossiers — Parents. Sans terme, seuls les rendez-vous pris (date réelle) préviennent.
+- Un utilisateur non administrateur n'a pas le lien « Paramètres » dans le menu : il reçoit les alertes,
+  mais ne peut pas facilement les couper.
+
+Aucune étape applicative.
+
+---
+
 ## [v1.218.1] — 2026-11-24 — Un champ de tableur avec une espace dans son nom est reconnu
 
 ### Corrigé

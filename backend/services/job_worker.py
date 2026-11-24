@@ -324,6 +324,7 @@ _backup_task: asyncio.Task | None = None
 _sync_task: asyncio.Task | None = None
 _prewarm_task: asyncio.Task | None = None
 _notif_task: asyncio.Task | None = None   # bilan « idées d'évolution » (cloche)
+_jalons_task: asyncio.Task | None = None  # échéances du planning (cloche)
 _matryoshka_task: asyncio.Task | None = None
 _inventaire_task: asyncio.Task | None = None   # tournée de nuit de l'inventaire (Rangement)
 _docs_cockpit_task: asyncio.Task | None = None   # relevé des docs déposées par le cockpit (BookStack)
@@ -886,6 +887,23 @@ async def _notifications_scheduler() -> None:
         await asyncio.sleep(6 * 3600)
 
 
+async def _jalons_scheduler() -> None:
+    """
+    Échéances du planning (« Devenir parent »…) → cloche : un contrôle par heure. Chaque palier n'est
+    signalé qu'une fois (services/alertes_jalons.py) ; une erreur n'arrête jamais le cycle.
+    """
+    from services import alertes_jalons
+
+    await asyncio.sleep(300)   # laisse le démarrage se stabiliser
+    while True:
+        try:
+            async with AsyncSessionLocal() as db:
+                await alertes_jalons.signaler_echeances(db)
+        except Exception as e:  # noqa: BLE001
+            log.warning("Contrôle des échéances du planning échoué", erreur=str(e))
+        await asyncio.sleep(3600)
+
+
 async def _backup_scheduler() -> None:
     """
     Sauvegarde AUTOMATIQUE de la base par le worker : `pg_dump` toutes les N heures + purge des
@@ -1243,6 +1261,7 @@ async def _rattrapage_scheduler() -> None:
 async def start() -> None:
     """Démarre le worker : reprise des jobs orphelins puis lancement de la boucle."""
     global _worker_task, _backup_task, _sync_task, _prewarm_task, _matryoshka_task, _notif_task, _inventaire_task
+    global _jalons_task
     global _docs_cockpit_task, _rattrapage_task
     # Reprise : jobs restés 'running' après un crash → remis 'pending'.
     # ⚠️ En prod l'API tourne avec plusieurs process uvicorn (`--workers`), donc plusieurs boucles
@@ -1281,6 +1300,7 @@ async def start() -> None:
     _sync_task = asyncio.create_task(_sync_scheduler())       # synchro auto des sources
     _prewarm_task = asyncio.create_task(_prewarm_scheduler()) # garde le modèle de rapport chaud
     _notif_task = asyncio.create_task(_notifications_scheduler())  # bilan « idées d'évolution » (cloche)
+    _jalons_task = asyncio.create_task(_jalons_scheduler())        # échéances du planning (cloche)
     # Backfill + index HNSW (E7, une fois). Référence GARDÉE et arrêt propre, comme ses voisines :
     # sans référence, une tâche asyncio peut être ramassée en cours de route, et `stop()` ne
     # l'interrompait pas (audit du 28/09/2026).
@@ -1301,9 +1321,10 @@ async def start() -> None:
 async def stop() -> None:
     """Arrête proprement la boucle worker + les planificateurs (sauvegarde, synchro)."""
     global _worker_task, _backup_task, _sync_task, _prewarm_task, _matryoshka_task, _notif_task, _inventaire_task
+    global _jalons_task
     global _docs_cockpit_task, _rattrapage_task
     for tache in (_worker_task, _backup_task, _sync_task, _prewarm_task, _matryoshka_task, _notif_task,
-                  _inventaire_task, _docs_cockpit_task, _rattrapage_task):
+                  _jalons_task, _inventaire_task, _docs_cockpit_task, _rattrapage_task):
         if tache:
             tache.cancel()
             try:
@@ -1316,6 +1337,7 @@ async def stop() -> None:
     _prewarm_task = None
     _matryoshka_task = None
     _notif_task = None
+    _jalons_task = None
     _inventaire_task = None
     _docs_cockpit_task = None
 

@@ -6,7 +6,7 @@
  * faire un aller-retour réseau par clic. Backend : /api/dossiers/{slug}.
  */
 import { useEffect, useMemo, useRef, useState, type DragEvent as RDragEvent } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import {
   ArrowLeft, Baby, BookOpen, CalendarDays, Cast, Check, CheckCircle2, ChevronDown, Clapperboard, Copy,
   Download,
@@ -169,7 +169,12 @@ export default function DossierDetailPage() {
   const [loading, setLoading] = useState(true)
   // Ressources (ce qu'on lit) et planning (ce qu'on fait) répondent à deux questions
   // différentes : deux onglets plutôt qu'une page qui empile les deux.
-  const [onglet, setOnglet] = useState<'ressources' | 'planning' | 'emploi'>('ressources')
+  // `?onglet=planning` : le lien d'une alerte d'échéance (cloche) ouvre directement le planning.
+  const [params] = useSearchParams()
+  const [onglet, setOnglet] = useState<'ressources' | 'planning' | 'emploi'>(
+    () => (params.get('onglet') === 'planning' ? 'planning' : 'ressources'))
+  // Déjà sur la page quand on clique l'alerte : l'état initial ne rejoue pas, l'adresse si.
+  useEffect(() => { if (params.get('onglet') === 'planning') setOnglet('planning') }, [params])
 
   // Filtres (client)
   const [recherche, setRecherche] = useState('')
