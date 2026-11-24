@@ -391,9 +391,11 @@ class TestCasQuiChangent:
     @pytest.mark.asyncio
     async def test_le_nettoyage_des_pending_fantomes_ne_touche_pas_un_reporte(self, fabrique, horloge):
         """Le nettoyage vise les types SANS handler ; un job de la chaîne reporté, même vieux, reste."""
+        # Âges relatifs à l'horloge FIGÉE (T0), pas à l'heure réelle : avec `datetime.now()`, le test
+        # cassait seul dès que le calendrier dépassait T0 + 2 jours (job fantôme jugé « trop récent »).
         (jid,) = await ajouter(fabrique, "ia_embed", pas_avant=T0 + timedelta(minutes=30),
-                               created_at=datetime.now(timezone.utc) - timedelta(days=2))
-        fantome = await ajouter(fabrique, "type_sans_handler", created_at=datetime.now(timezone.utc) - timedelta(days=2))
+                               created_at=T0 - timedelta(days=2))
+        fantome = await ajouter(fabrique, "type_sans_handler", created_at=T0 - timedelta(days=2))
         await jw._purger_pending_fantomes()
         assert (await lire(fabrique, jid)).statut == "pending"
         assert (await lire(fabrique, fantome[0])).statut == "cancelled"

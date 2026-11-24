@@ -538,26 +538,6 @@ async def chat(body: ChatRequest, request: Request):
     return StreamingResponse(flux(), media_type="text/plain; charset=utf-8", headers=entetes)
 
 
-@router.get("/generate/models")
-async def list_models():
-    """
-    Retourne la liste des modèles Ollama disponibles.
-    Proxy vers Ollama pour éviter les problèmes CORS depuis le frontend.
-    """
-    ollama = OllamaService()
-    try:
-        models = await ollama.list_models()
-        return {"models": [{"name": m} for m in models]}
-    except Exception as e:
-        log.warning("Impossible de récupérer les modèles Ollama", erreur=str(e))
-        # Retourner les modèles par défaut si Ollama est indisponible
-        defaults = [
-            settings.ollama_model_default,
-            settings.ollama_model_fast,
-        ]
-        return {"models": [{"name": m} for m in defaults]}
-
-
 @router.post("/generate/report")
 async def generate_report(
     request: ReportRequest,
