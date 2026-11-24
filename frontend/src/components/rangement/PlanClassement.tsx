@@ -15,6 +15,7 @@ import { confirmerTexte, saisirTexte } from '../common/Confirmation'
 import { tailleLisible } from '../../utils/formatInventaire'
 import LotsRangement from './LotsRangement'
 import { dansLeDossier, dossiersProposables, normaliserDossier } from './choixRangement'
+import { SANS_DESTINATION } from '../../utils/commandeIndisponible'
 
 const LIBELLES_STATUT: Record<StatutProposition, string> = {
   proposee: 'À décider', validee: 'Validées', refusee: 'Refusées', en_place: 'Déjà bien placés', sans_place: 'Sans place',
@@ -250,11 +251,11 @@ export default function PlanClassement() {
                 </p>
                 {(p.statut === 'proposee' || p.statut === 'sans_place') && (
                   <div className="flex flex-wrap gap-2 mt-2">
-                    {p.destination && (
-                      <button type="button" disabled={occupe} onClick={() => void action(() => planApi.decider(p.id, 'validee'))}
-                        className="flex items-center gap-1 text-xs px-2 py-1 bg-green-600 text-white rounded hover:bg-green-700 disabled:opacity-50">
-                        <Check size={13} /> Valider</button>
-                    )}
+                    <button type="button" disabled={occupe || !p.destination}
+                      title={p.destination ? undefined : SANS_DESTINATION}
+                      onClick={() => void action(() => planApi.decider(p.id, 'validee'))}
+                      className="flex items-center gap-1 text-xs px-2 py-1 bg-green-600 text-white rounded hover:bg-green-700 disabled:opacity-50 disabled:hover:bg-green-600 disabled:cursor-not-allowed">
+                      <Check size={13} /> Valider</button>
                     {!p.nouveau_nom && <label className="flex items-center gap-1 text-xs">
                       <span className="text-gray-600">Plutôt vers</span>
                       <select defaultValue="" disabled={occupe} aria-label={`Corriger la destination de ${p.chemin}`}

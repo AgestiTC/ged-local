@@ -17,6 +17,7 @@ import { useAuthStore } from '../stores/authStore'
 import { estAdmin } from '../utils/acces'
 import SmbFolderPicker from '../components/ged/SmbFolderPicker'
 import { useToast } from '../components/common/Toast'
+import { SANS_SOURCE } from '../utils/commandeIndisponible'
 
 type Onglet = 'suggere' | 'valide' | 'rejete'
 
@@ -131,12 +132,11 @@ export default function LinksPage() {
               {sources.map(s => <option key={s.id} value={s.id}>{s.libelle}{s.hote ? ` (${s.hote})` : ''}</option>)}
             </select>
           )}
-          {sources.length > 0 && (
-            <button type="button" onClick={() => setShowPicker(v => !v)}
-              className="flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-md border border-gray-200 text-gray-600 hover:bg-gray-50 shrink-0">
-              <FolderSearch size={14} /> {showPicker ? 'Fermer' : 'Cibler un dossier…'}
-            </button>
-          )}
+          <button type="button" onClick={() => setShowPicker(v => !v)} disabled={sources.length === 0}
+            title={sources.length === 0 ? SANS_SOURCE : undefined}
+            className="flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-md border border-gray-200 text-gray-600 hover:bg-gray-50 disabled:opacity-50 disabled:hover:bg-transparent disabled:cursor-not-allowed shrink-0">
+            <FolderSearch size={14} /> {showPicker ? 'Fermer' : 'Cibler un dossier…'}
+          </button>
           <button type="button" onClick={analyser} disabled={scanning}
             className="ml-auto flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50">
             {scanning ? <Loader2 size={14} className="animate-spin" /> : <Link2 size={14} />}
