@@ -275,3 +275,79 @@ async def test_serie_retelechargee_apres_renommage_ses_packs_sont_proposes(db_se
     assert props[pack].statut == "proposee"
     assert props[pack].destination == f"Series/{QUANTUM}/S06"                  # jamais de fusion avec le voisin
     assert props[f"Series/{QUANTUM}"].statut == "rangee"                       # l'historique du renommage reste
+
+
+# --------------------------------------------------------------------------- #
+# Séries imbriquées (24/11/2026, cas de NCIS) : `Series/NCIS/{NCIS, NCIS Origins, Tony&Ziva}/NCIS.S17…`  #
+# --------------------------------------------------------------------------- #
+@pytest.fixture
+async def ncis(tmp_path, depot):
+    r = tmp_path / "media"
+    base = r / "Series" / "NCIS"
+    # Le sous-dossier qui RÉPÈTE la série : ses saisons remontent dans `Series/NCIS`.
+    _ecrire(base / "NCIS" / "NCIS.S17" / "NCIS.S17E01.1080p.Multi.mkv", 300)
+    _ecrire(base / "NCIS" / "NCIS.2003.S09.MULTi.1080p" / "NCIS.2003.S09E18.MULTi.mkv", 300)
+    _ecrire(base / "NCIS" / "S03" / "NCIS.S03E01.mkv", 200)
+    # D'autres séries rangées dans celle-ci : elles remontent dans la rubrique.
+    _ecrire(base / "NCIS Origins" / "NCIS.Origins.S01" / "NCIS.Origins.S01E01.mkv", 100)
+    _ecrire(base / "Tony&Ziva" / "NCIS.Tony.and.Ziva.S01E01.mkv", 100)
+    # Ambigu (aucune saison reconnue dedans) : pas touché.
+    _ecrire(base / "Bonus" / "making-of.mkv", 50)
+    # Nom déjà pris dans la rubrique : ce serait une fusion, pas proposé.
+    _ecrire(r / "Series" / "Lost" / "Missing Pieces" / "Lost.Missing.Pieces.S01E01.mkv", 40)
+    _ecrire(r / "Series" / "Missing Pieces" / "S01" / "Lost.Missing.Pieces.S01E02.mkv", 40)
+    emp = await depot.creer_emplacement("Médiathèque", str(r).replace("\\", "/"))
+    await Scanner(depot, emp, Exclusions()).executer()
+    return emp, r
+
+
+async def test_series_imbriquees_propositions(db_session, depot, ncis):
+    emp, _ = ncis
+    props = await _calcul(db_session, depot, emp)
+    att = {
+        "Series/NCIS/NCIS/NCIS.S17": ("Series/NCIS/S17", True, "proposee"),
+        "Series/NCIS/NCIS/NCIS.2003.S09.MULTi.1080p": ("Series/NCIS/S09", True, "proposee"),
+        "Series/NCIS/NCIS/S03": ("Series/NCIS/S03", True, "proposee"),
+        "Series/NCIS/NCIS Origins": ("Series", False, "proposee"),
+        "Series/NCIS/Tony&Ziva": ("Series", False, "proposee"),
+    }
+    for chemin, (dest, contenu, statut) in att.items():
+        p = props[chemin]
+        assert (p.destination, p.contenu, p.statut, p.par) == (dest, contenu, statut, "regle"), chemin
+    assert "remonte" in props["Series/NCIS/NCIS Origins"].raison
+    assert "remontent" in props["Series/NCIS/NCIS/NCIS.S17"].raison
+    assert not any(c.startswith("Series/NCIS/Bonus") for c in props)
+    assert not any(c.startswith("Series/Lost/Missing Pieces") for c in props)
+    assert "Series/NCIS/NCIS" not in props                     # le dossier répété n'est pas lui-même déplacé
+    # Le calcul limité à `Series/NCIS` (« Limiter au dossier ») trouve les mêmes.
+    await plan.calculer(db_session, depot, emp, ia=None, sous="Series/NCIS")
+    assert set(att) <= set(await plan.chemins_candidats(depot, emp, {"Series"}, {"Series"}))
+
+
+async def test_series_imbriquees_ranger_puis_saisons(db_session, depot, ncis):
+    emp, r = ncis
+    props = await _calcul(db_session, depot, emp)
+    chemins = ["Series/NCIS/NCIS/NCIS.S17", "Series/NCIS/NCIS/S03", "Series/NCIS/NCIS Origins", "Series/NCIS/Tony&Ziva"]
+    for c in chemins:
+        await plan.decider(db_session, props[c], "validee", "tclement")
+    lot = await deplacements.creer_lot(db_session, depot, emp, "NCIS", "tclement", [props[c].id for c in chemins])
+    lot = await deplacements.appliquer(db_session, lot, emp, racine_autorisee=None)
+    assert lot.statut == "range", lot.message
+    assert (r / "Series" / "NCIS" / "S17" / "NCIS.S17E01.1080p.Multi.mkv").is_file()
+    assert (r / "Series" / "NCIS" / "S03" / "NCIS.S03E01.mkv").is_file()
+    assert (r / "Series" / "NCIS Origins" / "NCIS.Origins.S01" / "NCIS.Origins.S01E01.mkv").is_file()
+    assert (r / "Series" / "Tony&Ziva" / "NCIS.Tony.and.Ziva.S01E01.mkv").is_file()
+
+    # Après le scan : la sous-série remontée a ses saisons proposées comme toute série.
+    await Scanner(depot, emp, Exclusions()).executer()
+    await plan.calculer(db_session, depot, emp, ia=None)
+    props = {x.chemin: x for x in (await db_session.execute(select(PlanProposition))).scalars().all()}
+    p = props["Series/NCIS Origins/NCIS.Origins.S01"]
+    assert (p.destination, p.contenu, p.statut) == ("Series/NCIS Origins/S01", True, "proposee")
+    p = props["Series/Tony&Ziva/NCIS.Tony.and.Ziva.S01E01.mkv"]
+    assert (p.destination, p.statut) == ("Series/Tony&Ziva/S01", "proposee")
+
+    lot = await deplacements.annuler(db_session, lot, "tclement", emp)
+    assert lot.statut == "annule", lot.message
+    assert (r / "Series" / "NCIS" / "NCIS Origins" / "NCIS.Origins.S01" / "NCIS.Origins.S01E01.mkv").is_file()
+    assert (r / "Series" / "NCIS" / "NCIS" / "NCIS.S17" / "NCIS.S17E01.1080p.Multi.mkv").is_file()

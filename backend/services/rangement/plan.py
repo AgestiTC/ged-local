@@ -83,6 +83,8 @@ class Candidat:
     serie_dest: str | None = None
     #: Déplacer le CONTENU du dossier (un pack d'épisodes vidé dans `S01`), pas le dossier lui-même.
     contenu: bool = False
+    #: Raison propre à un cas de la règle des séries (séries imbriquées, 24/11/2026) ; sinon la raison type.
+    serie_raison: str | None = None
 
     @property
     def lieu(self) -> str:
@@ -169,10 +171,53 @@ class UniteSerie:
     parent: str
     dest: str | None       # None : pas d'épisode reconnu, l'élément suit les règles et l'IA
     contenu: bool
+    raison: str | None = None
 
 
 def _vide(connu: Connu) -> bool:
     return connu.est_dossier and connu.totaux is not None and connu.totaux[1] == 0 and connu.totaux[2] == 0
+
+
+def _saison_de(nom: str, connu: Connu) -> int | None:
+    """La saison que porte un élément d'un dossier de série : un dossier de saison (`S01`, `Saison 2`), un
+    pack ou un épisode (`Arcane.S02…`) ; None sinon (ambigu)."""
+    n = series.saison_de_dossier(nom) if connu.est_dossier else None
+    if n is None:
+        ep = series.lire(nom)
+        n = ep.saison if ep is not None else None
+    return n
+
+
+async def _sous_serie(depot: Depot, emp: Emplacement, racine: str, chemin_serie: str, nom: str, connu: Connu,
+                      pris: set[str]) -> list[UniteSerie]:
+    """Un dossier rangé DANS un dossier de série, qui n'est ni une saison ni un pack (24/11/2026, cas de
+    `Series/NCIS/{NCIS, NCIS Origins, Tony&Ziva}/NCIS.S17…` : rien n'y était proposé, ni renommé) :
+
+    - il RÉPÈTE la série (`NCIS/NCIS`) : ses saisons, packs et épisodes remontent dans la série
+      (`Series/NCIS/S17`), le dossier répété reste derrière, vide ;
+    - sinon c'est une AUTRE série rangée là (`NCIS Origins`) : elle remonte entière dans la rubrique
+      (`Series/NCIS Origins`), ses saisons seront proposées au calcul qui suit le rangement. Un nom déjà
+      pris dans la rubrique n'est jamais proposé (ce serait une fusion).
+
+    Sans saison reconnue dedans (`22.11.63/1`, `Bonus`), rien n'est proposé : ambigu."""
+    chemin = chemin_enfant(chemin_serie, nom)
+    serie = posixpath.basename(chemin_serie)
+    saisons = [(nom2, c2, n) for nom2, c2 in sorted((await depot.enfants(emp.id, chemin)).items())
+               if not _vide(c2) and (n := _saison_de(nom2, c2)) is not None]
+    if not saisons:
+        return []
+    if series.cle(nom) == series.cle(serie):
+        return [UniteSerie(chemin_enfant(chemin, nom2), c2, chemin,
+                           f"{chemin_serie}/{series.dossier_saison(n)}", c2.est_dossier,
+                           f"Règle des séries : « {serie}/{nom} » répète la série, ses saisons remontent dans "
+                           f"{serie}/{series.dossier_saison(n)}"
+                           + (" (le dossier est vidé dans la saison)" if c2.est_dossier else ""))
+                for nom2, c2, n in saisons]
+    if series.cle(nom) in pris:
+        return []
+    return [UniteSerie(chemin, connu, chemin_serie, racine, False,
+                       f"Règle des séries : « {nom} » est une autre série rangée dans « {serie} » : elle remonte "
+                       f"dans {racine}. Ses saisons seront proposées au calcul qui suit le rangement.")]
 
 
 async def titres_existants(depot: Depot, emp: Emplacement, racine: str) -> dict[str, str]:
@@ -187,12 +232,15 @@ async def unites_series(depot: Depot, emp: Emplacement, racine: str) -> list[Uni
     - à sa racine, un pack ou un épisode (`Arcane.S01…`) → `racine/<Titre>/S01` (un pack est vidé) ;
     - dans un dossier de série (`Arcane/`), un pack (`Arcane.S02…`), un épisode isolé ou une saison mal
       nommée (`Saison 2`) → `Arcane/S02` ; un `S01` déjà là est en place ;
+    - dans un dossier de série, un dossier qui contient des saisons (`NCIS/NCIS`, `NCIS/NCIS Origins`) :
+      voir `_sous_serie` (24/11/2026) ;
     - le reste (`22.11.63/1`, `Livre 1`, une intégrale) n'est pas touché ; un fichier isolé sans épisode
       reconnu suit les règles et l'IA (`dest` None). Un dossier vide n'est jamais proposé.
     """
     sortie: list[UniteSerie] = []
     enfants = await depot.enfants(emp.id, racine)
     titres = {series.cle(n): n for n, c in enfants.items() if c.est_dossier and series.lire(n) is None}
+    pris = {series.cle(n) for n in enfants}
     for nom, connu in sorted(enfants.items()):
         chemin = chemin_enfant(racine, nom)
         ep = series.lire(nom)
@@ -207,12 +255,11 @@ async def unites_series(depot: Depot, emp: Emplacement, racine: str) -> list[Uni
         for nom2, c2 in sorted((await depot.enfants(emp.id, chemin)).items()):
             if _vide(c2):
                 continue
-            n = series.saison_de_dossier(nom2) if c2.est_dossier else None
+            n = _saison_de(nom2, c2)
             if n is None:
-                ep2 = series.lire(nom2)
-                if ep2 is None:
-                    continue   # ambigu : pas touché
-                n = ep2.saison
+                if c2.est_dossier:   # une série dans la série ? sinon ambigu : pas touché
+                    sortie += await _sous_serie(depot, emp, racine, chemin, nom2, c2, pris)
+                continue
             sortie.append(UniteSerie(chemin_enfant(chemin, nom2), c2, chemin,
                                      f"{chemin}/{series.dossier_saison(n)}", c2.est_dossier))
     return sortie
@@ -284,7 +331,7 @@ async def candidats(depot: Depot, emp: Emplacement, noeuds_racine: set[str],
         if connu.est_dossier and nom in racines_series:
             for u in await unites_series(depot, emp, nom):
                 c = await _candidat(depot, emp, u.chemin, u.connu, u.parent)
-                c.serie_dest, c.contenu = u.dest, u.contenu
+                c.serie_dest, c.contenu, c.serie_raison = u.dest, u.contenu, u.raison
                 sortie.append(c)
         elif connu.est_dossier and nom in noeuds_racine:
             for nom2, c2 in sorted((await depot.enfants(emp.id, nom)).items()):
@@ -544,7 +591,7 @@ async def calculer(db: AsyncSession, depot: Depot, emp: Emplacement, *, ia: Prop
         if c.serie_dest:
             n = noeud_series[c.serie_dest.split("/")[0]]
             dest, noeud_id, par, confiance = c.serie_dest, n.id, "regle", 1.0
-            raison = f"Règle des séries : {c.serie_dest.split('/', 1)[1]}" + (
+            raison = c.serie_raison or f"Règle des séries : {c.serie_dest.split('/', 1)[-1]}" + (
                 " (le pack est vidé dans la saison)" if c.contenu else "")
         elif regle is not None:
             n = par_id[regle.noeud_id]

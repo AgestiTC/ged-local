@@ -6,6 +6,40 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.216.0] — 2026-11-24 — Séries rangées les unes dans les autres, bouton « Renommer », dossier proposé à la frappe
+
+### Corrigé
+- **Rangement › Plan de classement — séries imbriquées** : une série rangée en
+  `Series/NCIS/NCIS/NCIS.S17…`, avec d'autres séries à côté (`Series/NCIS/NCIS Origins`,
+  `Series/NCIS/Tony&Ziva`), n'avait **aucune proposition** : ni « Calculer », ni « Titres des épisodes
+  (Plex) » ne regardaient aussi profond. La règle des séries propose maintenant :
+  - quand un sous-dossier **répète** la série (`NCIS/NCIS`), ses saisons remontent dans la série
+    (`Series/NCIS/S17`), comme un pack vidé ;
+  - quand c'est **une autre série**, elle remonte entière dans la rubrique (`Series/NCIS Origins`). Ses
+    saisons sont proposées au calcul suivant. Si le nom est déjà pris dans la rubrique, rien n'est proposé
+    (ce serait une fusion) ;
+  - un dossier sans saison reconnue (`Bonus`, `22.11.63/1`) n'est pas touché.
+
+  Ce sont des propositions ordinaires : à valider, rangées par lot, annulables. Une fois les saisons en
+  `S17`, « Titres des épisodes (Plex) » propose les noms `NCIS - S17E01 - Titre.mkv`.
+
+### Ajouté
+- **Rangement › Carte — « Renommer ces fichiers »** : dans « Noms de fichiers », quand des fichiers sont mal
+  nommés, un bouton ouvre le Plan de classement sur l'emplacement et le dossier affichés. Le lien
+  `/rangement?onglet=plan&emplacement=…&sous=…` peut aussi être partagé.
+- **« Limiter au dossier » propose les dossiers à la frappe** : les vrais dossiers de l'inventaire, niveau
+  par niveau (`Series/` liste les séries), sans tenir compte de la casse ni des accents. Taper `serie/ncis`
+  retient `Series/NCIS`. Un chemin introuvable le dit, au lieu d'afficher « 0 proposition ». Les
+  suggestions se pilotent au clavier (flèches, Entrée, Échap).
+
+### Étapes applicatives
+- Pour NCIS : *Plan de classement* › Médiathèque › « Limiter au dossier » = `Series/NCIS`, puis
+  **« Règles seules »**. Valider, puis **« Ranger ce lot »**. Après le scan qui suit, relancer « Règles
+  seules » pour les saisons de NCIS Origins et Tony&Ziva. Ensuite, **« Titres des épisodes (Plex) »**,
+  une fois que Plex a revu la bibliothèque.
+
+---
+
 ## [v1.215.0] — 2026-11-24 — Chaque message du chat laisse une trace, sans son texte
 
 ### Ajouté

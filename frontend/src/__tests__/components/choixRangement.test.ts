@@ -3,7 +3,8 @@
  * Un dossier limite la liste, le calcul et le lot ; seules les lignes cochées de l'aperçu entrent dans le lot.
  */
 import { describe, it, expect } from 'vitest'
-import { dansLeDossier, dossiersProposables, normaliserDossier, selectionLot } from '../../components/rangement/choixRangement'
+import { cleNom, dansLeDossier, decouperSaisie, dossiersProposables, filtrerNoms, lienPlan, nomReel, normaliserDossier,
+  resoudreChemin, selectionLot } from '../../components/rangement/choixRangement'
 import type { OperationLot } from '../../api/inventaire'
 
 const op = (proposition_id: number, source: string, taille: number) =>
@@ -38,5 +39,43 @@ describe('les cases cochées', () => {
   })
   it('rien de coché : rien à ranger', () => {
     expect(selectionLot(ops, new Set())).toEqual({ ids: [], nb: 0, octets: 0 })
+  })
+})
+
+// Saisie du dossier (24/11/2026) : « serie/ncis » doit trouver « Series/NCIS ».
+
+describe('la saisie du dossier', () => {
+  const arbre: Record<string, string[]> = {
+    '': ['Films', 'Series', 'Séries-anciennes'],
+    Series: ['NCIS', 'NCIS Origins', 'Arcane'],
+    'Series/NCIS': ['NCIS', 'NCIS Origins', 'Tony&Ziva'],
+  }
+  const lister = async (parent: string) => arbre[parent] ?? []
+
+  it('ignore la casse et les accents', () => {
+    expect(cleNom('Séries')).toBe('series')
+    expect(nomReel('ncis', arbre.Series)).toBe('NCIS')               // égal avant « commence par »
+    expect(nomReel('serie', arbre[''])).toBe('Series')                // le plus court qui commence par « serie »
+    expect(nomReel('s', ['Series', 'Sports'])).toBeNull()             // ambigu : deux aussi courts
+    expect(nomReel('rien', arbre[''])).toBeNull()
+  })
+  it('se découpe en parents et fragment', () => {
+    expect(decouperSaisie('Series/nc')).toEqual({ parents: ['Series'], fragment: 'nc' })
+    expect(decouperSaisie('/Series/')).toEqual({ parents: ['Series'], fragment: '' })
+    expect(decouperSaisie('serie')).toEqual({ parents: [], fragment: 'serie' })
+  })
+  it('propose ceux qui commencent par la frappe d\'abord', () => {
+    expect(filtrerNoms(['Tony&Ziva', 'NCIS Origins', 'NCIS'], 'nc')).toEqual(['NCIS', 'NCIS Origins'])
+    expect(filtrerNoms(['Arcane', 'NCIS', 'Lost Origins'], 'origin')).toEqual(['Lost Origins'])
+    expect(filtrerNoms(['B', 'A'], '')).toEqual(['A', 'B'])
+  })
+  it('résout « serie/ncis » en « Series/NCIS »', async () => {
+    expect(await resoudreChemin(['serie', 'ncis'], lister)).toBe('Series/NCIS')
+    expect(await resoudreChemin(['series', 'ncis', 'tony'], lister)).toBe('Series/NCIS/Tony&Ziva')
+    expect(await resoudreChemin(['series', 'inconnu'], lister)).toBeNull()
+  })
+  it('mène au Plan de classement filtré', () => {
+    expect(lienPlan(3, 'Series/NCIS')).toBe('/rangement?onglet=plan&emplacement=3&sous=Series%2FNCIS')
+    expect(lienPlan(3, '')).toBe('/rangement?onglet=plan&emplacement=3')
   })
 })
