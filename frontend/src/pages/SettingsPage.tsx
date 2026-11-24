@@ -53,6 +53,8 @@ import { useAuthStore } from '../stores/authStore'
 import { useWikiPrefsStore } from '../stores/wikiPrefsStore'
 import type { DossierSurveille, PromptPreset, Template } from '../types'
 import { confirmerTexte } from '../components/common/Confirmation'
+import SecretEnregistre from '../components/common/SecretEnregistre'
+import { apresEnregistrementSecrets, placeholderSecret } from '../utils/secretsConfig'
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -670,6 +672,9 @@ export default function SettingsPage() {
     setSavingConfig(true)
     try {
       await systemApi.updateConfig(config)
+      // Les secrets saisis sont désormais enregistrés : on le dit, et on vide leur champ.
+      const apres = apresEnregistrementSecrets(config, secretsDefinis)
+      setConfig(apres.config); setSecretsDefinis(apres.definis)
       urlGecoEnregistree.current = (config.modeles_externes_url ?? '').trim()
       toast.success('Configuration enregistrée')
       // Re-vérifie les statuts et recharge les modèles avec les nouvelles URLs
@@ -1096,10 +1101,11 @@ export default function SettingsPage() {
                 type="password"
                 value={config.gdrive_client_secret ?? ''}
                 onChange={e => setConfig(c => ({ ...c, gdrive_client_secret: e.target.value }))}
-                placeholder="••• vide = conserver l'existant •••"
+                placeholder={placeholderSecret(secretsDefinis.gdrive_client_secret, "••• vide = conserver l'existant •••")}
                 className="flex-1 text-sm border border-gray-200 rounded-md px-2 py-1.5 font-mono focus:outline-none focus:ring-1 focus:ring-sky-400"
               />
             </div>
+            <SecretEnregistre defini={secretsDefinis.gdrive_client_secret} className="ml-[6.5rem]" />
             {/* Connexion OAuth d'un compte + liste des comptes connectés. */}
             <GoogleDriveAccounts clientConfigured={!!config.gdrive_client_id} />
           </div>
@@ -1122,10 +1128,11 @@ export default function SettingsPage() {
                 type="password"
                 value={config.dropbox_app_secret ?? ''}
                 onChange={e => setConfig(c => ({ ...c, dropbox_app_secret: e.target.value }))}
-                placeholder="••• vide = conserver l'existant •••"
+                placeholder={placeholderSecret(secretsDefinis.dropbox_app_secret, "••• vide = conserver l'existant •••")}
                 className="flex-1 text-sm border border-gray-200 rounded-md px-2 py-1.5 font-mono focus:outline-none focus:ring-1 focus:ring-sky-400"
               />
             </div>
+            <SecretEnregistre defini={secretsDefinis.dropbox_app_secret} className="ml-[6.5rem]" />
           </div>
           {/* WebDAV — connecteur générique (Nextcloud / kDrive / Synology WebDAV…), auth simple */}
           <div className="space-y-2 border-t border-gray-100 pt-3">
@@ -1193,9 +1200,10 @@ export default function SettingsPage() {
             <label className="text-sm w-24 shrink-0 text-gray-600">Clé API</label>
             <input type="password" value={config.transcription_api_key ?? ''}
               onChange={e => setConfig(c => ({ ...c, transcription_api_key: e.target.value }))}
-              placeholder="••• facultatif (souvent inutile en local) •••"
+              placeholder={placeholderSecret(secretsDefinis.transcription_api_key, "••• facultatif (souvent inutile en local) •••")}
               className="flex-1 text-sm border border-gray-200 rounded-md px-2 py-1.5 font-mono focus:outline-none focus:ring-1 focus:ring-rose-400" />
           </div>
+          <SecretEnregistre defini={secretsDefinis.transcription_api_key} className="ml-[6.5rem]" />
           <div className="flex items-center justify-end gap-2 pt-1">
             {badgeTest('transcription')}
             <button type="button" onClick={() => testerService('transcription')} disabled={testing === 'transcription'}
@@ -1681,20 +1689,12 @@ export default function SettingsPage() {
           <label className="block">
             <span className="text-sm font-medium text-gray-700">Jeton de longue durée</span>
             <input type="password" value={config.ha_token ?? ''}
-              placeholder={secretsDefinis.ha_token
-                ? '•••••••• enregistré — laisse vide pour le conserver'
-                : 'Profil › Sécurité › Créer un jeton'}
+              placeholder={placeholderSecret(secretsDefinis.ha_token, 'Profil › Sécurité › Créer un jeton')}
               onChange={e => setConfig(c => ({ ...c, ha_token: e.target.value }))}
               className="mt-1 w-full max-w-md px-3 py-2 text-sm border border-gray-300 rounded-lg bg-white" />
             {/* Un secret ne revient jamais du backend : sans cette ligne, le champ vide se lit
                 « rien n'est enregistré » et on ressaisit un jeton qui était déjà en base. */}
-            {secretsDefinis.ha_token && (
-              <span className="mt-1 flex items-center gap-1.5 text-xs text-emerald-700">
-                <ShieldCheck size={12} />
-                Un jeton est enregistré (chiffré en base). Il n'est jamais réaffiché — remplis ce
-                champ uniquement pour le remplacer.
-              </span>
-            )}
+            <SecretEnregistre defini={secretsDefinis.ha_token} className="mt-1" />
           </label>
 
           {/* Dire la portée réelle plutôt que la laisser deviner : c'est une limite de HA,
@@ -1745,17 +1745,10 @@ export default function SettingsPage() {
           <label className="block">
             <span className="text-sm font-medium text-gray-700">Jeton Plex (X-Plex-Token)</span>
             <input type="password" value={config.plex_token ?? ''}
-              placeholder={secretsDefinis.plex_token
-                ? '•••••••• enregistré — laisse vide pour le conserver'
-                : 'Plex Web › un média › Obtenir des infos › Afficher le XML : X-Plex-Token dans l\'adresse'}
+              placeholder={placeholderSecret(secretsDefinis.plex_token, 'Plex Web › un média › Obtenir des infos › Afficher le XML : X-Plex-Token dans l\'adresse')}
               onChange={e => setConfig(c => ({ ...c, plex_token: e.target.value }))}
               className="mt-1 w-full max-w-md px-3 py-2 text-sm border border-gray-300 rounded-lg bg-white" />
-            {secretsDefinis.plex_token && (
-              <span className="mt-1 flex items-center gap-1.5 text-xs text-emerald-700">
-                <ShieldCheck size={12} />
-                Un jeton est enregistré (chiffré en base). Il n'est jamais réaffiché.
-              </span>
-            )}
+            <SecretEnregistre defini={secretsDefinis.plex_token} className="mt-1" />
           </label>
           <div className="flex items-center gap-2 flex-wrap">
             <button type="button" onClick={sauvegarderConfig} disabled={savingConfig}
@@ -3050,10 +3043,11 @@ export default function SettingsPage() {
               type="password"
               value={config.bookstack_token_secret ?? ''}
               onChange={e => setConfig(c => ({ ...c, bookstack_token_secret: e.target.value }))}
-              placeholder="••• laisser vide pour conserver le secret existant •••"
+              placeholder={placeholderSecret(secretsDefinis.bookstack_token_secret, "••• laisser vide pour conserver le secret existant •••")}
               className="flex-1 text-sm border border-gray-200 rounded-md px-2 py-1.5 font-mono focus:outline-none focus:ring-1 focus:ring-purple-400"
             />
           </div>
+          <SecretEnregistre defini={secretsDefinis.bookstack_token_secret} className="ml-28" />
 
           <div className="flex justify-end pt-1">
             <button
@@ -3119,10 +3113,11 @@ export default function SettingsPage() {
               type="password"
               value={config.huggingface_token ?? ''}
               onChange={e => setConfig(c => ({ ...c, huggingface_token: e.target.value }))}
-              placeholder="hf_… (recommandé) — vide = conserver l'existant"
+              placeholder={placeholderSecret(secretsDefinis.huggingface_token, "hf_… (recommandé) — vide = conserver l'existant")}
               className="flex-1 text-sm border border-gray-200 rounded-md px-2 py-1.5 font-mono focus:outline-none focus:ring-1 focus:ring-yellow-400"
             />
           </div>
+          <SecretEnregistre defini={secretsDefinis.huggingface_token} className="ml-[6.5rem]" />
           {/* Identifiant (optionnel, legacy) */}
           <div className="flex items-center gap-2">
             <label className="text-sm w-24 shrink-0 text-gray-600">Identifiant</label>
@@ -3141,10 +3136,11 @@ export default function SettingsPage() {
               type="password"
               value={config.huggingface_password ?? ''}
               onChange={e => setConfig(c => ({ ...c, huggingface_password: e.target.value }))}
-              placeholder="••• optionnel — vide = conserver l'existant •••"
+              placeholder={placeholderSecret(secretsDefinis.huggingface_password, "••• optionnel — vide = conserver l'existant •••")}
               className="flex-1 text-sm border border-gray-200 rounded-md px-2 py-1.5 font-mono focus:outline-none focus:ring-1 focus:ring-yellow-400"
             />
           </div>
+          <SecretEnregistre defini={secretsDefinis.huggingface_password} className="ml-[6.5rem]" />
           <div className="flex justify-between items-center pt-1">
             <div className="flex items-center gap-2">
             <button
