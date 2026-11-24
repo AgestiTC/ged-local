@@ -61,7 +61,10 @@ if ($Version -notmatch '^\d+\.\d+\.\d+$') {
 
 $backend  = "$Registre/$Espace/docflow-backend"
 $frontend = "$Registre/$Espace/docflow-frontend"
-$cache    = if ($SansCache) { @('--no-cache') } else { @() }
+# @(...) AUTOUR du if : un if ne rend jamais un tableau d'un élément, mais la chaîne seule, et PowerShell
+# 5.1 éclate une chaîne CARACTÈRE PAR CARACTÈRE dans @cache (« - - n o - c a c h e » → « buildx build
+# requires 1 argument », 24/11/2026). Toujours un tableau : vide sans l'option.
+$cache    = @(if ($SansCache) { '--no-cache' })
 
 # ── 1. Registre ──────────────────────────────────────────────────────────────
 Etape "Login $Registre"
