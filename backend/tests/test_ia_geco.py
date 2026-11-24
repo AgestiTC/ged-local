@@ -1272,6 +1272,19 @@ class TestBoutEnBoutRoutes:
         assert reseau.geco == [] and await base_geco.evenements() == []
 
     @pytest.mark.asyncio
+    @pytest.mark.parametrize("nom,url,corps", ROUTES, ids=[r[0] for r in ROUTES])
+    async def test_mode_geco_nom_inconnu_d_un_utilisateur_ne_lit_pas_la_liste(self, request, appli, db_session,
+                                                                            reseau, base_geco, faux_travail,
+                                                                            nom, url, corps):
+        """Constat des relectures (refermé le 24/11/2026) : un nom simple inconnu, envoyé par une session
+        « utilisateur » bouton sur GECO, est refusé « non installé » SANS lire la liste GECO."""
+        request.getfixturevalue("acteur_utilisateur")
+        await base_geco.ecrire("geco")
+        resp = await _appeler(appli, db_session, url, corps, model="modele-fantome-fictif:7b")
+        assert resp.status_code == 400, (nom, resp.text)
+        assert reseau.geco == [] and await base_geco.evenements() == []
+
+    @pytest.mark.asyncio
     @pytest.mark.parametrize("nom,url,corps", [r for r in ROUTES if r[0] in ROUTES_DIRECTES],
                              ids=[r[0] for r in ROUTES if r[0] in ROUTES_DIRECTES])
     @pytest.mark.parametrize("acteur", ["acteur_utilisateur", "acteur_jeton"])

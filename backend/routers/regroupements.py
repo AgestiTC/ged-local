@@ -125,8 +125,9 @@ async def analyser(rid: str, body: AnalyseIn, db: AsyncSession = Depends(get_db)
     if not (rg.document_ids or []):
         raise HTTPException(status_code=422, detail="Regroupement vide")
     # Modèle explicite (ponctuel, ou préféré du groupe) : installé ou 400. Vide = « Auto ».
+    # Une saisie faite d'espaces vaut « rien saisi » : le modèle préféré du groupe s'applique.
     resolu = await modeles_externes.resoudre_modele_interactif(
-        (body.model or rg.modele), "rapport")
+        ((body.model or "").strip() or rg.modele), "rapport")
     from services import job_worker
     params = {"regroupement_id": str(rg.id)}
     if body.prompt:
@@ -134,8 +135,8 @@ async def analyser(rid: str, body: AnalyseIn, db: AsyncSession = Depends(get_db)
     if resolu.est_geco:
         params["model"] = resolu.nom            # figé dans le job, avec la marque d'origine recontrôlée par le worker
         params.update(modeles_externes.marque_origine(resolu))
-    elif body.model:
-        params["model"] = body.model
+    elif (body.model or "").strip():
+        params["model"] = resolu.nom            # le nom validé, sans les espaces de la saisie
     job_id = await job_worker.enqueue(db, "analyse_regroupement", params, document_id=None)
     await db.commit()
     log.info("Analyse regroupement mise en file", regroupement_id=str(rg.id), job_id=job_id)

@@ -522,3 +522,87 @@ class TestRefusParRoute:
             resp = await _appeler(client, db_session, "/api/presentations", {"document_ids": ["a", "b"]}, None)
         assert resp.status_code == 200
         ollama.assert_not_called()
+
+
+# ─── Constats des relectures (24/11/2026) : longueur du nom, nom validé transmis ─────────────────
+
+class TestNomDuModele:
+    @pytest.mark.asyncio
+    async def test_nom_trop_long_refuse_422_sans_rien_lire(self):
+        from fastapi import HTTPException
+        from services import modeles_externes
+        with patch("services.modeles_externes.OllamaService") as ollama:
+            with pytest.raises(HTTPException) as exc:
+                await _exiger("x" * (modeles_externes.NOM_MODELE_MAX + 1))
+        assert exc.value.status_code == 422 and "trop long" in exc.value.detail
+        ollama.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_nom_a_la_limite_accepte(self):
+        from services import modeles_externes
+        nom = "m" * modeles_externes.NOM_MODELE_MAX
+        with patch("services.modeles_externes.OllamaService", return_value=_ollama_fictif([nom])):
+            assert (await _exiger(nom)).nom == nom
+
+    @pytest.mark.parametrize("resolu,attendu", [
+        (("ministral-3:14b", "MATO", True), "ministral-3:14b"),
+        (("modele-par-defaut", "MATO", False), None),            # « Auto » : l'aval route par usage
+        (("geco/gpt-fictif", "GECO", False), "geco/gpt-fictif"),
+    ])
+    def test_modele_a_envoyer(self, resolu, attendu):
+        from services.modeles_externes import ORIGINE_GECO, ORIGINE_MATO, ModeleResolu, modele_a_envoyer
+        assert {ORIGINE_MATO, ORIGINE_GECO} == {"MATO", "GECO"}
+        assert modele_a_envoyer(ModeleResolu(*resolu)) == attendu
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("nom,url,corps", ROUTES, ids=[r[0] for r in ROUTES])
+    async def test_nom_trop_long_refuse_sur_chaque_route(self, client, db_session, espions, nom, url, corps):
+        with patch("services.modeles_externes.OllamaService", return_value=_ollama_fictif()):
+            resp = await _appeler(client, db_session, url, corps, "x" * 5000)
+        assert resp.status_code == 422, resp.text
+        _aucune_generation(espions)
+
+    @pytest.mark.asyncio
+    async def test_presentation_transmet_le_nom_nettoye(self, client, db_session, espions):
+        with patch("services.modeles_externes.OllamaService", return_value=_ollama_fictif()):
+            resp = await _appeler(client, db_session, "/api/presentations", {"document_ids": ["a", "b"]},
+                                  "  ministral-3:14b ")
+        assert resp.status_code == 200
+        assert espions["enqueue"].call_args.args[2]["model"] == "ministral-3:14b"
+
+    @pytest.mark.asyncio
+    async def test_presentation_espaces_seuls_valent_auto(self, client, db_session, espions):
+        with patch("services.modeles_externes.OllamaService") as ollama:
+            resp = await _appeler(client, db_session, "/api/presentations", {"document_ids": ["a", "b"]}, "   ")
+        assert resp.status_code == 200
+        assert espions["enqueue"].call_args.args[2]["model"] is None
+        ollama.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_question_transmet_le_nom_nettoye(self, client, db_session, espions):
+        with patch("services.modeles_externes.OllamaService", return_value=_ollama_fictif()):
+            resp = await _appeler(client, db_session, "/api/assistant/question",
+                                  {"question": "quel est le total ?"}, "ministral-3:14b  ")
+        assert resp.status_code == 200, resp.text
+        assert espions["repondre"].call_args.kwargs["model"] == "ministral-3:14b"
+
+    @pytest.mark.asyncio
+    async def test_regroupement_transmet_le_nom_nettoye(self, client, db_session, espions):
+        with patch("services.modeles_externes.OllamaService", return_value=_ollama_fictif()):
+            resp = await _appeler(client, db_session, "/api/regroupements/{rid}/analyser", {}, " ministral-3:14b ")
+        assert resp.status_code == 200, resp.text
+        assert espions["enqueue"].call_args.args[2]["model"] == "ministral-3:14b"
+
+    @pytest.mark.asyncio
+    async def test_regroupement_espaces_seuls_gardent_le_modele_prefere(self, client, db_session, espions):
+        from models.regroupement import Regroupement
+        rg = Regroupement(nom="Groupe fictif", document_ids=["doc-fictif"], modele="ministral-3:14b")
+        db_session.add(rg)
+        await db_session.commit()
+        ollama = _ollama_fictif()
+        with patch("services.modeles_externes.OllamaService", return_value=ollama):
+            async with client as c:
+                resp = await c.post(f"/api/regroupements/{rg.id}/analyser", json={"model": "   "})
+        assert resp.status_code == 200, resp.text
+        ollama.list_models.assert_awaited()                 # le modèle préféré a été contrôlé, pas « Auto »
+        assert "model" not in espions["enqueue"].call_args.args[2]   # le worker reprend rg.modele

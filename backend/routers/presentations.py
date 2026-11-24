@@ -57,7 +57,7 @@ async def creer_presentation(body: PresentationIn, db: AsyncSession = Depends(ge
     resolu = await modeles_externes.resoudre_modele_interactif(body.model, "rapport")
     job_id = await job_worker.enqueue(db, "presentation", {
         "document_ids": body.document_ids, "consigne": body.consigne,
-        "model": resolu.nom if resolu.est_geco else body.model,
+        "model": modeles_externes.modele_a_envoyer(resolu),
         **modeles_externes.marque_origine(resolu),
     })
     await db.commit()
