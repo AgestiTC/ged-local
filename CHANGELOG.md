@@ -6,6 +6,24 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.219.3] — 2026-11-24 — Un rapport ne perd plus le début de ses documents en silence
+
+### Corrigé
+- **Rapport libre, analyse d'un regroupement, remplissage d'un modèle** : la part réservée aux documents
+  dépassait ce que le modèle peut lire. Un rapport prenait jusqu'à 80 000 caractères pour environ 49 000
+  lisibles : l'IA perdait alors en silence le **début** des premiers documents. Elle est désormais calculée
+  pour que tout tienne, une fois retirées la consigne, l'instruction et la place de la réponse. Pour un
+  rapport, cela fait environ 35 000 caractères de documents.
+- Quand les documents sont plus longs, chacun est **coupé équitablement**, et la coupe se voit dans le
+  texte envoyé à l'IA (« [... document tronqué ...] »).
+- L'analyse d'un regroupement et le remplissage d'un modèle ont aussi désormais une **réponse plafonnée**,
+  comme les rapports (v1.219.2).
+- Avec un modèle GECO, dont le contexte est d'une autre taille, la limite précédente est conservée.
+
+Aucune étape applicative.
+
+---
+
 ## [v1.219.2] — 2026-11-24 — L'IA ne peut plus écrire sans fin dans un comparatif ou un rapport
 
 ### Corrigé

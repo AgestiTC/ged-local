@@ -58,8 +58,13 @@ async def handler_analyse_regroupement(ctx: JobContext) -> dict:
             raise ValueError("Le regroupement ne contient aucun document valide")
 
         await ctx.report(20, f"Analyse de {len(docs)} document(s) — modèle {model}…")
-        prompt_complet = _construire_contexte(docs, consigne)
-        rendu = await OllamaService().generate(prompt_complet, model=model)
+        # Même budget et même plafond de réponse qu'un rapport libre (24/11/2026) : avant, 80 000
+        # caractères pour un contexte de 16 384 tokens, et une réponse sans plafond.
+        from services.rapport_jobs import TOKENS_RAPPORT_MAX
+        from utils.contexte_ia import budget_documents
+        prompt_complet = _construire_contexte(docs, consigne, max_chars=budget_documents(
+            80_000, tokens_reponse=TOKENS_RAPPORT_MAX, texte_fixe=consigne or "", modele=model))
+        rendu = await OllamaService().generate(prompt_complet, model=model, num_predict=TOKENS_RAPPORT_MAX)
 
         rg.dernier_rendu = rendu
         rg.dernier_modele = model

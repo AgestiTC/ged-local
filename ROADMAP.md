@@ -1524,7 +1524,7 @@ Besoin : `MA26001_RAO_Lot1.xlsx` (3 critères × 2 candidats) à remplir depuis 
 - [x] *v1.131.0* : comparatif — arborescence pour cocher les dossiers, répartition par dossier, ajout des cochés.
 - [x] *v1.131.1* : grille — prompt borné (24 000 car.) + `num_predict` : fin des générations sans fin qui bouchaient Ollama.
 - [x] *(FAIT v1.219.2, 24/11 : critères 1 000, valeurs d'un candidat 2 000 + 150 par critère, écarts 1 500, rapport 4 096 tokens — aussi transmis à GECO en `max_tokens`.)* Plafonner aussi `num_predict` dans les autres appels longs (comparatif classique, rapports) : même risque si le prompt remplit le contexte.
-- [ ] **Le prompt d'un rapport déborde du contexte** (relevé le 24/11) : `_construire_contexte` réserve
+- [x] *(CORRIGÉ v1.219.3, 24/11 : `utils/contexte_ia.budget_documents` — contexte − cadre − réponse − consigne ; rapport libre ≈ 34 700 car., aussi l'analyse des regroupements et le remplissage de modèle ; GECO garde son plafond.)* **Le prompt d'un rapport déborde du contexte** (relevé le 24/11) : `_construire_contexte` réserve
   80 000 caractères aux documents (≈ 27 000 tokens) pour un `num_ctx` de 16 384. Ollama coupe alors le
   DÉBUT du prompt en silence — les premiers documents — au lieu du découpage équitable par document
   (« [... document tronqué ...] »). Aligner le budget sur le contexte (≈ 30 000 caractères, en gardant
