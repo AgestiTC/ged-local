@@ -196,6 +196,10 @@ export const planApi = {
   validerParRegle: (regleId: number, emplacementId: number) =>
     apiClient.post<{ validees: number }>(`/inventaire/plan/regles/${regleId}/valider-propositions`, null,
       { params: { emplacement_id: emplacementId } }).then(r => r.data),
+  /** « Valider tout » : les propositions affichées (le serveur ne garde que les ouvertes qui ont une destination). */
+  validerTout: (emplacementId: number, ids: number[]) =>
+    apiClient.post<{ validees: number; ignorees: number }>('/inventaire/plan/propositions/valider',
+      { emplacement_id: emplacementId, ids }).then(r => r.data),
   /** Valide les renommages d'épisodes encore ouverts : d'une série, ou tous si `serie` est absent. */
   validerRenommages: (emplacementId: number, serie?: string) =>
     apiClient.post<{ validees: number }>('/inventaire/plan/renommages/valider', null,

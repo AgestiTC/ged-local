@@ -130,6 +130,18 @@ export default function PlanClassement() {
     })
   }
   const noeudsParId = useMemo(() => new Map(noeuds.map(n => [n.id, n])), [noeuds])
+  // « Valider tout » (24/11/2026) : ce qui est AFFICHÉ dans « À décider » (dossier limité compris), sauf les
+  // propositions sans destination — elles se décident une à une (« Plutôt vers »).
+  const aValider = filtre === 'proposee' ? visibles.filter(p => p.destination) : []
+  const validerTout = async () => {
+    if (!emp || aValider.length === 0) return
+    const ou = dossier ? ` de « ${dossier} »` : ''
+    if (!await confirmerTexte(`Valider les ${aValider.length} propositions${ou} ? Rien ne bouge avant « Ranger ce lot », et le lot s'annule d'un clic.`, 'Tout valider')) return
+    await action(async () => {
+      const v = await planApi.validerTout(emp.id, aValider.map(p => p.id))
+      toast.success(`${v.validees} proposition(s) validée(s) — elles se rangent ci-dessous, dans « Ranger ce qui est validé ».`)
+    })
+  }
 
   // Calcul du plan : un calcul identique qui attend déjà fera le travail (le serveur le rend, 18/11/2026).
   const calculer = async (ia: boolean) => {
@@ -215,6 +227,17 @@ export default function PlanClassement() {
               </button>
             ))}
           </div>
+          {aValider.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2">
+              <button type="button" disabled={occupe} onClick={() => void validerTout()}
+                className="flex items-center gap-1 text-xs px-2.5 py-1 bg-green-600 text-white rounded hover:bg-green-700 disabled:opacity-50">
+                <ListChecks size={13} /> Valider tout ({aValider.length})</button>
+              <span className="text-xs text-gray-500">
+                {dossier ? `Les propositions de « ${dossier} » affichées ci-dessous` : 'Toutes les propositions affichées ci-dessous'}
+                {visibles.length > aValider.length ? ` — ${visibles.length - aValider.length} sans destination restent à décider une à une.` : '.'}
+              </span>
+            </div>
+          )}
           {filtre === 'proposee' && nbRenommages > 0 && (
             <div className="border border-blue-200 bg-blue-50/50 rounded-lg p-3 space-y-2 text-sm">
               <div className="flex flex-wrap items-center justify-between gap-2">
