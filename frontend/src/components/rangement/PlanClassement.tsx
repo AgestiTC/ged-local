@@ -17,6 +17,7 @@ import { tailleLisible } from '../../utils/formatInventaire'
 import LotsRangement from './LotsRangement'
 import { dansLeDossier, normaliserDossier } from './choixRangement'
 import ChoixDossier from './ChoixDossier'
+import NomsPrevus from './NomsPrevus'
 import { SANS_DESTINATION } from '../../utils/commandeIndisponible'
 
 const LIBELLES_STATUT: Record<StatutProposition, string> = {
@@ -258,6 +259,7 @@ export default function PlanClassement() {
                   {p.par === 'ia' && p.confiance !== null ? ` (confiance ${Math.round(p.confiance * 100)}\u00a0%)` : ''}
                   {p.valide_par ? ` · décidé par ${p.valide_par}` : ''}
                 </p>
+                {p.noms_prevus && p.noms_prevus.noms.length > 0 && <NomsPrevus prevus={p.noms_prevus} />}
                 {(p.statut === 'proposee' || p.statut === 'sans_place') && (
                   <div className="flex flex-wrap gap-2 mt-2">
                     <button type="button" disabled={occupe || !p.destination}

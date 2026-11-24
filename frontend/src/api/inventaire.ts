@@ -135,6 +135,12 @@ export interface PlanRegle {
 
 export type StatutProposition = 'proposee' | 'validee' | 'refusee' | 'en_place' | 'sans_place'
 
+/** Aperçu du futur nom des épisodes (24/11/2026) : [nom actuel, nom prévu]. */
+export interface NomsPrevus {
+  par: 'regle' | 'plex'
+  noms: [string, string][]
+}
+
 export interface PlanProposition {
   id: number
   emplacement_id: number
@@ -146,6 +152,8 @@ export interface PlanProposition {
   contenu?: boolean
   /** Titre des épisodes : renommage sur place (nouveau nom dans le même dossier). */
   nouveau_nom?: string | null
+  /** Aperçu : le nom que chaque épisode recevra de « Titres des épisodes (Plex) » une fois rangé. */
+  noms_prevus?: NomsPrevus | null
   noeud_id: number | null
   regle_id: number | null
   par: 'regle' | 'ia' | 'humain' | null
@@ -205,6 +213,8 @@ export interface OperationLot {
   renomme: boolean
   est_dossier: boolean
   taille: number
+  /** Aperçu seulement : le nom que « Titres des épisodes (Plex) » donnera ensuite (le lot range sous `nom`). */
+  nom_prevu?: string | null
 }
 
 export interface LotRangement {

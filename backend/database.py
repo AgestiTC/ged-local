@@ -303,6 +303,8 @@ async def init_db() -> None:
         "ALTER TABLE plan_propositions ADD COLUMN IF NOT EXISTS contenu BOOLEAN NOT NULL DEFAULT false",
         # Titre des épisodes (15/11/2026) : renommer sur place, d'après Plex.
         "ALTER TABLE plan_propositions ADD COLUMN IF NOT EXISTS nouveau_nom TEXT",
+        # Aperçu du futur nom des épisodes (24/11/2026).
+        "ALTER TABLE plan_propositions ADD COLUMN IF NOT EXISTS noms_prevus JSONB",
     ):
         await _migration([ddl])
     # Jobs : types applicatifs (retrait du CHECK type), statut 'cancelled', colonnes de progression.

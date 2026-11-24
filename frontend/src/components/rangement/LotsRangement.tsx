@@ -123,6 +123,8 @@ export default function LotsRangement({ emplacementId, sous = '', apresChangemen
                       <span className="font-mono text-blue-700 truncate">{o.dossier}/{o.nom}</span>
                       {o.renomme && <span className="text-amber-700">(nom pris : suffixé)</span>}
                       {o.renommage && <span className="text-gray-500">(renommé sur place)</span>}
+                      {o.nom_prevu && <span className="text-gray-500 truncate" title={o.nom_prevu}>
+                        puis, avec « Titres des épisodes » : <span className="font-mono text-green-700">{o.nom_prevu}</span></span>}
                     </li>
                   ))}
                 </ul>

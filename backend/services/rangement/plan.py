@@ -27,7 +27,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from logger import get_logger
 from models.plan_classement import PlanNoeud, PlanProposition, PlanRegle
-from services.rangement import series
+from services.rangement import series, titres_episodes
 from services.rangement.carte import famille
 from services.rangement.depot import Connu, Depot, Emplacement, chemin_enfant
 from services.rangement.scan import contient
@@ -502,6 +502,38 @@ async def proposer_par_ia(c: Candidat, noeuds: list[PlanNoeud]) -> tuple[str | N
 
 
 # --------------------------------------------------------------------------- #
+# Aperçu du futur nom des épisodes (24/11/2026)                                #
+# --------------------------------------------------------------------------- #
+async def noms_prevus_de(depot: Depot, emp: Emplacement, chemin: str, est_dossier: bool, contenu: bool,
+                         destination: str | None, taille: int,
+                         plex: dict[str, list[tuple[str, int, int, str]]]) -> dict | None:
+    """Le nom que chaque épisode d'une proposition recevra de « Titres des épisodes (Plex) » une fois rangé
+    dans sa saison : `{"par": "regle"|"plex", "noms": [[nom actuel, nom prévu], …]}`. Même calcul que ces
+    titres (`titres_episodes.renommages_du_dossier`), mais sur l'emplacement ACTUEL des fichiers — Plex les
+    y connaît déjà. `plex` vide : nom sans titre (`NCIS - S09E18.mkv`).
+
+    Seulement pour une destination de saison (`<rubrique>/<Série>/S09`) : un pack vidé dedans, ou un épisode
+    seul. None sinon (dossier déplacé entier, film…) ou si aucun nom ne changerait. Un APERÇU : rien n'est
+    renommé à partir d'ici."""
+    morceaux = (destination or "").split("/")
+    if len(morceaux) != 3 or series.saison_de_dossier(morceaux[2]) is None:
+        return None
+    if est_dossier and not contenu:
+        return None
+    if est_dossier:
+        dossier = chemin
+        fichiers = {n: k.taille for n, k in (await depot.enfants(emp.id, chemin)).items() if not k.est_dossier}
+    else:
+        dossier, nom = posixpath.split(chemin)
+        fichiers = {nom: taille}
+    renommages, _conflits = titres_episodes.renommages_du_dossier(dossier, fichiers, morceaux[1], plex)
+    if not renommages:
+        return None
+    return {"par": "plex" if any(r.par == "plex" for r in renommages) else "regle",
+            "noms": [[posixpath.basename(r.chemin), r.nouveau] for r in renommages]}
+
+
+# --------------------------------------------------------------------------- #
 # Calcul des propositions                                                      #
 # --------------------------------------------------------------------------- #
 async def proposition_pour(db: AsyncSession, emplacement_id: int, chemin: str) -> PlanProposition:
@@ -622,11 +654,17 @@ async def calculer(db: AsyncSession, depot: Depot, emp: Emplacement, *, ia: Prop
             statut = "en_place"
         else:
             statut = "proposee"
+        # Aperçu du futur nom (sans titre ici : Plex n'est pas interrogé) ; celui que « Titres des épisodes
+        # (Plex) » a complété est gardé tant que l'élément et sa destination ne changent pas.
+        prevus = await noms_prevus_de(depot, emp, c.chemin, c.est_dossier, c.contenu, dest, c.taille, {})             if statut == "proposee" else None
+        if prevus is not None and p is not None and (p.noms_prevus or {}).get("par") == "plex"                 and p.taille == c.taille and p.destination == dest:
+            prevus = p.noms_prevus
         if p is None:
             p = await proposition_pour(db, emp.id, c.chemin)
         p.est_dossier, p.taille, p.destination, p.noeud_id, p.regle_id = c.est_dossier, c.taille, dest, noeud_id, regle_id
         p.par, p.raison, p.confiance, p.statut = par, raison, confiance, statut
         p.contenu, p.nouveau_nom = c.contenu, None   # un déplacement : une ligne de renommage reprise le devient
+        p.noms_prevus = prevus
         p.valide_par = p.valide_le = None
         p.calcule_le = datetime.now(timezone.utc)
         compte[statut] += 1
