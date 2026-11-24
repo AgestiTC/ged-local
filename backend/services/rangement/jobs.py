@@ -286,6 +286,13 @@ async def _rescanner(depot, emp) -> None:
         await db.commit()
 
 
+def _resume(lot, emp, annulation: bool = False) -> dict:
+    """Ce que la notification de fin de lot doit dire (24/11/2026) : quel lot, où, combien, d'où, vers où."""
+    from services.rangement.alertes import resume_lot
+    return {"lot": lot.libelle, "emplacement": emp.libelle, "octets": lot.octets,
+            **resume_lot(list(lot.operations or []), annulation=annulation)}
+
+
 @job_worker.register("rangement_appliquer")
 async def _handler_ranger(ctx: job_worker.JobContext) -> dict:
     from database import AsyncSessionLocal
@@ -303,7 +310,7 @@ async def _handler_ranger(ctx: job_worker.JobContext) -> dict:
             except deplacements.RangementRefuse as exc:   # le rangement est fait : on le dit, sans échouer
                 lot.message = f"{lot.message} — dossiers vidés non retirés : {exc}"[:2000]
                 await db.commit()
-        resultat = {"statut": lot.statut, "message": lot.message}
+        resultat = {"statut": lot.statut, "message": lot.message, **_resume(lot, emp)}
     await _rescanner(depot, emp)
     return resultat
 
@@ -355,6 +362,6 @@ async def _handler_annuler(ctx: job_worker.JobContext) -> dict:
             lot = await deplacements.annuler(db, lot, ctx.parametres.get("par"), emp)
         except deplacements.RangementRefuse as exc:
             return {"statut": "refuse", "message": str(exc)}
-        resultat = {"statut": lot.statut, "message": lot.message}
+        resultat = {"statut": lot.statut, "message": lot.message, **_resume(lot, emp, annulation=True)}
     await _rescanner(depot, emp)
     return resultat

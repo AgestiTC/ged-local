@@ -6,6 +6,30 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.218.0] — 2026-11-24 — Fin de lot : quoi, d'où, vers où ; notifications dans Windows
+
+### Ajouté
+- **Notification de fin de lot plus parlante** (rangement et annulation). Elle reste courte, c'est une
+  notification : le nom du lot et l'emplacement, le nombre d'éléments et la taille, puis **d'où** et
+  **vers où**, en une ligne chacun. Exemple :
+  `Depuis : Series/NCIS/NCIS : NCIS.S01, NCIS.S02, NCIS.S03… (21 dossiers)` et
+  `Vers : Series/NCIS : S01, S02, S03… (21 dossiers)`. Pour une annulation, le sens est inversé ; pour
+  des renommages sur place, une seule ligne « Dans ».
+- **Notifications dans Windows** : en bas du menu de la cloche, « Afficher aussi dans Windows ». Une
+  fois l'option cochée et autorisée par le navigateur, chaque nouvelle notification apparaît aussi dans
+  le centre de notifications de Windows, **quand Matothèque n'est pas au premier plan**. Un clic sur la
+  notification ramène sur Matothèque et l'ouvre. Le choix est propre à chaque navigateur.
+
+### À savoir
+- Le navigateur n'autorise ces notifications que par **https://ged.tclement.fr**. Par
+  `http://192.168.42.83:3003`, l'option le dit au lieu de s'afficher.
+- Il faut qu'un onglet Matothèque soit ouvert, même en arrière-plan : c'est lui qui relève la cloche,
+  toutes les 60 secondes. Navigateur fermé, rien n'arrive dans Windows.
+
+Aucune étape applicative : cocher l'option, une fois, dans chaque navigateur qui doit en profiter.
+
+---
+
 ## [v1.217.0] — 2026-11-24 — Le futur nom des épisodes, visible avant de ranger
 
 ### Ajouté
