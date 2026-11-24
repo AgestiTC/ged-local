@@ -1523,7 +1523,12 @@ Besoin : `MA26001_RAO_Lot1.xlsx` (3 critères × 2 candidats) à remplir depuis 
 - [x] *v1.130.0* : grille choisie en « Remplir un modèle » → bandeau + bascule en comparatif, groupes par dossier.
 - [x] *v1.131.0* : comparatif — arborescence pour cocher les dossiers, répartition par dossier, ajout des cochés.
 - [x] *v1.131.1* : grille — prompt borné (24 000 car.) + `num_predict` : fin des générations sans fin qui bouchaient Ollama.
-- [ ] Plafonner aussi `num_predict` dans les autres appels longs (comparatif classique, rapports) : même risque si le prompt remplit le contexte.
+- [x] *(FAIT v1.219.2, 24/11 : critères 1 000, valeurs d'un candidat 2 000 + 150 par critère, écarts 1 500, rapport 4 096 tokens — aussi transmis à GECO en `max_tokens`.)* Plafonner aussi `num_predict` dans les autres appels longs (comparatif classique, rapports) : même risque si le prompt remplit le contexte.
+- [ ] **Le prompt d'un rapport déborde du contexte** (relevé le 24/11) : `_construire_contexte` réserve
+  80 000 caractères aux documents (≈ 27 000 tokens) pour un `num_ctx` de 16 384. Ollama coupe alors le
+  DÉBUT du prompt en silence — les premiers documents — au lieu du découpage équitable par document
+  (« [... document tronqué ...] »). Aligner le budget sur le contexte (≈ 30 000 caractères, en gardant
+  la place de la réponse), sauf pour un modèle GECO à grand contexte.
 - [ ] Recherche d'un groupe du comparatif : interroger le serveur au lieu de la liste des 500 premiers documents.
 - [x] *(audit 24/11 : forme voisine livrée v1.141.0 (« Créer le candidat » au nom du dossier, renommable) puis v1.155.0 (un candidat par sous-dossier).)* **Nom du groupe proposé d'après le dossier** (demande du 01/10/2026) : quand on ajoute des
   documents cochés à un groupe **sans nom**, pré-remplir le nom avec celui du dossier de ces

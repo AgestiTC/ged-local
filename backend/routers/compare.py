@@ -287,7 +287,7 @@ async def _deduire_colonnes(
 
     for essai in range(1, ESSAIS_ANALYSE + 1):
         try:
-            reponse = await ollama.generate(prompt, model=model, format="json")
+            reponse = await ollama.generate(prompt, model=model, format="json", num_predict=TOKENS_CRITERES_MAX)
         except ErreurGeco:
             raise   # ErreurGeco : un refus définitif de GECO n'est jamais avalé (ni 2e essai : un renvoi renverrait le contenu)
         except Exception as e:  # noqa: BLE001 — appel KO : repli explicite ci-dessous
@@ -365,7 +365,7 @@ async def _analyser_groupe(
     options = None
     for essai in range(1, ESSAIS_ANALYSE + 1):
         try:
-            reponse = await ollama.generate(prompt, model=model, format="json",
+            reponse = await ollama.generate(prompt, model=model, format="json", num_predict=plafond_valeurs(len(colonnes)),
                                            **({"options": options} if options else {}))
         except ErreurGeco:
             raise   # ErreurGeco : un refus définitif de GECO n'est jamais avalé (ni 2e essai : un renvoi renverrait le contenu)
@@ -392,6 +392,21 @@ async def _analyser_groupe(
 
 
 ESSAIS_ANALYSE = 2
+# Plafonds de réponse (tokens) des appels du comparatif classique — même raison que la grille
+# d'analyse (01/10/2026) : sans plafond, un prompt qui remplit le contexte peut faire écrire le
+# modèle sans fin. Larges pour leur usage : une liste de critères, un JSON de valeurs par candidat,
+# quelques puces sur les écarts.
+TOKENS_CRITERES_MAX = 1_000
+TOKENS_VALEURS_MAX = 2_000          # plancher ; + TOKENS_PAR_COLONNE par critère au-delà
+TOKENS_PAR_COLONNE = 150
+TOKENS_ECARTS_MAX = 1_500
+
+
+
+def plafond_valeurs(nb_colonnes: int) -> int:
+    """Plafond de la réponse « valeurs d'un candidat » : un JSON coupé en route serait un « Échec de
+    l'IA », donc il grandit avec le nombre de critères (150 tokens chacun), sans descendre sous 2 000."""
+    return max(TOKENS_VALEURS_MAX, TOKENS_PAR_COLONNE * nb_colonnes)
 
 
 def _en_cellule(valeur) -> str:
@@ -455,7 +470,7 @@ async def _synthetiser_ecarts(
     prompt = prompts.rendre("comparatif.ecarts", tableau=tableau, attentes=instructions_str)   # registre (prompts A3c)
 
     try:
-        reponse = await ollama.generate(prompt, model=model)
+        reponse = await ollama.generate(prompt, model=model, num_predict=TOKENS_ECARTS_MAX)
         texte = (reponse or "").strip()
         return texte or None
     except ErreurGeco:
