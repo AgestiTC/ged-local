@@ -2961,7 +2961,7 @@ par défaut.** Prérequis strict : **authentification active** (sinon le module 
       n'est **jamais apparu**. Fonction livrée, testée, déployée — et cherchée en vain par
       l'utilisateur. Une commande absente ne s'explique pas : mieux vaut l'afficher, grisée, et
       dire ce qu'il lui manque. Passer en revue les autres conditions de ce type.
-- [ ] **Afficher l'état « défini » des six autres secrets** (`bookstack_token_secret`,
+- [x] **Afficher l'état « défini » des six autres secrets** *(LIVRÉ v1.213.1, 24/11 : composant `SecretEnregistre` + `utils/secretsConfig`, les huit secrets de Paramètres)* (`bookstack_token_secret`,
       `huggingface_token`, `huggingface_password`, `gdrive_client_secret`, `dropbox_app_secret`,
       `transcription_api_key`). Le mécanisme `secretsDefinis` existe depuis v1.84.3, il n'est
       câblé que sur `ha_token`. Même défaut partout : champ vide lu comme « non enregistré ».

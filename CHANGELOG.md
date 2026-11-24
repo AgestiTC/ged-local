@@ -6,6 +6,21 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.213.1] — 2026-11-24 — Un secret enregistré se dit « enregistré »
+
+### Corrigé
+- **Paramètres** : les champs secrets de **Google Drive**, **Dropbox**, **Transcription**, **Wiki BookStack**
+  et **Hugging Face** (jeton et mot de passe) affichaient « vide = conserver l'existant » qu'un secret
+  soit enregistré ou non — un champ vide se lisait « rien n'est enregistré », et l'on ressaisissait un
+  jeton déjà en base. Ils disent maintenant « •••••••• enregistré » et une ligne verte « Enregistré
+  (chiffré en base), jamais réaffiché », comme Home Assistant et Plex (même composant pour les huit).
+- Après « Enregistrer », un secret saisi est vidé du champ et passe aussitôt à « enregistré » (il restait
+  affiché, comme s'il allait être renvoyé).
+
+Aucune étape applicative.
+
+---
+
 ## [v1.213.0] — 2026-11-21 — Choisir ce qu'on range
 
 ### Ajouté
