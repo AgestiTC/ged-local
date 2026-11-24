@@ -325,9 +325,12 @@ Plan : [docs/plan-liste-modeles.md](docs/plan-liste-modeles.md) · branche `feat
 - [ ] **Écrans non contrôlés à l'œil** lors de la vérification : Regroupements, modèle préféré
   d'un prompt, page Hugging Face, diagnostic IA, contenu du tableau comparatif (structure vue).
 - [ ] **Constats mineurs des relectures, non traités** :
-  - pas de longueur maximale sur les champs « modèle » des requêtes ;
-  - le nom contrôlé est nettoyé de ses espaces, mais c'est le nom brut qui part vers Ollama ;
-  - un nom inconnu envoyé par un utilisateur connecté déclenche une lecture de la liste GECO ;
+  - ~~pas de longueur maximale sur les champs « modèle » des requêtes~~ — fait v1.215.1 (200 caractères,
+    refus 422 avant toute lecture de liste) ;
+  - ~~le nom contrôlé est nettoyé de ses espaces, mais c'est le nom brut qui part vers Ollama~~ — fait
+    v1.215.1 (Question, présentations, regroupements transmettent le nom validé ; espaces seuls = « Auto ») ;
+  - ~~un nom inconnu envoyé par un utilisateur connecté déclenche une lecture de la liste GECO~~ — déjà
+    refermé par l'étape 5a ; prouvé par un test le 24/11 (v1.215.1) ;
   - ~~Ollama ET liste GECO muets : un nom GECO passe le contrôle~~ — refermé à l'étape 5 (refus) ;
   - ~~le worker ne recontrôle pas le modèle d'un job déjà en file ; réglages de modèle non
     validés à l'écriture~~ — fait à l'étape 5 (défaut, par usage, vision, modèle préféré d'un

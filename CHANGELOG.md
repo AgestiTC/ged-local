@@ -40,6 +40,27 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.215.1] — 2026-11-24 — Le nom de modèle choisi part tel qu'il a été vérifié
+
+### Corrigé
+- **Assistant « Question », présentations, regroupements** : un nom de modèle saisi avec une espace en
+  trop passait la vérification (faite sur le nom nettoyé), puis partait brut vers Ollama, qui répondait
+  « modèle introuvable ». C'est maintenant le nom vérifié qui part. Un champ fait uniquement d'espaces vaut
+  « Auto » jusqu'au bout, au lieu de partir tel quel.
+- **Regroupements** : un champ modèle rempli d'espaces faisait ignorer le modèle préféré du groupe. Il
+  s'applique de nouveau.
+- **Toutes les routes de génération** : un nom de modèle de plus de 200 caractères est refusé (erreur 422)
+  avant toute lecture des listes de modèles.
+
+### Vérifié
+- Un utilisateur non administrateur qui envoie un nom de modèle inconnu, bouton sur GECO, reçoit « non
+  installé » sans qu'aucune requête parte vers la liste GECO. C'était déjà le cas depuis l'étape 5a ; un
+  test le prouve désormais sur les 10 routes.
+
+Aucune étape applicative.
+
+---
+
 ## [v1.215.0] — 2026-11-24 — Chaque message du chat laisse une trace, sans son texte
 
 ### Ajouté

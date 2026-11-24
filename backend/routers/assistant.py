@@ -146,7 +146,7 @@ async def poser_question(body: QuestionIn, request: Request) -> dict:
         # Les extraits retrouvés dans la GED partent aussi chez GECO ; chaque envoi est journalisé par
         # `OllamaService` (la marque est copiée dans les tâches créées par `asyncio.gather`).
         with resolu.sortie("/api/assistant/question"):
-            rep = await qa_service.repondre(body.question, model=modeles_externes.modele_a_envoyer(resolu, body.model))
+            rep = await qa_service.repondre(body.question, model=modeles_externes.modele_a_envoyer(resolu))
     except ErreurGeco as exc:
         erreur = HTTPException(status_code=exc.status_code, detail=str(exc))
     except Exception as exc:  # noqa: BLE001 — l'IA peut être injoignable

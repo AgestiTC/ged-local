@@ -217,6 +217,12 @@ async def _installes() -> list[str] | None:
         return None
 
 
+# Longueur maximale d'un nom de modèle reçu d'un client. Les vrais noms font quelques dizaines de
+# caractères (« qwen3-embedding:8b », « geco/… ») ; au-delà, c'est une erreur ou un abus, refusé avant
+# toute lecture des listes Ollama ou GECO.
+NOM_MODELE_MAX = 200
+
+
 def _refus(code: int, detail: str) -> HTTPException:
     return HTTPException(status_code=code, detail=detail)
 
@@ -276,6 +282,8 @@ async def resoudre_modele_interactif(demande: str | None, usage: str = "rapport"
       l'erreur « IA injoignable » de la route (aucune sortie n'est possible).
     """
     modele = (demande or "").strip()
+    if len(modele) > NOM_MODELE_MAX:
+        raise _refus(422, f"Nom de modèle trop long ({len(modele)} caractères, {NOM_MODELE_MAX} au plus).")
     jeton = appelant_par_jeton()
     admin = acteur_administrateur()
     mode_geco = destination_ia() == DESTINATION_GECO and admin   # tout autre acteur : jamais GECO, « Auto » reste local
@@ -332,9 +340,14 @@ async def resoudre_modele_interactif(demande: str | None, usage: str = "rapport"
                       "liste, ou laissez « Auto ».")
 
 
-def modele_a_envoyer(resolu: ModeleResolu, demande: str | None) -> str | None:
-    """Ce que la route transmet en aval : le modèle GECO résolu, sinon la demande d'origine (inchangée)."""
-    return resolu.nom if resolu.est_geco else demande
+def modele_a_envoyer(resolu: ModeleResolu) -> str | None:
+    """
+    Ce que la route transmet en aval : le nom VALIDÉ (nettoyé de ses espaces) pour un choix explicite ou
+    GECO, `None` pour « Auto » (l'aval route alors par usage). Jamais la demande brute : « llama3.1 »
+    suivi d'une espace passait le contrôle, puis Ollama répondait « modèle introuvable » ; un nom fait
+    d'espaces était « Auto » au contrôle mais partait tel quel.
+    """
+    return resolu.nom if resolu.est_geco or resolu.explicite else None
 
 
 def marque_origine(resolu: ModeleResolu) -> dict:
