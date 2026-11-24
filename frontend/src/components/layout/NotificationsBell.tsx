@@ -6,6 +6,8 @@
  * tiré des instructions complémentaires (Paramètres › Notifications). Depuis l'étape 11 du rangement :
  * chacun ne reçoit que les siennes (le serveur filtre), et une notification peut porter un lien vers
  * la page où agir (« Ouvrir »). Seuls les chemins internes (« /… ») sont suivis.
+ * Depuis le 24/11/2026 : une nouvelle notification peut s'afficher AUSSI dans Windows (centre de
+ * notifications), si on l'active en bas de la liste — par la route HTTPS seulement.
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
@@ -14,6 +16,7 @@ import { ArrowRight, Bell, CheckCheck, Settings, X } from 'lucide-react'
 import { clsx } from 'clsx'
 import { notificationsApi, type NotificationItem } from '../../api'
 import { lienInterne } from '../../utils/lienInterne'
+import { aAnnoncer, envActuel, etatSysteme, memoriser, texteBrut, titreBrut, type EtatSysteme } from '../../utils/notificationsSysteme'
 
 const RAFRAICHIR_MS = 60_000
 
@@ -24,12 +27,32 @@ export default function NotificationsBell() {
   const [detail, setDetail] = useState<NotificationItem | null>(null)
   const zone = useRef<HTMLDivElement>(null)
   const naviguer = useNavigate()
+  const [systeme, setSysteme] = useState<EtatSysteme>(() => etatSysteme(envActuel()))
+  // Notifications déjà connues de cet onglet : null avant le 1er chargement (rien d'ancien n'est annoncé).
+  const vues = useRef<Set<string> | null>(null)
+  const ouvrirRef = useRef<(n: NotificationItem) => void>(() => {})
+
+  // Une nouvelle notification s'affiche aussi dans Windows — seulement si Matothèque n'est pas au premier
+  // plan (sinon la cloche suffit). Trois au plus d'un coup ; un clic ramène sur la notification.
+  const annoncer = useCallback((liste: NotificationItem[]) => {
+    if (vues.current === null) { vues.current = new Set(liste.map(n => n.id)); return }
+    const connues = vues.current
+    const nouvelles = aAnnoncer(liste, connues)
+    nouvelles.forEach(n => connues.add(n.id))
+    if (etatSysteme(envActuel()) !== 'actif' || (document.visibilityState === 'visible' && document.hasFocus())) return
+    nouvelles.slice(0, 3).forEach(n => {
+      try {
+        const sys = new Notification(titreBrut(n.titre), { body: texteBrut(n.contenu), tag: n.id })
+        sys.onclick = () => { window.focus(); ouvrirRef.current(n); sys.close() }
+      } catch { /* le navigateur refuse : la cloche reste le canal */ }
+    })
+  }, [])
 
   const charger = useCallback(() => {
     notificationsApi.list()
-      .then(r => { setItems(r.notifications); setNonLues(r.non_lues) })
+      .then(r => { setItems(r.notifications); setNonLues(r.non_lues); annoncer(r.notifications) })
       .catch(() => { /* API injoignable : la cloche reste muette, sans erreur */ })
-  }, [])
+  }, [annoncer])
 
   useEffect(() => {
     charger()
@@ -49,6 +72,20 @@ export default function NotificationsBell() {
     setDetail(n)
     setOuvert(false)
     if (!n.lu) notificationsApi.lire(n.id).then(charger).catch(() => {})
+  }
+  ouvrirRef.current = ouvrir
+
+  // L'autorisation se demande sur un clic (le navigateur l'exige) ; un essai confirme que ça marche.
+  const basculerSysteme = async () => {
+    if (systeme === 'actif') { memoriser(false); setSysteme(etatSysteme(envActuel())); return }
+    const permission = await Notification.requestPermission()
+    memoriser(permission === 'granted')
+    setSysteme(etatSysteme(envActuel()))
+    if (permission === 'granted') {
+      try {
+        new Notification('Matothèque', { body: "Les notifications s'afficheront aussi ici quand Matothèque n'est pas au premier plan." })
+      } catch { /* sans essai : la préférence reste enregistrée */ }
+    }
   }
 
   return (
@@ -104,6 +141,20 @@ export default function NotificationsBell() {
                 </li>
               ))}
             </ul>
+          )}
+          {systeme !== 'absent' && (
+            <div className="px-3 py-2 border-t border-gray-100 text-gray-500">
+              {systeme === 'http'
+                ? <span>Notifications Windows : seulement par l'adresse https://ged.tclement.fr (le navigateur les refuse en http).</span>
+                : systeme === 'refuse'
+                  ? <span>Notifications Windows bloquées par le navigateur : à autoriser dans les réglages du site.</span>
+                  : (
+                    <label className="flex items-center gap-2 cursor-pointer">
+                      <input type="checkbox" checked={systeme === 'actif'} onChange={() => void basculerSysteme()} />
+                      Afficher aussi dans Windows
+                    </label>
+                  )}
+            </div>
           )}
         </div>
       )}

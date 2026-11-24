@@ -17,6 +17,7 @@ passe par `services/notifier.py` (destinataires, préférences, silence, dédoub
 from __future__ import annotations
 
 import os
+import posixpath
 import shutil
 from datetime import datetime, time, timezone
 
@@ -98,6 +99,33 @@ def evenement_doublons(avant: dict | None, apres: dict | None) -> Evenement | No
         lien=LIEN_COPIES)
 
 
+def resume_dossiers(dossiers: list[str], max_noms: int = 3) -> str:
+    """Une liste de dossiers en une ligne courte (notification de fin de lot, 24/11/2026). PURE.
+    Un seul : son chemin ; plusieurs : leur parent commun, puis les premiers noms et le nombre."""
+    uniques = sorted({d.strip("/") for d in dossiers})
+    if not uniques:
+        return ""
+    if len(uniques) == 1:
+        return f"`{uniques[0] or 'racine'}`"
+    base = posixpath.commonpath(uniques)
+    noms = sorted({n for n in ((d[len(base):].lstrip("/") if base else d).split("/")[0] for d in uniques) if n})
+    liste = ", ".join(noms[:max_noms]) + ("…" if len(noms) > max_noms else "")
+    return (f"`{base}` : " if base else "") + f"{liste} ({len(uniques)} dossiers)"
+
+
+def resume_lot(operations: list[dict], annulation: bool = False) -> dict[str, str]:
+    """D'où et vers où partent les opérations d'un lot ; `dans` pour des renommages sur place. Une
+    annulation fait le chemin inverse. PURE."""
+    if not operations:
+        return {}
+    sources = [posixpath.dirname(o["source"]) for o in operations]
+    cibles = [o["dossier"] for o in operations]
+    if all(o.get("renommage") for o in operations):
+        return {"dans": resume_dossiers(cibles)}
+    depuis, vers = resume_dossiers(sources), resume_dossiers(cibles)
+    return {"depuis": vers, "vers": depuis} if annulation else {"depuis": depuis, "vers": vers}
+
+
 def evenement_tache(type_: str, job_id: str, statut: str, resultat: dict | None, erreur: str | None) -> Evenement | None:
     """La fin d'une tâche de rangement mérite-t-elle une notification ? PURE."""
     if type_ not in LIBELLES:
@@ -119,6 +147,15 @@ def evenement_tache(type_: str, job_id: str, statut: str, resultat: dict | None,
         details = details or f"{r.get('completes', 0)} empreinte(s) complète(s) calculée(s)."
     etat = {"range": "rangé", "partiel": "rangé en partie", "annule": "annulé",
             "annule_partiel": "annulé en partie"}.get(str(r.get("statut")), "terminé")
+    if r.get("lot"):
+        # Un lot : quoi, d'où, vers où (24/11/2026) — court, c'est une notification.
+        tete = f"**{r['lot']}**" + (f" ({r['emplacement']})" if r.get("emplacement") else "") + f" : {etat}."
+        chiffres = details + (f" · {_octets(r['octets'])}" if r.get("octets") else "")
+        lieux = [f"- **{t}** : {r[c]}" for c, t in (("depuis", "Depuis"), ("vers", "Vers"), ("dans", "Dans"))
+                 if r.get(c)]
+        contenu = tete + (f"\n\n{chiffres}" if chiffres else "") + ("\n\n" + "\n".join(lieux) if lieux else "")
+        return Evenement(type="rangement_taches", cle=f"tache:{job_id}", titre=f"✅ {libelle} : {etat}",
+                         contenu=contenu, lien=lien)
     return Evenement(type="rangement_taches", cle=f"tache:{job_id}", titre=f"✅ {libelle} : {etat}",
                      contenu=f"**{libelle}** : {etat}." + (f"\n\n{details}" if details else ""), lien=lien)
 
