@@ -23,6 +23,11 @@ from services.job_worker import JobContext, register
 
 log = get_logger(__name__)
 
+# Plafond de la réponse d'un rapport (≈ 10 pages). Sans lui, un prompt qui remplit le contexte
+# (num_ctx 16 384) fait « glisser » la fenêtre et le modèle peut écrire sans fin en bloquant la file
+# d'Ollama — vu sur la grille d'analyse le 01/10/2026 (300 s puis 504 de la passerelle).
+TOKENS_RAPPORT_MAX = 4_096
+
 # Fréquence d'écriture du texte partiel en base : assez pour un affichage fluide, sans écrire
 # une ligne par token (un rapport en compte des milliers).
 _PERSISTANCE_S = 1.0
@@ -80,7 +85,7 @@ async def handler_rapport(ctx: JobContext) -> dict:
         with usage_ia("rapport"):   # déclaré à la passerelle, restauré en sortie du bloc
             async for chunk in OllamaService().generate_stream(prompt_complet, model=model,
                                                                 system=prompts.texte("rapport.systeme"),
-                                                                think=False):
+                                                                think=False, num_predict=TOKENS_RAPPORT_MAX):
                 morceaux.append(chunk)
                 if time.monotonic() - derniere_ecriture >= _PERSISTANCE_S:
                     await _persister(ctx.job_id, "".join(morceaux))

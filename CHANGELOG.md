@@ -6,6 +6,28 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.219.2] — 2026-11-24 — L'IA ne peut plus écrire sans fin dans un comparatif ou un rapport
+
+### Corrigé
+- **Comparatif classique et rapports** : la réponse de l'IA est désormais plafonnée, comme sur la grille
+  d'analyse depuis le 01/10. Sans plafond, un prompt qui remplit tout le contexte pouvait faire écrire le
+  modèle sans fin, bloquer la file de l'IA et finir en erreur 504 de la passerelle. Les plafonds sont
+  larges pour leur usage :
+  - liste des critères : 1 000 tokens ;
+  - valeurs d'un candidat : 2 000 tokens, plus 150 par critère au-delà ;
+  - commentaire des écarts : 1 500 tokens ;
+  - rapport : 4 096 tokens, soit environ dix pages.
+- Le plafond s'applique aussi quand le modèle est un modèle GECO.
+
+### À savoir
+- Le prompt d'un rapport peut dépasser le contexte du modèle : jusqu'à 80 000 caractères de documents
+  pour environ 49 000 caractères de contexte. L'IA perd alors le début des premiers documents. Ce point
+  est inscrit dans la ROADMAP.
+
+Aucune étape applicative.
+
+---
+
 ## [v1.219.1] — 2026-11-24 — Régler ses alertes depuis la cloche
 
 ### Ajouté

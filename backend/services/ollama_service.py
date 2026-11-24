@@ -485,9 +485,12 @@ class OllamaService:
         model: str | None = None,
         system: str | None = None,
         think: bool | None = None,
+        num_predict: int | None = None,
     ) -> AsyncGenerator[str, None]:
         """
         Génère une réponse LLM en streaming (pour SSE).
+
+        `num_predict` : plafond de tokens produits, comme pour `generate()` (GECO : `max_tokens`).
 
         `think` : contrôle Ollama du **raisonnement visible**. `False` demande une réponse
         directe, sans « chain-of-thought ». Utile pour les modèles de raisonnement (Qwen3.6-35B…)
@@ -501,7 +504,8 @@ class OllamaService:
         """
         model = model or settings.ollama_model_default
         if est_geco(model):
-            async with aclosing(self._stream_geco(self._messages_geco(prompt, system), model)) as flux:
+            async with aclosing(self._stream_geco(self._messages_geco(prompt, system), model,
+                                                  num_predict=num_predict)) as flux:
                 async for morceau in flux:
                     yield morceau
             return
@@ -514,7 +518,10 @@ class OllamaService:
         # Constaté en prod le 21/07 : deux rapports réussis, puis échec ~1 h 45 plus tard.
         payload: dict = {"model": model, "prompt": prompt, "stream": True,
                          "keep_alive": self._keep_alive_for(model)}
-        if options := self._options():
+        options = dict(self._options() or {})
+        if num_predict:
+            options["num_predict"] = num_predict
+        if options:
             payload["options"] = options
         if system:
             payload["system"] = system
@@ -731,14 +738,14 @@ class OllamaService:
         return texte
 
     async def _stream_geco(self, messages: list[dict], model: str,
-                           usage: str | None = None) -> AsyncGenerator[str, None]:
+                           usage: str | None = None, num_predict: int | None = None) -> AsyncGenerator[str, None]:
         """
         Flux SSE OpenAI (`data: {...}` puis `data: [DONE]`) relayé en morceaux de texte. Lecture par
         OCTETS, décodage UTF-8 incrémental, découpe sur `\n` SEULEMENT (U+2028 & co. restent dans le
         texte). Statut ≠ 200 = erreur ; content-type ≠ event-stream = réponse non-flux ; ligne `error`,
         flux sans texte, octets cumulés > 8 Mio = ErreurGeco.
         """
-        octets, delai = await self._preparer_geco(messages, model, True, None, usage)
+        octets, delai = await self._preparer_geco(messages, model, True, num_predict, usage)
         log.info("Génération streaming GECO", modele=model, nb_messages=len(messages))
         recu = 0
         decodeur = codecs.getincrementaldecoder("utf-8")(errors="replace")
