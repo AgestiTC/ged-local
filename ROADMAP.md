@@ -1271,7 +1271,7 @@ directe est `resume_ia`, **délibérément dans un champ séparé** de la note c
   avertissement, mais rien ne le relit tout seul. Candidat à un rappel annuel.
 - [ ] **Autres dossiers** : le mécanisme est générique (n'importe quel dossier peut avoir un
   rétroplanning), seul « Devenir parent » en a un. À voir si un autre sujet le mérite.
-- [ ] **Notifications d'échéance** ? Rien n'alerte aujourd'hui à l'approche d'une date
+- [x] *(FAIT v1.219.0, 24/11 : la cloche existe depuis v1.178.0 — services/alertes_jalons.py, contrôle horaire, « Dans N jours » puis « Demain / Aujourd'hui » pour un jalon daté, « À faire à partir du … » pour un obligatoire, une fois par palier, coupable dans « Mes alertes ».)* **Notifications d'échéance** ? Rien n'alerte aujourd'hui à l'approche d'une date
   obligatoire — le planning se consulte, il ne rappelle pas. À trancher avant d'y toucher :
   Matothèque n'a aucun canal de notification.
 

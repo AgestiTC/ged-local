@@ -42,6 +42,9 @@ TYPES: dict[str, dict] = {
     "rangement_croissance": {"libelle": "Croissance anormale d'un dossier", "admin": True, "defaut": True},
     "rangement_doublons": {"libelle": "Nouvelles copies sur disque", "admin": True, "defaut": True},
     "rangement_taches": {"libelle": "Fin des tâches de rangement", "admin": True, "defaut": True},
+    # Planning des dossiers (services/alertes_jalons.py) : pour tout le monde, pas seulement l'admin.
+    "jalons_echeance": {"libelle": "Échéances du planning (rendez-vous, démarches obligatoires)",
+                        "admin": False, "defaut": True},
 }
 
 _HEURE = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)$")
