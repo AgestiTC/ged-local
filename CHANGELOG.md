@@ -6,6 +6,23 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.218.1] — 2026-11-24 — Un champ de tableur avec une espace dans son nom est reconnu
+
+### Corrigé
+- **Modèles XLSX** : un champ écrit `{{NOM_SOCIETE 2 }}` (avec une espace dans le nom) n'apparaissait pas
+  dans la liste des champs détectés du modèle. Il est maintenant reconnu, sous le nom « NOM_SOCIETE 2 ».
+  Les espaces autour du nom sont toujours ignorées, et un `{{ }}` vide n'est pas un champ.
+- Les modèles **DOCX** ne changent pas : leur moteur de remplissage refuse une espace dans un nom de
+  champ, il faut y écrire `{{NOM_SOCIETE_2}}`.
+
+### Documentation
+- **ROADMAP** : audit d'avancement du 24/11. Chaque case ouverte a été relue contre le code et le
+  CHANGELOG : 67 livrées cochées, 15 sans objet, 32 partielles avec ce qui reste, chacune avec sa preuve.
+
+Aucune étape applicative.
+
+---
+
 ## [v1.218.0] — 2026-11-24 — Fin de lot : quoi, d'où, vers où ; notifications dans Windows
 
 ### Ajouté

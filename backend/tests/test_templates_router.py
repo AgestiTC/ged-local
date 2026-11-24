@@ -383,3 +383,33 @@ class TestDeleteTemplate:
             resp2 = await c.delete(f"/api/templates/{t.id}")
 
         assert resp2.status_code == 404
+
+
+# ─── Champs d'un modèle XLSX (ROADMAP : « {{NOM_SOCIETE 2 }} n'est pas reconnu ») ──────────────
+
+class TestChampsXlsx:
+    def _classeur(self, tmp_path, cellules: dict[str, str]) -> Path:
+        import openpyxl
+        wb = openpyxl.Workbook()
+        ws = wb.active
+        for ref, val in cellules.items():
+            ws[ref] = val
+        chemin = tmp_path / "modele-fictif.xlsx"
+        wb.save(chemin)
+        return chemin
+
+    def test_nom_avec_espace_reconnu(self, tmp_path):
+        from routers.templates import _detecter_champs_xlsx
+        chemin = self._classeur(tmp_path, {"A1": "Critère", "B2": "{{NOM_SOCIETE 2 }}", "C2": "{{ NOM_SOCIETE }}"})
+        noms = [c["nom"] for c in _detecter_champs_xlsx(chemin)]
+        assert noms == ["Critère", "NOM_SOCIETE 2", "NOM_SOCIETE"]
+
+    def test_plusieurs_marqueurs_dans_une_cellule_et_doublons(self, tmp_path):
+        from routers.templates import _detecter_champs_xlsx
+        chemin = self._classeur(tmp_path, {"A2": "Offre {{ SOCIETE A }} contre {{SOCIETE B}}", "A3": "{{SOCIETE A}}"})
+        assert [c["nom"] for c in _detecter_champs_xlsx(chemin)] == ["SOCIETE A", "SOCIETE B"]
+
+    def test_marqueur_vide_ignore(self, tmp_path):
+        from routers.templates import _detecter_champs_xlsx
+        chemin = self._classeur(tmp_path, {"A2": "{{ }} et {{}}"})
+        assert _detecter_champs_xlsx(chemin) == []
