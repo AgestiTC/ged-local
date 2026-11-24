@@ -8,6 +8,8 @@
  * la page où agir (« Ouvrir »). Seuls les chemins internes (« /… ») sont suivis.
  * Depuis le 24/11/2026 : une nouvelle notification peut s'afficher AUSSI dans Windows (centre de
  * notifications), si on l'active en bas de la liste — par la route HTTPS seulement.
+ * « Régler mes alertes » (⚙ et lien en bas de la liste) ouvre ses préférences DANS la cloche : un
+ * utilisateur non administrateur n'a pas la page Paramètres, et reçoit pourtant les alertes du planning.
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
@@ -16,6 +18,9 @@ import { ArrowRight, Bell, CheckCheck, Settings, X } from 'lucide-react'
 import { clsx } from 'clsx'
 import { notificationsApi, type NotificationItem } from '../../api'
 import { lienInterne } from '../../utils/lienInterne'
+import { useAuthStore } from '../../stores/authStore'
+import { estAdmin } from '../../utils/acces'
+import PreferencesNotificationsSection from '../settings/PreferencesNotificationsSection'
 import { aAnnoncer, envActuel, etatSysteme, memoriser, texteBrut, titreBrut, type EtatSysteme } from '../../utils/notificationsSysteme'
 
 const RAFRAICHIR_MS = 60_000
@@ -25,6 +30,8 @@ export default function NotificationsBell() {
   const [nonLues, setNonLues] = useState(0)
   const [ouvert, setOuvert] = useState(false)
   const [detail, setDetail] = useState<NotificationItem | null>(null)
+  const [reglages, setReglages] = useState(false)
+  const admin = useAuthStore(s => estAdmin(s))
   const zone = useRef<HTMLDivElement>(null)
   const naviguer = useNavigate()
   const [systeme, setSysteme] = useState<EtatSysteme>(() => etatSysteme(envActuel()))
@@ -116,10 +123,10 @@ export default function NotificationsBell() {
                   <CheckCheck size={14} />
                 </button>
               )}
-              <Link to="/settings?section=set-notifications" onClick={() => setOuvert(false)}
-                title="Gérer les notifications" className="text-gray-400 hover:text-blue-600">
+              <button type="button" onClick={() => { setOuvert(false); setReglages(true) }}
+                title="Régler mes alertes" aria-label="Régler mes alertes" className="text-gray-400 hover:text-blue-600">
                 <Settings size={14} />
-              </Link>
+              </button>
             </div>
           </div>
           {items.length === 0 ? (
@@ -142,6 +149,12 @@ export default function NotificationsBell() {
               ))}
             </ul>
           )}
+          <div className="px-3 py-2 border-t border-gray-100">
+            <button type="button" onClick={() => { setOuvert(false); setReglages(true) }}
+              className="inline-flex items-center gap-1.5 text-blue-600 hover:underline">
+              <Settings size={12} /> Régler mes alertes
+            </button>
+          </div>
           {systeme !== 'absent' && (
             <div className="px-3 py-2 border-t border-gray-100 text-gray-500">
               {systeme === 'http'
@@ -156,6 +169,31 @@ export default function NotificationsBell() {
                   )}
             </div>
           )}
+        </div>
+      )}
+
+      {reglages && (
+        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4" onClick={() => setReglages(false)}>
+          <div role="dialog" aria-label="Mes alertes" className="bg-white rounded-xl shadow-xl w-full max-w-lg max-h-[85vh] flex flex-col text-sm"
+            onClick={e => e.stopPropagation()}>
+            <div className="flex items-center justify-between px-5 py-3 border-b border-gray-100">
+              <h2 className="text-sm font-semibold text-gray-800">Régler mes alertes</h2>
+              <button type="button" onClick={() => setReglages(false)} aria-label="Fermer" className="text-gray-400 hover:text-gray-700">
+                <X size={16} />
+              </button>
+            </div>
+            <div className="px-5 py-4 overflow-y-auto">
+              <PreferencesNotificationsSection />
+            </div>
+            {admin && (
+              <div className="px-5 py-3 border-t border-gray-100 flex justify-end">
+                <Link to="/settings?section=set-notifications" onClick={() => setReglages(false)}
+                  className="inline-flex items-center gap-1 text-xs text-blue-600 hover:underline">
+                  Tous les réglages de notification <ArrowRight size={12} />
+                </Link>
+              </div>
+            )}
+          </div>
         </div>
       )}
 

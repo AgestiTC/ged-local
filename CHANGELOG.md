@@ -6,6 +6,23 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.219.1] — 2026-11-24 — Régler ses alertes depuis la cloche
+
+### Ajouté
+- **Cloche 🔔 › « Régler mes alertes »** : un lien en bas de la liste, et l'icône ⚙ en haut, ouvrent ses
+  préférences d'alerte directement dans la cloche : quelles alertes recevoir, heures de silence. Un
+  utilisateur non administrateur, qui n'a pas la page Paramètres, peut donc couper ou garder les
+  **échéances du planning** (v1.219.0). L'administrateur y trouve en plus un lien vers tous les réglages
+  de notification.
+
+### Corrigé
+- L'icône ⚙ de la cloche menait à la page Paramètres, réservée à l'administrateur, même pour un
+  utilisateur qui n'y a pas accès.
+
+Aucune étape applicative.
+
+---
+
 ## [v1.219.0] — 2026-11-24 — Le planning prévient avant ses échéances
 
 ### Ajouté
