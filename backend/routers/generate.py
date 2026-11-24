@@ -31,7 +31,7 @@ from database import get_db
 from logger import get_logger
 from models.document import Document
 from models.job import Job
-from services import journal_questions, modeles_externes, prompts, runtime_config
+from services import audit, journal_questions, modeles_externes, prompts, runtime_config
 from services.ollama_service import ErreurGeco, OllamaService
 from utils.contexte_ia import assembler_documents
 
@@ -420,6 +420,25 @@ async def _archiver_rapport(titre: str, mode: str, prompt: str, modele: str,
 # La génération elle-même est le handler `rapport` du worker durable : services/rapport_jobs.py.
 
 
+# Statut du chat → statut du journal d'activité (`audit_events`).
+_STATUT_AUDIT_CHAT = {"ok": "success", "erreur": "error", "interrompue": "cancelled"}
+
+
+def _detail_audit_chat(*, modele: str, mode: str, geco: bool, consigne: str | None, nb_messages: int,
+                       nb_chars_question: int, nb_chars_reponse: int, nb_sources: int,
+                       documentaire: bool, question_id: str | None) -> dict:
+    """
+    Détail de la ligne « chat » du journal d'activité. **Aucun contenu** (décision de Thomas,
+    24/11/2026) : ni la question, ni la réponse, ni les noms des documents — seulement des tailles,
+    des réglages et des compteurs. Le texte d'une question ne vit que dans le journal des questions
+    (plan RAG, B2), qui a ses propres règles d'accès et de conservation.
+    """
+    return {"modele": modele, "ged_mode": mode, "geco": geco, "consigne": consigne,
+            "nb_messages": nb_messages, "nb_chars_question": nb_chars_question,
+            "nb_chars_reponse": nb_chars_reponse, "nb_sources": nb_sources,
+            "documentaire": documentaire, "question_id": question_id}
+
+
 @router.post("/generate/chat")
 async def chat(body: ChatRequest, request: Request):
     """
@@ -494,6 +513,10 @@ async def chat(body: ChatRequest, request: Request):
                       "fiche": fiche["question_id"] if fiche else None},
             sources=ctx.sources if ctx.contexte else [], modele=modele, prompts_cles=cles)
 
+    # Journal d'activité : l'auteur est lu ICI, dans le contexte de la requête — le corps du flux
+    # s'exécute plus tard, et on ne parie pas sur la propagation du contexte jusque-là.
+    auteur = audit.auteur_courant()
+
     async def flux():
         t0 = _time.monotonic()
         nb_chars = 0
@@ -525,10 +548,21 @@ async def chat(body: ChatRequest, request: Request):
             duree = int((_time.monotonic() - t0) * 1000)
             log.info("Chat — terminé", statut=statut, modele=modele, ged_mode=mode,
                      nb_chars_reponse=nb_chars, duree_ms=duree)
-            if qid:
-                # Protégé de l'annulation : sans ça, une réponse interrompue resterait « en cours ».
-                with anyio.CancelScope(shield=True):
+            # Protégé de l'annulation : sans ça, une réponse interrompue resterait « en cours » (B2) et
+            # n'aurait pas sa ligne d'activité.
+            with anyio.CancelScope(shield=True):
+                if qid:
                     await journal_questions.clore(qid, reponse="".join(morceaux), statut=statut, duree_ms=duree)
+                # UNE ligne par message, SANS contenu (décision du 24/11/2026). `emit` ne lève jamais :
+                # un journal en panne ne casse pas le chat.
+                await audit.emit(
+                    "chat", _STATUT_AUDIT_CHAT.get(statut, "info"), cible=modele, duree_ms=duree, auteur=auteur,
+                    message=f"Message au chat ({nb_chars} caractères en réponse)",
+                    detail=_detail_audit_chat(
+                        modele=modele, mode=mode, geco=resolu.est_geco, consigne=body.consigne_systeme,
+                        nb_messages=len(body.messages), nb_chars_question=len(derniere),
+                        nb_chars_reponse=nb_chars, nb_sources=len(ctx.sources) if ctx.contexte else 0,
+                        documentaire=ctx.documentaire, question_id=qid))
 
     entetes = _entetes_ged(ctx)
     if qid:
