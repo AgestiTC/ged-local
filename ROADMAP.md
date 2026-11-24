@@ -1547,7 +1547,7 @@ Besoin : `MA26001_RAO_Lot1.xlsx` (3 critères × 2 candidats) à remplir depuis 
   par recherche sémantique, classeur fourni rendu rempli (formules intactes).
 - [ ] **Compose de prod sans service `init`** : les droits des bind-mounts n'y sont pas garantis.
   Réaligner `/opt/docflow/docker-compose.yml` sur celui du dépôt.
-- [ ] « Remplir un modèle » XLSX : `{{NOM_SOCIETE 2 }}` (espace dans le nom) n'est pas reconnu.
+- [x] *(CORRIGÉ v1.218.1, 24/11 : la détection des champs d'un tableur admet une espace dans le nom ; le DOCX reste en `\w+`, Jinja refusant l'espace.)* « Remplir un modèle » XLSX : `{{NOM_SOCIETE 2 }}` (espace dans le nom) n'est pas reconnu.
 
 ### Session 2026-10-01 — Panne de ~70 s : uvicorn abat ses process sur un ralentissement — **✅ LIVRÉ en v1.128.0**
 

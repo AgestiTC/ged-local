@@ -32,6 +32,12 @@ router = APIRouter()
 
 EXTENSIONS_TEMPLATES = {"docx", "pdf", "xlsx"}
 
+# Marqueur d'un tableur : tout ce qui est entre {{ et }}, espaces de bord retirés. Une espace DANS le
+# nom est admise (« {{NOM_SOCIETE 2 }} » → « NOM_SOCIETE 2 ») : le tableur n'est pas rendu par Jinja,
+# le comparatif reconnaît déjà tout {{ … }} (grille_analyse._PLACEHOLDER). Le DOCX garde `\w+` :
+# docxtpl (Jinja) refuserait un nom avec une espace.
+_CHAMP_XLSX = re.compile(r"\{\{\s*([^{}]*?\S)\s*\}\}")
+
 
 def _detecter_champs_docx(chemin: Path) -> list[dict]:
     """
@@ -83,7 +89,7 @@ def _detecter_champs_xlsx(chemin: Path) -> list[dict]:
         for row in ws.iter_rows(min_row=2, values_only=True):
             for cell in row:
                 if cell and isinstance(cell, str):
-                    for match in re.findall(r"\{\{\s*(\w+)\s*\}\}", cell):
+                    for match in _CHAMP_XLSX.findall(cell):
                         if match not in vus:
                             vus.add(match)
                             champs.append({"nom": match, "type": "texte", "description": None})
