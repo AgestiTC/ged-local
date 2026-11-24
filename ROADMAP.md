@@ -2,7 +2,8 @@
 
 > GED locale intelligente (extraction Tika + IA Ollama + recherche sémantique
 > pgvector), 100 % locale. Repo `AgestiTC/ged-local` · prod sur le **LXC « docker »**
-> (Proxmox, 192.168.42.83) · version courante **1.195.0** (servie en prod, vérifiée le 18/11/2026).
+> (Proxmox, 192.168.42.83) · version publiée **1.218.0** (24/11/2026) — la version servie se lit sous
+> « Matothèque » en haut à gauche de l'appli, et `scripts/verifier-deploiement.ps1` fait foi.
 
 ## Statut général
 
@@ -15,7 +16,11 @@ couvrir les besoins métier prioritaires et à brancher les connecteurs cloud.
 > (build+push manuel depuis Windows). Base d'indexation migrée (~56 k docs). Déploiement :
 > `/opt/docflow/docker-compose.yml` + secrets Docker + `.env` (`DOCFLOW_VERSION`).
 >
-> **Légende des états** : `[ ]` à faire · `[~]` en cours · `[x]` fait.
+> **Légende des états** : `[ ]` à faire · `[~]` en cours / partiel · `[x]` fait.
+>
+> **Audit d'avancement du 24/11/2026** : chaque case ouverte relue contre le code et le CHANGELOG.
+> 114 corrigées, repérables à la note *(audit 24/11 : …)* qui cite la preuve (version, fichier) ;
+> *SANS OBJET* = rendu caduc par une décision ou un changement (n8n retiré, GHCR abandonné, sujet tranché).
 
 ---
 
@@ -49,7 +54,7 @@ couvrir les besoins métier prioritaires et à brancher les connecteurs cloud.
 - [x] Page **Doublons** simplifiée + section Sources unifiée (fin de la saisie manuelle / encart docker-compose)
 - [x] **Catalogue universel** : extensions élargies (images, audio, vidéo, doc/ppt/xls, rar/7z…)
       et **configurables en base** (ajout perso) ; exclusion fichiers temp `~$` ; logs pysmb réduits
-- [~] **Réorganisation d'arborescence par IA** *(plan phasé :
+- [x] *(SANS OBJET, audit 24/11 : remplacée par l'épic Rangement ; écran Réorganiser retiré en v1.177.1.)* **Réorganisation d'arborescence par IA** *(plan phasé :
       [docs/plan-reorganisation-arborescence.md](docs/plan-reorganisation-arborescence.md))* — **REMPLACÉE par le Rangement
       (déplacement confié à Rangement en v1.141.1, écran retiré en v1.177.1)**. Phasage :
   - [x] **Phase 1 — Proposition + aperçu (virtuel, lecture seule)** : `POST /organize/propose`
@@ -79,7 +84,7 @@ couvrir les besoins métier prioritaires et à brancher les connecteurs cloud.
   - [ ] **Plus tard (phase 6 de Rangement)** : s'abonner aux événements de ses agents (« ajouté /
         modifié / déplacé ») pour n'indexer que le fichier changé, et passer la synchro auto de 1 h à 24 h.
         → reprise par l'épic « Rangement intégré à Matothèque », après l'étape 12.
-  - [ ] **Phase 4 — Polish** : dry-run + rapport (n fichiers/conflits/volume), **tâche durable** (job,
+  - [x] *(SANS OBJET, audit 24/11 : écran Réorganiser retiré en v1.177.1 ; lots, aperçu et annulation repris par le Rangement (étape 10, v1.177.0).)* **Phase 4 — Polish** : dry-run + rapport (n fichiers/conflits/volume), **tâche durable** (job,
         progression, reprise sur erreur) visible dans « Tâches »/Logs. Contrainte : conserver au
         minimum le **dossier parent** (cf. section dédiée plus bas).
 
@@ -111,7 +116,7 @@ couvrir les besoins métier prioritaires et à brancher les connecteurs cloud.
   `ia_enrich`, sans vecteurs → `ia_embed` ; 100 par volet, recul de 7 jours, 02:00 heure de Paris.
 - [x] Trois jetons n8n révoqués en prod.
 - [x] **Thomas** : les trois workflows désactivés dans n8n (18/11).
-- [ ] Suivre les premiers passages : 336 erreurs et 1 220 documents sans vecteurs au 18/11 → environ
+- [~] *(audit 24/11 : 1er passage relevé le 19/11 : erreurs 336 → 241, sans vecteurs 1 220 → 1 113 ; reste : passages suivants, plafond à décider.)* Suivre les premiers passages : 336 erreurs et 1 220 documents sans vecteurs au 18/11 → environ
   4 et 13 nuits au plafond actuel ; relever le plafond si la file se vide vite.
 
 ### Session 2026-11-16 — Recevoir la documentation des autres applications — **✅ LIVRÉ en v1.191.0 → v1.195.0** (réglages faits)
@@ -324,7 +329,7 @@ Plan : [docs/plan-liste-modeles.md](docs/plan-liste-modeles.md) · branche `feat
   fichier de log, rien dans le journal d'activité, conversation non conservée.
 - [ ] **Écrans non contrôlés à l'œil** lors de la vérification : Regroupements, modèle préféré
   d'un prompt, page Hugging Face, diagnostic IA, contenu du tableau comparatif (structure vue).
-- [ ] **Constats mineurs des relectures, non traités** :
+- [~] *(audit 24/11 : 5 constats refermés (étape 5 et v1.216.1) ; reste : tests de rendu des écrans, intertitres pour lecteur d'écran, état GECO en retard après enregistrement.)* **Constats mineurs des relectures, non traités** :
   - ~~pas de longueur maximale sur les champs « modèle » des requêtes~~ — fait v1.216.1 (200 caractères,
     refus 422 avant toute lecture de liste) ;
   - ~~le nom contrôlé est nettoyé de ses espaces, mais c'est le nom brut qui part vers Ollama~~ — fait
@@ -350,7 +355,7 @@ Plan : [docs/plan-lots-ia-par-modele.md](docs/plan-lots-ia-par-modele.md). Le tr
 enchaîne trois modèles par document alors que deux seulement tiennent en mémoire vidéo : ~1 840
 chargements de modèle par jour, poste de travail ralenti.
 
-- [ ] **Étape 0** — en attendant : « Pause IA » en journée, tâches IA simultanées à 1 (action de Thomas)
+- [x] *(SANS OBJET, audit 24/11 : palliatif rendu inutile par les lots par modèle (étape 3, v1.165.0) et la plage horaire (étape 4, v1.170.0).)* **Étape 0** — en attendant : « Pause IA » en journée, tâches IA simultanées à 1 (action de Thomas)
 - [x] **Étape 1** — usage déclaré à la passerelle (`X-AI-Usage`) + relevé de référence — **v1.163.0**
 - [x] **Étape 2** — moins d'appels : embeddings par paquets, lecture d'images en une passe — **v1.164.0**
 - [x] **Étape 3** — pipeline en trois jobs chaînés, le worker reste sur la même étape (la vraie correction) — **v1.165.0**
@@ -386,7 +391,7 @@ chargements de modèle par jour, poste de travail ralenti.
 
 *Constats vérifiés dans le code ou en prod avant d'être retenus.*
 
-- [~] **Authentification de l'API** — *décidé le 31/10/2026* : un identifiant par personne via le
+- [~] *(audit 24/11 : active en prod depuis le 11/11 (v1.145 → v1.162) ; jetons n8n sans objet depuis v1.197.0 ; reste : échec intermittent du banc e2e (« non_configure »).)* **Authentification de l'API** — *décidé le 31/10/2026* : un identifiant par personne via le
       **SSO Server du NAS** (OpenID Connect, groupes DSM `matotheque-admin` / `matotheque-utilisateurs`),
       plan `docs/plan-authentification.md`. Étape 0 (SSO sur `https://sso.tclement.fr`, application,
       groupes, comptes `tclement` et `MLB`) faite. *v1.145.0* : étape 1, connexion OIDC côté backend,
@@ -505,12 +510,12 @@ pas un écran de plus.
 
 #### Trois congés qu'on confond, et c'est là que se perd du temps
 
-- [ ] **Congé de naissance** — quelques jours, à la charge de l'employeur, pris à l'arrivée de
+- [x] *(audit 24/11 : livré v1.109.0, services/conges/regles.py.)* **Congé de naissance** — quelques jours, à la charge de l'employeur, pris à l'arrivée de
       l'enfant.
-- [ ] **Congé de paternité et d'accueil de l'enfant** — bien plus long, indemnisé par la
+- [x] *(audit 24/11 : livré v1.109.0, regles.py + calcul.py.)* **Congé de paternité et d'accueil de l'enfant** — bien plus long, indemnisé par la
       Sécurité sociale, avec une **part obligatoire** accolée au congé de naissance et un
       **solde fractionnable** à prendre dans un délai limité.
-- [ ] **Congé de maternité** — prénatal et postnatal, dont la durée **dépend du rang de
+- [x] *(audit 24/11 : livré v1.109.0, selon le rang et les naissances multiples.)* **Congé de maternité** — prénatal et postnatal, dont la durée **dépend du rang de
       l'enfant et d'une naissance multiple**.
 
 Ces trois-là **se cumulent** et ne se demandent pas au même guichet. Les afficher comme une
@@ -519,30 +524,30 @@ fait perdre des jours auxquels on avait droit.
 
 #### Par parent, et sans présumer qui est qui
 
-- [ ] **Deux profils paramétrables** : le **parent qui accouche** et le **second parent**. Le
+- [x] *(audit 24/11 : livré v1.109.0, ParamsMere / ParamsCoparent + CongesNaissance.tsx.)* **Deux profils paramétrables** : le **parent qui accouche** et le **second parent**. Le
       vocabulaire compte et n'est pas une coquetterie — le congé de paternité **et d'accueil de
       l'enfant** est ouvert au conjoint ou partenaire de la personne qui accouche, quel que soit
       son genre. Un écran qui dit « le père » se trompe pour une partie de ses utilisateurs, et
       leur laisse croire qu'ils n'y ont pas droit.
-- [ ] Par parent : **date de reprise souhaitée**, **fractionnement** envisagé, **employeur
+- [~] *(audit 24/11 : reprise et fractionnement livrés (v1.109.0), préavis en échéances ; reste : champ « employeur prévenu oui/non ».)* Par parent : **date de reprise souhaitée**, **fractionnement** envisagé, **employeur
       prévenu ou non**. C'est le dernier point qui a une échéance dure — la demande se dépose
       **avec un préavis**, et l'oublier coûte le congé lui-même, pas un rappel à l'ordre.
-- [ ] **Les jalons sortent dans le planning** du dossier, aux dates calculées : début et fin de
+- [x] *(audit 24/11 : livré v1.109.0 : simuler puis valider par groupe, échéances de préavis.)* **Les jalons sortent dans le planning** du dossier, aux dates calculées : début et fin de
       chaque congé, et surtout la **date limite pour prévenir l'employeur**.
 
 #### La règle du contenu s'applique, sans exception
 
-- [ ] **Aucune durée écrite en dur dans le code d'un écran.** Les durées de congés changent — le
+- [x] *(audit 24/11 : livré v1.109.0 : regles.py daté (VERIFIE_LE) et contrôlé (verification.py).)* **Aucune durée écrite en dur dans le code d'un écran.** Les durées de congés changent — le
       congé de paternité a plus que doublé en 2021. Elles vivront dans un module **daté et
       sourcé**, sur le modèle de `services/fiscalite/millesime.py` : une constante `VERIFIE_LE`,
       affichée à l'écran, qui **vieillit visiblement** au-delà d'un an. Une durée juste l'an
       dernier et fausse cette année serait recopiée sans hésiter.
-- [ ] **Et rien de tout ça ne sort de l'IA.** Un modèle local qui invente un nombre de jours est
+- [x] *(audit 24/11 : livré v1.109.0 : calcul en fonctions pures, aucune IA.)* **Et rien de tout ça ne sort de l'IA.** Un modèle local qui invente un nombre de jours est
       indétectable — même refus que pour le socle du contrat de travail.
 
 #### Le piège de calcul, à traiter dès la conception
 
-- [ ] **Le terme n'est pas la naissance.** Tout se calcule d'abord depuis la date prévue, mais
+- [x] *(audit 24/11 : livré v1.109.0 : calculer(terme, naissance), recalcul à la naissance.)* **Le terme n'est pas la naissance.** Tout se calcule d'abord depuis la date prévue, mais
       les droits courent depuis l'**accouchement réel** : une naissance prématurée décale tout,
       et allonge même certains droits. Il faut donc **deux dates** — le terme (prévisionnel) et
       la naissance (fait) — et un **recalcul des jalons** le jour où la seconde est saisie. Un
@@ -715,7 +720,7 @@ eSCL par NAPS2).
       `scan_finaliser` / `scan_ranger`, modale « Scanner » (vitre : Ajouter une page / Terminer ; chargeur :
       d'un coup). **À VÉRIFIER avec l'appareil** : `curl http://<ip>/eSCL/ScannerCapabilities`, puis
       Paramètres → Scanners → Tester.
-- [~] **Phase 3 — Brother ADS-1200** : **3B** bouton physique → boîte = couvert par la phase 1 (config
+- [~] *(audit 24/11 : code prêt (client eSCL, boîte à scans, v1.103.0) ; reste : iPrint&Scan + NAPS2 sur le PC hôte, puis « Tester » (Thomas).)* **Phase 3 — Brother ADS-1200** : **3B** bouton physique → boîte = couvert par la phase 1 (config
       iPrint&Scan à faire) ; **3A** NAPS2 « partage de scanner » = même client eSCL, zéro code backend
       (à installer sur le PC hôte, puis Tester).
 - [ ] **Plus tard — Brother branché sur le Proxmox** *(documenté le 11/09, pas planifié)* :
@@ -970,7 +975,7 @@ incomplète. L'y forcer coûterait plus cher que la saisie qu'il prétend évite
 *Livré le 10/09 en v1.101.0, branché sur l'aide à la déclaration en v1.102.0* : le total annuel
 réalisé alimente désormais les cases 7GA/7DB directement.
 
-### Session 2026-09-10 — Aide à la déclaration : la nourrir avec ce qu'on SAIT déjà — **à cadrer, PAS codé**
+### Session 2026-09-10 — Aide à la déclaration : la nourrir avec ce qu'on SAIT déjà — **✅ LIVRÉ (v1.101.0 → v1.102.0)**
 
 *Demandé le 10/09, explicitement remis à plus tard : « on codera et réfléchira plus tard ».*
 
@@ -1256,7 +1261,7 @@ directe est `resume_ia`, **délibérément dans un champ séparé** de la note c
   CalDAV, ICS d'une maternité), c'est un chantier distinct — connecteur + sortie réseau
   confirmée + rapprochement entre un jalon théorique et un rendez-vous réel. Rien de tel
   n'existe aujourd'hui, et le bouton actuel ne le simule pas.
-- [~] **Donner une date propre aux jalons non médicaux ?** Traité pour ce qui compte : un
+- [~] *(audit 24/11 : date réelle et créneau livrés en v1.89.0 ; reste : étaler les jalons empilés au 1er jour de leur fenêtre.)* **Donner une date propre aux jalons non médicaux ?** Traité pour ce qui compte : un
   jalon peut porter une **date réelle** et un créneau *(v1.89.0)*, saisis à la main ou tirés
   d'une phrase par l'IA locale. Reste entier pour les jalons LIVRÉS, qui tombent toujours le
   1ᵉʳ jour de leur fenêtre et empilent leurs pastilles creuses sur une case — un étalement
@@ -1300,7 +1305,7 @@ directe est `resume_ia`, **délibérément dans un champ séparé** de la note c
   Zustand lisant le store par le shim `use-sync-external-store`, hors de portée du mock de React
   (→ mock du shim + `deps.inline`, et `default` réécrit dans le mock de React) ; et `useDropZone`
   testé sur une option `accept` MIME qu'il ne passe plus, alors qu'il valide **l'extension**.
-- [~] **Ce que ça change** : la suite protège de nouveau. Elle ne le faisait plus — l'échec était
+- [x] *(audit 24/11 : constat, pas une tâche : le travail est porté par les deux cases au-dessus.)* **Ce que ça change** : la suite protège de nouveau. Elle ne le faisait plus — l'échec était
   devenu du bruit de fond, et deux suites entières ne s'exécutaient même pas.
 
 ### Session 2026-09-07 — Emporter le planning dans son agenda habituel
@@ -1320,7 +1325,7 @@ directe est `resume_ia`, **délibérément dans un champ séparé** de la note c
 - [ ] **Retirer un événement de l'agenda extérieur** : seul un `METHOD:CANCEL` le ferait, et
   il n'est pas honoré partout. Aujourd'hui on prévient, on ne répare pas.
 
-### Session 2026-09-06 — Écouter un podcast depuis un dossier (à cadrer)
+### Session 2026-09-06 — Écouter un podcast depuis un dossier — **✅ LIVRÉ en v1.84.0 → v1.85.0** (reste : URL du seed)
 
 **Le vrai problème n'est pas le lien, c'est l'URL manquante.** Sur « Devenir parent », **73 des
 95 ressources n'ont pas d'URL** (17 podcasts, 21 livres, 7 chaînes…) : `lienSource()` fabrique
@@ -1329,7 +1334,7 @@ recherche mieux ciblée.
 
 - [x] **Podcast → Deezer au lieu de Google** *(v1.78.4)* : on cherche à écouter, pas à lire des
   pages. Correctif d'urgence, pas la solution.
-- [ ] **Renseigner les URLs réelles du seed** — demande une vérification en ligne de chaque lien
+- [~] *(audit 24/11 : outil « Chercher le flux pour moi » livré en v1.85.0 ; reste : les URL du seed (dossier_seed.py), à vérifier en ligne une par une.)* **Renseigner les URLs réelles du seed** — demande une vérification en ligne de chaque lien
   (sortie réseau confirmée). C'est ça, la vraie réparation.
 
 **🔴 RECOMMANDATION (06/09) : ne PAS construire de lecteur intégré du tout.** Ni Deezer, ni
@@ -1343,13 +1348,13 @@ usage qui n'aura pas lieu.
 
 **Ce qui vaut le coup, par rapport valeur/effort décroissant :**
 
-1. [ ] **Renseigner les URLs réelles** (73/95 manquantes). Sert quel que soit le reste.
-2. [ ] **Stocker l'URL du FLUX RSS** sur les ressources podcast. C'est l'actif réel : il donne
+1. [~] *(audit 24/11 : même reste que l'item « Renseigner les URLs réelles du seed » ci-dessus.)* **Renseigner les URLs réelles** (73/95 manquantes). Sert quel que soit le reste.
+2. [x] *(audit 24/11 : livré v1.84.0 (lot 1), models/dossier.py `flux_url`.)* **Stocker l'URL du FLUX RSS** sur les ressources podcast. C'est l'actif réel : il donne
    les épisodes, l'URL audio exacte, et dit si l'émission est encore active. Utile **même sans
    lecteur** — et prérequis de tout le reste.
 3. [x] **Ouvrir la plateforme** *(v1.78.4)* : c'est là que vivent l'abonnement, la file et
    l'historique de l'utilisateur. Matothèque catalogue, elle ne rejoue pas.
-4. [ ] **« Envoyer sur une enceinte » via Home Assistant** — la seule idée qui apporte ce que ni
+4. [x] *(audit 24/11 : livré v1.84.0 (lot 3) : services/maison_service.py, DiffuserPodcast.tsx, jeton HA chiffré.)* **« Envoyer sur une enceinte » via Home Assistant** — la seule idée qui apporte ce que ni
    Deezer ni un `<audio>` n'apportent. **HA est joignable** (`http://homeassistant.local:8123`
    répond 200, vérifié le 06/09). Un appel `media_player.play_media` avec l'URL de
    l'`<enclosure>`, et l'épisode part sur l'enceinte de la cuisine depuis la fiche.
@@ -1369,12 +1374,12 @@ usage qui n'aura pas lieu.
 **Un podcast EST un flux RSS**, avec l'audio en `<enclosure>`. Matothèque sait déjà lire du RSS
 (module Veille). Le lecteur naturel est donc :
 
-- [ ] stocker l'**URL du flux** sur la ressource podcast (un champ, pas une intégration) ;
-- [ ] lister les épisodes **à la demande** (sortie réseau confirmée, comme la veille) ;
-- [ ] jouer l'`<enclosure>` avec une balise `<audio>` — **aucun SDK, aucun compte, aucun jeton**.
+- [x] *(audit 24/11 : livré v1.84.0.)* stocker l'**URL du flux** sur la ressource podcast (un champ, pas une intégration) ;
+- [x] *(audit 24/11 : livré v1.84.0 (lot 2), POST …/episodes, sortie confirmée.)* lister les épisodes **à la demande** (sortie réseau confirmée, comme la veille) ;
+- [x] *(SANS OBJET, audit 24/11 : pas de lecteur intégré, décision appliquée en v1.84.0 (diffusion sur enceinte à la place).)* jouer l'`<enclosure>` avec une balise `<audio>` — **aucun SDK, aucun compte, aucun jeton**.
   L'audio vient du CDN de l'éditeur : c'est le minimum incompressible pour écouter quoi que ce
   soit, et c'est très en deçà de ce qu'une plateforme observerait.
-- [ ] ⚠️ Vérifier en **HTTP** : la page est servie sans TLS, un `<audio>` pointant du HTTPS
+- [x] *(SANS OBJET, audit 24/11 : tombe avec l'item précédent : aucun `<audio>`.)* ⚠️ Vérifier en **HTTP** : la page est servie sans TLS, un `<audio>` pointant du HTTPS
   fonctionne, l'inverse non. À tester avant de promettre quoi que ce soit.
 
 ### Session 2026-09-06 — Trouver des flux : ce qui est fait, et ce qui reste à trancher
@@ -1441,7 +1446,7 @@ l'adresse lui-même.
       l'adresse à un site tiers. Remplacé par une **copie de l'adresse** dans le
       presse-papiers : le même service rendu, sans rien divulguer. Le besoin exprimé visait de
       toute façon le **smartphone**.
-- [ ] **Si la carte revenait un jour**, la seule forme acceptable serait **hors-ligne** : fond
+- [x] *(SANS OBJET, audit 24/11 : section « ❌ TRANCHÉ : on n'en fait pas » — condition hypothétique.)* **Si la carte revenait un jour**, la seule forme acceptable serait **hors-ligne** : fond
       de carte servi localement et géocodage sur des données ouvertes installées à côté
       (adresses France). C'est un chantier d'infrastructure à part entière, sans rapport avec le
       module Nounou — à ne pas rouvrir par la petite porte.
@@ -1477,14 +1482,14 @@ document, pas une fonctionnalité en attente.
 
 **Si l'on décide de le faire, la forme qui tient :**
 
-- [ ] Jeton **par calendrier**, révocable depuis l'UI, lié à UN dossier, **lecture seule**,
+- [x] *(SANS OBJET, audit 24/11 : section « ❌ TRANCHÉ » (06/09) : on reste sur l'export .ics.)* Jeton **par calendrier**, révocable depuis l'UI, lié à UN dossier, **lecture seule**,
   sur une route dédiée (`/api/public/calendrier/<jeton>.ics`) qui n'ouvre **aucune** autre
   surface — pas de session, pas d'accès aux documents, pas d'écriture.
-- [ ] Jeton **long et aléatoire** (32+ octets), stocké **haché** en base comme un mot de passe,
+- [x] *(SANS OBJET, audit 24/11 : même décision.)* Jeton **long et aléatoire** (32+ octets), stocké **haché** en base comme un mot de passe,
   jamais journalisé en clair (ni dans les logs nginx : `access_log` doit masquer le chemin).
-- [ ] **Péremption + compteur de lectures** affichés dans l'UI : savoir qu'une URL n'est plus
+- [x] *(SANS OBJET, audit 24/11 : même décision.)* **Péremption + compteur de lectures** affichés dans l'UI : savoir qu'une URL n'est plus
   lue depuis trois mois est ce qui permet de la révoquer sans crainte.
-- [ ] **Limitation de débit** et réponse identique (404) pour jeton inconnu ou révoqué — ne
+- [x] *(SANS OBJET, audit 24/11 : même décision.)* **Limitation de débit** et réponse identique (404) pour jeton inconnu ou révoqué — ne
   pas distinguer les deux, sinon l'URL devient énumérable.
 
 **Cible tranchée par Thomas (06/09) : son Google Agenda personnel.** Cela ferme une porte que
@@ -1520,11 +1525,11 @@ Besoin : `MA26001_RAO_Lot1.xlsx` (3 critères × 2 candidats) à remplir depuis 
 - [x] *v1.131.1* : grille — prompt borné (24 000 car.) + `num_predict` : fin des générations sans fin qui bouchaient Ollama.
 - [ ] Plafonner aussi `num_predict` dans les autres appels longs (comparatif classique, rapports) : même risque si le prompt remplit le contexte.
 - [ ] Recherche d'un groupe du comparatif : interroger le serveur au lieu de la liste des 500 premiers documents.
-- [ ] **Nom du groupe proposé d'après le dossier** (demande du 01/10/2026) : quand on ajoute des
+- [x] *(audit 24/11 : forme voisine livrée v1.141.0 (« Créer le candidat » au nom du dossier, renommable) puis v1.155.0 (un candidat par sous-dossier).)* **Nom du groupe proposé d'après le dossier** (demande du 01/10/2026) : quand on ajoute des
   documents cochés à un groupe **sans nom**, pré-remplir le nom avec celui du dossier de ces
   documents (même règle que « Répartir par dossier » : premier dossier sous le dossier commun,
   préfixe commun retiré). Le nom reste **modifiable** ; ne jamais écraser un nom déjà saisi.
-- [ ] **Vraie progression visuelle du comparatif** (demande du 01/10/2026, capture à l'appui) :
+- [~] *(audit 24/11 : temps écoulé et restant estimé livrés en v1.156.0 ; reste : avancement par critère, étape en cours, message « en attente du GPU ».)* **Vraie progression visuelle du comparatif** (demande du 01/10/2026, capture à l'appui) :
   - la barre reste à **0 %** pendant tout le 1ᵉʳ candidat : `ctx.report` n'avance qu'au
     changement de groupe (`100*(idx-1)/(total+1)`) → la faire avancer **par critère**
     (grille : critères × candidats + nouveaux essais + synthèse = étapes connues d'avance) ;
@@ -1554,7 +1559,7 @@ démarrage. Le reste du LXC répondait : ni disque (27 %), ni mémoire (pas de c
 - [x] Vigie de boucle : gel > 2 s journalisé, pile des threads au-delà de 10 s.
 - [ ] **Cause du gel** : à lire dans les logs au prochain épisode (`Boucle asyncio bloquée`,
   `Timeout (0:00:10)!`). Piste : LXC à 2 cœurs saturé par d'autres applications.
-- [ ] Course au démarrage sur base VIDE (les deux process créent le schéma en même temps,
+- [x] *(audit 24/11 : livré v1.178.0 : verrou consultatif autour de create_all (database.py).)* Course au démarrage sur base VIDE (les deux process créent le schéma en même temps,
   l'un meurt puis repart) — bénin en prod, à sérialiser (verrou consultatif) un jour.
 
 ### Session 2026-09-29 — Plan de performance (`docs/plan-perf-2026-09.md`)
@@ -1623,7 +1628,7 @@ démarrage. Le reste du LXC répondait : ni disque (27 %), ni mémoire (pas de c
   pas Matothèque » parce qu'aucun conteneur ne tournait ici — en oubliant la prod sur le LXC.
   Un profil plausible n'est pas une identification.
 
-- [~] **E4 — bascule réversible** : pointer `ollama_url` sur AIGUILLEUR depuis les Paramètres,
+- [x] *(audit 24/11 : retour arrière JOUÉ le 20/11 avec l'accord de Thomas : direct .130:11434 puis retour sur l'AIGUILLEUR .67:21450, 0 erreur, confirmé par le journal d'AIGUILLEUR (E4 close de son côté, commit 173e49e). Les adresses .105 ci-dessous sont périmées.)* **E4 — bascule réversible** : pointer `ollama_url` sur AIGUILLEUR depuis les Paramètres,
   **d'abord pour l'enrichissement batch seulement**, puis faire et refaire le retour arrière
   (la sortie d'E4 exige un rollback *effectué*, pas supposé).
   → **Bascule faite le 28/09** (toute l'inférence, `ollama_url = http://192.168.42.105:21450`),
@@ -1634,7 +1639,7 @@ démarrage. Le reste du LXC répondait : ni disque (27 %), ni mémoire (pas de c
   que `.202` (HA) et `.105` (passerelle). La passerelle est devenue un point de défaillance
   unique sans secours — **à arbitrer** (admettre `.83`, ou assumer et prévoir un secours).
   Aucune tâche n'a échoué pendant l'essai (23 min en direct).
-- [ ] **Divergences à trancher avant E5** *(relevé le 05/09 en lisant `app/main.py` d'AIGUILLEUR)* :
+- [~] *(audit 24/11 : /api/ps, /api/pull et keep_alive par modèle réglés ; reste : « qui route, Matothèque envoie toujours `model` » et le vocabulaire `resume_modele`.)* **Divergences à trancher avant E5** *(relevé le 05/09 en lisant `app/main.py` d'AIGUILLEUR)* :
   - ~~**`GET /api/ps` n'est pas relayé**~~ → **sans objet depuis le 29/09** : le prewarm est
     COUPÉ en prod (`prewarm_enabled=0`). C'était lui qui rechargeait le modèle de rapport toutes
     les 20 min et provoquait 5 à 8 évictions/heure sur le GPU partagé → 0 depuis la coupure.
@@ -1659,18 +1664,18 @@ démarrage. Le reste du LXC répondait : ni disque (27 %), ni mémoire (pas de c
 > **Plan complet : [docs/plan-assistant-questions-reponses.md](docs/plan-assistant-questions-reponses.md).**
 > Épic proposé : **E8 — Recherche conversationnelle / Q&R**.
 
-- [~] **🧠 Nouveau mode « Question »** — **Phase 1 MVP livré (v1.51.0)** (RAG agentique local, 100 % Ollama) : ① comprendre la question
+- [~] *(audit 24/11 : Phase 1 v1.51.0, faits lus mémorisés (`faits_documents`) v1.208.0 ; reste : Phase 2 (`faits_emploi`, frise) et Phase 3.)* **🧠 Nouveau mode « Question »** — **Phase 1 MVP livré (v1.51.0)** (RAG agentique local, 100 % Ollama) : ① comprendre la question
       (intent + personnes + organisations + période + type de pièce, LLM `format=json`) → ② récupérer par
       ces **signaux** (pas la phrase brute : c'est ce qui fait échouer l'Hybride aujourd'hui — gate de
       pertinence) + **filtre temporel** + filtre par catégorie → ③ **extraire les faits** de chaque document
       (employeur/salarié/période, ancrage) → ④ agréger (fonctions pures : employeur-à-une-date, durée =
       min/max période) → ⑤ **synthèse ancrée** (« n'invente rien », sources obligatoires, « je ne sais pas »).
-- [ ] **Zone de rendu textuelle** sous la barre de modes : carte « **Chez [Entreprise], du … au …** — X
+- [x] *(audit 24/11 : livré v1.51.0, components/ged/AnswerCard.tsx.)* **Zone de rendu textuelle** sous la barre de modes : carte « **Chez [Entreprise], du … au …** — X
       documents » + justificatifs (cartes Aperçu/Fiche existantes) + **repli honnête** si aucun fait ancré.
-- [ ] **Phasage** : **Phase 1 MVP** « emploi » (extraction à la volée + cache, sans schéma) → **Phase 2**
+- [~] *(audit 24/11 : Phase 1 v1.51.0 + cache en base v1.208.0 ; Phases 2 et 3 non faites.)* **Phasage** : **Phase 1 MVP** « emploi » (extraction à la volée + cache, sans schéma) → **Phase 2**
       index structuré `faits_emploi` (extraction à l'enrichissement des paies + frise d'emploi) → **Phase 3**
       généralisation (montants, échéances, questions de suivi conversationnelles).
-- [ ] **API** : `POST /api/assistant/question` (+ SSE optionnel). Modules neufs `services/qa_service.py` +
+- [x] *(audit 24/11 : livré v1.51.0 : routers/assistant.py, services/qa_service.py, qa_temporal.py.)* **API** : `POST /api/assistant/question` (+ SSE optionnel). Modules neufs `services/qa_service.py` +
       `services/qa_temporal.py` (parsing dates FR, pur/testable).
 - **✅ Décisions (04/08)** : **A** (extraction à la volée + cache, sans schéma) · périmètre **emploi**
       (paies/contrats) · **sous-mode d'Assistant IA** (sélecteur explicite `📁 Constituer un dossier` |
@@ -1696,7 +1701,7 @@ démarrage. Le reste du LXC répondait : ni disque (27 %), ni mémoire (pas de c
   - [x] **Position conservée au rafraîchissement** (`IndexedFolders`) : `charger(preserver)` garde
         sélection + dépliages + `scrollTop` au lieu de tout réinitialiser. **« Rafraîchir » honnête**
         (title : « relit l'index, ne rescanne PAS le NAS »).
-  - [ ] **Vrai bouton « Réindexer source »** (rescan NAS d'un clic) = **Phase 1 du chantier ② indexation
+  - [x] *(audit 24/11 : livré v1.31.1 : « Synchroniser » et « Réindexer » dans SourcesManager.)* **Vrai bouton « Réindexer source »** (rescan NAS d'un clic) = **Phase 1 du chantier ② indexation
         continue**. En attendant, le rescan d'un dossier se fait déjà par Explorer → dossier →
         « Indexer ce dossier » (propre maintenant que rien n'est pré-coché).
 
@@ -1714,7 +1719,7 @@ démarrage. Le reste du LXC répondait : ni disque (27 %), ni mémoire (pas de c
     `ged.tclement.fr` (NPMplus) ; mode Template produit un `.docx` (barre d'export à adapter si besoin).
 
 - **⑥ Corrections UX (retours user 18/07)** :
-  - [~] **🐞 % de progression faux dans le widget « Tâches »** — **① garde-fou livré (v1.57.4)** :
+  - [~] *(audit 24/11 : garde-fous v1.26.0 / v1.57.4, % par job dans le widget ; reste : recompter le total en fin d'énumération (③).)* **🐞 % de progression faux dans le widget « Tâches »** — **① garde-fou livré (v1.57.4)** :
         l'endpoint `/sources/{id}/progression` borne désormais `fait ≤ total` + renvoie un `pct` clampé
         [0,100] ; `IndexedSourcesSummary` l'utilise (plus de « 40047/34290 » ni > 100 %). Le message JOB
         (`job_handlers`) était déjà borné. **Reste ②③④** (progression PAR job) = chantier de fond séparé.
@@ -1752,7 +1757,7 @@ démarrage. Le reste du LXC répondait : ni disque (27 %), ni mémoire (pas de c
         par **tous** les `catch` de `SourcesManager` ; cause affichée **dans le panneau** + lien
         **« Modifier la source (re-saisir le mot de passe) »**. ⚠️ **Action prod** : clé Fernet rotée →
         re-saisir une fois le mot de passe du NAS.
-- [~] **② Indexation continue** — **PHASES 1 & 2 LIVRÉES 21/07 (v1.23.0)** : bouton **« Synchroniser »**
+- [x] *(audit 24/11 : phases 1, 2 et 4 livrées (v1.23.0, v1.24.0, purge des absents v1.28.0).)* **② Indexation continue** — **PHASES 1 & 2 LIVRÉES 21/07 (v1.23.0)** : bouton **« Synchroniser »**
       par source → job durable `sync_source` qui **compare** la source à l'index et ne traite que les
       **écarts** (nouveaux / modifiés / **déplacés** / disparus / revenus).
       **Mesuré sur le NAS réel** : `/[03-W]` → 24 636 inchangés · 2 443 nouveaux ; `/[02-données]` →
@@ -1794,15 +1799,15 @@ démarrage. Le reste du LXC répondait : ni disque (27 %), ni mémoire (pas de c
       longues** : `reorg_apply`, `reorg_undo`, `index_connector`, `index_wiki` (arrêt propre entre 2
       éléments, ce qui est fait est committé, résultat `annule:true`). *(Cause d'origine : `_cancel_requested`
       était un `set` en mémoire du process API → invisible au conteneur worker dédié en prod.)*
-- [ ] **②ter File FIFO bouchée par des jobs fantômes (découvert 21/07)** : en dev, 18 jobs `indexation`
+- [x] *(audit 24/11 : livré v1.26.0 : MAX_REPRISES + purge des pending fantômes (job_worker.py).)* **②ter File FIFO bouchée par des jobs fantômes (découvert 21/07)** : en dev, 18 jobs `indexation`
       du **2 juillet** (2 `running` + 16 `pending`) monopolisaient les 2 slots et repartaient de zéro à
       **chaque redémarrage** du worker → aucun job récent ne pouvait passer. → prévoir un **âge maximum**
       (job `pending` trop vieux = périmé) et un **compteur de reprises** (3 échecs de reprise = `failed`).
-- [ ] **③ « Ré-analyser » : erreur affichée mais RIEN dans les logs** : l'endpoint `analyze-batch` ne logue
+- [x] *(audit 24/11 : livré v1.26.0 : l'échec de l'analyse en lot est journalisé.)* **③ « Ré-analyser » : erreur affichée mais RIEN dans les logs** : l'endpoint `analyze-batch` ne logue
       **qu'en cas de succès**. **Écarté par la mesure** : la requête de sélection prend **72 ms** (pas un
       timeout SQL). ⚠️ **Diagnostic bloqué tant que ④ n'est pas fait** — et il manque le **texte exact** de
       l'erreur. → Phase 1 du plan observabilité.
-- [~] **④ Une vraie page Logs (debug réel et rapide)** — **PHASE 1 LIVRÉE 21/07 (v1.22.0)** :
+- [x] *(audit 24/11 : phase 2 livrée aussi (v1.27.0 : audit_events + correlation_id, Journaux › Traçabilité).)* **④ Une vraie page Logs (debug réel et rapide)** — **PHASE 1 LIVRÉE 21/07 (v1.22.0)** :
       la prod n'est **plus aveugle**. Cause trouvée en 2 s grâce au nouveau diagnostic :
       `/opt/docflow/logs` appartenait à **root** → conteneur uid 10001 → `Errno 13 Permission denied`
       → bascule silencieuse sur stdout. Fix : `chown -R 10001:10001 logs` + restart.
@@ -1813,7 +1818,7 @@ démarrage. Le reste du LXC répondait : ni disque (27 %), ni mémoire (pas de c
       **erreurs 4xx enfin journalisées** (`StarletteHTTPException`) · **bandeau rouge** dans la page
       Logs nommant la cause. **Reste (Phase 2)** : table `audit_events` + `correlation_id`.
       *(Constat initial ci-dessous, conservé pour l'historique.)*
-- [ ] **④ (constat d'origine)** — **la prod est AVEUGLE, mesuré le 17/07** :
+- [x] *(audit 24/11 : livré v1.22.0 (journal fichier, erreurs 4xx) puis v1.27.0.)* **④ (constat d'origine)** — **la prod est AVEUGLE, mesuré le 17/07** :
       `GET /api/logs/tail` → `{"lines":[],"count":0}` : **zéro log applicatif**.
       **⚠️ RECONFIRMÉ EN PROD 17/07 (soir)** : panneau *Paramètres → Logs → « Debug — log applicatif »* affiche
       **« Aucune ligne de log (fichier non configuré ?) »** — le symptôme est visible pour l'utilisateur.
@@ -1990,9 +1995,9 @@ démarrage. Le reste du LXC répondait : ni disque (27 %), ni mémoire (pas de c
       émis le 09/10, en attente de trois réponses (emplacement des boutons, indexation immédiate).
 - [ ] **Connecteur OpenPlaud + tuile « Transcription audio »** — API de lecture d'OpenPlaud vérifiée
       le 09/10 (mp3, clé personnelle) ; en attente de la clé et du choix reprise / retranscription.
-- [ ] **Embeddings par lots** : un morceau à la fois coûte ~11 s quand le GPU est partagé (40 min
+- [x] *(audit 24/11 : livré v1.164.0 : paquets de 32 via /api/embed (embedding_service.py).)* **Embeddings par lots** : un morceau à la fois coûte ~11 s quand le GPU est partagé (40 min
       pour un rapport de 200 pages). À mesurer avec `/api/embed` avant de changer.
-- [ ] **Bandeau de mise à jour** : contrôle toutes les 5 min → 1 min (demandé le 09/10, non tranché).
+- [x] *(audit 24/11 : livré v1.133.1 : contrôle toutes les minutes (useMiseAJour.ts).)* **Bandeau de mise à jour** : contrôle toutes les 5 min → 1 min (demandé le 09/10, non tranché).
 - [x] **🟢🟠🔴 Voyant services 3 états (occupé vs éteint)** *(livré v1.14.0 · 14/07)* : le Header distingue
       **🟢 disponible** · **🟠 occupé** (joignable mais lent = Ollama/n8n en pleine tâche) · **🔴 injoignable**
       (PC/conteneur éteint). Backend `system._etat_service` (connect-error→down, timeout→busy, <400→ok) ;
@@ -2067,7 +2072,7 @@ démarrage. Le reste du LXC répondait : ni disque (27 %), ni mémoire (pas de c
         sur les 2 seuils cosinus (`search_cos_haut`/`search_cos_bas`). Cran « Équilibré » = calibration
         NAS par défaut ; détection « Personnalisé » si les seuils en base sortent des crans ; bouton
         « Rétablir l'équilibré ». Auto-enregistrement immédiat (effet recherche + Assistant).
-  - [ ] **Reste optionnel** : **perf** — la recherche sémantique reste lente (~20 s sur 56 k docs, dominée
+  - [x] *(audit 24/11 : livré v1.38.0 (embedding_small 1024d + HNSW, 41 s → 4 ms) et v1.40.0 (index GIN).)* **Reste optionnel** : **perf** — la recherche sémantique reste lente (~20 s sur 56 k docs, dominée
         par le scan pgvector) → recoupe l'optim Assistant + un cache d'embedding de requête est déjà en place.
   - Recoupe `[ref] Fonctionnement de la recherche` (ci-dessous) et Phase 1 « Valider la recherche
     hybride ; ajuster la pondération si besoin ».
@@ -2092,7 +2097,7 @@ démarrage. Le reste du LXC répondait : ni disque (27 %), ni mémoire (pas de c
       2. **« WIKI ↗ »** 🆕 = lien **externe** qui ouvre l'**UI BookStack dans un nouvel onglet**
          (`<a target="_blank">`, URL = `bookstack_url` de la config). Si non configuré → renvoi
          vers Paramètres. 100 % frontend (`Sidebar.tsx`). (NOTE utilisateur 01/07)
-- [~] **« Forcer l'analyse » d'un média/doc sans texte — fetch SMB SANS doublon** *(planifié,
+- [x] *(audit 24/11 : phases 1 et 2 livrées (job analyze, _ocr_fallback, compteurs de maintenance).)* **« Forcer l'analyse » d'un média/doc sans texte — fetch SMB SANS doublon** *(planifié,
       plan détaillé : [docs/plan-analyse-media-smb.md](docs/plan-analyse-media-smb.md))* :
       un mécanisme durable **« Analyser le contenu »** qui, pour un média catalogué ou un doc
       extrait **au texte vide** (local ou SMB), récupère le fichier (**fetch SMB → temporaire
@@ -2127,16 +2132,16 @@ démarrage. Le reste du LXC répondait : ni disque (27 %), ni mémoire (pas de c
       Internet. **Audit code** : seul appel web public = `registry.ollama.ai` avec le **nom du
       modèle** uniquement ; `ollama pull` = téléchargement entrant ; ClamAV = base virale (auto,
       hors UI). **Aucune donnée utilisateur ne sort.** (`SettingsPage.tsx`)
-- [~] **Connecteur HuggingFace** *(plan : [docs/plan-connecteur-huggingface.md](docs/plan-connecteur-huggingface.md))* :
+- [~] *(audit 24/11 : identifiants, catalogue et installation livrés ; reste : pull des modèles gated.)* **Connecteur HuggingFace** *(plan : [docs/plan-connecteur-huggingface.md](docs/plan-connecteur-huggingface.md))* :
   - [x] **Stockage des identifiants (livré)** : section « HuggingFace 🤗 » dans Paramètres —
         **token API** + **identifiant** + **mot de passe**, secrets **chiffrés (Fernet)** et
         **masqués** en lecture (pattern BookStack). **Stockage local**, aucune requête réseau.
         Validé : token → `enc::` en base, masqué en lecture. (`runtime_config`, `system.py`,
         `SettingsPage.tsx`)
-  - [ ] **Usage réseau HF (à cadrer)** : recherche/pull de modèles gated via l'API HF côté
+  - [~] *(audit 24/11 : recherche avec jeton faite (après confirmation) ; reste : `ollama pull hf.co/…` d'un modèle gated part sans jeton.)* **Usage réseau HF (à cadrer)** : recherche/pull de modèles gated via l'API HF côté
         backend. ⚠️ Ollama tourne sur l'hôte → le token stocké ne suffit pas seul au pull gated.
         Toute requête HF devra passer par « Demandes Mise à jour internet » + confirmation.
-  - [ ] **Page « Catalogue HuggingFace » (tuiles)** *(plan :
+  - [x] *(audit 24/11 : livré : page /huggingface (HuggingFacePage.tsx, routers/huggingface.py).)* **Page « Catalogue HuggingFace » (tuiles)** *(plan :
         [docs/plan-catalogue-huggingface.md](docs/plan-catalogue-huggingface.md))* : nouvelle page
         explorant le hub HF en **cartes**, modèles **≤ 2 ans ET maintenus**, **regroupés par
         catégorie/fonction** (LLM · embeddings · vision/OCR · audio), avec **date de mise en ligne**
@@ -2177,13 +2182,13 @@ démarrage. Le reste du LXC répondait : ni disque (27 %), ni mémoire (pas de c
       registre → uncensored), garde anti-erreur-réseau ; `/system/models` renvoie `classe`
       (persistée, sinon fallback nom). Badge liste + sélecteur basés sur `classe` (plus d'heuristique
       client). *« On a déjà l'info » — validé : Qwen3.6-35B → uncensored persisté.*
-- [ ] **Historique des tâches + purge + page « Logs »** *(NOTE utilisateur 01/07 ; plan :
+- [x] *(audit 24/11 : livré : purge des tâches (/jobs/purge, 365 j), page Journaux (Activité, Traçabilité, Debug).)* **Historique des tâches + purge + page « Logs »** *(NOTE utilisateur 01/07 ; plan :
       [docs/plan-logs-historique.md](docs/plan-logs-historique.md))* : conserver l'historique des
       tâches (`jobs`) ; **purge sur demande** via **fenêtre de confirmation** (tout / **> 365 jours**,
       jamais les pending/running). **Section « Logs » dans Paramètres** → **page `/logs`** avec
       **sections pliables** : **Activité** (qui fait quoi — jobs), **Journal** (que s'est-il passé),
       **Debug** (tail `GET /api/logs/tail`). Phasage : (1) purge + Activité + Debug ; (2) journal métier.
-- [ ] **Lier des documents entre eux (ex. bon de commande ↔ facture)** *(NOTE utilisateur 01/07)* :
+- [x] *(audit 24/11 : livré v1.33.0 (page Liens, document_links) et v1.36.0 (« Documents liés » dans la fiche).)* **Lier des documents entre eux (ex. bon de commande ↔ facture)** *(NOTE utilisateur 01/07)* :
       « retrouver le BC et la facture qui correspondent et les lier ». **Approche recommandée =
       HYBRIDE** :
   1. **Extraire une référence** (n° de commande/dossier, + montant, fournisseur, dates) à
@@ -2194,22 +2199,22 @@ démarrage. Le reste du LXC répondait : ni disque (27 %), ni mémoire (pas de c
   3. Stockage des liens validés en base (table `document_liens` : source, cible, type
      « facture-de / commande-de », score). Recherche « trouve le doc lié » via ces liens.
       À cadrer dans un plan dédié.
-- [ ] **Connecteur reMarkable** *(NOTE utilisateur 01/07 — pour plus tard)* : connexion avec la
+- [x] *(audit 24/11 : livré v1.39.0 (services/connectors/remarkable.py) — jamais validé sur un vrai compte.)* **Connecteur reMarkable** *(NOTE utilisateur 01/07 — pour plus tard)* : connexion avec la
       tablette **reMarkable** (via son API cloud) pour **importer** notes/PDF annotés dans la GED
       (et éventuellement pousser des documents vers l'appareil). À cadrer : auth (token), sens de
       synchro ; sortie Internet → garde-fou « Demandes Mise à jour internet ».
-- [ ] **Connecteur openplaud (transcription audio via Voxtral)** : ajouter dans Paramètres une
+- [x] *(audit 24/11 : livré autrement en v1.37.0 : transcription par un serveur compatible OpenAI (Voxtral via le proxy 8012).)* **Connecteur openplaud (transcription audio via Voxtral)** : ajouter dans Paramètres une
       **URL openplaud** (service de transcription audio existant) pour que Matothèque envoie les
       **fichiers audio** à transcrire via **Voxtral** — évite de recréer une connexion Voxtral
       côté Matothèque. Flux cible : média audio catalogué → « Transcrire » → openplaud → texte
       → indexation/enrichissement GED. À cadrer comme un **service configurable** (comme Tika/n8n),
       secret chiffré si besoin. *(NOTE utilisateur 01/07)*
-- [ ] **Import depuis le scanner (Epson) → GED** : ouvrir le dossier de scan
+- [x] *(audit 24/11 : livré v1.103.0 : page « Scans » (boîte à scans, profils), docs/setup-scanners.md.)* **Import depuis le scanner (Epson) → GED** : ouvrir le dossier de scan
       (`Scans_Epson` sur le NAS `\\192.168.42.200`), afficher un **aperçu** de chaque scan,
       puis **importer dans la GED avec des tags**. Flux : lister le répertoire scanner →
       prévisualiser (image/PDF) → valider + tagger → indexation GED. À cadrer comme un
       **connecteur « Scanner »** (source dédiée ou action d'import). *(NOTE utilisateur 01/07)*
-- [~] **Rafraîchir la page/les données à l'ouverture d'un menu** — **widget « Tâches » (v1.57.7)** :
+- [x] *(audit 24/11 : livré v1.57.7 / v1.59.5 ; la fiche document recharge à chaque ouverture (DocumentCard.tsx).)* **Rafraîchir la page/les données à l'ouverture d'un menu** — **widget « Tâches » (v1.57.7)** :
       `poll()` immédiat à l'ouverture ; **GED (v1.59.5)** : liste rafraîchie au retour de focus
       (page 1 / groupes), + rechargement au montage à la navigation. **Reste éventuel** : fiche
       document → refetch à l'ouverture. *(NOTE utilisateur 01/07)*
@@ -2228,7 +2233,7 @@ démarrage. Le reste du LXC répondait : ni disque (27 %), ni mémoire (pas de c
       (`#recycle`/`@eaDir`/`#snapshot`) exclus du parcours SMB.
   - [x] **Nettoyage de l'existant** : purge des 9318 docs SMB ingérés en lourd + ré-indexation
         propre de `home` (médias re-catalogués léger). Fait.
-  - [ ] **Indexation incrémentale / progression** : la walk SMB est **monolithique** (énumère
+  - [~] *(audit 24/11 : progression et synchro par écarts livrées ; reste : énumération SMB toujours monolithique (smb_service.walk_files).)* **Indexation incrémentale / progression** : la walk SMB est **monolithique** (énumère
         tout l'arbre avant d'insérer → plusieurs minutes sans feedback sur un gros `home`).
         À streamer (insérer au fil du parcours) + barre de progression.
   - [x] **Barre de progression d'indexation dans Paramètres → Dossiers indexés** — ✅ livré :
@@ -2250,7 +2255,7 @@ démarrage. Le reste du LXC répondait : ni disque (27 %), ni mémoire (pas de c
 - Clarifications (pas un bug) : l'**arbre des dossiers indexés** = bouton **« Indexés »** sur la
   source ; l'indexation SMB est un **traitement one-shot** qui alimente la GED + cet arbre.
 
-### Session 2026-06-27 — idées UI GED (pour plus tard)
+### Session 2026-06-27 — idées UI GED — **presque tout livré** (reste : statut de « Remplir un modèle »)
 - [x] **Rapports — RÉSULTAT dynamique** (retour user) : la colonne RÉSULTAT affiche, avant
       génération, un **récap « Votre rapport »** (✅/⬜ Documents N · Mode · Instruction) + une
       **« Prochaine étape »** contextuelle, au lieu d'un placeholder statique. Fait.
@@ -2284,7 +2289,7 @@ démarrage. Le reste du LXC répondait : ni disque (27 %), ni mémoire (pas de c
         (56 k docs). Front `IndexedDocsTree` (dépliage paresseux, filtre → recherche plate transverse en repli).
         **⤺ revient sur** la décision « colonne gauche en liste plate » (Session 27/06). Reste optionnel :
         shift-clic de plage, mémorisation des nœuds dépliés.
-- [ ] **Rapports — panneau « Résultat » = sortie DYNAMIQUE UNIFIÉE** (retour user 29/06, capture +
+- [~] *(audit 24/11 : tout livré sauf « Remplir un modèle » (item suivant).)* **Rapports — panneau « Résultat » = sortie DYNAMIQUE UNIFIÉE** (retour user 29/06, capture +
       précision « il faut que TOUS les résultats arrivent dans la section Résultat ; il faut que Résultat
       soit dynamique ») : aujourd'hui les sorties sont éparpillées (propositions de l'Assistant tassées
       dans la colonne d'étapes à gauche ; progression comparatif vs rapport gérées séparément) alors que
@@ -2299,12 +2304,12 @@ démarrage. Le reste du LXC répondait : ni disque (27 %), ni mémoire (pas de c
     - [x] **Avant génération, sans assistant** → **récap « Votre rapport »** — titre « Aperçu ».
     - [x] **Génération en cours** → **stream du rapport** — titre « Génération en cours… ».
     - [x] **Comparatif** → **progression** dans le **même** panneau — titre « Comparatif — progression ».
-    - [ ] **Remplir un modèle** → **statut + lien de téléchargement** du DOCX (aujourd'hui téléchargement
+    - [~] *(audit 24/11 : job durable + URL de téléchargement existent ; reste : statut et lien dans le panneau Résultat (aujourd'hui téléchargement auto + toast).)* **Remplir un modèle** → **statut + lien de téléchargement** du DOCX (aujourd'hui téléchargement
           direct, aucun retour visuel) — **reporté** (cf. « Tâches IA durables »).
     - [x] **Terminé** → **rapport** + barre d'actions (export, wiki, régénérer).
     - [x] technique : composant **`ResultPanel`** (titre + contenu dérivés de l'état : comparatif /
           propositions / génération / résultat / aperçu) ; **bascule Proposés ⇄ Aperçu** quand pertinent.
-- [~] **Assistant « Trouver des documents » — LENTEUR** *(02/07 : débloqué + accéléré — le modèle de
+- [x] *(audit 24/11 : les 4 sous-items faits ; restent des options (cache des libellés, arrêt anticipé).)* **Assistant « Trouver des documents » — LENTEUR** *(02/07 : débloqué + accéléré — le modèle de
       déduction pointait sur `mistral:latest` SUPPRIMÉ (502/lenteur) → re-routé `runtime_config` ;
       `keep_alive` Ollama (fin du swap VRAM) ; embedding de requête routé via `usage_model`. Reste
       optionnel : cache d'embeddings des libellés, early-stop)* (retour user 29/06 « Matothèque le trouvait plus
@@ -2315,12 +2320,12 @@ démarrage. Le reste du LXC répondait : ni disque (27 %), ni mémoire (pas de c
     **génération d'embedding Ollama** (qwen3-embedding) → plusieurs secondes. (La recherche **Parcourir/GED**
     full-text reste instantanée.)
   - **Plan d'optimisation** :
-    - [ ] **Paralléliser les recherches par pièce** (`asyncio.gather`, **1 session DB par tâche** —
+    - [x] *(audit 24/11 : livré : asyncio.gather, une session DB par pièce (routers/assistant.py).)* **Paralléliser les recherches par pièce** (`asyncio.gather`, **1 session DB par tâche** —
           l'`AsyncSession` n'est pas concurrente) → somme→max sur la partie DB/full-text.
-    - [ ] **Réduire `MAX_PIECES`** (8 → 5) et/ou s'arrêter dès assez de résultats.
-    - [ ] **Limiter le swap de modèle Ollama** (mistral ↔ embedding) : garder les modèles chargés
+    - [x] *(audit 24/11 : livré : MAX_PIECES = 5.)* **Réduire `MAX_PIECES`** (8 → 5) et/ou s'arrêter dès assez de résultats.
+    - [x] *(audit 24/11 : livré : keep_alive par modèle (_keep_alive_for) et modèle par usage.)* **Limiter le swap de modèle Ollama** (mistral ↔ embedding) : garder les modèles chargés
           (`keep_alive`) ou déduire les pièces avec un modèle déjà chaud.
-    - [ ] **Feedback d'attente explicite** côté front : étapes « déduction… → recherche… » + compteur de
+    - [x] *(audit 24/11 : livré : compteur + « Déduction… » puis « Recherche… » (AssistantProposals.tsx).)* **Feedback d'attente explicite** côté front : étapes « déduction… → recherche… » + compteur de
           secondes (l'attente paraît intentionnelle, pas bloquée).
 - [x] **🔴 BUG — l'indexation GÈLE tout le backend** *(02/07 RÉSOLU : (1) dernier blocage event-loop supprimé
       (lecture Tika en `asyncio.to_thread`) ; (2) **worker isolé dans un process/conteneur DÉDIÉ** (flag
@@ -2343,7 +2348,7 @@ démarrage. Le reste du LXC répondait : ni disque (27 %), ni mémoire (pas de c
           **Preuve** : hash d'un fichier de 250 Mo → blocage event loop **115 ms → 3 ms**.
     - [x] **Rendre la main à l'event loop entre fichiers** (`await asyncio.sleep(0)` dans `_index_local`
           et `_index_smb`).
-    - [ ] **Isoler l'indexation du serveur d'API** : la confier au **worker de tâches durables** (process/
+    - [x] *(audit 24/11 : livré : conteneur worker dédié (RUN_WORKER).)* **Isoler l'indexation du serveur d'API** : la confier au **worker de tâches durables** (process/
           worker séparé) → rattaché au chantier **« Tâches IA durables »**. *(Le gel aigu est résolu par
           l'offload ci-dessus ; cette isolation reste un + d'architecture.)*
 - [x] **Dates des fichiers — fiche GED + résultat « Créer »** (demande user 29/06) — **livré & testé** :
@@ -2368,7 +2373,7 @@ démarrage. Le reste du LXC répondait : ni disque (27 %), ni mémoire (pas de c
   - [x] **Publication déjà 100 % manuelle** (point 2 user) : aucune publication auto — bouton « Publier sur
         le wiki » → `PublishBookStackModal` (choix livre/chapitre + clic « Publier »). **Rien à changer**,
         confirmé.
-- [ ] **Atelier de création unifié — Wiki = destination de l'étape ① + renommage de la page** (décision
+- [x] *(audit 24/11 : livré (lot 1c, 29/06) : navigation « Créer ».)* **Atelier de création unifié — Wiki = destination de l'étape ① + renommage de la page** (décision
       user 29/06 : « le Wiki doit intégrer l'IA pour aider à créer les docs ; en fait c'est un **bouton de
       l'étape ① dans Rapport**, et il faut changer le nom de la page »). La page « Rapports » est déjà un
       stepper produisant plusieurs sorties (rapport / modèle / classement / comparatif) → le nom est trop
@@ -2383,7 +2388,7 @@ démarrage. Le reste du LXC répondait : ni disque (27 %), ni mémoire (pas de c
   - [x] `ResultPanel`/`ReportPreview` mode `wiki` : Markdown **éditable** (onglet « Éditer ») + **« Publier
         sur le wiki »** (réutilise `PublishBookStackModal`) ; **`WikiPage` gardée en consultation**.
   - ✅ **Lot 1c livré (29/06)** — `tsc`/`ast` OK ; parcours générer→publier à valider en usage.
-- [ ] **Indexation dynamique / automatique ?** (question user 29/06 : « si j'ajoute un fichier dans un
+- [x] *(audit 24/11 : livré : v1.23.0 (synchro par écarts), v1.24.0 (synchro auto), v1.28.0 (absents), v1.133.0 (surveillance par dossier).)* **Indexation dynamique / automatique ?** (question user 29/06 : « si j'ajoute un fichier dans un
       dossier indexé, sera-t-il indexé automatiquement ? » · **re-remonté le 17/07** : « les nouveaux
       dossiers/fichiers ou ceux modifiés n'apparaissent pas dans les arborescences »).
   > **📋 PLAN DÉTAILLÉ (17/07) : [docs/plan-indexation-continue.md](docs/plan-indexation-continue.md)** —
@@ -2416,19 +2421,19 @@ démarrage. Le reste du LXC répondait : ni disque (27 %), ni mémoire (pas de c
     mais **ne sont pas activés/importés** dans l'instance n8n de l'hôte. → **n8n = mécanisme privilégié**
     pour l'indexation continue (l'archi CLAUDE.md le désigne : Watch Folder · Cron · Webhook).
   - **Plan** (n8n d'abord, watcher backend en repli) :
-    - [ ] **Phase 1 — activer le workflow n8n `folder-watcher`** : détecte nouveaux/modifiés dans un dossier
+    - [x] *(SANS OBJET, audit 24/11 : n8n retiré en v1.197.0 ; besoin couvert par la synchro par écarts (v1.23.0).)* **Phase 1 — activer le workflow n8n `folder-watcher`** : détecte nouveaux/modifiés dans un dossier
           **accessible à n8n** (local/monté) → appelle l'API d'ingestion (réutilise `process_file`, idempotent
           par `hash_sha256`). **Exposer/figer un endpoint webhook** côté backend pour n8n. **Cron de
           ré-indexation** (`indexer.json`) pour rattraper.
-    - [ ] **Phase 2 — couvrir les sources SMB** : n8n ne « watch » pas nativement un partage SMB → soit
+    - [x] *(SANS OBJET, audit 24/11 : n8n retiré en v1.197.0 ; besoin couvert par la synchro auto par source (v1.24.0).)* **Phase 2 — couvrir les sources SMB** : n8n ne « watch » pas nativement un partage SMB → soit
           **monter le partage** côté n8n/hôte, soit un **workflow Cron** qui appelle `POST /sources/{id}/index`
           à intervalle. **Nécessite identifiants stockés chiffrés** (`crypto.py`) → **impossible** pour les
           sources à **creds transitoires** (re-saisie requise).
-    - [ ] **Phase 3 — repli/alternative interne** : démarrer le `FolderWatcher` backend au startup (local,
+    - [x] *(audit 24/11 : livré autrement : synchro auto par source dans le worker (v1.24.0) ; FolderWatcher sans objet.)* **Phase 3 — repli/alternative interne** : démarrer le `FolderWatcher` backend au startup (local,
           option watchdog/inotify temps réel) si on veut s'affranchir de n8n. **Intervalle configurable par
           source** ; **scan incrémental** (`date_modification` + hash) ; **chaque scan = un Job** (→ chantier
           **« Tâches IA durables »**). UI : indicateur « dernière synchro » + bouton « synchro maintenant ».
-- [~] **Connecteurs de sources externes en LECTURE — section dédiée dans Paramètres** *(P0 socle LIVRÉ 12/07 :
+- [~] *(audit 24/11 : socle + Synology (v1.11.0), Google Drive (v1.31.0), WebDAV (v1.34.0), reMarkable (v1.39.0) ; reste : OneDrive, Dropbox, Box, pCloud/Mega/S3.)* **Connecteurs de sources externes en LECTURE — section dédiée dans Paramètres** *(P0 socle LIVRÉ 12/07 :
       interface `SourceConnector` + registre + **connecteur Synology** (QuickConnect/DSM Auth/FileStation, porté
       de `acces-syno`) + API `/connectors` (créer/tester/parcourir) — **testé en réel** contre le NAS (14 partages,
       navigation+walk). Reste : indexation via le pipeline durable (bloquée tant que `job_handlers.py` = WIP autre
@@ -2448,29 +2453,29 @@ démarrage. Le reste du LXC répondait : ni disque (27 %), ni mémoire (pas de c
     connecteurs disponibles, bouton **« Connecter »** (OAuth) par fournisseur, état (connecté / expiré),
     sélection des dossiers à indexer, **déconnexion**. Jetons OAuth **chiffrés en base** (`crypto.py` + refresh).
   - **Liste (non exhaustive) de fournisseurs Drive envisageables** :
-    - [ ] **Google Drive** — *prioritaire, le plus simple* : OAuth2 `drive.readonly` (MCP déjà connecté côté
+    - [x] *(audit 24/11 : livré v1.31.0 (services/connectors/gdrive.py).)* **Google Drive** — *prioritaire, le plus simple* : OAuth2 `drive.readonly` (MCP déjà connecté côté
           session pour prototyper).
     - [ ] **Microsoft OneDrive / SharePoint** — Microsoft Graph API (OAuth2, `Files.Read.All`).
     - [ ] **Dropbox** — API v2 (OAuth2, scope `files.content.read`).
     - [ ] **Box** — Box API (OAuth2).
-    - [ ] **Nextcloud / ownCloud** — **WebDAV** (souvent en place chez les TPE/collectivités) — *simple*.
-    - [ ] **Synology Drive / NAS** — **WebDAV** ou **API DSM FileStation** ; transport **LAN / DDNS / QuickConnect**
+    - [x] *(audit 24/11 : livré v1.34.0 via WebDAV.)* **Nextcloud / ownCloud** — **WebDAV** (souvent en place chez les TPE/collectivités) — *simple*.
+    - [x] *(audit 24/11 : livré : connecteur Synology (v1.11.0) + WebDAV (v1.34.0).)* **Synology Drive / NAS** — **WebDAV** ou **API DSM FileStation** ; transport **LAN / DDNS / QuickConnect**
           (relais Synology, sans ouvrir de port). *Démarrer WebDAV en LAN.*
-    - [ ] **WebDAV générique** — couvre beaucoup de NAS/clouds auto-hébergés (kDrive Infomaniak, etc.).
+    - [x] *(audit 24/11 : livré v1.34.0.)* **WebDAV générique** — couvre beaucoup de NAS/clouds auto-hébergés (kDrive Infomaniak, etc.).
     - [ ] **pCloud**, **Mega**, **Amazon S3 / compatible (MinIO)** — *selon besoin réel*.
-    - [ ] (à écarter pour l'instant : **iCloud Drive**, **Proton Drive** — pas d'API publique exploitable.)
+    - [x] *(SANS OBJET, audit 24/11 : écartés par décision.)* (à écarter pour l'instant : **iCloud Drive**, **Proton Drive** — pas d'API publique exploitable.)
   - **Plan technique** :
-    - [ ] **Généraliser le modèle de connecteurs** : interface commune `SourceConnector` (test/browse/fetch),
+    - [x] *(audit 24/11 : livré : services/connectors/base.py + registre, flux OAuth (v1.31.0).)* **Généraliser le modèle de connecteurs** : interface commune `SourceConnector` (test/browse/fetch),
           `Source.type` étendu, secrets/jetons chiffrés en base, **flux OAuth** (callback) côté backend.
-    - [ ] **Connecteur Google Drive** en premier (référence), puis WebDAV (couverture large), puis les autres.
-    - [ ] **Cohérence** avec « Indexation dynamique » (synchro périodique/polling) et « Tâches IA durables »
+    - [~] *(audit 24/11 : Google Drive (v1.31.0) puis WebDAV (v1.34.0) faits ; reste : les autres.)* **Connecteur Google Drive** en premier (référence), puis WebDAV (couverture large), puis les autres.
+    - [x] *(audit 24/11 : livré v1.34.0 (services/connector_jobs.py, synchro périodique).)* **Cohérence** avec « Indexation dynamique » (synchro périodique/polling) et « Tâches IA durables »
           (chaque synchro = un Job).
 - [ ] **Digiposte (coffre-fort numérique La Poste) — à part, lecture** (demande user : « laisse Digiposte
       à part ») : **faisabilité à valider en priorité** — API existante mais **accès partenaire/restreint**
       (programme dev La Poste à demander) ; **pas de repli** propre (ni SMB ni WebDAV public). **Risque :
       accès API non garanti.** → **Étape 0 = vérifier l'éligibilité/les conditions** avant tout dev ; si OK,
       même mécanique de connecteur lecture seule que ci-dessus.
-- [ ] **⭐ Tâches IA durables — survivre au changement de page ET à la fermeture du navigateur**
+- [~] *(audit 24/11 : phases 1-3 + rapport en tâche durable (v1.111.0) ; reste : reconnexion du flux côté client, job_id en localStorage.)* **⭐ Tâches IA durables — survivre au changement de page ET à la fermeture du navigateur**
       (retour user 29/06 « les actions IA ou autre doivent pouvoir se faire même si on change de page
       ou qu'on sort du navigateur pour faire autre chose sur l'ordinateur ») — **chantier architecture**.
   - **Constat (audit 29/06)** : seuls `/generate/report` et `/compare` créent un `Job` + tournent en
@@ -2516,7 +2521,7 @@ démarrage. Le reste du LXC répondait : ni disque (27 %), ni mémoire (pas de c
           livré** (`GenerationGuard`, monté dans `MainLayout`) : pendant `isGenerating`, bandeau « Rapport en
           cours d'écriture — ne fermez pas l'onglet » (toutes pages) + `beforeunload` (confirmation navigateur).
           Migration worker/progression-en-base **non requise** (le stream live est conservé).
-    - [ ] streaming rapport : SSE **reconnectable et sans timeout** (reprise à l'offset depuis la base)
+    - [~] *(audit 24/11 : flux relu en base, délai 3 600 s, battement 15 s (v1.111.0) ; reste : le client ne se reconnecte pas (pas d'offset / Last-Event-ID).)* streaming rapport : SSE **reconnectable et sans timeout** (reprise à l'offset depuis la base)
           **ou** bascule en **polling** du contenu partiel — au choix techniquement.
   - **Phase 3 — Frontend « tâches en cours » global** — ✅ **cœur livré (01/07)** :
     - [x] **store jobs global** (`stores/jobsStore.ts`) + widget **« Tâches en cours »** (`JobsIndicator`)
@@ -2527,7 +2532,7 @@ démarrage. Le reste du LXC répondait : ni disque (27 %), ni mémoire (pas de c
           — optionnel — non fait.)*
     - [x] **notification de fin** : **toast** à la complétion (succès/échec) même sur une autre page (détection
           de transition actif→terminé). *(Option **Web Notifications** OS — optionnel — non fait.)*
-    - [ ] *(reste optionnel)* : persistance `localStorage` des job_id actifs par flux + notifications OS ; option
+    - [~] *(audit 24/11 : notifications Windows livrées en v1.218.0 ; reste : job_id en localStorage, Web Push navigateur fermé.)* *(reste optionnel)* : persistance `localStorage` des job_id actifs par flux + notifications OS ; option
           **Web Notifications API** (notif OS) pour le cas « j'ai quitté le navigateur ».
   - **Note** : ne couvre pas le cas « PC éteint » (le worker tourne dans le conteneur backend, qui doit
     rester up) — c'est déjà le comportement attendu d'un service local.
@@ -2542,7 +2547,7 @@ démarrage. Le reste du LXC répondait : ni disque (27 %), ni mémoire (pas de c
         Maintenance → bouton **« Tester la présence »** → `POST /documents/purge-duplicates?dry_run=true`
         **simule** (groupes, nb, volume, aperçu garde/retire) SANS rien supprimer. Logique factorisée
         (`_calcul_purge`) partagée avec la purge réelle. Testé (253 doublons / 127 groupes).
-- [ ] **Gros chantiers « à planifier » (demande user — plans inscrits)** : les 4 ont désormais un
+- [x] *(audit 24/11 : les 4 plans sont inscrits ; reste à coder le menu horizontal (item plus bas).)* **Gros chantiers « à planifier » (demande user — plans inscrits)** : les 4 ont désormais un
       plan dans la ROADMAP :
   - **Réorganisation incrément 2** → section dédiée « Réorganisation d'arborescence par IA » +
     `docs/plan-reorganisation-arborescence.md` (drag&drop + appliquer au NAS via écriture SMB +
@@ -2647,7 +2652,7 @@ démarrage. Le reste du LXC répondait : ni disque (27 %), ni mémoire (pas de c
       silencieusement**, mais le doc reste marqué `enriched`. Fix : forcer **`format=json`**
       côté Ollama + **1 retry**, et **ne pas marquer `enriched`** si la méta a échoué (statut
       distinct / re-enrichissable). Concerne **toutes** extensions (pas spécifique XLSX/TXT/ZIP).
-- [~] **Extraction des ZIP — détail** *(Option A LIVRÉE 13/07 : `GET /documents/{id}` expose `contenu_archive`
+- [~] *(audit 24/11 : option A livrée (contenu_archive) ; reste option B : ZIP des sources SMB.)* **Extraction des ZIP — détail** *(Option A LIVRÉE 13/07 : `GET /documents/{id}` expose `contenu_archive`
       (parse best-effort du texte Tika) + section « 📦 Contenu de l'archive » repliable dans `DocumentCard`.
       Reste Option B = extraction interne réelle, plus lourde)* : `process_zip` (Tika `/rmeta`,
       1 doc par fichier interne) **existe déjà mais seulement pour les ZIP UPLOADÉS** ; les ZIP
@@ -2684,15 +2689,15 @@ démarrage. Le reste du LXC répondait : ni disque (27 %), ni mémoire (pas de c
       serveur (NAS-MATO), **partages SMB listés**, navigation + **cases à cocher**, indexer la
       sélection ; source générique `{type, hôte, chemin, identifiants chiffrés}` en base
       (ajouter un autre serveur sans toucher au compose). Validé sur le vrai NAS.
-- [ ] **Indexation continue** → **entrée unique : cf. « ② Indexation continue » (Session 17/07)** +
+- [x] *(audit 24/11 : livré v1.23.0 → v1.28.0.)* **Indexation continue** → **entrée unique : cf. « ② Indexation continue » (Session 17/07)** +
       plan [docs/plan-indexation-continue.md](docs/plan-indexation-continue.md). *(Fusionne 4 doublons
       qui traînaient ici : « indexation continue/planifiée », « watcher n8n en continu », et 2× « première
       indexation complète ». ⚠️ Ils disaient « watcher n8n ou cron » — **la décision du 17/07 écarte n8n**
       au profit d'un scan incrémental dans le worker.)*
 - [x] **Première indexation complète** du volume NAS *(faite — 81 536 doc. sur `nas-mato TOM`,
       56 k+ documents indexés ; barre de progression X/Y livrée)*.
-- [ ] Valider la **recherche hybride** sur le vrai corpus (pertinence, vitesse) ; ajuster la pondération si besoin
-- [ ] Barre de recherche : aperçu du document + **chemin NAS** + bouton « ouvrir l'emplacement »
+- [x] *(audit 24/11 : fait : mesure B0 sur 30 questions, fusion RRF en v1.205.0.)* Valider la **recherche hybride** sur le vrai corpus (pertinence, vitesse) ; ajuster la pondération si besoin
+- [x] *(audit 24/11 : fait, adapté : aperçu + copier le chemin UNC ; « ouvrir l'emplacement » impossible depuis un navigateur.)* Barre de recherche : aperçu du document + **chemin NAS** + bouton « ouvrir l'emplacement »
 
 ### Phase 2 — Identifier et gérer les doublons (v1.9.x) — 🟢 en grande partie livré
 *Besoin n°2. Détection disque + déplacement vers DOUBLON-MATOTEQUE (pas de suppression).*
@@ -2701,15 +2706,15 @@ démarrage. Le reste du LXC répondait : ni disque (27 %), ni mémoire (pas de c
 - [x] **Écran « Doublons »** : groupes + **case à cocher** par fichier (pré-cochées sauf le « à garder »)
 - [x] **Déplacement** (`POST /api/duplicates/quarantine`) vers `DOUBLON-MATOTEQUE/` + **modal de confirmation**
 - [x] Garde-fous : jamais de suppression (déplacement réversible), anti path-traversal, exclu de l'indexation
-- [ ] **Dédup en 3 passes** (repris d'`ant-tool`) : taille → hash partiel 4 Ko → hash complet,
+- [x] *(audit 24/11 : livré v1.32.0, puis copies cherchées la nuit en 3 passes (v1.174.0).)* **Dédup en 3 passes** (repris d'`ant-tool`) : taille → hash partiel 4 Ko → hash complet,
       pour accélérer le scan sur gros fichiers réseau (NAS)
       → absorbé par l'étape 6 de l'épic « Rangement intégré à Matothèque » (10/11/2026).
-- [ ] **Quasi-doublons** : détection par similarité sémantique des embeddings (seuil réglable)
-- [ ] Bouton « ouvrir l'emplacement » + aperçu du fichier dans chaque ligne
+- [x] *(audit 24/11 : livré : /duplicates/indexed, seuil cosinus réglable.)* **Quasi-doublons** : détection par similarité sémantique des embeddings (seuil réglable)
+- [~] *(audit 24/11 : aperçu par ligne livré ; reste : copier le chemin / l'emplacement dans la ligne.)* Bouton « ouvrir l'emplacement » + aperçu du fichier dans chaque ligne
 - [ ] **Miniatures / aperçu** des fichiers en double pour faciliter la comparaison visuelle
-- [ ] **Photos** : détection des images **floues** (ex. variance du Laplacien) → proposer
+- [x] *(audit 24/11 : livré v1.32.0 (/duplicates/blurry).)* **Photos** : détection des images **floues** (ex. variance du Laplacien) → proposer
       de garder la plus nette et éliminer les floues
-- [ ] **Reconnaissance d'images par IA locale** (Q/R consignée) :
+- [~] *(audit 24/11 : « Décrire les images (IA vision) » livré en v1.43.0 ; reste : HEIC/RAW, seuil de taille.)* **Reconnaissance d'images par IA locale** (Q/R consignée) :
       **Q : existe-t-il une IA locale pour reconnaître les photos/images (tout type) ?**
       **R : oui, déjà installées via Ollama** — `llava:latest` (vision : décrit le contenu d'une
       image → description + tags) et `glm-ocr:latest` (OCR : texte dans l'image / scan). 100 % local.
@@ -2765,11 +2770,11 @@ démarrage. Le reste du LXC répondait : ni disque (27 %), ni mémoire (pas de c
       badge ⚠️ « MAJ », ✓ à jour, ? custom hors registre (`GET /api/system/models?check_updates`)
 - [x] **Bouton mettre à jour** un modèle (`ollama pull`) avec progression en streaming
       (`POST /api/system/models/pull`)
-- [ ] (option) supprimer / télécharger un **nouveau** modèle depuis l'UI
+- [~] *(audit 24/11 : téléchargement via la page HuggingFace (/system/models/pull) ; reste : suppression, saisie libre d'un modèle Ollama.)* (option) supprimer / télécharger un **nouveau** modèle depuis l'UI
 
 ---
 
-### Réorganisation d'arborescence par IA (plan validé — à coder)
+### Réorganisation d'arborescence par IA — **livrée (v1.8.0) puis absorbée par l'épic Rangement** (écran retiré en v1.177.1)
 
 📄 **Plan détaillé : [docs/plan-reorganisation-arborescence.md](docs/plan-reorganisation-arborescence.md)**
 
@@ -2786,7 +2791,7 @@ fichiers (doublons) + sources local/SMB.
 
 ---
 
-### 🎬 Épic — Sélection multiple GED + Présentations (diaporama IA) (à coder — plan validé à confirmer)
+### 🎬 Épic — Sélection multiple GED + Présentations (diaporama IA) — **✅ LIVRÉ (v1.10.0, tâche durable depuis le 01/07)** ; restent des options
 
 > Idée utilisateur (27/06). Gros chantier → découpé en **incréments**, **1 branche `feature/*` par
 > incrément** (GitFlow strict). Plan d'action détaillé proposé avant de coder.
@@ -2823,7 +2828,7 @@ fichiers (doublons) + sources local/SMB.
 - [x] **Export PPTX téléchargeable** (`python-pptx`, `GET /presentations/{id}/pptx`) — validé (7 diapos).
 - [x] **Visionneuse intégrée** (`reveal.js`, page `/presentation/:id` hors layout) : **nouvel onglet**,
       **plein écran**, navigation **flèches ←/→ + clic**, **Lecture/Pause** (auto-slide), bouton **PPTX**.
-- [~] **2a** (renvoyer sur la GED pour sélectionner) : couvert différemment — la sélection se fait
+- [x] *(audit 24/11 : fait autrement : sélection dans la GED + « Créer une présentation » (v1.10.0).)* **2a** (renvoyer sur la GED pour sélectionner) : couvert différemment — la sélection se fait
       **dans la GED** (cases à cocher) et le bouton « Créer une présentation » lance le flux. OK.
 - [ ] Reste optionnel : montage/édition des slides (réordonner, éditer) ; « Surprends-moi » explicite ;
       images/extraits dans les diapos.
@@ -2843,13 +2848,13 @@ Reste à cadrer : périmètre de l'« assistant de constitution de dossier » (1
 > [docs/proxmox-deployment.md](docs/proxmox-deployment.md).
 
 - [x] **Mise en production — LXC Proxmox** *(v1.15.0 le 14/07 · **v1.16.0 le 17/07**)*.
-- [~] **Sauvegarde** : `pg_dump` manuel livré (bouton Paramètres) ; **automatisation à faire**
+- [x] *(audit 24/11 : automatisation livrée (17/07) : sauvegarde planifiée dans le worker, rétention réglable.)* **Sauvegarde** : `pg_dump` manuel livré (bouton Paramètres) ; **automatisation à faire**
       (cf. « 💾 Sauvegarde de la base de données »).
-- [ ] ~~Release CI (`scripts/release.ps1`) → images **GHCR**~~ — **ABANDONNÉ** : GHCR/GitHub Actions =
+- [x] *(SANS OBJET, audit 24/11 : registre Gitea + deployer.ps1.)* ~~Release CI (`scripts/release.ps1`) → images **GHCR**~~ — **ABANDONNÉ** : GHCR/GitHub Actions =
       **vestige non utilisé** (le workflow échoue au push, sans impact : ce n'est pas le registre de la
       prod). Le registre réel est **Gitea**, et il **ne build pas** (aucun runner). `release.ps1` suppose
       encore ce rail CI → à réécrire ou supprimer si on veut un jour automatiser le build.
-- [ ] ~~Déploiement Container Manager (Synology)~~ · ~~`.env.nas` validé~~ — **ABANDONNÉ** : le NAS
+- [x] *(SANS OBJET, audit 24/11 : prod sur le LXC 102.)* ~~Déploiement Container Manager (Synology)~~ · ~~`.env.nas` validé~~ — **ABANDONNÉ** : le NAS
       Synology n'est **pas** la cible de déploiement (il est **source de documents** via SMB).
       `docker-compose.nas.yml` + `docs/synology-deployment.md` conservés à titre de référence.
 
@@ -2907,7 +2912,7 @@ Détail et refus assumés : voir le plan et la session du 09/09.
 
 ### 🗂️ Épic — Rangement intégré à Matothèque (ex-appli « rangement ») (en cours — en production)
 
-- [~] **Chantier complet** (étapes 1 à 12) — étapes 3 à 8 et 11 faites, 9 et 10 en usage réel sur `media`, reste
+- [~] *(audit 24/11 : étapes 1-8, 11 faites, SMB v1.179 → v1.184, puis v1.213 → v1.218 ; reste : homes/Tom, étape 12.)* **Chantier complet** (étapes 1 à 12) — étapes 3 à 8 et 11 faites, 9 et 10 en usage réel sur `media`, reste
   `homes/Tom` et la bascule (étape 12).
 
 Décidé le 10/11/2026 ; **annule la décision rangement du 12/10/2026** (application séparée sur
@@ -2916,8 +2921,8 @@ exécutant des déplacements (`services/deplacements.py`), un seul journal (`reo
 `origine`), un seul service de doublons, une seule cloche. Nom dans l'UI : **« Rangement »**, jamais
 « Dossiers ».
 
-- [~] **Étape 1 — Cadrage commun et décisions consignées** (plan, schéma des modules, décisions d'architecture)
-- [~] **Étape 2 — Prérequis : activer l'authentification** — **activée en prod le 11/11/2026** ; reste les jetons n8n. Voir l'entrée « Authentification de l'API » (Retours d'usage).
+- [x] *(audit 24/11 : fait : docs/plan-integration-rangement-mails.md, D1 tranché en v1.162.0.)* **Étape 1 — Cadrage commun et décisions consignées** (plan, schéma des modules, décisions d'architecture)
+- [x] *(audit 24/11 : authentification active depuis le 11/11 ; jetons n8n révoqués en v1.197.0 — la mention NPMplus ci-dessous est périmée.)* **Étape 2 — Prérequis : activer l'authentification** — **activée en prod le 11/11/2026** ; reste les jetons n8n. Voir l'entrée « Authentification de l'API » (Retours d'usage).
       **Code livré en v1.162.0 (11/11/2026)** : D1 tranché (mails = foyer) ; règles
       `/api/mail/*` utilisateur, `/api/inventaire/*` et `/api/rangement/*` admin, interdites aux jetons ;
       portée de jeton `agent` limitée à `/api/agent/*` (ni session ni autre jeton) + dépendance
@@ -2931,8 +2936,8 @@ exécutant des déplacements (`services/deplacements.py`), un seul journal (`reo
 - [x] **Étape 6 — Une seule logique de doublons** *(13/11/2026, v1.174.0)* (façade `duplicate_service.py`, copies sur disque lues dans l'inventaire et cherchées la nuit en 3 passes, plus de parcours disque à chaque requête ; ranger les copies → étape 10, cloche → étape 11)
 - [x] **Étape 7 — Écrans React** *(13/11/2026, v1.175.0)* : page **Rangement** (admin) — onglets Carte et Postes ; onglets Doublons (« Copies sur disque » | « Fiches en double », fait à l'étape 6)
 - [x] **Étape 8 — Conception du plan de classement** *(13/11/2026, validée par Thomas)* — [docs/conception-plan-classement.md](docs/conception-plan-classement.md) : partages Synology en 1er niveau, `media` d'abord (noms Plex verrouillés), *Réorganiser* fusionné au plan, l'IA propose / Thomas valide
-- [~] **Étape 9 — Plan de classement : implémentation** *(13/11/2026, v1.176.0 — fait pour `media` ; règle de nommage des séries `Series/<Titre>/S01` le 15/11, v1.185.0 ; titre des épisodes d'après Plex (LAN) le 15/11, v1.187.0 ; renommage proposé d'un dossier de série au nom de téléchargement le 16/11, v1.190.0)* : onglet *Rangement › Plan de classement*, règles puis IA locale (`classement_plan`), validation humaine, « irait dans » sur la Carte. Depuis : renommages validables par série (v1.188.0), règles de nommage par catégorie + « Noms de fichiers » mémorisé (v1.189.x), « Règles seules » à toute heure et sans effacer les propositions IA (v1.190.1 / v1.190.2), nouveautés d'un scan placées **par les règles dans les secondes qui suivent**, l'IA la nuit sur le reste (v1.194.1). Reste : `homes/Tom` (compte `svc-rangement`), règles catégorie GED et étiquettes musique, migration de `reorg_plan`, renommages de séries à valider par Thomas (Quantum Leap, The Sinner…)
-- [~] **Étape 10 — Ranger par lots, avec annulation** *(13/11/2026, v1.177.0 ; écriture DSM de `svc-rangement` donnée et testée le 15/11)* : exécutant unique `deplacements.py`, lots + aperçu + annulation sans supprimer de ligne, `/organize/apply|undo` retirés. **Séries rangées pour de vrai** (2 lots, 685 éléments) + 65 dossiers vidés retirés (« Retirer les dossiers vidés », v1.186.0). Reste : 1er vrai lot `homes/Tom`
+- [~] *(audit 24/11 : v1.176.0 → v1.217.0 ; reste : homes/Tom, règles catégorie GED, étiquettes musique, migration reorg_plan, renommages à valider par Thomas.)* **Étape 9 — Plan de classement : implémentation** *(13/11/2026, v1.176.0 — fait pour `media` ; règle de nommage des séries `Series/<Titre>/S01` le 15/11, v1.185.0 ; titre des épisodes d'après Plex (LAN) le 15/11, v1.187.0 ; renommage proposé d'un dossier de série au nom de téléchargement le 16/11, v1.190.0)* : onglet *Rangement › Plan de classement*, règles puis IA locale (`classement_plan`), validation humaine, « irait dans » sur la Carte. Depuis : renommages validables par série (v1.188.0), règles de nommage par catégorie + « Noms de fichiers » mémorisé (v1.189.x), « Règles seules » à toute heure et sans effacer les propositions IA (v1.190.1 / v1.190.2), nouveautés d'un scan placées **par les règles dans les secondes qui suivent**, l'IA la nuit sur le reste (v1.194.1). Reste : `homes/Tom` (compte `svc-rangement`), règles catégorie GED et étiquettes musique, migration de `reorg_plan`, renommages de séries à valider par Thomas (Quantum Leap, The Sinner…)
+- [~] *(audit 24/11 : v1.177.0, v1.186.0, v1.213.0, v1.218.0 ; reste : 1er vrai lot homes/Tom.)* **Étape 10 — Ranger par lots, avec annulation** *(13/11/2026, v1.177.0 ; écriture DSM de `svc-rangement` donnée et testée le 15/11)* : exécutant unique `deplacements.py`, lots + aperçu + annulation sans supprimer de ligne, `/organize/apply|undo` retirés. **Séries rangées pour de vrai** (2 lots, 685 éléments) + 65 dossiers vidés retirés (« Retirer les dossiers vidés », v1.186.0). Reste : 1er vrai lot `homes/Tom`
 - [x] **Étape 11 — Cloche du rangement** *(14/11/2026, v1.178.0)* : `services/notifier.py` seul point d'entrée (destinataires, préférences par personne, heures de silence, une seule non lue par clé), alertes hors plan (le jour même, avec la proposition), place disque, croissance anormale, nouvelles copies, fin de tâches ; bouton « Ouvrir » ; *Paramètres › Notifications › Mes alertes*
 - [x] **Brancher le Rangement sur les Sources SMB** *(demande de Thomas, 14/11/2026 — étapes 1 à 7 faites : mesure, session SMB, emplacement SMB + Source « Rangement » (v1.179.0), scan par SMB (v1.180.0), copies par SMB (v1.181.0), ranger et annuler par SMB (v1.182.0, essayé sur un Samba jetable, pas encore sur le NAS : écriture DSM de `svc-rangement` à donner), écran de déclaration (v1.183.0), outil de bascule sur place `outils.rangement_smb` (v1.184.0) ; étape 8 faite le 15/11 : les 3 emplacements de la prod en SMB, montages retirés — `mp1`/`mp2` en attente du prochain redémarrage du LXC 102 ; correctif « @… » v1.184.1)* : déclarer depuis l'interface (Source + partage + dossier) au lieu d'un montage par partage dans le PVE et le compose ; 8 étapes, mesure d'abord — [docs/plan-rangement-sources-smb.md](docs/plan-rangement-sources-smb.md). S1 (tout en SMB, `media` compris) et S2 (Source dédiée `svc-rangement`, créée par Thomas) tranchés le 14/11/2026 ; S3-S4 restent ouvertes.
 - [x] **GED — un dossier SMB illisible fait échouer toute l'indexation** *(✅ v1.212.0 : sauté, nommé en fin de tâche et dans le récap de synchro, jamais « absent » ; racine refusée = échec franc)* *(constaté le 14/11/2026, accord de Thomas pour le noter)* : `smb_service._walk_files_sync` s'arrête sur la première erreur « Unable to open directory » (cas réel : `homes/Tom/Rapport-PDF` fermé au compte `svc-rangement`) et l'indexation entière échoue, sans aucune fiche créée. Attendu : passer le dossier refusé, continuer, et signaler en fin de tâche la liste des dossiers non lus (journal + résultat du job). Un partage injoignable dès la racine reste, lui, un échec franc.
@@ -2952,7 +2957,7 @@ cahier des charges : [docs/cahier-des-charges-mails.md](docs/cahier-des-charges-
 Internet déclarée et confirmée** (« Demandes Mise à jour internet »). **Images distantes bloquées
 par défaut.** Prérequis strict : **authentification active** (sinon le module répond 409).
 
-- [ ] **Étape 2 — Prérequis : authentification** (partagée avec le rangement, voir « Authentification de l'API »)
+- [x] *(audit 24/11 : fait : authentification active, règle /api/mail/* « utilisateur » (v1.162.0).)* **Étape 2 — Prérequis : authentification** (partagée avec le rangement, voir « Authentification de l'API »)
 - [ ] **Étape 13 — Comptes mail et secrets** : `mail_comptes` (IMAP + SMTP), secrets chiffrés (Fernet, jamais renvoyés), `mode_auth` `mot_de_passe` | `oauth2`
 - [ ] **Étape 14 — Synchro IMAP** : relève périodique de 5 min réglable, pas d'IDLE en v1, en-têtes seuls, corps à la demande
 - [ ] **Étape 15 — Lecture sécurisée** : HTML assaini (nh3), iframe `sandbox`, CSP, pièces jointes passées par ClamAV
@@ -2998,10 +3003,10 @@ Pistes retenues, à prioriser/chiffrer avant d'en faire des phases :
       (les épisodes le sont déjà depuis v1.187), **dossier du film compris** (décision du 24/11). Proposé, validé et rangé par Thomas. Plan en 5 étapes :
       [docs/plan-renommage-noms-parlants.md](docs/plan-renommage-noms-parlants.md).
 - [ ] **Renommage automatique** des fichiers selon une convention (date, thème, entités IA détectées) — proposition + validation, jamais en écrasant l'original sans confirmation
-- [ ] **OCR des scans** : fallback `glm-ocr`/Tesseract quand Tika ne sort pas de texte (PDF images, photos de documents)
-- [ ] **Partage & permissions** : auth + rôles (utilisateur / admin / super-admin, cf. modèle), accès par dossier/catégorie, liens de partage internes
-- [ ] **Alertes / notifications** : nouveau document, doublon détecté, échec d'indexation (mail + webhook n8n/Discord, cf. modèle)
-- [ ] **Réindexation au renommage** : si un dossier est renommé/déplacé sur le NAS, détecter
+- [x] *(audit 24/11 : livré v1.11.0 (_ocr_fallback par la vision) + OCR Tesseract de Tika full.)* **OCR des scans** : fallback `glm-ocr`/Tesseract quand Tika ne sort pas de texte (PDF images, photos de documents)
+- [~] *(audit 24/11 : authentification + rôles admin / utilisateur (v1.145 → v1.162) ; reste : accès par dossier ou catégorie, liens de partage internes.)* **Partage & permissions** : auth + rôles (utilisateur / admin / super-admin, cf. modèle), accès par dossier/catégorie, liens de partage internes
+- [~] *(audit 24/11 : cloche (v1.178.0) + notifications Windows (v1.218.0) ; reste : « nouveau document », « échec d'indexation », mail ; le webhook n8n est sans objet.)* **Alertes / notifications** : nouveau document, doublon détecté, échec d'indexation (mail + webhook n8n/Discord, cf. modèle)
+- [x] *(audit 24/11 : livré v1.23.0 : un déplacement (même empreinte) met à jour le chemin (sync_service._apparier_deplaces).)* **Réindexation au renommage** : si un dossier est renommé/déplacé sur le NAS, détecter
       (par hash : même contenu, nouveau chemin) et mettre à jour l'index au lieu de créer des
       doublons / laisser des entrées orphelines
 - [x] **Gestion des dossiers indexés (persistante)** : après indexation, la Source **reste** et
@@ -3013,10 +3018,10 @@ Pistes retenues, à prioriser/chiffrer avant d'en faire des phases :
   - [x] Frontend : `IndexedFolders.tsx` — bouton « Indexés » par source, arbre repliable
         (parent déplié / sous-dossiers pliés) + cases à cocher + tout cocher/décocher +
         bouton « Retirer de l'index » (modale de confirmation) — testé (745 docs)
-- [ ] **Système de log / audit** : « qui a fait quoi » — journal des actions (indexation,
+- [x] *(audit 24/11 : livré v1.27.0 (Journaux › Traçabilité) + v1.153.0 (auteur, écritures, exports) ; chat depuis v1.215.0.)* **Système de log / audit** : « qui a fait quoi » — journal des actions (indexation,
       déplacement doublons, ajout/suppression source, désindexation…) avec date + acteur,
       consultable dans l'UI (et lié aux rôles une fois l'auth en place)
-- [ ] **Indexation média raisonnée** : ne pas télécharger des Go de vidéos via SMB juste pour
+- [x] *(audit 24/11 : livré v1.8.0 : catalogue des médias sans téléchargement (statut catalogued).)* **Indexation média raisonnée** : ne pas télécharger des Go de vidéos via SMB juste pour
       cataloguer — cataloguer par métadonnées (nom/taille/EXIF) sans fetch complet pour les gros médias
 - [x] **🧹 Normalisation tags/catégories (accents + casse)** — *backend LIVRÉ 12/07, **UI livrée 16/07*** :
       config `acronymes` éditable (`[{sigle, definition}]`, 31 par défaut) + `POST /api/system/normaliser-metadata`
@@ -3067,7 +3072,7 @@ Pistes retenues, à prioriser/chiffrer avant d'en faire des phases :
       prévoir une **connexion réseau configurable** (SMB/NFS/…) depuis l'UI pour écrire les dumps sur le
       NAS ou un autre stockage — recoupe « Montage NAS externe » ci-dessus, mais **piloté depuis l'appli**.
       *(⚠️ 100 % local : cette connexion réseau reste sur le LAN — pas de sortie Internet.)*
-- [~] **💾 (Phase 1, historique)** *(manuelle livrée 12/07 + **bouton UI livré 16/07** :
+- [x] *(audit 24/11 : manuelle + bouton livrés ; l'automatique aussi (17/07).)* **💾 (Phase 1, historique)** *(manuelle livrée 12/07 + **bouton UI livré 16/07** :
       `POST /api/system/backup-db` (pg_dump `-Fc` → `storage/backups/`, ~600 Mo) + `GET /system/backups` ;
       Paramètres › Maintenance → bouton « Sauvegarder » + date/taille de la dernière. Restauration = `pg_restore`
       documentée. Phase 2 auto/planifiée = plus tard)* (donnée critique : index documents, **métadonnées IA**,
@@ -3105,4 +3110,5 @@ Pistes retenues, à prioriser/chiffrer avant d'en faire des phases :
 
 Le détail des versions est tenu dans [CHANGELOG.md](CHANGELOG.md).
 Chaque release passe par `scripts/release.ps1 -Version X.Y.Z -Message "…"`
-(bump `VERSION` + tag `vX.Y.Z` → CI build + verify → images GHCR).
+(bump `VERSION` + tag `vX.Y.Z`), puis `scripts/deployer.ps1` construit les images, les pousse au registre
+**Gitea** et déploie sur le LXC — le tag seul ne construit rien (GHCR abandonné).
