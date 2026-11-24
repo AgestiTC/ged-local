@@ -2983,6 +2983,11 @@ par défaut.** Prérequis strict : **authentification active** (sinon le module 
 
 Pistes retenues, à prioriser/chiffrer avant d'en faire des phases :
 
+- [ ] **Noms parlants pour les médias** *(demande de Thomas, 24/11/2026, pour plus tard)* : plus de
+      « MULTI », « TRUEFRENCH », « FullBlu-Ray », « x264 », « DTS-HD » ni de points — seulement le nom de
+      l'œuvre (`Zootopie.2016.MULTI…iso` → `Zootopie (2016).iso`) pour films, dessins animés, spectacles
+      (les épisodes le sont déjà depuis v1.187). Proposé, validé et rangé par Thomas. Plan en 5 étapes :
+      [docs/plan-renommage-noms-parlants.md](docs/plan-renommage-noms-parlants.md).
 - [ ] **Renommage automatique** des fichiers selon une convention (date, thème, entités IA détectées) — proposition + validation, jamais en écrasant l'original sans confirmation
 - [ ] **OCR des scans** : fallback `glm-ocr`/Tesseract quand Tika ne sort pas de texte (PDF images, photos de documents)
 - [ ] **Partage & permissions** : auth + rôles (utilisateur / admin / super-admin, cf. modèle), accès par dossier/catégorie, liens de partage internes
