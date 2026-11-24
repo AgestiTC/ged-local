@@ -34,10 +34,16 @@ MAX_CONTEXT_CHARS = 60_000
 # Prompt de remplissage : registre `services/prompts.py`, clé « modele.remplissage » (prompts A3c).
 
 
-def _construire_contexte(docs: list) -> str:
-    """Construit le contexte documentaire en concaténant les textes extraits."""
+def tokens_remplissage(nb_champs: int) -> int:
+    """Réponse attendue : un JSON {champ: valeur}. 150 tokens par champ, 1 000 au moins — même règle que
+    les valeurs d'un candidat du comparatif (un JSON coupé en route ne remplit rien)."""
+    return max(1_000, 150 * nb_champs)
+
+
+def _construire_contexte(docs: list, budget: int | None = None) -> str:
+    """Construit le contexte documentaire en concaténant les textes extraits (budget : défaut lu à l'appel)."""
     return assembler_documents(
-        docs, MAX_CONTEXT_CHARS, entete=lambda d: f"\n--- Document : {d.nom} ---\n",
+        docs, MAX_CONTEXT_CHARS if budget is None else budget, entete=lambda d: f"\n--- Document : {d.nom} ---\n",
         marge=100, marque_budget="\n[...tronqué...]", vide="Aucun texte extrait disponible.",
     )
 
@@ -144,21 +150,21 @@ class TemplateFiller:
             champs=noms_champs,
         )
 
-        # 4. Construire le contexte
-        contexte = _construire_contexte(docs)
+        # 4. Construire le contexte — dans ce qui TIENT dans le contexte du modèle (24/11/2026) :
+        # la consigne, les instructions et la réponse JSON attendue sont retirées du budget.
+        from services import prompts, runtime_config
+        from utils.contexte_ia import budget_documents
+        model_utilise = model or runtime_config.model_for("rapport")
+        consigne = dict(instructions=instructions or "Aucune instruction supplémentaire",
+                        champs=json.dumps(noms_champs, ensure_ascii=False))
+        tokens_reponse = tokens_remplissage(len(noms_champs))
+        budget = budget_documents(MAX_CONTEXT_CHARS, tokens_reponse=tokens_reponse, modele=model_utilise,
+                                  texte_fixe=prompts.rendre("modele.remplissage", contexte="", **consigne))
+        contexte = _construire_contexte(docs, budget)
 
         # 5. Demander au LLM les valeurs
-        from services import prompts
-        prompt = prompts.rendre(
-            "modele.remplissage",
-            contexte=contexte,
-            instructions=instructions or "Aucune instruction supplémentaire",
-            champs=json.dumps(noms_champs, ensure_ascii=False),
-        )
-
-        from services import runtime_config
-        model_utilise = model or runtime_config.model_for("rapport")
-        reponse = await self.ollama.generate(prompt, model=model_utilise)
+        prompt = prompts.rendre("modele.remplissage", contexte=contexte, **consigne)
+        reponse = await self.ollama.generate(prompt, model=model_utilise, num_predict=tokens_reponse)
         valeurs = lire_objet(reponse)
         if valeurs is None:
             log.warning("Impossible d'extraire JSON du LLM", texte_debut=reponse[:200])

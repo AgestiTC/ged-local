@@ -57,3 +57,39 @@ def assembler_documents(
         parts.append(en_tete + texte)
         reste -= len(en_tete) + len(texte)
     return "\n".join(parts) if parts else vide
+
+
+# --------------------------------------------------------------------------- #
+# Budget de documents qui TIENT dans le contexte du modèle (24/11/2026)        #
+# --------------------------------------------------------------------------- #
+#: Français : estimation prudente (même valeur que le comparatif et la grille d'analyse).
+CHARS_PAR_TOKEN = 3
+#: Consigne fixe du prompt (en-têtes de documents, mise en forme) non comptée par l'appelant.
+TOKENS_CADRE = 700
+#: En dessous, l'IA n'aurait plus rien à lire : mieux vaut déborder un peu que répondre à vide.
+BUDGET_PLANCHER = 6_000
+
+
+def budget_documents(plafond: int, *, tokens_reponse: int, texte_fixe: str = "", modele: str | None = None,
+                     num_ctx: int | None = None) -> int:
+    """
+    Caractères de documents à mettre dans un prompt pour que le TOUT tienne dans le contexte du modèle :
+    contexte − (cadre + réponse attendue + texte fixe : consigne, instruction de l'utilisateur).
+
+    Sans ce calcul, un rapport réservait 80 000 caractères (≈ 27 000 tokens) pour un contexte de 16 384 :
+    Ollama coupait alors le DÉBUT du prompt en silence — les premiers documents — au lieu du découpage
+    équitable par document, marqué « [... document tronqué ...] ».
+
+    Modèle GECO : contexte d'une autre taille, inconnue ici → le `plafond` de l'appelant, comme avant.
+    `num_ctx` = 0 (défaut du serveur, inconnu) → hypothèse prudente de 8 192.
+    """
+    if modele:
+        from services.ollama_service import est_geco
+        if est_geco(modele):
+            return plafond
+    if num_ctx is None:
+        from config import get_settings
+        num_ctx = get_settings().ollama_num_ctx
+    num_ctx = num_ctx or 8192
+    reserve = TOKENS_CADRE + tokens_reponse + len(texte_fixe) // CHARS_PAR_TOKEN
+    return max(BUDGET_PLANCHER, min(plafond, (num_ctx - reserve) * CHARS_PAR_TOKEN))

@@ -75,7 +75,10 @@ async def handler_rapport(ctx: JobContext) -> dict:
     sources = p.get("sources") or []
 
     docs = await _charger_documents(p.get("document_ids") or [])
-    prompt_complet = _construire_contexte(docs, prompt)
+    from utils.contexte_ia import budget_documents
+    systeme = prompts.texte("rapport.systeme")
+    prompt_complet = _construire_contexte(docs, prompt, max_chars=budget_documents(
+        80_000, tokens_reponse=TOKENS_RAPPORT_MAX, texte_fixe=prompt + systeme, modele=model))
     await ctx.report(10, f"Rédaction — modèle {model}…")
 
     morceaux: list[str] = []
@@ -84,7 +87,7 @@ async def handler_rapport(ctx: JobContext) -> dict:
         # `think=False` : pas de raisonnement visible (modèles Qwen) — cf. prompt « rapport.systeme ».
         with usage_ia("rapport"):   # déclaré à la passerelle, restauré en sortie du bloc
             async for chunk in OllamaService().generate_stream(prompt_complet, model=model,
-                                                                system=prompts.texte("rapport.systeme"),
+                                                                system=systeme,
                                                                 think=False, num_predict=TOKENS_RAPPORT_MAX):
                 morceaux.append(chunk)
                 if time.monotonic() - derniere_ecriture >= _PERSISTANCE_S:
