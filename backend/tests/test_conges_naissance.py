@@ -589,3 +589,35 @@ async def test_type_inconnu_refuse(client, dossier):
     async with client as c:
         r = await c.post(f"/api/dossiers/{dossier}/conges/agenda", json={"types": ["rtt"]})
     assert r.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_employeur_prevenu_suit_le_jalon_du_preavis(client, dossier):
+    """« Employeur prévenu ? » (25/11/2026) : le plan dit, pour chaque préavis, s'il a été coché
+    — c'est la case « fait » du jalon posé dans le planning, pas une donnée de plus."""
+    async with client as c:
+        await c.put(f"/api/dossiers/{dossier}/conges", json={"coparent": {"csn_mois": 1}})
+        simule = (await c.get(f"/api/dossiers/{dossier}/conges")).json()
+        avant = _echeance_api(simule, "coparent", "csn_preavis_1")
+        assert avant["jalon_id"] is None and avant["prevenu"] is False   # simulé : rien à cocher
+
+        await c.post(f"/api/dossiers/{dossier}/conges/agenda")
+        pose = _echeance_api((await c.get(f"/api/dossiers/{dossier}/conges")).json(),
+                             "coparent", "csn_preavis_1")
+        assert pose["jalon_id"] and pose["prevenu"] is False and pose["prevenu_le"] is None
+
+        await c.patch(f"/api/dossiers/jalons/{pose['jalon_id']}", json={"fait": True})
+        coche = _echeance_api((await c.get(f"/api/dossiers/{dossier}/conges")).json(),
+                              "coparent", "csn_preavis_1")
+        assert coche["prevenu"] is True and coche["prevenu_le"]
+
+        # Un nouveau scénario qui garde ce congé ne décoche rien.
+        await c.put(f"/api/dossiers/{dossier}/conges", json={"coparent": {"csn_mois": 2}})
+        await c.post(f"/api/dossiers/{dossier}/conges/agenda")
+        apres = _echeance_api((await c.get(f"/api/dossiers/{dossier}/conges")).json(),
+                              "coparent", "csn_preavis_1")
+        assert apres["prevenu"] is True
+
+
+def _echeance_api(reponse: dict, parent: str, cle: str) -> dict:
+    return next(e for e in reponse["plan"][parent]["echeances"] if e["cle"] == cle)

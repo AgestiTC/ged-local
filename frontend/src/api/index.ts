@@ -2862,6 +2862,11 @@ export interface EcheanceConge {
   obligatoire: boolean
   /** Date déjà passée : un préavis manqué coûte le congé, pas un rappel à l'ordre. */
   depassee: boolean
+  /** Jalon du préavis dans le planning (congé validé) — null tant que le congé n'est que simulé. */
+  jalon_id?: string | null
+  /** Employeur prévenu = jalon coché « fait » (même case que dans le planning). */
+  prevenu?: boolean
+  prevenu_le?: string | null
 }
 
 export interface PlanParentConges {

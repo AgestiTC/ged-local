@@ -28,7 +28,8 @@ import {
 } from 'lucide-react'
 import { clsx } from 'clsx'
 import {
-  congesApi, type Conges, type ControleReglesConges, type GroupeConge, type PlanParentConges,
+  congesApi, dossiersApi, type Conges, type ControleReglesConges, type EcheanceConge, type GroupeConge,
+  type PlanParentConges,
 } from '../../api'
 import { useToast } from '../common/Toast'
 import FriseConges from './FriseConges'
@@ -64,6 +65,17 @@ export default function CongesNaissance({ slug, onFerme, onChange }:
     setOccupe('simulation')
     try { setData(await congesApi.simuler(slug, patch)) }
     catch { toast.error('Paramètre non enregistré') } finally { setOccupe(null) }
+  }
+
+  /** « Employeur prévenu » = cocher le jalon du préavis : la même case que dans le planning. */
+  const marquerPrevenu = async (e: EcheanceConge, prevenu: boolean) => {
+    if (!e.jalon_id) return
+    setOccupe(`prevenu:${e.cle}`)
+    try {
+      await dossiersApi.updateJalon(e.jalon_id, { fait: prevenu })
+      await charger()
+      onChange()
+    } catch { toast.error('Non enregistré') } finally { setOccupe(null) }
   }
 
   const valider = async (portee?: { parents?: string[]; types?: string[] }) => {
@@ -157,7 +169,7 @@ export default function CongesNaissance({ slug, onFerme, onChange }:
             <Colonne titre="Mère" plan={data.plan.mere}
               groupes={['pathologique', 'maternite', 'csn']} groupeDe={g => groupe('mere', g)}
               occupe={occupe} onValider={t => valider({ parents: ['mere'], types: [t] })}
-              onRetirer={t => retirer('mere', t)}>
+              onRetirer={t => retirer('mere', t)} onPrevenu={marquerPrevenu}>
               <Champ label="Report du prénatal sur le postnatal">
                 <select value={String(mere.report_prenatal_semaines ?? 0)}
                   onChange={e => simuler({ mere: { report_prenatal_semaines: Number(e.target.value) } })}
@@ -193,7 +205,7 @@ export default function CongesNaissance({ slug, onFerme, onChange }:
             <Colonne titre="Co-parent" plan={data.plan.coparent}
               groupes={['naissance', 'paternite', 'csn']} groupeDe={g => groupe('coparent', g)}
               occupe={occupe} onValider={t => valider({ parents: ['coparent'], types: [t] })}
-              onRetirer={t => retirer('coparent', t)}>
+              onRetirer={t => retirer('coparent', t)} onPrevenu={marquerPrevenu}>
               <Champ label="Solde du congé de paternité (facultatif)">
                 <label className="flex items-center gap-1.5 text-xs text-gray-600">
                   <input type="checkbox" checked={coparent.solde_pris !== false}
@@ -398,7 +410,8 @@ function ChampsCsn({ prefixe, valeurs, onChange }:
 }
 
 
-function Colonne({ titre, plan, groupes, groupeDe, occupe, onValider, onRetirer, children }: {
+function Colonne({ titre, plan, groupes, groupeDe, occupe, onValider, onRetirer, onPrevenu, children }: {
+  onPrevenu: (e: EcheanceConge, prevenu: boolean) => void
   titre: string
   plan: PlanParentConges
   groupes: string[]
@@ -446,15 +459,29 @@ function Colonne({ titre, plan, groupes, groupeDe, occupe, onValider, onRetirer,
       {plan.echeances.length > 0 && (
         <div className="px-3 pb-2 flex flex-col gap-1">
           {plan.echeances.map(e => (
-            <p key={e.cle} className={clsx('flex items-start gap-1.5 text-[11px] leading-snug',
-              e.depassee ? 'text-rose-700' : 'text-gray-500')}>
-              <CalendarClock size={12} className="shrink-0 mt-0.5" />
-              <span>
+            <div key={e.cle} className={clsx('flex items-start gap-1.5 text-[11px] leading-snug',
+              e.prevenu ? 'text-emerald-700' : e.depassee ? 'text-rose-700' : 'text-gray-500')}>
+              {e.prevenu
+                ? <Check size={12} className="shrink-0 mt-0.5" />
+                : <CalendarClock size={12} className="shrink-0 mt-0.5" />}
+              <span className="flex-1">
                 <strong>{jolie(e.date)}</strong> — {e.libelle}
-                {e.depassee && ' (date passée)'}
+                {e.depassee && !e.prevenu && ' (date passée)'}
                 {e.note && <span className="block text-gray-400">{e.note}</span>}
+                {e.jalon_id ? (
+                  <label className="mt-0.5 inline-flex items-center gap-1 text-gray-600 cursor-pointer">
+                    <input type="checkbox" checked={Boolean(e.prevenu)}
+                      disabled={occupe === `prevenu:${e.cle}`}
+                      onChange={ev => onPrevenu(e, ev.target.checked)} />
+                    Employeur prévenu{e.prevenu && e.prevenu_le ? ` (le ${jolie(e.prevenu_le)})` : ''}
+                  </label>
+                ) : (
+                  <span className="block text-gray-400 italic">
+                    Validez ce congé dans le planning pour pouvoir cocher « Employeur prévenu ».
+                  </span>
+                )}
               </span>
-            </p>
+            </div>
           ))}
         </div>
       )}
