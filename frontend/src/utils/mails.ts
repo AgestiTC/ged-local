@@ -58,3 +58,10 @@ export function tailleLisible(octets: number | null): string {
   if (octets < 1024 * 1024) return `${Math.round(octets / 1024)} Ko`
   return `${(octets / (1024 * 1024)).toFixed(1).replace('.', ',')} Mo`
 }
+
+/** Pastille de l'icône des mails (en-tête) : rien à 0, le nombre jusqu'à 99, puis « 99+ ». */
+export function libellePastille(nonLus: number | null | undefined): string {
+  const n = Math.floor(Number(nonLus) || 0)
+  if (n <= 0) return ''
+  return n > 99 ? '99+' : String(n)
+}

@@ -9,7 +9,7 @@
  * Répondre / Transférer ouvrent la messagerie de l'appareil (mailto:) tant que l'envoi par le SMTP
  * de la boîte n'est pas branché. Le tri par l'IA (catégories) arrive avec l'étape D3.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
 import { clsx } from 'clsx'
 import {
@@ -19,9 +19,16 @@ import {
   extractApiError, mailApi, type MailFiltres, type MailLecture, type MailResume, type MailStatut, type MailTableau,
 } from '../api'
 import { useToast } from '../components/common/Toast'
+import SeparateurVolets, { useLargeurVolet } from '../components/common/SeparateurVolets'
 import {
   STATUTS_MAIL, dateCourte, libelleStatut, lienRepondre, lienTransferer, tailleLisible,
 } from '../utils/mails'
+import type { BornesVolet } from '../utils/volets'
+
+// Largeur de la liste (boîte de réception) face au volet de lecture, en % ; réglable par le séparateur,
+// mémorisée dans le navigateur. 40 % = l'ancien partage 2/5 – 3/5.
+const VOLET_LISTE: BornesVolet = { min: 25, max: 70, defaut: 40 }
+const CLE_VOLET_LISTE = 'mats.mails.largeurListe'
 
 const PAGE = 100
 
@@ -46,6 +53,8 @@ function filtresDe(filtre: Filtre, compteId: string, recherche: string): MailFil
 
 export default function MailsPage() {
   const toast = useToast()
+  const zoneVolets = useRef<HTMLDivElement>(null)
+  const [largeurListe, setLargeurListe] = useLargeurVolet(CLE_VOLET_LISTE, VOLET_LISTE)
   const [tableau, setTableau] = useState<MailTableau | null>(null)
   const [compteId, setCompteId] = useState('')
   const [filtre, setFiltre] = useState<Filtre>('tous')
@@ -231,7 +240,9 @@ export default function MailsPage() {
         ))}
       </div>
 
-      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[minmax(320px,2fr)_3fr] gap-3">
+      {/* Liste | séparateur réglable | lecture. Sur petit écran, les volets s'empilent (pas de séparateur). */}
+      <div ref={zoneVolets} style={{ '--mails-liste': `${largeurListe}%` } as CSSProperties}
+        className="flex-1 min-h-0 grid grid-cols-1 gap-3 lg:gap-0 lg:grid-cols-[minmax(280px,var(--mails-liste))_14px_minmax(0,1fr)]">
         {/* Liste */}
         <section className="min-h-0 flex flex-col border border-gray-200 rounded-lg bg-white overflow-hidden">
           <div className="flex items-center gap-2 px-3 py-2 border-b border-gray-100 text-xs text-gray-500">
@@ -282,6 +293,9 @@ export default function MailsPage() {
             )}
           </ul>
         </section>
+
+        <SeparateurVolets zone={zoneVolets} valeur={largeurListe} bornes={VOLET_LISTE} onChange={setLargeurListe}
+          libelle="Largeur de la boîte de réception" className="hidden lg:flex" />
 
         {/* Volet de lecture */}
         <section className="min-h-0 flex flex-col border border-gray-200 rounded-lg bg-white overflow-hidden">
