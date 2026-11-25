@@ -650,7 +650,7 @@ D4 → D5 → D6 → D7 → D8 → D9 → 16 → 17 → 18 → 19.
   fournisseurs en lecture en v1 ; tâches VTODO + HA via CalDAV ; présence décidée par HA ; boîte commune ;
   IA locale (`mail_tri`, `mail_extraction`, `briefing`, refusés à GECO) ; liste fermée des catégories ;
   **réouverture** de la décision du 06/09 (abonnement au calendrier).
-- [ ] D1 — Socle DAV : connexion au CalDAV/CardDAV du Synology (réglages, test, collections), guide DAVx⁵.
+- [x] *(v1.231.0, 25/11 : `dav_comptes` par utilisateur, `services/dav/client.py` (découverte PROPFIND), Paramètres › Agendas et contacts + guide DAVx⁵ ; vérifié contre un Radicale jetable ; reste : brancher le vrai compte Synology.)* D1 — Socle DAV : connexion au CalDAV/CardDAV du Synology (réglages, test, collections), guide DAVx⁵.
 - [ ] D2 — Écran « Mes mails » unifié (compteurs, puces, traité par qui, Tâche / RDV depuis un mail).
 - [ ] D3 — Tri IA et règles (règles d'abord, liste fermée, corrections apprises).
 - [ ] D4 — Contacts : base commune, sources, dédoublonnage, liens mails / nounou / dossiers.

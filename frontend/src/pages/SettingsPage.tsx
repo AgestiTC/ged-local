@@ -49,6 +49,7 @@ import ReglesNommage from '../components/rangement/ReglesNommage'
 import UtilisateursAdmin from '../components/settings/UtilisateursAdmin'
 import JetonsAdmin from '../components/settings/JetonsAdmin'
 import AuthentificationAdmin from '../components/settings/AuthentificationAdmin'
+import AgendasContactsDav from '../components/settings/AgendasContactsDav'
 import { useAuthStore } from '../stores/authStore'
 import { useWikiPrefsStore } from '../stores/wikiPrefsStore'
 import type { DossierSurveille, PromptPreset, Template } from '../types'
@@ -258,6 +259,8 @@ const SETTINGS_SECTIONS: { id: string; title: string; Icon: LucideIcon; color: s
     mots: 'nom fichier mal nommé série épisode film année musique piste photo date plex format renommer' },
   { id: 'set-antivirus',   title: 'Antivirus',                        Icon: ShieldCheck,   color: 'text-emerald-600',
     mots: 'clamav virus scan securite non examine infecte jamais scanne' },
+  { id: 'set-dav',         title: 'Agendas et contacts',              Icon: CalendarDays,  color: 'text-emerald-600',
+    mots: 'agenda calendrier caldav carddav synology contacts carnet tâches todo davx5 business calendar android rendez-vous' },
   { id: 'set-profil',      title: 'Vos coordonnées',                  Icon: UserRound,     color: 'text-violet-600',
     mots: 'adresse domicile email telephone contrat identite profil moi bareme smic minimum garanti nounou assistante maternelle' },
   { id: 'set-dossiers',    title: 'Dossiers — Parents',               Icon: CalendarDays,  color: 'text-emerald-600',
@@ -1920,6 +1923,10 @@ export default function SettingsPage() {
           distance, à pré-remplir un contrat, à poser un point sur une carte. La ranger
           sous « Nounou » obligerait à la ressaisir au premier autre besoin.
           Ces données ne sortent jamais de Matothèque : elles vivent dans la base locale. */}
+      <CollapsibleSection {...secProps('set-dav')} id="set-dav" icon={<CalendarDays size={16} className="text-emerald-600" />} title="Agendas et contacts">
+        <div className="pt-1"><AgendasContactsDav /></div>
+      </CollapsibleSection>
+
       <CollapsibleSection {...secProps('set-profil')} id="set-profil" icon={<UserRound size={16} className="text-violet-600" />} title="Vos coordonnées">
         <div className="pt-1 flex flex-col gap-2">
           <p className="text-xs text-gray-500 leading-relaxed">

@@ -1,3 +1,4 @@
+DELETE /api/dav/comptes/{cid}
 DELETE /api/dossiers/flux/{fid}
 DELETE /api/dossiers/jalons/{jid}
 DELETE /api/dossiers/ressources/{rid}
@@ -23,6 +24,7 @@ GET /api/conges/regles/verification
 GET /api/consignes/{cle}
 POST /api/consignes/{cle}/rendu
 GET /api/corbeille
+GET /api/dav/comptes
 GET /api/doc-applications
 GET /api/documents
 GET /api/documents/groups
@@ -76,6 +78,8 @@ GET /api/jobs
 GET /api/jobs/stats
 GET /api/jobs/{job_id}
 GET /api/jobs/{job_id}/file
+POST /api/dav/comptes
+POST /api/dav/comptes/{cid}/tester
 POST /api/jobs/{job_id}/cancel
 POST /api/jobs/{job_id}/prioriser
 GET /api/links
@@ -116,6 +120,7 @@ GET /api/wiki/books/{book_id}
 GET /api/wiki/books/{book_id}/cover
 GET /api/wiki/pages/{page_id}
 GET /api/wiki/pages/{page_id}/source
+PATCH /api/dav/comptes/{cid}
 PATCH /api/documents/{document_id}/metadata
 PATCH /api/dossiers/jalons/{jid}
 PATCH /api/dossiers/ressources/{rid}

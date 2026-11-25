@@ -97,7 +97,9 @@ ADMIN_POUR_JETON = ("/api/folders", "/api/folders/*")
 INTERDIT_AUX_JETONS = ("/api/auth/*", "/api/fiscalite/*", "/api/emploi-domicile/*", "/api/conges/*", "/api/maison/*",
                        # Mails (boîtes personnelles) et rangement (déplace des fichiers) : jamais par un
                        # automate — plan rangement + mails, décision d'architecture n° 1 (10/11/2026).
-                       "/api/mail/*", "/api/inventaire/*", "/api/rangement/*")
+                       "/api/mail/*", "/api/inventaire/*", "/api/rangement/*",
+                       # Comptes CalDAV/CardDAV (identifiants personnels, plan mails/agenda D1, 25/11/2026).
+                       "/api/dav/*")
 
 # Jetons de POSTE (agent Go du rangement) — décision d'architecture n° 2 : un jeton de portée `agent`
 # n'atteint QUE ce préfixe, et ce préfixe n'accepte QUE ces jetons (ni session, ni autre jeton).
@@ -237,6 +239,9 @@ REGLES: list[tuple[str, str, str]] = [
     # Journal des questions à l'IA (plan RAG, B2) : chacun lit et efface LES SIENNES — la route filtre
     # par auteur ; l'administrateur voit et purge celles de tous.
     ("*", "/api/journal-questions", UTILISATEUR), ("*", "/api/journal-questions/*", UTILISATEUR),
+    # Comptes CalDAV/CardDAV (plan mails/agenda, D1) : chacun ne voit que LES SIENS — la route filtre
+    # par propriétaire et répond 404 sur le compte d'un autre.
+    ("*", "/api/dav/comptes", UTILISATEUR), ("*", "/api/dav/comptes/*", UTILISATEUR),
     ("*", "/api/export/*", UTILISATEUR),
     ("*", "/api/presentations", UTILISATEUR), ("*", "/api/presentations/*", UTILISATEUR),
     ("*", "/api/projets", UTILISATEUR), ("*", "/api/projets/*", UTILISATEUR),

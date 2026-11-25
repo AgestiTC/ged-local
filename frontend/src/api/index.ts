@@ -3210,3 +3210,48 @@ export const authApi = {
     apiClient.post<JetonAutomate & { jeton: string }>('/auth/jetons', corps).then(r => r.data),
   revoquerJeton: (id: string) => apiClient.post<JetonAutomate>(`/auth/jetons/${id}/revoquer`).then(r => r.data),
 }
+
+// ─── Agendas et contacts — comptes CalDAV / CardDAV (plan mails/agenda, D1, 25/11/2026) ──────────
+
+export interface DavCollection {
+  type: 'agenda' | 'carnet'
+  nom: string
+  url: string
+  /** VEVENT (événements), VTODO (tâches)… — agendas seulement. */
+  composants: string[]
+}
+
+export interface DavCompte {
+  id: string
+  libelle: string
+  url_caldav: string | null
+  url_carddav: string | null
+  identifiant: string
+  /** Le mot de passe n'est JAMAIS renvoyé : seulement s'il est enregistré. */
+  secret_defini: boolean
+  tls_verifier: boolean
+  collections: DavCollection[]
+  verifie_le: string | null
+  erreur: string | null
+}
+
+export interface DavCompteInput {
+  libelle: string
+  url_caldav?: string | null
+  url_carddav?: string | null
+  identifiant: string
+  secret?: string | null
+  tls_verifier?: boolean
+}
+
+export const davApi = {
+  lister: () => apiClient.get<{ comptes: DavCompte[] }>('/dav/comptes').then(r => r.data.comptes),
+  creer: (body: DavCompteInput) => apiClient.post<DavCompte>('/dav/comptes', body).then(r => r.data),
+  modifier: (id: string, body: Partial<DavCompteInput>) =>
+    apiClient.patch<DavCompte>(`/dav/comptes/${id}`, body).then(r => r.data),
+  supprimer: (id: string) => apiClient.delete(`/dav/comptes/${id}`).then(r => r.data),
+  /** Un échec est une RÉPONSE (ok=false + motif), pas une erreur HTTP. */
+  tester: (id: string) =>
+    apiClient.post<{ ok: boolean; erreur: string | null; compte: DavCompte }>(`/dav/comptes/${id}/tester`)
+      .then(r => r.data),
+}
