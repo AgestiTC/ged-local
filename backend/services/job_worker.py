@@ -59,6 +59,7 @@ GPU_TYPES: frozenset[str] = frozenset({
     "index_wiki",
     "plan_propositions",   # plan de classement : propositions de l'IA (Rangement, étape 9)
     "scan_finaliser",  # assemble puis indexe AVEC l'IA immédiate (`differer_ia=False` : l'utilisateur attend sa fiche)
+    "scan_proposition", "scan_proposition_direct",   # scans : rangement proposé par l'IA locale (phase 5)
 })
 # `indexation` et `index_connector` ne sont PLUS des tâches GPU (étape 3 du plan lots IA) : depuis que
 # `process_file` diffère l'IA (jobs `ia_enrich` / `ia_embed`), elles ne font que Tika, ClamAV, le
@@ -106,6 +107,7 @@ def classe_tache(type_job: str) -> str:
 INTERACTIF_TYPES: frozenset[str] = frozenset({
     "rapport", "comparatif", "comparatif_reparer", "presentation", "fill_template", "analyse_regroupement",
     "musique", "video",
+    "scan_proposition_direct",   # dossier proposé à l'ouverture de la boîte : l'utilisateur attend
 })
 
 

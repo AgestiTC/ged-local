@@ -781,12 +781,14 @@ eSCL par NAPS2).
       eSCL → même client que la phase 2. Plus de PC allumé.
 - [ ] **Phase 4 — Confort** (non planifié) : séparation de liasse, nommage IA, doublon de
       re-scan (SHA256 insuffisant), contrôle croisé OCR+vision.
-- [~] *(5.1 faite le 25/11 : contrat, colonne `scans.proposition_ia`, consigne `scan.rangement`, liste fermée des dossiers ; reste 5.2 → 5.6)* **Phase 5 — Proposition de rangement par l'IA** *(demandée le 25/11/2026, plan §6 phase 5)* :
+- [~] *(25/11 : 5.1, 5.1b et 5.2 codées — contrat, par utilisateur, nom par l'IA, proposition locale automatique (arrivée + ouverture de la boîte), seuil réglable côté serveur ; reste 5.3 GECO, 5.4 écran, 5.5, 5.6 ; non livré)* **Phase 5 — Proposition de rangement par l'IA** *(demandée le 25/11/2026, plan §6 phase 5)* :
       reconnaissance du scan (type, émetteur, date, objet) → profil + sous-dossier (liste fermée) +
       nom + tags + confiance ; IA **locale** automatique, **GECO** en second avis sur clic
-      (administrateur, hors santé/confidentiel) ; modèles inchangés (`classement_plan`), consigne
+      (administrateur ; scan sensible = consentement explicite) ; modèles inchangés (`classement_plan`), consigne
       `scan.rangement` au registre ; rien ne bouge sans clic. Étapes 5.1 → 5.6.
-      **À trancher par Thomas** : seuil « sûre », exclusions GECO, proposition automatique.
+      **Tranché le 25/11** : seuil 0,8 réglable ; GECO sur scan sensible = avertissement + consentement ;
+      chaque scan, validé par l'utilisateur ; l'IA nomme le fichier ; dossier selon l'utilisateur connecté
+      (profils à moi / partagés, `{utilisateur}` dans la destination, scan anonyme attribué au 1er qui l'ouvre).
 - [x] ❌ **Tranché** : pas de scan « depuis le navigateur » (aucune API), pas de pilote Brother
       dans le conteneur, pas d'app cloud constructeur, pas de rangement sans confirmation.
 

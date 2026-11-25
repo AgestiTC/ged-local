@@ -12,7 +12,8 @@ Scanners (eSCL), profils de scan, boîte à scans et travaux de numérisation.
   GET       /scan/inbox                      → la boîte (rattache d'abord les nouveaux dépôts)
   GET       /scan/{id} · GET /scan/{id}/pages/{n} (aperçu d'une page capturée)
   POST      /scan/{id}/ranger                → applique/confirme un profil (tâche `scan_ranger`)
-  POST      /scan/{id}/proposer              → quel profil ressemble à ce scan
+  POST      /scan/{id}/proposer              → quel profil ressemble à ce scan (mots-clés)
+  POST      /scan/{id}/proposer-ia           → (re)demande la proposition de l'IA locale (phase 5)
   DELETE    /scan/{id}                       → retire la ligne (le document GED reste)
 
 Tout ce qui touche au réseau ou déplace un fichier passe par une tâche durable : la page
@@ -24,7 +25,7 @@ from __future__ import annotations
 import uuid
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import select
@@ -35,10 +36,16 @@ from logger import get_logger
 from models.document import Document
 from models.metadata import MetadonneeIA
 from models.scan import CLASSEMENTS, Scan, Scanner, ScanProfil
-from services import escl_client, runtime_config, scan_service
+from services import escl_client, runtime_config, scan_proposition, scan_service
 
 log = get_logger(__name__)
 router = APIRouter()
+
+
+def _utilisateur_id(request: Request) -> uuid.UUID | None:
+    """Personne connectée (posée par le middleware d'accès) ; None si l'authentification est éteinte."""
+    u = getattr(request.state, "utilisateur", None)
+    return getattr(u, "id", None)
 
 
 # ─── Schémas ───────────────────────────────────────────────────────────────────────────
@@ -97,12 +104,14 @@ def _profil_dict(p: ScanProfil) -> dict:
     return {"id": str(p.id), "nom": p.nom, "icone": p.icone, "destination": p.destination,
             "tags": p.tags or [], "mots_cles": p.mots_cles or [], "modele_nom": p.modele_nom,
             "reglages": p.reglages or {}, "scanner_id": str(p.scanner_id) if p.scanner_id else None,
-            "classement": p.classement, "position": p.position, "actif": p.actif}
+            "classement": p.classement, "position": p.position, "actif": p.actif,
+            "proprietaire_id": str(p.proprietaire_id) if p.proprietaire_id else None}
 
 
 def _verifier_destination(destination: str) -> str:
     try:
-        d = scan_service.resoudre_destination(destination)
+        # `{utilisateur}` se résout au rangement (compte du scan) ; ici on vérifie la forme avec un compte témoin.
+        d = scan_service.resoudre_destination(destination, utilisateur="exemple")
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     if not d:
@@ -255,7 +264,7 @@ async def supprimer_profil(profil_id: str, db: AsyncSession = Depends(get_db)) -
 # ─── Travaux de numérisation ───────────────────────────────────────────────────────────
 
 @router.post("/scan/jobs", status_code=202, tags=["Scan"])
-async def lancer_scan(body: ScanJobIn, db: AsyncSession = Depends(get_db)) -> dict:
+async def lancer_scan(body: ScanJobIn, request: Request, db: AsyncSession = Depends(get_db)) -> dict:
     from services import job_worker
 
     scanner = await db.get(Scanner, _uuid(body.scanner_id, "scanner"))
@@ -272,7 +281,8 @@ async def lancer_scan(body: ScanJobIn, db: AsyncSession = Depends(get_db)) -> di
     finaliser = body.finaliser if body.finaliser is not None else (source == "chargeur")
 
     scan = Scan(scanner_id=scanner.id, profil_id=profil.id if profil else None, statut="en_cours",
-                origine="escl", reglages=reglages, nb_pages=0)
+                origine="escl", reglages=reglages, nb_pages=0,
+                utilisateur_id=_utilisateur_id(request))   # le scan est à celui qui l'a lancé (phase 5)
     db.add(scan)
     await db.flush()
     scan.session_dir = str(scan_service.dossier_session(scan.id))
@@ -307,11 +317,37 @@ async def terminer(scan_id: str, db: AsyncSession = Depends(get_db)) -> dict:
 
 # ─── Boîte ─────────────────────────────────────────────────────────────────────────────
 
+#: À l'ouverture de la boîte, au plus autant de propositions mises en file d'un coup.
+PROPOSITIONS_PAR_OUVERTURE = 10
+
+
+async def _attribuer_et_proposer(db: AsyncSession, uid: uuid.UUID | None) -> int:
+    """
+    Ouverture de la boîte (phase 5, « au premier qui l'ouvre ») : un scan arrivé seul est attribué à
+    la personne connectée, et le dossier lui est proposé (tâche directe : elle attend devant l'écran).
+    Un scan sans proposition à jour pour son utilisateur en reçoit une. Rien ne se range ici.
+    """
+    scans = (await db.execute(select(Scan).where(Scan.statut == "indexe", Scan.document_id.is_not(None))
+                              .order_by(Scan.created_at.desc()).limit(200))).scalars().all()
+    demandes = 0
+    for s in scans:
+        if demandes >= PROPOSITIONS_PAR_OUVERTURE:
+            break
+        if s.utilisateur_id is None and uid is not None:
+            s.utilisateur_id = uid
+        if not scan_proposition.a_jour_pour(s) and await scan_proposition.demander(db, s, direct=True):
+            demandes += 1
+    return demandes
+
+
 @router.get("/scan/inbox", tags=["Scan"])
-async def boite(tout: bool = False, db: AsyncSession = Depends(get_db)) -> dict:
+async def boite(request: Request, tout: bool = False, db: AsyncSession = Depends(get_db)) -> dict:
     nouveaux = await scan_service.rattacher_nouveaux(db)
-    items = await scan_service.lister_boite(db, tout=tout)
-    return {"scans": items, "nouveaux": nouveaux, "boite_chemin": scan_service.boite_prefixe()}
+    uid = _utilisateur_id(request)
+    en_file = await _attribuer_et_proposer(db, uid)
+    items = await scan_service.lister_boite(db, tout=tout, utilisateur_id=uid)
+    return {"scans": items, "nouveaux": nouveaux, "boite_chemin": scan_service.boite_prefixe(),
+            "propositions_en_file": en_file, "seuil_sure": scan_proposition.seuil_sure()}
 
 
 @router.get("/scan/{scan_id}", tags=["Scan"])
@@ -332,6 +368,22 @@ async def apercu_page(scan_id: str, n: int, db: AsyncSession = Depends(get_db)):
         raise HTTPException(status_code=404, detail="Page introuvable")
     p = pages[n - 1]
     return FileResponse(str(p), media_type=scan_service.type_mime(p))
+
+
+@router.post("/scan/{scan_id}/proposer-ia", status_code=202, tags=["Scan"])
+async def proposer_ia(scan_id: str, request: Request, db: AsyncSession = Depends(get_db)) -> dict:
+    """« Reproposer » : nouvelle proposition de l'IA LOCALE pour la personne connectée (phase 5).
+    Le second avis GECO (administrateur, consentement) passera par cette même route (5.3)."""
+    scan = await _get_scan(db, scan_id)
+    if scan.statut == "range":
+        raise HTTPException(status_code=409, detail="Ce scan est déjà rangé")
+    if not scan.document_id:
+        raise HTTPException(status_code=409, detail="Ce scan n'a pas encore de document indexé")
+    uid = _utilisateur_id(request)
+    if scan.utilisateur_id is None and uid is not None:
+        scan.utilisateur_id = uid
+    job_id = await scan_proposition.demander(db, scan, direct=True)
+    return {"scan_id": str(scan.id), "job_id": job_id, "deja_en_file": job_id is None}
 
 
 @router.post("/scan/{scan_id}/proposer", tags=["Scan"])

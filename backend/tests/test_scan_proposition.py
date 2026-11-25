@@ -110,12 +110,83 @@ def test_sans_date_le_nom_prend_la_date_du_jour():
     assert r["nom"] == "2026-11-25_facture.pdf" and r["reconnaissance"]["date"] is None
 
 
-def test_le_nom_ne_vient_jamais_de_l_ia():
+def test_le_nom_vient_de_l_ia_nettoye():
+    p = _profil()
+    r = sp.valider_proposition({"profil": "Facture", "nom": "2026-11-12_EDF_facture électricité octobre.pdf"},
+                               [p], _dest(p), nom_origine="scan001.PDF", maintenant=MAINTENANT)
+    assert r["nom"] == "2026-11-12_EDF_facture-electricite-octobre.pdf" and r["nom_par"] == "ia"
+
+
+@pytest.mark.parametrize("brut, attendu", [
+    ("../../evil.exe", "evil-exe.pdf"),          # pas de remontée, pas d'extension imposée par l'IA
+    ("a/b\\c:d*e", "a-b-c-d-e.pdf"),
+    ("x" * 200, "x" * sp.NOM_LONGUEUR_MAX + ".pdf"),
+    ("  __--Relevé  bancaire--__ ", "Releve-bancaire.pdf"),
+    ("ab", None), ("…", None), ("", None), (None, None), (["liste"], None),
+])
+def test_nom_propose_toujours_sur(brut, attendu):
+    assert sp.nom_propose(brut, "scan.pdf") == attendu
+
+
+def test_nom_inutilisable_retombe_sur_le_gabarit():
     p = _profil(modele="{emetteur}_{objet}")
-    r = sp.valider_proposition({"profil": "Facture", "nom": "../../evil.exe", "emetteur": "../EDF/..",
-                                "objet": "a/b"}, [p], _dest(p), nom_origine="scan.pdf", maintenant=MAINTENANT)
-    assert r["nom"] == "edf_a-b.pdf"
+    r = sp.valider_proposition({"profil": "Facture", "nom": "??", "emetteur": "../EDF/..", "objet": "a/b"},
+                               [p], _dest(p), nom_origine="scan.pdf", maintenant=MAINTENANT)
+    assert r["nom"] == "edf_a-b.pdf" and r["nom_par"] == "gabarit"
     assert "/" not in r["nom"] and ".." not in r["nom"]
+
+
+def test_un_nom_seul_suffit_a_une_proposition():
+    p = _profil()
+    r = sp.valider_proposition({"nom": "2026-11-12_EDF_facture"}, [p], _dest(p),
+                               nom_origine="a.pdf", maintenant=MAINTENANT)
+    assert r["nom"] == "2026-11-12_EDF_facture.pdf" and r["profil_id"] is None
+
+
+# ─── Par utilisateur ───────────────────────────────────────────────────────────────────
+
+def test_profils_visibles_les_siens_et_les_partages():
+    tom, autre = uuid.uuid4(), uuid.uuid4()
+    partage = _profil(nom="Maison")
+    a_tom = _profil(nom="Santé Tom"); a_tom.proprietaire_id = tom
+    a_autre = _profil(nom="Santé Autre"); a_autre.proprietaire_id = autre
+    off = _profil(nom="Off", actif=False)
+    tous = [partage, a_tom, a_autre, off]
+    assert [p.nom for p in sp.profils_visibles(tous, tom)] == ["Maison", "Santé Tom"]
+    assert [p.nom for p in sp.profils_visibles(tous, str(autre))] == ["Maison", "Santé Autre"]
+    assert [p.nom for p in sp.profils_visibles(tous, None)] == ["Maison"]
+
+
+async def test_destinations_avec_utilisateur():
+    perso = _profil(nom="Factures perso", destination="smb://nas/homes/{utilisateur}/Factures/{annee}")
+    partage = _profil()
+    arbre = {"smb://nas/homes/Tom/Factures/2026": ["EDF"], "smb://nas/homes/Tom/Factures/2026/EDF": [], BASE: []}
+    d = await sp.destinations_candidates([perso, partage], _faux_nas(arbre), maintenant=MAINTENANT, utilisateur="Tom")
+    assert d[str(perso.id)] == ["smb://nas/homes/Tom/Factures/2026", "smb://nas/homes/Tom/Factures/2026/EDF"]
+    sp.vider_cache()
+    d = await sp.destinations_candidates([perso, partage], _faux_nas(arbre), maintenant=MAINTENANT)
+    assert set(d) == {str(partage.id)}   # sans personne, le profil perso n'est pas proposable
+
+
+def test_segment_utilisateur_et_resolution():
+    assert scan_service.segment_utilisateur("Tom") == "Tom"
+    for faux in ("", None, "..", "../root", "a/b", "  "):
+        seg = scan_service.segment_utilisateur(faux)
+        assert seg is None or ("/" not in seg and seg not in ("..", ".")), faux
+    assert scan_service.resoudre_destination("smb://nas/homes/{utilisateur}/F", MAINTENANT, utilisateur="Tom") \
+        == "smb://nas/homes/Tom/F"
+    with pytest.raises(ValueError):
+        scan_service.resoudre_destination("smb://nas/homes/{utilisateur}/F", MAINTENANT)
+    with pytest.raises(ValueError):
+        scan_service.resoudre_destination("smb://nas/homes/{utilisateur}/F", MAINTENANT, utilisateur="..")
+
+
+def test_dans_dossier():
+    assert scan_service.dans_dossier(f"{BASE}/Énergie", BASE)
+    assert scan_service.dans_dossier(BASE + "/", BASE)
+    assert not scan_service.dans_dossier(BASE + "-bis/x", BASE)
+    assert not scan_service.dans_dossier(f"{BASE}/../Secret", BASE)
+    assert not scan_service.dans_dossier("smb://nas/Documents", BASE)
 
 
 def test_tags_bornes():

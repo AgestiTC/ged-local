@@ -229,6 +229,13 @@ async def handler_ia_enrich(ctx: JobContext) -> dict:
         suivant = None
         if doc.doublon_de is None and (embed or not await _a_des_embeddings(db, doc.id)):
             suivant = await enfiler_suivant(db, "ia_embed", doc.id, _params_suite(ctx, doc))
+        # Scan arrivé dans la boîte : l'IA locale le reconnaît et le nomme dès maintenant (phase 5.2).
+        # Dans un point de reprise : un incident ici ne doit pas faire perdre la fiche qu'on vient de calculer.
+        try:
+            async with db.begin_nested():
+                await proposer_si_scan_de_la_boite(db, doc)
+        except Exception as e:  # noqa: BLE001
+            log.warning("Proposition de rangement du scan non demandée", document_id=doc_id, erreur=str(e))
         await db.commit()
         statut = doc.statut
 
@@ -778,6 +785,11 @@ async def _finaliser_scan(ctx: JobContext, scan_id: str) -> dict:
                 await db.rollback()
                 await _scan_en_erreur(scan_id, f"Indexé, mais rangement impossible : {e}")
                 resultat["erreur"] = str(e)
+        elif scan is not None:
+            # Pas de profil « fixe » : l'IA locale propose nom et dossier, l'utilisateur valide (phase 5.2).
+            from services import scan_proposition
+            resultat["proposition_job"] = await scan_proposition.demander(db, scan, direct=True)
+            await db.commit()
     log.info("Scan finalisé", **resultat)
     return resultat
 
@@ -785,6 +797,57 @@ async def _finaliser_scan(ctx: JobContext, scan_id: str) -> dict:
 @register("scan_finaliser")
 async def handler_scan_finaliser(ctx: JobContext) -> dict:
     return await _finaliser_scan(ctx, ctx.parametres["scan_id"])
+
+
+async def _proposer_scan(ctx: JobContext) -> dict:
+    """Rangement proposé par l'IA LOCALE pour un scan de la boîte (plan scans, phase 5.2). Ne range rien."""
+    from models.scan import Scan
+    from services import scan_proposition
+
+    scan_id = ctx.parametres["scan_id"]
+    await ctx.report(20, "L'IA lit le scan…")
+    async with AsyncSessionLocal() as db:
+        scan = await db.get(Scan, uuid.UUID(scan_id))
+        if not scan or scan.statut == "range":
+            return {"scan_id": scan_id, "proposition": None, "motif": "scan absent ou déjà rangé"}
+        prop = await scan_proposition.calculer(db, scan)
+        await db.commit()
+    return {"scan_id": scan_id, "proposition": bool(prop),
+            "profil": (prop or {}).get("profil_nom"), "confiance": (prop or {}).get("confiance")}
+
+
+@register("scan_proposition")
+async def handler_scan_proposition(ctx: JobContext) -> dict:
+    return await _proposer_scan(ctx)
+
+
+@register("scan_proposition_direct")
+async def handler_scan_proposition_direct(ctx: JobContext) -> dict:
+    return await _proposer_scan(ctx)
+
+
+async def proposer_si_scan_de_la_boite(db, doc: Document) -> str | None:
+    """
+    Un document qui vient d'être analysé est-il dans la boîte à scans ? Alors il y reçoit sa ligne
+    (si elle manque) et l'IA locale le reconnaît et le nomme tout de suite (plan scans, phase 5.2 :
+    « dès l'arrivée »). Rien si la boîte n'est pas réglée ou si une proposition est déjà en file.
+    """
+    from sqlalchemy import select as _select
+
+    from models.scan import Scan
+    from services import scan_proposition, scan_service
+
+    prefixe = scan_service.boite_prefixe()
+    if not prefixe or not (doc.chemin or "").lower().startswith(prefixe.lower() + "/"):
+        return None
+    scan = (await db.execute(_select(Scan).where(Scan.document_id == doc.id))).scalars().first()
+    if scan is None:
+        scan = Scan(document_id=doc.id, statut="indexe", origine="boite", nb_pages=0)
+        db.add(scan)
+        await db.flush()
+    if scan.statut == "range" or scan_proposition.a_jour_pour(scan):
+        return None
+    return await scan_proposition.demander(db, scan)
 
 
 @register("scan_ranger")

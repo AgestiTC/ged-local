@@ -300,7 +300,7 @@ déplacement sans clic**, journal `reorg_moves`, annulable.
 | **Reconnaissance** | « Facture · EDF · 12/11/2026 · électricité oct. 2026 » | champs vides acceptés ; date relue par le code (format `AAAA-MM-JJ`, sinon ignorée) |
 | **Profil** | *Facture* | doit être un profil **actif** existant, sinon rejeté |
 | **Destination** | `Factures/2026/Énergie` | **liste fermée** : destinations des profils + leurs sous-dossiers réels (liste SMB bornée) ; hors liste = rejeté, comme `rangement.plan` |
-| **Nom** | `2026-11-12_edf_facture.pdf` | gabarit du profil (`modele_nom`) + placeholders `{emetteur}` / `{type}` / `{objet}` passés au nettoyage existant (nom sûr, borné) |
+| **Nom** | `2026-11-12_edf_facture-electricite-octobre.pdf` | **proposé par l'IA** (décision du 25/11), nettoyé par le code (ASCII, `[A-Za-z0-9_-]`, 80 car. au plus, extension d'origine gardée) ; réponse vide ou inutilisable → gabarit du profil (`modele_nom`, avec `{emetteur}` / `{type}` / `{objet}`) |
 | **Tags** | `énergie`, `edf` | fusionnés à ceux du profil, jamais à leur place |
 | **Confiance + raison** | 0,86 · « en-tête EDF, montant TTC, échéance » | affichées ; servent au seuil « proposition sûre » |
 | **Nouveau profil** *(si aucun ne va)* | « Créer le profil *Impôts* → `Administratif/Impôts/{annee}` ? » | **jamais créé seul** : ouvre le formulaire de profil pré-rempli |
@@ -329,7 +329,7 @@ d'accord ») ; quand ils divergent, les deux propositions sont montrées.
 | Quand | **automatiquement**, à l'arrivée du scan dans la boîte, après l'OCR et l'enrichissement | **uniquement sur un clic** « Demander l'avis de GECO » sur une carte |
 | Qui | tout utilisateur qui voit la boîte | **administrateur**, bouton *IA GECO* activé (règles de `ollama_service` : liste blanche, lecture de `ia_destination` en base, journal `sortie_geco` **avant** l'envoi) |
 | Ce qui sort | rien (100 % local) | l'extrait OCR borné + la liste des destinations — montré dans la fenêtre de confirmation avant l'envoi |
-| Exclusions | — | **pas de GECO** pour un scan de catégorie *santé* ou de confidentialité ≠ `normal` (bouton grisé, raison en infobulle) — *à confirmer par Thomas* |
+| Scans sensibles | — | **autorisé avec avertissement et consentement** (décision du 25/11) : pour un scan de catégorie *santé* ou de confidentialité ≠ `normal`, la fenêtre l'annonce en clair et exige une case « J'accepte d'envoyer ce document à GECO » ; sans elle la route refuse ; le consentement est écrit au journal |
 | Résultat | `scans.proposition_ia` (`par: "local"`) | même format, `par: "geco"` ; la carte montre les deux et signale l'accord ou le désaccord |
 
 Un traitement de fond ne peut **jamais** passer par GECO (il n'ouvre pas
@@ -345,14 +345,19 @@ le bouton général est sur *IA GECO* — même règle que « Auto reste LOCAL �
    dans la liste fermée, date relue, nom nettoyé, tags bornés. Construction de la liste des
    destinations candidates (destinations des profils + sous-dossiers réels, profondeur et nombre
    bornés, cache court). Tests pytest sans modèle ni NAS.
-2. **5.2 — Proposition locale automatique.** Job durable `scan_proposition` (type de fond, file
-   IA en lot) déclenché quand un scan de la boîte passe `indexe` ; relance possible
+1b. ✅ **5.1b — Par utilisateur + nom par l'IA** *(codée le 25/11)*. Colonnes `scan_profils.proprietaire_id`,
+   `scans.utilisateur_id` ; `{utilisateur}` dans la destination ; filtre des profils visibles ;
+   nom proposé par l'IA, nettoyé, repli sur le gabarit ; clé `scan_seuil_sure` (0,8).
+2. ✅ **5.2 — Proposition locale automatique** *(codée le 25/11 ; essai réel `llama3.1` : 7,9 s, facture fictive reconnue, `Factures/2026/Énergie`, nom `2026-11-12_ENERGIE_DU_SUD_facture-octobre.pdf`)*. Job durable `scan_proposition` (type de fond, file
+   IA en lot) déclenché quand un scan de la boîte passe `indexe` (reconnaissance + nom, et
+   dossier si le scan a déjà un utilisateur) ; à la 1ʳᵉ ouverture de la boîte, attribution du scan
+   à l'utilisateur et calcul du dossier pour lui ; relance possible
    (« Reproposer ») ; échec de l'IA = carte sans proposition IA, les mots-clés restent. Fusion
    mots-clés + IA (accord / désaccord). Tests avec un faux `OllamaService`.
 3. **5.3 — Second avis GECO, interactif, administrateur.** Route
    `POST /api/scan/{id}/proposer-ia` `{destination: "local" | "geco"}` ; pour GECO : contrôle admin,
-   exclusions santé / confidentiel, `sortie_geco_autorisee("/api/scan/proposer-ia")`, journal.
-   Tests : refus non-admin, refus bouton sur LOCAL, refus santé, rien n'est envoyé dans ces cas.
+   scan sensible = avertissement + `consentement: true` exigé (journalisé), `sortie_geco_autorisee("/api/scan/proposer-ia")`, journal.
+   Tests : refus non-admin, refus bouton sur LOCAL, refus d'un scan sensible sans consentement, rien n'est envoyé dans ces cas.
 4. **5.4 — Boîte à scans (`/scans`).** Carte enrichie : reconnaissance, destination + nom
    proposés, confiance, « pourquoi », badge local / GECO / accord. Gestes : **Confirmer**,
    **Modifier** (profil / sous-dossier / nom pré-remplis), **Ignorer**, « Demander l'avis de
@@ -370,9 +375,23 @@ le bouton général est sur *IA GECO* — même règle que « Auto reste LOCAL �
 Effort : **3 à 4 jours** (5.1-5.2 : 1,5 j ; 5.3 : ½ j ; 5.4 : 1 j ; 5.5-5.6 : 1 j). Aucune
 dépendance matérielle : testable avec n'importe quel PDF déposé dans la boîte.
 
-**À trancher par Thomas avant 5.3-5.4** : (a) le seuil d'une « proposition sûre » (0,8
-proposé) ; (b) les exclusions GECO (santé + confidentiel proposés) ; (c) proposition locale
-**automatique** sur chaque scan (proposé : oui) ou seulement sur clic.
+**Décisions de Thomas (25/11/2026)** :
+
+- **(a) Seuil « proposition sûre » : 0,8, réglable** dans *Paramètres › Scanners & profils*
+  (clé `scan_seuil_sure`, base > env, à chaud). « Valider les propositions sûres » reste un clic.
+- **(b) GECO sur un scan sensible : autorisé, avec avertissement + consentement explicite**
+  (voir le tableau ci-dessus). GECO reste réservé à l'administrateur (règle du plan IA GECO).
+- **(c) Proposition sur chaque scan, validée par l'utilisateur.** L'IA **nomme le fichier** et
+  **propose où le classer, en fonction de l'utilisateur connecté** :
+  - **profils « à moi » ou « partagés »** : `scan_profils.proprietaire_id` (NULL = partagé) ; un
+    utilisateur ne se voit proposer que ses profils et les profils partagés ;
+  - **dossier perso** : `{utilisateur}` dans la destination d'un profil (compte DSM de la personne,
+    `utilisateurs.identifiant`, nettoyé), ex. `smb://NAS/homes/{utilisateur}/Factures/{annee}` →
+    `homes/Tom/Factures/2026` pour Tom ; sans utilisateur connu, ce profil n'est pas proposable ;
+  - **scan arrivé seul** (bouton du Brother, dépôt dans `Scans/`) : l'IA le **reconnaît et le
+    nomme dès l'arrivée** (ça ne dépend de personne) ; le **dossier est proposé au premier
+    utilisateur qui ouvre la boîte**, et le scan lui est alors attribué (`scans.utilisateur_id`).
+    Un scan lancé depuis l'UI (eSCL) appartient d'office à celui qui l'a lancé.
 
 ---
 

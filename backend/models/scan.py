@@ -67,6 +67,10 @@ class ScanProfil(Base):
     scanner_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("scanners.id", ondelete="SET NULL"))
     classement: Mapped[str] = mapped_column(Text, default="fixe", comment="fixe | ia_confirme")
+    # Profil « à moi » (plan scans, phase 5) : NULL = partagé, proposé à tous. Supprimer l'utilisateur
+    # supprime ses profils (un profil privé ne doit jamais devenir partagé).
+    proprietaire_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("utilisateurs.id", ondelete="CASCADE"))
     position: Mapped[int] = mapped_column(Integer, default=0)
     actif: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
@@ -85,6 +89,10 @@ class Scan(Base):
         UUID(as_uuid=True), ForeignKey("scan_profils.id", ondelete="SET NULL"))
     scanner_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("scanners.id", ondelete="SET NULL"))
+    # À qui est le scan (plan scans, phase 5) : celui qui l'a lancé depuis l'UI, ou le 1er utilisateur
+    # qui ouvre la boîte pour un scan arrivé seul. Sert à `{utilisateur}` et aux profils « à moi ».
+    utilisateur_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("utilisateurs.id", ondelete="SET NULL"))
     statut: Mapped[str] = mapped_column(Text, default="en_cours", comment="en_cours | recu | indexe | range | erreur")
     origine: Mapped[str] = mapped_column(Text, default="escl", comment="escl (capturé) | boite (déposé dans le dossier)")
     nb_pages: Mapped[int] = mapped_column(Integer, default=0)

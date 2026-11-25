@@ -1221,11 +1221,13 @@ _enregistrer(Prompt(
     "- \"profil\" : le nom exact d'un profil de la liste, ou null si aucun ne convient ;\n"
     "- \"destination\" : un chemin de la liste, rattaché à ce profil, le plus précis qui convient ; null sinon ;\n"
     "- \"date\" : la date du document (émission), au format AAAA-MM-JJ, ou null ;\n"
+    "- \"nom\" : un nom de fichier court et parlant, SANS extension, de la forme AAAA-MM-JJ_emetteur_objet "
+    "(ex. 2026-11-12_EDF_facture-electricite-octobre) ; null si le texte ne permet rien ;\n"
     "- \"tags\" : 0 à 5 mots courts, en français, utiles pour retrouver la pièce ;\n"
     "- \"nouveau_profil\" : seulement si \"profil\" est null, un profil à créer {{\"nom\", \"destination\"}} ; sinon null ;\n"
     "- \"confiance\" : entre 0 et 1, basse si le texte est pauvre ou ambigu.\n\n"
     "Réponds UNIQUEMENT par un objet JSON, en français, sans texte autour :\n"
-    '{{"type": str|null, "emetteur": str|null, "date": str|null, "objet": str|null, '
+    '{{"type": str|null, "emetteur": str|null, "date": str|null, "objet": str|null, "nom": str|null, '
     '"profil": str|null, "destination": str|null, "tags": [str], '
     '"nouveau_profil": {{"nom": str, "destination": str}}|null, '
     '"confiance": nombre, "raison": "<une phrase : les indices lus>"}}',

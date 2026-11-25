@@ -370,7 +370,11 @@ async def init_db() -> None:
     await garantir_colonnes("metadonnees_ia", {"champs_manuels": "TEXT[] NOT NULL DEFAULT '{}'",
                                                "corrige_le": "TIMESTAMPTZ"})
     # Proposition de rangement d'un scan par l'IA (plan scans, phase 5) : lue par l'ORM avec la boîte.
-    await garantir_colonnes("scans", {"proposition_ia": "JSONB"})
+    await garantir_colonnes("scans", {
+        "proposition_ia": "JSONB",
+        "utilisateur_id": "UUID REFERENCES utilisateurs(id) ON DELETE SET NULL"})
+    await garantir_colonnes("scan_profils", {
+        "proprietaire_id": "UUID REFERENCES utilisateurs(id) ON DELETE CASCADE"})
     await _migration(["CREATE INDEX IF NOT EXISTS idx_documents_doublon_de ON documents (doublon_de) "
                       "WHERE doublon_de IS NOT NULL"])
 

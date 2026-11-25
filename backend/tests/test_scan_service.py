@@ -160,6 +160,48 @@ async def test_ranger_avec_nom_choisi_garde_l_extension(db_session, racine):
     assert r["nom"] == "EDF septembre.pdf"
 
 
+async def test_ranger_dans_un_sous_dossier_du_profil(db_session, racine):
+    doc = await _doc(db_session, racine / "inbox" / "scan.pdf")
+    base = racine / "docs" / "Factures"
+    profil = ScanProfil(nom="Facture", destination=str(base), tags=[])
+    scan = Scan(document_id=doc.id, statut="indexe")
+    db_session.add_all([profil, scan])
+    await db_session.flush()
+    r = await svc.ranger(db_session, scan, profil, nom="2026-11-12_EDF", quand=QUAND,
+                         dossier=str(base / "Énergie"))
+    assert (base / "Énergie" / "2026-11-12_EDF.pdf").exists() and r["nom"] == "2026-11-12_EDF.pdf"
+
+
+async def test_ranger_refuse_un_dossier_hors_du_profil(db_session, racine):
+    doc = await _doc(db_session, racine / "inbox" / "scan.pdf")
+    base = racine / "docs" / "Factures"
+    profil = ScanProfil(nom="Facture", destination=str(base), tags=[])
+    scan = Scan(document_id=doc.id, statut="indexe")
+    db_session.add_all([profil, scan])
+    await db_session.flush()
+    for ailleurs in (str(racine / "docs" / "Santé"), str(base) + "-bis", f"{base}/../Santé"):
+        with pytest.raises(ValueError):
+            await svc.ranger(db_session, scan, profil, quand=QUAND, dossier=ailleurs)
+    assert (racine / "inbox" / "scan.pdf").exists() and scan.statut == "indexe"
+
+
+async def test_ranger_chez_l_utilisateur_du_scan(db_session, racine):
+    from models.auth import Utilisateur
+    tom = Utilisateur(emetteur="sso", sub="tom", identifiant="Tom", role="utilisateur")
+    db_session.add(tom)
+    await db_session.flush()
+    doc = await _doc(db_session, racine / "inbox" / "scan.pdf")
+    profil = ScanProfil(nom="Facture", destination=str(racine / "docs" / "homes" / "{utilisateur}" / "Factures"), tags=[])
+    scan = Scan(document_id=doc.id, statut="indexe")
+    db_session.add_all([profil, scan])
+    await db_session.flush()
+    with pytest.raises(ValueError):   # personne : on ne range pas « chez personne »
+        await svc.ranger(db_session, scan, profil, quand=QUAND)
+    scan.utilisateur_id = tom.id
+    await svc.ranger(db_session, scan, profil, quand=QUAND)
+    assert (racine / "docs" / "homes" / "Tom" / "Factures" / "2026-09-11_facture.pdf").exists()
+
+
 async def test_destination_hors_racine_refusee(db_session, racine, tmp_path):
     doc = await _doc(db_session, racine / "inbox" / "scan.pdf")
     profil = ScanProfil(nom="Ailleurs", destination=str(tmp_path / "ailleurs"), tags=[])

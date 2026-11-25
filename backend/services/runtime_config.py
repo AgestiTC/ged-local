@@ -175,6 +175,9 @@ _DEFAULTS = {
     "rag_apprentissage": lambda: "0",
     # Réponses validées (👍 ou corrigées) proposées pour une question proche (plan RAG, B5). « 0 » = coupé.
     "rag_fiches": lambda: "1",
+    # Scans (plan phase 5) : confiance à partir de laquelle une proposition de rangement de l'IA est
+    # « sûre » et entre dans « Valider les propositions sûres ». 0,8 par défaut (Thomas, 25/11/2026).
+    "scan_seuil_sure": lambda: "0.8",
     # Taille MAX d'un fichier rapatrié en temporaire pour extraction (Mo). Au-delà, le fichier est
     # RÉFÉRENCÉ sans être téléchargé : un ZIP de 8,9 Go avait saturé le disque du LXC (incident 21/07).
     "index_taille_max_mo": lambda: "2048",

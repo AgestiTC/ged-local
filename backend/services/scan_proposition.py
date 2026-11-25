@@ -11,13 +11,18 @@ droit de dire, et la ramène à une proposition sûre.
   dossier du profil), jamais suivie ;
 - **profil** : un profil ACTIF existant, désigné par son nom ; sinon pas de profil ;
 - **date** : relue par le code (`AAAA-MM-JJ`, année plausible), sinon ignorée ;
-- **nom** : celui que donnerait le gabarit du profil, avec `{emetteur}` / `{type}` / `{objet}`
-  remplis — jamais un nom écrit par l'IA ;
+- **nom** : PROPOSÉ PAR L'IA (décision du 25/11), nettoyé par le code (ASCII, `[A-Za-z0-9_-]`,
+  longueur bornée, extension d'origine) ; inutilisable → gabarit du profil, avec `{emetteur}` /
+  `{type}` / `{objet}` remplis ;
+- **par utilisateur** : l'appelant ne passe que les profils VISIBLES de la personne
+  (`profils_visibles` : les siens + les partagés), et `{utilisateur}` des destinations est résolu
+  avec son compte DSM ; sans compte, un tel profil n'est pas proposable ;
 - **tags** : courts, dédoublonnés, au plus `TAGS_MAX`.
 
 Rien ici ne déplace un fichier : la proposition attend le clic de l'utilisateur (invariant §3).
-Fonctions pures d'abord ; seule `destinations_candidates` lit le disque ou le NAS, par un
-`lister` injectable (tests sans NAS).
+Fonctions pures d'abord ; `destinations_candidates` lit le disque ou le NAS par un `lister`
+injectable, et `calculer` (5.2) appelle l'IA LOCALE par un `appel` injectable (tests sans NAS ni
+Ollama).
 """
 from __future__ import annotations
 
@@ -26,6 +31,7 @@ import html
 import os
 import re
 import time
+import unicodedata
 from datetime import datetime, timezone
 from typing import Awaitable, Callable
 
@@ -96,6 +102,38 @@ def lire_tags(valeur: object) -> list[str]:
     return tags
 
 
+NOM_LONGUEUR_MAX = 80
+NOM_LONGUEUR_MIN = 3
+_EXTENSIONS_RECOPIEES = (".pdf", ".jpg", ".jpeg", ".png", ".tif", ".tiff", ".docx")
+
+
+def nom_propose(valeur: object, nom_origine: str) -> str | None:
+    """
+    Nom écrit par l'IA → nom de fichier sûr, avec l'extension du fichier d'origine ; None s'il est
+    vide ou trop court. `2026-11-12_EDF_facture électricité` → `2026-11-12_EDF_facture-electricite.pdf`.
+    Jamais de `/`, `..` ni caractère spécial : seuls `[A-Za-z0-9_-]` restent.
+    """
+    t = _texte(valeur, 300)
+    if not t:
+        return None
+    for ext in _EXTENSIONS_RECOPIEES:   # l'IA ajoute parfois l'extension malgré la consigne
+        if t.lower().endswith(ext):
+            t = t[: -len(ext)]
+            break
+    t = _ascii(t)
+    t = re.sub(r"[^A-Za-z0-9_-]+", "-", t)
+    t = re.sub(r"-{2,}", "-", re.sub(r"_{2,}", "_", t)).strip("-_")[:NOM_LONGUEUR_MAX].strip("-_")
+    if len(t) < NOM_LONGUEUR_MIN:
+        return None
+    ext = os.path.splitext(scan_service.nom_sur(nom_origine))[1].lower() or ".pdf"
+    return t + ext
+
+
+def _ascii(t: str) -> str:
+    """Accents retirés, casse GARDÉE (`EDF` reste `EDF`)."""
+    return unicodedata.normalize("NFKD", t).encode("ascii", "ignore").decode()
+
+
 def lire_confiance(valeur: object) -> float:
     try:
         return round(max(0.0, min(1.0, float(valeur))), 2)   # type: ignore[arg-type]
@@ -107,6 +145,14 @@ def lire_confiance(valeur: object) -> float:
 
 def profils_actifs(profils: list[ScanProfil]) -> list[ScanProfil]:
     return sorted((p for p in profils if p.actif), key=lambda p: (p.position or 0, p.nom or ""))
+
+
+def profils_visibles(profils: list[ScanProfil], utilisateur_id) -> list[ScanProfil]:
+    """Profils actifs qu'une personne peut se voir proposer : les partagés + les siens. Sans
+    utilisateur (scan arrivé seul, personne ne l'a encore ouvert) : les partagés seulement."""
+    uid = str(utilisateur_id) if utilisateur_id else None
+    return [p for p in profils_actifs(profils)
+            if p.proprietaire_id is None or (uid is not None and str(p.proprietaire_id) == uid)]
 
 
 def texte_profils(profils: list[ScanProfil]) -> str:
@@ -163,7 +209,8 @@ def valider_proposition(brut: dict | None, profils: list[ScanProfil], destinatio
 
     destination: str | None = None
     destination_rejetee: str | None = None
-    nom: str | None = None
+    nom = nom_propose(brut.get("nom"), nom_origine)
+    nom_par = "ia" if nom else None
     if profil is not None:
         autorises = destinations.get(str(profil.id)) or []
         par_cle = {_cle(c): c for c in autorises}
@@ -173,9 +220,11 @@ def valider_proposition(brut: dict | None, profils: list[ScanProfil], destinatio
             if demandee:
                 destination_rejetee = demandee[:200]
             destination = autorises[0] if autorises else None
-        nom = scan_service.formater_nom(
-            profil.modele_nom, profil_nom=profil.nom, nom_origine=nom_origine, quand=date_doc or maintenant,
-            extras={k: reconnaissance[k] for k in ("emetteur", "type", "objet")})
+        if nom is None:   # l'IA n'a pas donné de nom utilisable : gabarit du profil
+            nom = scan_service.formater_nom(
+                profil.modele_nom, profil_nom=profil.nom, nom_origine=nom_origine, quand=date_doc or maintenant,
+                extras={k: reconnaissance[k] for k in ("emetteur", "type", "objet")})
+            nom_par = "gabarit"
 
     nouveau_profil = None
     if profil is None and isinstance(brut.get("nouveau_profil"), dict):
@@ -187,8 +236,8 @@ def valider_proposition(brut: dict | None, profils: list[ScanProfil], destinatio
                 np_dest = None
             nouveau_profil = {"nom": np_nom, "destination": np_dest}
 
-    if profil is None and nouveau_profil is None and not any(reconnaissance.values()):
-        return None   # ni profil, ni suggestion, ni reconnaissance : rien à montrer
+    if profil is None and nouveau_profil is None and nom is None and not any(reconnaissance.values()):
+        return None   # ni profil, ni nom, ni suggestion, ni reconnaissance : rien à montrer
     return {
         "reconnaissance": reconnaissance,
         "profil_id": str(profil.id) if profil else None,
@@ -196,6 +245,7 @@ def valider_proposition(brut: dict | None, profils: list[ScanProfil], destinatio
         "destination": destination,
         "destination_rejetee": destination_rejetee,
         "nom": nom,
+        "nom_par": nom_par,   # « ia » | « gabarit » | None
         "tags": lire_tags(brut.get("tags")),
         "nouveau_profil": nouveau_profil,
         # Sans profil, rien n'est rangeable : la confiance ne doit pas faire passer la carte pour « sûre ».
@@ -264,20 +314,21 @@ async def _sous_dossiers(base: str, lister: Lister, budget: int) -> list[str]:
 
 
 async def destinations_candidates(profils: list[ScanProfil], lister: Lister, *,
-                                  maintenant: datetime | None = None) -> dict[str, list[str]]:
+                                  maintenant: datetime | None = None,
+                                  utilisateur: str | None = None) -> dict[str, list[str]]:
     """
     `{profil_id: [dossier du profil, sous-dossiers réels…]}` pour chaque profil actif. Le dossier du
     profil est TOUJOURS en tête, même s'il n'existe pas encore (`{annee}` d'une nouvelle année) :
     `ranger` le crée. Gardé `CACHE_TTL_S` secondes par dossier : une boîte de 20 scans ne relit pas
-    20 fois le NAS.
+    20 fois le NAS. `utilisateur` : compte DSM pour `{utilisateur}` ; absent, ces profils sont omis.
     """
     maintenant = maintenant or datetime.now(tz=timezone.utc)
     resultat: dict[str, list[str]] = {}
     for p in profils_actifs(profils):
         try:
-            base = scan_service.resoudre_destination(p.destination, maintenant)
+            base = scan_service.resoudre_destination(p.destination, maintenant, utilisateur=utilisateur)
         except ValueError:
-            continue   # destination invalide (remontée) : ce profil n'est pas proposable
+            continue   # remontée de dossier, ou `{utilisateur}` sans personne : pas proposable
         if not base:
             continue
         en_cache = _CACHE.get(base)
@@ -288,3 +339,155 @@ async def destinations_candidates(profils: list[ScanProfil], lister: Lister, *,
             _CACHE[base] = (time.monotonic(), sous)
         resultat[str(p.id)] = [base, *sous]
     return resultat
+
+
+# ─── Calcul par l'IA LOCALE (plan scans, phase 5.2) ────────────────────────────────────
+
+#: Types de tâches : à l'arrivée d'un scan (lot) et à l'ouverture de la boîte (l'utilisateur attend).
+TYPE_LOT = "scan_proposition"
+TYPE_DIRECT = "scan_proposition_direct"
+TYPES = (TYPE_LOT, TYPE_DIRECT)
+TEXTE_PLAFOND = 12_000        # caractères d'OCR au plus, avant le budget du contexte
+TOKENS_REPONSE = 400
+CLE_PROMPT = "scan.rangement"
+USAGE_MODELE = "classement_plan"   # même usage que le plan de classement du Rangement : aucun réglage neuf
+
+#: Appel du modèle : (prompt, modèle) → texte brut. Injectable (tests sans Ollama).
+AppelIA = Callable[[str, str], Awaitable[str]]
+
+
+async def _appel_ollama(prompt: str, modele: str) -> str:
+    from services import prompts
+    from services.ollama_service import OllamaService
+    with prompts.usage_pour(CLE_PROMPT):
+        return await OllamaService().generate(prompt, model=modele, format="json", num_predict=TOKENS_REPONSE)
+
+
+def texte_indices(indice: dict | None) -> str:
+    """Ce que les mots-clés des profils ont déjà trouvé, donné à l'IA comme indice (jamais imposé)."""
+    if not indice:
+        return ""
+    return (f"Indice (mots-clés des profils) : le profil « {indice['nom']} » correspond "
+            f"({', '.join(indice.get('raisons') or [])}).\n\n")
+
+
+def texte_metadonnees(meta) -> str:
+    if meta is None:
+        return "(pas encore d'analyse)"
+    lignes = [f"- catégorie : {meta.categorie}" if meta.categorie else "",
+              f"- sous-catégorie : {meta.sous_categorie}" if meta.sous_categorie else "",
+              f"- tags : {', '.join(meta.tags)}" if meta.tags else "",
+              f"- résumé : {(meta.resume or '')[:400]}" if meta.resume else ""]
+    return "\n".join(x for x in lignes if x) or "(analyse vide)"
+
+
+def seuil_sure() -> float:
+    """Réglage `scan_seuil_sure` (Paramètres), borné à [0, 1] ; illisible → 0,8."""
+    from services import runtime_config
+    try:
+        return max(0.0, min(1.0, float(str(runtime_config.effective("scan_seuil_sure") or "0.8").replace(",", "."))))
+    except ValueError:
+        return 0.8
+
+
+def est_sure(proposition: dict | None, seuil: float) -> bool:
+    """Rangeable d'un clic groupé : un profil, un dossier, et une confiance au moins égale au seuil."""
+    return bool(proposition and proposition.get("profil_id") and proposition.get("destination")
+                and float(proposition.get("confiance") or 0) >= seuil)
+
+
+async def calculer(db, scan, *, appel: AppelIA | None = None, lister: Lister | None = None,
+                   maintenant: datetime | None = None) -> dict | None:
+    """
+    Proposition LOCALE pour `scan`, POUR SON UTILISATEUR (`scan.utilisateur_id` ; aucun = profils
+    partagés seulement), écrite dans `scan.proposition_ia["local"]` (le commit reste à l'appelant).
+    Renvoie la proposition, ou None si l'IA n'a rien dit d'utilisable (rien n'est écrit alors : les
+    mots-clés restent la seule proposition). Ne range RIEN.
+
+    Toujours locale : un traitement de fond n'ouvre jamais `sortie_geco_autorisee`. Si l'usage
+    `classement_plan` désigne un modèle GECO, on s'arrête avec un message clair plutôt que de buter
+    sur le refus de `ollama_service`.
+    """
+    from sqlalchemy import select
+
+    from models.document import Document
+    from models.metadata import MetadonneeIA
+    from services import prompts, runtime_config
+    from services.ollama_service import est_geco
+    from utils.contexte_ia import budget_documents
+    from utils.json_ia import lire_objet
+
+    if not scan.document_id:
+        return None
+    doc = await db.get(Document, scan.document_id)
+    texte_ocr = (doc.texte_extrait or "").strip() if doc else ""
+    if not texte_ocr:
+        return None
+    meta = (await db.execute(select(MetadonneeIA).where(MetadonneeIA.document_id == doc.id))).scalar_one_or_none()
+    maintenant = maintenant or datetime.now(tz=timezone.utc)
+
+    modele = runtime_config.model_for(USAGE_MODELE)
+    if est_geco(modele):
+        raise RuntimeError("L'usage « classement_plan » désigne un modèle GECO : la proposition automatique "
+                           "d'un scan reste locale. Choisissez un modèle local pour cet usage.")
+
+    tous = (await db.execute(select(ScanProfil))).scalars().all()
+    visibles = profils_visibles(list(tous), scan.utilisateur_id)
+    compte = await scan_service.identifiant_utilisateur(db, scan.utilisateur_id)
+    destinations = await destinations_candidates(visibles, lister or await lister_reel(db),
+                                                 maintenant=maintenant, utilisateur=compte)
+    proposables = [p for p in visibles if str(p.id) in destinations]
+    indice = scan_service.proposer_profil(
+        proposables, categorie=meta.categorie if meta else None, sous_categorie=meta.sous_categorie if meta else None,
+        tags=meta.tags if meta else None, nom=doc.nom, texte=texte_ocr)
+
+    variables = {"profils": texte_profils(proposables), "destinations": texte_destinations(proposables, destinations),
+                 "indices": texte_indices(indice), "metadonnees": texte_metadonnees(meta)}
+    fixe = prompts.rendre(CLE_PROMPT, texte="", **variables)
+    budget = budget_documents(TEXTE_PLAFOND, tokens_reponse=TOKENS_REPONSE, texte_fixe=fixe, modele=modele)
+    prompt = prompts.rendre(CLE_PROMPT, texte=texte_ocr[:budget], **variables)
+
+    brut = lire_objet(await (appel or _appel_ollama)(prompt, modele), strict=False)
+    prop = valider_proposition(brut, proposables, destinations, nom_origine=doc.nom, maintenant=maintenant)
+    if prop is None:
+        log.info("Scan — l'IA n'a rien proposé d'utilisable", scan=str(scan.id), modele=modele)
+        return None
+    prop.update({
+        "par": "local", "modele": modele, "version_prompt": prompts.version_servie(CLE_PROMPT),
+        "cree_le": maintenant.isoformat(),
+        "pour_utilisateur_id": str(scan.utilisateur_id) if scan.utilisateur_id else None,
+        "mots_cles": {"profil_id": indice["profil_id"], "nom": indice["nom"]} if indice else None,
+        "accord_mots_cles": bool(indice and prop.get("profil_id") and indice["profil_id"] == prop["profil_id"]),
+    })
+    # Nouveau dict : SQLAlchemy ne voit pas une mutation EN PLACE d'une colonne JSONB.
+    scan.proposition_ia = {**(scan.proposition_ia or {}), "local": prop}
+    log.info("Scan — proposition de l'IA locale", scan=str(scan.id), profil=prop.get("profil_nom"),
+             confiance=prop.get("confiance"), nom=prop.get("nom"), modele=modele)
+    return prop
+
+
+def a_jour_pour(scan) -> bool:
+    """La proposition locale vaut-elle pour l'utilisateur ACTUEL du scan ?"""
+    loc = (scan.proposition_ia or {}).get("local")
+    if not loc:
+        return False
+    return loc.get("pour_utilisateur_id") == (str(scan.utilisateur_id) if scan.utilisateur_id else None)
+
+
+async def deja_en_file(db, scan_id: str) -> bool:
+    """Une proposition est-elle déjà en file ou en cours pour ce scan ? (pas de tâche en double)"""
+    from sqlalchemy import select
+
+    from models.job import Job
+    rows = (await db.execute(select(Job.parametres).where(Job.type.in_(TYPES),
+                                                          Job.statut.in_(("pending", "running"))))).scalars().all()
+    return any((p or {}).get("scan_id") == scan_id for p in rows)
+
+
+async def demander(db, scan, *, direct: bool = False) -> str | None:
+    """Met une proposition en file pour `scan` si aucune n'y est déjà ; renvoie l'id de la tâche."""
+    from services import job_worker
+    sid = str(scan.id)
+    if await deja_en_file(db, sid):
+        return None
+    return await job_worker.enqueue(db, TYPE_DIRECT if direct else TYPE_LOT, {"scan_id": sid, "cible": sid})
