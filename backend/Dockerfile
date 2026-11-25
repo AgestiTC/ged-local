@@ -51,10 +51,21 @@ ENV APP_VERSION=${APP_VERSION}
 # - python-magic : libmagic1
 # - psycopg : libpq5
 # - curl : healthcheck
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    curl \
+# - postgresql-client-16 : MÊME version majeure que le serveur (pgvector/pgvector:pg16). Le
+#   `postgresql-client` de Debian trixie est en v17 : ses dumps (format custom 1.16) n'étaient PAS
+#   relisibles par le pg_restore v16 du conteneur postgres (piège de la restauration du 17/07/2026).
+#   Dépôt officiel PGDG, clé de signature rangée à part ; à monter EN MÊME TEMPS que le serveur le
+#   jour d'un passage en pg17.
+RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates \
+    && install -d /usr/share/postgresql-common/pgdg \
+    && curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc \
+         https://www.postgresql.org/media/keys/ACCC4CF8.asc \
+    && . /etc/os-release \
+    && echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt ${VERSION_CODENAME}-pgdg main" \
+         > /etc/apt/sources.list.d/pgdg.list \
+    && apt-get update && apt-get install -y --no-install-recommends \
     libpq5 \
-    postgresql-client \
+    postgresql-client-16 \
     libmagic1 \
     libpango-1.0-0 \
     libpangoft2-1.0-0 \
