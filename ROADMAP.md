@@ -1577,8 +1577,14 @@ Besoin : `MA26001_RAO_Lot1.xlsx` (3 critères × 2 candidats) à remplir depuis 
     prévisible et ne doit pas fausser l'estimation.
 - [x] Comparatif : grille reconnue, un appel IA par critère et par candidat, passages choisis
   par recherche sémantique, classeur fourni rendu rempli (formules intactes).
-- [ ] **Compose de prod sans service `init`** : les droits des bind-mounts n'y sont pas garantis.
+- [~] **Compose de prod sans service `init`** : les droits des bind-mounts n'y sont pas garantis.
   Réaligner `/opt/docflow/docker-compose.yml` sur celui du dépôt.
+  *(25/11/2026, relevé en lecture seule : AUCUN problème actif — `logs`, `uploads`, `exports`,
+  `templates`, `backups` en 10001:10001 755, `.secret.key` en 600. « Réaligner » n'a pas de sens tel
+  quel : le compose du dépôt CONSTRUIT les images (ports 8000/3001), celui de prod les TIRE du registre
+  (8008/3003, secrets en fichier, `extra_hosts`). Reste, si Thomas le veut : ajouter le seul service
+  `init` (busybox, chown 10001) + `depends_on: init: service_completed_successfully` au compose de
+  prod — une précaution pour un dossier recréé à la main, pas un correctif. Faible gain, NON fait.)*
 - [x] *(CORRIGÉ v1.218.1, 24/11 : la détection des champs d'un tableur admet une espace dans le nom ; le DOCX reste en `\w+`, Jinja refusant l'espace.)* « Remplir un modèle » XLSX : `{{NOM_SOCIETE 2 }}` (espace dans le nom) n'est pas reconnu.
 
 ### Session 2026-10-01 — Panne de ~70 s : uvicorn abat ses process sur un ralentissement — **✅ LIVRÉ en v1.128.0**
