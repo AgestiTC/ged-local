@@ -73,6 +73,7 @@ def _dict(c: MailCompte) -> dict:
         "smtp_chiffrement": c.smtp_chiffrement, "fenetre_jours": c.fenetre_jours,
         "etiquette_imap": c.etiquette_imap, "resume": c.resume or {}, "auth": c.auth or "mot_de_passe",
         "verifie_le": c.verifie_le.isoformat() if c.verifie_le else None, "erreur": c.erreur,
+        "derniere_releve": c.derniere_releve.isoformat() if c.derniere_releve else None,
     }
 
 
@@ -241,3 +242,38 @@ async def microsoft_retour(code: str | None = None, state: str | None = None,
     await db.commit()
     log.info("Boîte Microsoft connectée (OAuth)", compte=str(c.id))
     return _retour()
+
+
+# ─── Relève (étape 14) ─────────────────────────────────────────────────────────────────
+
+@router.post("/mail/comptes/{cid}/relever", tags=["Mails"])
+async def relever_maintenant(cid: str, db: AsyncSession = Depends(get_db), qui=Depends(exiger_utilisateur)) -> dict:
+    """« Relever maintenant » : met une relève en file (le worker la fait), jamais deux à la fois."""
+    from sqlalchemy import text as _text
+    from services import job_worker
+    c = await _la_mienne(db, cid, qui)
+    deja = (await db.execute(_text(
+        "SELECT 1 FROM jobs WHERE statut IN ('pending','running') AND type = 'mail_releve' "
+        "AND parametres->>'compte_id' = :cid LIMIT 1"), {"cid": str(c.id)})).scalar()
+    if deja:
+        return {"en_file": True, "deja": True}
+    job_id = await job_worker.enqueue(db, "mail_releve", {"compte_id": str(c.id), "cible": c.libelle})
+    await db.commit()
+    return {"en_file": True, "job_id": job_id}
+
+
+@router.get("/mail/messages", tags=["Mails"])
+async def lister_messages(compte_id: str | None = None, limite: int = 100,
+                          db: AsyncSession = Depends(get_db), qui=Depends(exiger_utilisateur)) -> dict:
+    """Les en-têtes relevés des boîtes de l'utilisateur (les plus récents d'abord)."""
+    from models.mail import MailMessage
+    limite = max(1, min(limite, 500))
+    mes = select(MailCompte.id).where(MailCompte.utilisateur_id == qui.id)
+    q = select(MailMessage).where(MailMessage.compte_id.in_(mes))
+    if compte_id:
+        q = q.where(MailMessage.compte_id == (await _la_mienne(db, compte_id, qui)).id)
+    rows = (await db.execute(q.order_by(MailMessage.date.desc().nullslast()).limit(limite))).scalars().all()
+    return {"messages": [{
+        "id": str(m.id), "compte_id": str(m.compte_id), "expediteur": m.expediteur, "expediteur_nom": m.expediteur_nom,
+        "objet": m.objet, "date": m.date.isoformat() if m.date else None, "lu": m.lu, "a_pj": m.a_pj,
+        "taille": m.taille} for m in rows]}

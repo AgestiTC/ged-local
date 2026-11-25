@@ -6,6 +6,31 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.234.0] — 2026-11-25 — Relève des boîtes mail (étape 14)
+
+### Ajouté
+- **Les boîtes connectées sont relevées toutes les 5 minutes** par le worker. Matothèque rapatrie
+  les **en-têtes** des mails des N derniers jours (7 par défaut) : expéditeur, destinataires, objet,
+  date, lu ou non, taille, présence probable d'une pièce jointe.
+  - **Ni le corps ni les pièces jointes ne sont téléchargés** : ils viendront à l'ouverture d'un
+    mail, avec l'écran « Mes mails ».
+  - La boîte est ouverte en **lecture seule** : la relève ne marque aucun mail comme lu.
+  - La relève est **incrémentale** : seuls les nouveaux mails sont lus, l'état « lu » des autres est
+    rafraîchi, et un mail sorti de la fenêtre quitte Matothèque, pas ta boîte. Une première relève
+    rapatrie 2 000 mails au plus.
+  - Les boîtes Microsoft connectées par OAuth sont relevées de la même façon.
+- **« Relever maintenant »** sur chaque boîte (Paramètres › Boîtes mail), avec la date de la
+  dernière relève. Il n'y a jamais deux relèves à la fois. Un échec s'affiche sur la boîte, avec son
+  motif.
+- Réglage `mail_releve_minutes` : 5 par défaut ; 0 coupe la relève automatique, et seul le bouton
+  reste.
+
+### Pas encore
+- La **liste des mails** à l'écran : c'est l'écran « Mes mails » (étapes 15 et D2). Les en-têtes
+  relevés sont déjà là pour lui.
+
+Aucune étape applicative.
+
 ## [v1.233.0] — 2026-11-25 — Boîtes Microsoft 365 / Exchange / Outlook.com (OAuth)
 
 ### Ajouté

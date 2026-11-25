@@ -119,6 +119,7 @@ class ConfigUpdate(BaseModel):
     ha_token: str | None = None
     mailjet_api_key: str | None = None
     ms_oauth_client_id: str | None = None
+    mail_releve_minutes: str | None = None
     ms_oauth_tenant: str | None = None
     ms_oauth_client_secret: str | None = None
     ms_oauth_redirect_uri: str | None = None

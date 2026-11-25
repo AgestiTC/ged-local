@@ -87,6 +87,7 @@ GET /api/links
 GET /api/links/document/{document_id}
 GET /api/mail/comptes
 GET /api/mail/fournisseurs
+GET /api/mail/messages
 GET /api/mail/oauth/microsoft/callback
 GET /api/mail/oauth/microsoft/demarrer
 GET /api/maison/enceintes
@@ -189,6 +190,7 @@ POST /api/links
 POST /api/links/{link_id}/reject
 POST /api/links/{link_id}/validate
 POST /api/mail/comptes
+POST /api/mail/comptes/{cid}/relever
 POST /api/mail/comptes/{cid}/tester
 POST /api/maison/diffuser
 POST /api/musique

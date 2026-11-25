@@ -126,6 +126,8 @@ _DEFAULTS = {
     # Application Microsoft (Entra / Azure) pour les boîtes 365 / Exchange / Outlook.com (étape 13 bis) :
     # réglée UNE fois par l'administrateur ; chaque utilisateur connecte ensuite SA boîte par OAuth.
     # `ms_oauth_tenant` : ID d'annuaire, ou « organizations » / « common » (multi-locataire).
+    # Relève des boîtes mail (étape 14) : toutes les N minutes ; 0 = coupée (bouton « Relever » seul).
+    "mail_releve_minutes": lambda: "5",
     "ms_oauth_client_id": lambda: "",
     "ms_oauth_tenant": lambda: "organizations",
     "ms_oauth_client_secret": lambda: "",

@@ -3286,6 +3286,8 @@ export interface MailCompte {
   resume: { dossiers?: number; inbox?: number; smtp?: boolean }
   /** 'oauth_microsoft' : boîte connectée par OAuth (aucun mot de passe stocké). */
   auth?: string
+  /** Dernière relève des en-têtes (étape 14), ou null si jamais relevée. */
+  derniere_releve?: string | null
   verifie_le: string | null
   erreur: string | null
 }
@@ -3307,6 +3309,8 @@ export const mailApi = {
     apiClient.post<{ ok: boolean; erreur: string | null; compte: MailCompte }>(`/mail/comptes/${id}/tester`).then(r => r.data),
   supprimer: (id: string) => apiClient.delete(`/mail/comptes/${id}`).then(r => r.data),
   /** OAuth Microsoft (365 / Exchange / Outlook.com) : l'adresse de connexion Microsoft où envoyer le navigateur. */
+  /** « Relever maintenant » : met une relève en file (le worker la fait). */
+  relever: (id: string) => apiClient.post<{ en_file: boolean; deja?: boolean }>(`/mail/comptes/${id}/relever`).then(r => r.data),
   demarrerMicrosoft: () => apiClient.get<{ url: string }>('/mail/oauth/microsoft/demarrer').then(r => r.data.url),
   /** Mailjet (mailing, offre gratuite) — SORTIE INTERNET, à confirmer avant l'appel. */
   testerMailjet: () =>

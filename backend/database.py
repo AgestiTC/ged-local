@@ -276,6 +276,10 @@ async def init_db() -> None:
         # Boîtes Microsoft en OAuth (v1.233.0, étape 13 bis) : `mail_comptes` existe depuis la v1.232.0.
         "ALTER TABLE mail_comptes ADD COLUMN IF NOT EXISTS auth TEXT NOT NULL DEFAULT 'mot_de_passe'",
         "ALTER TABLE mail_comptes ADD COLUMN IF NOT EXISTS oauth_refresh_chiffre TEXT",
+        # Relève incrémentale (v1.234.0, étape 14).
+        "ALTER TABLE mail_comptes ADD COLUMN IF NOT EXISTS derniere_releve TIMESTAMPTZ",
+        "ALTER TABLE mail_comptes ADD COLUMN IF NOT EXISTS uidvalidity BIGINT",
+        "ALTER TABLE mail_comptes ADD COLUMN IF NOT EXISTS dernier_uid INTEGER",
         # Dossier surveillé devenu inaccessible : la raison, visible dans Paramètres (audit
         # du 28/09/2026) — `dossiers_surveilles` existe déjà, `create_all` n'ajoute rien.
         "ALTER TABLE dossiers_surveilles ADD COLUMN IF NOT EXISTS dernier_scan_erreur TEXT",
