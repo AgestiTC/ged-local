@@ -48,22 +48,26 @@ Chaque groupe représente un candidat ou une société. Deux méthodes :
 
 #### Méthode automatique (recommandée)
 
-Si les fichiers ont été importés par dossier (tag automatique) :
-→ Cliquer sur **"Charger les groupes depuis les dossiers importés"**
-
-Le système lit le premier tag de chaque document et crée un groupe par tag.
+Dans **« Quels documents ? »**, cocher le dossier qui contient un sous-dossier par candidat, puis
+cliquer sur **« Répartir les N documents cochés par dossier »** : un groupe par sous-dossier.
 
 ```
 OFFRE_MASSON/   → Groupe "OFFRE_MASSON" avec tous ses fichiers
 OFFRE_DUPONT/   → Groupe "OFFRE_DUPONT" avec tous ses fichiers
 ```
 
+*(L'ancien bouton « Charger les groupes depuis les dossiers importés » a été retiré en v1.221.0 :
+il demandait 500 documents à une API qui en sert 100 au plus, et n'a jamais rien chargé.)*
+
 #### Méthode manuelle
 
 1. Cliquer sur **"Ajouter un candidat / société"**
 2. Saisir le nom du groupe
-3. Déplier le groupe (chevron) et cocher les documents à inclure
-4. Utiliser la recherche pour filtrer rapidement les documents
+3. Déplier le groupe (chevron) puis, au choix :
+   - cocher des documents dans « Quels documents ? » et cliquer sur « Ajouter les N documents cochés à ce groupe » ;
+   - taper **au moins 2 lettres** du nom d'un fichier dans « Rechercher un document par son nom… » :
+     la recherche porte sur **toute la GED** (30 résultats affichés, préciser au-delà), et on coche
+     ceux à ajouter.
 
 #### Actions sur les documents dans un groupe
 

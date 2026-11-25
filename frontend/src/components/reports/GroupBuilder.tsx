@@ -1,10 +1,10 @@
 /**
  * GroupBuilder — Construction des groupes pour le rapport comparatif.
  * Chaque groupe = un candidat / une société + ses documents sélectionnés.
- * Supporte le chargement automatique depuis les tags dossier.
+ * Les documents s'ajoutent en les cochant dans l'arborescence ou en les cherchant par nom (serveur).
  */
 import { useEffect, useRef, useState } from 'react'
-import { Plus, Trash2, ChevronDown, ChevronUp, FileText, Search, FolderOpen, ArrowRight, X, RefreshCw } from 'lucide-react'
+import { Plus, Trash2, ChevronDown, ChevronUp, FileText, FolderOpen, ArrowRight, X, RefreshCw } from 'lucide-react'
 import { clsx } from 'clsx'
 import { documentsApi } from '../../api'
 import type { Document, GroupeComparatif } from '../../types'
@@ -12,6 +12,7 @@ import { uuid } from '../../utils/uuid'
 import { dossierCommun } from '../../utils/dossierCommun'
 import { useToast } from '../common/Toast'
 import { useConfirmation } from '../common/Confirmation'
+import RechercheDocumentsGroupe from './RechercheDocumentsGroupe'
 
 const genId = uuid
 
@@ -27,17 +28,10 @@ interface Props {
 export default function GroupBuilder({ groupes, onChange, selectionIds = [], onRepartir }: Props) {
   const [documents, setDocuments] = useState<Document[]>([])
   const [expandedId, setExpandedId] = useState<string | null>(null)
-  const [recherche, setRecherche] = useState<Record<string, string>>({})
   const [deplacerDocId, setDeplacerDocId] = useState<string | null>(null)
-  const [chargement, setChargement] = useState(false)
 
-  const chargerDocuments = () =>
-    documentsApi.list({ page_size: 500 }).then(r => setDocuments(r.documents)).catch(() => {})
-
-  useEffect(() => { chargerDocuments() }, [])
-
-  // La liste ci-dessus ne porte que 500 documents (sur des dizaines de milliers) : ceux ajoutés
-  // depuis l'arborescence n'y sont pas, leur nom est chargé à la demande.
+  // `documents` = les fiches CONNUES (nom, chemin) des documents des groupes : celles trouvées par
+  // la recherche, et celles des documents ajoutés depuis l'arborescence, chargées à la demande.
   const demandes = useRef(new Set<string>())
   useEffect(() => {
     const connus = new Set(documents.map(d => d.id))
@@ -115,43 +109,6 @@ export default function GroupBuilder({ groupes, onChange, selectionIds = [], onR
       : g))
   }
 
-  // Auto-charger les groupes depuis les tags dossier
-  const chargerDepuisDossiers = async () => {
-    setChargement(true)
-    try {
-      await chargerDepuisDossiersInterne()
-    } finally {
-      setChargement(false)   // avant : resté sur « Chargement… » si la requête échouait
-    }
-  }
-
-  const chargerDepuisDossiersInterne = async () => {
-    const data = await documentsApi.list({ page_size: 500 })
-    setDocuments(data.documents)
-
-    const parTag = new Map<string, string[]>()
-    for (const doc of data.documents) {
-      const tags: string[] = (doc as Document & { tags?: string[] }).tags ?? []
-      if (tags.length > 0) {
-        const tag = tags[0]  // Le premier tag = tag dossier
-        if (!parTag.has(tag)) parTag.set(tag, [])
-        parTag.get(tag)!.push(doc.id)
-      }
-    }
-
-    if (parTag.size === 0) return
-
-    const nouveauxGroupes: GroupeComparatif[] = []
-    for (const [nom, document_ids] of parTag) {
-      // Ne pas écraser un groupe existant avec le même nom
-      const existeDeja = groupes.some(g => g.nom === nom)
-      if (!existeDeja) {
-        nouveauxGroupes.push({ id: genId(), nom, document_ids })
-      }
-    }
-    onChange([...groupes, ...nouveauxGroupes])
-  }
-
   const ajouterGroupe = () => {
     const nouveau: GroupeComparatif = { id: genId(), nom: '', document_ids: [] }
     onChange([...groupes, nouveau])
@@ -197,9 +154,9 @@ export default function GroupBuilder({ groupes, onChange, selectionIds = [], onR
     ))
   }
 
-  const docsFiltres = (groupeId: string) => {
-    const q = (recherche[groupeId] || '').toLowerCase()
-    return documents.filter(d => !q || d.nom.toLowerCase().includes(q))
+  const ajouterTrouve = (groupeId: string, doc: Document) => {
+    setDocuments(prev => prev.some(d => d.id === doc.id) ? prev : [...prev, doc])
+    toggleDocument(groupeId, doc.id)
   }
 
   const getDoc = (id: string) => documents.find(d => d.id === id)
@@ -224,17 +181,6 @@ export default function GroupBuilder({ groupes, onChange, selectionIds = [], onR
           </p>
         )
       )}
-
-      {/* Bouton chargement automatique depuis les tags dossier */}
-      <button
-        type="button"
-        onClick={chargerDepuisDossiers}
-        disabled={chargement}
-        className="w-full flex items-center justify-center gap-1.5 py-1.5 bg-gray-50 border border-gray-200 rounded-lg text-xs text-gray-500 hover:bg-blue-50 hover:border-blue-200 hover:text-blue-600 transition-colors"
-      >
-        <FolderOpen size={12} />
-        {chargement ? 'Chargement…' : 'Charger les groupes depuis les dossiers importés'}
-      </button>
 
       {/* Groupes */}
       {groupes.map((groupe, idx) => {
@@ -377,44 +323,11 @@ export default function GroupBuilder({ groupes, onChange, selectionIds = [], onR
                   <p className="text-xs text-gray-400 px-1">Ajouter des documents :</p>
                 )}
 
-                {/* Sélecteur de documents à ajouter */}
-                <div className="relative">
-                  <Search size={12} className="absolute left-2 top-1/2 -translate-y-1/2 text-gray-400" />
-                  <input
-                    type="text"
-                    value={recherche[groupe.id] || ''}
-                    onChange={e => setRecherche(r => ({ ...r, [groupe.id]: e.target.value }))}
-                    placeholder="Rechercher un document…"
-                    className="w-full pl-6 pr-2 py-1 text-xs border border-gray-200 rounded bg-white outline-none focus:border-blue-300"
-                  />
-                </div>
-                <div className="max-h-36 overflow-y-auto space-y-0.5">
-                  {docsFiltres(groupe.id)
-                    .filter(d => !groupe.document_ids.includes(d.id))
-                    .map(doc => (
-                      <label
-                        key={doc.id}
-                        className="flex items-center gap-2 px-2 py-1 rounded cursor-pointer text-xs hover:bg-gray-50 text-gray-600"
-                      >
-                        <input
-                          type="checkbox"
-                          checked={false}
-                          onChange={() => toggleDocument(groupe.id, doc.id)}
-                          className="accent-blue-600 shrink-0"
-                        />
-                        <FileText size={11} className="shrink-0 text-gray-400" />
-                        <span className="truncate">{doc.nom}</span>
-                        {((doc as Document & { tags?: string[] }).tags ?? []).length > 0 && (
-                          <span className="ml-auto shrink-0 text-gray-300 text-xs truncate max-w-[60px]">
-                            {((doc as Document & { tags?: string[] }).tags ?? [])[0]}
-                          </span>
-                        )}
-                      </label>
-                    ))}
-                  {docsFiltres(groupe.id).filter(d => !groupe.document_ids.includes(d.id)).length === 0 && (
-                    <p className="text-xs text-gray-400 text-center py-2">Tous les documents sont déjà dans ce groupe</p>
-                  )}
-                </div>
+                {/* Sélecteur de documents à ajouter : recherche par nom sur le serveur */}
+                <RechercheDocumentsGroupe
+                  exclus={groupe.document_ids}
+                  onAjouter={doc => ajouterTrouve(groupe.id, doc)}
+                />
               </div>
             )}
           </div>

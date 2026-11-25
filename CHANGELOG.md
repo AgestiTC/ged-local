@@ -6,6 +6,26 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.221.0] — 2026-11-25 — Comparatif : chercher un document dans toute la GED
+
+### Corrigé
+- **Rapports › Comparatif**, dans un candidat déplié : la case **« Rechercher un document… »**
+  n'avait jamais rien proposé. Elle filtrait une liste censée porter « les 500 premiers documents »,
+  mais le serveur en sert 100 au plus : la demande était refusée, l'erreur passait inaperçue et le
+  sélecteur affichait toujours « Tous les documents sont déjà dans ce groupe ».
+  - La recherche interroge maintenant **le serveur**, par nom de fichier, sur **toute la GED** :
+    à partir de **2 lettres**, 30 résultats affichés (« N autre(s) : précisez le nom » au-delà).
+  - Elle dit aussi quand rien ne correspond, et quand le serveur ne répond pas.
+
+### Retiré
+- Le bouton **« Charger les groupes depuis les dossiers importés »**, pour la même raison : il n'a
+  jamais rien chargé. **« Répartir les documents cochés par dossier »** fait ce travail, depuis
+  l'arborescence « Quels documents ? ».
+
+Aucune étape applicative.
+
+---
+
 ## [v1.220.0] — 2026-11-24 — « Valider tout » dans le plan de classement
 
 ### Ajouté
