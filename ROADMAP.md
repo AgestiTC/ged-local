@@ -1529,7 +1529,7 @@ Besoin : `MA26001_RAO_Lot1.xlsx` (3 critères × 2 candidats) à remplir depuis 
   DÉBUT du prompt en silence — les premiers documents — au lieu du découpage équitable par document
   (« [... document tronqué ...] »). Aligner le budget sur le contexte (≈ 30 000 caractères, en gardant
   la place de la réponse), sauf pour un modèle GECO à grand contexte.
-- [ ] Recherche d'un groupe du comparatif : interroger le serveur au lieu de la liste des 500 premiers documents.
+- [x] *(FAIT v1.221.0, 25/11 : `RechercheDocumentsGroupe`, recherche par nom côté serveur dès 2 lettres ; la liste « des 500 » n'avait jamais chargé — 422, `page_size` plafonné à 100 —, d'où aussi le retrait de « Charger les groupes depuis les dossiers importés ».)* Recherche d'un groupe du comparatif : interroger le serveur au lieu de la liste des 500 premiers documents.
 - [x] *(audit 24/11 : forme voisine livrée v1.141.0 (« Créer le candidat » au nom du dossier, renommable) puis v1.155.0 (un candidat par sous-dossier).)* **Nom du groupe proposé d'après le dossier** (demande du 01/10/2026) : quand on ajoute des
   documents cochés à un groupe **sans nom**, pré-remplir le nom avec celui du dossier de ces
   documents (même règle que « Répartir par dossier » : premier dossier sous le dossier commun,

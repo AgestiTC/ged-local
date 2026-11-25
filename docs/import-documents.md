@@ -102,6 +102,6 @@ Pour nettoyer manuellement les doublons : `POST /api/documents/purge-duplicates`
 
 ## Tags de dossier et groupes automatiques
 
-Quand des fichiers sont importés depuis un dossier, le nom du dossier devient leur tag commun. Dans le mode **Comparatif** de la page Rapports, le bouton **"Charger les groupes depuis les dossiers importés"** lit ces tags et crée automatiquement un groupe par dossier.
+Quand des fichiers sont importés depuis un dossier, le nom du dossier devient leur tag commun. Dans le mode **Comparatif** de la page Rapports, cochez le dossier dans « Quels documents ? » puis **« Répartir les documents cochés par dossier »** : un groupe par sous-dossier. *(Le bouton « Charger les groupes depuis les dossiers importés » a été retiré en v1.221.0 : il n'avait jamais fonctionné.)*
 
 Voir [rapport-comparatif.md](rapport-comparatif.md) pour le détail du mode comparatif.
