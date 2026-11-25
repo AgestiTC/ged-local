@@ -6,6 +6,25 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.239.0] — 2026-11-25 — Paramètres rangés par thème
+
+### Modifié
+- **Paramètres** : les 24 cartes, alignées jusqu'ici dans l'ordre où elles avaient été ajoutées, sont
+  rangées en **7 thèmes** — Documents, Intelligence artificielle, Communication, Personnel & foyer,
+  Intégrations, Sécurité & accès, Système.
+  - La recherche garde le même fonctionnement ; un thème sans carte correspondante disparaît.
+  - Le fil d'ariane indique le thème : « Tous les paramètres / Communication / Agendas et contacts ».
+  - Les liens directs vers une section (`?section=…`) sont inchangés.
+- Pour la suite : toute nouvelle section de Paramètres **doit** porter un thème (sinon la
+  construction échoue) ; une section au thème inconnu s'affiche sous « Autres » au lieu de disparaître.
+
+### Refusé
+- Pas d'icône sur les intertitres de thème : les cartes en portent déjà, un libellé discret suffit.
+
+Aucune étape applicative.
+
+---
+
 ## [v1.238.1] — 2026-11-25 — Scans : lien vers l'aide
 
 ### Ajouté
