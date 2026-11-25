@@ -782,7 +782,7 @@ eSCL par NAPS2).
       eSCL → même client que la phase 2. Plus de PC allumé.
 - [ ] **Phase 4 — Confort** (non planifié) : séparation de liasse, nommage IA, doublon de
       re-scan (SHA256 insuffisant), contrôle croisé OCR+vision.
-- [~] *(25/11 : 5.1, 5.1b et 5.2 codées — contrat, par utilisateur, nom par l'IA, proposition locale automatique (arrivée + ouverture de la boîte), seuil réglable côté serveur ; 5.3 second avis GECO (admin, avertissement + consentement journalisé) ; 5.4 écran /scans + seuil dans Paramètres + profils « à moi » ; v1.236.0 EN PROD ; 5.5 apprendre des corrections + « Créer ce profil », 5.6 guide setup-scanners.md ; reste la page d'aide BookStack)* **Phase 5 — Proposition de rangement par l'IA** *(demandée le 25/11/2026, plan §6 phase 5)* :
+- [~] *(25/11 : 5.1, 5.1b et 5.2 codées — contrat, par utilisateur, nom par l'IA, proposition locale automatique (arrivée + ouverture de la boîte), seuil réglable côté serveur ; 5.3 second avis GECO (admin, avertissement + consentement journalisé) ; 5.4 écran /scans + seuil dans Paramètres + profils « à moi » ; v1.236.0 EN PROD ; 5.5 apprendre des corrections + « Créer ce profil », 5.6 guide setup-scanners.md ; aide rédigée (docs/aide/scans-proposition-ia.md) + lien dans Scans ; reste : publication de la page dans Matothèque › Utilisation, par Thomas)* **Phase 5 — Proposition de rangement par l'IA** *(demandée le 25/11/2026, plan §6 phase 5)* :
       reconnaissance du scan (type, émetteur, date, objet) → profil + sous-dossier (liste fermée) +
       nom + tags + confiance ; IA **locale** automatique, **GECO** en second avis sur clic
       (administrateur ; scan sensible = consentement explicite) ; modèles inchangés (`classement_plan`), consigne
