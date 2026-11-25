@@ -1,3 +1,5 @@
+DELETE /api/agenda/evenements/{eid}
+DELETE /api/agenda/sources/{sid}
 DELETE /api/contacts/{cid}
 DELETE /api/dav/comptes/{cid}
 DELETE /api/dossiers/flux/{fid}
@@ -21,9 +23,16 @@ DELETE /api/notifications/{notification_id}
 DELETE /api/projets/{projet_id}
 DELETE /api/regroupements/{rid}
 DELETE /api/scan/{scan_id}
+GET /api/agenda/evenements
+GET /api/agenda/sources
 GET /api/bookstack/targets
 GET /api/conges/regles/verification
 GET /api/consignes/{cle}
+POST /api/agenda/evenements
+POST /api/agenda/sources/caldav
+POST /api/agenda/sources/ics
+POST /api/agenda/sources/{sid}/synchroniser
+POST /api/agenda/synchroniser
 POST /api/consignes/{cle}/rendu
 GET /api/contacts
 GET /api/contacts/doublons
@@ -135,6 +144,7 @@ GET /api/wiki/books/{book_id}
 GET /api/wiki/books/{book_id}/cover
 GET /api/wiki/pages/{page_id}
 GET /api/wiki/pages/{page_id}/source
+PATCH /api/agenda/sources/{sid}
 PATCH /api/contacts/{cid}
 PATCH /api/dav/comptes/{cid}
 PATCH /api/documents/{document_id}/metadata

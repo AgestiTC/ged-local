@@ -86,9 +86,11 @@ def _verifier(rep: httpx.Response, quoi: str) -> None:
         raise ErreurDav(f"Le serveur refuse la {quoi} (HTTP {rep.status_code}).")
 
 
-async def ecrire(c: httpx.AsyncClient, url_fiche: str, vcard: str, etag: str | None) -> str | None:
-    """Crée (etag=None : jamais d'écrasement) ou modifie (etag connu) une fiche. Rend le nouvel ETag."""
-    entetes = {"Content-Type": "text/vcard; charset=utf-8"}
+async def ecrire(c: httpx.AsyncClient, url_fiche: str, vcard: str, etag: str | None,
+                 type_contenu: str = "text/vcard; charset=utf-8") -> str | None:
+    """Crée (etag=None : jamais d'écrasement) ou modifie (etag connu) une ressource DAV — fiche vCard ou,
+    avec `type_contenu="text/calendar; charset=utf-8"`, événement d'agenda (D5). Rend le nouvel ETag."""
+    entetes = {"Content-Type": type_contenu}
     entetes["If-Match" if etag else "If-None-Match"] = etag or "*"
     try:
         rep = await c.put(url_fiche, content=vcard.encode("utf-8"), headers=entetes)

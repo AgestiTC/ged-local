@@ -6,6 +6,41 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.247.0] — 2026-11-26 — Agenda : tous vos agendas dans une seule vue
+
+### Ajouté
+- **Menu « Agenda »** : vos agendas réunis dans une vue **mois** ou **semaine**, chacun dans sa
+  couleur. Un clic sur un agenda le masque ou l'affiche.
+  - Les rendez-vous **répétés** sont dépliés (chaque semaine, chaque année…), avec leurs exceptions
+    et leurs occurrences déplacées.
+  - Une journée entière reste sur sa date, quel que soit le fuseau.
+- **Deux sortes d'agendas**, à régler dans Paramètres › Agendas et contacts :
+  - les agendas de votre **Synology** (Synology Calendar, réseau local) ;
+  - les **abonnements iCal** : un agenda **Gmail** par son « adresse secrète au format iCal », un
+    agenda Outlook publié, etc. C'est une **sortie sur Internet**, confirmée à l'ajout. Seule
+    l'adresse est contactée, en lecture. L'adresse est **chiffrée** et n'est jamais réaffichée.
+- **L'agenda Matothèque** : un agenda du Synology choisi pour recevoir les rendez-vous créés ici.
+  - « **Nouveau rendez-vous** » (heure ou journée entière, lieu, note) l'écrit sur le Synology : il
+    apparaît sur le téléphone (DAVx⁵ → Business Calendar).
+  - Un rendez-vous créé ici peut être supprimé ici. Les autres agendas restent en **lecture
+    seule**.
+- Relecture automatique : toutes les 15 minutes pour le Synology, à l'intervalle choisi pour un
+  abonnement (30 min à 1 jour). « **Synchroniser** » relit tout de suite.
+- **Retirer un agenda** de Matothèque n'efface **rien** chez le fournisseur.
+
+### Pas encore
+- Les **jalons des dossiers** et les **anniversaires des contacts** dans l'agenda (D5b).
+- Un **rendez-vous proposé depuis un mail** par l'IA locale (D5c, avec le chantier mails).
+- La modification d'un rendez-vous (aujourd'hui : supprimer puis recréer).
+
+**Étapes applicatives** :
+1. Le compte Synology doit avoir son adresse **CalDAV** et avoir été « **Tester** » (Paramètres ›
+   Agendas et contacts).
+2. Cliquer ensuite sur l'agenda proposé sous « Agendas de vos comptes ».
+3. Pour Gmail, coller l'adresse iCal secrète de chaque agenda.
+
+Tables et colonnes : ajoutées seules au démarrage.
+
 ## [v1.246.0] — 2026-11-26 — Mails : le dossier Spam de ta boîte est relevé
 
 ### Ajouté

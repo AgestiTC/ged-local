@@ -101,7 +101,9 @@ INTERDIT_AUX_JETONS = ("/api/auth/*", "/api/fiscalite/*", "/api/emploi-domicile/
                        # Comptes CalDAV/CardDAV (identifiants personnels, plan mails/agenda D1, 25/11/2026).
                        "/api/dav/*",
                        # Contacts (base commune du foyer, plan mails/agenda D4) : données personnelles.
-                       "/api/contacts", "/api/contacts/*")
+                       "/api/contacts", "/api/contacts/*",
+                       # Agenda unique (D5) : rendez-vous personnels, adresses iCal secrètes.
+                       "/api/agenda/*")
 
 # Jetons de POSTE (agent Go du rangement) — décision d'architecture n° 2 : un jeton de portée `agent`
 # n'atteint QUE ce préfixe, et ce préfixe n'accepte QUE ces jetons (ni session, ni autre jeton).
@@ -246,6 +248,8 @@ REGLES: list[tuple[str, str, str]] = [
     ("*", "/api/dav/comptes", UTILISATEUR), ("*", "/api/dav/comptes/*", UTILISATEUR),
     # Contacts (D4) : chacun ne voit que ceux de SES comptes DAV — 404 sur la fiche d'un autre.
     ("*", "/api/contacts", UTILISATEUR), ("*", "/api/contacts/*", UTILISATEUR),
+    # Agenda unique (D5) : chacun ne voit que SES agendas — 404 sur ceux d'un autre.
+    ("*", "/api/agenda/*", UTILISATEUR),
     ("*", "/api/export/*", UTILISATEUR),
     ("*", "/api/presentations", UTILISATEUR), ("*", "/api/presentations/*", UTILISATEUR),
     ("*", "/api/projets", UTILISATEUR), ("*", "/api/projets/*", UTILISATEUR),

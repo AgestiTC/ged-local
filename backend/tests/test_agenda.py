@@ -1,0 +1,281 @@
+"""
+Agenda unique (plan mails/agenda, D5, 26/11/2026)
+=================================================
+iCalendar : fuseaux (IANA, Windows, UTC), journées entières, durée, répétitions (RRULE / UNTIL / EXDATE),
+occurrence déplacée (RECURRENCE-ID), annulation, rappels ignorés ; écriture d'un RDV relue telle quelle.
+Routes contre un FAUX abonnement iCal et un FAUX serveur CalDAV : ajout vérifié (rien d'enregistré si
+l'adresse n'est pas un agenda), adresse secrète jamais rendue, vue unique, RDV créé sur le serveur de
+l'agenda Matothèque, abonnements en lecture seule, retrait sans rien effacer chez le fournisseur,
+cloisonnement. Agendas FICTIFS.
+"""
+import uuid
+from datetime import date, datetime, timezone
+from xml.sax.saxutils import escape
+
+import httpx
+import pytest
+import pytest_asyncio
+from httpx import ASGITransport, AsyncClient
+from sqlalchemy import select
+
+from models.agenda import AgendaEvenement, AgendaSource
+from models.auth import Utilisateur
+from models.dav import DavCompte
+from services import crypto
+from services.agenda import ical, synchro
+from services.dav import carnet
+
+UTC = timezone.utc
+NOV = (datetime(2026, 11, 1, tzinfo=UTC), datetime(2026, 12, 31, tzinfo=UTC))
+
+
+def _cal(*vevents: str) -> str:
+    return "BEGIN:VCALENDAR\r\nVERSION:2.0\r\n" + "".join(vevents) + "END:VCALENDAR\r\n"
+
+
+def _ev(*lignes: str) -> str:
+    return "BEGIN:VEVENT\r\n" + "".join(x + "\r\n" for x in lignes) + "END:VEVENT\r\n"
+
+
+# ─── iCalendar ────────────────────────────────────────────────────────────────────────
+
+class TestIcal:
+    def test_fuseau_paris_et_lieu(self):
+        o = ical.occurrences(_cal(_ev("UID:a", "DTSTART;TZID=Europe/Paris:20261126T090000",
+                                      "DTEND;TZID=Europe/Paris:20261126T103000", "SUMMARY:Réunion\\, chantier",
+                                      "LOCATION:Mairie", "BEGIN:VALARM", "TRIGGER:-PT15M", "END:VALARM")), *NOV)
+        assert len(o) == 1
+        assert o[0]["debut"] == datetime(2026, 11, 26, 8, 0, tzinfo=UTC)   # 9 h à Paris = 8 h UTC en hiver
+        assert o[0]["fin"] == datetime(2026, 11, 26, 9, 30, tzinfo=UTC)
+        assert o[0]["titre"] == "Réunion, chantier" and o[0]["lieu"] == "Mairie" and not o[0]["journee"]
+
+    def test_journee_entiere_et_duree(self):
+        o = ical.occurrences(_cal(
+            _ev("UID:b", "DTSTART;VALUE=DATE:20261224", "DTEND;VALUE=DATE:20261226", "SUMMARY:Noël"),
+            _ev("UID:c", "DTSTART:20261127T130000Z", "DURATION:PT1H30M", "SUMMARY:Dentiste"),
+            _ev("UID:d", "DTSTART;TZID=Romance Standard Time:20261128T100000", "SUMMARY:Outlook"),
+        ), *NOV)
+        noel = next(x for x in o if x["uid"] == "b")
+        assert noel["journee"] and noel["debut"] == datetime(2026, 12, 24, tzinfo=UTC)
+        assert noel["fin"] == datetime(2026, 12, 26, tzinfo=UTC)
+        dentiste = next(x for x in o if x["uid"] == "c")
+        assert dentiste["fin"] == datetime(2026, 11, 27, 14, 30, tzinfo=UTC)
+        assert next(x for x in o if x["uid"] == "d")["debut"] == datetime(2026, 11, 28, 9, 0, tzinfo=UTC)
+
+    def test_repetition_exception_deplacement_annulation(self):
+        o = ical.occurrences(_cal(
+            _ev("UID:r", "DTSTART;TZID=Europe/Paris:20261102T180000", "DTEND;TZID=Europe/Paris:20261102T190000",
+                "RRULE:FREQ=WEEKLY;UNTIL=20261130", "EXDATE;TZID=Europe/Paris:20261109T180000", "SUMMARY:Sport"),
+            _ev("UID:r", "RECURRENCE-ID;TZID=Europe/Paris:20261116T180000",
+                "DTSTART;TZID=Europe/Paris:20261117T190000", "DTEND;TZID=Europe/Paris:20261117T200000",
+                "SUMMARY:Sport (déplacé)"),
+            _ev("UID:x", "DTSTART:20261120T100000Z", "STATUS:CANCELLED", "SUMMARY:Annulé"),
+        ), *NOV)
+        sport = [(x["debut"].day, x["titre"]) for x in o if x["uid"] == "r"]
+        # 2, (9 exclu), 16 → déplacé au 17, 23, 30 (UNTIL date seule, inclus)
+        assert sport == [(2, "Sport"), (17, "Sport (déplacé)"), (23, "Sport"), (30, "Sport")]
+        assert all(x["recurrent"] for x in o if x["uid"] == "r")
+        assert not any(x["uid"] == "x" for x in o)
+
+    def test_repetition_journee_et_fenetre(self):
+        o = ical.occurrences(_cal(_ev("UID:anniv", "DTSTART;VALUE=DATE:19900315", "RRULE:FREQ=YEARLY",
+                                      "SUMMARY:Anniversaire")),
+                             datetime(2026, 1, 1, tzinfo=UTC), datetime(2028, 1, 1, tzinfo=UTC))
+        assert [x["debut"].date() for x in o] == [date(2026, 3, 15), date(2027, 3, 15)]
+        assert all(x["journee"] for x in o)
+
+    def test_pas_un_agenda(self):
+        with pytest.raises(ical.ErreurIcal):
+            ical.occurrences("<html>connexion</html>", *NOV)
+
+    def test_ecrire_puis_relire(self):
+        texte, uid = ical.creer_evenement(titre="RDV notaire; signature", debut=datetime(2026, 12, 3, 14, tzinfo=UTC),
+                                          fin=datetime(2026, 12, 3, 15, tzinfo=UTC), lieu="Étude, centre-ville",
+                                          description="Apporter\nles papiers")
+        o = ical.occurrences(texte, *NOV)[0]
+        assert (o["uid"], o["titre"], o["lieu"]) == (uid, "RDV notaire; signature", "Étude, centre-ville")
+        assert o["description"] == "Apporter\nles papiers" and o["debut"].hour == 14
+        texte2, _ = ical.creer_evenement(titre="Vacances", debut=date(2026, 12, 20), fin=date(2027, 1, 4))
+        o2 = ical.occurrences(texte2, *NOV)[0]
+        assert o2["journee"] and o2["fin"] == datetime(2027, 1, 4, tzinfo=UTC)
+
+
+# ─── Faux serveurs ────────────────────────────────────────────────────────────────────
+
+ICS_URL = "https://calendar.exemple.test/ical/secret123/basic.ics"
+AGENDA = "https://dav.exemple.test/caldav/camille/perso/"
+ICS_GMAIL = _cal(_ev("UID:g1", "DTSTART:20261201T090000Z", "DTEND:20261201T100000Z", "SUMMARY:Réunion Gmail"))
+
+
+class Faux:
+    def __init__(self):
+        self.ics = {ICS_URL: ICS_GMAIL, "https://calendar.exemple.test/page.html": "<html>pas un agenda</html>"}
+        self.dav: dict[str, tuple[str, str]] = {
+            AGENDA + "a.ics": ('"e1"', _cal(_ev("UID:s1", "DTSTART:20261202T080000Z", "DTEND:20261202T090000Z",
+                                                "SUMMARY:Synology")))}
+        self.n = 1
+        self.requetes: list[tuple[str, str]] = []
+
+    def __call__(self, req: httpx.Request) -> httpx.Response:
+        url = str(req.url)
+        self.requetes.append((req.method, url))
+        if req.method == "GET":
+            return httpx.Response(200, text=self.ics[url]) if url in self.ics else httpx.Response(404)
+        if req.method == "REPORT":
+            reps = "".join(
+                f"<d:response><d:href>{escape(h.replace('https://dav.exemple.test', ''))}</d:href><d:propstat><d:prop>"
+                f"<d:getetag>{escape(e)}</d:getetag><c:calendar-data>{escape(v)}</c:calendar-data></d:prop>"
+                "<d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>"
+                for h, (e, v) in self.dav.items())
+            return httpx.Response(207, content=('<?xml version="1.0"?><d:multistatus xmlns:d="DAV:" '
+                                                f'xmlns:c="urn:ietf:params:xml:ns:caldav">{reps}</d:multistatus>').encode())
+        if req.method == "PUT":
+            if req.headers.get("If-None-Match") == "*" and url in self.dav:
+                return httpx.Response(412)
+            self.n += 1
+            self.dav[url] = (f'"e{self.n}"', req.content.decode())
+            return httpx.Response(201, headers={"ETag": f'"e{self.n}"'})
+        if req.method == "DELETE":
+            self.dav.pop(url, None)
+            return httpx.Response(204)
+        return httpx.Response(405)
+
+
+@pytest.fixture
+def faux(monkeypatch):
+    f = Faux()
+    t = httpx.MockTransport(f)
+    monkeypatch.setattr(carnet, "TRANSPORT", t)
+    monkeypatch.setattr(synchro, "TRANSPORT", t)
+    return f
+
+
+@pytest_asyncio.fixture
+async def client(db_session):
+    from database import get_db
+    from main import app
+
+    async def override_get_db():
+        yield db_session
+
+    app.dependency_overrides[get_db] = override_get_db
+    yield app, AsyncClient(transport=ASGITransport(app=app), base_url="http://test")
+    app.dependency_overrides.clear()
+
+
+async def _personne(db, nom) -> Utilisateur:
+    u = Utilisateur(emetteur="test", sub=str(uuid.uuid4()), nom=nom, role="utilisateur")
+    db.add(u)
+    await db.flush()
+    return u
+
+
+async def _compte(db, qui) -> DavCompte:
+    c = DavCompte(utilisateur_id=qui.id, libelle="Synology", url_caldav="https://dav.exemple.test/caldav/",
+                  identifiant="camille", secret_chiffre=crypto.encrypt("mdp-fictif"), tls_verifier=True,
+                  collections=[{"type": "agenda", "nom": "Perso", "url": AGENDA, "composants": ["VEVENT", "VTODO"]},
+                               {"type": "agenda", "nom": "Tâches", "url": "https://dav.exemple.test/t/",
+                                "composants": ["VTODO"]},
+                               {"type": "carnet", "nom": "Contacts", "url": "https://dav.exemple.test/c/"}])
+    db.add(c)
+    await db.flush()
+    return c
+
+
+def _en_tant_que(app, qui):
+    from routers.dav import exiger_utilisateur
+    app.dependency_overrides[exiger_utilisateur] = lambda: qui
+
+
+DECEMBRE = {"debut": "2026-12-01T00:00:00Z", "fin": "2027-01-01T00:00:00Z"}
+
+
+class TestRoutes:
+    @pytest.mark.asyncio
+    async def test_vue_unique_ics_et_caldav_puis_rdv(self, client, db_session, faux, monkeypatch):
+        monkeypatch.setattr(synchro, "fenetre", lambda maintenant=None: NOV)
+        app, c = client
+        camille = await _personne(db_session, "Camille")
+        compte = await _compte(db_session, camille)
+        _en_tant_que(app, camille)
+        async with c:
+            dispo = (await c.get("/api/agenda/sources")).json()["disponibles"]
+            assert [d["nom"] for d in dispo] == ["Perso"], "ni la liste de tâches seule, ni le carnet"
+            dav = await c.post("/api/agenda/sources/caldav", json={"dav_compte_id": str(compte.id), "url": AGENDA})
+            assert dav.status_code == 201, dav.text
+            assert dav.json()["ecriture"] is True, "le premier agenda CalDAV devient l'agenda Matothèque"
+            ics = await c.post("/api/agenda/sources/ics",
+                               json={"libelle": "Gmail perso", "url": ICS_URL.replace("https", "webcal")})
+            assert ics.status_code == 201, ics.text
+            assert ics.json()["url"] is None and ics.json()["couleur"] != dav.json()["couleur"]
+            evs = (await c.get("/api/agenda/evenements", params=DECEMBRE)).json()["evenements"]
+            assert sorted(e["titre"] for e in evs) == ["Réunion Gmail", "Synology"]
+            gmail = next(e for e in evs if e["titre"] == "Réunion Gmail")
+            assert gmail["source"] == "Gmail perso" and gmail["supprimable"] is False
+            # RDV créé ici → écrit sur le serveur CalDAV de l'agenda Matothèque.
+            cree = await c.post("/api/agenda/evenements", json={
+                "titre": "Notaire", "debut": "2026-12-03T14:00:00+01:00", "fin": "2026-12-03T15:00:00+01:00",
+                "lieu": "Étude"})
+            assert cree.status_code == 201, cree.text
+            assert cree.json()["debut"].startswith("2026-12-03T13:00") and cree.json()["supprimable"] is True
+            assert any("Notaire" in v for _e, v in faux.dav.values())
+            journee = await c.post("/api/agenda/evenements", json={"titre": "Congés", "journee": True,
+                                                                   "debut": "2026-12-21", "fin": "2026-12-23"})
+            assert journee.json()["fin"].startswith("2026-12-24"), "fin incluse côté écran, exclusive en iCal"
+            lecture_seule = await c.delete(f"/api/agenda/evenements/{gmail['id']}")
+            sup = await c.delete(f"/api/agenda/evenements/{cree.json()['id']}")
+            apres = (await c.get("/api/agenda/evenements", params=DECEMBRE)).json()["evenements"]
+            # Retirer l'abonnement : sa copie disparaît, rien n'est demandé au fournisseur.
+            avant = len(faux.requetes)
+            retrait = await c.delete(f"/api/agenda/sources/{ics.json()['id']}")
+            sans_gmail = (await c.get("/api/agenda/evenements", params=DECEMBRE)).json()["evenements"]
+        assert lecture_seule.status_code == 409
+        assert sup.status_code == 200 and not any("Notaire" in v for _e, v in faux.dav.values())
+        assert sorted(e["titre"] for e in apres) == ["Congés", "Réunion Gmail", "Synology"]
+        assert retrait.status_code == 200 and len(faux.requetes) == avant
+        assert sorted(e["titre"] for e in sans_gmail) == ["Congés", "Synology"]
+        src = (await db_session.execute(select(AgendaSource))).scalars().all()
+        assert len(src) == 1 and src[0].type == "caldav"
+
+    @pytest.mark.asyncio
+    async def test_ics_refuse_si_pas_un_agenda(self, client, db_session, faux):
+        app, c = client
+        camille = await _personne(db_session, "Camille")
+        _en_tant_que(app, camille)
+        async with c:
+            html = await c.post("/api/agenda/sources/ics",
+                                json={"libelle": "x", "url": "https://calendar.exemple.test/page.html"})
+            absent = await c.post("/api/agenda/sources/ics",
+                                  json={"libelle": "x", "url": "https://calendar.exemple.test/rien.ics"})
+            ftp = await c.post("/api/agenda/sources/ics", json={"libelle": "x", "url": "ftp://exemple.test/a.ics"})
+            sans_ecriture = await c.post("/api/agenda/evenements", json={"titre": "x", "journee": True,
+                                                                         "debut": "2026-12-01", "fin": "2026-12-01"})
+        assert html.status_code == absent.status_code == ftp.status_code == 422
+        assert "iCal" in html.json()["detail"] and "réinitialisée" in absent.json()["detail"]
+        assert sans_ecriture.status_code == 409
+        assert (await db_session.execute(select(AgendaSource))).scalars().all() == []
+
+    @pytest.mark.asyncio
+    async def test_agendas_d_un_autre_invisibles(self, client, db_session, faux, monkeypatch):
+        monkeypatch.setattr(synchro, "fenetre", lambda maintenant=None: NOV)
+        app, c = client
+        camille, dominique = await _personne(db_session, "Camille"), await _personne(db_session, "Dominique")
+        compte = await _compte(db_session, dominique)
+        s = AgendaSource(utilisateur_id=dominique.id, type="caldav", libelle="Perso", dav_compte_id=compte.id,
+                         url=AGENDA, ecriture=True)
+        db_session.add(s)
+        await db_session.flush()
+        await synchro.synchroniser_source(db_session, s)
+        eid = str((await db_session.execute(select(AgendaEvenement.id))).scalar())
+        _en_tant_que(app, camille)
+        async with c:
+            evs = (await c.get("/api/agenda/evenements", params=DECEMBRE)).json()["evenements"]
+            sources = (await c.get("/api/agenda/sources")).json()
+            mod = await c.patch(f"/api/agenda/sources/{s.id}", json={"actif": False})
+            sup = await c.delete(f"/api/agenda/evenements/{eid}")
+            dav = await c.post("/api/agenda/sources/caldav", json={"dav_compte_id": str(compte.id), "url": AGENDA})
+            periode = await c.get("/api/agenda/evenements", params={"debut": "2026-01-01T00:00:00Z",
+                                                                    "fin": "2028-01-01T00:00:00Z"})
+        assert evs == [] and sources == {"sources": [], "disponibles": []}
+        assert mod.status_code == sup.status_code == dav.status_code == 404
+        assert periode.status_code == 422
