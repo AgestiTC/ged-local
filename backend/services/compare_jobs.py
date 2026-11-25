@@ -70,6 +70,23 @@ async def _recommandation(etat: dict, grille: dict | None, instructions: str | N
                              etat.get("synthese"), instructions, model, ollama)
 
 
+def _pct_critere(idx: int, total: int, faits: int, nb_criteres: int) -> int:
+    """Avancement du job quand le candidat `idx` (1-based) a `faits` critères évalués sur
+    `nb_criteres`. Même échelle que l'avancement par candidat : `total + 1` parts, la dernière
+    pour la synthèse."""
+    part = (idx - 1) + (faits / nb_criteres if nb_criteres else 1)
+    return int(100 * part / (total + 1))
+
+
+def _evt_critere_fait(nom: str, idx: int, total: int, titre: str, note, note_max, ok: bool,
+                      faits: int, nb_criteres: int) -> dict:
+    """Événement « critère évalué » : l'écran coche le critère, avec sa note. Rien du texte de
+    l'avis — il reste dans le résultat, comme avant."""
+    return {"groupe": nom, "statut": "running", "index": idx, "total": total,
+            "critere_fait": titre, "note": note, "note_max": note_max, "ok": ok,
+            "pas": faits, "pas_total": nb_criteres}
+
+
 @register("comparatif")
 async def handler_comparatif(ctx: JobContext) -> dict:
     """
@@ -155,18 +172,26 @@ async def handler_comparatif(ctx: JobContext) -> dict:
             # Grille d'analyse : UN appel par critère (avis + note), les pièces citées par le
             # critère passant en tête du contexte. Plus long, mais chaque note est motivée.
             valeurs, evaluations, nb_ok = {}, {}, 0
-            for critere in grille.criteres:
+            nb_criteres = len(grille.criteres)
+            for pas, critere in enumerate(grille.criteres):
                 if ctx.cancelled:
                     break
+                # `pas` / `pas_total` : la barre avance PAR CRITÈRE, pas seulement par candidat
+                # (elle restait à 0 % pendant tout le 1er candidat — demande du 01/10/2026).
                 await emettre({"groupe": nom, "statut": "running", "index": idx, "total": total,
-                               "message": f"{nom} — {critere.titre}"})
+                               "message": f"{nom} — {critere.titre}", "pas": pas, "pas_total": nb_criteres})
                 contexte = await passages_pertinents(critere, docs, budget=budget_candidat)
+                note_max = echelle_critere(critere, grille)
                 avis, note, ok_c = await evaluer_critere(nom, critere, docs, instructions, model, ollama,
-                                                         contexte=contexte, note_max=echelle_critere(critere, grille), bareme=grille.bareme,
+                                                         contexte=contexte, note_max=note_max, bareme=grille.bareme,
                                                          exigences=await exigences_pour(critere), causes=causes)
                 nb_ok += ok_c
                 evaluations[str(critere.ligne)] = {"avis": avis, "note": note}
-                valeurs[critere.titre] = valeur_lisible(avis, note, echelle_critere(critere, grille))
+                valeurs[critere.titre] = valeur_lisible(avis, note, note_max)
+                await ctx.report(_pct_critere(idx, total, pas + 1, nb_criteres),
+                                 f"Analyse de « {nom} » ({idx}/{total}) — critère {pas + 1}/{nb_criteres}")
+                await emettre(_evt_critere_fait(nom, idx, total, critere.titre, note, note_max, bool(ok_c),
+                                                pas + 1, nb_criteres))
             # Seconde chance pour les critères en échec : le GPU est partagé, un pic de charge
             # (504 de la passerelle après 300 s, le 01/10/2026) ne doit pas laisser une case vide.
             for critere in grille.criteres:
@@ -183,6 +208,10 @@ async def handler_comparatif(ctx: JobContext) -> dict:
                     nb_ok += 1
                     evaluations[str(critere.ligne)] = {"avis": avis, "note": note}
                     valeurs[critere.titre] = valeur_lisible(avis, note, echelle_critere(critere, grille))
+                    # Le critère repêché passe de « échec » à coché à l'écran.
+                    await emettre(_evt_critere_fait(nom, idx, total, critere.titre, note,
+                                                    echelle_critere(critere, grille), True,
+                                                    nb_criteres, nb_criteres))
             ok = nb_ok > 0
             ligne = {"nom": nom, "valeurs": valeurs, "evaluations": evaluations}
         else:

@@ -6,6 +6,25 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.223.0] — 2026-11-25 — Comparatif : la progression avance critère par critère
+
+### Amélioré
+- **Rapports › Comparatif avec une grille d'analyse** : la barre restait à **0 %** pendant tout le
+  1ᵉʳ candidat, car elle n'avançait qu'au changement de candidat. Elle avance maintenant **après
+  chaque critère**.
+  - Sous le candidat en cours : **l'étape** (« 2.1-Délais · critère 3/8 », « … (nouvel essai) »).
+  - Chaque critère évalué apparaît **coché, avec sa note** (« ✓ Délais · 3/5 »), ou en rouge s'il a
+    échoué. Un critère repêché au nouvel essai passe au vert.
+  - Le **temps restant** s'estime dès le 1ᵉʳ critère (avant : après le 1ᵉʳ candidat entier).
+- Le widget « Tâches » suit lui aussi l'avancement par critère.
+- Sans grille, rien ne change : un seul appel IA par candidat, donc rien de plus fin à montrer.
+- Le flux ne transporte que le titre du critère et sa note. Le texte de l'avis reste dans le
+  résultat, comme avant.
+
+Aucune étape applicative.
+
+---
+
 ## [v1.222.0] — 2026-11-25 — « Remplir un modèle » suivi dans le panneau Résultat
 
 ### Ajouté
