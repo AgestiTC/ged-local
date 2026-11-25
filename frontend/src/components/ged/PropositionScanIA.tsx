@@ -97,8 +97,20 @@ export default function PropositionScanIA({ item, gecoPossible, busy, onConfirme
   const local = item.proposition_ia?.local
   const geco = item.proposition_ia?.geco
   const accord = memeAvis(local, geco)
+  const doublon = item.proposition_ia?.doublon
   return (
     <div className="space-y-2">
+      {doublon && (
+        <div role="status" className="rounded-md border border-amber-300 bg-amber-50 px-2 py-1.5 text-xs text-amber-900 flex flex-wrap items-center gap-1.5">
+          <AlertTriangle size={13} />
+          <span>
+            Ce papier semble <strong>déjà présent</strong> ({pourcent(doublon.similarite)} de ressemblance) :
+            <strong> {doublon.nom}</strong> <span className="text-amber-800">({cheminCourt(doublon.chemin)})</span>.
+            Vérifiez avant de ranger ; si c'est le même, retirez ce scan de la boîte.
+          </span>
+          <Link to={`/ged?doc=${doublon.document_id}`} className="underline">voir l'autre</Link>
+        </div>
+      )}
       {enAttenteIA(item) && (
         <p className="text-xs text-violet-700 flex items-center gap-1.5"><Loader2 size={12} className="animate-spin" /> L'IA locale lit ce scan pour proposer un nom et un dossier…</p>
       )}

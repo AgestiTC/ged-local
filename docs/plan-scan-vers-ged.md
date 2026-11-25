@@ -268,7 +268,7 @@ appuyer sur un bouton) ; A sert quand on veut choisir le profil avant, ou scanne
 
 - **Séparation de liasse** : page blanche ou feuille séparatrice QR → un PDF par pièce.
 - **Nommage par l'IA** : `{date}_{emetteur}_{type}` lus dans le texte OCR, proposés, jamais imposés.
-- **Doublon de re-scan** : deux scans de la même pièce n'ont pas le même SHA256 ; il faudra une
+- ✅ *(livré le 25/11, v1.240.0 : `services/scan_doublon.py` — candidats par l'index plein texte sur les numéros distinctifs (OU), ressemblance mots + nombres ≥ 0,8 ; bandeau sur la carte, exclu de « Valider les propositions sûres », rien de supprimé)* **Doublon de re-scan** : deux scans de la même pièce n'ont pas le même SHA256 ; il faudra une
   similarité de texte (le `pertinence.py` existant peut servir) pour dire « déjà là ».
 - **Scan dégradé** : contrôle croisé OCR + vision (`qwen2.5vl:7b`), cf. plan qualité OCR.
 - **Scan → contributeurs** : une facture d'assmat scannée dans le profil *Pajemploi* alimente le

@@ -569,6 +569,7 @@ async def ranger_sures(body: RangerSuresIn, request: Request, db: AsyncSession =
         prop = (scan.proposition_ia or {}).get("local") if scan else None
         if (not scan or scan.statut != "indexe" or not scan_proposition.a_jour_pour(scan)
                 or not scan_proposition.est_sure(prop, seuil)
+                or (scan.proposition_ia or {}).get("doublon")   # re-scan probable : l'utilisateur décide
                 or (scan.utilisateur_id is not None and uid is not None and scan.utilisateur_id != uid)):
             ignores += 1
             continue

@@ -435,7 +435,9 @@ async def lister_boite(db: AsyncSession, tout: bool = False, limite: int = 200,
                                           tags=(m.tags if m else None), nom=d.nom, texte=d.texte_extrait)
         ligne = serialiser(s, d, m, proposition)
         locale = (s.proposition_ia or {}).get("local")
-        ligne["proposition_sure"] = scan_proposition.est_sure(locale, seuil) and scan_proposition.a_jour_pour(s)
+        # Un papier probablement déjà rangé (re-scan) ne part jamais dans un rangement groupé.
+        ligne["proposition_sure"] = (scan_proposition.est_sure(locale, seuil) and scan_proposition.a_jour_pour(s)
+                                     and not (s.proposition_ia or {}).get("doublon"))
         resultat.append(ligne)
     return resultat
 

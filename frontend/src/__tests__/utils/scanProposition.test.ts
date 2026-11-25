@@ -60,6 +60,9 @@ describe('décisions d’affichage', () => {
     const range = item({ id: 'c', statut: 'range', proposition_sure: true, proposition_ia: { local: prop() } })
     const sansProfil = item({ id: 'd', proposition_sure: true, proposition_ia: { local: prop({ profil_id: null }) } })
     expect(scansSurs([sur, pasSur, range, sansProfil]).map(i => i.id)).toEqual(['a'])
+    const doublon = item({ id: 'e', proposition_sure: true, proposition_ia: { local: prop(),
+      doublon: { document_id: 'x', nom: 'facture.pdf', chemin: 'smb://nas/F/x.pdf', similarite: 0.9 } } })
+    expect(scansSurs([sur, doublon]).map(i => i.id)).toEqual(['a'])   // re-scan probable : jamais en groupe
   })
   it('attente de l’IA : indexé, avec document, sans proposition locale', () => {
     expect(enAttenteIA(item())).toBe(true)

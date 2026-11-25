@@ -203,6 +203,19 @@ describe('Boîte à scans — proposition de l’IA', () => {
     useAuthStore.setState({ wikiUrl: null } as never)
   })
 
+  it('re-scan probable : bandeau avec le document déjà présent et le lien pour le voir', async () => {
+    api.inbox.mockResolvedValue({ scans: [scan('a', { proposition_ia: { local: prop(),
+      doublon: { document_id: 'd-ancien', nom: 'facture-origine.pdf', chemin: 'smb://nas/Documents/Factures/2026/x.pdf', similarite: 0.91 } } })],
+      nouveaux: 0, boite_chemin: '' })
+    await rendre()
+    const bandeau = hote.querySelector('[role="status"]')
+    expect(bandeau?.textContent).toContain('déjà présent')
+    expect(bandeau?.textContent).toContain('91 %')
+    expect(bandeau?.textContent).toContain('facture-origine.pdf')
+    expect(bandeau?.querySelector('a')?.getAttribute('href')).toBe('/ged?doc=d-ancien')
+    expect(api.retirer).not.toHaveBeenCalled()                      // rien n'est retiré tout seul
+  })
+
   it('sans proposition de l’IA : message d’attente et saisie à la main', async () => {
     api.inbox.mockResolvedValue({ scans: [scan('a')], nouveaux: 0, boite_chemin: '' })
     await rendre()
