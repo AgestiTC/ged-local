@@ -37,4 +37,7 @@ class DavCompte(Base):
     collections: Mapped[list | None] = mapped_column(JSONB)
     verifie_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     erreur: Mapped[str | None] = mapped_column(Text)
+    # Synchro des carnets → contacts_cache (D4) : dernière passe et motif du dernier échec.
+    contacts_synchro_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    contacts_erreur: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

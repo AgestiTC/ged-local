@@ -339,6 +339,7 @@ _inventaire_task: asyncio.Task | None = None   # tournée de nuit de l'inventair
 _docs_cockpit_task: asyncio.Task | None = None   # relevé des docs déposées par le cockpit (BookStack)
 _rattrapage_task: asyncio.Task | None = None   # rattrapage de nuit (erreurs, analyse IA, vecteurs)
 _mail_releve_task: asyncio.Task | None = None  # relève périodique des boîtes mail (étape 14)
+_contacts_task: asyncio.Task | None = None  # synchro périodique des carnets de contacts (D4)
 
 
 def register(job_type: str):
@@ -1351,6 +1352,11 @@ async def start() -> None:
         from services.mail import releve as _releve
         global _mail_releve_task
         _mail_releve_task = asyncio.create_task(_releve.planificateur())
+    # Synchro des carnets de contacts (D4) : là où sa tâche est enregistrée.
+    if "contacts_synchro" in _HANDLERS:
+        from services.contacts import synchro as _contacts
+        global _contacts_task
+        _contacts_task = asyncio.create_task(_contacts.planificateur())
     log.info("Worker de jobs démarré", concurrence_gpu=CONCURRENCE_GPU, concurrence_io=CONCURRENCE_IO,
              handlers=sorted(_HANDLERS))
 

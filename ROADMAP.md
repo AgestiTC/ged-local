@@ -678,7 +678,7 @@ D4 → D5 → D6 → D7 → D8 → D9 → 16 → 17 → 18 → 19.
       M5 PJ rangées dans l'arborescence de référence (contrat des scans réutilisé) · M6 vue remplie ·
       M7 aide. **T-1 à T-5 retenues (« go » de Thomas, 25/11).** M1 fait le 25/11 (en-têtes de tri + vraies PJ) ;
       suivant : M1b (dossier Spam en lecture) puis M3 abonnements.
-- [ ] D4 — Contacts : base commune, sources, dédoublonnage, liens mails / nounou / dossiers.
+- [~] *(v1.244.0, 25/11 : menu Contacts — carnets CardDAV des comptes DAV, copie `contacts_cache`, synchro 15 min + « Synchroniser », création / modification / suppression écrites sur le serveur (ETag : jamais d'écrasement ; photo et champs Android gardés), doublons e-mail / téléphone proposés + fusion décidée, route « qui est cet expéditeur ? » ; vérifié contre un Radicale jetable ; reste : afficher l'expéditeur connu dans Mes mails (avec la session tri des mails), liens nounou / dossiers, sources Google / Microsoft.)* D4 — Contacts : base commune, sources, dédoublonnage, liens mails / nounou / dossiers.
 - [ ] D5 — Agenda unique : sources en lecture, agenda Matothèque, RDV depuis un mail, jalons publiés.
 - [ ] D6 — Tâches : VTODO, écran, tâche depuis un mail, reprise de la liste de courses HA.
 - [ ] D7 — Home Assistant : rappels vocaux seulement si `person = home`, blueprint, « Tester ».
