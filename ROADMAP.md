@@ -529,7 +529,7 @@ fait perdre des jours auxquels on avait droit.
       l'enfant** est ouvert au conjoint ou partenaire de la personne qui accouche, quel que soit
       son genre. Un écran qui dit « le père » se trompe pour une partie de ses utilisateurs, et
       leur laisse croire qu'ils n'y ont pas droit.
-- [~] *(audit 24/11 : reprise et fractionnement livrés (v1.109.0), préavis en échéances ; reste : champ « employeur prévenu oui/non ».)* Par parent : **date de reprise souhaitée**, **fractionnement** envisagé, **employeur
+- [x] *(FAIT v1.224.0, 25/11 : case « Employeur prévenu » sur chaque préavis = `fait` du jalon posé (même case que le planning, coupe les alertes) ; reprise et fractionnement en v1.109.0.)* Par parent : **date de reprise souhaitée**, **fractionnement** envisagé, **employeur
       prévenu ou non**. C'est le dernier point qui a une échéance dure — la demande se dépose
       **avec un préavis**, et l'oublier coûte le congé lui-même, pas un rappel à l'ordre.
 - [x] *(audit 24/11 : livré v1.109.0 : simuler puis valider par groupe, échéances de préavis.)* **Les jalons sortent dans le planning** du dossier, aux dates calculées : début et fin de
@@ -1724,7 +1724,7 @@ démarrage. Le reste du LXC répondait : ni disque (27 %), ni mémoire (pas de c
     `ged.tclement.fr` (NPMplus) ; mode Template produit un `.docx` (barre d'export à adapter si besoin).
 
 - **⑥ Corrections UX (retours user 18/07)** :
-  - [~] *(audit 24/11 : garde-fous v1.26.0 / v1.57.4, % par job dans le widget ; reste : recompter le total en fin d'énumération (③).)* **🐞 % de progression faux dans le widget « Tâches »** — **① garde-fou livré (v1.57.4)** :
+  - [x] *(audit 24/11 puis 25/11 : ③ SANS OBJET — le total n'est plus une estimation : `_prog_total(len(fichiers))` après la liste COMPLÈTE, local comme SMB (`routers/sources.py`) ; ② progression par job et ④ phase « Énumération des fichiers… » déjà en place.)* **🐞 % de progression faux dans le widget « Tâches »** — **① garde-fou livré (v1.57.4)** :
         l'endpoint `/sources/{id}/progression` borne désormais `fait ≤ total` + renvoie un `pct` clampé
         [0,100] ; `IndexedSourcesSummary` l'utilise (plus de « 40047/34290 » ni > 100 %). Le message JOB
         (`job_handlers`) était déjà borné. **Reste ②③④** (progression PAR job) = chantier de fond séparé.

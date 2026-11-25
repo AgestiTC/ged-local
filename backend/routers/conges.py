@@ -156,14 +156,27 @@ def _plan(data: dict, terme: date) -> calcul.Plan:
     )
 
 
-def _parent(p: calcul.PlanParent) -> dict:
+def _suivi_preavis(p: calcul.PlanParent, e, poses: dict[str, Jalon]) -> dict:
+    """« Employeur prévenu ? » (25/11/2026) — le SUIVI vit sur le jalon du préavis, posé par la
+    validation : cocher « fait » ici ou dans le planning, c'est la même case. Il survit donc à un
+    changement de scénario (la validation ne réécrit jamais `fait`) et coupe les alertes
+    d'échéance. Pas de jalon (congé encore simulé) → rien à cocher : on le dit à l'écran."""
+    j = poses.get(f"{PREFIXE_ORIGINE}{p.parent}:{e.cle}")
+    return {"jalon_id": str(j.id) if j else None,
+            "prevenu": bool(j and j.fait),
+            "prevenu_le": j.fait_le.date().isoformat() if j and j.fait and j.fait_le else None}
+
+
+def _parent(p: calcul.PlanParent, poses: dict[str, Jalon] | None = None) -> dict:
+    poses = poses or {}
     return {
         "periodes": [{"cle": x.cle, "libelle": x.libelle, "debut": x.debut.isoformat(),
                       "fin": x.fin.isoformat(), "jours": x.jours, "obligatoire": x.obligatoire,
                       "paye_par": x.paye_par, "note": x.note} for x in p.periodes],
         "echeances": [{"cle": e.cle, "libelle": e.libelle, "date": e.date.isoformat(),
                        "note": e.note, "obligatoire": e.obligatoire,
-                       "depassee": e.date < date.today()} for e in p.echeances],
+                       "depassee": e.date < date.today(), **_suivi_preavis(p, e, poses)}
+                      for e in p.echeances],
         "alertes": [{"niveau": a.niveau, "message": a.message} for a in p.alertes],
         "reprise": p.reprise.isoformat() if p.reprise else None,
     }
@@ -306,7 +319,9 @@ async def _reponse(db: AsyncSession, data: dict, dossier_id) -> dict:
     empreintes = data.get("agenda_empreintes") or {}
 
     comptes: dict[str, int] = {}
-    for j in await _poses(db, dossier_id):
+    poses = await _poses(db, dossier_id)
+    par_origine = {j.origine: j for j in poses}
+    for j in poses:
         g = _groupe_de_origine(j.origine)
         comptes[g] = comptes.get(g, 0) + 1
 
@@ -333,8 +348,8 @@ async def _reponse(db: AsyncSession, data: dict, dossier_id) -> dict:
             "naissance": plan.naissance.isoformat() if plan.naissance else None,
             "previsionnel": plan.previsionnel,
             "alertes": [{"niveau": a.niveau, "message": a.message} for a in plan.alertes],
-            "mere": _parent(plan.mere),
-            "coparent": _parent(plan.coparent),
+            "mere": _parent(plan.mere, par_origine),
+            "coparent": _parent(plan.coparent, par_origine),
         },
         "agenda": {
             # « À jour » = quelque chose a été validé, et rien de validé n'a divergé depuis.

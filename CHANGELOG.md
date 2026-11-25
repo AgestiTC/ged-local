@@ -6,6 +6,22 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.224.0] — 2026-11-25 — Congés de naissance : « Employeur prévenu »
+
+### Ajouté
+- **Dossier « Devenir parent » › Planning › Congés de naissance** : chaque préavis (« Prévenir
+  l'employeur… ») porte une case **« Employeur prévenu »**, avec la date de la coche.
+  - C'est **la même case** que « fait » sur le jalon du préavis dans le planning : la cocher à un
+    endroit la coche à l'autre, et **coupe les alertes d'échéance** de ce préavis.
+  - Elle survit à un changement de scénario : une nouvelle validation ne décoche jamais rien.
+  - Un préavis coché passe au vert, et n'est plus affiché en rouge « date passée ».
+  - Tant que le congé n'est que **simulé**, il n'y a pas encore de jalon : l'écran invite à le
+    valider dans le planning pour pouvoir cocher.
+
+Aucune étape applicative.
+
+---
+
 ## [v1.223.0] — 2026-11-25 — Comparatif : la progression avance critère par critère
 
 ### Amélioré
