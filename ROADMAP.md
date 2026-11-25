@@ -606,25 +606,25 @@ Ce qui manque à la fiche aujourd'hui : v1.106.0 a posé **une date** (« dispon
 et **un texte libre** (« jours et horaires proposés »). La capture montre qu'on peut faire
 mieux que le texte libre sans le perdre.
 
-- [ ] **Les places, en trois états — pas deux.** « Place disponible » · « disponible à partir du
+- [x] *(v1.229.0, 25/11 : `place_dispo` oui | a_partir_du | non | NULL.)* **Les places, en trois états — pas deux.** « Place disponible » · « disponible à partir du
       [date] » (déjà là) · **« pas de place sur les prochains mois »**. Et un quatrième implicite,
       **non renseigné**, qui ne doit surtout pas se lire comme « pas de place » : une fiche
       remplie à moitié au premier appel écarterait sinon quelqu'un qu'on n'a pas encore
       interrogé. C'est la même règle que le journal mensuel — un vide n'est pas un zéro.
-- [ ] **La grille d'horaires**, lundi → dimanche, **plusieurs plages par jour** (9 h–12 h puis
+- [x] *(v1.229.0 : `horaires` JSONB, 4 plages/jour au plus, validée par `services/emploi_domicile/horaires.py`, jour vide hachuré, total h/semaine.)* **La grille d'horaires**, lundi → dimanche, **plusieurs plages par jour** (9 h–12 h puis
       14 h–18 h est courant — une seule plage par jour forcerait à mentir sur la pause). Stockée
       en JSONB sur l'intervenant (`horaires: {lundi: [{debut, fin}], …}`), comme les réponses
       d'entretien : lue et écrite en bloc, jamais cherchée. Jour sans plage = ne travaille pas,
       affiché **hachuré** comme sur la capture — le trou doit se voir.
-- [ ] **Vacances scolaires** : oui · non · **non renseigné**. Pas un booléen, pour la même raison
+- [x] *(v1.229.0.)* **Vacances scolaires** : oui · non · **non renseigné**. Pas un booléen, pour la même raison
       que les places : « je n'ai pas demandé » n'est pas « non ».
-- [ ] **Le texte libre reste**, sous la grille : « sauf le mercredi pendant les vacances »,
+- [x] *(v1.229.0 : « Exceptions et précisions », sous la grille.)* **Le texte libre reste**, sous la grille : « sauf le mercredi pendant les vacances »,
       « souplesse le vendredi » n'entrent dans aucune case. La grille dit la règle, le texte les
       exceptions.
 
 #### Là où la grille rapporte vraiment
 
-- [ ] **Comparer deux candidates jour par jour** : mettre les grilles côte à côte — et, si les
+- [~] *(v1.229.0 : place, heures/semaine et vacances ajoutées à la comparaison ; reste : grilles côte à côte jour par jour et besoins du foyer.)* **Comparer deux candidates jour par jour** : mettre les grilles côte à côte — et, si les
       besoins du foyer sont saisis, **montrer les jours non couverts**. Un mercredi hachuré chez
       l'une et pas chez l'autre départage plus sûrement qu'un tarif.
 - [ ] **Pré-remplir le contrat** : les heures par semaine se **déduisent** de la grille retenue,

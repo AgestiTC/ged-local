@@ -142,6 +142,28 @@ def comparer(personnes: list[dict], checklist: list[dict]) -> Comparaison:
                  "Une place annoncée se reconfirme : c'est la première question du rappel."),
     })
 
+    # Disponibilités structurées (25/11/2026) : un « non renseigné » reste VIDE dans le tableau,
+    # jamais « non » — c'est une question à poser, pas une réponse.
+    _place = {"oui": "Place disponible", "a_partir_du": "À partir d'une date", "non": "Pas de place"}
+    comp.reperes.append({
+        "cle": "place_dispo", "libelle": "Place",
+        "valeurs": [_place.get(p.get("place_dispo") or "") for p in personnes],
+        "note": ("Une case vide = pas encore demandé, pas « pas de place »."
+                 if any(not p.get("place_dispo") for p in personnes) else
+                 "Une place annoncée se reconfirme au rappel."),
+    })
+    comp.reperes.append({
+        "cle": "heures_semaine", "libelle": "Heures par semaine (grille)",
+        "valeurs": [p.get("heures_semaine") for p in personnes],
+        "note": "Total des plages de la grille d'horaires : c'est ce chiffre qui fonde la mensualisation.",
+    })
+    comp.reperes.append({
+        "cle": "vacances_scolaires", "libelle": "Vacances scolaires",
+        "valeurs": [{"oui": "Travaille", "non": "Ne travaille pas"}.get(p.get("vacances_scolaires") or "")
+                    for p in personnes],
+        "note": "Une case vide = pas encore demandé.",
+    })
+
     comp.reperes.append({
         "cle": "places", "libelle": "Places de l'agrément",
         "valeurs": [p.get("places") for p in personnes],

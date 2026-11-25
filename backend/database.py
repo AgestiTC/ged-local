@@ -268,6 +268,11 @@ async def init_db() -> None:
         # Date de disponibilité (v1.106.0), distincte du texte libre `disponibilite` qui dit
         # les JOURS et les horaires. Même raison qu'au-dessus : la table est antérieure.
         "ALTER TABLE emploi_domicile_intervenants ADD COLUMN IF NOT EXISTS disponible_le DATE",
+        # Disponibilités structurées (v1.229.0) : places en trois états, grille d'horaires,
+        # vacances scolaires. Même raison : la table est antérieure.
+        "ALTER TABLE emploi_domicile_intervenants ADD COLUMN IF NOT EXISTS place_dispo TEXT",
+        "ALTER TABLE emploi_domicile_intervenants ADD COLUMN IF NOT EXISTS horaires JSONB",
+        "ALTER TABLE emploi_domicile_intervenants ADD COLUMN IF NOT EXISTS vacances_scolaires TEXT",
         # Dossier surveillé devenu inaccessible : la raison, visible dans Paramètres (audit
         # du 28/09/2026) — `dossiers_surveilles` existe déjà, `create_all` n'ajoute rien.
         "ALTER TABLE dossiers_surveilles ADD COLUMN IF NOT EXISTS dernier_scan_erreur TEXT",

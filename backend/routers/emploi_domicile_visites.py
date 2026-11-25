@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import date
+from typing import Literal
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse
@@ -42,6 +43,7 @@ from models.dossier import DossierThematique
 from models.emploi_domicile import Entretien, Intervenant
 from services import crypto
 from services.emploi_domicile import comparaison, contenu, profils
+from services.emploi_domicile import horaires as horaires_mod
 
 log = get_logger(__name__)
 router = APIRouter()
@@ -71,6 +73,9 @@ class IntervenantIn(BaseModel):
     tarif_annonce: str | None = None
     disponible_le: date | None = None
     disponibilite: str | None = None
+    place_dispo: Literal["oui", "a_partir_du", "non"] | None = None
+    horaires: dict | None = None
+    vacances_scolaires: Literal["oui", "non"] | None = None
     statut: str = "a_contacter"
     note: str | None = None
 
@@ -91,6 +96,10 @@ class IntervenantPatch(BaseModel):
     tarif_annonce: str | None = None
     disponible_le: date | None = None
     disponibilite: str | None = None
+    # NULL explicite = « non renseigné » (et non « non ») : c'est un état, pas une absence.
+    place_dispo: Literal["oui", "a_partir_du", "non"] | None = None
+    horaires: dict | None = None
+    vacances_scolaires: Literal["oui", "non"] | None = None
     statut: str | None = None
     note: str | None = None
     photo_accord: bool | None = None
@@ -123,6 +132,14 @@ class ReponseIn(BaseModel):
     cle: str = Field(min_length=1, max_length=100)
     avis: str | None = None            # 'ok' | 'reserve' | 'non' | null (efface l'avis)
     texte: str | None = Field(default=None, max_length=2000)
+
+
+def _grille(horaires: dict | None) -> dict | None:
+    """Grille d'horaires validée (`horaires.normaliser`), ou 422 avec le motif en français."""
+    try:
+        return horaires_mod.normaliser(horaires)
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e))
 
 
 def _serialiser_entretien(e: Entretien) -> dict:
@@ -184,6 +201,12 @@ def _serialiser_intervenant(i: Intervenant, nb_entretiens: int = 0,
         # sans recalculer la date de son côté.
         "disponible_depasse": bool(i.disponible_le and i.disponible_le < date.today()),
         "disponibilite": i.disponibilite, "statut": i.statut, "note": i.note,
+        "place_dispo": i.place_dispo,
+        "place_libelle": horaires_mod.libelle_place(
+            i.place_dispo, i.disponible_le.isoformat() if i.disponible_le else None),
+        "horaires": i.horaires,
+        "heures_semaine": horaires_mod.heures_par_semaine(i.horaires),
+        "vacances_scolaires": i.vacances_scolaires,
         "nb_entretiens": nb_entretiens,
         "prochain_rdv": _serialiser_entretien(prochain) if prochain else None,
         "created_at": i.created_at.isoformat() if i.created_at else None,
@@ -282,7 +305,9 @@ async def creer_intervenant(ref: str, body: IntervenantIn,
     """
     d = await _get_dossier(db, ref)
     _valider(body.statut, STATUTS_INTERVENANT, "statut")
-    i = Intervenant(dossier_id=d.id, **body.model_dump())
+    champs = body.model_dump()
+    champs["horaires"] = _grille(champs.get("horaires"))
+    i = Intervenant(dossier_id=d.id, **champs)
     db.add(i)
     await db.commit()
     await db.refresh(i)
@@ -309,6 +334,8 @@ async def modifier_intervenant(iid: str, body: IntervenantPatch,
     i = await _get_intervenant(db, iid)
     champs = body.model_dump(exclude_unset=True)
     _valider(champs.get("statut"), STATUTS_INTERVENANT, "statut")
+    if "horaires" in champs:
+        champs["horaires"] = _grille(champs["horaires"])
     for champ, valeur in champs.items():
         setattr(i, champ, valeur)
     await db.commit()
@@ -754,6 +781,8 @@ async def comparer_intervenants(ref: str, ids: str,
             "id": str(i.id), "nom": i.nom, "prenom": i.prenom, "statut": i.statut,
             "tarif_annonce": i.tarif_annonce, "places": i.places,
             "agrement_echeance": i.agrement_echeance, "disponible_le": i.disponible_le,
+            "place_dispo": i.place_dispo, "vacances_scolaires": i.vacances_scolaires,
+            "heures_semaine": horaires_mod.heures_par_semaine(i.horaires),
             "impression": impression,
             "reponses": fusion,
         })

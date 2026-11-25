@@ -33,6 +33,7 @@ import {
 import ChecklistEntretien from './ChecklistEntretien'
 import PhotoIntervenant from './PhotoIntervenant'
 import ContratNounou from './ContratNounou'
+import DisponibilitesNounou from './DisponibilitesNounou'
 import LoadingSpinner from '../common/LoadingSpinner'
 import { useToast } from '../common/Toast'
 import { confirmerTexte } from '../common/Confirmation'
@@ -215,12 +216,8 @@ function Fiche({ id, checklist, onRetour, onMaj }: {
             ['agrement_numero', 'N° d\'agrément', 'text'], ['agrement_echeance', 'Agrément valable jusqu\'au', 'date'],
             ['places', 'Mineurs autorisés par l\'agrément', 'number'],
             ['tarif_annonce', 'Tarif annoncé', 'text'],
-            // `type="date"` ouvre le mini-calendrier du système — sur téléphone comme sur
-            // ordinateur, sans dépendance. La saisie « à la main » reste possible.
-            ['disponible_le', 'Disponible à partir du', 'date'],
-            // Le texte libre garde ce qu'aucune date ne capture, et son libellé le dit
-            // enfin : « lundi au jeudi », « pas le mercredi après-midi ».
-            ['disponibilite', 'Jours et horaires proposés', 'text'],
+            // La date « disponible à partir du » et le texte libre des exceptions vivent désormais
+            // dans le bloc Disponibilités, sous la grille (25/11/2026).
           ] as const).map(([champ, label, type]) => (
             <label key={champ} className="flex flex-col gap-0.5">
               <span className="text-[10px] font-semibold uppercase tracking-wide text-gray-400">{label}</span>
@@ -233,6 +230,9 @@ function Fiche({ id, checklist, onRetour, onMaj }: {
             </label>
           ))}
         </div>
+
+        <DisponibilitesNounou data={data} onChange={majChamp}
+          onRecharger={async () => { await charger(); onMaj() }} />
 
         <p className="text-[11px] text-gray-400 leading-relaxed">
           Le nombre de mineurs porté sur l'agrément est un <strong>maximum simultané</strong>,
@@ -597,6 +597,12 @@ export default function VisitesNounou({ slug, checklist }: {
                   {[i.prenom, i.nom].filter(Boolean).join(' ')}
                 </span>
                 <BadgeDispo date={i.disponible_le} depasse={i.disponible_depasse} />
+                {i.place_dispo === 'oui' && (
+                  <span className="text-[11px] px-2 py-1 rounded-full border whitespace-nowrap bg-emerald-50 text-emerald-700 border-emerald-200">place disponible</span>
+                )}
+                {i.place_dispo === 'non' && (
+                  <span className="text-[11px] px-2 py-1 rounded-full border whitespace-nowrap bg-gray-50 text-gray-500 border-gray-200">pas de place</span>
+                )}
                 <span className={clsx('text-[10px] font-semibold px-1.5 py-0.5 rounded-full border whitespace-nowrap',
                   STATUTS[i.statut]?.classe)}>
                   {STATUTS[i.statut]?.label ?? i.statut}
