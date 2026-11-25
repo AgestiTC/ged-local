@@ -6,6 +6,51 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.236.0] — 2026-11-25 — Scans : l'IA propose le nom et le dossier
+
+### Ajouté
+- **Chaque scan de la boîte est lu par l'IA locale**, qui propose où le ranger et sous quel nom
+  (page **Scans**). Elle dit ce qu'elle a reconnu (type, émetteur, date, objet), le dossier choisi,
+  le nom du fichier, des tags, sa confiance et pourquoi.
+  - **Rien ne se range sans toi** : « Confirmer » range comme proposé, « Modifier » pré-remplit le
+    profil, le dossier et le nom, « Ignorer » laisse la main, « Reproposer » relance l'IA.
+  - Le dossier est choisi **parmi ceux de tes profils** (leur dossier et ses sous-dossiers réels) :
+    une réponse de l'IA hors de cette liste est écartée, et la carte le signale.
+  - Le nom vient de l'IA, nettoyé (sans accents ni caractères spéciaux, extension gardée) ; sans nom
+    utilisable, c'est le modèle de nom du profil, qui accepte maintenant `{emetteur}`, `{type}` et
+    `{objet}`.
+  - Aucun profil ne convient : l'IA suggère un profil à créer (jamais créé tout seul).
+- **« Valider les propositions sûres (N) »** : range d'un clic, après confirmation, les scans dont la
+  proposition atteint le **seuil réglable** (Paramètres › Scanners & profils, **80 %** par défaut).
+- **Selon la personne connectée** :
+  - un profil peut être **« à moi »** (proposé à toi seul, invisible pour les autres) ou partagé ;
+  - la destination d'un profil accepte `{utilisateur}` (ton compte NAS), par exemple
+    `smb://NAS-MATO/homes/{utilisateur}/Factures` ;
+  - un scan lancé depuis Matothèque est à celui qui l'a lancé ; un scan arrivé seul (bouton du
+    scanner) est reconnu et nommé dès son arrivée, puis attribué au **premier qui ouvre la boîte**,
+    qui reçoit le dossier proposé pour lui.
+- **Second avis de GECO** (administrateur, bouton « IA GECO » activé) : « Demander l'avis de GECO »
+  sur une carte, après confirmation de l'envoi. Pour un scan **santé ou confidentiel**, un
+  avertissement demande un **second accord**, inscrit au journal d'activité avant tout envoi.
+  Les deux avis s'affichent côte à côte, et leur accord est signalé.
+
+### Choix assumés
+- La proposition automatique est **toujours locale** : une tâche de fond ne peut pas envoyer vers
+  GECO, même quand le bouton général est sur « IA GECO ».
+- **Aucun nouveau réglage de modèle** : la proposition utilise le modèle de l'usage
+  `classement_plan` (celui du plan de classement du Rangement). Sa consigne `scan.rangement` se
+  modifie dans Paramètres › Prompts système.
+
+### Pas encore
+- Apprendre de tes corrections pour proposer mieux la fois suivante (phase 5.5).
+- Le guide `setup-scanners.md` et la page d'aide BookStack (phase 5.6).
+
+### Étapes applicatives
+- **Paramètres › Scanners & profils** : vérifier le **dossier de la boîte à scans**, puis créer ou
+  ajuster les **profils** (dossier, mots-clés, « à moi »). L'IA ne propose que parmi les profils
+  actifs : sans profil, elle reconnaît et nomme le scan, mais ne propose pas de dossier.
+- Les colonnes nécessaires s'ajoutent seules au démarrage.
+
 ## [v1.235.0] — 2026-11-25 — Bouton 🔄 « Relever mes mails » dans la barre du haut
 
 ### Ajouté
