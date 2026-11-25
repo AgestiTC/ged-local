@@ -777,6 +777,12 @@ eSCL par NAPS2).
       eSCL → même client que la phase 2. Plus de PC allumé.
 - [ ] **Phase 4 — Confort** (non planifié) : séparation de liasse, nommage IA, doublon de
       re-scan (SHA256 insuffisant), contrôle croisé OCR+vision.
+- [ ] **Phase 5 — Proposition de rangement par l'IA** *(demandée le 25/11/2026, plan §6 phase 5)* :
+      reconnaissance du scan (type, émetteur, date, objet) → profil + sous-dossier (liste fermée) +
+      nom + tags + confiance ; IA **locale** automatique, **GECO** en second avis sur clic
+      (administrateur, hors santé/confidentiel) ; modèles inchangés (`classement_plan`), consigne
+      `scan.rangement` au registre ; rien ne bouge sans clic. Étapes 5.1 → 5.6.
+      **À trancher par Thomas** : seuil « sûre », exclusions GECO, proposition automatique.
 - [x] ❌ **Tranché** : pas de scan « depuis le navigateur » (aucune API), pas de pilote Brother
       dans le conteneur, pas d'app cloud constructeur, pas de rangement sans confirmation.
 

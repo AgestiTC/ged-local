@@ -1,6 +1,7 @@
 # Plan — Scanner directement dans la GED (Canon G3570 + Brother ADS-1200)
 
 > **État au 18/11/2026** : phases 0 à 2 **livrées** en v1.103.0 (+ correctifs v1.103.1 → v1.104.4) ; phase 3 (Brother) en partie ; phase 4 non planifiée.
+> **25/11/2026** : ajout de la **phase 5** — proposition de rangement par l'IA (locale automatique, GECO en second avis sur clic), à coder.
 
 > **État : phases 0, 1 et 2 codées le 11/09/2026** (guide : [setup-scanners.md](setup-scanners.md)) ;
 > à brancher sur le matériel (§8). Demandé le 11/09/2026.
@@ -274,6 +275,105 @@ appuyer sur un bouton) ; A sert quand on veut choisir le profil avant, ou scanne
   contributeur `emploi-domicile` de l'aide à la déclaration.
 - Redressement / rotation : laisser au pilote (NAPS2 et iPrint&Scan le font très bien).
 
+> Le **nommage par l'IA** ci-dessus est repris et cadré dans la **phase 5**.
+
+### Phase 5 — Proposition de rangement par l'IA (locale, et GECO en second avis) — *demandée le 25/11/2026*
+
+> Demande : *« pour les scans (`/scans`), prévoir une proposition de rangement en fonction de la
+> reconnaissance du scan par l'IA locale et/ou GECO. Laisser la gestion des modèles comme
+> existante, mais la reconnaissance et l'aide à la proposition de rangement par IA est un gros
+> plus. »*
+
+**Constat (code au 25/11, v1.230.0).** La « proposition » du mode `ia_confirme`
+(`scan_service.proposer_profil`) **n'appelle aucune IA** : elle compte les mots-clés du profil
+retrouvés dans la catégorie, les tags et le texte. Elle est rapide et explicable, mais muette
+tant que les profils n'ont pas de mots-clés, et elle ne sait choisir **qu'un profil** : ni le
+sous-dossier, ni le nom, ni l'émetteur. La phase 5 ajoute une vraie **reconnaissance** du scan
+(type de pièce, émetteur, date, objet) et en tire une **proposition de rangement complète**,
+que l'utilisateur confirme, corrige ou refuse. Les invariants de §3 ne bougent pas : **aucun
+déplacement sans clic**, journal `reorg_moves`, annulable.
+
+#### Ce que l'IA propose, pour chaque scan de la boîte
+
+| Élément | Exemple | Garde-fou du code |
+|---|---|---|
+| **Reconnaissance** | « Facture · EDF · 12/11/2026 · électricité oct. 2026 » | champs vides acceptés ; date relue par le code (format `AAAA-MM-JJ`, sinon ignorée) |
+| **Profil** | *Facture* | doit être un profil **actif** existant, sinon rejeté |
+| **Destination** | `Factures/2026/Énergie` | **liste fermée** : destinations des profils + leurs sous-dossiers réels (liste SMB bornée) ; hors liste = rejeté, comme `rangement.plan` |
+| **Nom** | `2026-11-12_edf_facture.pdf` | gabarit du profil (`modele_nom`) + placeholders `{emetteur}` / `{type}` / `{objet}` passés au nettoyage existant (nom sûr, borné) |
+| **Tags** | `énergie`, `edf` | fusionnés à ceux du profil, jamais à leur place |
+| **Confiance + raison** | 0,86 · « en-tête EDF, montant TTC, échéance » | affichées ; servent au seuil « proposition sûre » |
+| **Nouveau profil** *(si aucun ne va)* | « Créer le profil *Impôts* → `Administratif/Impôts/{annee}` ? » | **jamais créé seul** : ouvre le formulaire de profil pré-rempli |
+
+Les mots-clés actuels **restent** : ils tournent d'abord (gratuits, instantanés) et l'IA les
+reçoit comme indice. Quand les deux s'accordent, la carte l'affiche (« mots-clés et IA
+d'accord ») ; quand ils divergent, les deux propositions sont montrées.
+
+#### Gestion des modèles : rien ne change
+
+- **Aucun nouveau réglage de modèle.** Le calcul local passe par
+  `runtime_config.model_for("classement_plan")` — l'usage qui choisit déjà une destination dans
+  une liste fermée pour le Rangement — avec le repli « même famille » existant. Changer le
+  modèle se fait là où on le fait aujourd'hui (Paramètres › Services & modèles IA).
+- **La consigne** est une clé du registre (`scan.rangement` dans `services/prompts.py`) :
+  versionnée et modifiable dans *Paramètres › Prompts système*, garde-fous `json_strict`,
+  `ne_rien_inventer`, `francais`, budget de texte par `utils/contexte_ia.budget_documents` (le
+  début du prompt ne doit pas être coupé par `num_ctx`).
+- **Le passage par la file IA** est celui des autres tâches : priorité lot, plage horaire des
+  tâches de fond respectée, rien de neuf côté GPU.
+
+#### IA locale et IA GECO : qui fait quoi
+
+| | IA **locale** (par défaut) | IA **GECO** (second avis) |
+|---|---|---|
+| Quand | **automatiquement**, à l'arrivée du scan dans la boîte, après l'OCR et l'enrichissement | **uniquement sur un clic** « Demander l'avis de GECO » sur une carte |
+| Qui | tout utilisateur qui voit la boîte | **administrateur**, bouton *IA GECO* activé (règles de `ollama_service` : liste blanche, lecture de `ia_destination` en base, journal `sortie_geco` **avant** l'envoi) |
+| Ce qui sort | rien (100 % local) | l'extrait OCR borné + la liste des destinations — montré dans la fenêtre de confirmation avant l'envoi |
+| Exclusions | — | **pas de GECO** pour un scan de catégorie *santé* ou de confidentialité ≠ `normal` (bouton grisé, raison en infobulle) — *à confirmer par Thomas* |
+| Résultat | `scans.proposition_ia` (`par: "local"`) | même format, `par: "geco"` ; la carte montre les deux et signale l'accord ou le désaccord |
+
+Un traitement de fond ne peut **jamais** passer par GECO (il n'ouvre pas
+`sortie_geco_autorisee`) : la proposition automatique est locale par construction, même quand
+le bouton général est sur *IA GECO* — même règle que « Auto reste LOCAL » du mode courrier.
+
+#### Étapes
+
+1. **5.1 — Contrat, stockage, validation (sans IA).** Colonne `scans.proposition_ia` (JSONB :
+   `par`, `modele`, `version_prompt`, `cree_le`, reconnaissance, profil, destination, nom, tags,
+   confiance, raison), ajoutée à chaud par `database.py`. Clé `scan.rangement` au registre.
+   Fonction **pure** `valider_proposition(brut, profils, destinations)` : profil actif, destination
+   dans la liste fermée, date relue, nom nettoyé, tags bornés. Construction de la liste des
+   destinations candidates (destinations des profils + sous-dossiers réels, profondeur et nombre
+   bornés, cache court). Tests pytest sans modèle ni NAS.
+2. **5.2 — Proposition locale automatique.** Job durable `scan_proposition` (type de fond, file
+   IA en lot) déclenché quand un scan de la boîte passe `indexe` ; relance possible
+   (« Reproposer ») ; échec de l'IA = carte sans proposition IA, les mots-clés restent. Fusion
+   mots-clés + IA (accord / désaccord). Tests avec un faux `OllamaService`.
+3. **5.3 — Second avis GECO, interactif, administrateur.** Route
+   `POST /api/scan/{id}/proposer-ia` `{destination: "local" | "geco"}` ; pour GECO : contrôle admin,
+   exclusions santé / confidentiel, `sortie_geco_autorisee("/api/scan/proposer-ia")`, journal.
+   Tests : refus non-admin, refus bouton sur LOCAL, refus santé, rien n'est envoyé dans ces cas.
+4. **5.4 — Boîte à scans (`/scans`).** Carte enrichie : reconnaissance, destination + nom
+   proposés, confiance, « pourquoi », badge local / GECO / accord. Gestes : **Confirmer**,
+   **Modifier** (profil / sous-dossier / nom pré-remplis), **Ignorer**, « Demander l'avis de
+   GECO » (admin seulement), **« Valider les propositions sûres (N) »** (confiance ≥ seuil,
+   mêmes règles que « Valider tout » du Rangement). Vérifié par la route HTTP (helpers
+   `utils/uuid.ts`, `utils/clipboard.ts`).
+5. **5.5 — Apprendre des corrections + suggérer un profil.** Quand l'utilisateur change la
+   destination ou le profil proposé, la correction est notée ; les dernières servent d'exemples
+   à la consigne (même mécanique que les corrections d'enrichissement, B7). Si aucun profil ne
+   va, l'IA propose un profil à créer (formulaire pré-rempli, jamais créé seul).
+6. **5.6 — Documentation.** `docs/setup-scanners.md` (le mode `ia_confirme` devient le mode
+   conseillé), page d'aide BookStack « Comment l'IA propose où ranger un scan », CHANGELOG,
+   ROADMAP.
+
+Effort : **3 à 4 jours** (5.1-5.2 : 1,5 j ; 5.3 : ½ j ; 5.4 : 1 j ; 5.5-5.6 : 1 j). Aucune
+dépendance matérielle : testable avec n'importe quel PDF déposé dans la boîte.
+
+**À trancher par Thomas avant 5.3-5.4** : (a) le seuil d'une « proposition sûre » (0,8
+proposé) ; (b) les exclusions GECO (santé + confidentiel proposés) ; (c) proposition locale
+**automatique** sur chaque scan (proposé : oui) ou seulement sur clic.
+
 ---
 
 ## 7. Effort et ordre recommandé
@@ -285,6 +385,7 @@ appuyer sur un bouton) ; A sert quand on veut choisir le profil avant, ou scanne
 | 2 — Canon eSCL | 2-3 j | §8 (1)(2) | scan d'une page depuis l'UI, sans PC |
 | 3A — Brother via NAPS2 | 1 j | phase 2, PC hôte | liasse depuis l'UI |
 | 3B — Brother bouton | ½ j | phase 1 | liasse d'un geste |
+| 5 — rangement proposé par l'IA | 3-4 j | phase 1 (aucun matériel) | le scan arrive **déjà reconnu**, avec dossier et nom proposés ; un clic pour ranger |
 
 Ordre retenu le 11/09/2026 : **0 → 1 → 2 → 3B → 3A**, l'option C (Brother sur le Proxmox)
 documentée pour plus tard. Les phases 0 et 1 rendent déjà le service demandé ; la phase 2 est la
