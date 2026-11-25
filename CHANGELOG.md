@@ -6,6 +6,34 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.246.0] — 2026-11-26 — Mails : le dossier Spam de ta boîte est relevé
+
+### Ajouté
+- **Le dossier des indésirables de ta boîte** (« Spam » de Gmail, « Courrier indésirable »
+  d'Outlook…) est maintenant relevé, **en lecture seule**, sur la même fenêtre de jours que la
+  réception. Matothèque le trouve seul : par le marquage standard des serveurs, sinon par son nom.
+- Ces mails **ne s'affichent pas** dans la liste de « Mes mails » et ne comptent pas dans les tuiles :
+  ils sont comptés à part, pour la tuile « Indésirables » qui viendra avec le tri (plan
+  *mails-tri-pj*, étapes M2 et M6). Ils serviront aussi à repérer un vrai mail que le fournisseur
+  aurait classé en spam par erreur.
+- Rien n'est écrit dans ta boîte ; une boîte sans dossier Spam est relevée comme avant.
+## [v1.245.0] — 2026-11-26 — Dossiers : le nom s'enregistre tout seul
+
+### Modifié
+- **Renommer un dossier ou un sous-dossier s'enregistre automatiquement** : plus de bouton
+  « valider ». Le nom part 0,8 s après la dernière frappe, et au plus tard en quittant le champ (clic
+  ailleurs ou Entrée). Sous le champ : « Enregistrement… » puis « ✓ Enregistré ». **Échap** annule
+  et remet l'ancien nom (en base aussi s'il avait déjà été enregistré). La page, la barre latérale et
+  la liste « Ranger dans » suivent sans rechargement.
+
+### Corrigé
+- « Renommage impossible » ne disait pas pourquoi. Le 25/11, l'échec venait d'un redéploiement en
+  cours (le serveur redémarrait) : le renommage refait ensuite a bien été enregistré. Désormais, un
+  échec laisse le champ **ouvert** avec la raison en clair (« Le serveur redémarre… réessaie dans
+  quelques secondes », serveur injoignable, ou le refus exact du serveur).
+
+Aucune étape applicative.
+
 ## [v1.244.0] — 2026-11-25 — Contacts : la base commune
 
 ### Ajouté

@@ -266,7 +266,9 @@ STATUTS = ("a_traiter", "a_repondre", "traite")
 
 
 def _filtre_messages(q, MailMessage, statut: str | None, non_lus: bool, recherche: str | None):
-    """Filtres de la liste « Mes mails » : statut (ou « sans »), non lus, texte (objet / expéditeur)."""
+    """Filtres de la liste « Mes mails » : statut (ou « sans »), non lus, texte (objet / expéditeur).
+    Toujours la boîte de réception : le dossier Spam relevé (M1b) n'entre pas dans la vue principale."""
+    q = q.where(MailMessage.dossier == "INBOX")
     if statut == "sans":
         q = q.where(MailMessage.statut.is_(None))
     elif statut in STATUTS:
@@ -338,8 +340,11 @@ async def tableau(compte_id: str | None = None, db: AsyncSession = Depends(get_d
             _func.sum(case((MailMessage.statut == "a_traiter", 1), else_=0)),
             _func.sum(case((MailMessage.statut == "a_repondre", 1), else_=0)),
             _func.sum(case((MailMessage.statut == "traite", 1), else_=0)),
-        ).where(MailMessage.compte_id.in_(ids)))).one()
+        ).where(MailMessage.compte_id.in_(ids), MailMessage.dossier == "INBOX"))).one()
         compteurs = dict(zip(compteurs, (int(x or 0) for x in r)))
+        # Le dossier Spam du fournisseur, relevé en lecture (M1b) : compté à part, hors de la vue.
+        compteurs["spam"] = int((await db.execute(select(_func.count()).where(
+            MailMessage.compte_id.in_(ids), MailMessage.dossier == "Spam"))).scalar() or 0)
     return {
         "boites": [{"id": str(c.id), "libelle": c.libelle, "adresse": c.adresse, "fournisseur": c.fournisseur,
                     "fenetre_jours": c.fenetre_jours, "erreur": c.erreur,
