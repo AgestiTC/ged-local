@@ -1215,6 +1215,7 @@ _enregistrer(Prompt(
     "Profils de rangement (nom — mots-clés) :\n{profils}\n\n"
     "Dossiers autorisés, par profil (recopie EXACTEMENT un chemin de cette liste) :\n{destinations}\n\n"
     "{indices}"
+    "{exemples}"
     "Ce que l'analyse a déjà trouvé :\n{metadonnees}\n\n"
     "Texte OCR du scan (peut être tronqué ou bruité) :\n\"\"\"\n{texte}\n\"\"\"\n\n"
     "Règles :\n"
@@ -1231,5 +1232,5 @@ _enregistrer(Prompt(
     '"profil": str|null, "destination": str|null, "tags": [str], '
     '"nouveau_profil": {{"nom": str, "destination": str}}|null, '
     '"confiance": nombre, "raison": "<une phrase : les indices lus>"}}',
-    variables=("profils", "destinations", "indices", "metadonnees", "texte"),
+    variables=("profils", "destinations", "indices", "exemples", "metadonnees", "texte"),
 ))

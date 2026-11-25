@@ -6,10 +6,11 @@
  * « IA GECO » activé). Rien ne se range sans un clic sur « Confirmer » (ou « Modifier » puis Ranger).
  */
 import { AlertTriangle, Check, Globe, Loader2, Pencil, RefreshCw, Sparkles, X } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { clsx } from 'clsx'
 import type { ScanItem, ScanPropositionIA } from '../../api'
 import {
-  cheminCourt, confirmable, enAttenteIA, memeAvis, pourcent, texteReconnaissance,
+  cheminCourt, confirmable, enAttenteIA, lienNouveauProfil, memeAvis, pourcent, texteReconnaissance,
 } from '../../utils/scanProposition'
 
 interface Props {
@@ -67,9 +68,15 @@ function Avis({ p, titre, accord, sure, busy, onConfirmer, onModifier }: {
         </div>
       )}
       {p.nouveau_profil && (
-        <div className="mt-1 text-xs text-gray-700">
-          Suggestion : créer le profil <strong>{p.nouveau_profil.nom}</strong>
-          {p.nouveau_profil.destination && <> → <code>{p.nouveau_profil.destination}</code></>} (Paramètres › Scanners &amp; profils).
+        <div className="mt-1 text-xs text-gray-700 flex flex-wrap items-center gap-1.5">
+          <span>
+            Suggestion : créer le profil <strong>{p.nouveau_profil.nom}</strong>
+            {p.nouveau_profil.destination && <> → <code>{p.nouveau_profil.destination}</code></>}
+          </span>
+          <Link to={lienNouveauProfil(p.nouveau_profil)}
+            className="px-2 py-0.5 rounded border border-gray-300 bg-white hover:bg-gray-50 text-gray-800">
+            Créer ce profil
+          </Link>
         </div>
       )}
       <div className="mt-2 flex flex-wrap gap-1.5">
