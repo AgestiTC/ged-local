@@ -289,7 +289,7 @@ export default function CongesNaissance({ slug, onFerme, onChange }:
 const CONTROLE_PERIME_JOURS = 90
 
 /**
- * Les règles du code face aux pages officielles. Le contrôle est automatique — 16 phrases
+ * Les règles du code face aux pages officielles. Le contrôle est automatique — 23 phrases
  * témoins cherchées sans intervention — mais il ne part que sur un clic confirmé : rien ne
  * sort sur Internet tout seul. Il CONSTATE ; il ne corrige jamais une durée.
  */
@@ -302,7 +302,7 @@ function ControleEnLigne({ controle, onVerifie }: {
 
   const verifier = async () => {
     if (!await confirmerTexte('Vérifier les règles sur les sites officiels ?\n\n'
-      + 'Matothèque va lire 4 pages publiques de service-public.gouv.fr et ameli.fr '
+      + 'Matothèque va lire 5 pages publiques de service-public.gouv.fr et ameli.fr '
       + '(simple téléchargement).\n\nRien n\'est envoyé : ni vos dates, ni vos réglages, '
       + 'ni aucun document.')) return
     setEnCours(true)
