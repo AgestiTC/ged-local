@@ -103,6 +103,7 @@ bouton IA GECO.* Plan : [docs/plan-dossiers-import-sous-dossier-geco.md](docs/pl
   d'un sous-dossier sur place.
 - [x] Déplacer une section entière (menu ou glisser-déposer), archivées comprises.
 - [x] Renommer un dossier / sous-dossier (slug inchangé).
+- [x] Renommage enregistré automatiquement (frappe + sortie du champ, Échap annule), échec expliqué — v1.245.0 (26/11).
 - [x] Analyse d'import qui suit IA LOCAL / IA GECO (admin seulement chez GECO, journalisé).
 - [x] Déplacement d'une ressource limité à la même famille de dossiers (route jusque-là sans contrôle).
 
