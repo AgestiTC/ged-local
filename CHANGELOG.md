@@ -6,6 +6,23 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.225.0] — 2026-11-25 — Indexation d'un partage NAS au fil du parcours
+
+### Modifié
+- **Indexer un dossier d'un partage NAS** (Paramètres › Sources, ou une ré-indexation) : les
+  fiches arrivent **dès les premiers fichiers trouvés**. Avant, Matothèque parcourait d'abord
+  **tout** l'arbre du partage : plusieurs minutes « Énumération des fichiers… » sur un gros
+  dossier personnel, sans une seule fiche créée. Pendant le parcours, la barre dit maintenant
+  « Parcours en cours — 12 traité(s) sur 40 trouvé(s) ». Le pourcentage apparaît dès que le
+  parcours est fini et que le total est donc connu.
+- « Annuler » arrête toujours le parcours au dossier suivant. Les fichiers déjà traités restent
+  indexés.
+- Inchangé : une racine refusée échoue tout de suite, et les dossiers refusés au compte sont
+  sautés et nommés à la fin. La **synchronisation** (détection des absents) attend toujours la
+  liste complète : sans elle, elle prendrait pour « absents » des fichiers pas encore vus.
+
+Aucune étape applicative.
+
 ## [v1.224.2] — 2026-11-25 — Messages d'erreur complets ; aide sans adresse périmée
 
 Trouvés en contrôlant à l'œil des écrans jamais vérifiés (Regroupements, Hugging Face,

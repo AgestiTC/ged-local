@@ -358,3 +358,39 @@ graphique.
 - **Sessions concurrentes** dans ce dépôt : `generate.py`, `search.py`, `extraction.py` et
   `ollama_service.py` sont touchés par d'autres chantiers (lots IA) — une branche par étape et
   prévenir avant.
+
+## 7. Piste C — Ouvrir le RAG de la GED locale aux autres applis locales *(demandé le 25/11/2026, NON codé)*
+
+> Demande de Thomas : « connecter le RAG à la GED locale via, entre autres, NetSight-MATO ».
+> Lecture retenue, **à confirmer** : d'autres applis du LAN (NetSight MATO en premier) posent une
+> question au RAG de Matothèque et reçoivent une réponse ancrée dans les documents de la GED, avec ses
+> sources. **NetSight-MATO seulement** : NetSight-GECO est hors périmètre (interdit).
+
+### 7.1 Ce qui existe déjà
+
+- La recherche hybride unique (`routers/search.recherche_hybride`, B1), le chat GED et le mode Question,
+  le journal `rag_questions` (B2), les retours (B3), les réponses validées (B5).
+- Les jetons d'automates `mato_…` (`services/jetons_api.py`, empreinte seule en base, portée `lecture`) :
+  le moyen d'authentifier une appli sans SSO existe, il suffit d'un jeton par appli cliente.
+
+### 7.2 Ce qu'il faudrait
+
+1. **Une route stable** pour les applis, distincte des routes de l'écran (qui peuvent changer) :
+   `POST /api/rag/question` → `{reponse, sources:[{document_id, nom, passage, lien}], modele, duree}`,
+   plus une variante « recherche seule » (passages, sans génération) pour qui veut faire sa propre IA.
+2. **Un jeton par appli** (`lecture`), nommé (« NetSight MATO »), révocable ; l'appli apparaît dans le
+   journal des questions (B2) comme auteur, ce qui garde la traçabilité.
+3. **Un périmètre par jeton** : sources / partages / catégories autorisés. Sans lui, une appli réseau
+   lirait aussi les papiers personnels (impôts, santé, parents) — à refuser par défaut.
+4. **100 % local** : la génération passe par l'usage « chat » habituel (AIGUILLEUR → Ollama), jamais
+   par GECO ni Internet ; un usage « question d'une appli » à déclarer à l'AIGUILLEUR pour la file GPU
+   (interactif ou lot ?).
+
+### 7.3 À trancher avec Thomas avant de coder
+
+- La lecture ci-dessus est-elle la bonne (NetSight interroge la GED), ou l'inverse (la GED indexe des
+  données de NetSight : fiches d'équipements, configurations, incidents) ? Les deux sont possibles,
+  pas le même chantier.
+- Quels documents NetSight MATO a le droit de voir (procédures réseau, docs d'équipements… seulement ?).
+- Quelles autres applis « entre autres » (Foulée, cockpit, Sapyn, JARVIS) ?
+- Réponse générée par Matothèque, ou passages seuls et l'appli génère elle-même ?
