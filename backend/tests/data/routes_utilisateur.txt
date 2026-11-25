@@ -15,6 +15,7 @@ DELETE /api/emploi-domicile/intervenants/{iid}/photo
 DELETE /api/journal-questions
 DELETE /api/journal-questions/{qid}
 DELETE /api/links/{link_id}
+DELETE /api/mail/comptes/{cid}
 DELETE /api/notifications/{notification_id}
 DELETE /api/projets/{projet_id}
 DELETE /api/regroupements/{rid}
@@ -84,6 +85,8 @@ POST /api/jobs/{job_id}/cancel
 POST /api/jobs/{job_id}/prioriser
 GET /api/links
 GET /api/links/document/{document_id}
+GET /api/mail/comptes
+GET /api/mail/fournisseurs
 GET /api/maison/enceintes
 GET /api/musique/etat
 GET /api/musique/{job_id}/fichier
@@ -128,6 +131,7 @@ PATCH /api/dossiers/{ref}
 PATCH /api/emploi-domicile/contrats/{cid}
 PATCH /api/emploi-domicile/entretiens/{eid}
 PATCH /api/emploi-domicile/intervenants/{iid}
+PATCH /api/mail/comptes/{cid}
 PATCH /api/projets/{projet_id}
 PATCH /api/wiki/books/{book_id}
 PATCH /api/wiki/shelves/{shelf_id}
@@ -182,6 +186,8 @@ POST /api/generate/report
 POST /api/links
 POST /api/links/{link_id}/reject
 POST /api/links/{link_id}/validate
+POST /api/mail/comptes
+POST /api/mail/comptes/{cid}/tester
 POST /api/maison/diffuser
 POST /api/musique
 POST /api/musique/preparer

@@ -1,0 +1,100 @@
+"""
+Test de connexion IMAP / SMTP d'une boîte (étape 13, 25/11/2026)
+===============================================================
+« Tester et connecter » : on se connecte, on s'authentifie, on compte les dossiers et les mails de
+la boîte de réception (en LECTURE seule), puis on se déconnecte — rien n'est lu ni modifié. Bibliothèque
+standard (imaplib, smtplib), dans un thread. Chaque échec devient une phrase en français qui dit QUOI
+corriger (mot de passe d'application, certificat, serveur, port).
+"""
+from __future__ import annotations
+
+import asyncio
+import imaplib
+import smtplib
+import socket
+import ssl
+
+DELAI_S = 20
+
+
+class ErreurConnexion(Exception):
+    """Échec lisible, prêt à afficher."""
+
+
+def _contexte(verifier: bool) -> ssl.SSLContext:
+    ctx = ssl.create_default_context()
+    if not verifier:
+        ctx.check_hostname = False
+        ctx.verify_mode = ssl.CERT_NONE
+    return ctx
+
+
+def traduire(exc: BaseException, protocole: str, mdp_application: bool = False) -> str:
+    """Le motif d'un échec, en français. Fonction PURE."""
+    if isinstance(exc, (imaplib.IMAP4.error, smtplib.SMTPAuthenticationError)):
+        conseil = (" Ce fournisseur exige un mot de passe d'application (pas votre mot de passe habituel)."
+                   if mdp_application else "")
+        return f"{protocole} : identifiant ou mot de passe refusé.{conseil}"
+    if isinstance(exc, ssl.SSLCertVerificationError):
+        return (f"{protocole} : certificat du serveur refusé. Sur un serveur local à certificat auto-signé, "
+                "décochez « vérifier le certificat ».")
+    if isinstance(exc, ssl.SSLError):
+        return f"{protocole} : échec du chiffrement — vérifiez le port et le mode (SSL ou STARTTLS)."
+    if isinstance(exc, socket.gaierror):
+        return f"{protocole} : serveur introuvable (nom inconnu)."
+    if isinstance(exc, (TimeoutError, socket.timeout)):
+        return f"{protocole} : le serveur ne répond pas (délai dépassé) — port ou pare-feu ?"
+    if isinstance(exc, ConnectionRefusedError):
+        return f"{protocole} : connexion refusée — vérifiez le port."
+    return f"{protocole} : {str(exc) or type(exc).__name__}"
+
+
+def _imap(hote, port, chiffrement, verifier, identifiant, secret) -> dict:
+    ctx = _contexte(verifier)
+    if chiffrement == "ssl":
+        m = imaplib.IMAP4_SSL(hote, port, ssl_context=ctx, timeout=DELAI_S)
+    else:
+        m = imaplib.IMAP4(hote, port, timeout=DELAI_S)
+        m.starttls(ssl_context=ctx)
+    try:
+        m.login(identifiant, secret)
+        _t, dossiers = m.list()
+        _t, compte = m.select("INBOX", readonly=True)
+        return {"dossiers": len(dossiers or []), "inbox": int(compte[0] or 0) if compte else 0}
+    finally:
+        try:
+            m.logout()
+        except Exception:  # noqa: BLE001 — la déconnexion ne doit pas masquer le résultat
+            pass
+
+
+def _smtp(hote, port, chiffrement, verifier, identifiant, secret) -> None:
+    ctx = _contexte(verifier)
+    if chiffrement == "ssl":
+        s = smtplib.SMTP_SSL(hote, port, context=ctx, timeout=DELAI_S)
+    else:
+        s = smtplib.SMTP(hote, port, timeout=DELAI_S)
+        s.starttls(context=ctx)
+    try:
+        s.login(identifiant, secret)
+    finally:
+        try:
+            s.quit()
+        except Exception:  # noqa: BLE001
+            pass
+
+
+async def tester(*, imap: tuple, smtp: tuple | None, verifier: bool, identifiant: str, secret: str,
+                 mdp_application: bool = False) -> dict:
+    """Teste IMAP (obligatoire) puis SMTP (s'il est fourni). Lève `ErreurConnexion` au premier échec."""
+    try:
+        resume = await asyncio.to_thread(_imap, *imap, verifier, identifiant, secret)
+    except Exception as e:  # noqa: BLE001 — tout échec devient un motif lisible
+        raise ErreurConnexion(traduire(e, "IMAP", mdp_application)) from e
+    if smtp and smtp[0]:
+        try:
+            await asyncio.to_thread(_smtp, *smtp, verifier, identifiant, secret)
+        except Exception as e:  # noqa: BLE001
+            raise ErreurConnexion(traduire(e, "SMTP", mdp_application)) from e
+        resume["smtp"] = True
+    return resume

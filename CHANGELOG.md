@@ -6,6 +6,42 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.232.0] — 2026-11-25 — Boîtes mail : connecter ses boîtes, et Mailjet pour le mailing
+
+Étape 13 du plan mails (`docs/plan-mails-agenda-contacts-taches.md`), sur le modèle de l'écran
+« Connecter ma boîte » de l'outil professionnel de Thomas.
+
+### Ajouté
+- **Paramètres › Boîtes mail** :
+  - **choix du fournisseur** : Gmail, Microsoft 365 / Exchange, Outlook.com, Yahoo, iCloud,
+    Orange, Free, SFR, La Poste, OVH, Gandi, Synology MailPlus (local) ou « Autre (IMAP) ». Le choix
+    remplit serveurs, ports et chiffrement, et tout reste modifiable ;
+  - **formulaire** : adresse, IMAP (serveur, port, SSL ou STARTTLS, « vérifier le certificat »),
+    identifiant, mot de passe, SMTP facultatif pour l'envoi, et nombre de jours à relever (7 par
+    défaut) ;
+  - **« Tester et connecter »** : la boîte n'est enregistrée **que si elle répond**. Matothèque se
+    connecte, compte les dossiers et les mails de la boîte de réception, sans rien lire ni modifier.
+    Un échec dit quoi corriger : mot de passe refusé, avec le rappel du **mot de passe
+    d'application** pour Gmail, Yahoo et iCloud, ainsi que certificat, port ou serveur ;
+  - une boîte chez un fournisseur extérieur est une **sortie Internet**, **confirmée** avant la
+    première connexion ;
+  - les boîtes sont **personnelles** : visibles par leur seul propriétaire et interdites aux
+    automates. Le mot de passe est chiffré et jamais renvoyé.
+- **Paramètres › Mailing (Mailjet)** : clé API et clé secrète (chiffrée), avec un bouton
+  « **Tester** » qui liste les adresses d'expédition validées. Ce test sort sur Internet après
+  confirmation. Offre gratuite : environ 6 000 mails par mois et 200 par jour, à revérifier sur
+  mailjet.com.
+
+### Pas encore
+- **Microsoft 365 / Exchange et Outlook.com** imposent une connexion **OAuth** : il faut d'abord
+  enregistrer une application chez Microsoft (Azure). L'écran le dit en clair au lieu d'échouer.
+- La **relève** des mails (étape 14), l'écran « **Mes mails** » (étape D2) et l'envoi d'une
+  **campagne Mailjet** viendront ensuite. Pour l'instant, rien n'est relevé ni envoyé.
+
+### Étape applicative
+- Connecter ses boîtes dans **Paramètres › Boîtes mail**. Pour Gmail, Yahoo et iCloud, créer
+  d'abord un mot de passe d'application (le lien est donné à l'écran).
+
 ## [v1.231.0] — 2026-11-25 — Agendas et contacts : brancher le Synology (étape D1)
 
 Première brique du plan « mails, agenda unique, contacts, tâches et assistant vocal »

@@ -109,8 +109,9 @@ class TestMailsEtRangement:
     @pytest.mark.asyncio
     async def test_mail_ouvert_au_foyer(self, client, auth_on, db_session):
         util = await session(db_session, "utilisateur")
-        # Contrôle franchi : la route n'existe pas encore → 404, ni 401 ni 403.
-        assert (await client.get("/api/mail/comptes", headers=ck(util))).status_code == 404
+        # Contrôle franchi : depuis l'étape 13 (v1.232.0) la route existe — 200, ses boîtes (aucune), ni 401 ni 403.
+        r = await client.get("/api/mail/comptes", headers=ck(util))
+        assert r.status_code == 200 and r.json()["comptes"] == []
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize("chemin", ["/api/mail/comptes", "/api/inventaire/scans", "/api/rangement/lots"])

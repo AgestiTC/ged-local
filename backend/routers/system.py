@@ -117,6 +117,8 @@ class ConfigUpdate(BaseModel):
     # Home Assistant : URL du LAN + jeton de longue duree (chiffre en base).
     ha_url: str | None = None
     ha_token: str | None = None
+    mailjet_api_key: str | None = None
+    mailjet_api_secret: str | None = None
     # Plex : URL du LAN + jeton X-Plex-Token (chiffré en base) — titres des épisodes du Rangement.
     plex_url: str | None = None
     plex_token: str | None = None
@@ -1449,3 +1451,16 @@ async def logs_tail(
         "diagnostic": {**diag, "actif": etat.get("actif"), "erreur_handler": etat.get("erreur"),
                        "aveugle": aveugle, "conseil": conseil},
     }
+
+
+@router.post("/system/mailjet/tester")
+async def tester_mailjet() -> dict:
+    """Connecteur Mailjet (mailing, offre gratuite) : vérifie les clés et liste les expéditeurs.
+    SORTIE INTERNET — l'écran la fait confirmer. Un échec est une réponse (ok=false + motif)."""
+    from services.mail import mailjet
+    try:
+        r = await mailjet.tester(runtime_config.effective("mailjet_api_key"),
+                                 runtime_config.effective("mailjet_api_secret"))
+        return {"ok": True, **r}
+    except mailjet.ErreurMailjet as e:
+        return {"ok": False, "erreur": str(e)}
