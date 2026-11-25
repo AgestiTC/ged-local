@@ -20,6 +20,7 @@ from database import AsyncSessionLocal, close_db, init_db
 from logger import configure_logging, get_logger
 from routers import agent as agent_poste, auth, consignes, inventaire, notifications
 from routers import doc_applications, journal_questions, prompts_systeme, regles_classement
+from routers import dav as dav_router
 from routers import assistant, audit, bookstack, compare, conges, connectors, corbeille, documents, dossiers, duplicates, emploi_domicile, emploi_domicile_contrats, emploi_domicile_journal, emploi_domicile_visites, export, extract, fiscalite, folders, generate, huggingface, jobs, links, maison, musique, organize, passerelle, projets, video, presentations, prompts, rapports, regroupements, scan, search, sources, system, templates, upload, wiki
 from services.ollama_service import ErreurGeco, OllamaService
 from services.tika_service import TikaService
@@ -347,6 +348,7 @@ app.include_router(consignes.router, prefix=API_PREFIX, tags=["Consignes"])
 app.include_router(regles_classement.router, prefix=API_PREFIX, tags=["Règles de classement"])
 app.include_router(doc_applications.router, prefix=API_PREFIX, tags=["Doc des applications"])
 app.include_router(journal_questions.router, prefix=API_PREFIX, tags=["Journal des questions"])
+app.include_router(dav_router.router, prefix=API_PREFIX, tags=["Agendas et contacts"])
 
 
 # --- Liveness probe (modèle docker AgestiTC) ---

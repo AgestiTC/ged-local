@@ -34,6 +34,7 @@ from models.emploi_domicile import Contrat, Entretien, Intervenant, MoisTravaill
 from models.scan import Scan, Scanner, ScanProfil
 from models.regle_classement import RegleClassement
 from models.auth import JetonApi, OidcTentative, SessionAuth, Utilisateur
+from models.dav import DavCompte  # noqa: E402 — comptes CalDAV/CardDAV (plan mails/agenda, D1)
 
 from models.plan_classement import PlanLot, PlanNoeud, PlanProposition, PlanRegle  # noqa: E402 — plan de classement (Rangement)
 from models.rag_question import RagQuestion  # noqa: E402 — journal des questions (plan RAG, B2)

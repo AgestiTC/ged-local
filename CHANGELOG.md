@@ -6,6 +6,35 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.231.0] — 2026-11-25 — Agendas et contacts : brancher le Synology (étape D1)
+
+Première brique du plan « mails, agenda unique, contacts, tâches et assistant vocal »
+(`docs/plan-mails-agenda-contacts-taches.md`). La base commune de l'agenda, des tâches et des
+contacts est le **Synology** : Synology Calendar en CalDAV, Synology Contacts en CardDAV
+(décision D0).
+
+### Ajouté
+- **Paramètres › Agendas et contacts** : chaque personne y branche **ses** comptes, avec
+  l'adresse CalDAV et/ou CardDAV, l'identifiant DSM et le mot de passe. Une case permet
+  d'accepter le certificat auto-signé d'un NAS sur le réseau local.
+  - « **Tester** » se connecte et liste les **agendas** (avec mention « tâches » quand l'agenda en
+    accepte) et les **carnets d'adresses** trouvés. Un échec dit pourquoi : mot de passe refusé,
+    adresse introuvable, certificat, serveur injoignable…
+  - Un **guide pas à pas** explique comment voir ces agendas dans **Business Calendar** sur
+    Android (application DAVx⁵), avec un bouton pour copier l'adresse.
+- Les comptes sont **personnels** : personne d'autre, administrateur compris, ne les voit. Le
+  mot de passe est **chiffré** et n'est jamais renvoyé à l'écran. Il faut être connecté, et un
+  automate (jeton d'API) n'y a pas accès.
+
+### Vérifié
+- Découverte contre un **vrai serveur CalDAV/CardDAV de test** (Radicale) : agenda avec
+  événements et tâches et carnet d'adresses trouvés, depuis la racine du serveur comme depuis le
+  chemin de l'utilisateur.
+
+### Étape applicative
+- **Brancher son compte** dans Paramètres › Agendas et contacts, puis cliquer « Tester ». Il faut
+  que Synology Calendar et Synology Contacts soient installés sur le NAS.
+
 ## [v1.230.0] — 2026-11-25 — Contrat nounou : les heures viennent de la grille
 
 ### Ajouté

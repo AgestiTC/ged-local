@@ -1,0 +1,161 @@
+/**
+ * AgendasContactsDav — Paramètres › Agendas et contacts (plan mails/agenda, étape D1, 25/11/2026).
+ *
+ * La base commune de l'agenda, des tâches et des contacts est le Synology de la maison (Synology
+ * Calendar en CalDAV, Synology Contacts en CardDAV — décision D0). Chaque personne y branche SES
+ * comptes : ils sont personnels, comme une boîte mail. « Tester » découvre ses agendas (événements,
+ * tâches) et ses carnets d'adresses. Le guide DAVx⁵ dit comment les voir dans Business Calendar.
+ */
+import { useCallback, useEffect, useState } from 'react'
+import { CalendarDays, CheckSquare, Contact, Copy, Loader2, Plus, Trash2, Wifi } from 'lucide-react'
+import { davApi, extractApiError, type DavCompte } from '../../api'
+import { useToast } from '../common/Toast'
+import { confirmerTexte } from '../common/Confirmation'
+import { copierTexte } from '../../utils/clipboard'
+
+const VIDE = { libelle: 'Synology', url_caldav: '', url_carddav: '', identifiant: '', secret: '', tls_verifier: true }
+
+export default function AgendasContactsDav() {
+  const toast = useToast()
+  const [comptes, setComptes] = useState<DavCompte[] | null>(null)
+  const [indisponible, setIndisponible] = useState<string | null>(null)
+  const [form, setForm] = useState<typeof VIDE | null>(null)
+  const [enTest, setEnTest] = useState<string | null>(null)
+
+  const charger = useCallback(() => {
+    davApi.lister().then(c => { setComptes(c); setIndisponible(null) })
+      .catch(e => { setComptes([]); setIndisponible(extractApiError(e)) })
+  }, [])
+  useEffect(() => { charger() }, [charger])
+
+  const tester = async (id: string) => {
+    setEnTest(id)
+    try {
+      const r = await davApi.tester(id)
+      if (r.ok) toast.success(`Connexion réussie — ${r.compte.collections.length} agenda(s) / carnet(s) trouvés`)
+      else toast.error(r.erreur ?? 'Connexion impossible')
+      charger()
+    } catch (e) { toast.error(extractApiError(e)) } finally { setEnTest(null) }
+  }
+
+  const ajouter = async () => {
+    if (!form) return
+    try {
+      const c = await davApi.creer({ ...form, url_caldav: form.url_caldav || null, url_carddav: form.url_carddav || null })
+      setForm(null)
+      charger()
+      await tester(c.id)
+    } catch (e) { toast.error(`Compte refusé : ${extractApiError(e)}`) }
+  }
+
+  if (indisponible) {
+    return <p className="text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded-md p-2">{indisponible}</p>
+  }
+  if (comptes === null) return <p className="text-sm text-gray-400 flex items-center gap-1.5"><Loader2 size={14} className="animate-spin" /> Chargement…</p>
+
+  return (
+    <div className="flex flex-col gap-3 text-sm">
+      <p className="text-xs text-gray-500 leading-relaxed">
+        L'agenda, les tâches et les contacts vivent sur le <strong>Synology</strong> (Synology Calendar
+        et Synology Contacts). Ajoutez <strong>vos</strong> identifiants DSM : ce compte n'est visible
+        que par vous. Adresses habituelles : <code>https://NAS:5001/caldav/</code> et{' '}
+        <code>https://NAS:5001/carddav/</code>.
+      </p>
+
+      {comptes.length === 0 && !form && <p className="text-gray-400 text-xs">Aucun compte branché.</p>}
+
+      {comptes.map(c => (
+        <div key={c.id} className="border border-gray-200 rounded-lg p-3 flex flex-col gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="font-medium text-gray-800 flex-1">{c.libelle}</span>
+            <span className="text-xs text-gray-500">{c.identifiant}</span>
+            <button type="button" onClick={() => tester(c.id)} disabled={enTest === c.id}
+              className="flex items-center gap-1 text-xs px-2 py-1 rounded-md border border-gray-200 hover:bg-gray-50 disabled:opacity-50">
+              {enTest === c.id ? <Loader2 size={12} className="animate-spin" /> : <Wifi size={12} />} Tester
+            </button>
+            <button type="button" aria-label={`Supprimer le compte ${c.libelle}`}
+              onClick={async () => {
+                if (!await confirmerTexte(`Retirer le compte « ${c.libelle} » de Matothèque ? Rien n'est effacé sur le serveur.`)) return
+                try { await davApi.supprimer(c.id); charger() } catch (e) { toast.error(extractApiError(e)) }
+              }}
+              className="text-gray-400 hover:text-rose-600"><Trash2 size={14} /></button>
+          </div>
+          {c.erreur && <p className="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-md px-2 py-1">{c.erreur}</p>}
+          {c.collections.length > 0 && (
+            <ul className="flex flex-col gap-1">
+              {c.collections.map(col => (
+                <li key={col.url} className="flex items-center gap-1.5 text-xs text-gray-600">
+                  {col.type === 'carnet' ? <Contact size={12} className="text-violet-600" /> : <CalendarDays size={12} className="text-emerald-600" />}
+                  <span className="font-medium">{col.nom}</span>
+                  {col.composants.includes('VEVENT') && <span className="px-1.5 rounded bg-emerald-50 text-emerald-700">agenda</span>}
+                  {col.composants.includes('VTODO') && <span className="px-1.5 rounded bg-sky-50 text-sky-700 flex items-center gap-0.5"><CheckSquare size={10} /> tâches</span>}
+                  {col.type === 'carnet' && <span className="px-1.5 rounded bg-violet-50 text-violet-700">contacts</span>}
+                </li>
+              ))}
+            </ul>
+          )}
+          {c.verifie_le && !c.erreur && (
+            <p className="text-[11px] text-gray-400">Vérifié le {new Date(c.verifie_le).toLocaleString('fr-FR')}</p>
+          )}
+        </div>
+      ))}
+
+      {form ? (
+        <div className="border border-blue-200 bg-blue-50/40 rounded-lg p-3 grid grid-cols-1 sm:grid-cols-2 gap-2">
+          {([
+            ['libelle', 'Nom du compte', 'text', 'Synology'],
+            ['identifiant', 'Identifiant DSM', 'text', ''],
+            ['url_caldav', 'Adresse CalDAV (agenda, tâches)', 'url', 'https://NAS:5001/caldav/'],
+            ['url_carddav', 'Adresse CardDAV (contacts)', 'url', 'https://NAS:5001/carddav/'],
+            ['secret', 'Mot de passe', 'password', ''],
+          ] as const).map(([cle, label, type, aide]) => (
+            <label key={cle} className="flex flex-col gap-0.5">
+              <span className="text-xs text-gray-500">{label}</span>
+              <input type={type} value={form[cle]} placeholder={aide} autoComplete={type === 'password' ? 'new-password' : 'off'}
+                onChange={e => setForm(f => f && ({ ...f, [cle]: e.target.value }))}
+                className="border border-gray-200 rounded-md px-2 py-1.5 bg-white" />
+            </label>
+          ))}
+          <label className="flex items-center gap-1.5 text-xs text-gray-600 sm:col-span-2">
+            <input type="checkbox" checked={!form.tls_verifier}
+              onChange={e => setForm(f => f && ({ ...f, tls_verifier: !e.target.checked }))} />
+            Certificat auto-signé accepté (NAS sur le réseau local)
+          </label>
+          <div className="flex gap-2 sm:col-span-2">
+            <button type="button" onClick={ajouter}
+              disabled={!form.identifiant.trim() || !(form.url_caldav.trim() || form.url_carddav.trim())}
+              className="text-xs px-3 py-1.5 rounded-md bg-blue-600 text-white hover:bg-blue-700 disabled:bg-gray-200 disabled:text-gray-400">
+              Ajouter et tester
+            </button>
+            <button type="button" onClick={() => setForm(null)} className="text-xs px-3 py-1.5 rounded-md border border-gray-200">Annuler</button>
+          </div>
+        </div>
+      ) : (
+        <button type="button" onClick={() => setForm({ ...VIDE })}
+          className="self-start flex items-center gap-1 text-xs px-3 py-1.5 rounded-md border border-gray-200 hover:bg-gray-50">
+          <Plus size={13} /> Brancher un compte
+        </button>
+      )}
+
+      <details className="text-xs text-gray-600 border-t border-gray-100 pt-2">
+        <summary className="cursor-pointer font-medium text-gray-700">Voir cet agenda dans Business Calendar (Android)</summary>
+        <ol className="list-decimal ml-5 mt-2 flex flex-col gap-1 leading-relaxed">
+          <li>Installer <strong>DAVx⁵</strong> (F-Droid ou Play Store).</li>
+          <li>DAVx⁵ › « + » › <em>Connexion avec une URL et un nom d'utilisateur</em> : l'adresse CalDAV ci-dessus, vos identifiants DSM.</li>
+          <li>Cocher les agendas, les listes de tâches et le carnet d'adresses à synchroniser.</li>
+          <li>Business Calendar › Paramètres › Agendas : activer les agendas « DAVx⁵ ». Les contacts arrivent dans l'appli Contacts.</li>
+          <li>Hors de la maison, utiliser l'adresse HTTPS publique du NAS (route décidée en D0), jamais l'adresse du réseau local.</li>
+        </ol>
+        {comptes[0]?.url_caldav && (
+          <button type="button" onClick={async () => {
+              const ok = await copierTexte(comptes[0].url_caldav as string)
+              toast[ok ? 'success' : 'error'](ok ? 'Adresse copiée' : 'Copie impossible')
+            }}
+            className="mt-2 flex items-center gap-1 text-xs px-2 py-1 rounded-md border border-gray-200 hover:bg-gray-50">
+            <Copy size={12} /> Copier l'adresse CalDAV
+          </button>
+        )}
+      </details>
+    </div>
+  )
+}
