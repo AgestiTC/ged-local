@@ -132,6 +132,15 @@ _DEFAULTS = {
     # du dossier « Devenir parent » : toutes les fenetres de mois se calculent depuis elle.
     # Vide = planning affiche sans dates (rangs de mois seulement), jamais en erreur.
     "parents_date_terme": lambda: "",
+    # « Vos coordonnées » (Paramètres) — l'expéditeur des courriers, l'en-tête d'un contrat. ABSENTES
+    # d'ici jusqu'au 25/11/2026 : `set_many` ignore toute clé inconnue, l'écran répondait « Enregistré »
+    # et rien n'était gardé (vu en branchant la tuile « Courrier / mail »).
+    "profil_nom": lambda: "",
+    "profil_adresse": lambda: "",
+    "profil_code_postal": lambda: "",
+    "profil_ville": lambda: "",
+    "profil_telephone": lambda: "",
+    "profil_email": lambda: "",
     # Sauvegarde AUTOMATIQUE de la base (pg_dump) par le worker. Intervalle en heures (0 = désactivé),
     # et nombre de sauvegardes conservées (purge des plus anciennes ; ~0,6-1,5 Go l'unité).
     "backup_auto_heures": lambda: "3",

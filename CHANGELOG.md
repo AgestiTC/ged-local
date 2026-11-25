@@ -6,6 +6,39 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.227.0] — 2026-11-25 — Créer : une tuile « Courrier / mail »
+
+### Ajouté
+- **Créer › Courrier / mail** : rédiger une lettre ou un mail **sans sélectionner de document**.
+  Avant, il fallait passer par « Rapport rédigé », dont le bouton restait bloqué sur
+  « Sélectionnez des documents ».
+  - **Courrier ou mail**, destinataire, objet, ton (formel, cordial, neutre), puis « Ce que le
+    courrier doit dire » en quelques phrases. Des documents peuvent servir d'appui (un certificat,
+    une facture), mais ils restent **facultatifs**.
+  - **L'expéditeur vient de Paramètres › Vos coordonnées.** Ce qui n'est pas renseigné n'est pas
+    inventé : l'IA laisse un repère entre crochets ([date], [destinataire]…), à compléter avant
+    l'envoi.
+  - **IA locale par défaut, même quand l'IA GECO est activée** : un courrier contient presque
+    toujours des données personnelles. Choisir un modèle GECO dans la liste reste possible pour
+    l'administrateur, avec un avertissement rouge sous le choix.
+  - Le résultat se relit et se modifie, puis se **copie**, s'exporte en **PDF / DOCX**, ou, pour un
+    mail, **s'ouvre dans votre messagerie** avec l'objet et le texte préremplis. Matothèque
+    n'envoie rien.
+  - Les deux consignes de l'IA (`courrier.systeme`, `courrier.consigne`) sont modifiables dans
+    Paramètres › Prompts. Le courrier est rangé dans l'historique sous « Courrier — objet », sans
+    la liste des documents consultés à la fin.
+
+### Corrigé
+- **Paramètres › Vos coordonnées n'enregistrait rien** : l'écran disait « Enregistré », mais aucune
+  des six valeurs n'était gardée, parce que le serveur ignorait ces réglages. Vu en branchant la
+  tuile Courrier, qui s'en sert pour l'expéditeur. **Il faut les ressaisir une fois.**
+- « Prochaine étape » du panneau Résultat ne demande plus de documents en mode Tuto wiki ou
+  Courrier. Le bouton « Régénérer » marche aussi sans document dans ces deux modes.
+
+### Étape applicative
+- **Ressaisir ses coordonnées** dans Paramètres › Vos coordonnées : avant cette version, elles
+  n'avaient jamais été enregistrées.
+
 ## [v1.226.0] — 2026-11-25 — Le LXC ne se fige plus quand le PC-GAME est éteint
 
 Nuit du 22/11 : le LXC « docker » s'est figé deux fois ~40 min, et Linux a tué des applications

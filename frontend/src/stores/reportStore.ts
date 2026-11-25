@@ -6,7 +6,7 @@
  */
 
 import { create } from 'zustand'
-import type { OutputMode } from '../types'
+import type { CourrierChamps, OutputMode } from '../types'
 import { generateApi, exportApi, jobsApi } from '../api'
 import { uuid } from '../utils/uuid'
 import { detailServeur } from '../utils/iaDestination'
@@ -43,6 +43,8 @@ interface ReportState {
   prompt: string
   model: string
   outputMode: OutputMode
+  /** Champs de la tuile « Courrier / mail » (genre, destinataire, objet, ton). */
+  courrier: CourrierChamps
 
   // Génération en cours
   isGenerating: boolean
@@ -62,6 +64,7 @@ interface ReportState {
   setPrompt: (p: string) => void
   setModel: (m: string) => void
   setOutputMode: (mode: OutputMode) => void
+  setCourrier: (champs: Partial<CourrierChamps>) => void
 
   startGeneration: (documentIds: string[]) => Promise<void>
   appendChunk: (chunk: string) => void
@@ -84,6 +87,7 @@ export const useReportStore = create<ReportState>((set, get) => ({
   // installé, et une valeur en dur survit à la suppression du modèle (bug « mixtral »).
   model: '',
   outputMode: 'rapport_libre',
+  courrier: { genre: 'courrier', destinataire: '', objet: '', ton: 'formel' },
   isGenerating: false,
   jobId: null,
   rapportEnCours: '',
@@ -96,9 +100,10 @@ export const useReportStore = create<ReportState>((set, get) => ({
   setPrompt: (prompt) => set({ prompt }),
   setModel: (model) => set({ model }),
   setOutputMode: (outputMode) => set({ outputMode }),
+  setCourrier: (champs) => set(s => ({ courrier: { ...s.courrier, ...champs } })),
 
   startGeneration: async (documentIds) => {
-    const { prompt, model, outputMode } = get()
+    const { prompt, model, outputMode, courrier } = get()
     if (!prompt.trim()) return
 
     // Relecture de la destination de l'IA juste avant l'envoi : jamais sur un état périmé (cf. gardeEnvoiIa).
@@ -120,6 +125,7 @@ export const useReportStore = create<ReportState>((set, get) => ({
         model,
         output_format: 'markdown',
         mode: outputMode,
+        ...(outputMode === 'courrier' ? { courrier } : {}),
       })
 
       const jobId = response.job_id

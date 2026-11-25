@@ -295,12 +295,21 @@ async def _contexte_ged(question: str, nb: int = 5, taille: int = 1500, auto: bo
     return ContexteGed(contexte, sources, documentaire)
 
 
+class CourrierChamps(BaseModel):
+    """Tuile « Courrier / mail » de Créer (25/11/2026) : la demande reste dans `prompt`."""
+    genre: Literal["courrier", "mail"] = "courrier"
+    destinataire: str = Field(default="", max_length=500)
+    objet: str = Field(default="", max_length=300)
+    ton: Literal["formel", "cordial", "neutre"] = "formel"
+
+
 class ReportRequest(BaseModel):
     document_ids: list[str] = Field(..., description="IDs des documents à analyser")
     prompt: str = Field(..., min_length=1, description="Instruction utilisateur")
     model: str | None = Field(default=None, description="Modèle Ollama — vide = « Auto » (routage par usage : usage_models.rapport)")
     output_format: str = Field(default="markdown", description="markdown | text")
-    mode: str | None = Field(default="rapport_libre", description="rapport_libre | classement | comparatif | wiki…")
+    mode: str | None = Field(default="rapport_libre", description="rapport_libre | classement | comparatif | wiki | courrier…")
+    courrier: CourrierChamps | None = Field(default=None, description="Mode « courrier » : genre, destinataire, objet, ton")
 
 
 class TemplateFillRequest(BaseModel):
@@ -364,19 +373,37 @@ async def _resoudre_complet(demande: str | None, usage: str = "rapport") -> "mod
     resolu = await modeles_externes.resoudre_modele_interactif(demande, usage)
     if resolu.est_geco:                     # GECO : résolu, vérifié dans la liste — rien à « réparer »
         return resolu
-    demande = resolu.nom if resolu.explicite else None
-    candidats = await runtime_config.model_candidates(usage)
+    if resolu.explicite:                    # contrôlée par le garde-fou ci-dessus : respectée telle quelle
+        return modeles_externes.ModeleResolu(resolu.nom, modeles_externes.ORIGINE_MATO, explicite=True)
+    return await _auto_local(usage)
+
+
+async def _auto_local(usage: str = "rapport") -> "modeles_externes.ModeleResolu":
+    """« Auto » LOCAL : le défaut configuré pour l'usage s'il est installé, sinon le meilleur candidat
+    installé ; Ollama muet → le défaut tel quel (l'erreur « IA injoignable » viendra de l'envoi)."""
+    from services.ollama_service import est_geco
     defaut = runtime_config.model_for(usage)
+    if est_geco(defaut):
+        raise HTTPException(status_code=400, detail=(
+            f"Le modèle configuré pour l'usage « {usage} » est un modèle GECO : refusé (les réglages "
+            "« Auto » restent sur un modèle MATO). Corrigez-le dans les Paramètres."))
+    candidats = await runtime_config.model_candidates(usage)
     mato = modeles_externes.ORIGINE_MATO
     if not candidats:                       # Ollama injoignable / aucun modèle de cette famille listé
-        return modeles_externes.ModeleResolu(demande or defaut, mato, explicite=bool(demande))
-    if demande:                             # contrôlée par le garde-fou ci-dessus : respectée telle quelle
-        return modeles_externes.ModeleResolu(demande, mato, explicite=True)
-    # « Auto » : le défaut configuré s'il est installé, sinon le meilleur candidat disponible.
+        return modeles_externes.ModeleResolu(defaut, mato, explicite=False)
     if defaut not in candidats:
         log.warning("Modèle par défaut non installé — bascule", usage=usage, defaut=defaut, retenu=candidats[0])
         return modeles_externes.ModeleResolu(candidats[0], mato, explicite=False)
     return modeles_externes.ModeleResolu(defaut, mato, explicite=False)
+
+
+async def _resoudre_courrier(demande: str | None) -> "modeles_externes.ModeleResolu":
+    """Modèle d'un courrier (25/11/2026) : « Auto » reste LOCAL même quand l'IA GECO est activée — un
+    courrier porte presque toujours des données personnelles (santé, famille, employeur). Un modèle
+    choisi EXPLICITEMENT suit les règles habituelles (GECO compris, réservé à l'administrateur)."""
+    if (demande or "").strip():
+        return await _resoudre_complet(demande)
+    return await _auto_local("rapport")
 
 
 # Consigne système des rapports. Les modèles de RAISONNEMENT (Qwen3.6-35B) déversent sinon leur
@@ -604,8 +631,20 @@ async def generate_report(
         log.warning("Documents sans texte extrait", noms=docs_sans_texte)
 
     # Modèle validé AVANT la mise en file (cf. `_resoudre_modele`) : jamais un modèle désinstallé.
-    resolu = await _resoudre_complet(request.model)
+    est_courrier = request.mode == "courrier"
+    resolu = await (_resoudre_courrier(request.model) if est_courrier else _resoudre_complet(request.model))
     model = resolu.nom
+
+    # Courrier : la demande est mise en forme (expéditeur, destinataire, objet, ton) avec les
+    # consignes du registre ; le job reçoit sa consigne système et son titre.
+    prompt_job, extras = request.prompt, {}
+    if est_courrier:
+        from services import courrier
+        c = request.courrier or CourrierChamps()
+        prompt_job = courrier.consigne(c.genre, c.destinataire, c.objet, c.ton, request.prompt,
+                                       courrier.lire_profil())
+        extras = {"systeme_cle": "courrier.systeme", "titre": courrier.titre(c.genre, c.objet, c.destinataire),
+                  "courrier_genre": c.genre}
 
     # Sources = {id, nom} : nom listé en fin de rapport (traçabilité dans les exports) ET id archivé
     # dans l'historique (même si le document est supprimé plus tard). Le contexte est reconstruit
@@ -614,12 +653,13 @@ async def generate_report(
     from services import job_worker
     job_id = await job_worker.enqueue(db, "rapport", {
         "document_ids": [s["id"] for s in sources],
-        "prompt": request.prompt,
+        "prompt": prompt_job,
         "model": model,
         "mode": request.mode or "rapport_libre",
         "output_format": request.output_format,
         "sources": sources,
-        "cible": (request.prompt or "")[:80],
+        "cible": (extras.get("titre") or request.prompt or "")[:80],
+        **extras,
         **modeles_externes.marque_origine(resolu),   # recontrôlée par le worker avant l'envoi
     })
     await db.commit()

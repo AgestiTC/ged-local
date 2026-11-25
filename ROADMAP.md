@@ -639,6 +639,21 @@ mieux que le texte libre sans le perdre.
   fragile, une mise en page change sans prévenir. Saisie à la main, pendant ou après l'appel :
   la grille se remplit en une minute.
 
+### Session 2026-11-25 — Créer : tuile « Courrier / mail » — **✅ LIVRÉ en v1.227.0**
+
+*Demandé le 25/11 (capture : un courrier tenté dans « Rapport rédigé », bouton bloqué sur
+« Sélectionnez des documents », IA GECO active alors que la demande contenait une donnée de santé).*
+
+- [x] Tuile « Courrier / mail » : genre, destinataire, objet, ton, demande ; documents facultatifs ;
+  job `rapport` existant (`mode=courrier`, consignes `courrier.systeme` / `courrier.consigne` au
+  registre, `services/courrier.py`) ; pas de bloc « Sources » au bas d'une lettre.
+- [x] « Auto » reste en IA LOCALE même en mode GECO (`routers/generate._resoudre_courrier`).
+- [x] Expéditeur depuis « Vos coordonnées » — dont l'enregistrement était CASSÉ (clés `profil_*`
+  absentes de `runtime_config._DEFAULTS`, ignorées par `set_many`) : corrigé.
+- [x] Mail : « Messagerie » ouvre un `mailto:` prérempli (objet sorti de la ligne « Objet : »).
+- [ ] Plus tard, avec l'épic Mails étape 16 : envoi SMTP depuis Matothèque (cadrage ci-dessous).
+- [ ] À voir à l'usage : modèles de courriers enregistrés (prompts pré-enregistrés le permettent déjà).
+
 ### Session 2026-09-13 — Envoyer des mails depuis Matothèque — **note pour plus tard, PAS codé** → *absorbé par l'épic Mails, étape 16 (10/11/2026)*
 
 *Demandé le 13/09 : « voir si compatible de mettre en place l'envoi par mail, peut-être via

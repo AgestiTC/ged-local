@@ -86,7 +86,7 @@ export interface Job {
 
 // --- Rapports ---
 
-export type OutputMode = 'rapport_libre' | 'remplir_template' | 'classement' | 'comparatif' | 'wiki' | 'musique' | 'video'
+export type OutputMode = 'rapport_libre' | 'remplir_template' | 'courrier' | 'classement' | 'comparatif' | 'wiki' | 'musique' | 'video'
 
 export interface GroupeComparatif {
   id: string           // identifiant local React uniquement
@@ -133,12 +133,21 @@ export interface CompareEvent {
   ok?: boolean
 }
 
+/** Tuile « Courrier / mail » de Créer : la demande elle-même reste dans `prompt`. */
+export interface CourrierChamps {
+  genre: 'courrier' | 'mail'
+  destinataire: string
+  objet: string
+  ton: 'formel' | 'cordial' | 'neutre'
+}
+
 export interface GenerateReportRequest {
   document_ids: string[]
   prompt: string
   model?: string
   output_format?: 'markdown' | 'text'
   mode?: string   // outputMode → archivé dans l'historique
+  courrier?: CourrierChamps   // mode « courrier » seulement
 }
 
 export interface FillTemplateRequest {
