@@ -578,3 +578,106 @@ async def test_profil_a_moi_sans_connexion_refuse(client):
     assert r.status_code == 400
     r = await client.post("/api/scan/profils", json={"nom": "Perso", "destination": "smb://nas/homes/{utilisateur}/F"})
     assert r.status_code == 201 and r.json()["proprietaire_id"] is None and r.json()["a_moi"] is False
+
+
+# ─── Apprendre des corrections (5.5) ───────────────────────────────────────────────────
+
+def _prop_locale(pid, **champs):
+    base = {"profil_id": pid, "profil_nom": "Facture", "destination": "smb://nas/Documents/Factures/2026",
+            "nom": "2026-11-12_EDF.pdf", "confiance": 0.7, "pour_utilisateur_id": None,
+            "reconnaissance": {"type": "Facture", "emetteur": "EDF", "objet": "électricité", "date": "2026-11-12"}}
+    base.update(champs)
+    return base
+
+
+def test_noter_correction_seulement_si_l_utilisateur_change():
+    p = _prop_locale("p1")
+    suivi = sp.noter_correction(p, profil_id="p1", profil_nom="Facture",
+                                dossier="smb://nas/Documents/Factures/2026/", nom=None)
+    assert suivi is None                                            # même profil, même dossier (slash ignoré), même nom
+    assert sp.noter_correction(None, profil_id="p1", profil_nom="F", dossier="x", nom=None) is None
+    autre_dossier = sp.noter_correction(p, profil_id="p1", profil_nom="Facture",
+                                        dossier="smb://nas/Documents/Factures/2026/Énergie", nom=None)
+    assert autre_dossier["choix"]["dossier"].endswith("Énergie") and autre_dossier["ia"]["destination"].endswith("2026")
+    assert autre_dossier["reconnaissance"]["emetteur"] == "EDF"
+    autre_nom = sp.noter_correction(p, profil_id="p1", profil_nom="Facture",
+                                    dossier="smb://nas/Documents/Factures/2026", nom="EDF_octobre.pdf")
+    assert autre_nom["choix"]["nom"] == "EDF_octobre.pdf"
+    autre_profil = sp.noter_correction(p, profil_id="p2", profil_nom="Énergie",
+                                       dossier="smb://nas/Documents/Factures/2026", nom=None)
+    assert autre_profil["choix"]["profil_nom"] == "Énergie"
+
+
+def test_texte_exemples():
+    assert sp.texte_exemples([]) == ""
+    c = sp.noter_correction(_prop_locale("p1"), profil_id="p1", profil_nom="Facture",
+                            dossier="smb://nas/Documents/Factures/2026/Énergie", nom="EDF_octobre.pdf")
+    t = sp.texte_exemples([c] * 8)
+    assert t.count("\n- ") == sp.EXEMPLES_MAX
+    assert "Facture · EDF · électricité" in t and "« smb://nas/Documents/Factures/2026/Énergie »" in t
+    assert "sous le nom « EDF_octobre.pdf »" in t
+
+
+async def test_ranger_autrement_garde_la_correction(client, db_session):
+    facture, _ = await _profils(db_session)
+    annee = datetime.now(tz=timezone.utc).year
+    scan = await _scan(db_session)
+    scan.proposition_ia = {"local": _prop_locale(str(facture.id), destination=f"smb://nas/Documents/Factures/{annee}")}
+    await db_session.flush()
+    r = await client.post(f"/api/scan/{scan.id}/ranger", json={
+        "profil_id": str(facture.id), "dossier": f"smb://nas/Documents/Factures/{annee}/Énergie"})
+    assert r.status_code == 202
+    await db_session.refresh(scan)
+    assert scan.correction_ia["choix"]["dossier"].endswith("/Énergie")
+
+
+async def test_confirmer_tel_quel_ne_note_rien(client, db_session):
+    facture, _ = await _profils(db_session)
+    annee = datetime.now(tz=timezone.utc).year
+    dest = f"smb://nas/Documents/Factures/{annee}"
+    scan = await _scan(db_session)
+    scan.proposition_ia = {"local": _prop_locale(str(facture.id), destination=dest)}
+    await db_session.flush()
+    r = await client.post(f"/api/scan/{scan.id}/ranger", json={
+        "profil_id": str(facture.id), "dossier": dest, "nom": "2026-11-12_EDF.pdf"})
+    assert r.status_code == 202
+    await db_session.refresh(scan)
+    assert scan.correction_ia is None
+    # Sans dossier précisé : le dossier du profil, donc toujours la proposition suivie.
+    r = await client.post(f"/api/scan/{scan.id}/ranger", json={"profil_id": str(facture.id)})
+    await db_session.refresh(scan)
+    assert scan.correction_ia is None
+
+
+async def test_les_corrections_deviennent_des_exemples_du_meme_utilisateur(db_session):
+    tom = await _tom(db_session)
+    autre = Utilisateur(emetteur="sso", sub="autre-ex", identifiant="Autre", role="utilisateur")
+    db_session.add(autre)
+    await db_session.flush()
+    facture, sante = await _profils(db_session, tom.id)
+    def corr(pid, nom_profil, dossier, emetteur):
+        return {"le": "2026-11-25T10:00:00+00:00", "reconnaissance": {"type": "Facture", "emetteur": emetteur},
+                "ia": {"destination": "smb://nas/Documents/Factures/2026"},
+                "choix": {"profil_id": pid, "profil_nom": nom_profil, "dossier": dossier, "nom": None}}
+    passe = await _scan(db_session, utilisateur_id=tom.id, chemin=f"{BOITE}/old1.pdf")
+    passe.correction_ia = corr(str(facture.id), "Facture", "smb://nas/Documents/Factures/2026/Énergie", "EDF-TOM")
+    d_autre = await _scan(db_session, utilisateur_id=autre.id, chemin=f"{BOITE}/old2.pdf")
+    d_autre.correction_ia = corr(str(facture.id), "Facture", "smb://nas/X", "EMETTEUR-AUTRE")
+    prive = await _scan(db_session, utilisateur_id=tom.id, chemin=f"{BOITE}/old3.pdf")
+    prive.correction_ia = corr(str(uuid.uuid4()), "Profil disparu", "smb://nas/Y", "EMETTEUR-PROFIL-INCONNU")
+    await db_session.flush()
+
+    scan = await _scan(db_session, utilisateur_id=tom.id)
+    ia = FausseIA(reponse())
+    await sp.calculer(db_session, scan, appel=ia, lister=faux_nas, maintenant=MAINTENANT)
+    assert "Corrections récentes" in ia.prompts[0] and "EDF-TOM" in ia.prompts[0]
+    assert "EMETTEUR-AUTRE" not in ia.prompts[0]                 # les papiers d'un autre restent à lui
+    assert "EMETTEUR-PROFIL-INCONNU" not in ia.prompts[0]        # profil absent de ceux montrés à l'IA
+
+
+async def test_sans_correction_pas_de_bloc_exemples(db_session):
+    await _profils(db_session)
+    scan = await _scan(db_session)
+    ia = FausseIA(reponse())
+    await sp.calculer(db_session, scan, appel=ia, lister=faux_nas, maintenant=MAINTENANT)
+    assert "Corrections récentes" not in ia.prompts[0]

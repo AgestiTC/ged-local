@@ -81,3 +81,17 @@ describe('consentement GECO', () => {
     expect(consentementRequis(null)).toBeNull()
   })
 })
+
+describe('suggestion de profil', () => {
+  it('lien vers Paramètres › Scanners & profils, formulaire pré-rempli', async () => {
+    const { lienNouveauProfil } = await import('../../utils/scanProposition')
+    const lien = lienNouveauProfil({ nom: 'Impôts & taxes', destination: 'Documents/Administratif/{annee}' })
+    const q = new URLSearchParams(lien.split('?')[1])
+    expect(lien.startsWith('/settings?')).toBe(true)
+    expect(q.get('section')).toBe('set-sources')
+    expect(q.get('sous')).toBe('scanners')
+    expect(q.get('nouveauProfil')).toBe('Impôts & taxes')
+    expect(q.get('destination')).toBe('Documents/Administratif/{annee}')
+    expect(new URLSearchParams(lienNouveauProfil({ nom: 'X', destination: null }).split('?')[1]).has('destination')).toBe(false)
+  })
+})

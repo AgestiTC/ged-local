@@ -58,6 +58,13 @@ export function consentementRequis(e: unknown): string | null {
     : null
 }
 
+/** Lien « Créer ce profil » : Paramètres › Scanners & profils, formulaire pré-rempli (jamais enregistré seul). */
+export function lienNouveauProfil(np: { nom: string; destination: string | null }): string {
+  const q = new URLSearchParams({ section: 'set-sources', sous: 'scanners', nouveauProfil: np.nom })
+  if (np.destination) q.set('destination', np.destination)
+  return `/settings?${q.toString()}`
+}
+
 /** L'IA locale est-elle encore en train de lire ce scan (indexé, pas encore de proposition) ? */
 export function enAttenteIA(it: ScanItem): boolean {
   return it.statut === 'indexe' && !!it.document && !it.proposition_ia?.local

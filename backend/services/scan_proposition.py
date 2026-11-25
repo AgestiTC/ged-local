@@ -447,8 +447,9 @@ async def calculer(db, scan, *, appel: AppelIA | None = None, lister: Lister | N
         proposables, categorie=meta.categorie if meta else None, sous_categorie=meta.sous_categorie if meta else None,
         tags=meta.tags if meta else None, nom=doc.nom, texte=texte_ocr)
 
+    exemples = texte_exemples(await corrections_recentes(db, scan, proposables))
     variables = {"profils": texte_profils(proposables), "destinations": texte_destinations(proposables, destinations),
-                 "indices": texte_indices(indice), "metadonnees": texte_metadonnees(meta)}
+                 "indices": texte_indices(indice), "exemples": exemples, "metadonnees": texte_metadonnees(meta)}
     fixe = prompts.rendre(CLE_PROMPT, texte="", **variables)
     budget = budget_documents(TEXTE_PLAFOND, tokens_reponse=TOKENS_REPONSE, texte_fixe=fixe, modele=modele)
     prompt = prompts.rendre(CLE_PROMPT, texte=texte_ocr[:budget], **variables)
@@ -496,6 +497,75 @@ def avertissement(meta, nb_caracteres: int) -> str:
     quoi = "« santé »" if scan_service._normaliser((meta.categorie if meta else "") or "").startswith("sante") \
         else f"« {(meta.niveau_confidentialite if meta else '') or 'confidentiel'} »"
     return AVERTISSEMENT_SENSIBLE.format(quoi=quoi, nb=nb_caracteres)
+
+
+# ─── Apprendre des corrections (plan scans, phase 5.5) ─────────────────────────────────
+
+EXEMPLES_MAX = 5
+
+
+def _meme_chemin(a: str | None, b: str | None) -> bool:
+    return _cle(a) == _cle(b)
+
+
+def noter_correction(proposition: dict | None, *, profil_id: str, profil_nom: str, dossier: str,
+                     nom: str | None, maintenant: datetime | None = None) -> dict | None:
+    """
+    L'utilisateur a-t-il rangé AUTREMENT que l'IA ne proposait (profil, dossier ou nom) ? Rend la
+    correction à garder sur le scan, ou None (pas de proposition, ou proposition suivie). PURE.
+    `dossier` : le dossier où le scan part réellement ; `nom` : le nom choisi (None = celui proposé).
+    """
+    if not proposition:
+        return None
+    nom_choisi = (nom or "").strip() or proposition.get("nom")
+    change = (profil_id != proposition.get("profil_id")
+              or not _meme_chemin(dossier, proposition.get("destination"))
+              or (nom_choisi or "") != (proposition.get("nom") or ""))
+    if not change:
+        return None
+    maintenant = maintenant or datetime.now(tz=timezone.utc)
+    return {
+        "le": maintenant.isoformat(),
+        "reconnaissance": proposition.get("reconnaissance") or {},
+        "ia": {"profil_nom": proposition.get("profil_nom"), "destination": proposition.get("destination"),
+               "nom": proposition.get("nom")},
+        "choix": {"profil_id": profil_id, "profil_nom": profil_nom, "dossier": dossier, "nom": nom_choisi},
+    }
+
+
+def texte_exemples(corrections: list[dict]) -> str:
+    """Les dernières corrections, en exemples à suivre pour des scans semblables. Vide = rien. PURE."""
+    lignes = []
+    for c in corrections[:EXEMPLES_MAX]:
+        r = c.get("reconnaissance") or {}
+        quoi = " · ".join(x for x in (r.get("type"), r.get("emetteur"), r.get("objet")) if x) or "un scan"
+        ia, choix = c.get("ia") or {}, c.get("choix") or {}
+        avant = f"l'IA proposait « {ia.get('destination')} »" if ia.get("destination") else "l'IA ne proposait pas de dossier"
+        ligne = f"- {quoi} : {avant} ; l'utilisateur a rangé dans « {choix.get('dossier')} » (profil {choix.get('profil_nom')})"
+        if choix.get("nom") and choix.get("nom") != ia.get("nom"):
+            ligne += f", sous le nom « {choix.get('nom')} »"
+        lignes.append(ligne)
+    if not lignes:
+        return ""
+    return ("Corrections récentes de l'utilisateur : pour un document semblable, fais comme lui.\n"
+            + "\n".join(lignes) + "\n\n")
+
+
+async def corrections_recentes(db, scan, proposables: list[ScanProfil]) -> list[dict]:
+    """
+    Dernières corrections du MÊME utilisateur que `scan` (aucun = scans sans utilisateur), limitées aux
+    profils qu'on montre à l'IA pour lui : une correction ne fait jamais connaître un profil privé
+    d'un autre, ni les papiers d'une autre personne.
+    """
+    from sqlalchemy import select
+
+    from models.scan import Scan
+    q = select(Scan.correction_ia).where(Scan.correction_ia.is_not(None), Scan.id != scan.id)
+    q = q.where(Scan.utilisateur_id == scan.utilisateur_id) if scan.utilisateur_id else q.where(Scan.utilisateur_id.is_(None))
+    lignes = (await db.execute(q.order_by(Scan.updated_at.desc()).limit(50))).scalars().all()
+    permis = {str(p.id) for p in proposables}
+    retenues = [c for c in lignes if isinstance(c, dict) and (c.get("choix") or {}).get("profil_id") in permis]
+    return retenues[:EXEMPLES_MAX]
 
 
 def a_jour_pour(scan) -> bool:

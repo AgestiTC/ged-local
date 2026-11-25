@@ -506,8 +506,26 @@ async def ranger(scan_id: str, body: RangerIn, request: Request, db: AsyncSessio
     if scan.utilisateur_id is None and uid is not None:
         scan.utilisateur_id = uid
     dossier = await _verifier_dossier(db, scan, profil, body.dossier)
+    await _noter_correction(db, scan, profil, dossier, body.nom)
     job_id = await _mettre_en_rangement(db, scan, profil, body.nom, dossier)
     return {"scan_id": str(scan.id), "job_id": job_id}
+
+
+async def _noter_correction(db: AsyncSession, scan: Scan, profil: ScanProfil, dossier: str | None,
+                            nom: str | None) -> None:
+    """Rangé autrement que l'IA ne proposait ? On le garde : ses dernières corrections deviennent les
+    exemples de la consigne (plan scans, phase 5.5). Une proposition périmée (pour un autre
+    utilisateur) ne compte pas."""
+    prop = (scan.proposition_ia or {}).get("local") if scan_proposition.a_jour_pour(scan) else None
+    if not prop:
+        return
+    try:
+        final = dossier or scan_service.resoudre_destination(
+            profil.destination, utilisateur=await scan_service.identifiant_utilisateur(db, scan.utilisateur_id))
+    except ValueError:
+        return
+    scan.correction_ia = scan_proposition.noter_correction(
+        prop, profil_id=str(profil.id), profil_nom=profil.nom, dossier=final, nom=nom)
 
 
 async def _verifier_dossier(db: AsyncSession, scan: Scan, profil: ScanProfil, dossier: str | None) -> str | None:

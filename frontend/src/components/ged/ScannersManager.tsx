@@ -61,6 +61,13 @@ export default function ScannersManager() {
     sourcesApi.list().then(l => setSources(l.filter(s => s.type === 'smb' || s.type === 'local'))).catch(() => {})
   }
   useEffect(() => { charger() }, [])
+  // « Créer ce profil » depuis la page Scans (suggestion de l'IA) : formulaire pré-rempli, jamais
+  // enregistré sans « Enregistrer ».
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search)
+    const nom = q.get('nouveauProfil')
+    if (nom) setPrForm({ ...PROFIL_VIDE, nom: nom.slice(0, 120), destination: (q.get('destination') || '').slice(0, 500) })
+  }, [])
 
   const sauverBoite = async () => {
     setBoiteSaving(true)

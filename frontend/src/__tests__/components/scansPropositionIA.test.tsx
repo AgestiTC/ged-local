@@ -179,6 +179,18 @@ describe('Boîte à scans — proposition de l’IA', () => {
     expect(api.proposerIA).toHaveBeenCalledWith('a', { destination: 'geco' })
   })
 
+  it('suggestion de profil : lien « Créer ce profil », rien n’est créé', async () => {
+    api.inbox.mockResolvedValue({ scans: [scan('a', { proposition_ia: { local: prop({
+      profil_id: null, profil_nom: null, destination: null,
+      nouveau_profil: { nom: 'Administratif', destination: 'Documents/Administratif/{annee}' } }) } })],
+      nouveaux: 0, boite_chemin: '' })
+    await rendre()
+    const lien = Array.from(hote.querySelectorAll('a')).find(a => a.textContent === 'Créer ce profil')
+    expect(lien?.getAttribute('href')).toContain('nouveauProfil=Administratif')
+    expect(hote.textContent).toContain('à classer à la main')
+    expect(hote.textContent).not.toContain('confiance')
+  })
+
   it('sans proposition de l’IA : message d’attente et saisie à la main', async () => {
     api.inbox.mockResolvedValue({ scans: [scan('a')], nouveaux: 0, boite_chemin: '' })
     await rendre()

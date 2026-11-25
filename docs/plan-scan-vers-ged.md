@@ -364,11 +364,11 @@ le bouton général est sur *IA GECO* — même règle que « Auto reste LOCAL �
    GECO » (admin seulement), **« Valider les propositions sûres (N) »** (confiance ≥ seuil,
    mêmes règles que « Valider tout » du Rangement). Vérifié par la route HTTP (helpers
    `utils/uuid.ts`, `utils/clipboard.ts`).
-5. **5.5 — Apprendre des corrections + suggérer un profil.** Quand l'utilisateur change la
+5. ✅ **5.5 — Apprendre des corrections + suggérer un profil** *(codée le 25/11 : `scans.correction_ia` notée par `ranger` quand le choix diffère de la proposition à jour ; 5 dernières corrections du MÊME utilisateur, sur des profils montrés à l'IA, dans la variable `{exemples}` de `scan.rangement` ; « Créer ce profil » ouvre le formulaire pré-rempli)*. Quand l'utilisateur change la
    destination ou le profil proposé, la correction est notée ; les dernières servent d'exemples
    à la consigne (même mécanique que les corrections d'enrichissement, B7). Si aucun profil ne
    va, l'IA propose un profil à créer (formulaire pré-rempli, jamais créé seul).
-6. **5.6 — Documentation.** `docs/setup-scanners.md` (le mode `ia_confirme` devient le mode
+6. [~] **5.6 — Documentation** *(guide `setup-scanners.md` à jour le 25/11 (§ 2 bis) ; reste la page d'aide BookStack, publication à faire avec Thomas)*. `docs/setup-scanners.md` (le mode `ia_confirme` devient le mode
    conseillé), page d'aide BookStack « Comment l'IA propose où ranger un scan », CHANGELOG,
    ROADMAP.
 
