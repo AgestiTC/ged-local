@@ -1,3 +1,4 @@
+DELETE /api/contacts/{cid}
 DELETE /api/dav/comptes/{cid}
 DELETE /api/dossiers/flux/{fid}
 DELETE /api/dossiers/jalons/{jid}
@@ -24,6 +25,9 @@ GET /api/bookstack/targets
 GET /api/conges/regles/verification
 GET /api/consignes/{cle}
 POST /api/consignes/{cle}/rendu
+GET /api/contacts
+GET /api/contacts/doublons
+GET /api/contacts/par-email
 GET /api/corbeille
 GET /api/dav/comptes
 GET /api/doc-applications
@@ -79,6 +83,9 @@ GET /api/jobs
 GET /api/jobs/stats
 GET /api/jobs/{job_id}
 GET /api/jobs/{job_id}/file
+POST /api/contacts
+POST /api/contacts/fusionner
+POST /api/contacts/synchroniser
 POST /api/dav/comptes
 POST /api/dav/comptes/{cid}/tester
 POST /api/jobs/{job_id}/cancel
@@ -128,6 +135,7 @@ GET /api/wiki/books/{book_id}
 GET /api/wiki/books/{book_id}/cover
 GET /api/wiki/pages/{page_id}
 GET /api/wiki/pages/{page_id}/source
+PATCH /api/contacts/{cid}
 PATCH /api/dav/comptes/{cid}
 PATCH /api/documents/{document_id}/metadata
 PATCH /api/dossiers/jalons/{jid}

@@ -6,6 +6,33 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.244.0] — 2026-11-25 — Contacts : la base commune
+
+### Ajouté
+- **Menu « Contacts »** : les carnets d'adresses de votre serveur de contacts (Synology Contacts, réglé
+  dans Paramètres › Agendas et contacts) dans une seule liste. La recherche porte sur le nom,
+  l'organisation, l'e-mail et le téléphone (« 06 12 », « +33 6 12 » et « 0612 » se valent).
+- **Créer, modifier, supprimer** une fiche écrit **directement sur le serveur** : elle apparaît sur le
+  téléphone (DAVx⁵, Business Calendar, Contacts Android) et sur les autres appareils.
+  - Ce qui est fait sur le téléphone **revient ici** toutes les 15 minutes, ou tout de suite par
+    « Synchroniser ».
+  - Une modification faite ici **garde la photo** et les champs que Matothèque n'affiche pas.
+  - Si la fiche a changé ailleurs entre-temps, Matothèque **refuse d'écraser** et demande de
+    synchroniser d'abord.
+- **Doublons possibles** (même e-mail ou même téléphone) : ils sont **proposés**, jamais fusionnés
+  seuls. « Garder celle-ci, y fusionner l'autre » réunit e-mails, téléphones, adresses et notes, puis
+  supprime l'autre fiche.
+- Un compte dont la synchro échoue est signalé en rouge en haut de l'écran.
+
+### Pas encore
+- Reconnaître l'expéditeur d'un mail dans « Mes mails » : la recherche d'un contact par e-mail
+  existe côté serveur, il reste à l'afficher dans le volet de lecture (avec le chantier « tri des mails »).
+- Les liens vers les intervenants (nounou) et les dossiers ; les carnets Google / Microsoft en lecture.
+
+**Étape applicative** : dans Paramètres › Agendas et contacts, connecter le compte Synology (adresse
+CardDAV) puis cliquer « **Tester** » : c'est ce qui fait connaître ses carnets à Matothèque. Les
+colonnes et la table s'ajoutent seules au démarrage.
+
 ## [v1.243.0] — 2026-11-25 — Mails : la relève voit les abonnements, le spam et les vraies pièces jointes
 
 ### Ajouté

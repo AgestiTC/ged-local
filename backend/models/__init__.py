@@ -35,6 +35,7 @@ from models.scan import Scan, Scanner, ScanProfil
 from models.regle_classement import RegleClassement
 from models.auth import JetonApi, OidcTentative, SessionAuth, Utilisateur
 from models.dav import DavCompte  # noqa: E402 — comptes CalDAV/CardDAV (plan mails/agenda, D1)
+from models.contacts import ContactCache  # noqa: E402 — copie locale des carnets (plan mails/agenda, D4)
 from models.mail import MailCompte, MailMessage  # noqa: E402 — boîtes mail (plan mails, étapes 13-14)
 
 from models.plan_classement import PlanLot, PlanNoeud, PlanProposition, PlanRegle  # noqa: E402 — plan de classement (Rangement)

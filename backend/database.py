@@ -284,6 +284,9 @@ async def init_db() -> None:
         "ALTER TABLE mail_messages ADD COLUMN IF NOT EXISTS statut TEXT",
         "ALTER TABLE mail_messages ADD COLUMN IF NOT EXISTS statut_par UUID REFERENCES utilisateurs(id) ON DELETE SET NULL",
         "ALTER TABLE mail_messages ADD COLUMN IF NOT EXISTS statut_le TIMESTAMPTZ",
+        # Contacts (v1.244.0, D4) : état de la synchro des carnets, par compte DAV.
+        "ALTER TABLE dav_comptes ADD COLUMN IF NOT EXISTS contacts_synchro_le TIMESTAMPTZ",
+        "ALTER TABLE dav_comptes ADD COLUMN IF NOT EXISTS contacts_erreur TEXT",
         # Dossier surveillé devenu inaccessible : la raison, visible dans Paramètres (audit
         # du 28/09/2026) — `dossiers_surveilles` existe déjà, `create_all` n'ajoute rien.
         "ALTER TABLE dossiers_surveilles ADD COLUMN IF NOT EXISTS dernier_scan_erreur TEXT",

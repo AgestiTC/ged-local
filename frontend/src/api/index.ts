@@ -3425,3 +3425,61 @@ export interface MailLecture extends MailResume {
     pieces: { nom: string; type: string; taille: number }[]
   }
 }
+
+// ─── Contacts (plan mails/agenda, D4) : base commune sur le serveur CardDAV ───
+
+export interface Contact {
+  id: string
+  dav_compte_id: string
+  carnet_url: string
+  carnet_nom: string | null
+  nom_affiche: string
+  prenom: string | null
+  nom: string | null
+  organisation: string | null
+  emails: string[]
+  telephones: string[]
+  adresses: string[]
+  anniversaire: string | null
+  note: string | null
+}
+
+export interface ContactChamps {
+  nom_affiche?: string | null
+  prenom?: string | null
+  nom?: string | null
+  organisation?: string | null
+  emails: string[]
+  telephones: string[]
+  adresses: string[]
+  anniversaire?: string | null
+  note?: string | null
+}
+
+export interface ContactsListe {
+  total: number
+  contacts: Contact[]
+  comptes: { id: string; libelle: string; carnets: { url: string; nom: string | null }[]
+             synchro_le: string | null; erreur: string | null }[]
+}
+
+export const contactsApi = {
+  lister: (q?: string) =>
+    apiClient.get<ContactsListe>('/contacts', { params: q ? { q, limite: 1000 } : { limite: 1000 } }).then(r => r.data),
+  /** « Qui est cet expéditeur ? » — null = expéditeur inconnu. */
+  parEmail: (adresse: string) =>
+    apiClient.get<{ contact: Contact | null }>('/contacts/par-email', { params: { adresse } }).then(r => r.data.contact),
+  doublons: () =>
+    apiClient.get<{ groupes: { raisons: string[]; contacts: Contact[] }[] }>('/contacts/doublons').then(r => r.data.groupes),
+  synchroniser: () =>
+    apiClientLong.post<{ resultats: { compte: string; erreur?: string; ajoutes?: number; modifies?: number; retires?: number }[] }>(
+      '/contacts/synchroniser').then(r => r.data.resultats),
+  /** Écrit la fiche sur le serveur DAV (donc visible sur Android), puis dans la copie locale. */
+  creer: (carnetUrl: string, champs: ContactChamps) =>
+    apiClient.post<Contact>('/contacts', { carnet_url: carnetUrl, ...champs }).then(r => r.data),
+  modifier: (id: string, champs: ContactChamps) => apiClient.patch<Contact>(`/contacts/${id}`, champs).then(r => r.data),
+  supprimer: (id: string) => apiClient.delete(`/contacts/${id}`).then(r => r.data),
+  /** Fusion DÉCIDÉE : `garder` reçoit ce que `retirer` avait en plus ; `retirer` est supprimée. */
+  fusionner: (garder: string, retirer: string) =>
+    apiClient.post<Contact>('/contacts/fusionner', { garder, retirer }).then(r => r.data),
+}
