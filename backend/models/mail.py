@@ -10,7 +10,7 @@ DAV : seul son propriétaire la voit (la boîte COMMUNE à plusieurs utilisateur
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, Text
+from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, Index, Integer, Text, UniqueConstraint
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.sql import func
@@ -45,6 +45,38 @@ class MailCompte(Base):
     auth: Mapped[str] = mapped_column(Text, nullable=False, default="mot_de_passe")
     oauth_refresh_chiffre: Mapped[str | None] = mapped_column(Text)
     resume: Mapped[dict | None] = mapped_column(JSONB)
+    # Relève incrémentale (étape 14) : UIDVALIDITY du dossier et dernier UID rapatrié.
+    derniere_releve: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    uidvalidity: Mapped[int | None] = mapped_column(BigInteger)
+    dernier_uid: Mapped[int | None] = mapped_column(Integer)
     verifie_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     erreur: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class MailMessage(Base):
+    """En-tête d'un mail relevé (étape 14) : ce qu'il faut pour lister, compter et trier — PAS le corps
+    (chargé à la demande, étape 15). Un mail sorti de la fenêtre de relève est retiré du cache."""
+
+    __tablename__ = "mail_messages"
+    __table_args__ = (
+        UniqueConstraint("compte_id", "dossier", "uidvalidity", "uid", name="uq_mail_message_uid"),
+        Index("ix_mail_messages_compte_date", "compte_id", "date"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    compte_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("mail_comptes.id", ondelete="CASCADE"), nullable=False)
+    dossier: Mapped[str] = mapped_column(Text, nullable=False, default="INBOX")
+    uidvalidity: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    uid: Mapped[int] = mapped_column(Integer, nullable=False)
+    message_id: Mapped[str | None] = mapped_column(Text)
+    expediteur: Mapped[str | None] = mapped_column(Text)
+    expediteur_nom: Mapped[str | None] = mapped_column(Text)
+    destinataires: Mapped[str | None] = mapped_column(Text)
+    objet: Mapped[str | None] = mapped_column(Text)
+    date: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    lu: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    taille: Mapped[int | None] = mapped_column(Integer)
+    a_pj: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

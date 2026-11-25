@@ -336,6 +336,7 @@ _matryoshka_task: asyncio.Task | None = None
 _inventaire_task: asyncio.Task | None = None   # tournée de nuit de l'inventaire (Rangement)
 _docs_cockpit_task: asyncio.Task | None = None   # relevé des docs déposées par le cockpit (BookStack)
 _rattrapage_task: asyncio.Task | None = None   # rattrapage de nuit (erreurs, analyse IA, vecteurs)
+_mail_releve_task: asyncio.Task | None = None  # relève périodique des boîtes mail (étape 14)
 
 
 def register(job_type: str):
@@ -1343,6 +1344,11 @@ async def start() -> None:
     # Rattrapage de nuit (remplace le workflow n8n « réindexation ») : là où sa tâche est enregistrée.
     if "rattrapage_nuit" in _HANDLERS:
         _rattrapage_task = asyncio.create_task(_rattrapage_scheduler())
+    # Relève des boîtes mail (étape 14) : là où sa tâche est enregistrée.
+    if "mail_releve" in _HANDLERS:
+        from services.mail import releve as _releve
+        global _mail_releve_task
+        _mail_releve_task = asyncio.create_task(_releve.planificateur())
     log.info("Worker de jobs démarré", concurrence_gpu=CONCURRENCE_GPU, concurrence_io=CONCURRENCE_IO,
              handlers=sorted(_HANDLERS))
 

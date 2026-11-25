@@ -7,7 +7,7 @@
  * SORTIE INTERNET : elle est confirmée avant la première connexion.
  */
 import { useCallback, useEffect, useState } from 'react'
-import { Inbox, Loader2, Plug, Trash2, Wifi } from 'lucide-react'
+import { Download, Inbox, Loader2, Plug, Trash2, Wifi } from 'lucide-react'
 import { clsx } from 'clsx'
 import { extractApiError, mailApi, systemApi, type FournisseurMail, type MailCompte } from '../../api'
 import { useToast } from '../common/Toast'
@@ -125,6 +125,16 @@ export default function BoitesMail() {
               className="flex items-center gap-1 text-xs px-2 py-1 rounded-md border border-gray-200 hover:bg-gray-50 disabled:opacity-50">
               {enCours === c.id ? <Loader2 size={12} className="animate-spin" /> : <Wifi size={12} />} Tester
             </button>
+            <button type="button"
+              onClick={async () => {
+                try {
+                  const r = await mailApi.relever(c.id)
+                  toast.success(r.deja ? 'Une relève est déjà en cours' : 'Relève lancée — les mails arrivent dans quelques instants')
+                } catch (e) { toast.error(extractApiError(e)) }
+              }}
+              className="flex items-center gap-1 text-xs px-2 py-1 rounded-md border border-gray-200 hover:bg-gray-50">
+              <Download size={12} /> Relever maintenant
+            </button>
             <button type="button" aria-label={`Retirer la boîte ${c.libelle}`}
               onClick={async () => {
                 if (!await confirmerTexte(`Retirer la boîte « ${c.libelle} » de Matothèque ? Rien n'est effacé chez le fournisseur.`)) return
@@ -137,7 +147,8 @@ export default function BoitesMail() {
             : <p className="text-[11px] text-gray-400">
                 {c.resume.inbox ?? 0} mail(s) dans la boîte de réception · {c.resume.dossiers ?? 0} dossier(s)
                 {c.smtp_hote ? ' · envoi configuré' : ' · lecture seule'}
-                {c.verifie_le ? ` · vérifiée le ${new Date(c.verifie_le).toLocaleString('fr-FR')}` : ''}
+                {c.derniere_releve ? ` · relevée le ${new Date(c.derniere_releve).toLocaleString('fr-FR')}`
+                  : c.verifie_le ? ` · vérifiée le ${new Date(c.verifie_le).toLocaleString('fr-FR')}` : ''}
               </p>}
         </div>
       ))}

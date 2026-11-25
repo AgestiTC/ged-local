@@ -50,6 +50,7 @@ async def main() -> None:
     from services.rangement import jobs as _inventaire_jobs  # noqa: F401 — inventaire_scan/nuit/import
     from services import docs_cockpit  # noqa: F401 — docs du cockpit → BookStack
     from services import rattrapage_nuit  # noqa: F401 — rattrapage de nuit (erreurs, IA, vecteurs)
+    from services.mail import releve as _mail_releve  # noqa: F401 — relève des boîtes mail (étape 14)
     from services import job_worker
     await job_worker.start()
     log.info("Worker dédié prêt — en attente de jobs",
