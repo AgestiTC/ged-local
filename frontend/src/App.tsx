@@ -10,6 +10,7 @@ const GEDPage = lazy(() => import('./pages/GEDPage'))
 const DuplicatesPage = lazy(() => import('./pages/DuplicatesPage'))
 const RangementPage = lazy(() => import('./pages/RangementPage'))
 const ScansPage = lazy(() => import('./pages/ScansPage'))
+const MailsPage = lazy(() => import('./pages/MailsPage'))
 const DocApplicationsPage = lazy(() => import('./pages/DocApplicationsPage'))
 const LinksPage = lazy(() => import('./pages/LinksPage'))
 const RegroupementsPage = lazy(() => import('./pages/RegroupementsPage'))
@@ -60,6 +61,13 @@ export default function App() {
             <ErrorBoundary>
               <Suspense fallback={<PageLoader />}>
                 <DocApplicationsPage />
+              </Suspense>
+            </ErrorBoundary>
+          } />
+          <Route path="mails" element={
+            <ErrorBoundary>
+              <Suspense fallback={<PageLoader />}>
+                <MailsPage />
               </Suspense>
             </ErrorBoundary>
           } />

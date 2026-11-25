@@ -3352,4 +3352,65 @@ export const mailApi = {
   testerMailjet: () =>
     apiClient.post<{ ok: boolean; erreur?: string; expediteurs?: { adresse: string; etat: string }[] }>('/system/mailjet/tester')
       .then(r => r.data),
+  // ─── Écran « Mes mails » (étape 15 + D2) ───
+  tableau: (compteId?: string) =>
+    apiClient.get<MailTableau>('/mail/tableau', { params: compteId ? { compte_id: compteId } : {} }).then(r => r.data),
+  messages: (f: MailFiltres = {}) =>
+    apiClient.get<{ total: number; messages: MailResume[] }>('/mail/messages', { params: f }).then(r => r.data),
+  /** Lecture sécurisée : corps relu sur la boîte (marque lu), HTML isolé, pièces jointes listées. */
+  lire: (id: string) => apiClientLong.get<MailLecture>(`/mail/messages/${id}`).then(r => r.data),
+  poserStatut: (id: string, statut: MailStatut | null) =>
+    apiClient.patch<MailResume>(`/mail/messages/${id}`, { statut }).then(r => r.data),
+  statutLot: (ids: string[], statut: MailStatut | null) =>
+    apiClient.post<{ modifies: number }>('/mail/messages/statut', { ids, statut }).then(r => r.data),
+  marquerLus: (ids: string[]) =>
+    apiClientLong.post<{ marques: number; erreurs: string[] }>('/mail/messages/marquer-lus', { ids }).then(r => r.data),
+}
+
+export type MailStatut = 'a_traiter' | 'a_repondre' | 'traite'
+
+export interface MailResume {
+  id: string
+  compte_id: string
+  expediteur: string | null
+  expediteur_nom: string | null
+  destinataires: string | null
+  objet: string | null
+  date: string | null
+  lu: boolean
+  a_pj: boolean
+  taille: number | null
+  statut: MailStatut | null
+  /** Qui a posé le statut (nom affiché) — utile pour une boîte commune. */
+  statut_par: string | null
+  statut_le: string | null
+}
+
+export interface MailFiltres {
+  compte_id?: string
+  /** 'sans' = aucun statut posé */
+  statut?: MailStatut | 'sans'
+  non_lus?: boolean
+  q?: string
+  limite?: number
+  decalage?: number
+}
+
+export interface MailTableau {
+  boites: { id: string; libelle: string; adresse: string; fournisseur: string; fenetre_jours: number;
+            erreur: string | null; derniere_releve: string | null }[]
+  compteurs: { total: number; non_lus: number; a_traiter: number; a_repondre: number; traites: number }
+  fenetre_jours: number
+}
+
+export interface MailLecture extends MailResume {
+  boite: { libelle: string; adresse: string }
+  contenu: {
+    de: string; a: string; cc: string; objet: string; date: string; message_id: string
+    texte: string | null
+    /** HTML autonome, déjà nettoyé et sous politique de sécurité de contenu : à afficher dans une iframe sandbox. */
+    html: string | null
+    images_bloquees: number
+    pieces: { nom: string; type: string; taille: number }[]
+  }
 }

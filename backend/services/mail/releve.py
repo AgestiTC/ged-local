@@ -145,6 +145,17 @@ def _releve_sync(imap: tuple, verifier: bool, identifiant: str, secret: str, fen
             pass
 
 
+async def secret_de(db, c) -> str:
+    """Le secret IMAP de la boîte : mot de passe déchiffré, ou jeton d'accès Microsoft frais
+    (« oauth:<jeton> ») — le jeton de rafraîchissement renouvelé est réenregistré."""
+    if c.auth == "oauth_microsoft":
+        jetons = await msoauth.rafraichir(msoauth.reglages(), crypto.decrypt(c.oauth_refresh_chiffre or ""))
+        c.oauth_refresh_chiffre = crypto.encrypt(jetons["refresh_token"])
+        await db.commit()
+        return "oauth:" + jetons["access_token"]
+    return crypto.decrypt(c.secret_chiffre or "") or ""
+
+
 async def relever(compte_id) -> dict:
     """Relève une boîte et met le cache à jour. Lève `ErreurConnexion` / `ErreurOAuth` (motif lisible)."""
     from models.mail import MailCompte, MailMessage
@@ -152,12 +163,7 @@ async def relever(compte_id) -> dict:
         c = await db.get(MailCompte, compte_id)
         if c is None:
             return {"ignore": True}
-        secret = crypto.decrypt(c.secret_chiffre or "") or ""
-        if c.auth == "oauth_microsoft":
-            jetons = await msoauth.rafraichir(msoauth.reglages(), crypto.decrypt(c.oauth_refresh_chiffre or ""))
-            c.oauth_refresh_chiffre = crypto.encrypt(jetons["refresh_token"])
-            secret = "oauth:" + jetons["access_token"]
-            await db.commit()
+        secret = await secret_de(db, c)
         maintenant = datetime.now(timezone.utc)
         try:
             r = await asyncio.to_thread(_releve_sync, (c.imap_hote, c.imap_port, c.imap_chiffrement),
