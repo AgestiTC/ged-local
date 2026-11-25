@@ -24,6 +24,7 @@ import httpx
 
 from logger import get_logger
 from services import crypto, runtime_config
+from utils.erreurs import motif
 
 log = get_logger(__name__)
 
@@ -125,7 +126,7 @@ async def transcribe(file_path: str | Path) -> str:
                 async with httpx.AsyncClient(timeout=_TIMEOUT, headers=_headers()) as client:
                     r = await client.post(f"{base}/v1/audio/transcriptions", data=data, files=files)
     except httpx.HTTPError as exc:
-        raise TranscriptionError(f"Serveur de transcription injoignable : {exc}") from exc
+        raise TranscriptionError(f"Serveur de transcription injoignable : {motif(exc)}") from exc
 
     if r.status_code >= 400:
         raise TranscriptionError(f"Transcription HTTP {r.status_code} : {r.text[:200]}")

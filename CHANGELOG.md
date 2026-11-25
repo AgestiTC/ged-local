@@ -6,6 +6,30 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.224.2] — 2026-11-25 — Messages d'erreur complets ; aide sans adresse périmée
+
+Trouvés en contrôlant à l'œil des écrans jamais vérifiés (Regroupements, Hugging Face,
+diagnostic IA, prompts avec modèle préféré, Services) sur une installation de test.
+
+### Corrigé
+- **Diagnostic IA** (Paramètres › Demandes Mise à jour internet › Analyser) : quand Ollama ne
+  répondait pas à temps, l'écran affichait « Ollama injoignable : » **sans rien derrière**. Les
+  délais réseau n'ont pas de texte, et le message reprenait ce texte vide. Il dit maintenant
+  pourquoi : « délai de connexion dépassé », « délai de réponse dépassé », « connexion impossible »…
+  Même correction pour la liste des modèles, BookStack, reMarkable et la transcription.
+- **Paramètres › Services & modèles IA** : l'aide donnait l'adresse de l'AIGUILLEUR d'**avant le
+  20/11** (`192.168.42.105`). Elle ne cite plus d'adresse, seulement les ports ; l'adresse en
+  vigueur est celle du champ.
+
+### Vérifié, sans défaut
+- Regroupements (liste, détail, consigne, modèle « auto »), page Hugging Face, prompts
+  pré-enregistrés avec leur modèle préféré, Demandes Mise à jour internet. Aucune erreur dans la
+  console du navigateur.
+
+Aucune étape applicative.
+
+---
+
 ## [v1.224.1] — 2026-11-25 — Paramètres : plus d'état périmé après « Enregistrer »
 
 ### Corrigé

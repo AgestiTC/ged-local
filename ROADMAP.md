@@ -327,7 +327,9 @@ Plan : [docs/plan-liste-modeles.md](docs/plan-liste-modeles.md) · branche `feat
   message, sans le contenu**. Action `chat` dans `audit_events` : auteur, modèle, durée, issue, tailles,
   mode GED, GECO ou non — jamais la question ni la réponse.)* Avant : trois lignes techniques dans le
   fichier de log, rien dans le journal d'activité, conversation non conservée.
-- [ ] **Écrans non contrôlés à l'œil** lors de la vérification : Regroupements, modèle préféré
+- [~] *(25/11 : contrôlés sur pile jetable — Regroupements, modèle préféré d'un prompt, page Hugging Face,
+  diagnostic IA : 2 défauts corrigés en v1.224.2 (« Ollama injoignable : » vide, adresse AIGUILLEUR périmée
+  dans l'aide). Reste : le CONTENU d'un tableau comparatif, qui demande une IA qui répond.)* **Écrans non contrôlés à l'œil** lors de la vérification : Regroupements, modèle préféré
   d'un prompt, page Hugging Face, diagnostic IA, contenu du tableau comparatif (structure vue).
 - [~] *(audit 24/11 : 5 constats refermés (étape 5 et v1.216.1) ; 25/11 : état GECO en retard corrigé (v1.224.1), intertitres laissés tels quels (choix de Thomas) ; reste : tests de rendu des écrans.)* **Constats mineurs des relectures, non traités** :
   - ~~pas de longueur maximale sur les champs « modèle » des requêtes~~ — fait v1.216.1 (200 caractères,

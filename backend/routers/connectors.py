@@ -22,6 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from database import get_db
 from logger import get_logger
 from models.source import Source
+from utils.erreurs import motif
 
 log = get_logger(__name__)
 router = APIRouter()
@@ -229,7 +230,7 @@ async def remarkable_pair(body: RemarkablePair, db: AsyncSession = Depends(get_d
     except remarkable.RemarkableError as exc:
         raise HTTPException(status_code=422, detail=str(exc))
     except Exception as exc:  # noqa: BLE001 — réseau reMarkable indisponible
-        raise HTTPException(status_code=502, detail=f"reMarkable injoignable : {exc}")
+        raise HTTPException(status_code=502, detail=f"reMarkable injoignable : {motif(exc)}")
     src = Source(type="remarkable", libelle=body.libelle.strip(),
                  identifiant=device_id, secret_chiffre=encrypt(device_token))
     db.add(src)

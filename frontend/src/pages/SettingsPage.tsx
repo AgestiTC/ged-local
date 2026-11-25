@@ -2548,8 +2548,10 @@ export default function SettingsPage() {
             cette opération — elle appartient à un updater dédié. Laisser vide pour reprendre
             l'adresse d'origine d'Ollama.
             {' '}<strong>IA — inférence</strong> : où partent les appels IA — normalement la
-            passerelle AIGUILLEUR (<code className="mx-1">http://192.168.42.105:21450</code>) ;
-            en secours, Ollama en direct (<code className="mx-1">http://192.168.42.130:11434</code>).
+            passerelle AIGUILLEUR (port <code className="mx-1">21450</code>) ;
+            en secours, Ollama en direct sur le PC de l'IA (port <code className="mx-1">11434</code>).
+            {/* Pas d'adresse IP écrite ici : la passerelle a changé de machine le 20/11/2026 (.105 → .67)
+                et l'aide a continué d'afficher l'ancienne. L'adresse en vigueur est dans le champ. */}
             {' '}<strong>Voyant</strong> : adresse de la passerelle AIGUILLEUR. Renseignée, le voyant
             « Ollama » lit l'état qu'elle mesure — instantané, même quand le PC de l'IA est éteint.
             Vide : le voyant interroge Ollama lui-même.

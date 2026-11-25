@@ -29,6 +29,7 @@ from models.auth import Utilisateur
 from services import modeles_externes, oidc_service, runtime_config
 from services.ollama_service import OllamaService, entetes_projet, est_geco
 from services.tika_service import TikaService
+from utils.erreurs import motif
 
 log = get_logger(__name__)
 settings = get_settings()
@@ -1049,7 +1050,7 @@ async def list_models(
         raise
     except Exception as exc:
         log.warning("Liste des modèles indisponible", erreur=str(exc))
-        raise HTTPException(status_code=503, detail=f"Ollama injoignable : {exc}")
+        raise HTTPException(status_code=503, detail=f"Ollama injoignable : {motif(exc)}")
 
 
 def _usages_effectifs() -> dict[str, str]:
@@ -1086,7 +1087,7 @@ async def diagnostic_ia(
         faits = await diag.collecter(OllamaService().base_url)
     except Exception as exc:  # noqa: BLE001
         log.warning("Diagnostic IA impossible", erreur=str(exc))
-        raise HTTPException(status_code=503, detail=f"Ollama injoignable : {exc}")
+        raise HTTPException(status_code=503, detail=f"Ollama injoignable : {motif(exc)}")
 
     usages = _usages_effectifs()
     constats = diag.analyser(faits, usages, vram_go, settings.ollama_pinned_model or "",
@@ -1147,7 +1148,7 @@ async def reevaluer_modeles(
         faits = await diag.collecter(OllamaService().base_url)
     except Exception as exc:  # noqa: BLE001
         log.warning("Ré-évaluation impossible", erreur=str(exc))
-        raise HTTPException(status_code=503, detail=f"Ollama injoignable : {exc}")
+        raise HTTPException(status_code=503, detail=f"Ollama injoignable : {motif(exc)}")
 
     usages = _usages_effectifs()
     constats = diag.constats_dict(diag.analyser(faits, usages, vram_go, settings.ollama_pinned_model or "",

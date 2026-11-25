@@ -29,6 +29,7 @@ from datetime import datetime
 import httpx
 
 from logger import get_logger
+from utils.erreurs import motif
 
 log = get_logger(__name__)
 
@@ -126,7 +127,7 @@ async def collecter(base_url: str, timeout: float = 15.0,
         try:
             faits["ollama_version"] = (await client.get("/api/version")).json().get("version", "")
         except Exception as exc:  # noqa: BLE001 — la version n'est qu'un renseignement
-            faits["erreurs"].append(f"version : {exc}")
+            faits["erreurs"].append(f"version : {motif(exc)}")
 
         resp = await client.get("/api/tags")   # celui-là est indispensable : on laisse remonter
         resp.raise_for_status()
@@ -137,7 +138,7 @@ async def collecter(base_url: str, timeout: float = 15.0,
             ps.raise_for_status()
             faits["charges"] = [_normaliser_charge(m) for m in ps.json().get("models", [])]
         except Exception as exc:  # noqa: BLE001
-            faits["erreurs"].append(f"modèles chargés : {exc}")
+            faits["erreurs"].append(f"modèles chargés : {motif(exc)}")
 
         # `/api/show` renvoie aussi les tenseurs : quelques centaines de Ko par modèle. On borne
         # la concurrence pour ne pas saturer le proxy devant Ollama.
@@ -150,7 +151,7 @@ async def collecter(base_url: str, timeout: float = 15.0,
                     r.raise_for_status()
                     return r.json()
                 except Exception as exc:  # noqa: BLE001
-                    faits["erreurs"].append(f"détail de {nom} : {exc}")
+                    faits["erreurs"].append(f"détail de {nom} : {motif(exc)}")
                     return None
 
         shows = await asyncio.gather(*(_show(t.get("name", "")) for t in tags))
