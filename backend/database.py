@@ -384,6 +384,9 @@ async def init_db() -> None:
     # Relève enrichie des mails (plan mails-tri-pj, M1) : en-têtes de tri et vraies pièces jointes.
     # Lues par l'ORM à chaque lecture de la liste des mails : garanties, pas seulement tentées.
     await garantir_colonnes("mail_messages", {"entetes_tri": "JSONB", "pieces": "JSONB"})
+    # Dossier Spam relevé en lecture (M1b) : suivi par boîte.
+    await garantir_colonnes("mail_comptes", {"spam_dossier": "TEXT", "spam_uidvalidity": "BIGINT",
+                                             "spam_dernier_uid": "INTEGER"})
     await garantir_colonnes("scan_profils", {
         "proprietaire_id": "UUID REFERENCES utilisateurs(id) ON DELETE CASCADE"})
     await _migration(["CREATE INDEX IF NOT EXISTS idx_documents_doublon_de ON documents (doublon_de) "

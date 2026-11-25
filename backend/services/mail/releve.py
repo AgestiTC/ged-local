@@ -124,45 +124,114 @@ def _connecter(hote, port, chiffrement, verifier, identifiant, secret):
     return m
 
 
+# Dossier Spam du fournisseur (plan mails-tri-pj, M1b) : relevé en LECTURE, comme la réception.
+SPAM = "Spam"                     # nom logique dans `mail_messages.dossier`, quel que soit le serveur
+NOMS_SPAM = ("[gmail]/spam", "spam", "junk", "junk e-mail", "junk email", "courrier ind&aok-sirable",
+             "inbox.spam", "inbox.junk", "bulk mail", "indesirables", "courrier indesirable")
+_LISTE = re.compile(rb'^\((?P<drapeaux>[^)]*)\)\s+(?:"(?:[^"\\]|\\.)*"|NIL)\s+(?P<nom>.+)$', re.I)
+
+
+def _nom_liste(brut: bytes) -> str:
+    """Nom de dossier tel que LIST le donne : guillemets retirés, échappements `\\"` et `\\\\` défaits."""
+    nom = brut.strip()
+    if nom.startswith(b'"') and nom.endswith(b'"') and len(nom) >= 2:
+        nom = re.sub(rb"\\(.)", lambda m: m.group(1), nom[1:-1])
+    return nom.decode("utf-8", "replace")
+
+
+def trouver_spam(lignes: list) -> str | None:
+    """
+    Réponse de `LIST "" "*"` → le dossier des indésirables : celui marqué `\\Junk` (RFC 6154, Gmail,
+    Outlook, Dovecot), sinon un nom connu. None s'il n'y en a pas. PURE.
+    """
+    par_nom: dict[str, str] = {}
+    for ligne in lignes or []:
+        if not isinstance(ligne, (bytes, bytearray)):
+            continue
+        m = _LISTE.match(bytes(ligne).strip())
+        if not m:
+            continue
+        nom = _nom_liste(m.group("nom"))
+        if rb"\junk" in m.group("drapeaux").lower():
+            return nom
+        par_nom.setdefault(nom.lower(), nom)
+    for connu in NOMS_SPAM:
+        if connu in par_nom:
+            return par_nom[connu]
+    return None
+
+
+def _quoter(dossier: str) -> str:
+    """Nom de dossier pour SELECT : entre guillemets s'il contient une espace ou un caractère spécial."""
+    if re.fullmatch(r"[A-Za-z0-9._/\[\]-]+", dossier):
+        return dossier
+    return '"' + dossier.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+def _releve_dossier(m, dossier: str, fenetre_jours: int, uidvalidity_connue: int | None,
+                    dernier_uid: int | None, maintenant: datetime) -> dict | None:
+    """Un dossier, ouvert en LECTURE SEULE : UIDVALIDITY, nouveaux en-têtes, état « lu » de la fenêtre.
+    None si le dossier ne s'ouvre pas."""
+    typ, _ = m.select(_quoter(dossier), readonly=True)
+    if typ != "OK":
+        return None
+    uidvalidity = int((m.response("UIDVALIDITY")[1] or [b"0"])[0] or 0)
+    depuis = maintenant - timedelta(days=fenetre_jours)
+    _t, donnees = m.uid("SEARCH", None, "SINCE", _date_imap(depuis))
+    fenetre = sorted(int(x) for x in ((donnees or [b""])[0] or b"").split())
+    reconstruire = uidvalidity_connue is not None and uidvalidity != uidvalidity_connue
+    seuil = 0 if (reconstruire or uidvalidity_connue is None) else (dernier_uid or 0)
+    nouveaux_uids = [u for u in fenetre if u > seuil][-PREMIERE_RELEVE_MAX:]
+    nouveaux = []
+    for i in range(0, len(nouveaux_uids), LOT):
+        lot = ",".join(str(u) for u in nouveaux_uids[i:i + LOT])
+        _t, rep = m.uid("FETCH", lot, f"(UID FLAGS RFC822.SIZE BODY.PEEK[HEADER.FIELDS ({CHAMPS})])")
+        lus_lot = analyser_fetch(rep)
+        # Structure des parties (vraies pièces jointes), dans une requête À PART : selon le serveur,
+        # BODYSTRUCTURE viendrait avant ou après le bloc d'en-têtes, et l'association au bon mail
+        # deviendrait fragile. BODYSTRUCTURE ne lit aucun corps : rien n'est marqué lu.
+        try:
+            _t, rep_s = m.uid("FETCH", lot, "(UID BODYSTRUCTURE)")
+            structures = structure.structures_par_uid(rep_s)
+        except Exception as e:  # noqa: BLE001 — la structure est un plus, jamais un échec de relève
+            log.info("Structure des mails non relevée", erreur=str(e) or type(e).__name__)
+            structures = {}
+        for e in lus_lot:
+            e["structure"] = structures.get(e["uid"])
+        nouveaux.extend(lus_lot)
+    lus = {}
+    anciens = [u for u in fenetre if u <= seuil]
+    for i in range(0, len(anciens), 500):
+        _t, rep = m.uid("FETCH", ",".join(str(u) for u in anciens[i:i + 500]), "(UID FLAGS)")
+        lus.update({e["uid"]: e["lu"] for e in analyser_fetch(rep)})
+    return {"uidvalidity": uidvalidity, "reconstruire": reconstruire, "nouveaux": nouveaux,
+            "lus": lus, "fenetre": fenetre}
+
+
 def _releve_sync(imap: tuple, verifier: bool, identifiant: str, secret: str, fenetre_jours: int,
-                 uidvalidity_connue: int | None, dernier_uid: int | None, maintenant: datetime) -> dict:
-    """Le travail IMAP (thread) : UIDVALIDITY, nouveaux en-têtes, état « lu » de la fenêtre."""
+                 uidvalidity_connue: int | None, dernier_uid: int | None, maintenant: datetime,
+                 spam: dict | None = None) -> dict:
+    """
+    Le travail IMAP (thread) : la boîte de réception, puis — si `spam` est donné ({nom, uidvalidity,
+    dernier_uid} déjà connus, ou vides) — le dossier Spam du fournisseur, lui aussi en lecture seule.
+    Un Spam introuvable ou illisible n'est jamais un échec de relève (`r["spam"]` vaut alors None).
+    """
     m = _connecter(*imap, verifier, identifiant, secret)
     try:
-        typ, _ = m.select("INBOX", readonly=True)
-        if typ != "OK":
+        r = _releve_dossier(m, "INBOX", fenetre_jours, uidvalidity_connue, dernier_uid, maintenant)
+        if r is None:
             raise connexion.ErreurConnexion("IMAP : boîte de réception introuvable.")
-        uidvalidity = int((m.response("UIDVALIDITY")[1] or [b"0"])[0] or 0)
-        depuis = maintenant - timedelta(days=fenetre_jours)
-        _t, donnees = m.uid("SEARCH", None, "SINCE", _date_imap(depuis))
-        fenetre = sorted(int(x) for x in ((donnees or [b""])[0] or b"").split())
-        reconstruire = uidvalidity_connue is not None and uidvalidity != uidvalidity_connue
-        seuil = 0 if (reconstruire or uidvalidity_connue is None) else (dernier_uid or 0)
-        nouveaux_uids = [u for u in fenetre if u > seuil][-PREMIERE_RELEVE_MAX:]
-        nouveaux = []
-        for i in range(0, len(nouveaux_uids), LOT):
-            lot = ",".join(str(u) for u in nouveaux_uids[i:i + LOT])
-            _t, rep = m.uid("FETCH", lot, f"(UID FLAGS RFC822.SIZE BODY.PEEK[HEADER.FIELDS ({CHAMPS})])")
-            lus_lot = analyser_fetch(rep)
-            # Structure des parties (vraies pièces jointes), dans une requête À PART : selon le serveur,
-            # BODYSTRUCTURE viendrait avant ou après le bloc d'en-têtes, et l'association au bon mail
-            # deviendrait fragile. BODYSTRUCTURE ne lit aucun corps : rien n'est marqué lu.
+        if spam is not None:
+            r["spam"], r["spam_nom"] = None, None
             try:
-                _t, rep_s = m.uid("FETCH", lot, "(UID BODYSTRUCTURE)")
-                structures = structure.structures_par_uid(rep_s)
-            except Exception as e:  # noqa: BLE001 — la structure est un plus, jamais un échec de relève
-                log.info("Structure des mails non relevée", erreur=str(e) or type(e).__name__)
-                structures = {}
-            for e in lus_lot:
-                e["structure"] = structures.get(e["uid"])
-            nouveaux.extend(lus_lot)
-        lus = {}
-        anciens = [u for u in fenetre if u <= seuil]
-        for i in range(0, len(anciens), 500):
-            _t, rep = m.uid("FETCH", ",".join(str(u) for u in anciens[i:i + 500]), "(UID FLAGS)")
-            lus.update({e["uid"]: e["lu"] for e in analyser_fetch(rep)})
-        return {"uidvalidity": uidvalidity, "reconstruire": reconstruire, "nouveaux": nouveaux,
-                "lus": lus, "fenetre": fenetre}
+                nom = spam.get("nom") or trouver_spam(m.list('""', "*")[1])
+                if nom:
+                    r["spam_nom"] = nom
+                    r["spam"] = _releve_dossier(m, nom, fenetre_jours, spam.get("uidvalidity"),
+                                                spam.get("dernier_uid"), maintenant)
+            except Exception as e:  # noqa: BLE001
+                log.info("Dossier Spam non relevé", erreur=str(e) or type(e).__name__)
+        return r
     finally:
         try:
             m.logout()
@@ -190,44 +259,57 @@ async def relever(compte_id) -> dict:
             return {"ignore": True}
         secret = await secret_de(db, c)
         maintenant = datetime.now(timezone.utc)
+        spam = {"nom": c.spam_dossier, "uidvalidity": c.spam_uidvalidity, "dernier_uid": c.spam_dernier_uid}
         try:
             r = await asyncio.to_thread(_releve_sync, (c.imap_hote, c.imap_port, c.imap_chiffrement),
                                         c.imap_verifier_tls, c.identifiant, secret, c.fenetre_jours,
-                                        c.uidvalidity, c.dernier_uid, maintenant)
+                                        c.uidvalidity, c.dernier_uid, maintenant, spam)
         except connexion.ErreurConnexion:
             raise
         except Exception as e:  # noqa: BLE001 — tout échec IMAP devient un motif lisible
             raise connexion.ErreurConnexion(connexion.traduire(e, "IMAP")) from e
 
-        if r["reconstruire"]:
-            await db.execute(delete(MailMessage).where(MailMessage.compte_id == c.id, MailMessage.dossier == "INBOX"))
-        nouveaux_uids = {e["uid"] for e in r["nouveaux"]}
-        for e in r["nouveaux"]:
-            champs = analyser_entetes(e["entetes"] or b"")
-            pieces = structure.pieces_jointes(e.get("structure"))
-            if pieces is not None:      # structure lue : elle fait foi (images intégrées et signatures écartées)
-                champs["a_pj"] = bool(pieces)
-            db.add(MailMessage(compte_id=c.id, dossier="INBOX", uidvalidity=r["uidvalidity"], uid=e["uid"],
-                               lu=e["lu"], taille=e["taille"], pieces=pieces, **champs))
-        for uid, lu in r["lus"].items():
-            await db.execute(update(MailMessage).where(
-                MailMessage.compte_id == c.id, MailMessage.uidvalidity == r["uidvalidity"], MailMessage.uid == uid,
-            ).values(lu=lu))
-        # Sorti de la fenêtre (ou supprimé côté serveur) : quitte le cache.
-        fenetre = set(r["fenetre"])
-        connus = (await db.execute(select(MailMessage.id, MailMessage.uid).where(
-            MailMessage.compte_id == c.id, MailMessage.uidvalidity == r["uidvalidity"]))).all()
-        retires = [i for i, uid in connus if uid not in fenetre and uid not in nouveaux_uids]
-        if retires:
-            await db.execute(delete(MailMessage).where(MailMessage.id.in_(retires)))
-        base = 0 if r["reconstruire"] else (c.dernier_uid or 0)
-        c.uidvalidity = r["uidvalidity"]
-        c.dernier_uid = max([base, *nouveaux_uids])
+        stats = await _appliquer(db, MailMessage, c.id, "INBOX", r, c.dernier_uid)
+        c.uidvalidity, c.dernier_uid = r["uidvalidity"], stats.pop("dernier_uid")
+        # Dossier Spam (M1b) : même traitement, suivi à part ; absent ou illisible = rien n'y change.
+        if r.get("spam"):
+            s = await _appliquer(db, MailMessage, c.id, SPAM, r["spam"], c.spam_dernier_uid)
+            c.spam_dossier, c.spam_uidvalidity = r["spam_nom"], r["spam"]["uidvalidity"]
+            c.spam_dernier_uid = s.pop("dernier_uid")
+            stats["spam"] = s
         c.derniere_releve, c.erreur = maintenant, None
         await db.commit()
-        stats = {"nouveaux": len(r["nouveaux"]), "fenetre": len(r["fenetre"]), "retires": len(retires)}
         log.info("Boîte relevée", compte=str(c.id), **stats)
         return stats
+
+
+async def _appliquer(db, MailMessage, compte_id, dossier: str, r: dict, dernier_connu: int | None) -> dict:
+    """Le résultat IMAP d'UN dossier → le cache : nouveaux mails, état « lu », mails sortis de la fenêtre.
+    Chaque requête est bornée au dossier : la relève de la réception ne touche jamais au Spam."""
+    du_dossier = (MailMessage.compte_id == compte_id, MailMessage.dossier == dossier)
+    if r["reconstruire"]:
+        await db.execute(delete(MailMessage).where(*du_dossier))
+    nouveaux_uids = {e["uid"] for e in r["nouveaux"]}
+    for e in r["nouveaux"]:
+        champs = analyser_entetes(e["entetes"] or b"")
+        pieces = structure.pieces_jointes(e.get("structure"))
+        if pieces is not None:      # structure lue : elle fait foi (images intégrées et signatures écartées)
+            champs["a_pj"] = bool(pieces)
+        db.add(MailMessage(compte_id=compte_id, dossier=dossier, uidvalidity=r["uidvalidity"], uid=e["uid"],
+                           lu=e["lu"], taille=e["taille"], pieces=pieces, **champs))
+    for uid, lu in r["lus"].items():
+        await db.execute(update(MailMessage).where(
+            *du_dossier, MailMessage.uidvalidity == r["uidvalidity"], MailMessage.uid == uid).values(lu=lu))
+    # Sorti de la fenêtre (ou supprimé côté serveur) : quitte le cache.
+    fenetre = set(r["fenetre"])
+    connus = (await db.execute(select(MailMessage.id, MailMessage.uid).where(
+        *du_dossier, MailMessage.uidvalidity == r["uidvalidity"]))).all()
+    retires = [i for i, uid in connus if uid not in fenetre and uid not in nouveaux_uids]
+    if retires:
+        await db.execute(delete(MailMessage).where(MailMessage.id.in_(retires)))
+    base = 0 if r["reconstruire"] else (dernier_connu or 0)
+    return {"nouveaux": len(r["nouveaux"]), "fenetre": len(r["fenetre"]), "retires": len(retires),
+            "dernier_uid": max([base, *nouveaux_uids])}
 
 
 # ─── Tâche durable + planificateur (worker) ───────────────────────────────────────────

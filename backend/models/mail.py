@@ -49,6 +49,11 @@ class MailCompte(Base):
     derniere_releve: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     uidvalidity: Mapped[int | None] = mapped_column(BigInteger)
     dernier_uid: Mapped[int | None] = mapped_column(Integer)
+    # Dossier Spam du fournisseur, relevé en lecture (plan mails-tri-pj, M1b) : son nom sur le serveur
+    # (trouvé par SPECIAL-USE \Junk, sinon par un nom connu) et son suivi incrémental.
+    spam_dossier: Mapped[str | None] = mapped_column(Text)
+    spam_uidvalidity: Mapped[int | None] = mapped_column(BigInteger)
+    spam_dernier_uid: Mapped[int | None] = mapped_column(Integer)
     verifie_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     erreur: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

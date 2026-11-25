@@ -67,6 +67,8 @@
   relevés ; une relève sans nouveauté n'écrit rien ; aucune écriture dans la boîte.
 
 ### M1b — Dossier Spam du fournisseur, en lecture (T-5)
+> ✅ **Fait le 26/11** : dossier trouvé par `\Junk` sinon par nom connu (`trouver_spam`), relevé en lecture seule par la même fonction que la réception (`_releve_dossier`), suivi sur la boîte (`mail_comptes.spam_dossier / spam_uidvalidity / spam_dernier_uid` — plus simple qu'une table pour un seul dossier), mails `dossier = "Spam"` écartés de la liste et des compteurs, comptés à part (`compteurs.spam`). Toutes les requêtes de la relève sont bornées au dossier.
+
 Suivi par dossier (`mail_dossiers` : compte, nom, UIDVALIDITY, dernier UID), dossier trouvé par SPECIAL-USE `\Junk` sinon par nom connu, même fenêtre de N jours, messages `dossier = "Spam"`, hors de la vue principale.
 - **Acceptation** : un serveur jetable avec un dossier Junk : ses mails sont relevés en lecture, sans écriture ; un dossier Spam absent n'est pas une erreur.
 

@@ -157,7 +157,8 @@ class TestRoutes:
             cherche = (await c.get("/api/mail/messages", params={"q": "objet 2"})).json()
         assert r["statut"] == "traite" and r["statut_par"] == "Camille" and r["statut_le"]
         assert mauvais.status_code == 422
-        assert tab["compteurs"] == {"total": 3, "non_lus": 2, "a_traiter": 0, "a_repondre": 0, "traites": 1}
+        # `spam` : le dossier Spam du fournisseur, relevé en lecture et compté à part (M1b).
+        assert tab["compteurs"] == {"total": 3, "non_lus": 2, "a_traiter": 0, "a_repondre": 0, "traites": 1, "spam": 0}
         assert [b["libelle"] for b in tab["boites"]] == ["Perso"]
         assert traites["total"] == 1 and traites["messages"][0]["objet"] == "Objet 1"
         assert non_lus["total"] == 2
