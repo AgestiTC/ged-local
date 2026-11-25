@@ -2,8 +2,8 @@
 Import IA — transforme une réponse d'IA web en ressources structurées
 =====================================================================
 L'utilisateur lance un prompt dans une IA connectée au web (Claude, ChatGPT, Perplexity…),
-copie la réponse (souvent un tableau markdown), et la colle ici. On la donne à l'**IA LOCALE
-(Ollama)** non pas pour chercher, mais pour **PARSER** le texte en ressources structurées.
+copie la réponse (souvent un tableau markdown), et la colle ici. On la donne à l'IA — **locale**
+(Ollama), ou **GECO** quand le bouton « IA GECO » est activé (25/11/2026) — non pas pour chercher, mais pour **PARSER** le texte en ressources structurées.
 
 ⚠️ Aucune invention : l'IA locale n'extrait QUE ce qui figure dans le texte fourni (surtout
 pour les URL — on ne veut pas de lien inventé). Le résultat est un APERÇU à valider côté UI.
@@ -15,6 +15,7 @@ import json
 from logger import get_logger
 from services import prompts, runtime_config
 from services.ollama_service import OllamaService
+from utils.json_ia import lire_objet
 
 log = get_logger(__name__)
 
@@ -59,16 +60,27 @@ def _nettoyer(it: dict) -> dict | None:
 
 
 @avec_usage("analyse")
-async def parser_ressources(texte: str) -> list[dict]:
-    """Parse le texte collé en liste de ressources (via l'IA locale). Ne crée rien en base."""
-    modele = runtime_config.model_for("enrichissement")
+async def parser_ressources(texte: str, modele: str | None = None) -> list[dict]:
+    """
+    Parse le texte collé en liste de ressources. Ne crée rien en base.
+
+    `modele` : modèle déjà RÉSOLU par la route (`resoudre_modele_interactif`) — local, ou `geco/…`
+    quand le bouton « IA GECO » est activé (la route ouvre alors la sortie GECO autour de l'appel).
+    Absent : routage local habituel. Usage déclaré « analyse » (jamais « enrichissement », usage de
+    fond refusé à GECO) : c'est un geste INTERACTIF.
+    """
+    modele = modele or runtime_config.model_for("enrichissement")
     brut = await OllamaService().generate(prompt=_prompt(texte), model=modele,
                                           system=prompts.texte("dossier.import_ressources"), format="json")
-    try:
-        data = json.loads(brut)
-    except (ValueError, TypeError):
-        log.warning("Import IA — sortie non-JSON", extrait=brut[:200])
-        return []
+    # Lecture tolérante : un modèle GECO ignore `format="json"` et entoure volontiers son JSON
+    # (bloc ```json, phrase d'introduction).
+    data = lire_objet(brut)
+    if data is None:
+        try:
+            data = json.loads(brut)
+        except (ValueError, TypeError):
+            log.warning("Import IA — sortie non-JSON", extrait=(brut or "")[:200])
+            return []
     items = data.get("ressources") if isinstance(data, dict) else data
     if not isinstance(items, list):
         return []

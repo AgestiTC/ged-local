@@ -6,6 +6,35 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.242.0] — 2026-11-25 — Dossiers : sous-dossiers thématiques, sections déplaçables, renommer ; analyse d'import ouverte à l'IA GECO
+
+### Ajouté
+- **Ranger les nouvelles entrées dans un sous-dossier** : dans « Importer (IA / CSV) » et
+  « Ajouter une ressource », une liste **Ranger les nouvelles entrées dans :** propose ce dossier,
+  les autres dossiers de la même famille, ou **+ Nouveau sous-dossier…** (créé sur place). Le choix
+  est **mémorisé par dossier** : toutes les entrées suivantes y vont. Les liens manquants des
+  ressources déjà présentes dans le dossier d'origine sont toujours complétés.
+- **Déplacer une section entière** (ex. « Enfant sourd · 4 » vers le sous-dossier « Langue des
+  signes ») : bouton **Déplacer la section** au survol de son titre, ou **glisser la section** sur
+  une carte de sous-dossier ou sur le parent du fil d'Ariane. Toutes ses ressources partent,
+  archivées comprises, dans leur ordre ; la section garde son nom. Confirmation avant.
+- **Renommer un dossier ou un sous-dossier** : crayon à côté du titre, et sur chaque carte de
+  sous-dossier. Entrée valide, Échap annule. L'adresse de la page ne change pas (liens conservés).
+
+### Modifié
+- **« Analyser » (import d'une réponse d'IA web) suit le bouton IA LOCAL / IA GECO**, dans le
+  dossier comme dans la page « IA internet ». En mode GECO, l'administrateur voit « Analyser (IA GECO
+  — internet) » et le texte collé part chez GECO (envoi journalisé, comme les autres demandes) ; les
+  autres utilisateurs restent en local. L'analyse n'est plus réservée à l'IA locale.
+- Message d'erreur de l'analyse lisible (« IA locale injoignable (connexion impossible) ») au lieu
+  d'un texte technique.
+
+### Corrigé
+- Le déplacement d'**une** ressource acceptait n'importe quel dossier, même hors de la famille. Il est
+  désormais limité à la famille, comme la liste qu'il propose.
+
+Aucune étape applicative : renommer « langue-des-signes » si voulu, puis y déplacer les sections.
+
 ## [v1.240.0] — 2026-11-25 — Scans : « ce papier est déjà là »
 
 ### Ajouté

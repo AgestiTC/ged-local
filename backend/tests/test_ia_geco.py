@@ -1206,9 +1206,10 @@ ROUTES = [
     ("assistant_question", "/api/assistant/question", {"question": "quel est le total ?"}),
     ("relecture", "/api/prompts/relire", {"texte": "fais un résumé"}),
     ("presentation", "/api/presentations", {"document_ids": ["a", "b"]}),
+    ("dossier_import", "/api/dossiers/importer/parse", {"texte": "| Titre | URL | Livre fictif |"}),
 ]
 ROUTES_ENQUEUE = {"rapport", "template", "comparatif", "regroupement", "presentation"}
-ROUTES_DIRECTES = {"chat", "criteres", "assistant_pieces", "assistant_question", "relecture"}
+ROUTES_DIRECTES = {"chat", "criteres", "assistant_pieces", "assistant_question", "relecture", "dossier_import"}
 
 
 @pytest.fixture

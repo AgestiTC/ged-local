@@ -2292,14 +2292,21 @@ export const dossiersApi = {
     apiClient.get<{ cibles: CibleDeplacement[] }>(`/dossiers/${ref}/cibles-deplacement`).then(r => r.data.cibles),
   moveRessource: (id: string, dossier: string) =>
     apiClient.post<Ressource>(`/dossiers/ressources/${id}/deplacer`, { dossier }).then(r => r.data),
+  // Déplace TOUTE une section (`groupe`, archivées comprises) vers un dossier de la même famille.
+  moveGroupe: (ref: string, groupe: string, dossier: string) =>
+    apiClient.post<{ deplacees: number; groupe: string; destination: { id: string; slug: string; titre: string } }>(
+      `/dossiers/${ref}/groupes/deplacer`, { groupe, dossier }).then(r => r.data),
 
-  // Import IA : colle une réponse d'IA web → l'IA LOCALE la parse en ressources (aperçu, rien en base).
+  // Import IA : colle une réponse d'IA web → l'IA la parse en ressources (aperçu, rien en base). Suit le
+  // bouton IA LOCAL / IA GECO (« Auto ») : c'est le SERVEUR qui décide, l'écran relit la destination avant.
   parseImport: (texte: string) =>
     apiClientLong.post<{ ressources: RessourceInput[]; nb: number }>('/dossiers/importer/parse', { texte }).then(r => r.data),
-  // Ajoute en masse les ressources validées (idempotent par URL/titre).
-  importRessources: (ref: string, ressources: RessourceInput[]) =>
-    apiClient.post<{ ajoutees: number; completees: number; ignorees: number }>(
-      `/dossiers/${ref}/ressources/import`, { ressources }).then(r => r.data),
+  // Ajoute en masse les ressources validées (idempotent par URL/titre). `destination` : dossier de la même
+  // famille (un sous-dossier) où créer les NOUVELLES ; la complétion des liens vaut pour les deux.
+  importRessources: (ref: string, ressources: RessourceInput[], destination?: string) =>
+    apiClient.post<{ ajoutees: number; completees: number; ignorees: number;
+      destination?: { id: string; slug: string; titre: string } }>(
+      `/dossiers/${ref}/ressources/import`, destination ? { ressources, destination } : { ressources }).then(r => r.data),
 
   // Installe un dossier pré-rempli. Idempotent : relancé, n'ajoute que ce qui manque.
   installerSeed: (cle: string) =>

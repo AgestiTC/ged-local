@@ -20,7 +20,10 @@ import { useToast } from '../components/common/Toast'
 import { copierTexte } from '../utils/clipboard'
 import { refusEnvoiIa } from '../utils/gardeEnvoiIa'
 import { useIaDestinationStore } from '../stores/iaDestinationStore'
-import { badgeConfiance } from '../utils/iaDestination'
+import { badgeConfiance, detailServeur } from '../utils/iaDestination'
+import { useAuthStore } from '../stores/authStore'
+import { estAdmin } from '../utils/acces'
+import { libelleAnalyse, messageImport } from '../utils/dossierSections'
 
 // Consigne système du chat : clé du registre des prompts du backend (A6). Le serveur la place en
 // tête des messages — elle prime le modèle local : il ne CHERCHE pas (pas d'accès web), il RÉDIGE
@@ -59,6 +62,9 @@ export default function IAInternetPage() {
   const [apercu, setApercu] = useState<RessourceInput[] | null>(null)
   const [sel, setSel] = useState<Set<number>>(new Set())
   const [busy, setBusy] = useState(false)
+  // L'analyse de la réponse collée suit le bouton IA LOCAL / IA GECO (seul l'admin part chez GECO).
+  const admin = useAuthStore(s => estAdmin(s))
+  const analyse = libelleAnalyse(destination, admin)
 
   useEffect(() => {
     dossiersApi.list().then(async liste => {
@@ -107,12 +113,16 @@ export default function IAInternetPage() {
   // ── Retour de la réponse ────────────────────────────────────────────────────
   const analyser = async () => {
     if (!reponse.trim()) return
+    const refusIa = await refusEnvoiIa()
+    if (refusIa) { toast.error(refusIa); return }
     setBusy(true)
     try {
       const r = await dossiersApi.parseImport(reponse)
       setApercu(r.ressources); setSel(new Set(r.ressources.map((_, i) => i)))
       if (r.ressources.length === 0) toast.error('Aucune ressource détectée dans la réponse collée.')
-    } catch { toast.error('Analyse impossible (IA locale injoignable ?).') } finally { setBusy(false) }
+    } catch (e) {
+      toast.error(detailServeur(e) ?? `Analyse impossible (${analyse.internet ? 'IA GECO' : 'IA locale'} injoignable ?).`)
+    } finally { setBusy(false) }
   }
 
   const ajouter = async () => {
@@ -124,11 +134,7 @@ export default function IAInternetPage() {
       const r = await dossiersApi.importRessources(cible, choisies)
       // On distingue AJOUTÉ de COMPLÉTÉ : dire « 0 ajoutée » alors qu'on vient de renseigner
       // 12 liens manquants donnerait l'impression que l'import n'a rien fait.
-      const parts = []
-      if (r.ajoutees) parts.push(`${r.ajoutees} ajoutée(s)`)
-      if (r.completees) parts.push(`${r.completees} complétée(s) (lien renseigné)`)
-      if (r.ignorees) parts.push(`${r.ignorees} déjà présente(s)`)
-      toast.success(parts.join(' · ') || 'Rien à importer')
+      toast.success(messageImport(r))
       setApercu(null); setReponse(''); setSel(new Set())
     } catch { toast.error('Ajout impossible.') } finally { setBusy(false) }
   }
@@ -251,9 +257,9 @@ export default function IAInternetPage() {
         <div className="flex items-center gap-2">
           <button type="button" onClick={analyser} disabled={busy || !reponse.trim()}
             className="inline-flex items-center gap-1.5 text-sm font-medium bg-blue-600 text-white rounded-md px-3 py-1.5 hover:bg-blue-700 disabled:opacity-50">
-            <Sparkles size={14} /> {busy ? 'Analyse…' : 'Analyser (IA locale)'}
+            <Sparkles size={14} /> {busy ? 'Analyse…' : analyse.bouton}
           </button>
-          <span className="text-[11px] text-gray-400">L'IA locale ne fait qu'extraire ce que tu colles (aucune URL inventée).</span>
+          <span className={clsx('text-[11px]', analyse.internet ? 'text-amber-700' : 'text-gray-400')}>{analyse.mention}</span>
         </div>
 
         {/* Aperçu à valider */}

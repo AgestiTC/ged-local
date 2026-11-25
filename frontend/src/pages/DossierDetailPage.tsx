@@ -12,7 +12,7 @@ import {
   Download,
   ExternalLink,
   Film, FlaskConical, FolderInput, FolderTree, GripVertical, Library, Link as LinkIcon, Newspaper,
-  Pencil, Plus, Podcast, Radio, ScrollText, Search, Sparkles, Star, Trash2, Tv, Upload, Users,
+  Pencil, Plus, Podcast, Radio, ScrollText, Search, Sparkles, Star, Trash2, Tv, Upload, Users, X,
   Video, Youtube,
 } from 'lucide-react'
 import { clsx } from 'clsx'
@@ -25,7 +25,19 @@ import EmploiDomicile from '../components/dossiers/EmploiDomicile'
 import VeillePanel from '../components/dossiers/VeillePanel'
 import { copierTexte } from '../utils/clipboard'
 import { signalerDossiersMaj } from '../utils/evenements'
-import { confirmerTexte } from '../components/common/Confirmation'
+import { confirmerTexte, saisirTexte } from '../components/common/Confirmation'
+import { refusEnvoiIa } from '../utils/gardeEnvoiIa'
+import { useIaDestinationStore } from '../stores/iaDestinationStore'
+import { useAuthStore } from '../stores/authStore'
+import { estAdmin } from '../utils/acces'
+import { detailServeur } from '../utils/iaDestination'
+import {
+  estGlisseSection, libelleAnalyse, lireDestination, memoriserDestination, messageImport,
+  questionDeplacerSection, titreARenommer, TITRE_MAX, TYPE_GLISSE_SECTION,
+} from '../utils/dossierSections'
+
+/** Valeur de la liste « Ranger dans » qui ouvre la création d'un sous-dossier. */
+const NOUVEAU_SOUS_DOSSIER = '__nouveau__'
 
 /** Libellé + icône par type. Un type inconnu (ajouté côté backend) retombe sur « lien ». */
 const TYPE_META: Record<string, { label: string; Icon: typeof Podcast }> = {
@@ -155,6 +167,25 @@ function BlocContenu({ texte }: { texte: string }) {
   )
 }
 
+/** Édition en ligne d'un nom de dossier : Entrée valide, Échap annule. Le slug ne change jamais. */
+function ChampRenommer({ valeur, onChange, onValider, onAnnuler, grand = false }: {
+  valeur: string; onChange: (t: string) => void; onValider: () => void; onAnnuler: () => void; grand?: boolean
+}) {
+  return (
+    <form onSubmit={e => { e.preventDefault(); onValider() }} className="flex items-center gap-1.5">
+      <input autoFocus value={valeur} maxLength={TITRE_MAX} onChange={e => onChange(e.target.value)}
+        onKeyDown={e => { if (e.key === 'Escape') { e.preventDefault(); onAnnuler() } }}
+        aria-label="Nouveau nom du dossier"
+        className={clsx('flex-1 min-w-0 border border-blue-300 rounded-md px-2 py-1 focus:outline-none focus:ring-2 focus:ring-blue-200',
+          grand ? 'text-xl font-semibold text-gray-900' : 'text-sm')} />
+      <button type="submit" title="Enregistrer le nom" aria-label="Enregistrer le nom"
+        className="p-1.5 rounded-md text-white bg-blue-600 hover:bg-blue-700"><Check size={14} /></button>
+      <button type="button" onClick={onAnnuler} title="Annuler" aria-label="Annuler"
+        className="p-1.5 rounded-md text-gray-500 hover:bg-gray-100"><X size={14} /></button>
+    </form>
+  )
+}
+
 const ONGLET_EMPLOI: Record<string, string> = {
   assmat: 'Nounou',
   garde_domicile: 'Garde à domicile',
@@ -198,6 +229,21 @@ export default function DossierDetailPage() {
   const [apercu, setApercu] = useState<RessourceInput[] | null>(null)
   const [sel, setSel] = useState<Set<number>>(new Set())
   const [importBusy, setImportBusy] = useState(false)
+  // Analyse : suit le bouton IA LOCAL / IA GECO (le serveur décide ; seul l'admin part chez GECO).
+  const iaDestination = useIaDestinationStore(s => s.destination)
+  const admin = useAuthStore(s => estAdmin(s))
+  const analyse = libelleAnalyse(iaDestination, admin)
+
+  // Où ranger les NOUVELLES entrées (import + « Ajouter une ressource ») : ce dossier ou un autre de la
+  // famille, typiquement un sous-dossier thématique. Mémorisé par dossier.
+  const [destination, setDestination] = useState<string>(slug)
+
+  // Renommer (le dossier ouvert, ou un sous-dossier depuis sa carte) : slug du dossier en cours d'édition.
+  const [renomme, setRenomme] = useState<{ slug: string; titre: string } | null>(null)
+
+  // Déplacer une SECTION entière : menu ouvert pour cette section, ou section en cours de glissé.
+  const [deplaceGroupe, setDeplaceGroupe] = useState<string | null>(null)
+  const [dragGroupe, setDragGroupe] = useState<string | null>(null)
 
   // Sections pliables — repliées par défaut à l'ouverture d'un dossier.
   const [replie, setReplie] = useState<Set<string>>(new Set())
@@ -269,16 +315,21 @@ export default function DossierDetailPage() {
     } catch { toast.error('Enregistrement impossible.') }
   }
 
-  // Déplacement d'une ressource vers un autre dossier de la famille.
+  // Déplacement d'une ressource (ou d'une section) vers un autre dossier de la famille.
   const [cibles, setCibles] = useState<CibleDeplacement[]>([])
   const [deplaceId, setDeplaceId] = useState<string | null>(null)
-  useEffect(() => {
+  const chargerCibles = () => {
     if (slug) dossiersApi.ciblesDeplacement(slug).then(setCibles).catch(() => setCibles([]))
-  }, [slug])
+  }
+  useEffect(() => { chargerCibles() }, [slug])
+  // Destination des nouvelles entrées : relue à chaque dossier ouvert, tant qu'elle existe encore.
+  useEffect(() => { setDestination(lireDestination(slug, cibles.map(c => c.slug))) }, [slug, cibles])
+  const titreDe = (s: string) => (s === slug ? dossier?.titre : cibles.find(c => c.slug === s)?.titre) ?? s
 
-  // Glisser-déposer : la carte en cours de drag + le dossier survolé (cible).
+  // Glisser-déposer : la carte (ou la section) en cours de drag + le dossier survolé (cible).
   const [dragRid, setDragRid] = useState<string | null>(null)
   const [dropCible, setDropCible] = useState<string | null>(null)
+  const glisseEnCours = Boolean(dragRid || dragGroupe)
 
   const moveTo = async (rid: string, cibleSlug: string) => {
     setDeplaceId(null); setDropCible(null); setDragRid(null)
@@ -290,12 +341,30 @@ export default function DossierDetailPage() {
     } catch { toast.error('Déplacement impossible.') }
   }
 
-  // Handlers de dépôt réutilisables (sous-dossiers + parent du fil d'Ariane).
+  // Déplace TOUTE une section (archivées comprises), après confirmation.
+  const deplacerSection = async (groupe: string, cibleSlug: string) => {
+    setDeplaceGroupe(null); setDropCible(null); setDragGroupe(null)
+    if (!dossier || !cibleSlug) return
+    const nb = dossier.ressources.filter(r => (r.groupe?.trim() || 'Sans groupe') === groupe).length
+    if (!await confirmerTexte(questionDeplacerSection(groupe, nb, titreDe(cibleSlug)), 'Déplacer')) return
+    try {
+      const r = await dossiersApi.moveGroupe(dossier.slug, groupe, cibleSlug)
+      toast.success(`Section « ${r.groupe} » déplacée vers « ${r.destination.titre} » (${r.deplacees} ressource${r.deplacees > 1 ? 's' : ''})`)
+      charger()
+      signalerDossiersMaj()
+    } catch { toast.error('Déplacement de la section impossible.') }
+  }
+
+  // Handlers de dépôt réutilisables (sous-dossiers + parent du fil d'Ariane) : une ressource OU une section.
   const dropProps = (cibleSlug: string) => ({
-    onDragOver: (e: RDragEvent) => { if (dragRid) { e.preventDefault(); setDropCible(cibleSlug) } },
+    onDragOver: (e: RDragEvent) => {
+      if (dragRid || dragGroupe || estGlisseSection(e.dataTransfer.types)) { e.preventDefault(); setDropCible(cibleSlug) }
+    },
     onDragLeave: () => setDropCible(c => (c === cibleSlug ? null : c)),
     onDrop: (e: RDragEvent) => {
       e.preventDefault()
+      const groupe = e.dataTransfer.getData(TYPE_GLISSE_SECTION) || dragGroupe
+      if (groupe) { deplacerSection(groupe, cibleSlug); return }
       const rid = e.dataTransfer.getData('text/plain') || dragRid
       if (rid) moveTo(rid, cibleSlug)
     },
@@ -314,12 +383,17 @@ export default function DossierDetailPage() {
 
   const analyserIA = async () => {
     if (!importTexte.trim()) return
+    // Relit la destination de l'IA juste avant : rien ne part chez GECO sans que l'écran l'ait annoncé.
+    const refus = await refusEnvoiIa()
+    if (refus) { toast.error(refus); return }
     setImportBusy(true)
     try {
       const r = await dossiersApi.parseImport(importTexte)
       poserApercu(r.ressources)
       if (r.ressources.length === 0) toast.error('Aucune ressource détectée dans le texte collé.')
-    } catch { toast.error('Analyse impossible (IA locale injoignable ?).') } finally { setImportBusy(false) }
+    } catch (e) {
+      toast.error(detailServeur(e) ?? `Analyse impossible (${analyse.internet ? 'IA GECO' : 'IA locale'} injoignable ?).`)
+    } finally { setImportBusy(false) }
   }
 
   const importerCSV = async (file: File) => {
@@ -348,11 +422,29 @@ export default function DossierDetailPage() {
     if (choisies.length === 0) { toast.error('Coche au moins une ressource.'); return }
     setImportBusy(true)
     try {
-      const r = await dossiersApi.importRessources(dossier.slug, choisies)
-      toast.success(`${r.ajoutees} ressource(s) ajoutée(s)${r.ignorees ? ` · ${r.ignorees} déjà présente(s)` : ''}`)
+      const vers = destination !== dossier.slug ? destination : undefined
+      const r = await dossiersApi.importRessources(dossier.slug, choisies, vers)
+      toast.success(messageImport(r, r.destination))
       setImportOuvert(false); setImportTexte(''); setApercu(null); setSel(new Set())
       charger()
+      if (vers) signalerDossiersMaj()   // les compteurs du sous-dossier changent dans la barre latérale
     } catch { toast.error('Ajout impossible.') } finally { setImportBusy(false) }
+  }
+
+  // Choix « Ranger dans » : un dossier de la famille, ou la création d'un sous-dossier à la volée.
+  const choisirDestination = async (valeur: string) => {
+    if (valeur !== NOUVEAU_SOUS_DOSSIER) { setDestination(valeur); memoriserDestination(slug, valeur); return }
+    if (!dossier) return
+    const titre = (await saisirTexte('Nom du nouveau sous-dossier (ex. « Langue des signes ») :'))?.trim()
+    if (!titre) return
+    try {
+      const cree = await dossiersApi.create({ titre, parent: dossier.slug })
+      setCibles(cs => [...cs, { id: cree.id, titre: cree.titre, slug: cree.slug, profondeur: 1 }])
+      setDestination(cree.slug); memoriserDestination(slug, cree.slug)
+      toast.success(`Sous-dossier « ${cree.titre} » créé : les nouvelles entrées y iront.`)
+      charger(); chargerCibles()
+      signalerDossiersMaj()
+    } catch { toast.error('Création impossible (un dossier utilise peut-être déjà ce nom).') }
   }
 
   const creerSousDossier = async () => {
@@ -362,9 +454,28 @@ export default function DossierDetailPage() {
       await dossiersApi.create({ titre: t, parent: dossier.slug })
       setSousTitre(''); setAjoutSous(false)
       toast.success('Sous-dossier créé')
-      charger()
+      charger(); chargerCibles()
       signalerDossiersMaj()   // la barre latérale affiche la même arborescence
     } catch { toast.error('Création impossible (un dossier utilise peut-être déjà ce nom).') }
+  }
+
+  // Renommer un dossier (le titre seulement : le slug, donc l'adresse et les liens, ne change pas).
+  const validerRenommage = async () => {
+    if (!renomme) return
+    const actuel = renomme.slug === slug ? dossier?.titre
+      : dossier?.sous_dossiers.find(s => s.slug === renomme.slug)?.titre
+    const titre = titreARenommer(renomme.titre, actuel ?? '')
+    if (titre === null) {
+      if (!renomme.titre.trim()) { toast.error('Le nom ne peut pas être vide.'); return }
+      setRenomme(null); return   // inchangé
+    }
+    try {
+      await dossiersApi.update(renomme.slug, { titre })
+      setRenomme(null)
+      toast.success(`Renommé en « ${titre} »`)
+      charger(); chargerCibles()
+      signalerDossiersMaj()
+    } catch { toast.error('Renommage impossible.') }
   }
 
   // Compteurs par type, calculés sur les ressources visibles hors filtre de type :
@@ -448,8 +559,9 @@ export default function DossierDetailPage() {
         await dossiersApi.updateRessource(editionId, payload)
         toast.success('Ressource modifiée')
       } else {
-        await dossiersApi.addRessource(slug, payload)
-        toast.success('Ressource ajoutée')
+        // Nouvelle ressource : dans le dossier choisi par « Ranger dans » (ce dossier par défaut).
+        await dossiersApi.addRessource(destination, payload)
+        toast.success(destination === slug ? 'Ressource ajoutée' : `Ressource ajoutée dans « ${titreDe(destination)} »`)
       }
       setAjout(false); setEditionId(null); setForm(RESSOURCE_VIDE)
       charger()
@@ -500,6 +612,26 @@ export default function DossierDetailPage() {
   // Capacité « emploi à domicile » déclarée par CE dossier, s'il en a une.
   const emploi = dossier.modules?.['emploi-domicile']
 
+  // « Ranger dans » : où vont les NOUVELLES entrées (import et ajout). Choix mémorisé pour ce dossier.
+  const selecteurDestination = (
+    <div className="flex items-center gap-2 flex-wrap text-xs">
+      <label htmlFor="ranger-dans" className="flex items-center gap-1.5 font-medium text-gray-600">
+        <FolderInput size={13} className="text-emerald-600" /> Ranger les nouvelles entrées dans :
+      </label>
+      <select id="ranger-dans" value={destination} onChange={e => choisirDestination(e.target.value)}
+        className={clsx('border rounded-md px-2 py-1 bg-white max-w-full',
+          destination !== dossier.slug ? 'border-emerald-300 text-emerald-800' : 'border-gray-200 text-gray-700')}>
+        <option value={dossier.slug}>Ce dossier — {dossier.titre}</option>
+        {cibles.map(c => (
+          <option key={c.id} value={c.slug}>
+            {' '.repeat(c.profondeur * 2)}{c.profondeur > 0 ? '└ ' : ''}{c.titre}
+          </option>
+        ))}
+        <option value={NOUVEAU_SOUS_DOSSIER}>+ Nouveau sous-dossier…</option>
+      </select>
+    </div>
+  )
+
   return (
     <div className="h-full overflow-y-auto bg-gray-50">
       {/* Large comme les Paramètres (max-w-7xl) : la page porte des GRILLES (ressources,
@@ -520,12 +652,25 @@ export default function DossierDetailPage() {
                 <Link to={`/dossiers/${dossier.parent.slug}`} {...dropProps(dossier.parent.slug)}
                   className={clsx('hover:text-gray-700 rounded px-1',
                     dropCible === dossier.parent.slug ? 'ring-2 ring-emerald-300 bg-emerald-50 text-emerald-700'
-                      : dragRid ? 'bg-emerald-50/40' : '')}>
-                  {dragRid ? `↰ ${dossier.parent.titre}` : dossier.parent.titre}</Link>
+                      : glisseEnCours ? 'bg-emerald-50/40' : '')}>
+                  {glisseEnCours ? `↰ ${dossier.parent.titre}` : dossier.parent.titre}</Link>
               </>
             )}
           </div>
-          <h1 className="text-xl font-semibold text-gray-900">{dossier.titre}</h1>
+          {renomme?.slug === dossier.slug ? (
+            <ChampRenommer valeur={renomme.titre} grand
+              onChange={t => setRenomme({ slug: dossier.slug, titre: t })}
+              onValider={validerRenommage} onAnnuler={() => setRenomme(null)} />
+          ) : (
+            <div className="flex items-center gap-2 group/titre">
+              <h1 className="text-xl font-semibold text-gray-900">{dossier.titre}</h1>
+              <button type="button" onClick={() => setRenomme({ slug: dossier.slug, titre: dossier.titre })}
+                title="Renommer ce dossier (son adresse ne change pas)" aria-label="Renommer ce dossier"
+                className="p-1 rounded text-gray-300 hover:text-blue-600 hover:bg-gray-100 md:opacity-0 md:group-hover/titre:opacity-100 focus:opacity-100">
+                <Pencil size={15} />
+              </button>
+            </div>
+          )}
           {dossier.description && (
             <p className="text-sm text-gray-500 max-w-3xl leading-relaxed">{dossier.description}</p>
           )}
@@ -583,19 +728,32 @@ export default function DossierDetailPage() {
             !ajoutSous && <p className="text-xs text-gray-400">Aucun sous-dossier. Utile pour découper par thème ou par tranche d'âge.</p>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-              {dossier.sous_dossiers.map(s => (
+              {dossier.sous_dossiers.map(s => renomme?.slug === s.slug ? (
+                <div key={s.id} className="border border-blue-300 rounded-md p-2">
+                  <ChampRenommer valeur={renomme.titre}
+                    onChange={t => setRenomme({ slug: s.slug, titre: t })}
+                    onValider={validerRenommage} onAnnuler={() => setRenomme(null)} />
+                </div>
+              ) : (
                 <Link key={s.id} to={`/dossiers/${s.slug}`} {...dropProps(s.slug)}
-                  className={clsx('border rounded-md p-2.5 transition-colors',
+                  className={clsx('group/carte relative border rounded-md p-2.5 transition-colors',
                     dropCible === s.slug ? 'border-emerald-400 ring-2 ring-emerald-300 bg-emerald-50'
-                      : dragRid ? 'border-dashed border-emerald-300 bg-emerald-50/30'
+                      : glisseEnCours ? 'border-dashed border-emerald-300 bg-emerald-50/30'
                       : 'border-gray-200 hover:border-blue-300 hover:bg-blue-50/40')}>
-                  <div className="text-sm font-medium text-gray-800 truncate">{s.titre}</div>
+                  <div className="text-sm font-medium text-gray-800 truncate pr-6">{s.titre}</div>
                   <div className="text-[11px] text-gray-400">
-                    {dragRid ? 'Déposer ici' : (<>
+                    {glisseEnCours ? (dragGroupe ? `Déposer la section « ${dragGroupe} » ici` : 'Déposer ici') : (<>
                       {s.nb_ressources} ressource{s.nb_ressources > 1 ? 's' : ''}
                       {s.nb_sous_dossiers > 0 && <> · {s.nb_sous_dossiers} sous-dossier{s.nb_sous_dossiers > 1 ? 's' : ''}</>}
                     </>)}
                   </div>
+                  {/* Renommer depuis la carte : le clic ne doit pas ouvrir le sous-dossier. */}
+                  <button type="button"
+                    onClick={e => { e.preventDefault(); e.stopPropagation(); setRenomme({ slug: s.slug, titre: s.titre }) }}
+                    title="Renommer ce sous-dossier" aria-label={`Renommer « ${s.titre} »`}
+                    className="absolute top-2 right-2 p-1 rounded text-gray-300 hover:text-blue-600 hover:bg-white md:opacity-0 md:group-hover/carte:opacity-100 focus:opacity-100">
+                    <Pencil size={13} />
+                  </button>
                 </Link>
               ))}
             </div>
@@ -696,6 +854,8 @@ export default function DossierDetailPage() {
 
           {importOuvert && (
             <div className="space-y-3 border-t border-gray-100 pt-3">
+              {selecteurDestination}
+
               {/* Méthode 1 — coller une réponse d'IA web */}
               <div>
                 <label className="block text-xs font-medium text-gray-600 mb-1 flex items-center gap-1.5">
@@ -706,9 +866,9 @@ export default function DossierDetailPage() {
                   className="w-full h-28 text-xs border border-gray-300 rounded-md p-2 font-mono resize-y" />
                 <button type="button" onClick={analyserIA} disabled={importBusy || !importTexte.trim()}
                   className="mt-1.5 flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-md bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-40">
-                  {importBusy ? <LoadingSpinner size={14} /> : <Sparkles size={14} />} Analyser (IA locale)
+                  {importBusy ? <LoadingSpinner size={14} /> : <Sparkles size={14} />} {analyse.bouton}
                 </button>
-                <p className="text-[11px] text-gray-400 mt-1">L'IA locale ne fait qu'<strong>extraire</strong> ce que tu colles — aucune URL inventée.</p>
+                <p className={clsx('text-[11px] mt-1', analyse.internet ? 'text-amber-700' : 'text-gray-400')}>{analyse.mention}</p>
               </div>
 
               {/* Méthode 2 — fichier CSV */}
@@ -770,6 +930,7 @@ export default function DossierDetailPage() {
               <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">
                 {editionId ? 'Modifier la ressource' : 'Nouvelle ressource'}
               </p>
+              {!editionId && selecteurDestination}
               <div className="grid gap-3 sm:grid-cols-2">
                 <input autoFocus value={form.titre} onChange={e => setForm(f => ({ ...f, titre: e.target.value }))}
                   placeholder="Titre *" className="px-3 py-2 text-sm border border-gray-300 rounded-md bg-white sm:col-span-2" />
@@ -837,14 +998,56 @@ export default function DossierDetailPage() {
         {sections.map(({ groupe, items }) => {
           const ouvert = estOuvert(groupe)
           return (
-          <section key={groupe}>
-            <button type="button" onClick={() => basculerSection(groupe)}
-              className="w-full flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-gray-400 hover:text-gray-600 mb-2"
-              title={ouvert ? 'Replier' : 'Déplier'}>
-              <ChevronDown size={13} className={clsx('shrink-0 transition-transform', !ouvert && '-rotate-90')} />
-              <span>{groupe}</span>
-              <span className="text-gray-300 normal-case">· {items.length}</span>
-            </button>
+          <section key={groupe} className={clsx(dragGroupe === groupe && 'opacity-40')}>
+            <div className="group/section flex items-center gap-1 mb-2">
+              {/* Poignée : glisser TOUTE la section sur un sous-dossier ou le parent du fil d'Ariane. */}
+              {cibles.length > 0 && (
+                <span draggable
+                  onDragStart={e => {
+                    e.dataTransfer.setData(TYPE_GLISSE_SECTION, groupe); e.dataTransfer.effectAllowed = 'move'
+                    setDragGroupe(groupe)
+                  }}
+                  onDragEnd={() => { setDragGroupe(null); setDropCible(null) }}
+                  title="Glisser toute la section vers un sous-dossier"
+                  className="shrink-0 cursor-grab active:cursor-grabbing text-gray-300 hover:text-gray-500 md:opacity-0 md:group-hover/section:opacity-100">
+                  <GripVertical size={13} />
+                </span>
+              )}
+              <button type="button" onClick={() => basculerSection(groupe)}
+                className="flex-1 min-w-0 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-gray-400 hover:text-gray-600 text-left"
+                title={ouvert ? 'Replier' : 'Déplier'}>
+                <ChevronDown size={13} className={clsx('shrink-0 transition-transform', !ouvert && '-rotate-90')} />
+                <span>{groupe}</span>
+                <span className="text-gray-300 normal-case">· {items.length}</span>
+              </button>
+              {cibles.length > 0 && (
+                <button type="button" onClick={() => setDeplaceGroupe(g => g === groupe ? null : groupe)}
+                  title="Déplacer toute la section vers un autre dossier"
+                  aria-label={`Déplacer la section « ${groupe} »`}
+                  className={clsx('shrink-0 flex items-center gap-1 text-[11px] px-1.5 py-0.5 rounded hover:text-emerald-700 hover:bg-emerald-50',
+                    deplaceGroupe === groupe ? 'text-emerald-700' : 'text-gray-300 md:opacity-0 md:group-hover/section:opacity-100 focus:opacity-100')}>
+                  <FolderInput size={13} /> Déplacer la section
+                </button>
+              )}
+            </div>
+            {deplaceGroupe === groupe && (
+              <div className="mb-2 flex items-center gap-2 rounded-md border border-emerald-200 bg-emerald-50 p-2">
+                <FolderInput size={13} className="text-emerald-600 shrink-0" />
+                <span className="text-xs text-gray-600 shrink-0">Déplacer « {groupe} » vers :</span>
+                <select autoFocus defaultValue=""
+                  onChange={e => { if (e.target.value) deplacerSection(groupe, e.target.value) }}
+                  className="flex-1 text-xs border border-gray-200 rounded px-2 py-1 bg-white">
+                  <option value="" disabled>— choisir un dossier —</option>
+                  {cibles.map(c => (
+                    <option key={c.id} value={c.slug}>
+                      {' '.repeat(c.profondeur * 2)}{c.profondeur > 0 ? '└ ' : ''}{c.titre}
+                    </option>
+                  ))}
+                </select>
+                <button type="button" onClick={() => setDeplaceGroupe(null)}
+                  className="text-xs text-gray-400 hover:text-gray-600 shrink-0">Annuler</button>
+              </div>
+            )}
             {ouvert && (
             <ul className="bg-white border border-gray-200 rounded-lg divide-y divide-gray-100">
               {items.map(r => {
