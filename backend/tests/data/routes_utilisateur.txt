@@ -160,6 +160,7 @@ POST /api/dossiers/veille/{item_id}/lu
 POST /api/dossiers/veille/{item_id}/promouvoir
 POST /api/dossiers/{ref}/conges/agenda
 POST /api/dossiers/{ref}/flux
+POST /api/dossiers/{ref}/groupes/deplacer
 POST /api/dossiers/{ref}/jalons
 POST /api/dossiers/{ref}/jalons/analyser
 POST /api/dossiers/{ref}/ressources

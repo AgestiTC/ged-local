@@ -444,6 +444,7 @@ ROUTES = [
     ("assistant_question", "/api/assistant/question", {"question": "quel est le total ?"}),
     ("relecture", "/api/prompts/relire", {"texte": "fais un résumé"}),
     ("presentation", "/api/presentations", {"document_ids": ["a", "b"]}),
+    ("dossier_import", "/api/dossiers/importer/parse", {"texte": "| Titre | URL |"}),
 ]
 
 
@@ -456,7 +457,7 @@ def espions():
     with patch("services.job_worker.enqueue", new=AsyncMock(return_value="job-1")) as enqueue, \
             patch("routers.generate.OllamaService", return_value=generation), \
             patch("routers.compare.OllamaService", return_value=generation), \
-            patch("routers.assistant.OllamaService", return_value=generation), \
+            patch("routers.assistant.OllamaService", return_value=generation),             patch("services.dossier_import.OllamaService", return_value=generation), \
             patch("services.relecture_prompt.relire_prompt", new=AsyncMock(return_value=None)) as relire, \
             patch("services.qa_service.repondre", new=AsyncMock(return_value={})) as repondre:
         yield {"enqueue": enqueue, "generation": generation, "relire": relire, "repondre": repondre}

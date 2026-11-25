@@ -28,10 +28,13 @@ from logger import get_logger
 from models.dossier import DossierThematique, Ressource
 from models.flux_rss import FluxRss, VeilleItem
 from models.jalon import Jalon
+from services import modeles_externes
 from services.dossier_seed import SEEDS, installer_seed, seed_nb_ressources, _cle_ressource
 from services.dossier_import import parser_ressources
 from services.dossier_resume import resumer_ressource
 from services.jalon_ia import analyser_evenement
+from services.ollama_service import ErreurGeco
+from utils.erreurs import motif
 from services.jalon_seed import AVERTISSEMENT, CATEGORIES
 from services.rss_service import rafraichir_dossier
 from services.runtime_config import effective
@@ -435,6 +438,41 @@ class DeplacerIn(BaseModel):
     dossier: str = Field(description="UUID ou slug du dossier de destination")
 
 
+class DeplacerGroupeIn(BaseModel):
+    groupe: str = Field(min_length=1, description="Nom de la section (« Sans groupe » = ressources sans groupe)")
+    dossier: str = Field(description="UUID ou slug du dossier de destination")
+
+
+SANS_GROUPE = "Sans groupe"   # libellé affiché pour `groupe` NULL ou vide (voir `detail`)
+
+
+async def _racine(db: AsyncSession, d: DossierThematique) -> DossierThematique:
+    """Remonte jusqu'à la racine de l'arbre de `d`."""
+    root = d
+    while root.parent_id:
+        parent = await db.get(DossierThematique, root.parent_id)
+        if not parent:
+            break
+        root = parent
+    return root
+
+
+async def _meme_famille(db: AsyncSession, a: DossierThematique, b: DossierThematique) -> bool:
+    """`a` et `b` appartiennent-ils au même arbre (même racine) ? Règle de `cibles-deplacement`."""
+    return (await _racine(db, a)).id == (await _racine(db, b)).id
+
+
+async def _destination_famille(db: AsyncSession, source: DossierThematique, ref: str) -> DossierThematique:
+    """Destination d'un déplacement : même famille que `source` et différente d'elle, sinon 422."""
+    cible = await _get_dossier(db, ref)
+    if cible.id == source.id:
+        raise HTTPException(status_code=422, detail="La destination est le dossier d'origine.")
+    if not await _meme_famille(db, source, cible):
+        raise HTTPException(status_code=422,
+                            detail=f"« {cible.titre} » n'est pas dans la même famille de dossiers.")
+    return cible
+
+
 @router.get("/dossiers/{ref}/cibles-deplacement", tags=["Dossiers"])
 async def cibles_deplacement(ref: str, db: AsyncSession = Depends(get_db)) -> dict:
     """
@@ -443,13 +481,7 @@ async def cibles_deplacement(ref: str, db: AsyncSession = Depends(get_db)) -> di
     profondeur pour un affichage indenté côté UI.
     """
     d = await _get_dossier(db, ref)
-    # Remonter jusqu'à la racine de l'arbre.
-    root = d
-    while root.parent_id:
-        parent = await db.get(DossierThematique, root.parent_id)
-        if not parent:
-            break
-        root = parent
+    root = await _racine(db, d)
     # Table de petite taille : on charge tout et on reconstruit l'arbre en mémoire.
     tous = (await db.execute(select(DossierThematique))).scalars().all()
     enfants: dict = {}
@@ -479,6 +511,11 @@ async def deplacer_ressource(rid: str, body: DeplacerIn, db: AsyncSession = Depe
     cible = await _get_dossier(db, body.dossier)
     if r.dossier_id == cible.id:
         return _serialiser_ressource(r)
+    # Même famille seulement (ce que propose `cibles-deplacement`) : la route l'acceptait sans contrôle.
+    source = await db.get(DossierThematique, r.dossier_id)
+    if source is not None and not await _meme_famille(db, source, cible):
+        raise HTTPException(status_code=422,
+                            detail=f"« {cible.titre} » n'est pas dans la même famille de dossiers.")
     position = ((await db.execute(
         select(func.max(Ressource.position)).where(Ressource.dossier_id == cible.id)
     )).scalar() or 0) + 1
@@ -489,6 +526,44 @@ async def deplacer_ressource(rid: str, body: DeplacerIn, db: AsyncSession = Depe
     await db.refresh(r)
     log.info("Ressource déplacée", ressource=rid, de=str(ancien), vers=cible.slug)
     return _serialiser_ressource(r)
+
+
+@router.post("/dossiers/{ref}/groupes/deplacer", tags=["Dossiers"])
+async def deplacer_groupe(ref: str, body: DeplacerGroupeIn, db: AsyncSession = Depends(get_db)) -> dict:
+    """
+    Déplace TOUTE une section (`groupe`) de `ref` vers un autre dossier de la même famille — ex.
+    « Enfant sourd » du dossier « 0-1 an » vers son sous-dossier « Langue des signes ».
+
+    Toutes les ressources de la section partent, **archivées comprises** (sinon elles resteraient
+    seules dans une section devenue invisible), dans leur ordre, en fin de destination. Le nom de
+    section est **conservé** : elle réapparaît telle quelle dans la destination. « Sans groupe »
+    désigne les ressources sans section. Une seule transaction.
+    """
+    d = await _get_dossier(db, ref)
+    cible = await _destination_famille(db, d, body.dossier)
+    nom = body.groupe.strip()
+    if nom == SANS_GROUPE:
+        filtre = Ressource.groupe.is_(None) | (func.trim(Ressource.groupe) == "")
+    else:
+        filtre = func.trim(Ressource.groupe) == nom
+    ressources = (await db.execute(
+        select(Ressource).where(Ressource.dossier_id == d.id, filtre)
+        .order_by(Ressource.position, Ressource.titre)
+    )).scalars().all()
+    if not ressources:
+        raise HTTPException(status_code=404, detail=f"Aucune ressource dans la section « {nom} ».")
+
+    position = (await db.execute(
+        select(func.max(Ressource.position)).where(Ressource.dossier_id == cible.id)
+    )).scalar() or 0
+    for r in ressources:
+        position += 1
+        r.dossier_id = cible.id
+        r.position = position
+    await db.commit()
+    log.info("Section déplacée", groupe=nom, de=d.slug, vers=cible.slug, nb=len(ressources))
+    return {"deplacees": len(ressources), "groupe": nom,
+            "destination": {"id": str(cible.id), "slug": cible.slug, "titre": cible.titre}}
 
 
 @router.delete("/dossiers/ressources/{rid}", tags=["Dossiers"])
@@ -504,20 +579,47 @@ async def supprimer_ressource(rid: str, db: AsyncSession = Depends(get_db)) -> d
 
 class ImportParse(BaseModel):
     texte: str = Field(min_length=1, description="Réponse d'IA web collée (tableau markdown…)")
+    model: str | None = Field(default=None,
+                              description="Modèle explicite ; vide = « Auto » (suit le bouton IA LOCAL / IA GECO)")
+
+
+def _cause(e: BaseException) -> BaseException:
+    """La vraie cause d'un `RetryError` de tenacity (sinon « RetryError[<Future …>] » s'affiche à l'écran)."""
+    dernier = getattr(e, "last_attempt", None)
+    try:
+        return (dernier.exception() if dernier is not None else None) or e
+    except Exception:  # noqa: BLE001 — tentative non terminée : on garde l'exception reçue
+        return e
 
 
 class ImportRessources(BaseModel):
     ressources: list[RessourceIn] = Field(min_length=1)
+    # Dossier de la même famille (typiquement un sous-dossier) où créer les ressources NOUVELLES.
+    # Absent = le dossier de la route. Le dédoublonnage et la complétion portent sur les deux.
+    destination: str | None = Field(default=None,
+                                    description="UUID ou slug du dossier où ranger les nouvelles ressources")
 
 
 @router.post("/dossiers/importer/parse", tags=["Dossiers"])
 async def importer_parse(body: ImportParse) -> dict:
-    """Analyse le texte collé (via l'IA LOCALE) → APERÇU de ressources. Ne crée rien en base.
-    L'IA locale ne fait qu'EXTRAIRE (jamais inventer, surtout les URL)."""
+    """
+    Analyse le texte collé → APERÇU de ressources. Ne crée rien en base. L'IA ne fait qu'EXTRAIRE
+    (jamais inventer, surtout les URL).
+
+    Geste INTERACTIF : le modèle suit le bouton IA LOCAL / IA GECO (`resoudre_modele_interactif`,
+    même « Auto » que l'assistant). En mode GECO (administrateur), le texte collé part chez GECO,
+    sortie ouverte et journalisée ; sinon tout reste local, comme avant.
+    """
+    resolu = await modeles_externes.resoudre_modele_interactif(body.model, "enrichissement")
     try:
-        ressources = await parser_ressources(body.texte)
-    except Exception as e:  # noqa: BLE001 — l'IA locale peut être injoignable
-        raise HTTPException(status_code=502, detail=f"Analyse impossible (IA locale ?) : {e}")
+        with resolu.sortie("/api/dossiers/importer/parse"):
+            ressources = await parser_ressources(body.texte, modeles_externes.modele_a_envoyer(resolu))
+    except ErreurGeco as e:
+        raise HTTPException(status_code=e.status_code, detail=str(e))
+    except Exception as e:  # noqa: BLE001 — l'IA peut être injoignable
+        lieu = "IA GECO" if resolu.est_geco else "IA locale"
+        log.warning("Import IA — analyse échouée", lieu=lieu, erreur=repr(e))
+        raise HTTPException(status_code=502, detail=f"Analyse impossible : {lieu} injoignable ({motif(_cause(e))}).")
     return {"ressources": ressources, "nb": len(ressources)}
 
 
@@ -540,8 +642,15 @@ async def importer_ressources(ref: str, body: ImportRessources, db: AsyncSession
     un import écraserait silencieusement un travail de curation.
     """
     d = await _get_dossier(db, ref)
+    # Où créer les NOUVELLES : la destination (même famille) si elle est donnée, sinon `ref`.
+    dest = d if not body.destination else await _get_dossier(db, body.destination)
+    if dest.id != d.id and not await _meme_famille(db, d, dest):
+        raise HTTPException(status_code=422,
+                            detail=f"« {dest.titre} » n'est pas dans la même famille de dossiers.")
+    # Dédoublonnage et complétion sur les DEUX dossiers : une ressource du parent sans URL doit être
+    # complétée même quand on range les nouvelles dans un sous-dossier.
     presentes = (await db.execute(
-        select(Ressource).where(Ressource.dossier_id == d.id)
+        select(Ressource).where(Ressource.dossier_id.in_({d.id, dest.id}))
     )).scalars().all()
 
     existantes = {_cle_ressource(r.titre, r.url) for r in presentes}
@@ -549,7 +658,7 @@ async def importer_ressources(ref: str, body: ImportRessources, db: AsyncSession
     a_completer = {r.titre.strip().lower(): r for r in presentes if not r.url}
 
     position = ((await db.execute(
-        select(func.max(Ressource.position)).where(Ressource.dossier_id == d.id)
+        select(func.max(Ressource.position)).where(Ressource.dossier_id == dest.id)
     )).scalar() or 0)
     ajoutees = completees = 0
     for item in body.ressources:
@@ -569,18 +678,21 @@ async def importer_ressources(ref: str, body: ImportRessources, db: AsyncSession
             continue
 
         position += 1
-        db.add(Ressource(dossier_id=d.id, position=position, **item.model_dump()))
+        db.add(Ressource(dossier_id=dest.id, position=position, **item.model_dump()))
         existantes.add(_cle_ressource(item.titre, item.url))
         ajoutees += 1
 
     await db.commit()
-    log.info("Import IA — ressources traitées", dossier=d.slug, ajoutees=ajoutees,
+    log.info("Import IA — ressources traitées", dossier=d.slug, destination=dest.slug, ajoutees=ajoutees,
              completees=completees, recus=len(body.ressources))
-    return {
+    reponse = {
         "ajoutees": ajoutees,
         "completees": completees,
         "ignorees": len(body.ressources) - ajoutees - completees,
     }
+    if body.destination:   # réponse inchangée pour les appelants d'avant
+        reponse["destination"] = {"id": str(dest.id), "slug": dest.slug, "titre": dest.titre}
+    return reponse
 
 
 # ─── Seeds ────────────────────────────────────────────────────────────────────

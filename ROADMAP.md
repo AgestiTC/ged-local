@@ -92,6 +92,20 @@ couvrir les besoins métier prioritaires et à brancher les connecteurs cloud.
 
 ## 🔎 Retours d'usage (suivi vivant)
 
+### Session 2026-11-25 — Dossiers : classer par thème dans des sous-dossiers — **✅ LIVRÉ en v1.242.0**
+
+*Constat : dans « 0-1 an — Nourrisson », les ressources sur la langue des signes s'empilaient en
+sections à plat ; impossible d'y ranger les nouvelles entrées, de déplacer une section entière ou
+de renommer le sous-dossier créé « langue-des-signes ». Et « Analyser (IA locale) » ignorait le
+bouton IA GECO.* Plan : [docs/plan-dossiers-import-sous-dossier-geco.md](docs/plan-dossiers-import-sous-dossier-geco.md).
+
+- [x] « Ranger les nouvelles entrées dans » (import + ajout), choix mémorisé par dossier, création
+  d'un sous-dossier sur place.
+- [x] Déplacer une section entière (menu ou glisser-déposer), archivées comprises.
+- [x] Renommer un dossier / sous-dossier (slug inchangé).
+- [x] Analyse d'import qui suit IA LOCAL / IA GECO (admin seulement chez GECO, journalisé).
+- [x] Déplacement d'une ressource limité à la même famille de dossiers (route jusque-là sans contrôle).
+
 ### Session 2026-11-19 — Fichiers du NAS remplis de zéros — **✅ LIVRÉ en v1.204.0**
 
 > Relevé du stock « extracted » sans texte : 353 fichiers du NAS (factures, relevés, docx…) ne
