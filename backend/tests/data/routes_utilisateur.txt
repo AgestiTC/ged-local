@@ -88,6 +88,8 @@ GET /api/links/document/{document_id}
 GET /api/mail/comptes
 GET /api/mail/fournisseurs
 GET /api/mail/messages
+GET /api/mail/messages/{mid}
+GET /api/mail/tableau
 GET /api/mail/oauth/microsoft/callback
 GET /api/mail/oauth/microsoft/demarrer
 GET /api/maison/enceintes
@@ -135,6 +137,7 @@ PATCH /api/emploi-domicile/contrats/{cid}
 PATCH /api/emploi-domicile/entretiens/{eid}
 PATCH /api/emploi-domicile/intervenants/{iid}
 PATCH /api/mail/comptes/{cid}
+PATCH /api/mail/messages/{mid}
 PATCH /api/projets/{projet_id}
 PATCH /api/wiki/books/{book_id}
 PATCH /api/wiki/shelves/{shelf_id}
@@ -192,6 +195,8 @@ POST /api/links/{link_id}/validate
 POST /api/mail/comptes
 POST /api/mail/comptes/{cid}/relever
 POST /api/mail/comptes/{cid}/tester
+POST /api/mail/messages/marquer-lus
+POST /api/mail/messages/statut
 POST /api/mail/relever-tout
 POST /api/maison/diffuser
 POST /api/musique

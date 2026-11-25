@@ -79,4 +79,10 @@ class MailMessage(Base):
     lu: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     taille: Mapped[int | None] = mapped_column(Integer)
     a_pj: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    # Suivi « Mes mails » (D2) : a_traiter | a_repondre | traite | NULL (rien posé), PAR QUI et QUAND —
+    # pour qu'une boîte commune montre « traité · Thomas » aux autres.
+    statut: Mapped[str | None] = mapped_column(Text)
+    statut_par: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("utilisateurs.id", ondelete="SET NULL"))
+    statut_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

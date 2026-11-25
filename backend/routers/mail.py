@@ -262,21 +262,182 @@ async def relever_maintenant(cid: str, db: AsyncSession = Depends(get_db), qui=D
     return {"en_file": True, "job_id": job_id}
 
 
+STATUTS = ("a_traiter", "a_repondre", "traite")
+
+
+def _filtre_messages(q, MailMessage, statut: str | None, non_lus: bool, recherche: str | None):
+    """Filtres de la liste « Mes mails » : statut (ou « sans »), non lus, texte (objet / expéditeur)."""
+    if statut == "sans":
+        q = q.where(MailMessage.statut.is_(None))
+    elif statut in STATUTS:
+        q = q.where(MailMessage.statut == statut)
+    if non_lus:
+        q = q.where(MailMessage.lu.is_(False))
+    if recherche and recherche.strip():
+        motif = f"%{recherche.strip()}%"
+        q = q.where(MailMessage.objet.ilike(motif) | MailMessage.expediteur.ilike(motif)
+                    | MailMessage.expediteur_nom.ilike(motif))
+    return q
+
+
+async def _noms(db: AsyncSession, ids: set) -> dict:
+    from models.auth import Utilisateur
+    ids = {i for i in ids if i}
+    if not ids:
+        return {}
+    rows = (await db.execute(select(Utilisateur.id, Utilisateur.nom, Utilisateur.identifiant)
+                             .where(Utilisateur.id.in_(ids)))).all()
+    return {i: (nom or ident or "?") for i, nom, ident in rows}
+
+
+def _message_dict(m, noms: dict) -> dict:
+    return {
+        "id": str(m.id), "compte_id": str(m.compte_id), "expediteur": m.expediteur, "expediteur_nom": m.expediteur_nom,
+        "destinataires": m.destinataires, "objet": m.objet, "date": m.date.isoformat() if m.date else None,
+        "lu": m.lu, "a_pj": m.a_pj, "taille": m.taille, "statut": m.statut,
+        "statut_par": noms.get(m.statut_par) if m.statut_par else None,
+        "statut_le": m.statut_le.isoformat() if m.statut_le else None}
+
+
 @router.get("/mail/messages", tags=["Mails"])
-async def lister_messages(compte_id: str | None = None, limite: int = 100,
+async def lister_messages(compte_id: str | None = None, statut: str | None = None, non_lus: bool = False,
+                          q: str | None = None, limite: int = 100, decalage: int = 0,
                           db: AsyncSession = Depends(get_db), qui=Depends(exiger_utilisateur)) -> dict:
-    """Les en-têtes relevés des boîtes de l'utilisateur (les plus récents d'abord)."""
+    """Les en-têtes relevés des boîtes de l'utilisateur (les plus récents d'abord), filtrables."""
+    from sqlalchemy import func as _func
     from models.mail import MailMessage
     limite = max(1, min(limite, 500))
     mes = select(MailCompte.id).where(MailCompte.utilisateur_id == qui.id)
-    q = select(MailMessage).where(MailMessage.compte_id.in_(mes))
+    req = select(MailMessage).where(MailMessage.compte_id.in_(mes))
     if compte_id:
-        q = q.where(MailMessage.compte_id == (await _la_mienne(db, compte_id, qui)).id)
-    rows = (await db.execute(q.order_by(MailMessage.date.desc().nullslast()).limit(limite))).scalars().all()
-    return {"messages": [{
-        "id": str(m.id), "compte_id": str(m.compte_id), "expediteur": m.expediteur, "expediteur_nom": m.expediteur_nom,
-        "objet": m.objet, "date": m.date.isoformat() if m.date else None, "lu": m.lu, "a_pj": m.a_pj,
-        "taille": m.taille} for m in rows]}
+        req = req.where(MailMessage.compte_id == (await _la_mienne(db, compte_id, qui)).id)
+    req = _filtre_messages(req, MailMessage, statut, non_lus, q)
+    total = (await db.execute(select(_func.count()).select_from(req.subquery()))).scalar() or 0
+    rows = (await db.execute(req.order_by(MailMessage.date.desc().nullslast(), MailMessage.uid.desc())
+                             .offset(max(0, decalage)).limit(limite))).scalars().all()
+    noms = await _noms(db, {m.statut_par for m in rows})
+    return {"total": total, "messages": [_message_dict(m, noms) for m in rows]}
+
+
+@router.get("/mail/tableau", tags=["Mails"])
+async def tableau(compte_id: str | None = None, db: AsyncSession = Depends(get_db),
+                  qui=Depends(exiger_utilisateur)) -> dict:
+    """En-tête de « Mes mails » : les boîtes (état de la relève) et les compteurs des tuiles."""
+    from sqlalchemy import case, func as _func
+    from models.mail import MailMessage
+    boites = (await db.execute(select(MailCompte).where(MailCompte.utilisateur_id == qui.id)
+                               .order_by(MailCompte.created_at))).scalars().all()
+    ids = [c.id for c in boites]
+    if compte_id:
+        ids = [(await _la_mienne(db, compte_id, qui)).id]
+    compteurs = {"total": 0, "non_lus": 0, "a_traiter": 0, "a_repondre": 0, "traites": 0}
+    if ids:
+        r = (await db.execute(select(
+            _func.count(),
+            _func.sum(case((MailMessage.lu.is_(False), 1), else_=0)),
+            _func.sum(case((MailMessage.statut == "a_traiter", 1), else_=0)),
+            _func.sum(case((MailMessage.statut == "a_repondre", 1), else_=0)),
+            _func.sum(case((MailMessage.statut == "traite", 1), else_=0)),
+        ).where(MailMessage.compte_id.in_(ids)))).one()
+        compteurs = dict(zip(compteurs, (int(x or 0) for x in r)))
+    return {
+        "boites": [{"id": str(c.id), "libelle": c.libelle, "adresse": c.adresse, "fournisseur": c.fournisseur,
+                    "fenetre_jours": c.fenetre_jours, "erreur": c.erreur,
+                    "derniere_releve": c.derniere_releve.isoformat() if c.derniere_releve else None}
+                   for c in boites],
+        "compteurs": compteurs,
+        "fenetre_jours": max((c.fenetre_jours for c in boites), default=7),
+    }
+
+
+async def _message_a_moi(db: AsyncSession, mid: str, qui):
+    """Le message et sa boîte — 404 s'il n'est pas dans une boîte de l'utilisateur."""
+    import uuid as _uuid
+    from models.mail import MailMessage
+    try:
+        m = await db.get(MailMessage, _uuid.UUID(mid))
+    except ValueError:
+        m = None
+    c = await db.get(MailCompte, m.compte_id) if m else None
+    if m is None or c is None or c.utilisateur_id != qui.id:
+        raise HTTPException(404, "Mail introuvable")
+    return m, c
+
+
+class LotIn(BaseModel):
+    ids: list[str]
+    statut: str | None = None
+
+
+@router.post("/mail/messages/marquer-lus", tags=["Mails"])
+async def marquer_lus(body: LotIn, db: AsyncSession = Depends(get_db), qui=Depends(exiger_utilisateur)) -> dict:
+    """« Marquer la liste lue » : drapeau Seen posé sur chaque boîte concernée, puis dans le cache."""
+    from services.mail import lecture
+    from services.mail import oauth_microsoft as msoauth
+    par_boite: dict = {}
+    for mid in body.ids[:500]:
+        m, c = await _message_a_moi(db, mid, qui)
+        par_boite.setdefault(c.id, (c, []))[1].append(m)
+    marques, erreurs = 0, []
+    for c, messages in par_boite.values():
+        try:
+            marques += await lecture.marquer_lus(db, c, messages)
+        except (lecture.ErreurLecture, connexion.ErreurConnexion, msoauth.ErreurOAuth) as e:
+            erreurs.append(f"{c.libelle} : {e}")
+    await db.commit()
+    return {"marques": marques, "erreurs": erreurs}
+
+
+@router.post("/mail/messages/statut", tags=["Mails"])
+async def statut_lot(body: LotIn, db: AsyncSession = Depends(get_db), qui=Depends(exiger_utilisateur)) -> dict:
+    """« Marquer la liste traitée » (ou tout autre statut) pour plusieurs mails d'un coup."""
+    from datetime import datetime, timezone
+    if body.statut is not None and body.statut not in STATUTS:
+        raise HTTPException(422, "Statut inconnu")
+    maintenant = datetime.now(timezone.utc)
+    n = 0
+    for mid in body.ids[:500]:
+        m, _c = await _message_a_moi(db, mid, qui)
+        m.statut = body.statut
+        m.statut_par = qui.id if body.statut else None
+        m.statut_le = maintenant if body.statut else None
+        n += 1
+    await db.commit()
+    return {"modifies": n}
+
+
+@router.get("/mail/messages/{mid}", tags=["Mails"])
+async def lire_message(mid: str, db: AsyncSession = Depends(get_db), qui=Depends(exiger_utilisateur)) -> dict:
+    """Lecture sécurisée (étape 15) : corps relu sur la boîte, HTML isolé, pièces jointes listées."""
+    from services.mail import lecture
+    from services.mail import oauth_microsoft as msoauth
+    m, c = await _message_a_moi(db, mid, qui)
+    try:
+        contenu = await lecture.lire(db, c, m)
+    except (lecture.ErreurLecture, connexion.ErreurConnexion, msoauth.ErreurOAuth) as e:
+        raise HTTPException(502, str(e)) from e
+    await db.commit()
+    noms = await _noms(db, {m.statut_par})
+    return {**_message_dict(m, noms), "contenu": contenu, "boite": {"libelle": c.libelle, "adresse": c.adresse}}
+
+
+class StatutIn(BaseModel):
+    statut: str | None = None
+
+
+@router.patch("/mail/messages/{mid}", tags=["Mails"])
+async def poser_statut(mid: str, body: StatutIn, db: AsyncSession = Depends(get_db),
+                       qui=Depends(exiger_utilisateur)) -> dict:
+    """À traiter / à répondre / traité (ou rien) — retient qui l'a posé et quand."""
+    from datetime import datetime, timezone
+    if body.statut is not None and body.statut not in STATUTS:
+        raise HTTPException(422, "Statut inconnu")
+    m, _c = await _message_a_moi(db, mid, qui)
+    m.statut = body.statut
+    m.statut_par = qui.id if body.statut else None
+    m.statut_le = datetime.now(timezone.utc) if body.statut else None
+    await db.commit()
+    return _message_dict(m, await _noms(db, {m.statut_par}))
 
 
 @router.post("/mail/relever-tout", tags=["Mails"])

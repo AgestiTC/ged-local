@@ -1,0 +1,60 @@
+/**
+ * Petites règles de l'écran « Mes mails » (plan mails, D2) — isolées ici pour être testées.
+ */
+
+export type StatutMail = 'a_traiter' | 'a_repondre' | 'traite'
+
+export const STATUTS_MAIL: Record<StatutMail, { label: string; cls: string }> = {
+  a_traiter: { label: 'À traiter', cls: 'bg-amber-100 text-amber-800' },
+  a_repondre: { label: 'À répondre', cls: 'bg-sky-100 text-sky-800' },
+  traite: { label: 'Traité', cls: 'bg-emerald-100 text-emerald-800' },
+}
+
+/** « Traité · Camille » — qui a posé le statut, pour qu'une boîte commune le montre aux autres. */
+export function libelleStatut(statut: string | null, par: string | null): string {
+  if (!statut || !(statut in STATUTS_MAIL)) return ''
+  const base = STATUTS_MAIL[statut as StatutMail].label
+  return par ? `${base} · ${par}` : base
+}
+
+/** Préfixe « Re: » / « Tr: » sans l'empiler (« Re: Re: Re: … »). */
+export function prefixer(objet: string | null, prefixe: 'Re' | 'Tr'): string {
+  const o = (objet ?? '').trim()
+  const deja = prefixe === 'Re' ? /^re\s*:/i : /^(tr|fwd?)\s*:/i
+  return deja.test(o) ? o : `${prefixe}: ${o}`.trim()
+}
+
+/** Citation d'un texte (« > » devant chaque ligne), plafonnée pour rester dans une adresse mailto. */
+export function citer(texte: string | null, max = 1500): string {
+  const t = (texte ?? '').slice(0, max)
+  return t.split(/\r?\n/).map(l => `> ${l}`).join('\n')
+}
+
+/** Répondre : ouvre la messagerie de l'appareil (l'envoi depuis Matothèque viendra avec le SMTP). */
+export function lienRepondre(expediteur: string | null, objet: string | null, texte: string | null): string {
+  const corps = texte ? `\n\n${citer(texte)}` : ''
+  return `mailto:${encodeURIComponent(expediteur ?? '')}?subject=${encodeURIComponent(prefixer(objet, 'Re'))}`
+    + `&body=${encodeURIComponent(corps)}`
+}
+
+export function lienTransferer(objet: string | null, de: string, texte: string | null): string {
+  const corps = `\n\n---------- Message transféré ----------\nDe : ${de}\nObjet : ${objet ?? ''}\n\n${(texte ?? '').slice(0, 1500)}`
+  return `mailto:?subject=${encodeURIComponent(prefixer(objet, 'Tr'))}&body=${encodeURIComponent(corps)}`
+}
+
+/** Date courte : l'heure si c'est aujourd'hui, sinon « 24 nov. ». */
+export function dateCourte(iso: string | null, maintenant = new Date()): string {
+  if (!iso) return ''
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return ''
+  return d.toDateString() === maintenant.toDateString()
+    ? d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+    : d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })
+}
+
+export function tailleLisible(octets: number | null): string {
+  if (!octets) return ''
+  if (octets < 1024) return `${octets} o`
+  if (octets < 1024 * 1024) return `${Math.round(octets / 1024)} Ko`
+  return `${(octets / (1024 * 1024)).toFixed(1).replace('.', ',')} Mo`
+}

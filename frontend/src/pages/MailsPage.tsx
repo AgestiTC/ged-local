@@ -1,0 +1,382 @@
+/**
+ * Page « Mes mails » — plan mails, étape 15 + D2 (25/11/2026)
+ * ===========================================================
+ * Toutes les boîtes de l'utilisateur dans UNE liste (filtre par boîte), des tuiles de compteurs
+ * cliquables, un statut par mail (à traiter / à répondre / traité — et PAR QUI), et un volet de
+ * lecture SÉCURISÉ : le corps est relu sur la boîte à l'ouverture, affiché dans une iframe
+ * `sandbox` sans scripts, sous une politique qui bloque toute image distante (pixels de suivi).
+ *
+ * Répondre / Transférer ouvrent la messagerie de l'appareil (mailto:) tant que l'envoi par le SMTP
+ * de la boîte n'est pas branché. Le tri par l'IA (catégories) arrive avec l'étape D3.
+ */
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { clsx } from 'clsx'
+import {
+  AlertTriangle, CheckCheck, Forward, Inbox, Loader2, Mail, MailOpen, Paperclip, RefreshCw, Reply, Search, Settings, ShieldCheck,
+} from 'lucide-react'
+import {
+  extractApiError, mailApi, type MailFiltres, type MailLecture, type MailResume, type MailStatut, type MailTableau,
+} from '../api'
+import { useToast } from '../components/common/Toast'
+import {
+  STATUTS_MAIL, dateCourte, libelleStatut, lienRepondre, lienTransferer, tailleLisible,
+} from '../utils/mails'
+
+const PAGE = 100
+
+type Filtre = 'tous' | 'non_lus' | MailStatut
+
+const TUILES: { cle: Filtre; label: string; compteur: keyof MailTableau['compteurs'] }[] = [
+  { cle: 'non_lus', label: 'Non lus', compteur: 'non_lus' },
+  { cle: 'a_traiter', label: 'À traiter', compteur: 'a_traiter' },
+  { cle: 'a_repondre', label: 'À répondre', compteur: 'a_repondre' },
+  { cle: 'traite', label: 'Traités', compteur: 'traites' },
+  { cle: 'tous', label: 'Total', compteur: 'total' },
+]
+
+function filtresDe(filtre: Filtre, compteId: string, recherche: string): MailFiltres {
+  const f: MailFiltres = { limite: PAGE }
+  if (compteId) f.compte_id = compteId
+  if (filtre === 'non_lus') f.non_lus = true
+  else if (filtre !== 'tous') f.statut = filtre
+  if (recherche.trim()) f.q = recherche.trim()
+  return f
+}
+
+export default function MailsPage() {
+  const toast = useToast()
+  const [tableau, setTableau] = useState<MailTableau | null>(null)
+  const [compteId, setCompteId] = useState('')
+  const [filtre, setFiltre] = useState<Filtre>('tous')
+  const [recherche, setRecherche] = useState('')
+  const [messages, setMessages] = useState<MailResume[]>([])
+  const [total, setTotal] = useState(0)
+  const [chargement, setChargement] = useState(true)
+  const [ouvert, setOuvert] = useState<string | null>(null)
+  const [lecture, setLecture] = useState<MailLecture | null>(null)
+  const [lectureErreur, setLectureErreur] = useState<string | null>(null)
+  const [lectureEnCours, setLectureEnCours] = useState(false)
+  const [releve, setReleve] = useState(false)
+  const minuteurs = useRef<number[]>([])
+  const nbAffiches = useRef(0)
+  nbAffiches.current = messages.length
+
+  const chargerTableau = useCallback(() =>
+    mailApi.tableau(compteId || undefined).then(setTableau).catch(() => {}), [compteId])
+
+  const chargerListe = useCallback(async (ajouter = false) => {
+    const f = filtresDe(filtre, compteId, recherche)
+    if (ajouter) f.decalage = nbAffiches.current
+    try {
+      const r = await mailApi.messages(f)
+      setMessages(m => ajouter ? [...m, ...r.messages] : r.messages)
+      setTotal(r.total)
+    } catch (e) {
+      toast.error(extractApiError(e))
+    } finally {
+      setChargement(false)
+    }
+  }, [filtre, compteId, recherche, toast])
+
+  const tout = useCallback(() => { chargerTableau(); chargerListe() }, [chargerTableau, chargerListe])
+
+  // Recherche : petite attente pour ne pas interroger à chaque touche.
+  useEffect(() => {
+    const t = window.setTimeout(tout, recherche ? 300 : 0)
+    return () => window.clearTimeout(t)
+  }, [tout, recherche])
+
+  // La relève du worker tourne toutes les 5 min : on rafraîchit la liste toutes les minutes.
+  useEffect(() => {
+    const t = window.setInterval(tout, 60_000)
+    return () => window.clearInterval(t)
+  }, [tout])
+
+  useEffect(() => () => minuteurs.current.forEach(window.clearTimeout), [])
+
+  const boites = useMemo(() => tableau?.boites ?? [], [tableau])
+  const courant = messages.find(x => x.id === ouvert) ?? null
+  const libelleBoite = useMemo(() => Object.fromEntries(boites.map(b => [b.id, b.libelle])), [boites])
+
+  const ouvrir = async (m: MailResume) => {
+    setOuvert(m.id)
+    setLecture(null)
+    setLectureErreur(null)
+    setLectureEnCours(true)
+    try {
+      const l = await mailApi.lire(m.id)
+      setLecture(l)
+      if (!m.lu) {
+        setMessages(ms => ms.map(x => x.id === m.id ? { ...x, lu: true } : x))
+        chargerTableau()
+      }
+    } catch (e) {
+      setLectureErreur(extractApiError(e))
+    } finally {
+      setLectureEnCours(false)
+    }
+  }
+
+  const poserStatut = async (id: string, statut: MailStatut | null) => {
+    try {
+      const r = await mailApi.poserStatut(id, statut)
+      setMessages(ms => ms.map(x => x.id === id ? { ...x, ...r } : x))
+      setLecture(l => l && l.id === id ? { ...l, ...r } : l)
+      chargerTableau()
+    } catch (e) {
+      toast.error(extractApiError(e))
+    }
+  }
+
+  const releverMaintenant = async () => {
+    setReleve(true)
+    try {
+      const r = await mailApi.releverTout()
+      toast.success(r.lancees > 0 ? 'Relève lancée — la liste se met à jour dans quelques instants' : 'Une relève est déjà en cours')
+      // La relève se fait dans le worker : on repasse deux fois pour voir arriver les nouveaux mails.
+      minuteurs.current.push(window.setTimeout(tout, 5_000), window.setTimeout(tout, 15_000))
+    } catch (e) {
+      toast.error(extractApiError(e))
+    } finally {
+      window.setTimeout(() => setReleve(false), 2_500)
+    }
+  }
+
+  const marquerListeLue = async () => {
+    const ids = messages.filter(m => !m.lu).map(m => m.id)
+    if (!ids.length) return
+    try {
+      const r = await mailApi.marquerLus(ids)
+      r.erreurs.forEach(e => toast.error(e))
+      if (r.marques) toast.success(`${r.marques} mail${r.marques > 1 ? 's' : ''} marqué${r.marques > 1 ? 's' : ''} lu${r.marques > 1 ? 's' : ''}`)
+      tout()
+    } catch (e) {
+      toast.error(extractApiError(e))
+    }
+  }
+
+  const marquerListeTraitee = async () => {
+    const ids = messages.filter(m => m.statut !== 'traite').map(m => m.id)
+    if (!ids.length) return
+    try {
+      await mailApi.statutLot(ids, 'traite')
+      tout()
+    } catch (e) {
+      toast.error(extractApiError(e))
+    }
+  }
+
+  if (!chargement && tableau && boites.length === 0) {
+    return (
+      <div className="max-w-xl mx-auto mt-16 text-center flex flex-col items-center gap-3">
+        <Inbox size={40} className="text-gray-300" />
+        <h1 className="text-lg font-semibold text-gray-800">Aucune boîte connectée</h1>
+        <p className="text-sm text-gray-500">
+          Connectez vos boîtes (Gmail, Microsoft 365, Yahoo, IMAP…) : leurs mails arriveront ici, dans une seule liste.
+        </p>
+        <Link to="/settings#set-mails" className="mt-2 px-4 py-2 rounded-md bg-blue-600 text-white text-sm hover:bg-blue-700">
+          Connecter ma boîte
+        </Link>
+      </div>
+    )
+  }
+
+  return (
+    <div className="flex flex-col gap-3 h-[calc(100vh-7rem)] min-h-[480px]">
+      {/* En-tête : titre, filtre par boîte, recherche, actions */}
+      <div className="flex flex-wrap items-center gap-2">
+        <h1 className="text-lg font-semibold text-gray-800 flex items-center gap-2 mr-2"><Mail size={20} /> Mes mails</h1>
+        <select value={compteId} onChange={e => { setCompteId(e.target.value); setOuvert(null); setLecture(null) }}
+          aria-label="Boîte" className="text-sm border border-gray-200 rounded-md px-2 py-1.5 bg-white">
+          <option value="">Toutes les boîtes ({boites.length})</option>
+          {boites.map(b => <option key={b.id} value={b.id}>{b.libelle} — {b.adresse}</option>)}
+        </select>
+        <label className="relative flex-1 min-w-[180px] max-w-sm">
+          <Search size={14} className="absolute left-2 top-1/2 -translate-y-1/2 text-gray-400" />
+          <input value={recherche} onChange={e => setRecherche(e.target.value)} placeholder="Objet ou expéditeur…"
+            className="w-full text-sm border border-gray-200 rounded-md pl-7 pr-2 py-1.5" />
+        </label>
+        <div className="ml-auto flex items-center gap-2">
+          <button type="button" onClick={releverMaintenant} disabled={releve}
+            className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-md border border-gray-200 hover:bg-gray-50 disabled:opacity-60">
+            <RefreshCw size={13} className={clsx(releve && 'animate-spin')} /> Relever maintenant
+          </button>
+          <Link to="/settings#set-mails"
+            className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-md border border-gray-200 hover:bg-gray-50">
+            <Settings size={13} /> Mes boîtes
+          </Link>
+        </div>
+      </div>
+
+      {/* Boîtes en erreur : dites tout de suite, pas découvertes par un compteur figé */}
+      {boites.filter(b => b.erreur).map(b => (
+        <p key={b.id} className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-md px-3 py-1.5 flex items-center gap-2">
+          <AlertTriangle size={13} /> <strong>{b.libelle}</strong> : {b.erreur}
+        </p>
+      ))}
+
+      {/* Tuiles de compteurs (cliquables = filtre) */}
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+        {TUILES.map(t => (
+          <button key={t.cle} type="button" onClick={() => setFiltre(f => f === t.cle && t.cle !== 'tous' ? 'tous' : t.cle)}
+            aria-pressed={filtre === t.cle}
+            className={clsx('rounded-lg border px-3 py-2 text-left transition-colors',
+              filtre === t.cle ? 'border-blue-400 bg-blue-50' : 'border-gray-200 bg-white hover:bg-gray-50')}>
+            <div className="text-xl font-semibold text-gray-800">{tableau?.compteurs[t.compteur] ?? '—'}</div>
+            <div className="text-xs text-gray-500">
+              {t.label}{t.cle === 'tous' && tableau ? ` (${tableau.fenetre_jours} j)` : ''}
+            </div>
+          </button>
+        ))}
+      </div>
+
+      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[minmax(320px,2fr)_3fr] gap-3">
+        {/* Liste */}
+        <section className="min-h-0 flex flex-col border border-gray-200 rounded-lg bg-white overflow-hidden">
+          <div className="flex items-center gap-2 px-3 py-2 border-b border-gray-100 text-xs text-gray-500">
+            <span>{total} mail{total > 1 ? 's' : ''}</span>
+            <button type="button" onClick={marquerListeLue} className="ml-auto flex items-center gap-1 hover:text-blue-700">
+              <MailOpen size={12} /> Marquer la liste lue
+            </button>
+            <button type="button" onClick={marquerListeTraitee} className="flex items-center gap-1 hover:text-emerald-700">
+              <CheckCheck size={12} /> Marquer la liste traitée
+            </button>
+          </div>
+          <ul className="flex-1 overflow-y-auto divide-y divide-gray-100">
+            {chargement && <li className="p-4 text-sm text-gray-400 flex items-center gap-2"><Loader2 size={14} className="animate-spin" /> Chargement…</li>}
+            {!chargement && messages.length === 0 && (
+              <li className="p-6 text-sm text-gray-400 text-center">Aucun mail{filtre !== 'tous' || recherche ? ' pour ce filtre' : ''}.</li>
+            )}
+            {messages.map(m => (
+              <li key={m.id}>
+                <button type="button" onClick={() => ouvrir(m)}
+                  className={clsx('w-full text-left px-3 py-2 flex flex-col gap-0.5 hover:bg-gray-50',
+                    ouvert === m.id && 'bg-blue-50 hover:bg-blue-50')}>
+                  <div className="flex items-center gap-2 text-sm">
+                    {!m.lu && <span className="w-2 h-2 rounded-full bg-blue-500 shrink-0" aria-label="non lu" />}
+                    <span className={clsx('truncate', m.lu ? 'text-gray-600' : 'font-semibold text-gray-900')}>
+                      {m.expediteur_nom || m.expediteur || '(expéditeur inconnu)'}
+                    </span>
+                    {m.a_pj && <Paperclip size={12} className="text-gray-400 shrink-0" aria-label="pièce jointe" />}
+                    <span className="ml-auto text-xs text-gray-400 shrink-0">{dateCourte(m.date)}</span>
+                  </div>
+                  <div className={clsx('text-sm truncate', m.lu ? 'text-gray-500' : 'text-gray-800')}>{m.objet || '(sans objet)'}</div>
+                  <div className="flex items-center gap-2 text-[11px]">
+                    {boites.length > 1 && <span className="text-gray-400 truncate">{libelleBoite[m.compte_id]}</span>}
+                    {m.statut && (
+                      <span className={clsx('px-1.5 py-0.5 rounded', STATUTS_MAIL[m.statut].cls)}>
+                        {libelleStatut(m.statut, m.statut_par)}
+                      </span>
+                    )}
+                  </div>
+                </button>
+              </li>
+            ))}
+            {messages.length < total && (
+              <li className="p-2 text-center">
+                <button type="button" onClick={() => chargerListe(true)} className="text-xs text-blue-600 hover:underline">
+                  Afficher plus ({total - messages.length} restant{total - messages.length > 1 ? 's' : ''})
+                </button>
+              </li>
+            )}
+          </ul>
+        </section>
+
+        {/* Volet de lecture */}
+        <section className="min-h-0 flex flex-col border border-gray-200 rounded-lg bg-white overflow-hidden">
+          {!ouvert && (
+            <div className="flex-1 flex flex-col items-center justify-center text-sm text-gray-400 gap-2">
+              <MailOpen size={28} className="text-gray-300" /> Choisissez un mail pour le lire.
+            </div>
+          )}
+          {courant && (
+            <VoletLecture m={courant} l={lecture && lecture.id === ouvert ? lecture : null}
+              boite={libelleBoite[courant.compte_id] ?? ''} enCours={lectureEnCours} erreur={lectureErreur}
+              onStatut={poserStatut} />
+          )}
+        </section>
+      </div>
+    </div>
+  )
+}
+
+/** Volet de lecture : l'en-tête et le statut viennent de la LISTE (toujours là, même si la boîte est
+ *  injoignable) ; seul le corps dépend de la lecture sur la boîte. */
+function VoletLecture({ m, l, boite, enCours, erreur, onStatut }: {
+  m: MailResume; l: MailLecture | null; boite: string; enCours: boolean; erreur: string | null
+  onStatut: (id: string, s: MailStatut | null) => void
+}) {
+  const c = l?.contenu ?? null
+  const de = c?.de || (m.expediteur_nom ? `${m.expediteur_nom} <${m.expediteur ?? ''}>` : m.expediteur ?? '')
+  const objet = c?.objet ?? m.objet
+  return (
+    <div className="flex-1 min-h-0 flex flex-col">
+      <div className="px-4 py-3 border-b border-gray-100 flex flex-col gap-1">
+        <h2 className="text-base font-semibold text-gray-900 break-words">{objet || '(sans objet)'}</h2>
+        <div className="text-xs text-gray-600 break-words"><span className="text-gray-400">De :</span> {de}</div>
+        {c?.a && <div className="text-xs text-gray-600 break-words"><span className="text-gray-400">À :</span> {c.a}</div>}
+        {c?.cc && <div className="text-xs text-gray-600 break-words"><span className="text-gray-400">Cc :</span> {c.cc}</div>}
+        <div className="text-xs text-gray-400">
+          {c?.date || (m.date ? new Date(m.date).toLocaleString('fr-FR') : '')}{boite ? ` · ${boite}` : ''}
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5 mt-1">
+          {(Object.keys(STATUTS_MAIL) as MailStatut[]).map(s => (
+            <button key={s} type="button" onClick={() => onStatut(m.id, m.statut === s ? null : s)}
+              aria-pressed={m.statut === s}
+              className={clsx('text-xs px-2 py-1 rounded-md border',
+                m.statut === s ? `${STATUTS_MAIL[s].cls} border-transparent` : 'border-gray-200 text-gray-600 hover:bg-gray-50')}>
+              {STATUTS_MAIL[s].label}
+            </button>
+          ))}
+          {m.statut && m.statut_par && <span className="text-[11px] text-gray-400">par {m.statut_par}</span>}
+          <span className="ml-auto" />
+          <a href={lienRepondre(m.expediteur, objet, c?.texte ?? null)}
+            className="flex items-center gap-1 text-xs px-2 py-1 rounded-md border border-gray-200 text-gray-700 hover:bg-gray-50">
+            <Reply size={12} /> Répondre
+          </a>
+          <a href={lienTransferer(objet, de, c?.texte ?? null)}
+            className="flex items-center gap-1 text-xs px-2 py-1 rounded-md border border-gray-200 text-gray-700 hover:bg-gray-50">
+            <Forward size={12} /> Transférer
+          </a>
+        </div>
+      </div>
+      {enCours && (
+        <div className="flex-1 flex items-center justify-center text-sm text-gray-400 gap-2">
+          <Loader2 size={16} className="animate-spin" /> Lecture sur la boîte…
+        </div>
+      )}
+      {erreur && !enCours && (
+        <p className="m-4 text-sm text-red-700 bg-red-50 border border-red-200 rounded-md p-3">{erreur}</p>
+      )}
+      {c && <CorpsMail c={c} />}
+    </div>
+  )
+}
+
+function CorpsMail({ c }: { c: MailLecture['contenu'] }) {
+  return (
+    <>
+      <p className="px-4 py-1 text-[11px] text-gray-400 flex items-center gap-1 border-b border-gray-50">
+        <ShieldCheck size={11} className="text-emerald-500" /> Affichage protégé : aucun script, aucune image distante
+        {c.images_bloquees > 0 && ` (${c.images_bloquees} image${c.images_bloquees > 1 ? 's' : ''} bloquée${c.images_bloquees > 1 ? 's' : ''})`}.
+      </p>
+      {c.html ? (
+        // sandbox SANS allow-scripts ni allow-same-origin : le mail ne peut rien exécuter ni lire la page.
+        <iframe title="Contenu du mail" srcDoc={c.html} sandbox="allow-popups allow-popups-to-escape-sandbox"
+          referrerPolicy="no-referrer" className="flex-1 min-h-[240px] w-full border-0" />
+      ) : (
+        <p className="p-4 text-sm text-gray-400">Ce mail n'a pas de contenu lisible.</p>
+      )}
+      {c.pieces.length > 0 && (
+        <div className="px-4 py-2 border-t border-gray-100 flex flex-wrap gap-2">
+          {c.pieces.map((p, i) => (
+            <span key={`${p.nom}-${i}`} className="flex items-center gap-1 text-xs px-2 py-1 rounded-md bg-gray-50 border border-gray-200 text-gray-600">
+              <Paperclip size={11} /> {p.nom} <span className="text-gray-400">{tailleLisible(p.taille)}</span>
+            </span>
+          ))}
+        </div>
+      )}
+    </>
+  )
+}
