@@ -50,6 +50,11 @@ services:
     image: apache/tika:4.0.0-full          # variante avec Tesseract (OCR fra+eng)
     container_name: docflow_tika
     restart: unless-stopped
+    # Plafond mémoire (25/11/2026) — voir docker-compose.yml : un manque de mémoire tue Tika seul.
+    mem_limit: 2g
+    memswap_limit: 2g
+    environment:
+      JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=35"
     networks:
       - docflow_net
 
@@ -58,6 +63,8 @@ services:
     image: clamav/clamav:latest
     container_name: docflow_clamav
     restart: unless-stopped
+    mem_limit: 2g                         # plafond mémoire (25/11/2026) — voir docker-compose.yml
+    memswap_limit: 2g
     healthcheck:
       test: ["CMD", "clamdcheck.sh"]
       interval: 30s

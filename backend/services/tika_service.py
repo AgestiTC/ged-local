@@ -100,6 +100,22 @@ async def _repond(url: str) -> bool:
     return ok
 
 
+async def principal_absent() -> bool:
+    """Un Tika de REPLI est réglé, et le principal (PC-GAME) ne répond pas — cache `SANTE_CACHE_S`.
+
+    Sert au worker (25/11/2026) : dans ce cas il ne DÉMARRE plus les tâches de fond qui passent par
+    Tika. Nuit du 22/11 : PC-GAME injoignable, tout le travail de fond (rattrapage, synchros) était
+    retombé sur le Tika du LXC — OCR sur 2 cœurs, sans plafond mémoire — et le LXC entier s'est figé
+    deux fois ~40 min (OOM killer, swap plein). Le repli reste pour l'interactif (dépôt, upload).
+    Sans repli réglé : False — rien ne change (la tâche échoue ou réussit comme avant)."""
+    from services.runtime_config import effective
+    principal = (effective("tika_url") or "").strip()
+    repli = (effective("tika_url_repli") or "").strip()
+    if not principal or not repli or repli.rstrip("/") == principal.rstrip("/"):
+        return False
+    return not await _repond(principal)
+
+
 def _marquer_injoignable(url: str) -> None:
     try:
         _sante[url] = (asyncio.get_running_loop().time(), False)

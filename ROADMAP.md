@@ -1590,11 +1590,12 @@ démarrage. Le reste du LXC répondait : ni disque (27 %), ni mémoire (pas de c
     seconde : saturation CPU du LXC (2 cœurs, charge 3 à 3,5, PSI CPU « some » 17–38 %).
   - Les piles de la vigie partent sur stderr → perdues à la recréation du conteneur ; elles
     restent dans journald du LXC tant qu'il n'est pas tourné.
-  - **À décider par Thomas** : (1) plafonner Tika (`mem_limit` ~1,5 Go + `-Xmx1g`) et ClamAV dans
-    les DEUX composes — un manque de mémoire tuerait alors Tika seul au lieu de figer le LXC ;
-    (2) le travail de FOND n'utilise plus le Tika de repli (il attend le PC-GAME, reprises
-    différées) — seul l'interactif (dépôt, upload) bascule ; (3) côté Proxmox : RAM du LXC 102 /
-    déplacer netbox.
+  - **Décidé par Thomas le 25/11, fait en v1.226.0** : (1) Tika et ClamAV plafonnés à 2 Go sans swap
+    (`-XX:MaxRAMPercentage=35` pour les JVM de Tika), composes du dépôt ET de prod (copie
+    `docker-compose.yml.avant-plafonds-memoire`) ; (2) Tika principal absent → le worker ne démarre
+    plus `sync_source` / `indexation` / `index_connector` / `ia_contenu` (`TIKA_FOND_TYPES`), qui
+    attendent en file ; l'interactif bascule toujours. **Reste à Thomas** : (3) côté Proxmox, RAM du
+    LXC 102 / déplacer netbox ; et suivre si les petits gels de 2–5 s (CPU) persistent.
 - [x] *(audit 24/11 : livré v1.178.0 : verrou consultatif autour de create_all (database.py).)* Course au démarrage sur base VIDE (les deux process créent le schéma en même temps,
   l'un meurt puis repart) — bénin en prod, à sérialiser (verrou consultatif) un jour.
 
