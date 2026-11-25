@@ -59,6 +59,7 @@ import { confirmerTexte } from '../components/common/Confirmation'
 import SecretEnregistre from '../components/common/SecretEnregistre'
 import { apresEnregistrementSecrets, placeholderSecret } from '../utils/secretsConfig'
 import { SANS_SOURCE } from '../utils/commandeIndisponible'
+import { grouperSections, libelleTheme, type ThemeParametres } from '../utils/themesParametres'
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -235,48 +236,49 @@ function recommanderModeles(models: ModeleLite[]) {
 }
 
 // ── Sections de la page (accès rapide + recherche) ────────────────────────────
-// L'ordre correspond à l'ordre de rendu des CollapsibleSection ci-dessous.
+// Le tableau de bord les range par THÈME (`groupe`, cf. utils/themesParametres) : toute nouvelle
+// section DOIT porter un thème. Dans un thème, l'ordre de ce tableau est l'ordre des cartes.
 // `mots` = mots-clés supplémentaires pour la recherche de section (sujets traités DANS la
 // section mais absents de son titre — ex. Drive/Dropbox, repliés sous « Sources & indexation »).
-const SETTINGS_SECTIONS: { id: string; title: string; Icon: LucideIcon; color: string; defaultOpen?: boolean; mots?: string }[] = [
-  { id: 'set-sources',     title: 'Sources & indexation',             Icon: Database,      color: 'text-blue-600',   defaultOpen: true,
+const SETTINGS_SECTIONS: { id: string; groupe: ThemeParametres; title: string; Icon: LucideIcon; color: string; defaultOpen?: boolean; mots?: string }[] = [
+  { id: 'set-sources', groupe: 'documents',     title: 'Sources & indexation',             Icon: Database,      color: 'text-blue-600',   defaultOpen: true,
     mots: 'connecteurs cloud google drive dropbox oauth nas smb partage import dossiers indexés scanner scan escl profil boîte à scans canon brother' },
-  { id: 'set-generation',  title: 'Génération — prompts & templates', Icon: MessageSquare, color: 'text-amber-600' },
-  { id: 'set-prompts-systeme', title: 'Prompts système',             Icon: SquareTerminal, color: 'text-amber-600',
+  { id: 'set-generation', groupe: 'ia',  title: 'Génération — prompts & templates', Icon: MessageSquare, color: 'text-amber-600' },
+  { id: 'set-prompts-systeme', groupe: 'ia', title: 'Prompts système',             Icon: SquareTerminal, color: 'text-amber-600',
     mots: 'prompt système ia enrichissement vision consigne version origine historique essayer relire modèle' },
-  { id: 'set-notifications', title: 'Notifications',                 Icon: Bell,          color: 'text-rose-500',
+  { id: 'set-notifications', groupe: 'communication', title: 'Notifications',                 Icon: Bell,          color: 'text-rose-500',
     mots: 'cloche bilan idées évolution mensuel trimestriel' },
-  { id: 'set-stats',       title: 'Statistiques',                     Icon: Database,      color: 'text-blue-600' },
-  { id: 'set-recherche',   title: 'Recherche & pertinence',           Icon: Search,        color: 'text-blue-600' },
-  { id: 'set-maintenance', title: 'Maintenance',                      Icon: AlertTriangle, color: 'text-amber-600' },
-  { id: 'set-services',    title: 'Services & modèles IA',            Icon: HardDrive,     color: 'text-gray-600' },
-  { id: 'set-internet',    title: 'Demandes Mise à jour internet',    Icon: Globe,         color: 'text-blue-600' },
-  { id: 'set-wiki',        title: 'Wiki BookStack',                   Icon: BookOpen,      color: 'text-purple-600',
+  { id: 'set-stats', groupe: 'systeme',       title: 'Statistiques',                     Icon: Database,      color: 'text-blue-600' },
+  { id: 'set-recherche', groupe: 'documents',   title: 'Recherche & pertinence',           Icon: Search,        color: 'text-blue-600' },
+  { id: 'set-maintenance', groupe: 'systeme', title: 'Maintenance',                      Icon: AlertTriangle, color: 'text-amber-600' },
+  { id: 'set-services', groupe: 'ia',    title: 'Services & modèles IA',            Icon: HardDrive,     color: 'text-gray-600' },
+  { id: 'set-internet', groupe: 'systeme',    title: 'Demandes Mise à jour internet',    Icon: Globe,         color: 'text-blue-600' },
+  { id: 'set-wiki', groupe: 'integrations',        title: 'Wiki BookStack',                   Icon: BookOpen,      color: 'text-purple-600',
     mots: 'passerelle publication projet jeton token api sapyn étagère bandeau' },
-  { id: 'set-hf',          title: 'HuggingFace 🤗',                    Icon: Bot,           color: 'text-yellow-500' },
-  { id: 'set-admin',       title: 'Administration — liens',           Icon: Landmark,      color: 'text-blue-600' },
-  { id: 'set-maison',      title: 'Maison — diffusion',               Icon: Cast,          color: 'text-sky-600',
+  { id: 'set-hf', groupe: 'ia',          title: 'HuggingFace 🤗',                    Icon: Bot,           color: 'text-yellow-500' },
+  { id: 'set-admin', groupe: 'integrations',       title: 'Administration — liens',           Icon: Landmark,      color: 'text-blue-600' },
+  { id: 'set-maison', groupe: 'personnel',      title: 'Maison — diffusion',               Icon: Cast,          color: 'text-sky-600',
     mots: 'home assistant enceinte haut-parleur podcast diffuser cast media_player' },
-  { id: 'set-nommage',     title: 'Rangement — règles de nommage',    Icon: FileSignature, color: 'text-blue-600',
+  { id: 'set-nommage', groupe: 'documents',     title: 'Rangement — règles de nommage',    Icon: FileSignature, color: 'text-blue-600',
     mots: 'nom fichier mal nommé série épisode film année musique piste photo date plex format renommer' },
-  { id: 'set-antivirus',   title: 'Antivirus',                        Icon: ShieldCheck,   color: 'text-emerald-600',
+  { id: 'set-antivirus', groupe: 'securite',   title: 'Antivirus',                        Icon: ShieldCheck,   color: 'text-emerald-600',
     mots: 'clamav virus scan securite non examine infecte jamais scanne' },
-  { id: 'set-mails',       title: 'Boîtes mail',                      Icon: Inbox,         color: 'text-teal-600',
+  { id: 'set-mails', groupe: 'communication',       title: 'Boîtes mail',                      Icon: Inbox,         color: 'text-teal-600',
     mots: 'mail courriel boîte imap smtp gmail yahoo outlook microsoft 365 exchange icloud orange free ovh synology mailplus connecter' },
-  { id: 'set-mailjet',     title: 'Mailing (Mailjet)',                Icon: Send,          color: 'text-teal-600',
+  { id: 'set-mailjet', groupe: 'communication',     title: 'Mailing (Mailjet)',                Icon: Send,          color: 'text-teal-600',
     mots: 'mailjet mailing envoi groupé lettre information newsletter campagne gratuit' },
-  { id: 'set-dav',         title: 'Agendas et contacts',              Icon: CalendarDays,  color: 'text-emerald-600',
+  { id: 'set-dav', groupe: 'communication',         title: 'Agendas et contacts',              Icon: CalendarDays,  color: 'text-emerald-600',
     mots: 'agenda calendrier caldav carddav synology contacts carnet tâches todo davx5 business calendar android rendez-vous' },
-  { id: 'set-profil',      title: 'Vos coordonnées',                  Icon: UserRound,     color: 'text-violet-600',
+  { id: 'set-profil', groupe: 'personnel',      title: 'Vos coordonnées',                  Icon: UserRound,     color: 'text-violet-600',
     mots: 'adresse domicile email telephone contrat identite profil moi bareme smic minimum garanti nounou assistante maternelle' },
-  { id: 'set-dossiers',    title: 'Dossiers — Parents',               Icon: CalendarDays,  color: 'text-emerald-600',
+  { id: 'set-dossiers', groupe: 'personnel',    title: 'Dossiers — Parents',               Icon: CalendarDays,  color: 'text-emerald-600',
     mots: 'terme grossesse naissance accouchement planning retroplanning jalons enfant devenir parent' },
-  { id: 'set-logs',        title: 'Logs & historique',                Icon: FileText,      color: 'text-gray-600' },
-  { id: 'set-authentification', title: 'Authentification (SSO)',     Icon: KeyRound,      color: 'text-indigo-600',
+  { id: 'set-logs', groupe: 'systeme',        title: 'Logs & historique',                Icon: FileText,      color: 'text-gray-600' },
+  { id: 'set-authentification', groupe: 'securite', title: 'Authentification (SSO)',     Icon: KeyRound,      color: 'text-indigo-600',
     mots: 'sso nas oidc openid connexion identifiant client secret émetteur issuer groupe activer éteindre sécurité' },
-  { id: 'set-utilisateurs', title: 'Utilisateurs',                  Icon: Users,         color: 'text-indigo-600',
+  { id: 'set-utilisateurs', groupe: 'securite', title: 'Utilisateurs',                  Icon: Users,         color: 'text-indigo-600',
     mots: 'personnes comptes connexion sso nas groupe rôle bloquer déconnecter sessions authentification' },
-  { id: 'set-apropos',     title: 'À propos',                         Icon: FileText,      color: 'text-gray-500' },
+  { id: 'set-apropos', groupe: 'systeme',     title: 'À propos',                         Icon: FileText,      color: 'text-gray-500' },
 ]
 
 // ── Composant principal ───────────────────────────────────────────────────────
@@ -1024,7 +1026,7 @@ export default function SettingsPage() {
             className="flex items-center gap-1.5 self-start text-sm text-gray-500 hover:text-gray-800"
           >
             <ChevronLeft size={16} /> Tous les paramètres
-            {activeMeta && <span className="text-gray-300">/ {activeMeta.title}</span>}
+            {activeMeta && <span className="text-gray-300">/ {libelleTheme(activeMeta.groupe)} / {activeMeta.title}</span>}
           </button>
         ) : (
           <h1 className="text-lg font-bold text-gray-800">Paramètres</h1>
@@ -1043,21 +1045,31 @@ export default function SettingsPage() {
       </div>
 
       {!active && (
-        /* ── Tableau de bord : grille de cartes (reflow auto au zoom/résolution) ── */
-        <div className="grid gap-2 grid-cols-[repeat(auto-fill,minmax(210px,1fr))]">
-          {sectionsVisibles.map(s => (
-            <button
-              key={s.id}
-              type="button"
-              onClick={() => ouvrir(s.id)}
-              className="flex items-center gap-2 p-3 bg-white border border-gray-200 rounded-lg hover:border-blue-300 hover:bg-blue-50/40 hover:shadow-sm text-left transition-all"
-            >
-              <s.Icon size={16} className={clsx('shrink-0', s.color)} />
-              <span className="text-sm font-medium text-gray-700 truncate">{s.title}</span>
-            </button>
+        /* ── Tableau de bord : cartes rangées par thème, une grille par thème (reflow auto
+              au zoom/résolution). Pendant une recherche, un thème sans carte disparaît. ── */
+        <div className="flex flex-col gap-4">
+          {grouperSections(sectionsVisibles).map(({ theme, sections }) => (
+            <section key={theme.id} aria-labelledby={`theme-${theme.id}`} className="flex flex-col gap-2">
+              <h2 id={`theme-${theme.id}`} className="text-xs font-semibold uppercase tracking-wide text-gray-400">
+                {theme.libelle}
+              </h2>
+              <div className="grid gap-2 grid-cols-[repeat(auto-fill,minmax(210px,1fr))]">
+                {sections.map(s => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => ouvrir(s.id)}
+                    className="flex items-center gap-2 p-3 bg-white border border-gray-200 rounded-lg hover:border-blue-300 hover:bg-blue-50/40 hover:shadow-sm text-left transition-all"
+                  >
+                    <s.Icon size={16} className={clsx('shrink-0', s.color)} />
+                    <span className="text-sm font-medium text-gray-700 truncate">{s.title}</span>
+                  </button>
+                ))}
+              </div>
+            </section>
           ))}
           {sectionsVisibles.length === 0 && (
-            <p className="col-span-full text-sm text-gray-400 py-2">Aucune section ne correspond à « {recherche} ».</p>
+            <p className="text-sm text-gray-400 py-2">Aucune section ne correspond à « {recherche} ».</p>
           )}
         </div>
       )}
