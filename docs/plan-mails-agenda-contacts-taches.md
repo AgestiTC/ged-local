@@ -136,8 +136,29 @@ secrets chiffrés), collections créées par Matothèque (agenda personnel, agen
 guide DAVx⁵ pas à pas (lien à copier via `copierTexte`).
 - **Acceptation** : Matothèque crée et relit un événement, une tâche et un contact dans Radicale ; DAVx⁵ (téléphone de test) les affiche dans Business Calendar ; la sauvegarde contient Radicale ; aucun secret dans les journaux.
 
-### Étapes 13, 14, 15 (phase C, inchangées)
+### Étapes 13, 14, 15 (phase C)
 Comptes mail (par utilisateur **ou partagés**, D-7), relève IMAP par le worker, lecture sécurisée.
+
+**Étape 13 — le formulaire « Connecter ma boîte »**, précisé par Thomas le 25/11 (capture de son
+outil professionnel, à reproduire) :
+
+- En tête, une phrase qui dit le contrat : *« Matothèque lit les nouveaux mails (extrait, 7 jours),
+  les trie par l'IA et pose la catégorie sur la boîte. Les mails restent dans votre boîte ; rien
+  n'est envoyé sans votre action. »*
+- Un bouton **« Connecter ma boîte Microsoft 365 »** (OAuth2 — M365 et Outlook.com l'imposent).
+- **Boîte IMAP (autre hébergeur)** : serveur IMAP, **port + chiffrement** (993 / SSL par défaut,
+  143 / STARTTLS), case **« vérifier le certificat »** (cochée par défaut), identifiant, mot de
+  passe, **adresse de la boîte**.
+- **Envoi (SMTP de la boîte, facultatif)** — pour « Envoyer maintenant » : serveur SMTP, port +
+  chiffrement (587 / STARTTLS par défaut, 465 / SSL).
+- Un seul bouton **« Tester et connecter »** : il teste IMAP (et SMTP s'il est rempli) avant
+  d'enregistrer, et dit précisément ce qui échoue.
+- Sous le bouton : *« Les identifiants sont chiffrés sur le serveur et jamais renvoyés au
+  navigateur. »*
+- **Fenêtre de relève** réglable (7 jours par défaut) : on ne rapatrie pas dix ans d'archives.
+- **« Poser la catégorie sur la boîte »** : la catégorie de l'IA est écrite comme **étiquette
+  IMAP** (mot-clé `$Matotheque-Factures`, catégorie Outlook côté M365), pour qu'elle se voie aussi
+  dans les autres clients mail — **option, éteinte par défaut** (c'est une écriture dans la boîte).
 
 ### Étape D2 — Écran « Mes mails » : tableau de bord unifié
 Toutes les boîtes accessibles à l'utilisateur dans **une seule liste** (filtre par boîte) ;
