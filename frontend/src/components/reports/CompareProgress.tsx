@@ -22,7 +22,47 @@ interface GroupeEtat {
   statut: 'pending' | 'running' | 'done' | 'error'
   /** Pourquoi l'IA a échoué sur ce groupe — affiché sous son nom, au lieu d'un simple « erreur ». */
   cause?: string
+  /** Étape en cours (« Candidat A — 2.1-Délais », « … (nouvel essai) »). */
+  etape?: string
+  /** Grille : critères évalués / nombre de critères — la barre avance par critère. */
+  pas?: number
+  pasTotal?: number
+  /** Grille : critères déjà évalués pour ce candidat, avec leur note. */
+  faits?: CritereFait[]
 }
+
+interface CritereFait { critere: string; note: number | null; sur: number | null; ok: boolean }
+
+/** Applique un événement « running » à l'état du candidat (étape, avancement, critère coché). */
+export function appliquerRunning(g: GroupeEtat, ev: CompareEvent): GroupeEtat {
+  const suivant: GroupeEtat = { ...g, statut: 'running' }
+  if (ev.message) suivant.etape = ev.message
+  if (typeof ev.pas === 'number') suivant.pas = ev.pas
+  if (typeof ev.pas_total === 'number') suivant.pasTotal = ev.pas_total
+  if (ev.critere_fait) {
+    const fait: CritereFait = { critere: ev.critere_fait, note: ev.note ?? null, sur: ev.note_max ?? null, ok: !!ev.ok }
+    // Un critère repêché au nouvel essai REMPLACE son échec : pas de doublon.
+    const autres = (g.faits ?? []).filter(f => f.critere !== fait.critere)
+    suivant.faits = [...autres, fait]
+  }
+  return suivant
+}
+
+/** Avancement global, en unités : critères quand la grille les annonce, sinon candidats. */
+export function avancement(etats: GroupeEtat[]): { faits: number; total: number } {
+  const pasTotal = etats.find(g => g.pasTotal)?.pasTotal
+  if (!pasTotal) {
+    return { faits: etats.filter(g => g.statut === 'done' || g.statut === 'error').length, total: etats.length }
+  }
+  const faits = etats.reduce((n, g) =>
+    n + (g.statut === 'done' || g.statut === 'error' ? pasTotal
+      : g.statut === 'running' ? Math.min(g.pas ?? 0, pasTotal) : 0), 0)
+  return { faits, total: etats.length * pasTotal }
+}
+
+/** « Candidat A — 2.1-Délais » → « 2.1-Délais » : le nom est déjà affiché au-dessus. */
+const sansNom = (etape: string, nom: string) =>
+  etape.startsWith(`${nom} — `) ? etape.slice(nom.length + 3) : etape
 
 interface Props {
   jobId: string
@@ -68,8 +108,9 @@ export default function CompareProgress({ jobId, groupeNoms, onComplete, onError
           else if (event.message) setEtape(event.message)
         } else if (event.statut === 'running' && event.groupe) {
           debutCandidats.current ??= Date.now()
+          if (event.critere_fait) derniereFin.current = Date.now()   // l'estimation suit les critères
           setEtats(prev => prev.map(g =>
-            g.nom === event.groupe ? { ...g, statut: 'running' } : g
+            g.nom === event.groupe ? appliquerRunning(g, event) : g
           ))
         } else if (event.statut === 'done' && event.groupe) {
           derniereFin.current = Date.now()
@@ -172,8 +213,9 @@ export default function CompareProgress({ jobId, groupeNoms, onComplete, onError
   const nbDone = etats.filter(g => g.statut === 'done').length
   const total = etats.length
   // Avancement = candidats TRAITÉS (réussis ou en échec) : « Terminé ! » ne s'affiche plus à 50 %.
-  const nbTraites = etats.filter(g => g.statut === 'done' || g.statut === 'error').length
-  const pct = done ? 100 : total > 0 ? Math.round((nbTraites / total) * 100) : 0
+  // Avec une grille, il avance PAR CRITÈRE (25/11/2026) : il restait à 0 % tout le 1er candidat.
+  const unites = avancement(etats)
+  const pct = done ? 100 : unites.total > 0 ? Math.round((unites.faits / unites.total) * 100) : 0
 
   // Horloge à la seconde tant que ça tourne (temps écoulé) — arrêtée à la fin.
   useEffect(() => {
@@ -182,7 +224,7 @@ export default function CompareProgress({ jobId, groupeNoms, onComplete, onError
     return () => clearInterval(t)
   }, [done])
   // Estimé à la dernière fin de candidat, puis décompté : sinon « reste ~13 s » restait figé.
-  const estime = estimerRestantMs(debutCandidats.current, derniereFin.current, nbTraites, total)
+  const estime = estimerRestantMs(debutCandidats.current, derniereFin.current, unites.faits, unites.total)
   const restant = estime !== null ? estime - (maintenant - (derniereFin.current ?? maintenant)) : null
   const finVers = estime !== null
     ? new Date((derniereFin.current ?? maintenant) + estime).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : null
@@ -213,7 +255,9 @@ export default function CompareProgress({ jobId, groupeNoms, onComplete, onError
               ? restant > 0
                 ? <> · reste ~{dureeLisible(restant)} (fin vers {finVers}, avant la synthèse)</>
                 : ' · presque fini (plus long que prévu)'
-              : debutCandidats.current !== null ? ' · estimation après le 1er candidat' : ''}
+              : debutCandidats.current !== null
+                ? (etats.some(g => g.pasTotal) ? ' · estimation après le 1er critère' : ' · estimation après le 1er candidat')
+                : ''}
           </p>
         )}
       </div>
@@ -255,6 +299,28 @@ export default function CompareProgress({ jobId, groupeNoms, onComplete, onError
               <span className="text-green-500 ml-auto shrink-0">✓</span>
             )}
           </div>
+          {groupe.statut === 'running' && (groupe.etape || (groupe.faits?.length ?? 0) > 0) && (
+            <div className="ml-6 mt-0.5 space-y-1">
+              {groupe.etape && (
+                <p className="text-[11px] text-blue-500 truncate" aria-live="polite">
+                  {sansNom(groupe.etape, groupe.nom)}
+                  {groupe.pasTotal ? ` · critère ${Math.min((groupe.pas ?? 0) + 1, groupe.pasTotal)}/${groupe.pasTotal}` : ''}
+                </p>
+              )}
+              {(groupe.faits?.length ?? 0) > 0 && (
+                <ul className="flex flex-wrap gap-1" aria-label={`Critères évalués pour ${groupe.nom}`}>
+                  {groupe.faits!.map(f => (
+                    <li key={f.critere} title={f.critere}
+                      className={clsx('px-1.5 py-0.5 rounded text-[11px] max-w-[14rem] truncate',
+                        f.ok ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-600')}>
+                      {f.ok ? '✓' : '⚠'} {f.critere}
+                      {f.ok && f.note !== null ? ` · ${f.note}${f.sur ? `/${f.sur}` : ''}` : ''}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
           {groupe.statut === 'error' && groupe.cause && (
             <p className="ml-6 mt-0.5 text-[11px] text-red-500 leading-snug">{groupe.cause}</p>
           )}

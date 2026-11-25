@@ -1534,7 +1534,7 @@ Besoin : `MA26001_RAO_Lot1.xlsx` (3 critères × 2 candidats) à remplir depuis 
   documents cochés à un groupe **sans nom**, pré-remplir le nom avec celui du dossier de ces
   documents (même règle que « Répartir par dossier » : premier dossier sous le dossier commun,
   préfixe commun retiré). Le nom reste **modifiable** ; ne jamais écraser un nom déjà saisi.
-- [~] *(audit 24/11 : temps écoulé et restant estimé livrés en v1.156.0 ; reste : avancement par critère, étape en cours, message « en attente du GPU ».)* **Vraie progression visuelle du comparatif** (demande du 01/10/2026, capture à l'appui) :
+- [x] *(FAIT v1.223.0, 25/11 : avancement par critère (`pas`/`pas_total`, `ctx.report` par critère), étape en cours et critères cochés avec leur note, estimation dès le 1er critère. L'attente du GPU = attente du job avant démarrage, déjà dite par `FileIA` (affichée seulement tant que rien n'a démarré).)* **Vraie progression visuelle du comparatif** (demande du 01/10/2026, capture à l'appui) :
   - la barre reste à **0 %** pendant tout le 1ᵉʳ candidat : `ctx.report` n'avance qu'au
     changement de groupe (`100*(idx-1)/(total+1)`) → la faire avancer **par critère**
     (grille : critères × candidats + nouveaux essais + synthèse = étapes connues d'avance) ;

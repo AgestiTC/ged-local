@@ -123,6 +123,14 @@ export interface CompareEvent {
   echec_ia?: boolean
   /** Cause lisible de l'échec du groupe (« l'IA a rédigé une analyse au lieu… »). */
   cause?: string
+  /** Grille : critères évalués pour ce candidat / nombre de critères (25/11/2026). */
+  pas?: number
+  pas_total?: number
+  /** Grille : critère qui vient d'être évalué, avec sa note (jamais le texte de l'avis). */
+  critere_fait?: string
+  note?: number | null
+  note_max?: number | null
+  ok?: boolean
 }
 
 export interface GenerateReportRequest {
