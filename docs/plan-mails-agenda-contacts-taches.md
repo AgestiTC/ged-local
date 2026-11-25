@@ -1,6 +1,6 @@
 # Plan — Mails, agenda unique, contacts, tâches et assistant vocal
 
-> **Statut : cadrage, rien n'est codé** (25/11/2026). Demande de Thomas, capture « Mes mails » de
+> **Statut : D0 tranchée (25/11/2026), rien n'est codé.** Demande de Thomas, capture « Mes mails » de
 > son outil professionnel à l'appui.
 >
 > **Ce plan COMPLÈTE la phase C** de [plan-integration-rangement-mails.md](plan-integration-rangement-mails.md)
@@ -26,7 +26,22 @@
    par API**.
 9. **Un lien avec l'IA** à chaque étage — locale, toujours.
 
-## 2. Décisions proposées (à valider par Thomas — étape D0)
+## 2. Décisions — **D0 tranchée par Thomas le 25/11/2026**
+
+| n° | Décision retenue |
+|---|---|
+| D-1 | **Le Synology de Thomas** fait la base commune : **Synology Calendar** (CalDAV : agendas VEVENT, tâches VTODO) et **Synology Contacts** (CardDAV), comptes DSM par utilisateur, agendas partagés natifs, déjà sauvegardé. Proposé par Thomas (« le serveur de Synology que j'ai, ou un tiers comme tu recommandes ») ; retenu parce qu'il n'ajoute aucun service au LXC (mémoire, incident du 22/11). **Radicale** n'est plus que le **repli** si un test échoue (tâches CalDAV depuis HA, par exemple) et le **serveur jetable des tests**. Matothèque parle le standard (CalDAV/CardDAV), pas une API Synology : changer de serveur ne touche pas le code. |
+| D-3 | **Route HTTPS** pour le téléphone hors de la maison (sous-domaine derrière le proxy TLS, authentifié). |
+| D-5 | **Liste commune DAV** pour les tâches ; HA s'y branche en CalDAV ; la liste de courses HA est reprise une fois. |
+| 06/09 | **Rouverte** : les jalons des dossiers sont **publiés** dans l'agenda Matothèque (étape D5). |
+| D-2, D-4, D-6 à D-10 | Retenues telles que proposées ci-dessous. |
+
+**Reste à fournir par Thomas** (texte libre) : la liste des boîtes mail (fournisseur, protocole,
+mot de passe d'application ou OAuth), des agendas externes, la boîte commune et ses membres ; et
+confirmer que **Synology Calendar** et **Synology Contacts** sont installés (MailPlus héberge-t-il la
+boîte du domaine ?).
+
+### Propositions d'origine (pour mémoire)
 
 | n° | Sujet | Proposition | Pourquoi |
 |---|---|---|---|

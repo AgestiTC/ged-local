@@ -645,12 +645,12 @@ Plan : [docs/plan-mails-agenda-contacts-taches.md](docs/plan-mails-agenda-contac
 phase C (étapes 13-19) de `plan-integration-rangement-mails.md`. Ordre : D0 → D1 → 13 → 14 → 15+D2 → D3 →
 D4 → D5 → D6 → D7 → D8 → D9 → 16 → 17 → 18 → 19.
 
-- [ ] **D0 — Décisions de Thomas** : Radicale (CalDAV/CardDAV local) comme base commune agenda / tâches /
+- [x] *(25/11 : base commune = Synology Calendar + Contacts (Radicale en repli et pour les tests), route HTTPS, tâches DAV, jalons publiés ; reste la liste des boîtes et agendas.)* **D0 — Décisions de Thomas** : Radicale (CalDAV/CardDAV local) comme base commune agenda / tâches /
   contacts ; DAVx⁵ → Business Calendar ; exposition hors maison (route HTTPS ou VPN) ; agendas
   fournisseurs en lecture en v1 ; tâches VTODO + HA via CalDAV ; présence décidée par HA ; boîte commune ;
   IA locale (`mail_tri`, `mail_extraction`, `briefing`, refusés à GECO) ; liste fermée des catégories ;
   **réouverture** de la décision du 06/09 (abonnement au calendrier).
-- [ ] D1 — Socle DAV : Radicale à côté de Matothèque (sauvegardé, plafonné), guide DAVx⁵.
+- [ ] D1 — Socle DAV : connexion au CalDAV/CardDAV du Synology (réglages, test, collections), guide DAVx⁵.
 - [ ] D2 — Écran « Mes mails » unifié (compteurs, puces, traité par qui, Tâche / RDV depuis un mail).
 - [ ] D3 — Tri IA et règles (règles d'abord, liste fermée, corrections apprises).
 - [ ] D4 — Contacts : base commune, sources, dédoublonnage, liens mails / nounou / dossiers.
