@@ -46,6 +46,12 @@ def _prog_demarrer(cle: str) -> None:
     _progression[cle] = {"en_cours": True, "phase": "enumeration", "total": 0, "fait": 0}
 
 
+def _prog_trouves(cle: str, trouves: int) -> None:
+    """Pendant le parcours SMB au fil de l'eau : fichiers vus jusqu'ici (le total n'est pas connu)."""
+    if cle in _progression:
+        _progression[cle]["trouves"] = trouves
+
+
 def _prog_total(cle: str, total: int) -> None:
     if cle in _progression:
         _progression[cle].update({"phase": "indexation", "total": total})
@@ -147,33 +153,40 @@ async def _index_smb(hote, partage, chemin, identifiant, secret, domaine, cle_pr
     from services import runtime_config
     from services.folder_watcher import media_a_cataloguer
     service = _extraction_service()
-    # `cancel_event` : rend l'ÉNUMÉRATION (walk SMB, thread non interruptible) annulable — sans
-    # lui, « Annuler » ne prenait effet qu'APRÈS le walk (parfois plusieurs minutes sur 65k fichiers).
-    try:
-        from utils.file_utils import chemin_partage
-        fichiers = await smb_service.walk_files(hote, partage, chemin_partage(chemin), identifiant,
-                                                secret, domaine,
-                                                runtime_config.effective_extensions(), cancel_event=cancel_event)
-    except smb_service.WalkAnnule:
-        log.info("Énumération SMB annulée", hote=hote, partage=partage)
-        if cle_progression:
-            _prog_fin(cle_progression)
-        return
+    # Les fichiers arrivent AU FIL du parcours (`FluxFichiersSMB`, 25/11/2026) : la première fiche
+    # est créée dès le premier fichier vu, au lieu d'attendre l'énumération de tout l'arbre
+    # (plusieurs minutes sans rien sur un gros `home`). Tant que le parcours tourne, la phase
+    # reste « enumeration » avec `trouves`/`fait` ; à sa fin, le total est posé et la barre
+    # devient un pourcentage. `cancel_event` arrête aussi le parcours (thread non interruptible).
+    from utils.file_utils import chemin_partage
+    flux = smb_service.FluxFichiersSMB(hote, partage, chemin_partage(chemin), identifiant, secret,
+                                       domaine, runtime_config.effective_extensions(),
+                                       cancel_event=cancel_event)
     try:
         taille_max = int(float(runtime_config.effective("index_taille_max_mo") or 2048)) * 1024 * 1024
     except (TypeError, ValueError):
         taille_max = 2048 * 1024 * 1024
-    nb_media = sum(1 for e in fichiers if media_a_cataloguer(Path(e["rel"]).suffix))
-    illisibles = list(getattr(fichiers, "illisibles", []))
-    log.info("Indexation source SMB", hote=hote, partage=partage, nb=len(fichiers), nb_media_catalogue=nb_media,
-             nb_dossiers_illisibles=len(illisibles))
-    if cle_progression and illisibles and cle_progression in _progression:
-        # Remontés dans le résultat du job : « N dossier(s) non lu(s) », avec les premiers nommés.
-        _progression[cle_progression]["illisibles"] = illisibles
-    if cle_progression:
-        _prog_total(cle_progression, len(fichiers))
+    log.info("Indexation source SMB — au fil du parcours", hote=hote, partage=partage)
+    nb, nb_media, total_pose = 0, 0, False
+
+    def _suivre() -> None:
+        """Recopie l'état du parcours dans le compteur du job."""
+        nonlocal total_pose
+        if not cle_progression or total_pose:
+            return
+        if flux.parcours_fini:
+            _prog_total(cle_progression, flux.trouves)
+            if flux.illisibles and cle_progression in _progression:
+                # Remontés dans le résultat du job : « N dossier(s) non lu(s) », avec les premiers nommés.
+                _progression[cle_progression]["illisibles"] = flux.illisibles
+            total_pose = True
+        else:
+            _prog_trouves(cle_progression, flux.trouves)
+
     try:
-        for entry in fichiers:
+        async for entry in flux:
+            _suivre()
+            nb += 1
             rel, taille = entry["rel"], entry["taille"]
             chemin_doc = f"smb://{hote}/{partage}{rel}"
             ext = Path(rel).suffix.lstrip(".").lower()
@@ -184,7 +197,9 @@ async def _index_smb(hote, partage, chemin, identifiant, secret, domaine, cle_pr
                     # Fichiers TROP VOLUMINEUX : idem — on les référence sans les rapatrier. Un ZIP de
                     # 8,9 Go téléchargé en /tmp avait saturé le disque du LXC et bloqué PostgreSQL
                     # (incident 21/07). Seuil = `index_taille_max_mo`.
-                    if taille > taille_max and not media_a_cataloguer(ext):
+                    if media_a_cataloguer(ext):
+                        nb_media += 1
+                    else:
                         log.warning("Fichier trop volumineux — référencé sans extraction",
                                     fichier=rel, octets=taille, max_octets=taille_max)
                     async with AsyncSessionLocal() as db:
@@ -215,6 +230,11 @@ async def _index_smb(hote, partage, chemin, identifiant, secret, domaine, cle_pr
                 if cle_progression:
                     _prog_tick(cle_progression)
                 await asyncio.sleep(0)  # rendre la main à l'event loop entre deux fichiers
+        _suivre()   # parcours vide ou fini sans nouveau fichier : poser le total quand même
+        log.info("Indexation source SMB terminée", hote=hote, partage=partage, nb=nb,
+                 nb_media_catalogue=nb_media, nb_dossiers_illisibles=len(flux.illisibles))
+    except smb_service.WalkAnnule:
+        log.info("Énumération SMB annulée", hote=hote, partage=partage, nb_deja_traites=nb)
     finally:
         if cle_progression:
             _prog_fin(cle_progression)
@@ -726,8 +746,13 @@ async def progression_source(source_id: str, db: AsyncSession = Depends(get_db))
     else:
         phase = "attente"          # en file : le worker ne l'a pas encore pris
     pct = max(0, min(100, round(fait / total * 100))) if total else 0
+    # Parcours SMB au fil de l'eau (phase « enumeration ») : déjà des fichiers traités, total
+    # inconnu → on rend ce qu'on sait, la barre reste indéterminée.
+    parcours = [j.resultat or {} for j in en_cours if (j.resultat or {}).get("phase") == "enumeration"]
+    trouves = sum(int(r.get("trouves") or 0) for r in parcours)
+    traites = sum(min(int(r.get("fait") or 0), int(r.get("trouves") or 0)) for r in parcours)
     return {"en_cours": True, "phase": phase, "total": total, "fait": fait, "pct": pct,
-            "nb_jobs": len(actifs)}
+            "nb_jobs": len(actifs), "trouves": trouves, "traites_en_parcours": traites}
 
 
 def _prefixe_source(src: Source) -> str:

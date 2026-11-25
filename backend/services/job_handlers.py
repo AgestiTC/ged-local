@@ -440,8 +440,13 @@ async def handler_indexation(ctx: JobContext) -> dict:
         prg = srcmod._progression.get(cle) or {}
         total, fait, phase = prg.get("total") or 0, prg.get("fait") or 0, prg.get("phase", "enumeration")
         if phase == "enumeration":
-            await ctx.report(progress=0, message="Énumération des fichiers…",
-                             details={"phase": "enumeration", "total": 0, "fait": 0})
+            # SMB au fil du parcours : on indexe déjà, sans connaître le total.
+            trouves = prg.get("trouves") or 0
+            message = (f"Parcours en cours — {fait} traité(s) sur {trouves} trouvé(s)"
+                       if trouves else "Énumération des fichiers…")
+            await ctx.report(progress=0, message=message,
+                             details={"phase": "enumeration", "total": 0, "fait": fait,
+                                      "trouves": trouves})
         else:
             await ctx.report(progress=round(fait / total * 100) if total else 0,
                              message=f"{fait}/{total} fichiers",

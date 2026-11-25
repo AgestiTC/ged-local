@@ -8,17 +8,31 @@
  */
 import { useCallback, useEffect, useState } from 'react'
 import { Database, FolderOpen, Settings2, Loader2, RefreshCw, Cloud, HardDrive } from 'lucide-react'
-import { sourcesApi, type Source } from '../../api'
+import { sourcesApi, type ProgressionSource, type Source } from '../../api'
 import IndexedFolders from './IndexedFolders'
 
 interface Summary { racine: string; nb: number }
+
+/** Libellé de la barre d'indexation. Un parcours SMB indexe AU FIL de l'énumération : tant que
+ *  le total n'est pas connu, on dit ce qui est trouvé et déjà traité plutôt qu'un « … » muet. */
+export function libelleProgression(p: ProgressionSource): string {
+  if (p.phase === 'attente') return 'En file d’attente…'
+  if (p.phase === 'enumeration') {
+    const trouves = p.trouves ?? 0
+    return trouves > 0
+      ? `Parcours en cours — ${p.traites_en_parcours ?? 0} traité(s) sur ${trouves} trouvé(s)`
+      : 'Énumération des fichiers…'
+  }
+  const fait = p.total > 0 ? Math.min(p.fait, p.total) : p.fait
+  return `Indexation : ${fait} / ${p.total}`
+}
 
 export default function IndexedSourcesSummary() {
   const [sources, setSources] = useState<Source[]>([])
   const [summ, setSumm] = useState<Record<string, Summary | null>>({})
   const [loading, setLoading] = useState(true)
   const [manage, setManage] = useState<Source | null>(null)
-  type Prog = { en_cours: boolean; phase: string; total: number; fait: number; pct?: number }
+  type Prog = ProgressionSource & { pct?: number }
   const [prog, setProg] = useState<Record<string, Prog>>({})
 
   const chargerSource = useCallback(async (s: Source): Promise<Summary | null> => {
@@ -97,7 +111,6 @@ export default function IndexedSourcesSummary() {
             const p = prog[s.id]
             // `pct` et `fait` sont déjà bornés côté backend ; on re-clampe par prudence (0-100, fait ≤ total).
             const pct = p?.pct ?? (p && p.total > 0 ? Math.min(100, Math.round((p.fait / p.total) * 100)) : 0)
-            const faitAff = p ? (p.total > 0 ? Math.min(p.fait, p.total) : p.fait) : 0
             return (
               <div key={s.id} className={`px-4 py-3 ${i > 0 ? 'border-t border-gray-100' : ''}`}>
                 <div className="flex items-center gap-3">
@@ -127,9 +140,7 @@ export default function IndexedSourcesSummary() {
                     <div className="flex items-center justify-between text-xs text-blue-600 mb-1">
                       <span className="flex items-center gap-1">
                         <Loader2 size={11} className="animate-spin" />
-                        {p.phase === 'attente' ? 'En file d’attente…'
-                          : p.phase === 'enumeration' ? 'Énumération des fichiers…'
-                          : `Indexation : ${faitAff} / ${p.total}`}
+                        {libelleProgression(p)}
                       </span>
                       {p.phase === 'indexation' && <span>{pct}%</span>}
                     </div>

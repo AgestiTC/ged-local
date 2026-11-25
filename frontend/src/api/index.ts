@@ -1257,9 +1257,20 @@ export const sourcesApi = {
   deindex: (id: string, chemins: string[]) =>
     apiClient.post<{ retires: number }>(`/sources/${id}/deindex`, { chemins }).then(r => r.data),
   progression: (id: string) =>
-    apiClient.get<{ en_cours: boolean; phase: string; total: number; fait: number }>(
+    apiClient.get<ProgressionSource>(
       `/sources/${id}/progression`
     ).then(r => r.data),
+}
+
+/** Avancement de l'indexation d'une source. Pendant un parcours SMB, l'indexation commence
+ *  avant la fin de l'énumération : `trouves` / `traites_en_parcours` disent où on en est. */
+export interface ProgressionSource {
+  en_cours: boolean
+  phase: string
+  total: number
+  fait: number
+  trouves?: number
+  traites_en_parcours?: number
 }
 
 // ─── Assistant (constitution de dossier) ──────────────────────────────────────

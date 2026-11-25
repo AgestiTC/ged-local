@@ -122,14 +122,17 @@ class FichiersSMB(list):
 
 
 def _walk_files_sync(hote, partage, chemin, identifiant, secret, domaine, extensions,
-                     cancel_event=None) -> FichiersSMB:
+                     cancel_event=None, on_fichier=None) -> FichiersSMB:
     """Liste récursivement les fichiers (filtrés par extension) avec taille et date de modif.
     Retourne [{rel, taille, mtime}] — taille : cataloguer les médias sans fetch ; mtime (epoch)
     : détecter les fichiers modifiés lors d'une synchro incrémentale, sans rien télécharger.
 
     `cancel_event` (threading.Event) : vérifié avant la connexion puis à chaque dossier →
     l'énumération, non interruptible par `task.cancel()` (thread), s'arrête proprement quand
-    l'annulation est demandée."""
+    l'annulation est demandée.
+
+    `on_fichier(entree)` : appelé (dans le thread) pour chaque fichier retenu, dès qu'il est vu —
+    c'est ce qui permet d'indexer AU FIL du parcours (`FluxFichiersSMB`)."""
     if cancel_event is not None and cancel_event.is_set():
         raise WalkAnnule()
     conn = _connect(hote, identifiant, secret, domaine)
@@ -161,13 +164,16 @@ def _walk_files_sync(hote, partage, chemin, identifiant, secret, domaine, extens
                 else:
                     ext = Path(f.filename).suffix.lstrip(".").lower()
                     if not extensions or ext in extensions:
-                        fichiers.append({
+                        entree = {
                             "rel": sous,
                             "taille": int(f.file_size),
                             # last_write_time : epoch flottant. Absent/0 sur certains serveurs
                             # → None, et la synchro retombe alors sur la comparaison de taille.
                             "mtime": float(getattr(f, "last_write_time", 0) or 0) or None,
-                        })
+                        }
+                        fichiers.append(entree)
+                        if on_fichier is not None:
+                            on_fichier(entree)
         _rec(racine)
     finally:
         conn.close()
@@ -272,6 +278,78 @@ async def walk_files(hote, partage, chemin, identifiant=None, secret=None, domai
     sous-dossiers refusés, sautés. `cancel_event` rend l'énumération annulable (voir `_walk_files_sync`)."""
     return await asyncio.to_thread(_walk_files_sync, hote, partage, chemin, identifiant,
                                    secret, domaine, extensions, cancel_event)
+
+
+class FluxFichiersSMB:
+    """Les fichiers d'un parcours SMB livrés AU FIL de l'énumération (25/11/2026).
+
+    Avant, l'indexation attendait la liste COMPLÈTE : sur un gros `home`, plusieurs minutes
+    « Énumération des fichiers… » sans une fiche créée. Ici le parcours tourne dans un thread qui
+    dépose chaque fichier dans une file ; `async for` les rend dès qu'ils arrivent.
+
+    - `trouves` : fichiers vus par le parcours jusqu'ici (livrés ou encore en file) ;
+      `parcours_fini` : passe à vrai DÈS que le parcours s'achève, même s'il reste des fichiers
+      en file — c'est là que le total est connu ; `illisibles` : connus à ce moment-là.
+    - La file n'est PAS bornée : le parcours ne doit pas attendre l'indexation (des heures), sinon
+      la connexion SMB resterait ouverte tout ce temps. 65 000 petits dicts tiennent en mémoire.
+    - Une erreur du parcours (racine refusée, `WalkAnnule`) remonte au `async for`, après les
+      fichiers déjà livrés — la racine refusée échoue donc toujours avant toute fiche.
+    - Sortir de la boucle avant la fin (annulation, exception) positionne `cancel_event` : le
+      thread s'arrête au dossier suivant au lieu de finir l'arbre pour rien.
+    """
+
+    _FIN = object()
+
+    def __init__(self, hote, partage, chemin, identifiant=None, secret=None, domaine=None,
+                 extensions=None, cancel_event=None):
+        import threading
+        self._args = (hote, partage, chemin, identifiant, secret, domaine, extensions)
+        self.cancel_event = cancel_event if cancel_event is not None else threading.Event()
+        self.trouves = 0
+        self.parcours_fini = False
+        self.illisibles: list[str] = []
+        self._fil = None
+
+    async def __aiter__(self):
+        loop = asyncio.get_running_loop()
+        file: asyncio.Queue = asyncio.Queue()
+
+        # Exécutées SUR la boucle (call_soon_threadsafe) : l'ordre des appels du thread est gardé,
+        # et les compteurs ne sont touchés que par la boucle.
+        def recu(entree):
+            self.trouves += 1
+            file.put_nowait(entree)
+
+        def fini(res, exc):
+            self.parcours_fini = True
+            if res is not None:
+                self.illisibles = list(getattr(res, "illisibles", []))
+            file.put_nowait((self._FIN, exc))
+
+        def parcourir():
+            try:
+                res = _walk_files_sync(*self._args, cancel_event=self.cancel_event,
+                                       on_fichier=lambda e: loop.call_soon_threadsafe(recu, e))
+                loop.call_soon_threadsafe(fini, res, None)
+            except BaseException as exc:  # noqa: BLE001 — relayée telle quelle au consommateur
+                loop.call_soon_threadsafe(fini, None, exc)
+
+        # Référence gardée sur l'objet : le thread peut finir APRÈS la sortie de la boucle
+        # (annulation), la tâche qui l'attend ne doit pas être ramassée en cours de route.
+        self._fil = asyncio.ensure_future(asyncio.to_thread(parcourir))
+        termine = False
+        try:
+            while True:
+                item = await file.get()
+                if isinstance(item, tuple) and len(item) == 2 and item[0] is self._FIN:
+                    termine = True
+                    if item[1] is not None:
+                        raise item[1]
+                    return
+                yield item
+        finally:
+            if not termine:
+                self.cancel_event.set()   # le thread s'arrête au prochain dossier
 
 
 async def ensure_dir(hote, partage, chemin, identifiant=None, secret=None, domaine=None) -> None:

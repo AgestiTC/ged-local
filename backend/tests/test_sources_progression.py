@@ -108,3 +108,15 @@ async def test_les_jobs_d_une_autre_source_ou_d_un_autre_type_ne_comptent_pas(cl
     async with client as c:
         p = await _progression(c)
     assert p["en_cours"] is False
+
+
+@pytest.mark.asyncio
+async def test_parcours_smb_au_fil_de_l_eau_dit_trouves_et_traites(client, db_session):
+    """25/11/2026 : l'indexation SMB traite les fichiers pendant le parcours — total inconnu, mais
+    on sait combien sont trouvés et déjà traités (au lieu d'un « Énumération… » muet)."""
+    db_session.add(_job(SRC, "running", {"phase": "enumeration", "total": 0, "fait": 12, "trouves": 40}))
+    await db_session.flush()
+    async with client as c:
+        p = await _progression(c)
+    assert p["phase"] == "enumeration"
+    assert (p["trouves"], p["traites_en_parcours"], p["pct"]) == (40, 12, 0)
