@@ -73,6 +73,11 @@ class FauxImap:
             if "HEADER" in quoi:
                 rep += [(b"%d (UID %d FLAGS (%s) RFC822.SIZE 100 BODY[...] {5}" % (u, u, drapeaux),
                          b"Subject: m%d\r\n\r\n" % u), b")"]
+            elif "BODYSTRUCTURE" in quoi:
+                rep.append(b'%d (UID %d BODYSTRUCTURE (("TEXT" "PLAIN" ("CHARSET" "UTF-8") NIL NIL "7BIT" 10 1 NIL NIL NIL)'
+                           b'("APPLICATION" "PDF" ("NAME" "piece-%d.pdf") NIL NIL "BASE64" 2048 NIL '
+                           b'("ATTACHMENT" ("FILENAME" "piece-%d.pdf")) NIL) "MIXED" ("BOUNDARY" "b") NIL NIL))'
+                           % (u, u, u, u))
             else:
                 rep.append(b"%d (UID %d FLAGS (%s))" % (u, u, drapeaux))
         return "OK", rep
@@ -93,7 +98,10 @@ class TestReleveIncrementale:
         r = _relever(faux, None, None)
         assert faux.lecture_seule is True, "la relève ne doit rien marquer comme lu"
         assert [e["uid"] for e in r["nouveaux"]] == [10, 11, 12] and r["lus"] == {}
-        assert all("BODY.PEEK" in f for f in faux.fetches), "jamais BODY[] (qui marquerait lu)"
+        # Jamais BODY[] sans .PEEK (qui marquerait lu) ; BODYSTRUCTURE ne lit aucun corps.
+        assert all("BODY[" not in f.replace("BODY.PEEK[", "") for f in faux.fetches)
+        assert any("BODYSTRUCTURE" in f for f in faux.fetches)
+        assert r["nouveaux"][0]["structure"] is not None
 
     def test_seulement_les_nouveaux_et_l_etat_lu_des_anciens(self):
         r = _relever(FauxImap(7, [10, 11, 12, 13], lus={10}), 7, 12)

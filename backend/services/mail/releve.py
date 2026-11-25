@@ -29,12 +29,20 @@ from logger import get_logger
 from services import crypto
 from services.mail import connexion
 from services.mail import oauth_microsoft as msoauth
+from services.mail import structure
 
 log = get_logger(__name__)
 
 PREMIERE_RELEVE_MAX = 2000      # une première relève ne rapatrie pas plus (les plus récents)
 LOT = 100
-CHAMPS = "FROM TO CC SUBJECT DATE MESSAGE-ID CONTENT-TYPE"
+CHAMPS = ("FROM TO CC SUBJECT DATE MESSAGE-ID CONTENT-TYPE "
+          # Tri (plan mails-tri-pj, M1) : abonnements, indésirables, réponses automatiques.
+          "LIST-UNSUBSCRIBE LIST-UNSUBSCRIBE-POST LIST-ID PRECEDENCE AUTO-SUBMITTED REPLY-TO "
+          "X-SPAM-FLAG X-SPAM-STATUS AUTHENTICATION-RESULTS")
+# Gardés tels quels (décodés, bornés) dans `mail_messages.entetes_tri`, clé en minuscules.
+ENTETES_TRI = ("list-unsubscribe", "list-unsubscribe-post", "list-id", "precedence", "auto-submitted",
+               "reply-to", "x-spam-flag", "x-spam-status", "authentication-results")
+ENTETE_TRI_MAX = 1000
 _MOIS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 
 
@@ -60,10 +68,15 @@ def analyser_entetes(brut: bytes) -> dict:
     except (TypeError, ValueError):
         date = None
     type_contenu = (h.get("Content-Type") or "").lower()
+    tri = {}
+    for cle in ENTETES_TRI:
+        v = _texte(h.get(cle))
+        if v:
+            tri[cle] = " ".join(v.split())[:ENTETE_TRI_MAX]
     return {"expediteur": adresse.lower() or None, "expediteur_nom": nom or None,
             "destinataires": ", ".join(dests) or None, "objet": _texte(h.get("Subject")),
             "date": date, "message_id": (h.get("Message-ID") or "").strip() or None,
-            "a_pj": type_contenu.startswith("multipart/mixed")}
+            "a_pj": type_contenu.startswith("multipart/mixed"), "entetes_tri": tri or None}
 
 
 _UID = re.compile(rb"UID (\d+)")
@@ -130,7 +143,19 @@ def _releve_sync(imap: tuple, verifier: bool, identifiant: str, secret: str, fen
         for i in range(0, len(nouveaux_uids), LOT):
             lot = ",".join(str(u) for u in nouveaux_uids[i:i + LOT])
             _t, rep = m.uid("FETCH", lot, f"(UID FLAGS RFC822.SIZE BODY.PEEK[HEADER.FIELDS ({CHAMPS})])")
-            nouveaux.extend(analyser_fetch(rep))
+            lus_lot = analyser_fetch(rep)
+            # Structure des parties (vraies pièces jointes), dans une requête À PART : selon le serveur,
+            # BODYSTRUCTURE viendrait avant ou après le bloc d'en-têtes, et l'association au bon mail
+            # deviendrait fragile. BODYSTRUCTURE ne lit aucun corps : rien n'est marqué lu.
+            try:
+                _t, rep_s = m.uid("FETCH", lot, "(UID BODYSTRUCTURE)")
+                structures = structure.structures_par_uid(rep_s)
+            except Exception as e:  # noqa: BLE001 — la structure est un plus, jamais un échec de relève
+                log.info("Structure des mails non relevée", erreur=str(e) or type(e).__name__)
+                structures = {}
+            for e in lus_lot:
+                e["structure"] = structures.get(e["uid"])
+            nouveaux.extend(lus_lot)
         lus = {}
         anciens = [u for u in fenetre if u <= seuil]
         for i in range(0, len(anciens), 500):
@@ -179,8 +204,11 @@ async def relever(compte_id) -> dict:
         nouveaux_uids = {e["uid"] for e in r["nouveaux"]}
         for e in r["nouveaux"]:
             champs = analyser_entetes(e["entetes"] or b"")
+            pieces = structure.pieces_jointes(e.get("structure"))
+            if pieces is not None:      # structure lue : elle fait foi (images intégrées et signatures écartées)
+                champs["a_pj"] = bool(pieces)
             db.add(MailMessage(compte_id=c.id, dossier="INBOX", uidvalidity=r["uidvalidity"], uid=e["uid"],
-                               lu=e["lu"], taille=e["taille"], **champs))
+                               lu=e["lu"], taille=e["taille"], pieces=pieces, **champs))
         for uid, lu in r["lus"].items():
             await db.execute(update(MailMessage).where(
                 MailMessage.compte_id == c.id, MailMessage.uidvalidity == r["uidvalidity"], MailMessage.uid == uid,

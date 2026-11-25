@@ -79,6 +79,11 @@ class MailMessage(Base):
     lu: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     taille: Mapped[int | None] = mapped_column(Integer)
     a_pj: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    # Relève enrichie (plan mails-tri-pj, M1) : en-têtes utiles au tri (liste, spam, authentification),
+    # et les VRAIES pièces jointes lues dans la structure IMAP [{partie, type, nom, taille}] —
+    # None = structure non relevée (mails d'avant M1) : `a_pj` garde alors l'estimation par Content-Type.
+    entetes_tri: Mapped[dict | None] = mapped_column(JSONB)
+    pieces: Mapped[list | None] = mapped_column(JSONB)
     # Suivi « Mes mails » (D2) : a_traiter | a_repondre | traite | NULL (rien posé), PAR QUI et QUAND —
     # pour qu'une boîte commune montre « traité · Thomas » aux autres.
     statut: Mapped[str | None] = mapped_column(Text)

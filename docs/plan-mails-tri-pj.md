@@ -39,7 +39,7 @@
 - Rien n'est **écrit dans la boîte** (déplacement, étiquette, suppression) sans un clic : la boîte est
   ouverte en lecture seule par la relève.
 
-## 4. À trancher par Thomas avant de coder
+## 4. Décisions de Thomas (« go » du 25/11/2026 : les cinq propositions retenues)
 
 | Réf | Question | Proposé |
 |---|---|---|
@@ -52,6 +52,8 @@
 ## 5. Étapes
 
 ### M1 — Relève enrichie (socle, sans IA)
+> ✅ **Fait le 25/11** (en-têtes de tri `entetes_tri`, vraies PJ `pieces` par `BODYSTRUCTURE` dans une requête à part, `a_pj` recalculé ; `services/mail/structure.py`). Le **dossier Spam** est sorti en **M1b** (il faut un suivi UIDVALIDITY / dernier UID par dossier). Les colonnes du tri arrivent avec les étapes qui les remplissent (M2-M4).
+
 - Relever en plus les en-têtes `LIST-UNSUBSCRIBE LIST-UNSUBSCRIBE-POST LIST-ID PRECEDENCE
   AUTO-SUBMITTED REPLY-TO X-SPAM-FLAG X-SPAM-STATUS AUTHENTICATION-RESULTS`, gardés dans une colonne
   `mail_messages.entetes_tri` (JSONB, bornée).
@@ -63,6 +65,10 @@
   `indesirable` (bool), `abonnement` (JSONB : liste, lien de désinscription, un clic RFC 8058 ou non).
 - **Acceptation** : sur une boîte de test (GreenMail/Dovecot jetable), les en-têtes et les PJ sont
   relevés ; une relève sans nouveauté n'écrit rien ; aucune écriture dans la boîte.
+
+### M1b — Dossier Spam du fournisseur, en lecture (T-5)
+Suivi par dossier (`mail_dossiers` : compte, nom, UIDVALIDITY, dernier UID), dossier trouvé par SPECIAL-USE `\Junk` sinon par nom connu, même fenêtre de N jours, messages `dossier = "Spam"`, hors de la vue principale.
+- **Acceptation** : un serveur jetable avec un dossier Junk : ses mails sont relevés en lecture, sans écriture ; un dossier Spam absent n'est pas une erreur.
 
 ### M2 — Indésirables
 - **Règles d'abord** (sans IA) : `X-Spam-Flag: YES` du fournisseur ; mail venu du dossier Spam ;
