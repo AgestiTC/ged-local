@@ -7,6 +7,7 @@ import { ChevronLeft, ChevronRight, Menu, Moon, Pause, RefreshCw, Sun } from 'lu
 import { systemApi } from '../../api'
 import { useThemeStore } from '../../stores/themeStore'
 import JobsIndicator from './JobsIndicator'
+import BoutonReleveMails from './BoutonReleveMails'
 import NotificationsBell from './NotificationsBell'
 import MenuUtilisateur from './MenuUtilisateur'
 import BoutonIaDestination from '../ia/BoutonIaDestination'
@@ -136,6 +137,7 @@ export default function Header({ onBurger }: { onBurger?: () => void }) {
             <Moon size={13} /> <span className="hidden sm:inline">Tâches de fond à {plageLots.debut}</span>
           </button>
         )}
+        <BoutonReleveMails />
         <JobsIndicator />
         {/* Cloche entre « Tâches » et « Tika » : bilan « idées d'évolution » (11/10/2026). */}
         <NotificationsBell />
