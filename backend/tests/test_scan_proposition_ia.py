@@ -503,3 +503,78 @@ async def test_bout_en_bout_bouton_local_rien_ne_part(client, db_session, mode_g
     assert r.status_code == 400
     assert not [v for v in aiguilleur if v.url.path == CHEMIN_GECO]
     assert "sortie_geco" not in [e["action"] for e in journal]
+
+
+# ─── Écran de la boîte : sous-dossier, propositions sûres, seuil, profils « à moi » (5.4) ──
+
+async def _scan_propose(db, facture, *, confiance=0.9, destination="smb://nas/Documents/Factures/2026/Énergie",
+                        chemin=f"{BOITE}/s.pdf", pour=None):
+    scan = await _scan(db, chemin=chemin)
+    scan.proposition_ia = {"local": {"profil_id": str(facture.id), "profil_nom": "Facture", "destination": destination,
+                                     "nom": "2026-11-12_EDF.pdf", "confiance": confiance, "pour_utilisateur_id": pour}}
+    await db.flush()
+    return scan
+
+
+async def test_ranger_dans_un_sous_dossier_valide_ou_refuse(client, db_session):
+    facture, _ = await _profils(db_session)
+    scan = await _scan(db_session)
+    annee = datetime.now(tz=timezone.utc).year
+    ok = await client.post(f"/api/scan/{scan.id}/ranger", json={
+        "profil_id": str(facture.id), "nom": "a.pdf", "dossier": f"smb://nas/Documents/Factures/{annee}/Énergie"})
+    assert ok.status_code == 202
+    job = await db_session.get(Job, uuid.UUID(ok.json()["job_id"]))
+    assert job.parametres["dossier"] == f"smb://nas/Documents/Factures/{annee}/Énergie"
+    for ailleurs in ("smb://nas/Documents/Santé", f"smb://nas/Documents/Factures/{annee}/../../Secret"):
+        r = await client.post(f"/api/scan/{scan.id}/ranger", json={"profil_id": str(facture.id), "dossier": ailleurs})
+        assert r.status_code == 400, ailleurs
+
+
+async def test_valider_les_propositions_sures(client, db_session, monkeypatch):
+    facture, _ = await _profils(db_session)
+    annee = datetime.now(tz=timezone.utc).year
+    dest = f"smb://nas/Documents/Factures/{annee}/Énergie"
+    sure = await _scan_propose(db_session, facture, destination=dest, chemin=f"{BOITE}/1.pdf")
+    faible = await _scan_propose(db_session, facture, confiance=0.5, destination=dest, chemin=f"{BOITE}/2.pdf")
+    perimee = await _scan_propose(db_session, facture, destination=dest, chemin=f"{BOITE}/3.pdf",
+                                  pour=str(uuid.uuid4()))   # calculée pour quelqu'un d'autre
+    hors = await _scan_propose(db_session, facture, destination="smb://nas/Ailleurs", chemin=f"{BOITE}/4.pdf")
+    r = await client.post("/api/scan/ranger-sures", json={"ids": [str(s.id) for s in (sure, faible, perimee, hors)]})
+    assert r.status_code == 202
+    corps = r.json()
+    assert [j["scan_id"] for j in corps["jobs"]] == [str(sure.id)] and corps["ignores"] == 3
+    job = await db_session.get(Job, uuid.UUID(corps["jobs"][0]["job_id"]))
+    assert job.type == "scan_ranger" and job.parametres["dossier"] == dest and job.parametres["nom"] == "2026-11-12_EDF.pdf"
+    # Seuil abaissé : la proposition « faible » devient sûre.
+    runtime_config._overrides["scan_seuil_sure"] = "0.5"
+    r = await client.post("/api/scan/ranger-sures", json={"ids": [str(faible.id)]})
+    assert len(r.json()["jobs"]) == 1
+
+
+async def test_seuil_reglable_par_la_config_des_scans(client, db_session):
+    assert (await client.get("/api/scan/config")).json()["seuil_sure"] == 0.8
+    r = await client.put("/api/scan/config", json={"seuil_sure": 0.65})
+    assert r.status_code == 200 and r.json()["seuil_sure"] == 0.65
+    assert sp.seuil_sure() == 0.65
+    assert (await client.put("/api/scan/config", json={"seuil_sure": 1.5})).status_code == 422
+    # N'envoyer que le seuil ne touche pas au dossier de la boîte.
+    runtime_config._overrides["scan_boite_chemin"] = BOITE
+    r = await client.put("/api/scan/config", json={"seuil_sure": 0.7})
+    assert r.json()["boite_chemin"] == BOITE
+
+
+def test_profil_prive_visible_de_son_seul_proprietaire():
+    from routers.scan import _visible
+    tom, autre = uuid.uuid4(), uuid.uuid4()
+    prive = ScanProfil(nom="Santé Tom", destination="x", proprietaire_id=tom)
+    partage = ScanProfil(nom="Maison", destination="x")
+    assert _visible(prive, tom) and not _visible(prive, autre) and not _visible(prive, None)
+    assert _visible(partage, None) and _visible(partage, autre)
+
+
+async def test_profil_a_moi_sans_connexion_refuse(client):
+    r = await client.post("/api/scan/profils", json={"nom": "Perso", "destination": "smb://nas/homes/{utilisateur}/F",
+                                                     "prive": True})
+    assert r.status_code == 400
+    r = await client.post("/api/scan/profils", json={"nom": "Perso", "destination": "smb://nas/homes/{utilisateur}/F"})
+    assert r.status_code == 201 and r.json()["proprietaire_id"] is None and r.json()["a_moi"] is False

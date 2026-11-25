@@ -51,7 +51,10 @@ def _utilisateur_id(request: Request) -> uuid.UUID | None:
 # ─── Schémas ───────────────────────────────────────────────────────────────────────────
 
 class ConfigIn(BaseModel):
-    boite_chemin: str = ""
+    # Absent (None) = inchangé : la section Paramètres peut n'envoyer que le seuil.
+    boite_chemin: str | None = None
+    # Confiance à partir de laquelle une proposition de l'IA est « sûre » (plan scans, phase 5).
+    seuil_sure: float | None = Field(default=None, ge=0, le=1)
 
 
 class ScannerIn(BaseModel):
@@ -72,6 +75,8 @@ class ProfilIn(BaseModel):
     classement: str = "fixe"
     position: int = 0
     actif: bool = True
+    # Profil « à moi » (phase 5) : proposé à la seule personne qui l'a créé. Faux = partagé.
+    prive: bool = False
 
 
 class ScanJobIn(BaseModel):
@@ -85,6 +90,13 @@ class ScanJobIn(BaseModel):
 class RangerIn(BaseModel):
     profil_id: str | None = None
     nom: str | None = Field(default=None, max_length=200)
+    # Sous-dossier choisi (proposition de l'IA, ou modifié) : doit être SOUS le dossier du profil.
+    dossier: str | None = Field(default=None, max_length=1000)
+
+
+class RangerSuresIn(BaseModel):
+    # Les scans affichés à l'écran : on ne range que ce que l'utilisateur a sous les yeux.
+    ids: list[str] = Field(default_factory=list, max_length=500)
 
 
 def _uuid(v: str, quoi: str = "identifiant") -> uuid.UUID:
@@ -100,12 +112,13 @@ def _scanner_dict(s: Scanner) -> dict:
             "dernier_etat": s.dernier_etat}
 
 
-def _profil_dict(p: ScanProfil) -> dict:
+def _profil_dict(p: ScanProfil, uid: uuid.UUID | None = None) -> dict:
     return {"id": str(p.id), "nom": p.nom, "icone": p.icone, "destination": p.destination,
             "tags": p.tags or [], "mots_cles": p.mots_cles or [], "modele_nom": p.modele_nom,
             "reglages": p.reglages or {}, "scanner_id": str(p.scanner_id) if p.scanner_id else None,
             "classement": p.classement, "position": p.position, "actif": p.actif,
-            "proprietaire_id": str(p.proprietaire_id) if p.proprietaire_id else None}
+            "proprietaire_id": str(p.proprietaire_id) if p.proprietaire_id else None,
+            "a_moi": bool(p.proprietaire_id and uid and p.proprietaire_id == uid)}
 
 
 def _verifier_destination(destination: str) -> str:
@@ -135,16 +148,23 @@ async def _get_scan(db: AsyncSession, scan_id: str) -> Scan:
 
 @router.get("/scan/config", tags=["Scan"])
 async def get_config() -> dict:
-    return {"boite_chemin": scan_service.boite_prefixe()}
+    return {"boite_chemin": scan_service.boite_prefixe(), "seuil_sure": scan_proposition.seuil_sure()}
 
 
 @router.put("/scan/config", tags=["Scan"])
 async def set_config(body: ConfigIn, db: AsyncSession = Depends(get_db)) -> dict:
-    chemin = body.boite_chemin.strip().replace("\\", "/").rstrip("/")
-    if chemin and not chemin.startswith("smb://") and not scan_service.local_autorise(chemin):
-        raise HTTPException(status_code=400, detail="Un dossier local doit être sous la racine documents")
-    await runtime_config.set_many(db, {"scan_boite_chemin": chemin})
-    return {"boite_chemin": chemin}
+    reglages: dict[str, str] = {}
+    if body.boite_chemin is not None:
+        chemin = body.boite_chemin.strip().replace("\\", "/").rstrip("/")
+        if chemin and not chemin.startswith("smb://") and not scan_service.local_autorise(chemin):
+            raise HTTPException(status_code=400, detail="Un dossier local doit être sous la racine documents")
+        reglages["scan_boite_chemin"] = chemin
+    if body.seuil_sure is not None:
+        reglages["scan_seuil_sure"] = f"{body.seuil_sure:g}"
+    if reglages:
+        await runtime_config.set_many(db, reglages)
+    return {"boite_chemin": reglages.get("scan_boite_chemin", scan_service.boite_prefixe()),
+            "seuil_sure": body.seuil_sure if body.seuil_sure is not None else scan_proposition.seuil_sure()}
 
 
 # ─── Scanners ──────────────────────────────────────────────────────────────────────────
@@ -210,13 +230,26 @@ async def tester_scanner(scanner_id: str, db: AsyncSession = Depends(get_db)) ->
 
 # ─── Profils ───────────────────────────────────────────────────────────────────────────
 
+def _visible(p: ScanProfil, uid: uuid.UUID | None) -> bool:
+    """Un profil privé n'existe que pour son propriétaire (liste, modification, rangement)."""
+    return p.proprietaire_id is None or (uid is not None and p.proprietaire_id == uid)
+
+
+async def _profil_visible(db: AsyncSession, profil_id: str, uid: uuid.UUID | None) -> ScanProfil:
+    p = await db.get(ScanProfil, _uuid(profil_id, "profil"))
+    if not p or not _visible(p, uid):
+        raise HTTPException(status_code=404, detail="Profil introuvable")
+    return p
+
+
 @router.get("/scan/profils", tags=["Scan"])
-async def lister_profils(db: AsyncSession = Depends(get_db)) -> dict:
+async def lister_profils(request: Request, db: AsyncSession = Depends(get_db)) -> dict:
+    uid = _utilisateur_id(request)
     rows = (await db.execute(select(ScanProfil).order_by(ScanProfil.position, ScanProfil.nom))).scalars().all()
-    return {"profils": [_profil_dict(p) for p in rows]}
+    return {"profils": [_profil_dict(p, uid) for p in rows if _visible(p, uid)]}
 
 
-def _appliquer_profil(p: ScanProfil, body: ProfilIn) -> None:
+def _appliquer_profil(p: ScanProfil, body: ProfilIn, uid: uuid.UUID | None = None) -> None:
     if body.classement not in CLASSEMENTS:
         raise HTTPException(status_code=400, detail=f"classement attendu : {' | '.join(CLASSEMENTS)}")
     p.nom = body.nom.strip()
@@ -230,32 +263,34 @@ def _appliquer_profil(p: ScanProfil, body: ProfilIn) -> None:
     p.classement = body.classement
     p.position = body.position
     p.actif = body.actif
+    if body.prive and uid is None:
+        raise HTTPException(status_code=400, detail="Un profil « à moi » demande d'être connecté")
+    p.proprietaire_id = uid if body.prive else None
 
 
 @router.post("/scan/profils", status_code=201, tags=["Scan"])
-async def creer_profil(body: ProfilIn, db: AsyncSession = Depends(get_db)) -> dict:
+async def creer_profil(body: ProfilIn, request: Request, db: AsyncSession = Depends(get_db)) -> dict:
+    uid = _utilisateur_id(request)
     p = ScanProfil()
-    _appliquer_profil(p, body)
+    _appliquer_profil(p, body, uid)
     db.add(p)
     await db.flush()
-    return _profil_dict(p)
+    return _profil_dict(p, uid)
 
 
 @router.put("/scan/profils/{profil_id}", tags=["Scan"])
-async def modifier_profil(profil_id: str, body: ProfilIn, db: AsyncSession = Depends(get_db)) -> dict:
-    p = await db.get(ScanProfil, _uuid(profil_id))
-    if not p:
-        raise HTTPException(status_code=404, detail="Profil introuvable")
-    _appliquer_profil(p, body)
+async def modifier_profil(profil_id: str, body: ProfilIn, request: Request,
+                          db: AsyncSession = Depends(get_db)) -> dict:
+    uid = _utilisateur_id(request)
+    p = await _profil_visible(db, profil_id, uid)
+    _appliquer_profil(p, body, uid)
     await db.flush()
-    return _profil_dict(p)
+    return _profil_dict(p, uid)
 
 
 @router.delete("/scan/profils/{profil_id}", tags=["Scan"])
-async def supprimer_profil(profil_id: str, db: AsyncSession = Depends(get_db)) -> dict:
-    p = await db.get(ScanProfil, _uuid(profil_id))
-    if not p:
-        raise HTTPException(status_code=404, detail="Profil introuvable")
+async def supprimer_profil(profil_id: str, request: Request, db: AsyncSession = Depends(get_db)) -> dict:
+    p = await _profil_visible(db, profil_id, _utilisateur_id(request))
     await db.delete(p)
     await db.flush()
     return {"supprime": True}
@@ -270,9 +305,8 @@ async def lancer_scan(body: ScanJobIn, request: Request, db: AsyncSession = Depe
     scanner = await db.get(Scanner, _uuid(body.scanner_id, "scanner"))
     if not scanner or not scanner.actif:
         raise HTTPException(status_code=404, detail="Scanner introuvable ou désactivé")
-    profil = await db.get(ScanProfil, _uuid(body.profil_id, "profil")) if body.profil_id else None
-    if body.profil_id and not profil:
-        raise HTTPException(status_code=404, detail="Profil introuvable")
+    # Un profil privé d'un autre utilisateur n'existe pas pour l'appelant (404).
+    profil = await _profil_visible(db, body.profil_id, _utilisateur_id(request)) if body.profil_id else None
     reglages = dict((profil.reglages or {}) if profil else {})
     reglages.update({k: v for k, v in (body.reglages or {}).items() if v is not None})
     source = reglages.get("source") or "vitre"
@@ -460,21 +494,76 @@ async def proposer(scan_id: str, db: AsyncSession = Depends(get_db)) -> dict:
 
 
 @router.post("/scan/{scan_id}/ranger", status_code=202, tags=["Scan"])
-async def ranger(scan_id: str, body: RangerIn, db: AsyncSession = Depends(get_db)) -> dict:
-    from services import job_worker
+async def ranger(scan_id: str, body: RangerIn, request: Request, db: AsyncSession = Depends(get_db)) -> dict:
     scan = await _get_scan(db, scan_id)
     if not scan.document_id:
         raise HTTPException(status_code=409, detail="Ce scan n'est pas encore indexé")
     pid = body.profil_id or (str(scan.profil_id) if scan.profil_id else None)
     if not pid:
         raise HTTPException(status_code=400, detail="Choisis un profil de rangement")
-    profil = await db.get(ScanProfil, _uuid(pid, "profil"))
-    if not profil:
-        raise HTTPException(status_code=404, detail="Profil introuvable")
-    scan.profil_id = profil.id
-    job_id = await job_worker.enqueue(db, "scan_ranger", {"scan_id": str(scan.id), "profil_id": str(profil.id),
-                                                          "nom": body.nom, "cible": str(scan.id)})
+    uid = _utilisateur_id(request)
+    profil = await _profil_visible(db, pid, uid)
+    if scan.utilisateur_id is None and uid is not None:
+        scan.utilisateur_id = uid
+    dossier = await _verifier_dossier(db, scan, profil, body.dossier)
+    job_id = await _mettre_en_rangement(db, scan, profil, body.nom, dossier)
     return {"scan_id": str(scan.id), "job_id": job_id}
+
+
+async def _verifier_dossier(db: AsyncSession, scan: Scan, profil: ScanProfil, dossier: str | None) -> str | None:
+    """Le sous-dossier demandé est-il SOUS le dossier du profil (résolu pour l'utilisateur du scan) ? 400 sinon."""
+    if not dossier or not dossier.strip():
+        return None
+    try:
+        base = scan_service.resoudre_destination(
+            profil.destination, utilisateur=await scan_service.identifiant_utilisateur(db, scan.utilisateur_id))
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    d = dossier.strip().replace("\\", "/").rstrip("/")
+    if not scan_service.dans_dossier(d, base):
+        raise HTTPException(status_code=400, detail=f"Ce dossier n'est pas dans celui du profil « {profil.nom} » ({base})")
+    return d
+
+
+async def _mettre_en_rangement(db: AsyncSession, scan: Scan, profil: ScanProfil, nom: str | None,
+                               dossier: str | None) -> str:
+    from services import job_worker
+    scan.profil_id = profil.id
+    return await job_worker.enqueue(db, "scan_ranger", {"scan_id": str(scan.id), "profil_id": str(profil.id),
+                                                        "nom": nom, "dossier": dossier, "cible": str(scan.id)})
+
+
+@router.post("/scan/ranger-sures", status_code=202, tags=["Scan"])
+async def ranger_sures(body: RangerSuresIn, request: Request, db: AsyncSession = Depends(get_db)) -> dict:
+    """
+    « Valider les propositions sûres (N) » : range, d'un clic de l'utilisateur, les scans AFFICHÉS dont
+    la proposition locale est à jour pour lui et au-dessus du seuil réglé. Chaque scan est recontrôlé
+    ici (profil visible, dossier sous le profil) ; un scan qui ne passe pas est simplement laissé.
+    """
+    uid = _utilisateur_id(request)
+    seuil = scan_proposition.seuil_sure()
+    jobs, ignores = [], 0
+    for sid in dict.fromkeys(body.ids):
+        try:
+            scan = await db.get(Scan, uuid.UUID(sid))
+        except ValueError:
+            scan = None
+        prop = (scan.proposition_ia or {}).get("local") if scan else None
+        if (not scan or scan.statut != "indexe" or not scan_proposition.a_jour_pour(scan)
+                or not scan_proposition.est_sure(prop, seuil)
+                or (scan.utilisateur_id is not None and uid is not None and scan.utilisateur_id != uid)):
+            ignores += 1
+            continue
+        try:
+            profil = await _profil_visible(db, prop["profil_id"], uid)
+            dossier = await _verifier_dossier(db, scan, profil, prop.get("destination"))
+        except HTTPException:
+            ignores += 1
+            continue
+        jobs.append({"scan_id": str(scan.id),
+                     "job_id": await _mettre_en_rangement(db, scan, profil, prop.get("nom"), dossier)})
+    log.info("Propositions sûres validées", rangees=len(jobs), ignorees=ignores, seuil=seuil)
+    return {"jobs": jobs, "ignores": ignores}
 
 
 @router.delete("/scan/{scan_id}", tags=["Scan"])

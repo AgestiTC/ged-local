@@ -37,6 +37,9 @@ export default function ScannersManager() {
   const toast = useToast()
   const [boite, setBoite] = useState('')
   const [boiteSaving, setBoiteSaving] = useState(false)
+  // Seuil « proposition sûre » de l'IA, en pourcentage à l'écran (0,8 en base → 80).
+  const [seuil, setSeuil] = useState(80)
+  const [seuilSaving, setSeuilSaving] = useState(false)
   const [sources, setSources] = useState<Source[]>([])
   const [scanners, setScanners] = useState<Scanner[]>([])
   const [profils, setProfils] = useState<ScanProfil[]>([])
@@ -49,7 +52,10 @@ export default function ScannersManager() {
   const [saving, setSaving] = useState(false)
 
   const charger = () => {
-    scanApi.config().then(c => setBoite(c.boite_chemin)).catch(() => {})
+    scanApi.config().then(c => {
+      setBoite(c.boite_chemin)
+      if (typeof c.seuil_sure === 'number') setSeuil(Math.round(c.seuil_sure * 100))
+    }).catch(() => {})
     scanApi.scanners().then(setScanners).catch(() => {})
     scanApi.profils().then(setProfils).catch(() => {})
     sourcesApi.list().then(l => setSources(l.filter(s => s.type === 'smb' || s.type === 'local'))).catch(() => {})
@@ -59,10 +65,19 @@ export default function ScannersManager() {
   const sauverBoite = async () => {
     setBoiteSaving(true)
     try {
-      const r = await scanApi.setConfig(boite)
+      const r = await scanApi.setConfig({ boite_chemin: boite })
       setBoite(r.boite_chemin)
       toast.success(r.boite_chemin ? 'Boîte à scans enregistrée' : 'Boîte à scans désactivée')
     } catch (e) { toast.error(extractApiError(e, 'Enregistrement impossible')) } finally { setBoiteSaving(false) }
+  }
+
+  const sauverSeuil = async () => {
+    setSeuilSaving(true)
+    try {
+      const r = await scanApi.setConfig({ seuil_sure: Math.max(0, Math.min(100, seuil)) / 100 })
+      if (typeof r.seuil_sure === 'number') setSeuil(Math.round(r.seuil_sure * 100))
+      toast.success('Seuil enregistré')
+    } catch (e) { toast.error(extractApiError(e, 'Enregistrement impossible')) } finally { setSeuilSaving(false) }
   }
 
   const sauverScanner = async () => {
@@ -132,6 +147,26 @@ export default function ScannersManager() {
         </div>
       </section>
 
+      {/* ── Proposition de rangement par l'IA ───────────────── */}
+      <section>
+        <h3 className="text-sm font-semibold text-gray-800 mb-1">Proposition de rangement par l'IA</h3>
+        <p className="text-xs text-gray-500 mb-2">
+          L'IA locale lit chaque scan et propose un nom et un dossier ; rien n'est rangé sans votre validation.
+          Une proposition dont la confiance atteint ce seuil est dite <strong>sûre</strong> : elle peut être rangée
+          avec les autres d'un seul clic, « Valider les propositions sûres », dans la page Scans.
+        </p>
+        <div className="flex gap-2 items-center">
+          <label htmlFor="scan-seuil" className="text-sm text-gray-700">Seuil « sûre »</label>
+          <input id="scan-seuil" type="number" min={0} max={100} step={5} value={seuil}
+            onChange={e => setSeuil(Number(e.target.value))} className={`${input} w-24`} />
+          <span className="text-sm text-gray-500">%</span>
+          <button type="button" onClick={sauverSeuil} disabled={seuilSaving || Number.isNaN(seuil) || seuil < 0 || seuil > 100}
+            className="px-3 py-1.5 text-sm rounded-md bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-60 shrink-0">
+            {seuilSaving ? <Loader2 size={14} className="animate-spin" /> : 'Enregistrer'}
+          </button>
+        </div>
+      </section>
+
       {/* ── Scanners ─────────────────────────────────────── */}
       <section>
         <div className="flex items-center justify-between mb-1">
@@ -188,7 +223,8 @@ export default function ScannersManager() {
         </div>
         <p className="text-xs text-gray-500 mb-2">
           Un profil = une destination (<code>smb://hote/partage/Dossier/{'{annee}'}</code>), des tags, un modèle de
-          nom (<code>{'{date}'}</code>, <code>{'{annee}'}</code>, <code>{'{mois}'}</code>, <code>{'{profil}'}</code>, <code>{'{nom}'}</code>)
+          nom (<code>{'{date}'}</code>, <code>{'{annee}'}</code>, <code>{'{mois}'}</code>, <code>{'{profil}'}</code>, <code>{'{nom}'}</code>, et ce que l'IA a reconnu : <code>{'{emetteur}'}</code>,
+          <code>{'{type}'}</code>, <code>{'{objet}'}</code> — utilisé quand l'IA ne propose pas de nom)
           et des réglages. Les <em>mots-clés</em> servent à proposer le profil d'après ce que l'IA a lu.
         </p>
         {prForm && (
@@ -203,7 +239,15 @@ export default function ScannersManager() {
               <input className={input} list="dest-suggestions" value={prForm.destination} onChange={e => setPrForm({ ...prForm, destination: e.target.value })}
                 placeholder="smb://NAS-MATO/Documents/Factures/{annee}" />
               <datalist id="dest-suggestions">{hotesSmb.map(h => <option key={h} value={`${h}/`} />)}</datalist>
+              <p className="text-[11px] text-gray-500 mt-0.5">
+                Variables : <code>{'{annee}'}</code>, <code>{'{mois}'}</code>, et <code>{'{utilisateur}'}</code> (compte NAS de la
+                personne à qui est le scan, ex. <code>smb://NAS-MATO/homes/{'{utilisateur}'}/Factures</code>).
+              </p>
             </div>
+            <label className="flex items-center gap-1.5 text-sm">
+              <input type="checkbox" checked={!!prForm.prive} onChange={e => setPrForm({ ...prForm, prive: e.target.checked })} />
+              Profil à moi : proposé à moi seul (sinon partagé avec tous les utilisateurs)
+            </label>
             <div className="grid gap-2 sm:grid-cols-2">
               <div><label className={label}>Tags (séparés par des virgules)</label><input className={input} value={csv(prForm.tags)} onChange={e => setPrForm({ ...prForm, tags: parseCsv(e.target.value) })} placeholder="facture, scan" /></div>
               <div><label className={label}>Mots-clés de reconnaissance</label><input className={input} value={csv(prForm.mots_cles)} onChange={e => setPrForm({ ...prForm, mots_cles: parseCsv(e.target.value) })} placeholder="facture, montant, TTC" /></div>
@@ -247,11 +291,12 @@ export default function ScannersManager() {
               <div className="flex-1 min-w-0">
                 <div className="font-medium truncate">{p.nom}
                   {!p.actif && <span className="ml-2 text-xs text-gray-400">(inactif)</span>}
+                  {p.a_moi && <span className="ml-2 text-xs text-violet-700">(à moi)</span>}
                   <span className="ml-2 text-xs font-normal text-gray-500">{p.classement === 'fixe' ? 'rangé aussitôt' : 'sur confirmation'}</span>
                 </div>
                 <div className="text-xs text-gray-500 truncate flex items-center gap-1"><ChevronRight size={11} /> {p.destination}{p.tags.length ? ` · tags : ${p.tags.join(', ')}` : ''}</div>
               </div>
-              <button type="button" onClick={() => setPrForm({ ...p, icone: p.icone || '' })} className="p-1 text-gray-400 hover:text-blue-600" title="Modifier"><Pencil size={14} /></button>
+              <button type="button" onClick={() => setPrForm({ ...p, icone: p.icone || '', prive: !!p.a_moi })} className="p-1 text-gray-400 hover:text-blue-600" title="Modifier"><Pencil size={14} /></button>
               <button type="button" onClick={() => supprimerProfil(p)} className="p-1 text-gray-400 hover:text-red-600" title="Supprimer"><Trash2 size={14} /></button>
             </li>
           ))}

@@ -868,7 +868,8 @@ async def handler_scan_ranger(ctx: JobContext) -> dict:
             await _scan_en_erreur(scan_id, "Profil introuvable")
             raise ValueError("Profil introuvable")
         try:
-            r = await scan_service.ranger(db, scan, profil, nom=ctx.parametres.get("nom"))
+            r = await scan_service.ranger(db, scan, profil, nom=ctx.parametres.get("nom"),
+                                          dossier=ctx.parametres.get("dossier"))
             await db.commit()
         except Exception as e:  # noqa: BLE001
             await db.rollback()

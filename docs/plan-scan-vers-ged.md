@@ -358,7 +358,7 @@ le bouton général est sur *IA GECO* — même règle que « Auto reste LOCAL �
    `POST /api/scan/{id}/proposer-ia` `{destination: "local" | "geco"}` ; pour GECO : contrôle admin,
    scan sensible = avertissement + `consentement: true` exigé (journalisé), `sortie_geco_autorisee("/api/scan/proposer-ia")`, journal.
    Tests : refus non-admin, refus bouton sur LOCAL, refus d'un scan sensible sans consentement, rien n'est envoyé dans ces cas.
-4. **5.4 — Boîte à scans (`/scans`).** Carte enrichie : reconnaissance, destination + nom
+4. ✅ **5.4 — Boîte à scans (`/scans`)** *(codée le 25/11 : carte `PropositionScanIA`, « Valider les propositions sûres (N) » = `POST /api/scan/ranger-sures` (recontrôle chaque scan), `ranger` accepte un sous-dossier (refusé hors du profil), seuil réglable dans Paramètres › Scanners & profils (`PUT /api/scan/config {seuil_sure}`), case « Profil à moi » (un profil privé est invisible et inutilisable pour les autres) ; vu sur pile jetable)*. Carte enrichie : reconnaissance, destination + nom
    proposés, confiance, « pourquoi », badge local / GECO / accord. Gestes : **Confirmer**,
    **Modifier** (profil / sous-dossier / nom pré-remplis), **Ignorer**, « Demander l'avis de
    GECO » (admin seulement), **« Valider les propositions sûres (N) »** (confiance ≥ seuil,
