@@ -6,6 +6,21 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.241.0] — 2026-11-25 — Mails : volets réglables et pastille des non-lus
+
+### Ajouté
+- **Mes mails : la largeur de la boîte de réception se règle.** Un séparateur entre la liste et le
+  volet de lecture se tire à la souris (ou au doigt), se règle aux flèches du clavier, et revient à
+  la taille par défaut d'un double-clic. La largeur est gardée par le navigateur : chaque poste garde
+  la sienne. Bornes : la liste occupe de 25 % à 70 % (40 % par défaut). Sur petit écran, les volets
+  restent empilés.
+- **✉ dans la barre du haut, à côté de la cloche** : ouvre « Mes mails », avec une **pastille du
+  nombre de mails non lus** (toutes tes boîtes ; « 99+ » au-delà). Elle se met à jour toutes les
+  minutes, au retour sur l'onglet et en changeant de page. Invisible tant qu'aucune boîte n'est
+  connectée.
+
+Aucune étape applicative.
+
 ## [v1.240.0] — 2026-11-25 — Scans : « ce papier est déjà là »
 
 ### Ajouté

@@ -8,6 +8,7 @@ import { systemApi } from '../../api'
 import { useThemeStore } from '../../stores/themeStore'
 import JobsIndicator from './JobsIndicator'
 import BoutonReleveMails from './BoutonReleveMails'
+import BoutonMails from './BoutonMails'
 import NotificationsBell from './NotificationsBell'
 import MenuUtilisateur from './MenuUtilisateur'
 import BoutonIaDestination from '../ia/BoutonIaDestination'
@@ -139,6 +140,8 @@ export default function Header({ onBurger }: { onBurger?: () => void }) {
         )}
         <BoutonReleveMails />
         <JobsIndicator />
+        {/* ✉ Mes mails, avec la pastille des non-lus, juste avant la cloche (25/11/2026). */}
+        <BoutonMails />
         {/* Cloche entre « Tâches » et « Tika » : bilan « idées d'évolution » (11/10/2026). */}
         <NotificationsBell />
         {voirServices && (<>
