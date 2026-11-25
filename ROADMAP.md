@@ -676,7 +676,8 @@ D4 → D5 → D6 → D7 → D8 → D9 → 16 → 17 → 18 → 19.
       M1 relève enrichie (en-têtes de liste/spam, PJ par BODYSTRUCTURE, dossier Spam en lecture) ·
       M2 indésirables · M3 abonnements (« Se désinscrire » confirmé) · M4 catégorie + statut proposés ·
       M5 PJ rangées dans l'arborescence de référence (contrat des scans réutilisé) · M6 vue remplie ·
-      M7 aide. **À trancher par Thomas : T-1 à T-5.**
+      M7 aide. **T-1 à T-5 retenues (« go » de Thomas, 25/11).** M1 fait le 25/11 (en-têtes de tri + vraies PJ) ;
+      suivant : M1b (dossier Spam en lecture) puis M3 abonnements.
 - [ ] D4 — Contacts : base commune, sources, dédoublonnage, liens mails / nounou / dossiers.
 - [ ] D5 — Agenda unique : sources en lecture, agenda Matothèque, RDV depuis un mail, jalons publiés.
 - [ ] D6 — Tâches : VTODO, écran, tâche depuis un mail, reprise de la liste de courses HA.
