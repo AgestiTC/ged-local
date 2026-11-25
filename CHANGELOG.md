@@ -6,6 +6,28 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.229.0] — 2026-11-25 — Fiche nounou : place, vacances et grille d'horaires
+
+### Ajouté
+- **Dossier › Nounou › Visites et entretiens › fiche d'une personne** : un bloc
+  **Disponibilités** remplace la date et le texte libre d'avant.
+  - **Place** : place disponible, disponible à partir d'une date, ou pas de place sur les
+    prochains mois. Il existe aussi un quatrième état, **non renseigné**, affiché en pointillés et
+    jamais confondu avec « pas de place » : une fiche remplie à moitié n'écarte pas quelqu'un
+    qu'on n'a pas encore interrogé.
+  - **Vacances scolaires** : travaille, ne travaille pas, ou non renseigné.
+  - **Grille d'horaires**, du lundi au dimanche, avec **plusieurs plages par jour** (9 h–12 h
+    puis 14 h–18 h). Un jour sans plage apparaît **hachuré**, et le **total d'heures par semaine**
+    s'affiche pendant la saisie. Une plage impossible (fin avant le début, chevauchement) est
+    signalée en rouge et refusée.
+  - **Exceptions et précisions** : le texte libre reste, sous la grille (« sauf le mercredi pendant
+    les vacances »). Ce qui y avait déjà été saisi est conservé.
+- La liste des personnes affiche « place disponible » ou « pas de place » quand c'est renseigné.
+- **Comparer deux personnes** : trois lignes de plus (place, heures par semaine, vacances
+  scolaires). Une case vide y veut dire « pas encore demandé ».
+
+Aucune étape applicative (les colonnes s'ajoutent seules au démarrage).
+
 ## [v1.228.0] — 2026-11-25 — Sauvegardes restaurables directement
 
 ### Corrigé

@@ -2619,6 +2619,13 @@ export interface Intervenant {
   // QUELS jours, quels horaires — du texte libre, parce qu'« lundi au jeudi, pas le
   // mercredi après-midi » n'entre dans aucun champ typé.
   disponibilite: string | null
+  // Disponibilités structurées (25/11/2026). `null` = NON RENSEIGNÉ — jamais « non » : une fiche
+  // remplie à moitié ne doit pas écarter quelqu'un qu'on n'a pas encore interrogé.
+  place_dispo: 'oui' | 'a_partir_du' | 'non' | null
+  place_libelle?: string | null          // calculé par le serveur (« Disponible à partir du 01/09/2027 »)
+  horaires: GrilleHoraires | null        // plusieurs plages par jour ; jour absent = ne travaille pas
+  heures_semaine?: number | null         // total de la grille, calculé par le serveur
+  vacances_scolaires: 'oui' | 'non' | null
   // Identité administrative : APERÇU MASQUÉ (« •••• 0189 ») ou null si rien n'est
   // enregistré. Le clair ne s'obtient que par `visitesExtrasApi.reveler`, un geste à la
   // fois — un champ affiché par défaut finit dans une capture d'écran.
@@ -2630,6 +2637,9 @@ export interface Intervenant {
   prochain_rdv: Entretien | null
   created_at: string | null
 }
+
+export interface PlageHoraire { debut: string; fin: string }
+export type GrilleHoraires = Partial<Record<string, PlageHoraire[]>>
 
 export interface IntervenantDetail extends Intervenant {
   entretiens: Entretien[]

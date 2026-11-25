@@ -97,6 +97,23 @@ class Intervenant(Base):
     disponible_le: Mapped[date | None] = mapped_column(Date)
     disponibilite: Mapped[str | None] = mapped_column(Text)
 
+    # ── Disponibilités structurées (25/11/2026, demandé le 13/09) ─────────────────────
+    # Trois questions du premier appel, chacune avec un état « non renseigné » (NULL) qui ne
+    # doit JAMAIS se lire comme un « non » : une fiche remplie à moitié écarterait sinon
+    # quelqu'un qu'on n'a pas encore interrogé — la même règle que le journal mensuel.
+    #
+    # `place_dispo` : 'oui' (place libre) | 'a_partir_du' (date = `disponible_le`) | 'non'
+    # (pas de place sur les prochains mois) | NULL.
+    place_dispo: Mapped[str | None] = mapped_column(Text)
+    # `horaires` : {lundi: [{debut: "09:00", fin: "12:00"}, …], …} — PLUSIEURS plages par jour
+    # (9 h-12 h puis 14 h-18 h est courant). Lu et écrit en bloc, jamais cherché : JSONB, comme
+    # les réponses d'entretien. Jour absent = ne travaille pas. Validé par
+    # `services/emploi_domicile/horaires.normaliser`. Le texte libre `disponibilite` garde les
+    # exceptions (« sauf le mercredi pendant les vacances ») : la grille dit la règle.
+    horaires: Mapped[dict | None] = mapped_column(JSONB)
+    # `vacances_scolaires` : 'oui' | 'non' | NULL — « je n'ai pas demandé » n'est pas « non ».
+    vacances_scolaires: Mapped[str | None] = mapped_column(Text)
+
     # ── Identité administrative — CHIFFRÉE AU REPOS (Fernet, cf. `services/crypto`) ────
     # Numéro de sécurité sociale et IBAN sont les deux données de cette fiche dont la fuite
     # ferait un vrai dégât : l'une identifie la personne de façon définitive, l'autre permet
