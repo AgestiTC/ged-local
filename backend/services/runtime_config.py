@@ -123,6 +123,13 @@ _DEFAULTS = {
     # ou chemin local sous la racine documents. Vide = seule la capture eSCL alimente la boîte.
     "scan_boite_chemin": lambda: "",
     # Mailjet — mailing, offre gratuite (25/11/2026) : clé API + clé secrète (chiffrée).
+    # Application Microsoft (Entra / Azure) pour les boîtes 365 / Exchange / Outlook.com (étape 13 bis) :
+    # réglée UNE fois par l'administrateur ; chaque utilisateur connecte ensuite SA boîte par OAuth.
+    # `ms_oauth_tenant` : ID d'annuaire, ou « organizations » / « common » (multi-locataire).
+    "ms_oauth_client_id": lambda: "",
+    "ms_oauth_tenant": lambda: "organizations",
+    "ms_oauth_client_secret": lambda: "",
+    "ms_oauth_redirect_uri": lambda: "",
     "mailjet_api_key": lambda: "",
     "mailjet_api_secret": lambda: "",
     "ha_url": lambda: "",
@@ -296,7 +303,7 @@ _DEFAULTS = {
 # Clés dont la valeur est un secret : à chiffrer en écriture, à masquer en lecture.
 SECRET_KEYS = {"bookstack_token_secret", "huggingface_token", "huggingface_password",
                "gdrive_client_secret", "dropbox_app_secret", "transcription_api_key",
-               "ha_token", "oidc_client_secret", "plex_token", "mailjet_api_secret"}
+               "ha_token", "oidc_client_secret", "plex_token", "mailjet_api_secret", "ms_oauth_client_secret"}
 
 
 def est_actif(valeur: str | None) -> bool:

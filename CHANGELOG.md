@@ -6,6 +6,31 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.233.0] — 2026-11-25 — Boîtes Microsoft 365 / Exchange / Outlook.com (OAuth)
+
+### Ajouté
+- **« Connecter ma boîte Microsoft 365 »** (Paramètres › Boîtes mail, fournisseur Microsoft 365 /
+  Exchange ou Outlook.com). Tu t'identifies chez Microsoft, tu autorises Matothèque, puis tu reviens
+  dans Matothèque avec la boîte connectée et testée (lecture IMAP et envoi SMTP).
+  - **Aucun mot de passe n'est stocké** : seul un jeton d'accès, chiffré, est gardé sur ta boîte, et
+    il se renouvelle tout seul. « Tester » fonctionne comme pour les autres boîtes.
+  - **Chaque utilisateur, administrateur ou non, connecte sa propre boîte.** Un retour de
+    connexion qui ne vient pas de sa session est refusé, et la demande expire au bout de 10 minutes.
+- **Application Microsoft (administrateur, une seule fois)**, repliée en bas de Paramètres › Boîtes
+  mail : ID d'application (client), ID de l'annuaire et secret client (chiffré). L'adresse de
+  redirection à déclarer chez Microsoft est `https://<ton domaine>/api/mail/oauth/microsoft/callback`,
+  déduite de la connexion SSO.
+
+### Étapes applicatives
+1. **Chez Microsoft (Entra)**, faites par l'administrateur une seule fois :
+   - inscrire l'application avec cette adresse de redirection ;
+   - créer un secret client ;
+   - ajouter les permissions déléguées `IMAP.AccessAsUser.All`, `SMTP.Send` et `offline_access` ;
+   - **accorder le consentement administrateur** pour l'organisation.
+2. **Dans Exchange**, sur la boîte : activer **IMAP**, et **SMTP authentifié** pour l'envoi.
+3. **Dans Matothèque** : saisir l'ID client, l'annuaire et le secret dans « Application Microsoft »,
+   puis chacun clique « Connecter ma boîte Microsoft 365 ».
+
 ## [v1.232.0] — 2026-11-25 — Boîtes mail : connecter ses boîtes, et Mailjet pour le mailing
 
 Étape 13 du plan mails (`docs/plan-mails-agenda-contacts-taches.md`), sur le modèle de l'écran

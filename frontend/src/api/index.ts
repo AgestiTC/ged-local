@@ -3284,6 +3284,8 @@ export interface MailCompte {
   fenetre_jours: number
   etiquette_imap: boolean
   resume: { dossiers?: number; inbox?: number; smtp?: boolean }
+  /** 'oauth_microsoft' : boîte connectée par OAuth (aucun mot de passe stocké). */
+  auth?: string
   verifie_le: string | null
   erreur: string | null
 }
@@ -3304,6 +3306,8 @@ export const mailApi = {
   tester: (id: string) =>
     apiClient.post<{ ok: boolean; erreur: string | null; compte: MailCompte }>(`/mail/comptes/${id}/tester`).then(r => r.data),
   supprimer: (id: string) => apiClient.delete(`/mail/comptes/${id}`).then(r => r.data),
+  /** OAuth Microsoft (365 / Exchange / Outlook.com) : l'adresse de connexion Microsoft où envoyer le navigateur. */
+  demarrerMicrosoft: () => apiClient.get<{ url: string }>('/mail/oauth/microsoft/demarrer').then(r => r.data.url),
   /** Mailjet (mailing, offre gratuite) — SORTIE INTERNET, à confirmer avant l'appel. */
   testerMailjet: () =>
     apiClient.post<{ ok: boolean; erreur?: string; expediteurs?: { adresse: string; etat: string }[] }>('/system/mailjet/tester')

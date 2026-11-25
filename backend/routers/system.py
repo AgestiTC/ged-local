@@ -118,6 +118,10 @@ class ConfigUpdate(BaseModel):
     ha_url: str | None = None
     ha_token: str | None = None
     mailjet_api_key: str | None = None
+    ms_oauth_client_id: str | None = None
+    ms_oauth_tenant: str | None = None
+    ms_oauth_client_secret: str | None = None
+    ms_oauth_redirect_uri: str | None = None
     mailjet_api_secret: str | None = None
     # Plex : URL du LAN + jeton X-Plex-Token (chiffré en base) — titres des épisodes du Rangement.
     plex_url: str | None = None
