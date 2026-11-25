@@ -60,12 +60,17 @@ class ScanProfil(Base):
     # et au texte OCR). Vides = le profil n'est jamais proposé, seulement choisi à la main.
     mots_cles: Mapped[list | None] = mapped_column(JSONB, default=list)
     modele_nom: Mapped[str | None] = mapped_column(Text, default=MODELE_NOM_DEFAUT,
-                                                   comment="{date} {annee} {mois} {heure} {profil} {nom} {n}")
+                                                   comment="{date} {annee} {mois} {heure} {profil} {nom} {n} "
+                                                           "+ reconnus par l'IA : {emetteur} {type} {objet}")
     # {source: vitre|chargeur, recto_verso: bool, couleur: couleur|gris|nb, dpi: int}
     reglages: Mapped[dict | None] = mapped_column(JSONB, default=dict)
     scanner_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("scanners.id", ondelete="SET NULL"))
     classement: Mapped[str] = mapped_column(Text, default="fixe", comment="fixe | ia_confirme")
+    # Profil « à moi » (plan scans, phase 5) : NULL = partagé, proposé à tous. Supprimer l'utilisateur
+    # supprime ses profils (un profil privé ne doit jamais devenir partagé).
+    proprietaire_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("utilisateurs.id", ondelete="CASCADE"))
     position: Mapped[int] = mapped_column(Integer, default=0)
     actif: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
@@ -84,6 +89,10 @@ class Scan(Base):
         UUID(as_uuid=True), ForeignKey("scan_profils.id", ondelete="SET NULL"))
     scanner_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("scanners.id", ondelete="SET NULL"))
+    # À qui est le scan (plan scans, phase 5) : celui qui l'a lancé depuis l'UI, ou le 1er utilisateur
+    # qui ouvre la boîte pour un scan arrivé seul. Sert à `{utilisateur}` et aux profils « à moi ».
+    utilisateur_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("utilisateurs.id", ondelete="SET NULL"))
     statut: Mapped[str] = mapped_column(Text, default="en_cours", comment="en_cours | recu | indexe | range | erreur")
     origine: Mapped[str] = mapped_column(Text, default="escl", comment="escl (capturé) | boite (déposé dans le dossier)")
     nb_pages: Mapped[int] = mapped_column(Integer, default=0)
@@ -91,6 +100,11 @@ class Scan(Base):
     session_dir: Mapped[str | None] = mapped_column(Text)
     reglages: Mapped[dict | None] = mapped_column(JSONB, comment="réglages effectivement demandés au scanner")
     erreur: Mapped[str | None] = mapped_column(Text)
+    # Proposition de rangement par l'IA (plan scans, phase 5) : {"local": {...}, "geco": {...}},
+    # chaque entrée validée par `scan_proposition.valider_proposition` (profil, destination dans la
+    # liste fermée, nom, tags, reconnaissance, confiance, raison) + modèle et version du prompt.
+    # En base, jamais en mémoire : le backend tourne sur plusieurs processus.
+    proposition_ia: Mapped[dict | None] = mapped_column(JSONB)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
     range_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

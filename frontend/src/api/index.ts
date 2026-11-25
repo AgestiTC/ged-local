@@ -3098,23 +3098,49 @@ export interface ScanProfil {
   id: string; nom: string; icone: string | null; destination: string
   tags: string[]; mots_cles: string[]; modele_nom: string | null; reglages: ScanReglages
   scanner_id: string | null; classement: 'fixe' | 'ia_confirme'; position: number; actif: boolean
+  /** Profil « à moi » (plan scans, phase 5) : id du propriétaire ; null = partagé. */
+  proprietaire_id?: string | null
+  /** Vu par la personne connectée : vrai si c'est son profil privé. */
+  a_moi?: boolean
 }
-export type ScanProfilInput = Omit<ScanProfil, 'id'>
+export type ScanProfilInput = Omit<ScanProfil, 'id' | 'proprietaire_id' | 'a_moi'> & { prive?: boolean }
 export interface ScanProposition { profil_id: string; nom: string; score: number; raisons: string[] }
 export interface ScanDocument {
   id: string; nom: string; chemin: string; statut: string; categorie: string | null; tags: string[]; resume: string
+}
+/** Proposition de rangement de l'IA (plan scans, phase 5) : locale (automatique) ou GECO (second avis). */
+export interface ScanPropositionIA {
+  reconnaissance: { type: string | null; emetteur: string | null; objet: string | null; date: string | null }
+  profil_id: string | null; profil_nom: string | null
+  destination: string | null; destination_rejetee: string | null
+  nom: string | null; nom_par: 'ia' | 'gabarit' | null
+  tags: string[]
+  nouveau_profil: { nom: string; destination: string | null } | null
+  confiance: number; raison: string
+  par: 'local' | 'geco'; modele: string; cree_le: string
+  pour_utilisateur_id: string | null
+  mots_cles: { profil_id: string; nom: string } | null; accord_mots_cles: boolean
 }
 export interface ScanItem {
   id: string; statut: 'en_cours' | 'recu' | 'indexe' | 'range' | 'erreur'; origine: 'escl' | 'boite'
   nb_pages: number; erreur: string | null; reglages: ScanReglages
   created_at: string | null; range_at: string | null; profil_id: string | null; scanner_id: string | null
   document: ScanDocument | null; proposition: ScanProposition | null; pages_capturees?: number
+  proposition_ia?: { local?: ScanPropositionIA; geco?: ScanPropositionIA } | null
+  /** Proposition locale à jour, avec profil et dossier, confiance ≥ seuil réglé. */
+  proposition_sure?: boolean
+  utilisateur_id?: string | null
+}
+export interface ScanInbox {
+  scans: ScanItem[]; nouveaux: number; boite_chemin: string
+  propositions_en_file?: number; seuil_sure?: number
 }
 
 export const scanApi = {
-  config: () => apiClient.get<{ boite_chemin: string }>('/scan/config').then(r => r.data),
-  setConfig: (boite_chemin: string) =>
-    apiClient.put<{ boite_chemin: string }>('/scan/config', { boite_chemin }).then(r => r.data),
+  config: () => apiClient.get<{ boite_chemin: string; seuil_sure?: number }>('/scan/config').then(r => r.data),
+  // Champ absent = inchangé (on peut n'envoyer que le seuil « proposition sûre », entre 0 et 1).
+  setConfig: (body: { boite_chemin?: string; seuil_sure?: number }) =>
+    apiClient.put<{ boite_chemin: string; seuil_sure?: number }>('/scan/config', body).then(r => r.data),
 
   scanners: () => apiClient.get<{ scanners: Scanner[] }>('/scan/scanners').then(r => r.data.scanners),
   creerScanner: (s: ScannerInput) => apiClient.post<Scanner>('/scan/scanners', s).then(r => r.data),
@@ -3136,11 +3162,19 @@ export const scanApi = {
   terminer: (id: string) => apiClient.post<{ scan_id: string; job_id: string }>(`/scan/${id}/terminer`).then(r => r.data),
 
   inbox: (tout = false) =>
-    apiClient.get<{ scans: ScanItem[]; nouveaux: number; boite_chemin: string }>('/scan/inbox', { params: { tout } }).then(r => r.data),
+    apiClient.get<ScanInbox>('/scan/inbox', { params: { tout } }).then(r => r.data),
+  // « Reproposer » (IA locale, tâche) ou « Demander l'avis de GECO » (calculé pendant la requête :
+  // client long). Scan sensible : 409 `consentement_requis` tant que `consentement` n'est pas vrai.
+  proposerIA: (id: string, body: { destination: 'local' | 'geco'; consentement?: boolean } = { destination: 'local' }) =>
+    apiClientLong.post<{ scan_id: string; job_id?: string | null; deja_en_file?: boolean; par?: 'geco';
+      proposition?: ScanPropositionIA | null; sensible?: boolean }>(`/scan/${id}/proposer-ia`, body).then(r => r.data),
+  // Range d'un clic les propositions sûres (toujours un geste de l'utilisateur) ; `ids` = celles affichées.
+  rangerSures: (ids: string[]) =>
+    apiClient.post<{ jobs: { scan_id: string; job_id: string }[]; ignores: number }>('/scan/ranger-sures', { ids }).then(r => r.data),
   detail: (id: string) => apiClient.get<ScanItem>(`/scan/${id}`).then(r => r.data),
   pageUrl: (id: string, n: number) => `/api/scan/${id}/pages/${n}`,
   proposer: (id: string) => apiClient.post<{ proposition: ScanProposition | null }>(`/scan/${id}/proposer`).then(r => r.data.proposition),
-  ranger: (id: string, body: { profil_id?: string | null; nom?: string | null }) =>
+  ranger: (id: string, body: { profil_id?: string | null; nom?: string | null; dossier?: string | null }) =>
     apiClient.post<{ scan_id: string; job_id: string }>(`/scan/${id}/ranger`, body).then(r => r.data),
   retirer: (id: string) => apiClient.delete(`/scan/${id}`).then(r => r.data),
 }

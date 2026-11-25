@@ -210,7 +210,9 @@ POST /api/regroupements/{rid}/analyser
 POST /api/scan/jobs
 POST /api/scan/{scan_id}/page-suivante
 POST /api/scan/{scan_id}/proposer
+POST /api/scan/{scan_id}/proposer-ia
 POST /api/scan/{scan_id}/ranger
+POST /api/scan/ranger-sures
 POST /api/scan/{scan_id}/terminer
 POST /api/system/warm-model
 POST /api/upload

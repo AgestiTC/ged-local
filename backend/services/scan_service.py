@@ -43,6 +43,8 @@ from services import smb_chemins
 log = get_logger(__name__)
 
 PLACEHOLDERS = ("{date}", "{annee}", "{mois}", "{heure}", "{profil}", "{nom}", "{n}")
+#: Remplis par la reconnaissance IA du scan (plan scans, phase 5) ; vides sans elle.
+PLACEHOLDERS_IA = ("{emetteur}", "{type}", "{objet}")
 COLLISIONS_MAX = 50
 
 
@@ -63,10 +65,12 @@ def nom_sur(nom: str) -> str:
 
 
 def formater_nom(modele: str | None, *, profil_nom: str, nom_origine: str, quand: datetime | None = None,
-                 n: int | None = None) -> str:
+                 n: int | None = None, extras: dict[str, str | None] | None = None) -> str:
     """
     Applique le modèle de nom du profil. L'extension d'origine est conservée (un PDF reste un
     PDF). `{n}` n'apparaît que sur collision ; s'il n'est pas dans le modèle, on suffixe `_(n)`.
+    `extras` : ce que l'IA a reconnu (`emetteur`, `type`, `objet`), remplace `{emetteur}` /
+    `{type}` / `{objet}` une fois passé par `slug` ; absent = placeholder vidé.
     """
     quand = quand or datetime.now(tz=timezone.utc)
     origine = Path(nom_sur(nom_origine))
@@ -77,6 +81,9 @@ def formater_nom(modele: str | None, *, profil_nom: str, nom_origine: str, quand
         "{heure}": quand.strftime("%H%M"), "{profil}": slug(profil_nom), "{nom}": slug(origine.stem, "scan"),
         "{n}": str(n) if n else "",
     }
+    for cle in PLACEHOLDERS_IA:
+        val = (extras or {}).get(cle.strip("{}"))
+        valeurs[cle] = slug(val, "") if val else ""
     base = modele
     for cle, val in valeurs.items():
         base = base.replace(cle, val)
@@ -86,10 +93,25 @@ def formater_nom(modele: str | None, *, profil_nom: str, nom_origine: str, quand
     return nom_sur(base) + ext
 
 
-def resoudre_destination(destination: str, quand: datetime | None = None) -> str:
-    """Remplace `{annee}` / `{mois}` / `{date}` dans le dossier cible ; normalise les slashs."""
+def segment_utilisateur(identifiant: str | None) -> str | None:
+    """Compte DSM → un segment de chemin sûr (`Tom`), ou None : jamais de `/`, `..`, caractère de contrôle."""
+    s = re.sub(r"[\x00-\x1f<>:\"|?*/\\]", "", (identifiant or "")).strip().strip(".")
+    return s or None
+
+
+def resoudre_destination(destination: str, quand: datetime | None = None, *, utilisateur: str | None = None) -> str:
+    """
+    Remplace `{annee}` / `{mois}` / `{date}` / `{utilisateur}` dans le dossier cible ; normalise les
+    slashs. `{utilisateur}` = compte DSM de la personne (plan scans, phase 5) : sans lui, ValueError —
+    on ne range pas « chez personne ».
+    """
     quand = quand or datetime.now(tz=timezone.utc)
     d = (destination or "").strip().replace("\\", "/")
+    if "{utilisateur}" in d:
+        seg = segment_utilisateur(utilisateur)
+        if not seg:
+            raise ValueError("Cette destination contient {utilisateur} : il faut savoir à qui est le scan")
+        d = d.replace("{utilisateur}", seg)
     d = d.replace("{annee}", quand.strftime("%Y")).replace("{mois}", quand.strftime("%m")).replace("{date}", quand.strftime("%Y-%m-%d"))
     d = re.sub(r"/{2,}", "/", d) if not d.startswith("smb://") else "smb://" + re.sub(r"/{2,}", "/", d[len("smb://"):])
     if "/../" in f"/{d}/" or d.startswith("../"):
@@ -285,8 +307,23 @@ async def deplacer(db: AsyncSession, chemin_source: str, dossier_dest: str, nom:
 
 # ─── Rangement d'un scan ───────────────────────────────────────────────────────────────
 
+async def identifiant_utilisateur(db: AsyncSession, utilisateur_id) -> str | None:
+    """Compte DSM (`utilisateurs.identifiant`) d'un utilisateur, ou None."""
+    if not utilisateur_id:
+        return None
+    from models.auth import Utilisateur
+    u = await db.get(Utilisateur, utilisateur_id)
+    return u.identifiant if u else None
+
+
+def dans_dossier(dossier: str, base: str) -> bool:
+    """`dossier` est-il `base` ou un de ses sous-dossiers ? (comparaison par segments, sans `..`)."""
+    d, b = dossier.rstrip("/"), base.rstrip("/")
+    return ".." not in d.split("/") and (d == b or d.startswith(b + "/"))
+
+
 async def ranger(db: AsyncSession, scan: Scan, profil: ScanProfil, nom: str | None = None,
-                 quand: datetime | None = None) -> dict:
+                 quand: datetime | None = None, dossier: str | None = None) -> dict:
     """
     Applique un profil à un scan indexé : déplacement, journal, tags, statut. Le document
     garde son identité (même id, même texte OCR, mêmes embeddings) — seul son chemin change,
@@ -298,7 +335,12 @@ async def ranger(db: AsyncSession, scan: Scan, profil: ScanProfil, nom: str | No
     if not doc:
         raise RuntimeError("Document du scan introuvable")
     quand = quand or datetime.now(tz=timezone.utc)
-    dossier = resoudre_destination(profil.destination, quand)
+    base = resoudre_destination(profil.destination, quand,
+                                utilisateur=await identifiant_utilisateur(db, scan.utilisateur_id))
+    # Sous-dossier choisi (proposition de l'IA, plan phase 5) : seulement SOUS le dossier du profil.
+    if dossier and not dans_dossier(dossier, base):
+        raise ValueError(f"Dossier hors du profil « {profil.nom} » : {dossier}")
+    dossier = dossier.rstrip("/") if dossier else base
     nom_final = nom_sur(nom) if nom else formater_nom(profil.modele_nom, profil_nom=profil.nom, nom_origine=doc.nom, quand=quand)
     if nom and not Path(nom_final).suffix:
         nom_final += Path(doc.nom).suffix.lower() or ".pdf"
@@ -360,13 +402,21 @@ async def rattacher_nouveaux(db: AsyncSession) -> int:
     return len(docs)
 
 
-async def lister_boite(db: AsyncSession, tout: bool = False, limite: int = 200) -> list[dict]:
-    """Les scans (non rangés par défaut), avec leur document et une proposition de profil."""
+async def lister_boite(db: AsyncSession, tout: bool = False, limite: int = 200,
+                       utilisateur_id=None) -> list[dict]:
+    """
+    Les scans (non rangés par défaut), avec leur document, la proposition des mots-clés (profils
+    visibles de `utilisateur_id` : les siens + les partagés) et celle de l'IA (`proposition_ia`,
+    marquée `sure` au-dessus du seuil réglé).
+    """
+    from services import scan_proposition
     stmt = select(Scan).order_by(Scan.created_at.desc()).limit(limite)
     if not tout:
         stmt = stmt.where(Scan.statut != "range")
     scans = (await db.execute(stmt)).scalars().all()
-    profils = (await db.execute(select(ScanProfil).where(ScanProfil.actif.is_(True)).order_by(ScanProfil.position))).scalars().all()
+    profils = scan_proposition.profils_visibles(list((await db.execute(select(ScanProfil))).scalars().all()),
+                                                utilisateur_id)
+    seuil = scan_proposition.seuil_sure()
     ids = [s.document_id for s in scans if s.document_id]
     docs: dict = {}
     metas: dict = {}
@@ -383,7 +433,10 @@ async def lister_boite(db: AsyncSession, tout: bool = False, limite: int = 200) 
         if d and s.statut in ("indexe", "recu") and not s.profil_id:
             proposition = proposer_profil(profils, categorie=m.categorie if m else None, sous_categorie=m.sous_categorie if m else None,
                                           tags=(m.tags if m else None), nom=d.nom, texte=d.texte_extrait)
-        resultat.append(serialiser(s, d, m, proposition))
+        ligne = serialiser(s, d, m, proposition)
+        locale = (s.proposition_ia or {}).get("local")
+        ligne["proposition_sure"] = scan_proposition.est_sure(locale, seuil) and scan_proposition.a_jour_pour(s)
+        resultat.append(ligne)
     return resultat
 
 
@@ -401,6 +454,9 @@ def serialiser(s: Scan, d: Document | None = None, m: MetadonneeIA | None = None
             "resume": (m.resume or "")[:300] if m else "",
         },
         "proposition": proposition,
+        # Proposition de l'IA (phase 5) : {"local": {...}, "geco": {...}} ou None tant qu'elle n'a pas tourné.
+        "proposition_ia": s.proposition_ia or None,
+        "utilisateur_id": str(s.utilisateur_id) if s.utilisateur_id else None,
     }
 
 
