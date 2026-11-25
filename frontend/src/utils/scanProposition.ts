@@ -43,7 +43,9 @@ export function confirmable(p: ScanPropositionIA | null | undefined): boolean {
 
 /** Scans dont la proposition locale est « sûre » (≥ seuil) et encore à ranger. */
 export function scansSurs(items: ScanItem[]): ScanItem[] {
-  return items.filter(i => i.statut === 'indexe' && i.proposition_sure && confirmable(i.proposition_ia?.local))
+  // Un re-scan probable n'est jamais rangé en groupe (le serveur l'exclut aussi).
+  return items.filter(i => i.statut === 'indexe' && i.proposition_sure && !i.proposition_ia?.doublon
+    && confirmable(i.proposition_ia?.local))
 }
 
 /**

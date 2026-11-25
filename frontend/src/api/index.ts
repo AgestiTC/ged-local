@@ -3126,7 +3126,11 @@ export interface ScanItem {
   nb_pages: number; erreur: string | null; reglages: ScanReglages
   created_at: string | null; range_at: string | null; profil_id: string | null; scanner_id: string | null
   document: ScanDocument | null; proposition: ScanProposition | null; pages_capturees?: number
-  proposition_ia?: { local?: ScanPropositionIA; geco?: ScanPropositionIA } | null
+  proposition_ia?: {
+    local?: ScanPropositionIA; geco?: ScanPropositionIA
+    /** Re-scan probable : un document déjà présent dont le texte ressemble à ce scan. */
+    doublon?: { document_id: string; nom: string; chemin: string; similarite: number } | null
+  } | null
   /** Proposition locale à jour, avec profil et dossier, confiance ≥ seuil réglé. */
   proposition_sure?: boolean
   utilisateur_id?: string | null

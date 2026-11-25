@@ -810,6 +810,14 @@ async def _proposer_scan(ctx: JobContext) -> dict:
         scan = await db.get(Scan, uuid.UUID(scan_id))
         if not scan or scan.statut == "range":
             return {"scan_id": scan_id, "proposition": None, "motif": "scan absent ou déjà rangé"}
+        # Ce papier est-il déjà rangé (re-scan) ? D'abord, et indépendamment de l'IA : une IA muette
+        # n'empêche pas de prévenir. Une erreur ici ne bloque pas la proposition.
+        from services import scan_doublon
+        try:
+            doc = await db.get(Document, scan.document_id) if scan.document_id else None
+            scan.proposition_ia = {**(scan.proposition_ia or {}), "doublon": await scan_doublon.chercher(db, doc)}
+        except Exception as e:  # noqa: BLE001
+            log.warning("Recherche de doublon du scan en échec", scan=scan_id, erreur=str(e) or type(e).__name__)
         prop = await scan_proposition.calculer(db, scan)
         await db.commit()
     return {"scan_id": scan_id, "proposition": bool(prop),
