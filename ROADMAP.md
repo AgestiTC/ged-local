@@ -1574,8 +1574,27 @@ démarrage. Le reste du LXC répondait : ni disque (27 %), ni mémoire (pas de c
 
 - [x] Délai du ping porté à 30 s (uvicorn 0.30.1 → 0.47.0, `--timeout-worker-healthcheck`).
 - [x] Vigie de boucle : gel > 2 s journalisé, pile des threads au-delà de 10 s.
-- [ ] **Cause du gel** : à lire dans les logs au prochain épisode (`Boucle asyncio bloquée`,
-  `Timeout (0:00:10)!`). Piste : LXC à 2 cœurs saturé par d'autres applications.
+- [~] **Cause du gel** — *diagnostic du 25/11/2026, lecture seule en prod* :
+  - **Les gros gels viennent d'un manque de mémoire du LXC entier, pas du code.** Nuit du 22/11
+    (UTC) : LXC figé ~40 min deux fois (04:06→04:53, 05:10→06:08 : backend ET worker, deux
+    conteneurs, muets aux mêmes minutes ; journald lui-même silencieux), swap 2 Go plein,
+    **OOM killer** de 01:12 à 06:08 (docflow_tika d'abord, puis lycostorrent-sf, seedmover, dashfav,
+    postfix). Vigie : retards de 2 125 s et 3 014 s.
+  - **Déclencheur probable** : le Tika du PC-GAME était injoignable (21/11 22 h → 23/11 01 h, UTC ;
+    l'AIGUILLEUR répondait aussi « backend local injoignable ») → tout le travail de fond (rattrapage
+    de 02:00, synchros) **est retombé sur le Tika de repli du LXC** (OCR Tesseract, JVM) — et ni Tika
+    ni ClamAV (760 Mo résidents) n'ont de limite mémoire, ni dans le compose de prod ni dans celui
+    du dépôt. Le même repli a tourné le 22/11 après-midi sans OOM : facteur aggravant, pas cause
+    unique (le LXC de 6 Go porte aussi netbox ~900 Mo en swap, crowdsec, netsight, foulée…).
+  - **Les petits gels (2–5 s, ~240/semaine)** tombent souvent dans les deux process à la même
+    seconde : saturation CPU du LXC (2 cœurs, charge 3 à 3,5, PSI CPU « some » 17–38 %).
+  - Les piles de la vigie partent sur stderr → perdues à la recréation du conteneur ; elles
+    restent dans journald du LXC tant qu'il n'est pas tourné.
+  - **À décider par Thomas** : (1) plafonner Tika (`mem_limit` ~1,5 Go + `-Xmx1g`) et ClamAV dans
+    les DEUX composes — un manque de mémoire tuerait alors Tika seul au lieu de figer le LXC ;
+    (2) le travail de FOND n'utilise plus le Tika de repli (il attend le PC-GAME, reprises
+    différées) — seul l'interactif (dépôt, upload) bascule ; (3) côté Proxmox : RAM du LXC 102 /
+    déplacer netbox.
 - [x] *(audit 24/11 : livré v1.178.0 : verrou consultatif autour de create_all (database.py).)* Course au démarrage sur base VIDE (les deux process créent le schéma en même temps,
   l'un meurt puis repart) — bénin en prod, à sérialiser (verrou consultatif) un jour.
 
