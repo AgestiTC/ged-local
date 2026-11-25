@@ -6,6 +6,24 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.240.0] — 2026-11-25 — Scans : « ce papier est déjà là »
+
+### Ajouté
+- **Re-scan repéré** : quand un scan ressemble à un document déjà présent dans Matothèque (le même
+  papier scanné une seconde fois), sa carte l'annonce — « Ce papier semble déjà présent (91 % de
+  ressemblance) : facture.pdf (Documents/Factures/2026) » — avec un lien **voir l'autre**.
+  - La comparaison porte sur le texte : les **mots** en commun et surtout les **nombres** (n° de
+    facture, de client, montants, dates). La facture du mois suivant du même fournisseur n'est donc
+    pas prise pour un doublon.
+  - Un doublon probable **n'entre pas** dans « Valider les propositions sûres » : c'est toi qui
+    décides, carte par carte.
+  - **Rien n'est supprimé ni déplacé** : si c'est bien le même papier, « Retirer de la boîte » (le
+    document reste dans la GED).
+- La recherche passe par l'index plein texte (quelques numéros distinctifs du scan) : elle ne relit
+  pas tous les documents.
+
+Aucune étape applicative.
+
 ## [v1.239.0] — 2026-11-25 — Paramètres rangés par thème
 
 ### Modifié
