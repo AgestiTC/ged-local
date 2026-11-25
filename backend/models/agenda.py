@@ -1,0 +1,65 @@
+"""
+Agenda unique — sources et copie locale des rendez-vous — plan mails/agenda, D5 (26/11/2026)
+============================================================================================
+Une SOURCE = un agenda à afficher : un agenda CalDAV d'un compte DAV (Synology Calendar), ou un
+abonnement iCal par adresse (agenda Gmail « adresse secrète au format iCal », Outlook publié…).
+Les sources sont relues (LECTURE seule, décision D-4) ; UNE source CalDAV par utilisateur peut être
+l'« agenda Matothèque », où s'écrivent les rendez-vous créés ici (visibles sur Android).
+
+`agenda_evenements` n'est qu'une copie des OCCURRENCES dans une fenêtre glissante (répétitions
+dépliées) : reconstruite à chaque synchro de la source, effacée avec elle — jamais la source de vérité.
+"""
+import uuid
+from datetime import datetime
+
+from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, Text
+from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.sql import func
+
+from models.document import Base
+
+
+class AgendaSource(Base):
+    __tablename__ = "agenda_sources"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    utilisateur_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("utilisateurs.id", ondelete="CASCADE"), nullable=False, index=True)
+    type: Mapped[str] = mapped_column(Text, nullable=False)                 # caldav | ics
+    libelle: Mapped[str] = mapped_column(Text, nullable=False)
+    couleur: Mapped[str] = mapped_column(Text, nullable=False, default="#2563eb")
+    actif: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    # L'« agenda Matothèque » de l'utilisateur : là où s'écrivent les RDV créés ici (une seule par personne).
+    ecriture: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    dav_compte_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("dav_comptes.id", ondelete="CASCADE"))
+    url: Mapped[str | None] = mapped_column(Text)                           # collection CalDAV (en clair)
+    # Adresse iCal CHIFFRÉE : l'« adresse secrète » de Google donne accès à l'agenda à qui la connaît.
+    url_chiffree: Mapped[str | None] = mapped_column(Text)
+    intervalle_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=30)
+    derniere_synchro: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    erreur: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class AgendaEvenement(Base):
+    __tablename__ = "agenda_evenements"
+    __table_args__ = (Index("ix_agenda_evenements_periode", "utilisateur_id", "debut"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    source_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("agenda_sources.id", ondelete="CASCADE"), nullable=False, index=True)
+    utilisateur_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("utilisateurs.id", ondelete="CASCADE"), nullable=False)
+    uid: Mapped[str | None] = mapped_column(Text)
+    occurrence: Mapped[str | None] = mapped_column(Text)          # clé de l'occurrence d'un RDV répété
+    href: Mapped[str | None] = mapped_column(Text)                # ressource CalDAV (modifier / supprimer)
+    etag: Mapped[str | None] = mapped_column(Text)
+    titre: Mapped[str] = mapped_column(Text, nullable=False)
+    debut: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    fin: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    journee: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    recurrent: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    lieu: Mapped[str | None] = mapped_column(Text)
+    description: Mapped[str | None] = mapped_column(Text)

@@ -1,0 +1,330 @@
+"""
+/api/agenda — l'agenda unique — plan mails/agenda, D5 (26/11/2026)
+==================================================================
+Sources en LECTURE (agendas CalDAV des comptes DAV, abonnements iCal par adresse), fusionnées dans une
+seule vue ; les rendez-vous créés ici s'écrivent dans l'« agenda Matothèque » (une source CalDAV
+choisie par l'utilisateur), donc sur le Synology, donc sur le téléphone. Retirer une source efface sa
+copie locale, jamais rien chez le fournisseur. Chacun ne voit que SES sources (404 sinon).
+"""
+from __future__ import annotations
+
+import re
+import uuid
+from datetime import date, datetime, timedelta, timezone
+from urllib.parse import quote
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+from sqlalchemy import delete, select, update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from database import get_db
+from logger import get_logger
+from models.agenda import AgendaEvenement, AgendaSource
+from models.dav import DavCompte
+from routers.dav import exiger_utilisateur
+from services import crypto
+from services.agenda import ical, synchro
+from services.dav import carnet
+from services.dav.client import ErreurDav
+
+log = get_logger(__name__)
+router = APIRouter()
+
+COULEURS = ("#2563eb", "#16a34a", "#d97706", "#db2777", "#7c3aed", "#0d9488", "#dc2626", "#4b5563")
+MOTIF_COULEUR = r"^#[0-9a-fA-F]{6}$"
+
+
+class SourceIcsIn(BaseModel):
+    libelle: str = Field(min_length=1, max_length=100)
+    url: str = Field(min_length=10, max_length=2000)
+    couleur: str | None = Field(default=None, pattern=MOTIF_COULEUR)
+    intervalle_minutes: int = Field(default=60, ge=15, le=1440)
+
+
+class SourceCaldavIn(BaseModel):
+    dav_compte_id: str
+    url: str = Field(min_length=8, max_length=2000)
+    libelle: str | None = Field(default=None, max_length=100)
+    couleur: str | None = Field(default=None, pattern=MOTIF_COULEUR)
+
+
+class SourcePatch(BaseModel):
+    libelle: str | None = Field(default=None, min_length=1, max_length=100)
+    couleur: str | None = Field(default=None, pattern=MOTIF_COULEUR)
+    actif: bool | None = None
+    ecriture: bool | None = None
+    intervalle_minutes: int | None = Field(default=None, ge=15, le=1440)
+
+
+class EvenementIn(BaseModel):
+    titre: str = Field(min_length=1, max_length=300)
+    journee: bool = False
+    # Journée entière : « AAAA-MM-JJ » (fin INCLUSE) ; sinon instants ISO 8601 avec fuseau.
+    debut: str = Field(min_length=10, max_length=40)
+    fin: str = Field(min_length=10, max_length=40)
+    lieu: str | None = Field(default=None, max_length=300)
+    description: str | None = Field(default=None, max_length=5000)
+
+
+def _source_dict(s: AgendaSource) -> dict:
+    return {"id": str(s.id), "type": s.type, "libelle": s.libelle, "couleur": s.couleur, "actif": s.actif,
+            "ecriture": s.ecriture, "dav_compte_id": str(s.dav_compte_id) if s.dav_compte_id else None,
+            "url": s.url if s.type == "caldav" else None,   # l'adresse iCal secrète n'est jamais rendue
+            "intervalle_minutes": s.intervalle_minutes, "erreur": s.erreur,
+            "derniere_synchro": s.derniere_synchro.isoformat() if s.derniere_synchro else None}
+
+
+def _evenement_dict(e: AgendaEvenement, s: AgendaSource) -> dict:
+    return {"id": str(e.id), "source_id": str(e.source_id), "source": s.libelle, "couleur": s.couleur,
+            "titre": e.titre, "debut": e.debut.isoformat(), "fin": e.fin.isoformat(), "journee": e.journee,
+            "recurrent": e.recurrent, "lieu": e.lieu, "description": e.description,
+            "supprimable": bool(s.ecriture and s.type == "caldav" and e.href and not e.recurrent)}
+
+
+async def _mes_sources(db: AsyncSession, qui) -> list[AgendaSource]:
+    return list((await db.execute(select(AgendaSource).where(AgendaSource.utilisateur_id == qui.id)
+                                  .order_by(AgendaSource.created_at))).scalars().all())
+
+
+async def _la_mienne(db: AsyncSession, sid: str, qui) -> AgendaSource:
+    try:
+        s = await db.get(AgendaSource, uuid.UUID(sid))
+    except ValueError:
+        s = None
+    if s is None or s.utilisateur_id != qui.id:
+        raise HTTPException(404, "Agenda introuvable")
+    return s
+
+
+def _couleur_libre(sources: list[AgendaSource]) -> str:
+    prises = {s.couleur for s in sources}
+    return next((c for c in COULEURS if c not in prises), COULEURS[len(sources) % len(COULEURS)])
+
+
+def _agendas_dav(compte: DavCompte) -> list[dict]:
+    return [c for c in (compte.collections or [])
+            if c.get("type") == "agenda" and c.get("url") and "VEVENT" in (c.get("composants") or ["VEVENT"])]
+
+
+async def _synchro_immediate(db: AsyncSession, s: AgendaSource) -> str | None:
+    """Synchro tout de suite ; un échec est noté sur la source (et rendu), pas levé."""
+    sid = s.id
+    try:
+        await synchro.synchroniser_source(db, s)
+        return None
+    except ErreurDav as e:
+        await db.rollback()
+        s = await db.get(AgendaSource, sid)
+        s.erreur, s.derniere_synchro = str(e), datetime.now(timezone.utc)
+        await db.commit()
+        return str(e)
+
+
+@router.get("/agenda/sources", tags=["Agenda"])
+async def lister_sources(db: AsyncSession = Depends(get_db), qui=Depends(exiger_utilisateur)) -> dict:
+    """Mes agendas affichés + les agendas CalDAV de mes comptes DAV qu'on peut encore ajouter."""
+    sources = await _mes_sources(db, qui)
+    deja = {(str(s.dav_compte_id), s.url) for s in sources if s.type == "caldav"}
+    comptes = (await db.execute(select(DavCompte).where(DavCompte.utilisateur_id == qui.id))).scalars().all()
+    disponibles = [{"dav_compte_id": str(c.id), "compte": c.libelle, "url": a["url"], "nom": a.get("nom")}
+                   for c in comptes for a in _agendas_dav(c) if (str(c.id), a["url"]) not in deja]
+    return {"sources": [_source_dict(s) for s in sources], "disponibles": disponibles}
+
+
+@router.post("/agenda/sources/ics", status_code=201, tags=["Agenda"])
+async def ajouter_ics(body: SourceIcsIn, db: AsyncSession = Depends(get_db), qui=Depends(exiger_utilisateur)) -> dict:
+    """Abonnement iCal : l'adresse est LUE une première fois (et refusée si ce n'est pas un agenda)
+    avant d'être enregistrée, chiffrée. SORTIE INTERNET : le navigateur l'a fait confirmer."""
+    try:
+        url = synchro.normaliser_url_ics(body.url)
+        debut, fin = synchro.fenetre()
+        ical.occurrences(await synchro.telecharger_ics(url), debut, fin)
+    except ErreurDav as e:
+        raise HTTPException(422, str(e)) from e
+    except ical.ErreurIcal as e:
+        raise HTTPException(422, f"{e} Vérifiez qu'il s'agit bien de l'adresse « au format iCal ».") from e
+    sources = await _mes_sources(db, qui)
+    s = AgendaSource(utilisateur_id=qui.id, type="ics", libelle=body.libelle.strip(),
+                     couleur=body.couleur or _couleur_libre(sources), url_chiffree=crypto.encrypt(url),
+                     intervalle_minutes=body.intervalle_minutes)
+    db.add(s)
+    await db.commit()
+    sid = s.id
+    erreur = await _synchro_immediate(db, s)
+    log.info("Abonnement iCal ajouté", source=str(sid))
+    return {**_source_dict(await db.get(AgendaSource, sid)), "erreur": erreur}
+
+
+@router.post("/agenda/sources/caldav", status_code=201, tags=["Agenda"])
+async def ajouter_caldav(body: SourceCaldavIn, db: AsyncSession = Depends(get_db),
+                         qui=Depends(exiger_utilisateur)) -> dict:
+    """Un agenda d'un de MES comptes DAV (découvert par « Tester »). Le premier devient l'agenda Matothèque."""
+    try:
+        compte = await db.get(DavCompte, uuid.UUID(body.dav_compte_id))
+    except ValueError:
+        compte = None
+    if compte is None or compte.utilisateur_id != qui.id:
+        raise HTTPException(404, "Compte introuvable")
+    agenda = next((a for a in _agendas_dav(compte) if a["url"] == body.url), None)
+    if agenda is None:
+        raise HTTPException(404, "Agenda introuvable dans ce compte (cliquez « Tester » sur le compte ?)")
+    sources = await _mes_sources(db, qui)
+    if any(s.type == "caldav" and s.dav_compte_id == compte.id and s.url == body.url for s in sources):
+        raise HTTPException(409, "Cet agenda est déjà affiché")
+    s = AgendaSource(utilisateur_id=qui.id, type="caldav",
+                     libelle=(body.libelle or agenda.get("nom") or "Agenda").strip(),
+                     couleur=body.couleur or _couleur_libre(sources), dav_compte_id=compte.id, url=body.url,
+                     intervalle_minutes=15, ecriture=not any(x.ecriture for x in sources))
+    db.add(s)
+    await db.commit()
+    sid = s.id
+    erreur = await _synchro_immediate(db, s)
+    return {**_source_dict(await db.get(AgendaSource, sid)), "erreur": erreur}
+
+
+@router.patch("/agenda/sources/{sid}", tags=["Agenda"])
+async def modifier_source(sid: str, body: SourcePatch, db: AsyncSession = Depends(get_db),
+                          qui=Depends(exiger_utilisateur)) -> dict:
+    s = await _la_mienne(db, sid, qui)
+    if body.ecriture and s.type != "caldav":
+        raise HTTPException(422, "Seul un agenda CalDAV (Synology) peut recevoir les rendez-vous créés ici.")
+    if body.ecriture:
+        await db.execute(update(AgendaSource).where(AgendaSource.utilisateur_id == qui.id, AgendaSource.id != s.id)
+                         .values(ecriture=False))
+    for champ in ("libelle", "couleur", "actif", "ecriture", "intervalle_minutes"):
+        v = getattr(body, champ)
+        if v is not None:
+            setattr(s, champ, v.strip() if isinstance(v, str) else v)
+    await db.commit()
+    return _source_dict(s)
+
+
+@router.delete("/agenda/sources/{sid}", tags=["Agenda"])
+async def retirer_source(sid: str, db: AsyncSession = Depends(get_db), qui=Depends(exiger_utilisateur)) -> dict:
+    """Retire l'agenda de la vue : sa copie locale disparaît, RIEN n'est effacé chez le fournisseur."""
+    s = await _la_mienne(db, sid, qui)
+    await db.execute(delete(AgendaEvenement).where(AgendaEvenement.source_id == s.id))
+    await db.delete(s)
+    await db.commit()
+    return {"retire": True}
+
+
+@router.post("/agenda/sources/{sid}/synchroniser", tags=["Agenda"])
+async def synchroniser_source(sid: str, db: AsyncSession = Depends(get_db), qui=Depends(exiger_utilisateur)) -> dict:
+    s = await _la_mienne(db, sid, qui)
+    sid_ = s.id
+    erreur = await _synchro_immediate(db, s)
+    return {"ok": erreur is None, "erreur": erreur, "source": _source_dict(await db.get(AgendaSource, sid_))}
+
+
+@router.post("/agenda/synchroniser", tags=["Agenda"])
+async def synchroniser_tout(db: AsyncSession = Depends(get_db), qui=Depends(exiger_utilisateur)) -> dict:
+    """« Synchroniser » : relit tout de suite chacun de MES agendas actifs."""
+    resultats = []
+    for s in await _mes_sources(db, qui):
+        if s.actif:
+            libelle = s.libelle
+            resultats.append({"source": libelle, "erreur": await _synchro_immediate(db, s)})
+    return {"resultats": resultats}
+
+
+def _instant(v: str) -> datetime:
+    try:
+        d = datetime.fromisoformat(v.replace("Z", "+00:00"))
+    except ValueError as e:
+        raise HTTPException(422, f"Date illisible : {v}") from e
+    if d.tzinfo is None:
+        raise HTTPException(422, "Heure sans fuseau : envoyez un instant ISO 8601 complet.")
+    return d.astimezone(timezone.utc)
+
+
+@router.get("/agenda/evenements", tags=["Agenda"])
+async def lister_evenements(debut: str, fin: str, db: AsyncSession = Depends(get_db),
+                            qui=Depends(exiger_utilisateur)) -> dict:
+    """Les rendez-vous de mes agendas ACTIFS qui chevauchent [debut, fin[ (400 jours au plus)."""
+    a, b = _instant(debut), _instant(fin)
+    if b <= a or b - a > timedelta(days=400):
+        raise HTTPException(422, "Période invalide (400 jours au plus)")
+    sources = {s.id: s for s in await _mes_sources(db, qui) if s.actif}
+    if not sources:
+        return {"evenements": []}
+    rows = (await db.execute(select(AgendaEvenement).where(
+        AgendaEvenement.source_id.in_(list(sources)), AgendaEvenement.debut < b,
+        (AgendaEvenement.fin > a) | ((AgendaEvenement.fin == AgendaEvenement.debut) & (AgendaEvenement.debut >= a)),
+    ).order_by(AgendaEvenement.debut))).scalars().all()
+    return {"evenements": [_evenement_dict(e, sources[e.source_id]) for e in rows]}
+
+
+def _nom_ressource(uid: str) -> str:
+    return quote(re.sub(r"[^A-Za-z0-9._-]", "-", uid)) + ".ics"
+
+
+@router.post("/agenda/evenements", status_code=201, tags=["Agenda"])
+async def creer_evenement(body: EvenementIn, db: AsyncSession = Depends(get_db), qui=Depends(exiger_utilisateur)) -> dict:
+    """Crée le RDV dans l'agenda Matothèque (CalDAV) — donc sur le Synology et sur le téléphone."""
+    cible = next((s for s in await _mes_sources(db, qui) if s.ecriture and s.type == "caldav"), None)
+    if cible is None:
+        raise HTTPException(409, "Choisissez d'abord l'agenda où écrire (Paramètres › Agendas : « Agenda Matothèque »).")
+    if body.journee:
+        try:
+            d0, d1 = date.fromisoformat(body.debut[:10]), date.fromisoformat(body.fin[:10])
+        except ValueError as e:
+            raise HTTPException(422, "Dates attendues au format AAAA-MM-JJ") from e
+        if d1 < d0:
+            raise HTTPException(422, "La fin précède le début")
+        texte, uid = ical.creer_evenement(titre=body.titre.strip(), debut=d0, fin=d1 + timedelta(days=1),
+                                          lieu=body.lieu, description=body.description)
+    else:
+        t0, t1 = _instant(body.debut), _instant(body.fin)
+        if t1 < t0:
+            raise HTTPException(422, "La fin précède le début")
+        texte, uid = ical.creer_evenement(titre=body.titre.strip(), debut=t0, fin=t1, lieu=body.lieu,
+                                          description=body.description)
+    compte = await db.get(DavCompte, cible.dav_compte_id)
+    if compte is None:
+        raise HTTPException(409, "Le compte DAV de l'agenda Matothèque a été retiré.")
+    href = cible.url.rstrip("/") + "/" + _nom_ressource(uid)
+    secret = crypto.decrypt(compte.secret_chiffre) if compte.secret_chiffre else None
+    try:
+        async with carnet.client(compte.identifiant, secret, compte.tls_verifier) as cl:
+            etag = await carnet.ecrire(cl, href, texte, None, type_contenu="text/calendar; charset=utf-8")
+    except ErreurDav as e:
+        raise HTTPException(502, str(e)) from e
+    o = ical.occurrences(texte, datetime(1970, 1, 1, tzinfo=timezone.utc), datetime(2200, 1, 1, tzinfo=timezone.utc))[0]
+    e = AgendaEvenement(source_id=cible.id, utilisateur_id=qui.id, uid=uid, occurrence=None, href=href, etag=etag,
+                        titre=o["titre"], debut=o["debut"], fin=o["fin"], journee=o["journee"], recurrent=False,
+                        lieu=o["lieu"], description=o["description"])
+    db.add(e)
+    await db.commit()
+    log.info("Rendez-vous créé", source=str(cible.id))
+    return _evenement_dict(e, cible)
+
+
+@router.delete("/agenda/evenements/{eid}", tags=["Agenda"])
+async def supprimer_evenement(eid: str, db: AsyncSession = Depends(get_db), qui=Depends(exiger_utilisateur)) -> dict:
+    """Supprime un RDV de l'agenda Matothèque (sur le serveur). Les autres agendas sont en lecture seule."""
+    try:
+        e = await db.get(AgendaEvenement, uuid.UUID(eid))
+    except ValueError:
+        e = None
+    s = await db.get(AgendaSource, e.source_id) if e else None
+    if e is None or s is None or s.utilisateur_id != qui.id:
+        raise HTTPException(404, "Rendez-vous introuvable")
+    if not (s.ecriture and s.type == "caldav" and e.href):
+        raise HTTPException(409, "Cet agenda est en lecture seule dans Matothèque : "
+                                 "supprimez le rendez-vous chez son fournisseur.")
+    if e.recurrent:
+        raise HTTPException(409, "Rendez-vous répété : supprimez-le depuis votre agenda (téléphone ou Synology).")
+    compte = await db.get(DavCompte, s.dav_compte_id)
+    if compte is None:
+        raise HTTPException(409, "Le compte DAV de cet agenda a été retiré.")
+    secret = crypto.decrypt(compte.secret_chiffre) if compte.secret_chiffre else None
+    try:
+        async with carnet.client(compte.identifiant, secret, compte.tls_verifier) as cl:
+            await carnet.supprimer(cl, e.href, e.etag)
+    except ErreurDav as err:
+        raise HTTPException(409 if isinstance(err, carnet.ConflitDav) else 502, str(err)) from err
+    await db.execute(delete(AgendaEvenement).where(AgendaEvenement.source_id == s.id, AgendaEvenement.href == e.href))
+    await db.commit()
+    return {"supprime": True}

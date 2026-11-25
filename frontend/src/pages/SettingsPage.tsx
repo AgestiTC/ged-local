@@ -50,6 +50,7 @@ import UtilisateursAdmin from '../components/settings/UtilisateursAdmin'
 import JetonsAdmin from '../components/settings/JetonsAdmin'
 import AuthentificationAdmin from '../components/settings/AuthentificationAdmin'
 import AgendasContactsDav from '../components/settings/AgendasContactsDav'
+import AgendasSources from '../components/settings/AgendasSources'
 import BoitesMail from '../components/settings/BoitesMail'
 import MailjetMailing from '../components/settings/MailjetMailing'
 import { useAuthStore } from '../stores/authStore'
@@ -1952,7 +1953,7 @@ export default function SettingsPage() {
       </CollapsibleSection>
 
       <CollapsibleSection {...secProps('set-dav')} id="set-dav" icon={<CalendarDays size={16} className="text-emerald-600" />} title="Agendas et contacts">
-        <div className="pt-1"><AgendasContactsDav /></div>
+        <div className="pt-1"><AgendasContactsDav /><AgendasSources /></div>
       </CollapsibleSection>
 
       <CollapsibleSection {...secProps('set-profil')} id="set-profil" icon={<UserRound size={16} className="text-violet-600" />} title="Vos coordonnées">

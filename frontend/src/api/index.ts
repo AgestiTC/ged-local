@@ -3483,3 +3483,73 @@ export const contactsApi = {
   fusionner: (garder: string, retirer: string) =>
     apiClient.post<Contact>('/contacts/fusionner', { garder, retirer }).then(r => r.data),
 }
+
+// ─── Agenda unique (plan mails/agenda, D5) ───
+
+export interface AgendaSource {
+  id: string
+  type: 'caldav' | 'ics'
+  libelle: string
+  couleur: string
+  actif: boolean
+  /** L'« agenda Matothèque » : là où s'écrivent les rendez-vous créés ici. */
+  ecriture: boolean
+  dav_compte_id: string | null
+  url: string | null
+  intervalle_minutes: number
+  erreur: string | null
+  derniere_synchro: string | null
+}
+
+export interface AgendaDisponible { dav_compte_id: string; compte: string; url: string; nom: string | null }
+
+export interface AgendaEvenement {
+  id: string
+  source_id: string
+  source: string
+  couleur: string
+  titre: string
+  /** Instants ISO (UTC). Journée entière : début à 00:00 UTC du jour, fin = lendemain du dernier jour. */
+  debut: string
+  fin: string
+  journee: boolean
+  recurrent: boolean
+  lieu: string | null
+  description: string | null
+  supprimable: boolean
+}
+
+export interface AgendaEvenementIn {
+  titre: string
+  journee: boolean
+  /** Journée entière : « AAAA-MM-JJ » (fin incluse) ; sinon instants ISO avec fuseau. */
+  debut: string
+  fin: string
+  lieu?: string | null
+  description?: string | null
+}
+
+export const agendaApi = {
+  sources: () =>
+    apiClient.get<{ sources: AgendaSource[]; disponibles: AgendaDisponible[] }>('/agenda/sources').then(r => r.data),
+  /** SORTIE INTERNET (agenda Gmail…) : à faire confirmer avant l'appel. */
+  ajouterIcs: (libelle: string, url: string, intervalle_minutes = 60) =>
+    apiClientLong.post<AgendaSource>('/agenda/sources/ics', { libelle, url, intervalle_minutes }).then(r => r.data),
+  ajouterCaldav: (dav_compte_id: string, url: string, libelle?: string) =>
+    apiClientLong.post<AgendaSource>('/agenda/sources/caldav', { dav_compte_id, url, libelle }).then(r => r.data),
+  modifier: (id: string, champs: Partial<Pick<AgendaSource, 'libelle' | 'couleur' | 'actif' | 'ecriture' | 'intervalle_minutes'>>) =>
+    apiClient.patch<AgendaSource>(`/agenda/sources/${id}`, champs).then(r => r.data),
+  retirer: (id: string) => apiClient.delete(`/agenda/sources/${id}`).then(r => r.data),
+  synchroniserSource: (id: string) =>
+    apiClientLong.post<{ ok: boolean; erreur: string | null; source: AgendaSource }>(`/agenda/sources/${id}/synchroniser`)
+      .then(r => r.data),
+  synchroniser: () =>
+    apiClientLong.post<{ resultats: { source: string; erreur: string | null }[] }>('/agenda/synchroniser').then(r => r.data.resultats),
+  evenements: (debut: Date, fin: Date) =>
+    apiClient.get<{ evenements: AgendaEvenement[] }>('/agenda/evenements', {
+      params: { debut: debut.toISOString(), fin: fin.toISOString() },
+    }).then(r => r.data.evenements),
+  /** Écrit le RDV dans l'agenda Matothèque (Synology) : il apparaît sur le téléphone. */
+  creer: (ev: AgendaEvenementIn) => apiClientLong.post<AgendaEvenement>('/agenda/evenements', ev).then(r => r.data),
+  supprimer: (id: string) => apiClientLong.delete(`/agenda/evenements/${id}`).then(r => r.data),
+}
