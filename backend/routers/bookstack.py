@@ -22,6 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from database import get_db
 from logger import get_logger
 from services.bookstack_service import BookStackService
+from utils.erreurs import motif
 
 log = get_logger(__name__)
 router = APIRouter()
@@ -82,7 +83,7 @@ async def list_targets() -> dict:
         chapitres = await service.list_chapters()
     except Exception as exc:
         log.warning("BookStack targets indisponibles", erreur=str(exc))
-        raise HTTPException(status_code=502, detail=f"BookStack injoignable : {exc}")
+        raise HTTPException(status_code=502, detail=f"BookStack injoignable : {motif(exc)}")
     # Étagères en option : leur absence ne doit pas empêcher de publier.
     try:
         etageres = await service.list_shelves()
@@ -191,7 +192,7 @@ async def suggest(body: SuggestRequest, db: AsyncSession = Depends(get_db)) -> d
         chapitres = await service.list_chapters()
     except Exception as exc:
         log.warning("BookStack injoignable (suggest)", erreur=str(exc))
-        raise HTTPException(status_code=502, detail=f"BookStack injoignable : {exc}")
+        raise HTTPException(status_code=502, detail=f"BookStack injoignable : {motif(exc)}")
 
     # Contexte compact pour le LLM : id + nom des livres, chapitres rattachés.
     lignes_livres = "\n".join(
