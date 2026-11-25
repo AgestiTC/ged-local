@@ -329,7 +329,7 @@ Plan : [docs/plan-liste-modeles.md](docs/plan-liste-modeles.md) · branche `feat
   fichier de log, rien dans le journal d'activité, conversation non conservée.
 - [ ] **Écrans non contrôlés à l'œil** lors de la vérification : Regroupements, modèle préféré
   d'un prompt, page Hugging Face, diagnostic IA, contenu du tableau comparatif (structure vue).
-- [~] *(audit 24/11 : 5 constats refermés (étape 5 et v1.216.1) ; reste : tests de rendu des écrans, intertitres pour lecteur d'écran, état GECO en retard après enregistrement.)* **Constats mineurs des relectures, non traités** :
+- [~] *(audit 24/11 : 5 constats refermés (étape 5 et v1.216.1) ; 25/11 : état GECO en retard corrigé (v1.224.1), intertitres laissés tels quels (choix de Thomas) ; reste : tests de rendu des écrans.)* **Constats mineurs des relectures, non traités** :
   - ~~pas de longueur maximale sur les champs « modèle » des requêtes~~ — fait v1.216.1 (200 caractères,
     refus 422 avant toute lecture de liste) ;
   - ~~le nom contrôlé est nettoyé de ses espaces, mais c'est le nom brut qui part vers Ollama~~ — fait
@@ -341,9 +341,13 @@ Plan : [docs/plan-liste-modeles.md](docs/plan-liste-modeles.md) · branche `feat
     validés à l'écriture~~ — fait à l'étape 5 (défaut, par usage, vision, modèle préféré d'un
     prompt, modèle d'un regroupement) ;
   - pas de test de rendu des écrans eux-mêmes (seuls l'utilitaire et le composant sont testés) ;
-  - intertitres de groupe peu lisibles par un lecteur d'écran ;
-  - après enregistrement de l'adresse GECO, l'état affiché peut rester l'ancien quelques
-    secondes (propagation du réglage entre les deux processus du backend).
+  - ~~intertitres de groupe peu lisibles par un lecteur d'écran~~ — *laissé tel quel le 25/11 : les
+    `<optgroup>` « GECO » / « MATO » sont un choix de Thomas (« l'utilisateur veut voir MATO ») ;
+    l'option GECO dit déjà « · internet ». À rouvrir seulement s'il veut un libellé plus long.* ;
+  - ~~après enregistrement de l'adresse GECO, l'état affiché peut rester l'ancien quelques
+    secondes (propagation du réglage entre les deux processus du backend)~~ — fait v1.224.1 :
+    l'enregistrement seul de l'adresse attendait déjà 2,5 s ; le bouton « Enregistrer » global
+    rechargeait tout de suite, il recharge maintenant une seconde fois après 2,5 s (liste + voyants).
 - [x] **Documentation** — `README-UTILISATEUR.md` (§ 7) et `CLAUDE.md` mis à jour avec l'étape 5.
 - [x] *(FAIT v1.214.1, 24/11 : route, ses tests et le faux e2e supprimés.)* **Ménage** — `GET /api/generate/models` n'a plus d'appelant dans l'interface (seulement
   `frontend/e2e/fixtures.ts`, dont le commentaire est périmé) : à supprimer ou à aligner.

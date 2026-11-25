@@ -683,6 +683,18 @@ export default function SettingsPage() {
       setOllamaInconnu(s.ollama.etat === 'inconnu')
       setStatuts(prec => ({ tika: s.tika.ok, ollama: s.ollama.etat === 'inconnu' ? null : s.ollama.ok, ollama_direct: prec.ollama_direct, aiguilleur: prec.aiguilleur, clamav: s.clamav?.ok ?? false, bookstack: s.bookstack?.ok ?? false }))
       chargerModeles()
+      // Même précaution que l'enregistrement seul de l'adresse GECO : l'autre process du backend
+      // relit les réglages au plus toutes les 2 s, le rechargement immédiat ci-dessus peut tomber
+      // sur lui et afficher l'ANCIEN état (liste GECO, voyants). On recharge une seconde fois.
+      window.clearTimeout(rechargeGeco.current)
+      rechargeGeco.current = window.setTimeout(() => {
+        chargerModeles()
+        systemApi.services().then(s2 => {
+          setOllamaInconnu(s2.ollama.etat === 'inconnu')
+          setStatuts(prec => ({ ...prec, tika: s2.tika.ok, ollama: s2.ollama.etat === 'inconnu' ? null : s2.ollama.ok,
+            clamav: s2.clamav?.ok ?? false, bookstack: s2.bookstack?.ok ?? false }))
+        }).catch(() => { /* les voyants gardent l'état du premier rechargement */ })
+      }, 2500)
     } catch (e) {
       toast.error(extractApiError(e))
     } finally {
