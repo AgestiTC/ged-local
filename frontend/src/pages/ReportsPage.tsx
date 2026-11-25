@@ -30,7 +30,7 @@ import ResultPanel from '../components/reports/ResultPanel'
 import ChatPanel from '../components/reports/ChatPanel'
 import { FolderSearch, Sparkles, Settings2, ChevronDown, Loader2, FileType2, FileText, MessageSquare } from 'lucide-react'
 import { clsx } from 'clsx'
-import { compareApi, consignesApi, documentsApi, generateApi, suivreJob, templatesApi, type GrilleCorrection } from '../api'
+import { compareApi, consignesApi, documentsApi, generateApi, templatesApi, type GrilleCorrection, type JobInfo } from '../api'
 import { candidatsDepuisSousDossiers, groupesParDossier, repartirDossierConsultation, type DocChemin, type SousDossier } from '../utils/groupesParDossier'
 import { dossierCommun, nomCandidat } from '../utils/dossierCommun'
 import { correspondAuMotif, estGrilleARemplir, resoudreConsigne } from '../utils/consigneVariables'
@@ -53,6 +53,11 @@ export default function ReportsPage() {
   const toast = useToast()
   const confirmer = useConfirmation()
   const [isFilling, setIsFilling] = useState(false)
+  // Remplissage suivi dans le panneau Résultat (attente, avancement, lien du .docx).
+  const [fillJobId, setFillJobId] = useState<string | null>(null)
+  // Le panneau se remonte si l'on quitte puis retrouve ce mode : une fin ne se signale (et ne se
+  // télécharge) qu'une fois par tâche.
+  const fillSignale = useRef<string | null>(null)
 
   const [selectedTemplateId, setSelectedTemplateId] = useState<string | undefined>()
   const [docTab, setDocTab] = useState<'parcourir' | 'assistant'>('parcourir')
@@ -103,7 +108,8 @@ export default function ReportsPage() {
   // Un rapport terminé dans un projet ouvert s'y rattache (le texte est aussi dans l'état).
   useEffect(() => { if (rapportFinal && jobId) rattacher('job', jobId, 'Rapport') }, [rapportFinal, jobId, rattacher])
 
-  // Remplir un modèle DOCX (tâche durable) → suit le job puis télécharge le fichier produit.
+  // Remplir un modèle DOCX (tâche durable) → le panneau Résultat suit le job (RemplissageProgress),
+  // puis le fichier se télécharge ; le lien reste affiché dans le panneau.
   const remplirTemplate = async () => {
     if (!selectedTemplateId) { toast.error('Sélectionnez un modèle Word (.docx)'); return }
     if (selectedIds.size === 0) { toast.error('Sélectionnez au moins un document'); return }
@@ -118,19 +124,29 @@ export default function ReportsPage() {
         instructions: prompt.trim() || undefined,
         model,
       })
-      const job = await suivreJob(job_id)
-      if (job.statut === 'completed') {
-        rattacher('job', job_id, 'Modèle rempli')
-        const a = document.createElement('a')
-        a.href = generateApi.fillTemplateDownloadUrl(job_id)
-        a.click()
-        toast.success('Modèle rempli — téléchargement du .docx')
-      } else {
-        toast.error(`Remplissage échoué : ${job.erreur ?? 'Ollama ?'}`)
-      }
+      setFillJobId(job_id)   // la suite (fin, échec) arrive par remplissageTermine / remplissageEchoue
     } catch {
       toast.error('Remplissage impossible (Ollama ?)')
-    } finally { setIsFilling(false) }
+      setIsFilling(false)
+    }
+  }
+
+  const remplissageTermine = (job: JobInfo) => {
+    setIsFilling(false)
+    if (fillSignale.current === job.id) return
+    fillSignale.current = job.id
+    rattacher('job', job.id, 'Modèle rempli')
+    const a = document.createElement('a')
+    a.href = generateApi.fillTemplateDownloadUrl(job.id)
+    a.click()
+    toast.success('Modèle rempli — téléchargement du .docx (le lien reste dans « Résultat »)')
+  }
+
+  const remplissageEchoue = (message: string) => {
+    setIsFilling(false)
+    if (fillSignale.current === fillJobId) return
+    fillSignale.current = fillJobId
+    toast.error(message)
   }
 
   const lancerComparaison = async () => {
@@ -655,6 +671,9 @@ export default function ReportsPage() {
           <ResultPanel
             isComparatif={isComparatif}
             compareJobId={compareJobId}
+            remplissageJobId={isTemplate ? fillJobId : null}
+            onRemplissageTermine={remplissageTermine}
+            onRemplissageEchec={remplissageEchoue}
             groupeNoms={groupes.map(g => g.nom)}
             onComparatifComplete={() => {
               if (compareJobId) rattacher('job', compareJobId, 'Tableau comparatif')
