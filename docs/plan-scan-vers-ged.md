@@ -338,7 +338,7 @@ le bouton général est sur *IA GECO* — même règle que « Auto reste LOCAL �
 
 #### Étapes
 
-1. **5.1 — Contrat, stockage, validation (sans IA).** Colonne `scans.proposition_ia` (JSONB :
+1. ✅ **5.1 — Contrat, stockage, validation (sans IA)** *(codée le 25/11, `services/scan_proposition.py`, branche `feat/scan-rangement-ia`)*. Colonne `scans.proposition_ia` (JSONB :
    `par`, `modele`, `version_prompt`, `cree_le`, reconnaissance, profil, destination, nom, tags,
    confiance, raison), ajoutée à chaud par `database.py`. Clé `scan.rangement` au registre.
    Fonction **pure** `valider_proposition(brut, profils, destinations)` : profil actif, destination

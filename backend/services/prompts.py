@@ -1203,3 +1203,31 @@ _enregistrer(Prompt(
         "bloc de code."
     ),
 ))
+
+_enregistrer(Prompt(
+    cle="scan.rangement",
+    usage="analyse",
+    sortie="json",
+    description="Scans : reconnaissance d'un scan de la boîte (type, émetteur, date, objet) et proposition de "
+                "rangement — profil, dossier de la liste fermée, tags (services/scan_proposition.py ; plan scans, phase 5).",
+    texte="Tu aides une famille à ranger ses papiers scannés. Tu lis le texte OCR d'un scan et tu "
+    "proposes où le ranger. Tu n'inventes RIEN : un champ que le texte ne montre pas vaut null.\n\n"
+    "Profils de rangement (nom — mots-clés) :\n{profils}\n\n"
+    "Dossiers autorisés, par profil (recopie EXACTEMENT un chemin de cette liste) :\n{destinations}\n\n"
+    "{indices}"
+    "Ce que l'analyse a déjà trouvé :\n{metadonnees}\n\n"
+    "Texte OCR du scan (peut être tronqué ou bruité) :\n\"\"\"\n{texte}\n\"\"\"\n\n"
+    "Règles :\n"
+    "- \"profil\" : le nom exact d'un profil de la liste, ou null si aucun ne convient ;\n"
+    "- \"destination\" : un chemin de la liste, rattaché à ce profil, le plus précis qui convient ; null sinon ;\n"
+    "- \"date\" : la date du document (émission), au format AAAA-MM-JJ, ou null ;\n"
+    "- \"tags\" : 0 à 5 mots courts, en français, utiles pour retrouver la pièce ;\n"
+    "- \"nouveau_profil\" : seulement si \"profil\" est null, un profil à créer {{\"nom\", \"destination\"}} ; sinon null ;\n"
+    "- \"confiance\" : entre 0 et 1, basse si le texte est pauvre ou ambigu.\n\n"
+    "Réponds UNIQUEMENT par un objet JSON, en français, sans texte autour :\n"
+    '{{"type": str|null, "emetteur": str|null, "date": str|null, "objet": str|null, '
+    '"profil": str|null, "destination": str|null, "tags": [str], '
+    '"nouveau_profil": {{"nom": str, "destination": str}}|null, '
+    '"confiance": nombre, "raison": "<une phrase : les indices lus>"}}',
+    variables=("profils", "destinations", "indices", "metadonnees", "texte"),
+))

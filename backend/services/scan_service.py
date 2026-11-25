@@ -43,6 +43,8 @@ from services import smb_chemins
 log = get_logger(__name__)
 
 PLACEHOLDERS = ("{date}", "{annee}", "{mois}", "{heure}", "{profil}", "{nom}", "{n}")
+#: Remplis par la reconnaissance IA du scan (plan scans, phase 5) ; vides sans elle.
+PLACEHOLDERS_IA = ("{emetteur}", "{type}", "{objet}")
 COLLISIONS_MAX = 50
 
 
@@ -63,10 +65,12 @@ def nom_sur(nom: str) -> str:
 
 
 def formater_nom(modele: str | None, *, profil_nom: str, nom_origine: str, quand: datetime | None = None,
-                 n: int | None = None) -> str:
+                 n: int | None = None, extras: dict[str, str | None] | None = None) -> str:
     """
     Applique le modèle de nom du profil. L'extension d'origine est conservée (un PDF reste un
     PDF). `{n}` n'apparaît que sur collision ; s'il n'est pas dans le modèle, on suffixe `_(n)`.
+    `extras` : ce que l'IA a reconnu (`emetteur`, `type`, `objet`), remplace `{emetteur}` /
+    `{type}` / `{objet}` une fois passé par `slug` ; absent = placeholder vidé.
     """
     quand = quand or datetime.now(tz=timezone.utc)
     origine = Path(nom_sur(nom_origine))
@@ -77,6 +81,9 @@ def formater_nom(modele: str | None, *, profil_nom: str, nom_origine: str, quand
         "{heure}": quand.strftime("%H%M"), "{profil}": slug(profil_nom), "{nom}": slug(origine.stem, "scan"),
         "{n}": str(n) if n else "",
     }
+    for cle in PLACEHOLDERS_IA:
+        val = (extras or {}).get(cle.strip("{}"))
+        valeurs[cle] = slug(val, "") if val else ""
     base = modele
     for cle, val in valeurs.items():
         base = base.replace(cle, val)
@@ -401,6 +408,8 @@ def serialiser(s: Scan, d: Document | None = None, m: MetadonneeIA | None = None
             "resume": (m.resume or "")[:300] if m else "",
         },
         "proposition": proposition,
+        # Proposition de l'IA (phase 5) : {"local": {...}, "geco": {...}} ou None tant qu'elle n'a pas tourné.
+        "proposition_ia": s.proposition_ia or None,
     }
 
 

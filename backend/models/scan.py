@@ -60,7 +60,8 @@ class ScanProfil(Base):
     # et au texte OCR). Vides = le profil n'est jamais proposé, seulement choisi à la main.
     mots_cles: Mapped[list | None] = mapped_column(JSONB, default=list)
     modele_nom: Mapped[str | None] = mapped_column(Text, default=MODELE_NOM_DEFAUT,
-                                                   comment="{date} {annee} {mois} {heure} {profil} {nom} {n}")
+                                                   comment="{date} {annee} {mois} {heure} {profil} {nom} {n} "
+                                                           "+ reconnus par l'IA : {emetteur} {type} {objet}")
     # {source: vitre|chargeur, recto_verso: bool, couleur: couleur|gris|nb, dpi: int}
     reglages: Mapped[dict | None] = mapped_column(JSONB, default=dict)
     scanner_id: Mapped[uuid.UUID | None] = mapped_column(
@@ -91,6 +92,11 @@ class Scan(Base):
     session_dir: Mapped[str | None] = mapped_column(Text)
     reglages: Mapped[dict | None] = mapped_column(JSONB, comment="réglages effectivement demandés au scanner")
     erreur: Mapped[str | None] = mapped_column(Text)
+    # Proposition de rangement par l'IA (plan scans, phase 5) : {"local": {...}, "geco": {...}},
+    # chaque entrée validée par `scan_proposition.valider_proposition` (profil, destination dans la
+    # liste fermée, nom, tags, reconnaissance, confiance, raison) + modèle et version du prompt.
+    # En base, jamais en mémoire : le backend tourne sur plusieurs processus.
+    proposition_ia: Mapped[dict | None] = mapped_column(JSONB)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
     range_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
