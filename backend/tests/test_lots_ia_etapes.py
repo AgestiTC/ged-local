@@ -228,6 +228,20 @@ class TestClaimCollant:
         assert set(await types_de(fabrique, ids)) == {"sync_source"}
         assert await etat(fabrique) is None              # aucune logique d'étape côté io
 
+    @pytest.mark.asyncio
+    async def test_tika_principal_absent_les_taches_tika_de_fond_attendent(self, fabrique):
+        """25/11/2026 : PC-GAME éteint → synchro et reprise du contenu restent en file (pas d'échec,
+        pas de repli sur le Tika du LXC) ; le reste de la classe part normalement."""
+        await ajouter(fabrique, "sync_source", 1)
+        await ajouter(fabrique, "ia_contenu", 1)
+        await ajouter(fabrique, "ia_enrich", 1)
+        assert await jw._claim("io", 5, exclus=jw.TIKA_FOND_TYPES) == []
+        pris = await jw._claim("gpu", 5, exclus=jw.TIKA_FOND_TYPES)
+        assert set(await types_de(fabrique, pris)) == {"ia_enrich"}
+        # Retour du principal : elles repartent.
+        assert set(await types_de(fabrique, await jw._claim("io", 5))) == {"sync_source"}
+        assert set(await types_de(fabrique, await jw._claim("gpu", 5))) == {"ia_contenu"}
+
 
 # ─── 3. Priorités inchangées ─────────────────────────────────────────────────
 

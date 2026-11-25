@@ -78,6 +78,13 @@ FOND_TYPES: frozenset[str] = frozenset({"inventaire_scan", "inventaire_nuit", "i
 CONCURRENCE_FOND = 1
 CLASSES: tuple[str, ...] = ("gpu", "io", "fond")
 
+# Tâches de FOND qui passent par Tika (25/11/2026) : tant que le Tika principal (PC-GAME) ne répond
+# pas et qu'un repli est réglé, le worker ne les DÉMARRE pas — elles attendent en file, sans échouer,
+# et repartent seules quand il revient (`tika_service.principal_absent`). Le repli du LXC reste aux
+# tâches qu'on attend devant l'écran (dépôt, upload, finalisation d'un scan). Une tâche déjà partie
+# se termine comme avant (avec le repli si besoin) : c'est le flot de la nuit qu'on arrête.
+TIKA_FOND_TYPES: frozenset[str] = frozenset({"sync_source", "indexation", "index_connector", "ia_contenu"})
+
 
 def classe_tache(type_job: str) -> str:
     """Classe d'une tâche pour le budget de concurrence : 'gpu' (Ollama), 'fond' (inventaire) ou 'io'.
@@ -641,7 +648,18 @@ async def _claim_lots_par_etape(db, types: list[str], libres: int, ordre) -> lis
     return [i for i, _t in pris if not (i in ids_vus or ids_vus.add(i))]
 
 
-async def _claim(classe: str, libres: int, interactifs_seulement: bool = False) -> list[str]:
+async def _tika_principal_absent() -> bool:
+    """`tika_service.principal_absent`, sans jamais lever : un doute ne doit pas figer la file."""
+    try:
+        from services.tika_service import principal_absent
+        return await principal_absent()
+    except Exception as e:  # noqa: BLE001
+        log.warning("État du Tika principal illisible", erreur=str(e))
+        return False
+
+
+async def _claim(classe: str, libres: int, interactifs_seulement: bool = False,
+                 exclus: frozenset[str] = frozenset()) -> list[str]:
     """Réserve atomiquement jusqu'à `libres` jobs pending d'une CLASSE donnée ('gpu'|'io'),
     pending → running (FOR UPDATE SKIP LOCKED), en FIFO au sein de la classe.
 
@@ -660,7 +678,7 @@ async def _claim(classe: str, libres: int, interactifs_seulement: bool = False) 
     masqué tant que la file était saturée de synchros ; dès qu'elle se vide, la course se perd."""
     if libres <= 0:
         return []
-    types = [t for t in _HANDLERS if classe_tache(t) == classe]
+    types = [t for t in _HANDLERS if classe_tache(t) == classe and t not in exclus]
     if interactifs_seulement:   # pause IA : seules les tâches de « Créer » partent
         types = [t for t in types if priorite(t) == 0]
     if not types:
@@ -742,6 +760,7 @@ async def _worker_loop() -> None:
     # On mémorise la classe de chaque tâche en cours → budget de slots suivi PAR CLASSE.
     en_cours: dict[asyncio.Task, str] = {}
     prochaine_relecture = 0.0
+    tika_absent_avant = False   # pour ne journaliser que les CHANGEMENTS d'état du Tika principal
     while True:
         try:
             await _relire_annulations()   # propage les annulations demandées via la base
@@ -765,11 +784,21 @@ async def _worker_loop() -> None:
             # les tâches en cours se terminent ; l'I/O (synchro, réorg) continue.
             # Hors de la PLAGE HORAIRE des lots (étape 4 du plan lots IA) : même conduite que la pause.
             ia_pause = runtime_config.lots_ia_suspendus()
+            # Tika principal absent (PC-GAME éteint) : les tâches de fond qui passent par Tika attendent.
+            tika_absent = await _tika_principal_absent()
+            if tika_absent != tika_absent_avant:
+                if tika_absent:
+                    log.warning("Tika principal injoignable — tâches de fond en attente",
+                                types=sorted(TIKA_FOND_TYPES))
+                else:
+                    log.info("Tika principal revenu — tâches de fond reprises")
+                tika_absent_avant = tika_absent
+            exclus = TIKA_FOND_TYPES if tika_absent else frozenset()
             claimed = 0
             for classe in CLASSES:
                 actifs = sum(1 for c in en_cours.values() if c == classe)
                 ids = await _claim(classe, _budget(classe) - actifs,
-                                   interactifs_seulement=(classe == "gpu" and ia_pause))
+                                   interactifs_seulement=(classe == "gpu" and ia_pause), exclus=exclus)
                 for jid in ids:
                     t = asyncio.create_task(_run(jid))
                     en_cours[t] = classe

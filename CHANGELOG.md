@@ -6,6 +6,28 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.226.0] — 2026-11-25 — Le LXC ne se fige plus quand le PC-GAME est éteint
+
+Nuit du 22/11 : le LXC « docker » s'est figé deux fois ~40 min, et Linux a tué des applications
+faute de mémoire (lycostorrent, seedmover, dashfav…). Le PC-GAME était injoignable. Tout le travail
+de fond de Matothèque était alors retombé sur le Tika de secours du LXC, qui fait de l'OCR sur
+2 cœurs sans aucune limite de mémoire.
+
+### Modifié
+- **Tant que le Tika du PC-GAME ne répond pas**, Matothèque ne démarre plus les tâches de fond qui
+  passent par Tika : synchros du NAS, indexation, connecteurs, reprise du contenu. Elles **attendent
+  en file, sans échouer**, et repartent seules au retour du PC-GAME. Le journal le dit
+  (« Tika principal injoignable — tâches de fond en attente » / « … revenu »). Ce que tu attends
+  devant l'écran (dépôt, upload, scan) bascule toujours sur le Tika de secours. Une tâche déjà en
+  cours se termine comme avant.
+- **Plafond mémoire de 2 Go, sans swap, pour Tika et ClamAV**, dans les composes du dépôt (LXC et
+  NAS). Un manque de mémoire tue alors Tika seul, qui redémarre, au lieu de figer toutes les
+  applications du LXC.
+
+### Étape côté prod (déjà faite le 25/11)
+- `/opt/docflow/docker-compose.yml` plafonné de la même façon (copie :
+  `docker-compose.yml.avant-plafonds-memoire`), Tika et ClamAV recréés.
+
 ## [v1.225.1] — 2026-11-25 — Congés de naissance : la vérification en ligne couvre 7 règles de plus
 
 ### Modifié

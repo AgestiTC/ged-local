@@ -101,6 +101,14 @@ services:
     image: apache/tika:4.0.0-full          # variante avec Tesseract (OCR fra+eng)
     container_name: docflow_tika
     restart: unless-stopped
+    # Plafond mémoire (25/11/2026) : nuit du 22/11, l'OCR du Tika de repli a vidé la mémoire du LXC
+    # partagé — OOM killer, LXC figé ~40 min deux fois. Plafonné, un manque de mémoire tue Tika
+    # SEUL (il redémarre) au lieu de geler toutes les applications. Sans swap : un Tika qui swappe
+    # ralentit tout le LXC. Chaque JVM (serveur + process forké de l'OCR) prend 35 % du plafond.
+    mem_limit: 2g
+    memswap_limit: 2g
+    environment:
+      JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=35"
     ports:
       - "9998:9998"
     networks:
@@ -114,6 +122,10 @@ services:
     image: clamav/clamav:latest
     container_name: docflow_clamav
     restart: unless-stopped
+    # Plafond mémoire (25/11/2026, même raison que Tika) : clamd tient ~760 Mo et ~le double pendant
+    # le rechargement quotidien des signatures (ancienne + nouvelle base) — 2 Go laissent la marge.
+    mem_limit: 2g
+    memswap_limit: 2g
     healthcheck:
       test: ["CMD", "clamdcheck.sh"]
       interval: 30s
