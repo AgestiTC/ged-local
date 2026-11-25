@@ -627,7 +627,7 @@ mieux que le texte libre sans le perdre.
 - [~] *(v1.229.0 : place, heures/semaine et vacances ajoutées à la comparaison ; reste : grilles côte à côte jour par jour et besoins du foyer.)* **Comparer deux candidates jour par jour** : mettre les grilles côte à côte — et, si les
       besoins du foyer sont saisis, **montrer les jours non couverts**. Un mercredi hachuré chez
       l'une et pas chez l'autre départage plus sûrement qu'un tarif.
-- [ ] **Pré-remplir le contrat** : les heures par semaine se **déduisent** de la grille retenue,
+- [x] *(v1.230.0, 25/11 : `horaires.champs_contrat` — pré-remplissage à la création + bouton « Reprendre la grille de la fiche », refusé si signé ou sans grille.)* **Pré-remplir le contrat** : les heures par semaine se **déduisent** de la grille retenue,
       au lieu d'être recalculées de tête et recopiées. C'est le chiffre qui fonde la
       mensualisation — une erreur ici se propage au salaire de toute l'année. Le contrat reste
       corrigeable : la grille annoncée n'est pas forcément la grille négociée.

@@ -6,6 +6,25 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.230.0] — 2026-11-25 — Contrat nounou : les heures viennent de la grille
+
+### Ajouté
+- **Un nouveau contrat se préremplit avec la grille d'horaires de la fiche** : jours d'accueil,
+  horaires, jours par semaine, heures par jour (seulement si tous les jours ont la même durée) et
+  **heures par semaine**. Ce dernier chiffre fonde la mensualisation : il n'est plus recopié de
+  tête. Tout reste corrigeable à la main, puisque la grille annoncée n'est pas forcément celle qui
+  sera négociée.
+- **Contrat déjà créé : bouton « Reprendre la grille de la fiche »** dans la section « Jours et
+  horaires ». Après confirmation, il remplace ces cinq champs et eux seuls : le taux, les congés
+  et les frais ne bougent pas. Il est refusé sur un contrat signé (il faut alors un avenant) et
+  quand la fiche n'a pas de grille.
+
+### Corrigé
+- Dans l'écran du contrat, les champs ne se mettaient pas à jour après « Remplir avec un
+  exemple » sans recharger la page. Ils se rafraîchissent maintenant dès que leur valeur change.
+
+Aucune étape applicative.
+
 ## [v1.229.0] — 2026-11-25 — Fiche nounou : place, vacances et grille d'horaires
 
 ### Ajouté
