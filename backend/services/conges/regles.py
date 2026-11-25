@@ -26,9 +26,9 @@ l'écran le signale au lieu de calculer faux en silence.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 
-VERIFIE_LE = date(2026, 9, 28)
+VERIFIE_LE = date(2026, 11, 25)
 
 URL_F2265 = "https://www.service-public.gouv.fr/particuliers/vosdroits/F2265"
 URL_F3156 = "https://www.service-public.gouv.fr/particuliers/vosdroits/F3156"
@@ -36,6 +36,7 @@ URL_AMELI_MATERNITE = ("https://www.ameli.fr/assure/droits-demarches/famille/"
                        "maternite-paternite-adoption/conge-maternite")
 URL_AMELI_CSN = ("https://www.ameli.fr/assure/droits-demarches/famille/"
                  "maternite-paternite-adoption/conge-supplementaire-naissance")
+URL_F2405 = "https://www.service-public.gouv.fr/particuliers/vosdroits/F2405"
 
 SOURCES = [
     {"libelle": "Congé de maternité d'une salariée — service-public.gouv.fr (maj. 01/06/2026)",
@@ -46,6 +47,8 @@ SOURCES = [
      "url": URL_AMELI_MATERNITE},
     {"libelle": "Congé supplémentaire de naissance — ameli.fr",
      "url": URL_AMELI_CSN},
+    {"libelle": "Jours fériés et ponts dans le secteur privé — service-public.gouv.fr",
+     "url": URL_F2405},
     {"libelle": "Code du travail, articles L1225-46-2 à L1225-46-7 — Légifrance",
      "url": "https://www.legifrance.gouv.fr/codes/section_lc/LEGITEXT000006072050/LEGISCTA000053271681/"},
     {"libelle": "Décret n° 2026-419 du 30 mai 2026 — Légifrance",
@@ -120,7 +123,8 @@ PATERNITE_PREAVIS_MOIS = 1               # date présumée ET dates de congé : 
 
 CSN_MOIS_POSSIBLES = (0, 1, 2)           # 0 = ne pas le prendre ; fractionnable en 2 × 1 mois
 CSN_DELAI_MOIS = 9                       # chaque période DÉBUTE dans les 9 mois (art. D. 1225-11-3)
-CSN_PREAVIS_MOIS = 1                     # réduit à 15 jours dans un cas précis — voir ci-dessous
+CSN_PREAVIS_MOIS = 1                     # réduit dans un cas précis — voir ci-dessous
+CSN_PREAVIS_REDUIT_JOURS = 15
 CSN_OUVERTURE = date(2026, 7, 1)
 # Enfants nés entre le 1ᵉʳ janvier et le 30 juin 2026 : le délai de 9 mois court à partir du
 # 1ᵉʳ juillet 2026 (régime transitoire, décret n° 2026-419, art. 2 ; ameli.fr).
@@ -136,8 +140,9 @@ CSN_INDEMNISATION = (
 # rien, un rappel en retard coûte le congé — et l'interprétation exacte du cas réduit se
 # vérifie mieux auprès de l'employeur qu'avec un calcul.
 CSN_NOTE_PREAVIS = (
-    "Délai légal : 1 mois avant le début (réduit à 15 jours si le congé suit immédiatement le "
-    "congé de paternité ou d'accueil). Le rappel est posé un mois avant, par prudence."
+    f"Délai légal : {CSN_PREAVIS_MOIS} mois avant le début (réduit à {CSN_PREAVIS_REDUIT_JOURS} "
+    "jours si le congé suit immédiatement le congé de paternité ou d'accueil). Le rappel est posé "
+    "un mois avant, par prudence."
 )
 
 
@@ -151,7 +156,30 @@ CSN_NOTE_PREAVIS = (
 # règle sans relecture humaine. Une phrase introuvable veut dire « relire la page », pas « la
 # loi a changé » — l'administration reformule aussi.
 #
-# Relevé le 28/09/2026 : les 16 phrases sont présentes sur les 4 pages.
+# Relevé le 28/09/2026 : les 16 phrases sont présentes sur les 4 pages. Le 25/11/2026 : + préavis
+# et régime transitoire du congé supplémentaire (ameli), + fériés mobiles de l'année (F2405) —
+# 23 phrases sur 5 pages, toutes présentes.
+
+_JOURS = ("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche")
+_MOIS = ("janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre",
+         "octobre", "novembre", "décembre")
+
+
+def _en_lettres(n: int) -> str:
+    """Les pages écrivent « un mois » en lettres ; au-delà, on garde le chiffre."""
+    return {1: "un", 2: "deux"}.get(n, str(n))
+
+
+def _jour_mois(d: date) -> str:
+    """« 1er juillet », « 30 juin » — comme dans le texte courant des pages."""
+    return f"{'1er' if d.day == 1 else d.day} {_MOIS[d.month - 1]}"
+
+
+def _date_tableau(d: date) -> str:
+    """« lundi 6 avril 2026 » — comme dans les tableaux de F2405 (« 1 er » y prend une espace)."""
+    jour = "1 er" if d.day == 1 else str(d.day)
+    return f"{_JOURS[d.weekday()]} {jour} {_MOIS[d.month - 1]} {d.year}"
+
 
 @dataclass(frozen=True)
 class Controle:
@@ -204,7 +232,35 @@ CONTROLES: list[Controle] = [
     # Congé supplémentaire de naissance — ameli
     Controle("csn_delai", f"Congé supplémentaire : débuter dans les {CSN_DELAI_MOIS} mois",
              URL_AMELI_CSN, f"doit débuter dans les {CSN_DELAI_MOIS} mois suivant la naissance"),
+    Controle("csn_preavis", f"Congé supplémentaire — prévenir {CSN_PREAVIS_MOIS} mois avant",
+             URL_AMELI_CSN, f"au plus tard {_en_lettres(CSN_PREAVIS_MOIS)} mois avant la date de début"),
+    Controle("csn_preavis_reduit",
+             f"Congé supplémentaire — préavis réduit à {CSN_PREAVIS_REDUIT_JOURS} jours après la paternité",
+             URL_AMELI_CSN, f"le délai d'{_en_lettres(CSN_PREAVIS_MOIS)} mois est réduit à "
+                            f"{CSN_PREAVIS_REDUIT_JOURS} jours lorsque le congé supplémentaire de "
+                            "naissance prend la suite immédiate du congé de paternité"),
+    # Régime transitoire : enfants nés entre le 1ᵉʳ janvier et la veille de l'ouverture.
+    Controle("csn_transitoire_periode",
+             f"Congé supplémentaire — régime transitoire : nés du {_jour_mois(CSN_TRANSITOIRE_DEBUT)} "
+             f"au {_jour_mois(CSN_OUVERTURE - timedelta(days=1))} {CSN_OUVERTURE.year}",
+             URL_AMELI_CSN, f"entre le {_jour_mois(CSN_TRANSITOIRE_DEBUT)} et le "
+                            f"{_jour_mois(CSN_OUVERTURE - timedelta(days=1))} {CSN_OUVERTURE.year}"),
+    Controle("csn_transitoire_delai",
+             f"Congé supplémentaire — régime transitoire : {CSN_DELAI_MOIS} mois à compter du "
+             f"{_jour_mois(CSN_OUVERTURE)} {CSN_OUVERTURE.year}",
+             URL_AMELI_CSN, f"dans un délai maximum de {CSN_DELAI_MOIS} mois à compter du "
+                            f"{_jour_mois(CSN_OUVERTURE)} {CSN_OUVERTURE.year}"),
 ]
+
+
+def controles(aujourd_hui: date | None = None) -> list[Controle]:
+    """Les contrôles à jouer : ceux de `CONTROLES`, plus les fériés MOBILES de l'année en cours.
+
+    Les fériés dépendent de l'année : la page F2405 publie le tableau de l'année en cours et de la
+    suivante. Seuls les mobiles sont vérifiés (lundi de Pâques, Ascension, lundi de Pentecôte) :
+    ce sont eux que `_paques` CALCULE, et une erreur y décalerait d'un jour la fin du congé de
+    naissance. Les fixes (1ᵉʳ mai, 14 juillet…) ne peuvent pas dériver."""
+    return [*CONTROLES, *_controles_feries((aujourd_hui or date.today()).year)]
 
 
 # ─── Jours fériés (pour compter les jours ouvrables du congé de naissance) ─────────────
@@ -245,3 +301,14 @@ def jours_feries(annee: int) -> set[date]:
 def est_ouvrable(jour: date) -> bool:
     """Jour ouvrable : tous les jours sauf le dimanche et les jours fériés."""
     return jour.weekday() != 6 and jour not in jours_feries(jour.year)
+
+
+def _controles_feries(annee: int) -> list[Controle]:
+    """Fériés mobiles de `annee`, calculés ici, face au tableau officiel de l'année."""
+    p = _paques(annee)
+    mobiles = (("lundi_paques", "lundi de pâques", p + timedelta(days=1)),
+               ("ascension", "ascension", p + timedelta(days=39)),
+               ("lundi_pentecote", "lundi de pentecôte", p + timedelta(days=50)))
+    return [Controle(f"ferie_{cle}_{annee}", f"Jours fériés {annee} — {nom} : {_date_tableau(d)}",
+                     URL_F2405, f"{nom} {_date_tableau(d)}")
+            for cle, nom, d in mobiles]

@@ -6,6 +6,25 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.225.1] — 2026-11-25 — Congés de naissance : la vérification en ligne couvre 7 règles de plus
+
+### Modifié
+- **« Vérifier en ligne »** (Devenir parent › Planning › Congés de naissance) contrôle maintenant
+  **23 règles au lieu de 16**, sur **5 pages officielles** au lieu de 4. Le message de
+  confirmation donne le bon nombre de pages. Les ajouts :
+  - **congé supplémentaire de naissance** : le préavis d'un mois, sa réduction à 15 jours quand le
+    congé suit immédiatement le congé de paternité, et le régime transitoire (enfants nés du
+    1er janvier au 30 juin 2026 : délai de 9 mois à compter du 1er juillet 2026) ;
+  - **jours fériés** : le lundi de Pâques, l'Ascension et le lundi de Pentecôte **de l'année en
+    cours**, comparés au tableau officiel. Matothèque calcule ces dates lui-même, et une erreur
+    d'un jour décalerait la fin du congé de naissance.
+- Les 23 règles ont été relevées le 25/11/2026 et toutes figurent sur les pages officielles. La date
+  « règles vérifiées le » passe donc au **25/11/2026**.
+- Légifrance n'est toujours pas contrôlée : ses pages changent trop souvent de forme pour qu'on
+  puisse y chercher une phrase fixe.
+
+Aucune étape applicative.
+
 ## [v1.225.0] — 2026-11-25 — Indexation d'un partage NAS au fil du parcours
 
 ### Modifié

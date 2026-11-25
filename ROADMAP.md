@@ -592,7 +592,7 @@ timeline des congés des co-parents ».*
 - [x] **Vérification automatique des règles** (v1.113.0) — « Vérifier en ligne » : 16 phrases
       témoins construites depuis les constantes, cherchées sur 4 pages officielles. Sur
       confirmation, jamais planifiée ; constate sans corriger.
-- [ ] **Étendre le contrôle aux règles encore non couvertes** : préavis du congé
+- [x] *(25/11, v1.225.1 : 23 phrases sur 5 pages — préavis 1 mois / 15 jours et régime transitoire du CSN sur ameli, fériés mobiles de l'année en cours sur F2405 ; `VERIFIE_LE` = 25/11/2026.)* **Étendre le contrôle aux règles encore non couvertes** : préavis du congé
       supplémentaire (15 jours / 1 mois), régime transitoire du 1ᵉʳ semestre 2026, jours
       fériés. Légifrance n'est pas contrôlée (pages peu stables pour une phrase témoin).
 

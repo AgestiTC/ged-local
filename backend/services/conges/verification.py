@@ -72,8 +72,9 @@ def controler(textes: dict[str, str], erreurs: dict[str, str],
     Une phrase d'une page **injoignable** n'est ni présente ni absente : elle est « non
     vérifiée ». Confondre les deux ferait croire à un changement de loi à chaque coupure réseau.
     """
+    a_jouer = regles.controles((maintenant or datetime.now(timezone.utc)).date())
     controles = []
-    for c in regles.CONTROLES:
+    for c in a_jouer:
         texte = textes.get(c.url)
         controles.append({
             "cle": c.cle, "libelle": c.libelle, "url": c.url,
@@ -83,7 +84,7 @@ def controler(textes: dict[str, str], erreurs: dict[str, str],
     pages = []
     for s in regles.SOURCES:
         url = s["url"]
-        if not any(c.url == url for c in regles.CONTROLES):
+        if not any(c.url == url for c in a_jouer):
             continue                       # Légifrance : cité, mais pas contrôlé
         texte = textes.get(url)
         verifiee = date_verification(texte) if texte else None
@@ -108,12 +109,13 @@ def controler(textes: dict[str, str], erreurs: dict[str, str],
     }
 
 
-async def verifier(client: httpx.AsyncClient | None = None) -> dict:
+async def verifier(client: httpx.AsyncClient | None = None,
+                   maintenant: datetime | None = None) -> dict:
     """
     Télécharge chaque page contrôlée — une seule fois même si plusieurs contrôles la visent —
     puis rend le rapport. **Seule fonction de ce module qui sorte sur Internet.**
     """
-    urls = sorted({c.url for c in regles.CONTROLES})
+    urls = sorted({c.url for c in regles.controles((maintenant or datetime.now(timezone.utc)).date())})
     textes: dict[str, str] = {}
     erreurs: dict[str, str] = {}
     propre = client is None
@@ -129,4 +131,4 @@ async def verifier(client: httpx.AsyncClient | None = None) -> dict:
     finally:
         if propre:
             await client.aclose()
-    return controler(textes, erreurs)
+    return controler(textes, erreurs, maintenant)

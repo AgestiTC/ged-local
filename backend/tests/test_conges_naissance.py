@@ -19,7 +19,7 @@ Ce qui est réellement fragile ici, et donc testé :
   coché fait.
 """
 
-from datetime import date
+from datetime import date, datetime, timezone
 
 import pytest
 import pytest_asyncio
@@ -473,8 +473,10 @@ async def test_le_conge_pathologique_se_valide_a_part_de_la_maternite(client, do
 
 # ─── Vérification en ligne des règles (sans réseau : pages simulées) ───────────────────
 
-# Extraits des pages officielles, tels que lus le 28/09/2026 (texte normalisé). Si une durée
-# de `regles.py` change sans que la loi ait changé, sa phrase témoin ne s'y trouve plus.
+# Extraits des pages officielles, tels que lus le 28/09/2026 puis le 25/11/2026 (texte normalisé).
+# Si une durée de `regles.py` change sans que la loi ait changé, sa phrase témoin ne s'y trouve plus.
+# Les fériés sont ceux de 2026 : les contrôles se jouent donc « le 25/11/2026 » (`LE`).
+LE = datetime(2026, 11, 25, tzinfo=timezone.utc)
 EXTRAITS = {
     regles.URL_F2265: (
         "vérifié le 01 juin 2026 durée totale du congé de maternité 1 er enfant 6 semaines "
@@ -494,7 +496,18 @@ EXTRAITS = {
         "le congé pathologique peut vous être prescrit en une fois ou en plusieurs fois, mais "
         "dans la limite de 2 semaines maximum"),
     regles.URL_AMELI_CSN: (
-        "le congé supplémentaire de naissance doit débuter dans les 9 mois suivant la naissance"),
+        "le congé supplémentaire de naissance doit débuter dans les 9 mois suivant la naissance "
+        "les parents salariés doivent simplement en informer leur employeur au plus tard un mois "
+        "avant la date de début de congé souhaitée. à noter : le délai d'un mois est réduit à 15 "
+        "jours lorsque le congé supplémentaire de naissance prend la suite immédiate du congé de "
+        "paternité et d'accueil de l'enfant. à noter : pour les parents d'enfants nés ou arrivés au "
+        "foyer entre le 1er janvier et le 30 juin 2026 […] le congé supplémentaire de naissance doit "
+        "avoir débuté dans un délai maximum de 9 mois à compter du 1er juillet 2026."),
+    regles.URL_F2405: (
+        "vérifié le 01 janvier 2026 tableau - dates des fêtes légales en 2026 fête légale date jour "
+        "de l'an jeudi 1 er janvier 2026 lundi de pâques lundi 6 avril 2026 journée internationale "
+        "des travailleurs vendredi 1 er mai 2026 victoire 1945 vendredi 8 mai 2026 ascension jeudi "
+        "14 mai 2026 lundi de pentecôte lundi 25 mai 2026"),
 }
 
 
@@ -508,10 +521,35 @@ def test_normaliser_rend_le_texte_visible_comme_il_a_ete_releve():
 
 def test_les_regles_du_code_se_retrouvent_sur_les_pages_officielles():
     from services.conges.verification import controler
-    r = controler(EXTRAITS, {})
+    r = controler(EXTRAITS, {}, LE)
     manquantes = [c["libelle"] for c in r["controles"] if not c["ok"]]
     assert not manquantes, f"phrases témoins absentes des extraits : {manquantes}"
-    assert r["conforme"] is True and len(r["controles"]) == 16
+    assert r["conforme"] is True and len(r["controles"]) == 23
+
+
+def test_un_ferie_mobile_mal_calcule_serait_vu():
+    """Pâques est CALCULÉ : un décalage d'un jour changerait la fin du congé de naissance."""
+    from services.conges.verification import controler
+    textes = {**EXTRAITS, regles.URL_F2405: EXTRAITS[regles.URL_F2405].replace(
+        "lundi de pentecôte lundi 25 mai 2026", "lundi de pentecôte lundi 18 mai 2026")}
+    r = controler(textes, {}, LE)
+    assert [c["cle"] for c in r["controles"] if c["ok"] is False] == ["ferie_lundi_pentecote_2026"]
+
+
+def test_les_feries_controles_suivent_l_annee():
+    """La page publie l'année en cours : en 2027, on contrôle les dates de 2027."""
+    feries = [c for c in regles.controles(date(2027, 3, 1)) if c.url == regles.URL_F2405]
+    assert [c.phrase for c in feries] == ["lundi de pâques lundi 29 mars 2027",
+                                          "ascension jeudi 6 mai 2027",
+                                          "lundi de pentecôte lundi 17 mai 2027"]
+
+
+def test_le_preavis_reduit_du_conge_supplementaire_est_controle():
+    from services.conges.verification import controler
+    textes = {**EXTRAITS, regles.URL_AMELI_CSN: EXTRAITS[regles.URL_AMELI_CSN].replace(
+        "réduit à 15 jours", "réduit à 8 jours")}
+    r = controler(textes, {}, LE)
+    assert [c["cle"] for c in r["controles"] if c["ok"] is False] == ["csn_preavis_reduit"]
 
 
 def test_une_phrase_disparue_de_la_page_est_signalee():
@@ -519,7 +557,7 @@ def test_une_phrase_disparue_de_la_page_est_signalee():
     from services.conges.verification import controler
     textes = {**EXTRAITS, regles.URL_F2265: EXTRAITS[regles.URL_F2265].replace(
         "4 semaines après", "6 semaines après")}
-    r = controler(textes, {})
+    r = controler(textes, {}, LE)
     assert r["conforme"] is False and r["absentes"] == 1
     assert next(c for c in r["controles"] if c["cle"] == "pathologique_postnatal")["ok"] is False
 
@@ -528,7 +566,7 @@ def test_une_page_injoignable_n_est_pas_un_changement_de_loi():
     """Une coupure réseau ne doit pas se lire « la règle a disparu »."""
     from services.conges.verification import controler
     textes = {k: v for k, v in EXTRAITS.items() if k != regles.URL_F3156}
-    r = controler(textes, {regles.URL_F3156: "ConnectError : injoignable"})
+    r = controler(textes, {regles.URL_F3156: "ConnectError : injoignable"}, LE)
     assert r["absentes"] == 0 and r["non_verifiees"] == 7
     assert r["conforme"] is False
     page = next(p for p in r["pages"] if p["url"] == regles.URL_F3156)
@@ -540,7 +578,7 @@ def test_une_page_revue_apres_notre_releve_est_a_relire():
     from services.conges.verification import controler
     textes = {**EXTRAITS, regles.URL_F2265: EXTRAITS[regles.URL_F2265].replace(
         "vérifié le 01 juin 2026", "vérifié le 15 janvier 2027")}
-    r = controler(textes, {})
+    r = controler(textes, {}, LE)
     assert r["absentes"] == 0 and r["pages_revues"] == 1 and r["conforme"] is False
     page = next(p for p in r["pages"] if p["url"] == regles.URL_F2265)
     assert page["verifie_le_page"] == "2027-01-15" and page["revue_depuis"] is True
@@ -559,9 +597,9 @@ async def test_verifier_ne_fait_que_des_get_sans_rien_envoyer():
         return httpx.Response(200, text=f"<p>{EXTRAITS[str(requete.url)]}</p>")
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(repondre)) as c:
-        r = await verifier(c)
+        r = await verifier(c, LE)
     assert r["conforme"] is True
-    assert len(vues) == 4, "une seule requête par page, même visée par plusieurs contrôles"
+    assert len(vues) == 5, "une seule requête par page, même visée par plusieurs contrôles"
     assert all(v.method == "GET" and not v.url.query and not v.content for v in vues)
 
 
@@ -571,7 +609,7 @@ async def test_le_rapport_est_garde_et_affiche_sans_ressortir(client, dossier, m
     from services.conges import verification
 
     async def faux_verifier():
-        return verification.controler(EXTRAITS, {})
+        return verification.controler(EXTRAITS, {}, LE)
 
     monkeypatch.setattr(verification, "verifier", faux_verifier)
     async with client as c:
