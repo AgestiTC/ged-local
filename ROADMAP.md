@@ -658,6 +658,11 @@ D4 → D5 → D6 → D7 → D8 → D9 → 16 → 17 → 18 → 19.
 - [x] *(v1.238.0, 25/11 : `services/mail/lecture.py` — corps relu à l'ouverture, jamais stocké ; HTML nettoyé + CSP `default-src 'none'` + iframe sandbox ; Seen posé à l'ouverture seulement.)* Étape 15 — Lecture sécurisée.
 - [~] *(v1.238.0, 25/11 : menu Mails, liste unifiée + filtre boîte + recherche, tuiles de compteurs, statut à traiter / à répondre / traité PAR QUI, marquer la liste lue / traitée, boîte en erreur signalée ; reste : boîte commune, puces de catégories (après D3), Tâche / RDV, expéditeur inconnu → contact.)* D2 — Écran « Mes mails » unifié (compteurs, puces, traité par qui, Tâche / RDV depuis un mail).
 - [ ] D3 — Tri IA et règles (règles d'abord, liste fermée, corrections apprises).
+      **Détaillé le 25/11/2026** avec l'étape 17 dans [docs/plan-mails-tri-pj.md](docs/plan-mails-tri-pj.md) :
+      M1 relève enrichie (en-têtes de liste/spam, PJ par BODYSTRUCTURE, dossier Spam en lecture) ·
+      M2 indésirables · M3 abonnements (« Se désinscrire » confirmé) · M4 catégorie + statut proposés ·
+      M5 PJ rangées dans l'arborescence de référence (contrat des scans réutilisé) · M6 vue remplie ·
+      M7 aide. **À trancher par Thomas : T-1 à T-5.**
 - [ ] D4 — Contacts : base commune, sources, dédoublonnage, liens mails / nounou / dossiers.
 - [ ] D5 — Agenda unique : sources en lecture, agenda Matothèque, RDV depuis un mail, jalons publiés.
 - [ ] D6 — Tâches : VTODO, écran, tâche depuis un mail, reprise de la liste de courses HA.
