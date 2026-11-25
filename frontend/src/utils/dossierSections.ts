@@ -81,6 +81,23 @@ export function titreARenommer(saisie: string, actuel: string): string | null {
   return t
 }
 
+/**
+ * Pourquoi un enregistrement a échoué, en clair. Le 26/11/2026, un renommage tombé pendant un
+ * redéploiement (backend qui redémarre → 502) s'affichait « Renommage impossible », sans plus :
+ * on croyait la fonction cassée alors qu'il suffisait de réessayer.
+ */
+export function motifEchecEnregistrement(e: unknown): string {
+  const reponse = (e as { response?: { status?: number; data?: { detail?: unknown } } } | null)?.response
+  if (!reponse) return 'Serveur injoignable (réseau, ou redémarrage en cours) — réessaie dans quelques secondes.'
+  if (reponse.status && [502, 503, 504].includes(reponse.status)) {
+    return 'Le serveur redémarre (mise à jour en cours ?) — réessaie dans quelques secondes.'
+  }
+  const detail = reponse.data?.detail
+  if (typeof detail === 'string' && detail.trim()) return detail
+  if (reponse.status === 500) return 'Erreur du serveur (500) — réessaie dans quelques secondes ; si ça persiste, voir les journaux.'
+  return `Enregistrement refusé (erreur ${reponse.status ?? 'inconnue'}).`
+}
+
 // ─── Bouton « Analyser » ─────────────────────────────────────────────────────
 
 /**

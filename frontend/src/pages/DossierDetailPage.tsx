@@ -12,7 +12,7 @@ import {
   Download,
   ExternalLink,
   Film, FlaskConical, FolderInput, FolderTree, GripVertical, Library, Link as LinkIcon, Newspaper,
-  Pencil, Plus, Podcast, Radio, ScrollText, Search, Sparkles, Star, Trash2, Tv, Upload, Users, X,
+  Pencil, Plus, Podcast, Radio, ScrollText, Search, Sparkles, Star, Trash2, Tv, Upload, Users,
   Video, Youtube,
 } from 'lucide-react'
 import { clsx } from 'clsx'
@@ -23,6 +23,7 @@ import DiffuserPodcast from '../components/dossiers/DiffuserPodcast'
 import PlanningMensuel from '../components/dossiers/PlanningMensuel'
 import EmploiDomicile from '../components/dossiers/EmploiDomicile'
 import VeillePanel from '../components/dossiers/VeillePanel'
+import TitreAutoEnregistre from '../components/dossiers/TitreAutoEnregistre'
 import { copierTexte } from '../utils/clipboard'
 import { signalerDossiersMaj } from '../utils/evenements'
 import { confirmerTexte, saisirTexte } from '../components/common/Confirmation'
@@ -33,7 +34,7 @@ import { estAdmin } from '../utils/acces'
 import { detailServeur } from '../utils/iaDestination'
 import {
   estGlisseSection, libelleAnalyse, lireDestination, memoriserDestination, messageImport,
-  questionDeplacerSection, titreARenommer, TITRE_MAX, TYPE_GLISSE_SECTION,
+  questionDeplacerSection, TYPE_GLISSE_SECTION,
 } from '../utils/dossierSections'
 
 /** Valeur de la liste « Ranger dans » qui ouvre la création d'un sous-dossier. */
@@ -167,25 +168,6 @@ function BlocContenu({ texte }: { texte: string }) {
   )
 }
 
-/** Édition en ligne d'un nom de dossier : Entrée valide, Échap annule. Le slug ne change jamais. */
-function ChampRenommer({ valeur, onChange, onValider, onAnnuler, grand = false }: {
-  valeur: string; onChange: (t: string) => void; onValider: () => void; onAnnuler: () => void; grand?: boolean
-}) {
-  return (
-    <form onSubmit={e => { e.preventDefault(); onValider() }} className="flex items-center gap-1.5">
-      <input autoFocus value={valeur} maxLength={TITRE_MAX} onChange={e => onChange(e.target.value)}
-        onKeyDown={e => { if (e.key === 'Escape') { e.preventDefault(); onAnnuler() } }}
-        aria-label="Nouveau nom du dossier"
-        className={clsx('flex-1 min-w-0 border border-blue-300 rounded-md px-2 py-1 focus:outline-none focus:ring-2 focus:ring-blue-200',
-          grand ? 'text-xl font-semibold text-gray-900' : 'text-sm')} />
-      <button type="submit" title="Enregistrer le nom" aria-label="Enregistrer le nom"
-        className="p-1.5 rounded-md text-white bg-blue-600 hover:bg-blue-700"><Check size={14} /></button>
-      <button type="button" onClick={onAnnuler} title="Annuler" aria-label="Annuler"
-        className="p-1.5 rounded-md text-gray-500 hover:bg-gray-100"><X size={14} /></button>
-    </form>
-  )
-}
-
 const ONGLET_EMPLOI: Record<string, string> = {
   assmat: 'Nounou',
   garde_domicile: 'Garde à domicile',
@@ -239,7 +221,7 @@ export default function DossierDetailPage() {
   const [destination, setDestination] = useState<string>(slug)
 
   // Renommer (le dossier ouvert, ou un sous-dossier depuis sa carte) : slug du dossier en cours d'édition.
-  const [renomme, setRenomme] = useState<{ slug: string; titre: string } | null>(null)
+  const [renomme, setRenomme] = useState<string | null>(null)
 
   // Déplacer une SECTION entière : menu ouvert pour cette section, ou section en cours de glissé.
   const [deplaceGroupe, setDeplaceGroupe] = useState<string | null>(null)
@@ -460,22 +442,14 @@ export default function DossierDetailPage() {
   }
 
   // Renommer un dossier (le titre seulement : le slug, donc l'adresse et les liens, ne change pas).
-  const validerRenommage = async () => {
-    if (!renomme) return
-    const actuel = renomme.slug === slug ? dossier?.titre
-      : dossier?.sous_dossiers.find(s => s.slug === renomme.slug)?.titre
-    const titre = titreARenommer(renomme.titre, actuel ?? '')
-    if (titre === null) {
-      if (!renomme.titre.trim()) { toast.error('Le nom ne peut pas être vide.'); return }
-      setRenomme(null); return   // inchangé
-    }
-    try {
-      await dossiersApi.update(renomme.slug, { titre })
-      setRenomme(null)
-      toast.success(`Renommé en « ${titre} »`)
-      charger(); chargerCibles()
-      signalerDossiersMaj()
-    } catch { toast.error('Renommage impossible.') }
+  // Enregistrement AUTOMATIQUE (champ TitreAutoEnregistre) : la page est mise à jour SUR PLACE, sans
+  // recharger le dossier — un rechargement pendant la frappe ferait perdre le champ et le curseur.
+  const enregistrerTitre = (cible: string) => async (titre: string) => {
+    await dossiersApi.update(cible, { titre })
+    setDossier(d => d && (d.slug === cible ? { ...d, titre }
+      : { ...d, sous_dossiers: d.sous_dossiers.map(s => (s.slug === cible ? { ...s, titre } : s)) }))
+    setCibles(cs => cs.map(c => (c.slug === cible ? { ...c, titre } : c)))
+    signalerDossiersMaj()   // la barre latérale affiche le même nom
   }
 
   // Compteurs par type, calculés sur les ressources visibles hors filtre de type :
@@ -657,14 +631,13 @@ export default function DossierDetailPage() {
               </>
             )}
           </div>
-          {renomme?.slug === dossier.slug ? (
-            <ChampRenommer valeur={renomme.titre} grand
-              onChange={t => setRenomme({ slug: dossier.slug, titre: t })}
-              onValider={validerRenommage} onAnnuler={() => setRenomme(null)} />
+          {renomme === dossier.slug ? (
+            <TitreAutoEnregistre initial={dossier.titre} grand
+              enregistrer={enregistrerTitre(dossier.slug)} onFermer={() => setRenomme(null)} />
           ) : (
             <div className="flex items-center gap-2 group/titre">
               <h1 className="text-xl font-semibold text-gray-900">{dossier.titre}</h1>
-              <button type="button" onClick={() => setRenomme({ slug: dossier.slug, titre: dossier.titre })}
+              <button type="button" onClick={() => setRenomme(dossier.slug)}
                 title="Renommer ce dossier (son adresse ne change pas)" aria-label="Renommer ce dossier"
                 className="p-1 rounded text-gray-300 hover:text-blue-600 hover:bg-gray-100 md:opacity-0 md:group-hover/titre:opacity-100 focus:opacity-100">
                 <Pencil size={15} />
@@ -728,11 +701,10 @@ export default function DossierDetailPage() {
             !ajoutSous && <p className="text-xs text-gray-400">Aucun sous-dossier. Utile pour découper par thème ou par tranche d'âge.</p>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-              {dossier.sous_dossiers.map(s => renomme?.slug === s.slug ? (
+              {dossier.sous_dossiers.map(s => renomme === s.slug ? (
                 <div key={s.id} className="border border-blue-300 rounded-md p-2">
-                  <ChampRenommer valeur={renomme.titre}
-                    onChange={t => setRenomme({ slug: s.slug, titre: t })}
-                    onValider={validerRenommage} onAnnuler={() => setRenomme(null)} />
+                  <TitreAutoEnregistre initial={s.titre}
+                    enregistrer={enregistrerTitre(s.slug)} onFermer={() => setRenomme(null)} />
                 </div>
               ) : (
                 <Link key={s.id} to={`/dossiers/${s.slug}`} {...dropProps(s.slug)}
@@ -749,7 +721,7 @@ export default function DossierDetailPage() {
                   </div>
                   {/* Renommer depuis la carte : le clic ne doit pas ouvrir le sous-dossier. */}
                   <button type="button"
-                    onClick={e => { e.preventDefault(); e.stopPropagation(); setRenomme({ slug: s.slug, titre: s.titre }) }}
+                    onClick={e => { e.preventDefault(); e.stopPropagation(); setRenomme(s.slug) }}
                     title="Renommer ce sous-dossier" aria-label={`Renommer « ${s.titre} »`}
                     className="absolute top-2 right-2 p-1 rounded text-gray-300 hover:text-blue-600 hover:bg-white md:opacity-0 md:group-hover/carte:opacity-100 focus:opacity-100">
                     <Pencil size={13} />

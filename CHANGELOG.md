@@ -6,6 +6,23 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.245.0] — 2026-11-26 — Dossiers : le nom s'enregistre tout seul
+
+### Modifié
+- **Renommer un dossier ou un sous-dossier s'enregistre automatiquement** : plus de bouton
+  « valider ». Le nom part 0,8 s après la dernière frappe, et au plus tard en quittant le champ (clic
+  ailleurs ou Entrée). Sous le champ : « Enregistrement… » puis « ✓ Enregistré ». **Échap** annule
+  et remet l'ancien nom (en base aussi s'il avait déjà été enregistré). La page, la barre latérale et
+  la liste « Ranger dans » suivent sans rechargement.
+
+### Corrigé
+- « Renommage impossible » ne disait pas pourquoi. Le 25/11, l'échec venait d'un redéploiement en
+  cours (le serveur redémarrait) : le renommage refait ensuite a bien été enregistré. Désormais, un
+  échec laisse le champ **ouvert** avec la raison en clair (« Le serveur redémarre… réessaie dans
+  quelques secondes », serveur injoignable, ou le refus exact du serveur).
+
+Aucune étape applicative.
+
 ## [v1.244.0] — 2026-11-25 — Contacts : la base commune
 
 ### Ajouté
