@@ -3,6 +3,7 @@
  * =============================================================================
  * Un SEUL panneau dont le titre et le contenu s'adaptent à l'action en cours :
  *   • comparatif   → progression du rapport comparatif
+ *   • remplissage  → attente / avancement / lien du .docx d'un modèle rempli
  *   • propositions → documents proposés par l'Assistant IA (cochables)
  *   • génération   → stream du rapport en cours
  *   • résultat     → rapport terminé + actions
@@ -16,6 +17,8 @@ import { useReportAssistantStore } from '../../stores/reportAssistantStore'
 import ReportPreview from './ReportPreview'
 import AssistantProposals from './AssistantProposals'
 import CompareProgress from './CompareProgress'
+import RemplissageProgress from './RemplissageProgress'
+import type { JobInfo } from '../../api'
 
 interface Props {
   isComparatif: boolean
@@ -23,10 +26,15 @@ interface Props {
   groupeNoms: string[]
   onComparatifComplete: () => void
   onComparatifError: (msg: string) => void
+  /** Remplissage de modèle lancé (mode « Remplir un modèle ») : suivi dans le panneau. */
+  remplissageJobId?: string | null
+  onRemplissageTermine?: (job: JobInfo) => void
+  onRemplissageEchec?: (msg: string) => void
 }
 
 export default function ResultPanel({
   isComparatif, compareJobId, groupeNoms, onComparatifComplete, onComparatifError,
+  remplissageJobId = null, onRemplissageTermine = () => {}, onRemplissageEchec = () => {},
 }: Props) {
   const { isGenerating, rapportEnCours, rapportFinal, outputMode } = useReportStore()
   const { pieces, loading: assistantLoading } = useReportAssistantStore()
@@ -44,6 +52,8 @@ export default function ResultPanel({
   // ── Titre adaptatif ──
   const titre = isComparatif
     ? 'Comparatif — progression'
+    : remplissageJobId
+    ? 'Modèle rempli'
     : isGenerating && !contenu
     ? (isWiki ? 'Rédaction du tuto…' : 'Génération en cours…')
     : contenu
@@ -67,6 +77,16 @@ export default function ResultPanel({
           <p className="text-xs">Configurez vos groupes et cliquez sur</p>
           <p className="text-xs font-medium text-gray-500">"Générer le rapport comparatif"</p>
         </div>
+      )
+    }
+    if (remplissageJobId) {
+      return (
+        <RemplissageProgress
+          key={remplissageJobId}
+          jobId={remplissageJobId}
+          onTermine={onRemplissageTermine}
+          onEchec={onRemplissageEchec}
+        />
       )
     }
     // Propositions de l'Assistant (tant qu'aucun rapport n'est lancé)

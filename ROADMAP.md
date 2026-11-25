@@ -2294,7 +2294,7 @@ démarrage. Le reste du LXC répondait : ni disque (27 %), ni mémoire (pas de c
         (56 k docs). Front `IndexedDocsTree` (dépliage paresseux, filtre → recherche plate transverse en repli).
         **⤺ revient sur** la décision « colonne gauche en liste plate » (Session 27/06). Reste optionnel :
         shift-clic de plage, mémorisation des nœuds dépliés.
-- [~] *(audit 24/11 : tout livré sauf « Remplir un modèle » (item suivant).)* **Rapports — panneau « Résultat » = sortie DYNAMIQUE UNIFIÉE** (retour user 29/06, capture +
+- [x] *(audit 24/11 puis v1.222.0 : tout livré, « Remplir un modèle » compris.)* **Rapports — panneau « Résultat » = sortie DYNAMIQUE UNIFIÉE** (retour user 29/06, capture +
       précision « il faut que TOUS les résultats arrivent dans la section Résultat ; il faut que Résultat
       soit dynamique ») : aujourd'hui les sorties sont éparpillées (propositions de l'Assistant tassées
       dans la colonne d'étapes à gauche ; progression comparatif vs rapport gérées séparément) alors que
@@ -2309,7 +2309,7 @@ démarrage. Le reste du LXC répondait : ni disque (27 %), ni mémoire (pas de c
     - [x] **Avant génération, sans assistant** → **récap « Votre rapport »** — titre « Aperçu ».
     - [x] **Génération en cours** → **stream du rapport** — titre « Génération en cours… ».
     - [x] **Comparatif** → **progression** dans le **même** panneau — titre « Comparatif — progression ».
-    - [~] *(audit 24/11 : job durable + URL de téléchargement existent ; reste : statut et lien dans le panneau Résultat (aujourd'hui téléchargement auto + toast).)* **Remplir un modèle** → **statut + lien de téléchargement** du DOCX (aujourd'hui téléchargement
+    - [x] *(FAIT v1.222.0, 25/11 : `RemplissageProgress` dans `ResultPanel` — attente (FileIA), avancement, lien « Télécharger le .docx » qui reste ; téléchargement auto gardé.)* **Remplir un modèle** → **statut + lien de téléchargement** du DOCX (aujourd'hui téléchargement
           direct, aucun retour visuel) — **reporté** (cf. « Tâches IA durables »).
     - [x] **Terminé** → **rapport** + barre d'actions (export, wiki, régénérer).
     - [x] technique : composant **`ResultPanel`** (titre + contenu dérivés de l'état : comparatif /

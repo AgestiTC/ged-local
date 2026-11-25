@@ -6,6 +6,24 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.222.0] — 2026-11-25 — « Remplir un modèle » suivi dans le panneau Résultat
+
+### Ajouté
+- **Rapports › Remplir un modèle** : le remplissage s'affiche maintenant dans le panneau **« Résultat »**,
+  comme un rapport ou un comparatif. Jusqu'ici, seul le bouton disait « Remplissage… », et le panneau
+  restait sur le récapitulatif.
+  - **En attente** : la vraie raison de l'attente (autre tâche IA en cours, plage horaire…), avec
+    Continuer / Laisser / Annuler, comme pour le comparatif.
+  - **En cours** : l'étape et une barre d'avancement.
+  - **Terminé** : le nom du fichier et un bouton **« Télécharger le .docx »**, qui **reste affiché**.
+    Le téléchargement automatique est gardé ; si le navigateur l'a bloqué, le fichier se récupère là.
+  - **Échec** : la raison, en clair.
+- Quitter le mode puis y revenir ne relance pas le téléchargement.
+
+Aucune étape applicative.
+
+---
+
 ## [v1.221.0] — 2026-11-25 — Comparatif : chercher un document dans toute la GED
 
 ### Corrigé
