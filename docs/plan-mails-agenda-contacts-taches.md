@@ -1,0 +1,200 @@
+# Plan — Mails, agenda unique, contacts, tâches et assistant vocal
+
+> **Statut : cadrage, rien n'est codé** (25/11/2026). Demande de Thomas, capture « Mes mails » de
+> son outil professionnel à l'appui.
+>
+> **Ce plan COMPLÈTE la phase C** de [plan-integration-rangement-mails.md](plan-integration-rangement-mails.md)
+> (étapes 13 à 19 : comptes, relève IMAP, lecture sécurisée, rédaction, PJ vers la GED, brouillon IA)
+> et le [cahier des charges mails](cahier-des-charges-mails.md). Il ne les remplace pas : les
+> étapes 13 à 19 gardent leur numéro, ce plan ajoute les étapes **D0 à D9** et dit où elles s'insèrent.
+
+## 1. La demande, reformulée
+
+1. **Unifier toutes les boîtes mail** — plusieurs fournisseurs et une boîte locale à son nom de
+   domaine ; **plusieurs boîtes par utilisateur** ; une **boîte commune** à plusieurs utilisateurs.
+2. **Un écran équivalent à « Mes mails »** : compteurs (prioritaires, non lus, à traiter, à
+   répondre, traités par l'IA, à ranger, total), puces de catégories, liste triée par l'IA, volet de
+   lecture avec actions (Répondre, Transférer, Tâche, RDV), « Relever maintenant », « Connecter ma
+   boîte » ; une **icône boîte aux lettres** dans l'en-tête avec le nombre de mails prioritaires.
+3. **Une tasse de café** dans l'en-tête : un **briefing** (tâches du jour, agenda, mails importants).
+4. **Un gestionnaire de tâches**, que Home Assistant voit aussi (aujourd'hui : liste de courses HA).
+5. **Une base commune de contacts**, **synchronisée avec l'agenda**.
+6. **Un seul agenda** regroupant toutes les adresses, visible sur Android dans **Business Calendar**.
+7. **Des rappels de rendez-vous dictés par l'assistant vocal, seulement quand le téléphone est à la
+   maison.**
+8. Tout se **règle dans Paramètres** (chaque boîte, chaque agenda) et se branche à **Home Assistant
+   par API**.
+9. **Un lien avec l'IA** à chaque étage — locale, toujours.
+
+## 2. Décisions proposées (à valider par Thomas — étape D0)
+
+| n° | Sujet | Proposition | Pourquoi |
+|---|---|---|---|
+| D-1 | **Où vivent agenda, contacts et tâches** | Un serveur **CalDAV/CardDAV local : Radicale** (conteneur à côté de Matothèque, licence GPL-3, service séparé). Agenda = VEVENT, tâches = VTODO, contacts = vCard. **Matothèque en est le client principal** et garde un cache en base pour chercher et relier. | C'est le seul format que **les trois** savent lire sans code spécifique : **Android** (via DAVx⁵ → Business Calendar et Contacts), **Home Assistant** (intégration CalDAV native : calendriers ET listes de tâches), **Matothèque**. Un format maison obligerait à écrire un pont par client. |
+| D-2 | **Android / Business Calendar** | **DAVx⁵** (libre, F-Droid) synchronise Radicale vers les agendas et contacts Android ; Business Calendar affiche les agendas Android tels quels. | Business Calendar n'a pas d'API propre : il lit les agendas du système. Rien à développer côté téléphone. |
+| D-3 | **Téléphone hors de la maison** | Synchro DAV **par la route HTTPS** (`ged.tclement.fr` ou un sous-domaine dédié, derrière le proxy TLS et l'authentification), sinon par le VPN. Hors ligne, Business Calendar montre la dernière copie. | Sans route extérieure, un rendez-vous pris dehors n'arrive qu'au retour. **Décision d'exposition à Thomas.** |
+| D-4 | **Agendas des fournisseurs** | **v1 en LECTURE** : chaque agenda externe (Google, Microsoft, CalDAV du domaine, ICS) est relu et fusionné dans la vue unique. Les nouveaux rendez-vous s'écrivent dans l'agenda **Matothèque** (Radicale). Écriture vers les fournisseurs : v2, sur preuve du besoin. | La synchro bidirectionnelle à N fournisseurs est la première source de doublons et de rendez-vous fantômes. |
+| D-5 | **Tâches et Home Assistant** | Listes de tâches = **VTODO dans Radicale** ; HA s'y branche par son **intégration CalDAV** (entités `todo`). La liste de courses HA actuelle est **reprise une fois** (lecture `todo.get_items`), puis HA pointe sur la liste CalDAV. | Une seule source ; HA n'a rien à héberger. ⚠️ À vérifier sur la version de HA de Thomas : l'écriture (ajout/coche) sur une liste CalDAV depuis HA. Repli : Matothèque pilote la liste HA par `todo.add_item` / `todo.update_item`. |
+| D-6 | **« Seulement quand le téléphone est à la maison »** | Décidé **par Home Assistant**, jamais par Matothèque : automatisation sur l'agenda CalDAV (déclencheur « début d'événement − N min »), condition `person.thomas = home` (application compagnon), action : annonce vocale. Matothèque **fournit** l'automatisation prête à coller (blueprint). | Matothèque n'a pas à connaître la position de quelqu'un. La présence est déjà dans HA. |
+| D-7 | **Boîte commune** | `mail_comptes.partage` + `mail_compte_acces(utilisateur, droit lecture / traitement / envoi)` (déjà prévus au schéma de la phase C) ; chaque message garde **qui l'a traité** et quand. | La capture le montre : « traité · par X » est ce qui évite que deux personnes répondent au même client. |
+| D-8 | **IA** | **Locale uniquement**, nouveaux usages déclarés à l'AIGUILLEUR : `mail_tri`, `mail_extraction`, `mail_reponse` (déjà prévu), `briefing`. **Refusés à GECO** comme les usages de fond (un mail est une donnée personnelle par nature). Prompts au **registre** (Paramètres › Prompts). | Même règle que le courrier (v1.227.0) : les données personnelles ne sortent pas. |
+| D-9 | **Sorties Internet** | Chaque boîte et chaque agenda externe est une **sortie déclarée** dans *Demandes Mise à jour internet*, confirmée à l'ajout ; images distantes des mails bloquées par défaut (phase C). La boîte du domaine local, Radicale et HA restent sur le LAN. | Règle du 100 % local. |
+| D-10 | **Catégories des mails** | **Liste fermée**, réglable, comme les catégories de la GED. Proposition pour un foyer : *Prioritaire, Famille, Administratif, Factures, Banque, Santé, Crèche / école, Commandes, Rendez-vous, Supervision (NAS, alertes), Information, Lettres d'info, Indésirable*. | Une liste fermée se compte (puces de la capture) ; une liste libre se fragmente. |
+
+**Ce que cela rouvre** : la décision du 06/09/2026 « Abonnement au calendrier — on n'en fait pas »
+(ROADMAP). La demande d'un agenda unique synchronisé sur le téléphone la dépasse : les jalons des
+dossiers (« Devenir parent ») seront **publiés dans l'agenda Matothèque** au lieu d'être exportés en
+`.ics` — à confirmer par Thomas avec D0.
+
+## 3. Architecture
+
+```text
+                       ┌──────────── Matothèque (backend + worker) ────────────┐
+ Boîtes IMAP ─────────►│ mail/synchro → mail_messages ─► tri IA (mail_tri)     │
+ (fournisseurs,        │                                  extraction (RDV,     │
+  domaine local)       │                                  tâche, contact)      │
+                       │ agenda/sources → fusion → vue unique                  │
+ Agendas externes ────►│ contacts/sources → dédoublonnage → base commune       │
+ (Google, M365,        │ taches/ ↔ VTODO          briefing (IA, 6 h + demande) │
+  CalDAV, ICS)         └───────┬───────────────────────────────┬──────────────┘
+                               │ CalDAV / CardDAV (client)     │ API REST (jeton)
+                        ┌──────▼──────┐                 ┌──────▼──────────────┐
+                        │  Radicale   │◄── CalDAV ──────│   Home Assistant    │
+                        │ agenda VEVENT│                │ calendrier + todo   │
+                        │ tâches VTODO │                │ person.thomas=home  │
+                        │ contacts vCard│               │ → annonce vocale    │
+                        └──────▲──────┘                 └─────────────────────┘
+                               │ DAVx⁵ (LAN, ou route HTTPS / VPN)
+                        ┌──────┴──────┐
+                        │  Android    │ Business Calendar, Contacts
+                        └─────────────┘
+```
+
+**Modules** (s'ajoutent à ceux de la phase C) :
+
+```text
+backend/models/  contacts.py  (contacts_cache, contact_adresses_mail, contact_liens → intervenant / dossier)
+                 agenda.py    (agenda_sources, agenda_evenements_cache)
+                 taches.py    (taches_cache, liste_dav)
+                 briefing.py  (briefings : date, utilisateur, texte, sources)
+backend/services/dav/        client.py (caldav + vobject), radicale.py (comptes, collections)
+backend/services/contacts/   sources.py, dedoublonnage.py, liens.py
+backend/services/agenda/     sources.py (CalDAV, ICS, Google, Microsoft), fusion.py, jalons.py
+backend/services/taches/     listes.py, depuis_mail.py, ha_reprise.py
+backend/services/assistant/  briefing.py, ha.py (client REST HA), blueprint.py
+backend/routers/             contacts.py, agenda.py, taches.py, assistant.py (/api/assistant/briefing)
+frontend/src/pages/          MailPage (tableau de bord), AgendaPage, ContactsPage, TachesPage
+frontend/src/components/layout/  IconeBoiteAuxLettres, TasseBriefing (en-tête)
+frontend/src/components/settings/ ComptesMailSection, AgendasSection, ContactsSection, HomeAssistantSection
+```
+
+Tâches durables (`job_worker`) : `mail_synchro` (io), `mail_tri` (gpu, lot), `agenda_synchro` (io),
+`contacts_synchro` (io), `briefing_matin` (gpu, planifié 6 h), `taches_rappels` (io).
+
+## 4. Le lien avec l'IA, étage par étage
+
+| Où | Ce que fait l'IA locale | Garde-fou |
+|---|---|---|
+| Tri des mails | Catégorie (liste fermée D-10), priorité, « à répondre ? », action suggérée | **Règles d'abord** (expéditeur connu, supervision) — « tri par règle, sans IA » comme la capture ; l'IA seulement sinon ; correction manuelle = règle apprise (comme B7). |
+| Extraction | Date/heure/lieu d'un RDV, tâche (« rappeler X avant vendredi »), coordonnées depuis une signature | Proposé, **jamais créé sans clic** ; JSON strict au registre. |
+| Brouillon de réponse | Étape 18 existante | Aucun envoi sans clic. |
+| Contacts | Rapprochement de doublons (même personne, deux adresses) | Proposé, fusion validée à la main. |
+| Briefing (tasse de café) | Résumé du jour : agenda, tâches en retard / du jour, mails prioritaires, jalons des dossiers, échéances | Texte court, lisible à voix haute ; sources listées ; régénéré à 6 h et à la demande. |
+| Question à la GED | Le RAG existant cherche aussi dans les mails rangés en GED (PJ) | Aucune nouvelle sortie. |
+
+## 5. Étapes
+
+Ordre d'insertion dans la phase C : **D0 → D1 → 13 → 14 → 15 + D2 → D3 → D4 → D5 → D6 → D7 → D8 →
+D9 → 16 → 17 → 18 → 19**. Chaque étape est livrée, déployée et vérifiée avant la suivante.
+
+### Étape D0 — Décisions de Thomas
+Valider D-1 à D-10 ; dresser la liste des boîtes (fournisseur, protocole, OAuth ou mot de passe
+d'application), des agendas externes, de la boîte commune et de ses membres ; choisir l'exposition
+de Radicale pour le téléphone (D-3) ; confirmer la réouverture de la décision du 06/09.
+- **Acceptation** : décisions consignées dans ce document (tableau § 2 mis à jour) et dans la ROADMAP.
+
+### Étape D1 — Socle DAV : Radicale à côté de Matothèque
+Service `radicale` dans les composes (dépôt, NAS, prod), stockage persistant **sauvegardé** avec la
+base, plafond mémoire, authentification (un compte par utilisateur + compte de service Matothèque,
+secrets chiffrés), collections créées par Matothèque (agenda personnel, agenda famille, tâches
+« Maison », carnet d'adresses commun). Paramètres › **Agendas et contacts** : état, adresse DAV,
+guide DAVx⁵ pas à pas (lien à copier via `copierTexte`).
+- **Acceptation** : Matothèque crée et relit un événement, une tâche et un contact dans Radicale ; DAVx⁵ (téléphone de test) les affiche dans Business Calendar ; la sauvegarde contient Radicale ; aucun secret dans les journaux.
+
+### Étapes 13, 14, 15 (phase C, inchangées)
+Comptes mail (par utilisateur **ou partagés**, D-7), relève IMAP par le worker, lecture sécurisée.
+
+### Étape D2 — Écran « Mes mails » : tableau de bord unifié
+Toutes les boîtes accessibles à l'utilisateur dans **une seule liste** (filtre par boîte) ;
+**tuiles de compteurs** (prioritaires, non lus, à traiter, à répondre, traités par l'IA, à ranger,
+total sur N jours) ; **puces de catégories** avec compteurs ; statut par message (*à traiter / à
+répondre / traité*, **par qui**, quand) ; « Marquer la liste lue / traitée » ; « Relever
+maintenant » ; « Connecter ma boîte » (→ Paramètres) ; volet de lecture avec **Répondre,
+Transférer, Tâche, RDV**, « Expéditeur inconnu → créer le contact ».
+- **Acceptation** : deux boîtes de test + une boîte partagée apparaissent dans la même liste ; un mail traité par A s'affiche « traité · A » chez B ; les compteurs suivent les actions sans recharger.
+
+### Étape D3 — Tri IA et règles
+Usage `mail_tri` (local, refusé à GECO) ; **règles d'abord** (expéditeur, domaine, objet —
+« supervision » sans IA), IA sinon ; liste fermée de catégories (D-10) réglable ; correction à la
+main mémorisée comme exemple (mécanisme B7) ; tri en **lot de fond** (plage horaire des lots).
+- **Acceptation** : sur un jeu de mails fictifs, chaque mail reçoit une catégorie de la liste ; un mail couvert par une règle n'appelle pas l'IA ; une correction manuelle n'est jamais réécrite par l'IA.
+
+### Étape D4 — Contacts : la base commune
+Carnet **commun** (foyer) + carnets **personnels** dans Radicale ; cache `contacts_cache` pour la
+recherche ; **sources** importées (CardDAV du domaine, Google, Microsoft — lecture, sortie
+confirmée) ; **dédoublonnage** (même e-mail, même téléphone ; l'IA propose les cas flous) ; liens :
+**expéditeurs des mails**, **intervenants** du module Nounou (téléphone, e-mail), **dossiers**.
+Écran Contacts ; Paramètres › Contacts (sources).
+- **Acceptation** : un contact créé dans Matothèque apparaît sur Android (DAVx⁵) et inversement ; un expéditeur connu n'est plus « inconnu » dans le volet de lecture ; deux fiches de la même personne sont proposées à la fusion, jamais fusionnées seules.
+
+### Étape D5 — Agenda unique
+**Sources** externes en lecture (CalDAV, ICS, Google, Microsoft ; sortie confirmée, intervalle
+réglable) fusionnées avec l'agenda **Matothèque** (écriture, Radicale) ; vue **Agenda** (jour /
+semaine / mois, filtre par source, couleur par source) ; **RDV depuis un mail** (usage
+`mail_extraction` : date, heure, lieu, participants proposés, validés d'un clic) ; **participants ↔
+contacts** ; anniversaires des contacts ; **jalons des dossiers** publiés dans l'agenda Matothèque
+(remplace l'export `.ics`, cf. décision du 06/09). Paramètres › Agendas (une ligne par source).
+- **Acceptation** : un RDV de chaque source apparaît une seule fois dans la vue unique et dans Business Calendar ; un RDV créé depuis un mail garde le lien vers le mail et le contact ; supprimer une source retire ses événements de la vue sans toucher à l'agenda Matothèque.
+
+### Étape D6 — Tâches
+Listes **VTODO** (personnelles, « Maison » partagée) ; écran **Tâches** (échéance, priorité, liste,
+lien mail / contact / dossier) ; **tâche depuis un mail** (extraction IA, validée d'un clic) ;
+échéances dans la **cloche** (`notifier.py`) ; **reprise unique de la liste de courses HA** ; HA
+branché sur la liste CalDAV (D-5).
+- **Acceptation** : une tâche cochée dans HA est cochée dans Matothèque et sur Android ; la liste HA d'avant est reprise sans doublon ; une tâche issue d'un mail garde son lien.
+
+### Étape D7 — Home Assistant : rappels vocaux, seulement à la maison
+Paramètres › **Home Assistant** (réglages `ha_url` / `ha_token` existants, entité personne, lecteur
+d'annonce, délai avant RDV, plage silencieuse) avec **« Tester »** (annonce d'essai) ; Matothèque
+**génère le blueprint** d'automatisation (déclencheur calendrier, **condition présence = maison**,
+annonce) à importer dans HA ; aucun suivi de position côté Matothèque. LAN uniquement.
+- **Acceptation** : en test, un RDV dans 15 min est annoncé quand `person.thomas = home` et **pas** annoncé quand il est absent ; « Tester » échoue proprement si HA est injoignable (message, pas d'exception).
+
+### Étape D8 — Briefing « tasse de café »
+Service `briefing` (usage `briefing`, IA locale) : agenda du jour, tâches en retard / du jour,
+mails prioritaires non traités, jalons et échéances des dossiers ; texte court, sources citées ;
+généré à **6 h** par le worker et à la demande ; **icône tasse** dans l'en-tête (panneau) ;
+**`GET /api/assistant/briefing`** (jeton en lecture) pour que **HA le lise à voix haute** — par
+exemple au premier mouvement du matin si Thomas est à la maison (blueprint fourni).
+- **Acceptation** : le briefing ne cite que des éléments réels (test : base vide → « rien de prévu », jamais d'invention) ; HA récupère le texte avec un jeton `lecture` ; IA indisponible → briefing **sans IA** (liste brute), pas d'écran vide.
+
+### Étape D9 — Icône boîte aux lettres dans l'en-tête
+Icône avec le nombre de mails **prioritaires non traités** (toutes boîtes accessibles), lien vers
+*Mes mails* filtré ; rafraîchie par la cloche existante (pas d'interrogation supplémentaire).
+- **Acceptation** : le compteur baisse quand un mail est traité, sans recharger ; il ne compte que les boîtes de l'utilisateur et les boîtes partagées dont il est membre.
+
+### Étapes 16 à 19 (phase C, inchangées)
+Rédaction et envoi, PJ vers la GED, brouillon de réponse IA, tests de bout en bout et
+documentation — la doc couvre aussi D1 à D9 (guide DAVx⁵, blueprints HA).
+
+## 6. Risques
+
+| Risque | Parade |
+|---|---|
+| Doublons d'événements entre sources | v1 en lecture seule côté fournisseurs (D-4) ; UID conservés ; fusion par UID puis (date, titre) |
+| Exposition de Radicale hors de la maison | Route HTTPS authentifiée ou VPN, décision D-3 ; jamais en HTTP sur Internet |
+| OAuth Google en mode test (jeton 7 jours) | Mot de passe d'application quand le fournisseur l'accepte (déjà relevé en phase C) |
+| Écriture CalDAV depuis HA non prise en charge | Repli D-5 : Matothèque pilote la liste HA par son API |
+| Mémoire du LXC (incident du 22/11) | Radicale est léger ; plafond mémoire comme Tika/ClamAV ; tri IA en lots de nuit, pas en continu |
+| Données personnelles vers GECO | Usages `mail_*` et `briefing` refusés à GECO dans `modeles_externes` (test dédié) |
+| Annonce vocale gênante | Plage silencieuse et délai réglables ; jamais hors présence |

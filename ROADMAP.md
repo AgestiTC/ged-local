@@ -639,6 +639,27 @@ mieux que le texte libre sans le perdre.
   fragile, une mise en page change sans prévenir. Saisie à la main, pendant ou après l'appel :
   la grille se remplit en une minute.
 
+### Session 2026-11-25 — Mails, agenda unique, contacts, tâches, assistant vocal — **plan, rien n'est codé**
+
+Plan : [docs/plan-mails-agenda-contacts-taches.md](docs/plan-mails-agenda-contacts-taches.md) — COMPLÈTE la
+phase C (étapes 13-19) de `plan-integration-rangement-mails.md`. Ordre : D0 → D1 → 13 → 14 → 15+D2 → D3 →
+D4 → D5 → D6 → D7 → D8 → D9 → 16 → 17 → 18 → 19.
+
+- [ ] **D0 — Décisions de Thomas** : Radicale (CalDAV/CardDAV local) comme base commune agenda / tâches /
+  contacts ; DAVx⁵ → Business Calendar ; exposition hors maison (route HTTPS ou VPN) ; agendas
+  fournisseurs en lecture en v1 ; tâches VTODO + HA via CalDAV ; présence décidée par HA ; boîte commune ;
+  IA locale (`mail_tri`, `mail_extraction`, `briefing`, refusés à GECO) ; liste fermée des catégories ;
+  **réouverture** de la décision du 06/09 (abonnement au calendrier).
+- [ ] D1 — Socle DAV : Radicale à côté de Matothèque (sauvegardé, plafonné), guide DAVx⁵.
+- [ ] D2 — Écran « Mes mails » unifié (compteurs, puces, traité par qui, Tâche / RDV depuis un mail).
+- [ ] D3 — Tri IA et règles (règles d'abord, liste fermée, corrections apprises).
+- [ ] D4 — Contacts : base commune, sources, dédoublonnage, liens mails / nounou / dossiers.
+- [ ] D5 — Agenda unique : sources en lecture, agenda Matothèque, RDV depuis un mail, jalons publiés.
+- [ ] D6 — Tâches : VTODO, écran, tâche depuis un mail, reprise de la liste de courses HA.
+- [ ] D7 — Home Assistant : rappels vocaux seulement si `person = home`, blueprint, « Tester ».
+- [ ] D8 — Briefing « tasse de café » (IA locale, 6 h + à la demande, lu par HA).
+- [ ] D9 — Icône boîte aux lettres dans l'en-tête (prioritaires non traités).
+
 ### Session 2026-11-25 — Créer : tuile « Courrier / mail » — **✅ LIVRÉ en v1.227.0**
 
 *Demandé le 25/11 (capture : un courrier tenté dans « Rapport rédigé », bouton bloqué sur
@@ -1487,6 +1508,10 @@ document, pas une fonctionnalité en attente.
 
 ### Session 2026-09-06 — Abonnement au calendrier — ❌ TRANCHÉ : on n'en fait pas
 
+> ⚠️ **25/11/2026 : à rouvrir** — la demande d'un agenda unique synchronisé sur Android
+> (`docs/plan-mails-agenda-contacts-taches.md`, étape D5) publierait les jalons dans l'agenda
+> Matothèque. À confirmer par Thomas (étape D0).
+>
 > **Décision de Thomas, 06/09/2026 : sujet clos.** On reste sur l'export `.ics` (livré en
 > v1.77.0). À ne rouvrir que si le ré-import devient une corvée — l'analyse ci-dessous reste
 > valable telle quelle, elle n'a pas à être refaite.
