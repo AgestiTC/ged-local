@@ -309,3 +309,197 @@ async def test_boite_et_reproposer_par_l_api(client, db_session):
     assert item["proposition_sure"] is True
     runtime_config._overrides["scan_seuil_sure"] = "0.99"
     assert (await client.get("/api/scan/inbox")).json()["scans"][0]["proposition_sure"] is False
+
+
+# ─── Second avis GECO (phase 5.3) ──────────────────────────────────────────────────────
+
+from unittest.mock import AsyncMock  # noqa: E402
+
+from models.metadata import MetadonneeIA  # noqa: E402
+from services import audit, modeles_externes  # noqa: E402
+from services import ollama_service  # noqa: E402
+
+GECO = "geco/modele-fictif"
+
+
+def test_scan_sensible():
+    assert sp.est_sensible(MetadonneeIA(categorie="santé", niveau_confidentialite="normal"))
+    assert sp.est_sensible(MetadonneeIA(categorie="Santé", niveau_confidentialite=None))
+    assert sp.est_sensible(MetadonneeIA(categorie="facture", niveau_confidentialite="confidentiel"))
+    assert not sp.est_sensible(MetadonneeIA(categorie="facture", niveau_confidentialite="normal"))
+    assert not sp.est_sensible(None)
+    assert "« santé »" in sp.avertissement(MetadonneeIA(categorie="santé"), 1200) and "1200" in \
+        sp.avertissement(MetadonneeIA(categorie="santé"), 1200)
+
+
+async def test_calculer_geco_ecrit_a_part_et_refuse_un_nom_local(db_session):
+    await _profils(db_session)
+    scan = await _scan(db_session)
+    scan.proposition_ia = {"local": {"nom": "a.pdf"}}
+    ia = FausseIA(reponse())
+    prop = await sp.calculer(db_session, scan, appel=ia, lister=faux_nas, maintenant=MAINTENANT, modele_geco=GECO)
+    assert prop["par"] == "geco" and ia.modeles == [GECO]
+    assert scan.proposition_ia["local"] == {"nom": "a.pdf"} and scan.proposition_ia["geco"] == prop
+    with pytest.raises(ValueError):
+        await sp.calculer(db_session, scan, appel=ia, lister=faux_nas, modele_geco="llama3.1")
+
+
+@pytest.fixture
+def geco_pret(monkeypatch):
+    """Administrateur, bouton IA GECO activé : la résolution rend un modèle GECO. Le calcul est simulé et
+    note si la sortie GECO était ouverte au moment de l'appel (c'est la route qui doit l'ouvrir)."""
+    monkeypatch.setattr(audit, "role_courant", lambda: "admin")
+    monkeypatch.setattr(audit, "auteur_courant", lambda: "admin-fictif")
+    monkeypatch.setattr(modeles_externes, "resoudre_modele_interactif",
+                        AsyncMock(return_value=modeles_externes.ModeleResolu(GECO, modeles_externes.ORIGINE_GECO)))
+    appels: list[dict] = []
+
+    async def faux_calcul(db, scan, **kw):
+        appels.append({"modele_geco": kw.get("modele_geco"), "sortie": ollama_service._SORTIE_GECO.get()})
+        scan.proposition_ia = {**(scan.proposition_ia or {}), "geco": {"par": "geco", "nom": "x.pdf"}}
+        return scan.proposition_ia["geco"]
+    monkeypatch.setattr(sp, "calculer", faux_calcul)
+    journal = AsyncMock()
+    monkeypatch.setattr(audit, "emit_strict", journal)
+    return appels, journal
+
+
+async def _scan_meta(db, categorie="facture", confidentialite="normal") -> Scan:
+    scan = await _scan(db)
+    db.add(MetadonneeIA(document_id=scan.document_id, categorie=categorie, niveau_confidentialite=confidentialite,
+                        tags=[]))
+    await db.flush()
+    return scan
+
+
+async def test_geco_ouvre_la_sortie_et_ecrit_la_proposition(client, db_session, geco_pret):
+    appels, journal = geco_pret
+    scan = await _scan_meta(db_session)
+    r = await client.post(f"/api/scan/{scan.id}/proposer-ia", json={"destination": "geco"})
+    assert r.status_code == 202, r.text
+    assert r.json()["par"] == "geco" and r.json()["sensible"] is False
+    assert appels == [{"modele_geco": GECO, "sortie": "/api/scan/proposer-ia"}]
+    assert ollama_service._SORTIE_GECO.get() is None      # refermée après la requête
+    journal.assert_not_called()                             # pas sensible : pas de consentement à tracer
+
+
+async def test_geco_refuse_a_un_non_administrateur(client, db_session, geco_pret, monkeypatch):
+    appels, _ = geco_pret
+    monkeypatch.setattr(audit, "role_courant", lambda: "utilisateur")
+    scan = await _scan_meta(db_session)
+    r = await client.post(f"/api/scan/{scan.id}/proposer-ia", json={"destination": "geco"})
+    assert r.status_code == 403 and appels == []
+
+
+async def test_geco_refuse_aux_automates(client, db_session, geco_pret, monkeypatch):
+    appels, _ = geco_pret
+    monkeypatch.setattr(audit, "auteur_courant", lambda: "jeton:script")
+    scan = await _scan_meta(db_session)
+    r = await client.post(f"/api/scan/{scan.id}/proposer-ia", json={"destination": "geco"})
+    assert r.status_code == 403 and appels == []
+
+
+async def test_geco_refuse_bouton_sur_local(client, db_session, geco_pret, monkeypatch):
+    appels, _ = geco_pret
+    monkeypatch.setattr(modeles_externes, "resoudre_modele_interactif",
+                        AsyncMock(return_value=modeles_externes.ModeleResolu("llama3.1:latest")))
+    scan = await _scan_meta(db_session)
+    r = await client.post(f"/api/scan/{scan.id}/proposer-ia", json={"destination": "geco"})
+    assert r.status_code == 400 and "IA GECO" in r.json()["detail"] and appels == []
+
+
+@pytest.mark.parametrize("categorie, confidentialite", [("santé", "normal"), ("facture", "confidentiel")])
+async def test_geco_scan_sensible_exige_le_consentement(client, db_session, geco_pret, categorie, confidentialite):
+    appels, journal = geco_pret
+    scan = await _scan_meta(db_session, categorie, confidentialite)
+    r = await client.post(f"/api/scan/{scan.id}/proposer-ia", json={"destination": "geco"})
+    assert r.status_code == 409 and r.json()["detail"]["code"] == "consentement_requis"
+    assert "hors de votre réseau" in r.json()["detail"]["message"]
+    assert appels == [] and journal.call_count == 0          # rien d'envoyé, rien de tracé
+
+    r = await client.post(f"/api/scan/{scan.id}/proposer-ia", json={"destination": "geco", "consentement": True})
+    assert r.status_code == 202 and r.json()["sensible"] is True and len(appels) == 1
+    journal.assert_awaited_once()
+    assert journal.await_args.args[0] == "scan_geco_consentement"
+    assert journal.await_args.kwargs["cible"] == str(scan.id)
+
+
+async def test_geco_sans_journal_pas_d_envoi(client, db_session, geco_pret, monkeypatch):
+    appels, _ = geco_pret
+    monkeypatch.setattr(audit, "emit_strict", AsyncMock(side_effect=RuntimeError("base du journal indisponible")))
+    scan = await _scan_meta(db_session, "santé")
+    with pytest.raises(RuntimeError):
+        await client.post(f"/api/scan/{scan.id}/proposer-ia", json={"destination": "geco", "consentement": True})
+    assert appels == []
+
+
+async def test_geco_erreur_sans_contenu(client, db_session, geco_pret, monkeypatch):
+    async def panne(db, scan, **kw):
+        raise ConnectionError("détail interne avec texte OCR : Montant TTC 84,20")
+    monkeypatch.setattr(sp, "calculer", panne)
+    scan = await _scan_meta(db_session)
+    r = await client.post(f"/api/scan/{scan.id}/proposer-ia", json={"destination": "geco"})
+    assert r.status_code == 502 and "Montant" not in r.text
+
+
+async def test_proposer_ia_local_par_defaut_et_corps_invalide(client, db_session):
+    scan = await _scan_meta(db_session)
+    assert (await client.post(f"/api/scan/{scan.id}/proposer-ia", json={"destination": "local"})).status_code == 202
+    assert (await client.post(f"/api/scan/{scan.id}/proposer-ia", json={"destination": "ailleurs"})).status_code == 422
+
+
+# ─── Bout en bout : route → calculer → OllamaService → faux AIGUILLEUR ─────────────────
+# Rien n'est simulé entre la route et l'envoi : les vraies barrières d'`ollama_service` jouent
+# (sortie ouverte par la route, destination relue « en base », journal `sortie_geco` avant envoi).
+
+from tests.test_ia_geco import (  # noqa: E402
+    CHEMIN_GECO, GECO as GECO_T, _faux_client, _liste_geco, _reponse_chat, _regler, acteur_admin, journal, mode_geco,
+)
+
+_ = (acteur_admin, journal, mode_geco)   # fixtures importées pour ce module
+
+
+@pytest.fixture
+def aiguilleur():
+    vues: list = []
+
+    def handler(request):
+        vues.append(request)
+        if request.url.path == CHEMIN_GECO:
+            return _reponse_chat(reponse(confiance=0.7))
+        return _liste_geco(GECO_T)
+    _regler(modeles_externes_url="http://aiguilleur.test/modeles/externes")
+    with _faux_client(handler):
+        yield vues
+    runtime_config._overrides.pop("modeles_externes_url", None)
+    runtime_config._overrides.pop("ia_destination", None)
+    runtime_config._overrides.pop("geco_modele", None)
+
+
+async def test_bout_en_bout_geco_scan_sensible(client, db_session, mode_geco, journal, aiguilleur):
+    await _profils(db_session)
+    scan = await _scan_meta(db_session, "santé")
+    assert (await client.post(f"/api/scan/{scan.id}/proposer-ia", json={"destination": "geco"})).status_code == 409
+    assert not [r for r in aiguilleur if r.url.path == CHEMIN_GECO]          # rien n'est parti
+
+    r = await client.post(f"/api/scan/{scan.id}/proposer-ia", json={"destination": "geco", "consentement": True})
+    assert r.status_code == 202, r.text
+    envois = [v for v in aiguilleur if v.url.path == CHEMIN_GECO]
+    assert len(envois) == 1 and envois[0].headers["X-AI-Sortie"] == "geco"
+    corps = json.loads(envois[0].content)
+    assert corps["model"] == GECO_T and "Montant TTC" in corps["messages"][-1]["content"]
+    actions = [e["action"] for e in journal]
+    assert actions.index("scan_geco_consentement") < actions.index("sortie_geco")
+    prop = r.json()["proposition"]
+    assert prop["par"] == "geco" and prop["modele"] == GECO_T and prop["confiance"] == 0.7
+    await db_session.refresh(scan)
+    assert scan.proposition_ia["geco"]["nom"] == "2026-11-12_EDF_facture-electricite.pdf"
+
+
+async def test_bout_en_bout_bouton_local_rien_ne_part(client, db_session, mode_geco, journal, aiguilleur):
+    _regler(ia_destination="local")
+    scan = await _scan_meta(db_session)
+    r = await client.post(f"/api/scan/{scan.id}/proposer-ia", json={"destination": "geco"})
+    assert r.status_code == 400
+    assert not [v for v in aiguilleur if v.url.path == CHEMIN_GECO]
+    assert "sortie_geco" not in [e["action"] for e in journal]

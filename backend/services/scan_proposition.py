@@ -397,16 +397,17 @@ def est_sure(proposition: dict | None, seuil: float) -> bool:
 
 
 async def calculer(db, scan, *, appel: AppelIA | None = None, lister: Lister | None = None,
-                   maintenant: datetime | None = None) -> dict | None:
+                   maintenant: datetime | None = None, modele_geco: str | None = None) -> dict | None:
     """
-    Proposition LOCALE pour `scan`, POUR SON UTILISATEUR (`scan.utilisateur_id` ; aucun = profils
-    partagés seulement), écrite dans `scan.proposition_ia["local"]` (le commit reste à l'appelant).
-    Renvoie la proposition, ou None si l'IA n'a rien dit d'utilisable (rien n'est écrit alors : les
-    mots-clés restent la seule proposition). Ne range RIEN.
+    Proposition pour `scan`, POUR SON UTILISATEUR (`scan.utilisateur_id` ; aucun = profils partagés
+    seulement), écrite dans `scan.proposition_ia["local"]` — ou `["geco"]` pour un second avis — (le
+    commit reste à l'appelant). Renvoie la proposition, ou None si l'IA n'a rien dit d'utilisable
+    (rien n'est écrit alors). Ne range RIEN.
 
-    Toujours locale : un traitement de fond n'ouvre jamais `sortie_geco_autorisee`. Si l'usage
+    Par défaut LOCALE : un traitement de fond n'ouvre jamais `sortie_geco_autorisee`. Si l'usage
     `classement_plan` désigne un modèle GECO, on s'arrête avec un message clair plutôt que de buter
-    sur le refus de `ollama_service`.
+    sur le refus de `ollama_service`. `modele_geco` : second avis GECO, UNIQUEMENT depuis la route
+    interactive qui a vérifié l'administrateur, le bouton et le consentement, et ouvert la sortie.
     """
     from sqlalchemy import select
 
@@ -426,10 +427,15 @@ async def calculer(db, scan, *, appel: AppelIA | None = None, lister: Lister | N
     meta = (await db.execute(select(MetadonneeIA).where(MetadonneeIA.document_id == doc.id))).scalar_one_or_none()
     maintenant = maintenant or datetime.now(tz=timezone.utc)
 
-    modele = runtime_config.model_for(USAGE_MODELE)
-    if est_geco(modele):
-        raise RuntimeError("L'usage « classement_plan » désigne un modèle GECO : la proposition automatique "
-                           "d'un scan reste locale. Choisissez un modèle local pour cet usage.")
+    if modele_geco is not None:
+        if not est_geco(modele_geco):
+            raise ValueError(f"« {modele_geco} » n'est pas un modèle GECO")
+        modele, par = modele_geco, "geco"
+    else:
+        modele, par = runtime_config.model_for(USAGE_MODELE), "local"
+        if est_geco(modele):
+            raise RuntimeError("L'usage « classement_plan » désigne un modèle GECO : la proposition automatique "
+                               "d'un scan reste locale. Choisissez un modèle local pour cet usage.")
 
     tous = (await db.execute(select(ScanProfil))).scalars().all()
     visibles = profils_visibles(list(tous), scan.utilisateur_id)
@@ -446,24 +452,50 @@ async def calculer(db, scan, *, appel: AppelIA | None = None, lister: Lister | N
     fixe = prompts.rendre(CLE_PROMPT, texte="", **variables)
     budget = budget_documents(TEXTE_PLAFOND, tokens_reponse=TOKENS_REPONSE, texte_fixe=fixe, modele=modele)
     prompt = prompts.rendre(CLE_PROMPT, texte=texte_ocr[:budget], **variables)
+    if par == "geco":
+        from services.modeles_externes import exiger_taille
+        exiger_taille(len(prompt.encode("utf-8")))   # 413 AVANT l'envoi, plafond de l'AIGUILLEUR
 
     brut = lire_objet(await (appel or _appel_ollama)(prompt, modele), strict=False)
     prop = valider_proposition(brut, proposables, destinations, nom_origine=doc.nom, maintenant=maintenant)
     if prop is None:
-        log.info("Scan — l'IA n'a rien proposé d'utilisable", scan=str(scan.id), modele=modele)
+        log.info("Scan — l'IA n'a rien proposé d'utilisable", scan=str(scan.id), modele=modele, par=par)
         return None
     prop.update({
-        "par": "local", "modele": modele, "version_prompt": prompts.version_servie(CLE_PROMPT),
+        "par": par, "modele": modele, "version_prompt": prompts.version_servie(CLE_PROMPT),
         "cree_le": maintenant.isoformat(),
         "pour_utilisateur_id": str(scan.utilisateur_id) if scan.utilisateur_id else None,
         "mots_cles": {"profil_id": indice["profil_id"], "nom": indice["nom"]} if indice else None,
         "accord_mots_cles": bool(indice and prop.get("profil_id") and indice["profil_id"] == prop["profil_id"]),
     })
     # Nouveau dict : SQLAlchemy ne voit pas une mutation EN PLACE d'une colonne JSONB.
-    scan.proposition_ia = {**(scan.proposition_ia or {}), "local": prop}
-    log.info("Scan — proposition de l'IA locale", scan=str(scan.id), profil=prop.get("profil_nom"),
+    scan.proposition_ia = {**(scan.proposition_ia or {}), par: prop}
+    log.info("Scan — proposition de l'IA", par=par, scan=str(scan.id), profil=prop.get("profil_nom"),
              confiance=prop.get("confiance"), nom=prop.get("nom"), modele=modele)
     return prop
+
+
+# ─── Second avis GECO (plan scans, phase 5.3) ──────────────────────────────────────────
+
+def est_sensible(meta) -> bool:
+    """Scan de santé, ou d'une confidentialité autre que « normal » : GECO seulement avec consentement."""
+    if meta is None:
+        return False
+    categorie = scan_service._normaliser(meta.categorie or "")
+    confidentialite = (meta.niveau_confidentialite or "normal").strip().lower()
+    return categorie.startswith("sante") or confidentialite not in ("", "normal")
+
+
+AVERTISSEMENT_SENSIBLE = (
+    "Ce scan est classé {quoi}. Le demander à GECO envoie son texte (OCR, jusqu'à {nb} caractères) hors de "
+    "votre réseau, vers l'IA externe GECO. Rien n'est envoyé sans votre accord explicite, et cet accord "
+    "est inscrit au journal d'activité.")
+
+
+def avertissement(meta, nb_caracteres: int) -> str:
+    quoi = "« santé »" if scan_service._normaliser((meta.categorie if meta else "") or "").startswith("sante") \
+        else f"« {(meta.niveau_confidentialite if meta else '') or 'confidentiel'} »"
+    return AVERTISSEMENT_SENSIBLE.format(quoi=quoi, nb=nb_caracteres)
 
 
 def a_jour_pour(scan) -> bool:

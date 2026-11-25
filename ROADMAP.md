@@ -781,7 +781,7 @@ eSCL par NAPS2).
       eSCL → même client que la phase 2. Plus de PC allumé.
 - [ ] **Phase 4 — Confort** (non planifié) : séparation de liasse, nommage IA, doublon de
       re-scan (SHA256 insuffisant), contrôle croisé OCR+vision.
-- [~] *(25/11 : 5.1, 5.1b et 5.2 codées — contrat, par utilisateur, nom par l'IA, proposition locale automatique (arrivée + ouverture de la boîte), seuil réglable côté serveur ; reste 5.3 GECO, 5.4 écran, 5.5, 5.6 ; non livré)* **Phase 5 — Proposition de rangement par l'IA** *(demandée le 25/11/2026, plan §6 phase 5)* :
+- [~] *(25/11 : 5.1, 5.1b et 5.2 codées — contrat, par utilisateur, nom par l'IA, proposition locale automatique (arrivée + ouverture de la boîte), seuil réglable côté serveur ; 5.3 second avis GECO (admin, avertissement + consentement journalisé) ; reste 5.4 écran, 5.5, 5.6 ; non livré)* **Phase 5 — Proposition de rangement par l'IA** *(demandée le 25/11/2026, plan §6 phase 5)* :
       reconnaissance du scan (type, émetteur, date, objet) → profil + sous-dossier (liste fermée) +
       nom + tags + confiance ; IA **locale** automatique, **GECO** en second avis sur clic
       (administrateur ; scan sensible = consentement explicite) ; modèles inchangés (`classement_plan`), consigne

@@ -354,7 +354,7 @@ le bouton général est sur *IA GECO* — même règle que « Auto reste LOCAL �
    à l'utilisateur et calcul du dossier pour lui ; relance possible
    (« Reproposer ») ; échec de l'IA = carte sans proposition IA, les mots-clés restent. Fusion
    mots-clés + IA (accord / désaccord). Tests avec un faux `OllamaService`.
-3. **5.3 — Second avis GECO, interactif, administrateur.** Route
+3. ✅ **5.3 — Second avis GECO, interactif, administrateur** *(codée le 25/11 : calculé PENDANT la requête, la route seule ouvre la sortie ; aucune tâche de fond ne peut envoyer vers GECO ; consentement tracé par `emit_strict` AVANT le journal `sortie_geco` — vérifié de bout en bout avec un faux AIGUILLEUR)*. Route
    `POST /api/scan/{id}/proposer-ia` `{destination: "local" | "geco"}` ; pour GECO : contrôle admin,
    scan sensible = avertissement + `consentement: true` exigé (journalisé), `sortie_geco_autorisee("/api/scan/proposer-ia")`, journal.
    Tests : refus non-admin, refus bouton sur LOCAL, refus d'un scan sensible sans consentement, rien n'est envoyé dans ces cas.

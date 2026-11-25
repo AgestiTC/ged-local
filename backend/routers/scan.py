@@ -370,10 +370,21 @@ async def apercu_page(scan_id: str, n: int, db: AsyncSession = Depends(get_db)):
     return FileResponse(str(p), media_type=scan_service.type_mime(p))
 
 
+class ProposerIAIn(BaseModel):
+    destination: str = Field("local", pattern="^(local|geco)$")
+    # Scan sensible (santé, confidentiel) : accord explicite de l'utilisateur, après l'avertissement.
+    consentement: bool = False
+
+
 @router.post("/scan/{scan_id}/proposer-ia", status_code=202, tags=["Scan"])
-async def proposer_ia(scan_id: str, request: Request, db: AsyncSession = Depends(get_db)) -> dict:
-    """« Reproposer » : nouvelle proposition de l'IA LOCALE pour la personne connectée (phase 5).
-    Le second avis GECO (administrateur, consentement) passera par cette même route (5.3)."""
+async def proposer_ia(scan_id: str, request: Request, body: ProposerIAIn | None = None,
+                      db: AsyncSession = Depends(get_db)) -> dict:
+    """
+    « Reproposer » (local, défaut) : nouvelle proposition de l'IA LOCALE pour la personne connectée,
+    en tâche directe. « Demander l'avis de GECO » (`destination: geco`) : second avis, calculé ICI,
+    pendant la requête — c'est la route, et elle seule, qui ouvre la sortie (plan scans, phase 5.3).
+    """
+    body = body or ProposerIAIn()
     scan = await _get_scan(db, scan_id)
     if scan.statut == "range":
         raise HTTPException(status_code=409, detail="Ce scan est déjà rangé")
@@ -382,8 +393,57 @@ async def proposer_ia(scan_id: str, request: Request, db: AsyncSession = Depends
     uid = _utilisateur_id(request)
     if scan.utilisateur_id is None and uid is not None:
         scan.utilisateur_id = uid
+    if body.destination == "geco":
+        return await _second_avis_geco(db, scan, body.consentement)
     job_id = await scan_proposition.demander(db, scan, direct=True)
     return {"scan_id": str(scan.id), "job_id": job_id, "deja_en_file": job_id is None}
+
+
+async def _second_avis_geco(db: AsyncSession, scan: Scan, consentement: bool) -> dict:
+    """
+    Second avis GECO. Rien ne sort sans TOUT cela : session administrateur, bouton « IA GECO » activé
+    et modèle GECO résolu (mêmes règles que « Créer »), consentement explicite pour un scan sensible
+    (santé, confidentiel) ÉCRIT au journal avant l'envoi, puis les barrières d'`ollama_service` (base
+    relue, journal `sortie_geco`, 32 Mio).
+    """
+    from services import audit, modeles_externes
+    from services.ollama_service import ErreurGeco
+
+    if not modeles_externes.acteur_administrateur():
+        raise HTTPException(status_code=403, detail=(modeles_externes.MESSAGE_AUTOMATES if
+                                                     modeles_externes.appelant_par_jeton() else modeles_externes.MESSAGE_ADMIN))
+    resolu = await modeles_externes.resoudre_modele_interactif(None, usage=scan_proposition.USAGE_MODELE)
+    if not resolu.est_geco:
+        raise HTTPException(status_code=400, detail=modeles_externes.MESSAGE_BOUTON)
+
+    doc = await db.get(Document, scan.document_id)
+    meta = (await db.execute(select(MetadonneeIA).where(MetadonneeIA.document_id == scan.document_id))).scalar_one_or_none()
+    sensible = scan_proposition.est_sensible(meta)
+    if sensible and not consentement:
+        nb = min(len((doc.texte_extrait or "") if doc else ""), scan_proposition.TEXTE_PLAFOND)
+        raise HTTPException(status_code=409, detail={
+            "code": "consentement_requis",
+            "message": scan_proposition.avertissement(meta, nb),
+        })
+    if sensible:
+        # Pas de trace, pas d'envoi : `emit_strict` laisse remonter un échec d'écriture du journal.
+        await audit.emit_strict("scan_geco_consentement", "info", cible=str(scan.id),
+                                message="Envoi d'un scan sensible à GECO accepté par l'utilisateur",
+                                detail={"categorie": meta.categorie if meta else None,
+                                        "confidentialite": meta.niveau_confidentialite if meta else None,
+                                        "modele": resolu.nom})
+    try:
+        with resolu.sortie("/api/scan/proposer-ia"):
+            prop = await scan_proposition.calculer(db, scan, modele_geco=resolu.nom)
+    except HTTPException:
+        raise
+    except ErreurGeco as e:
+        raise HTTPException(status_code=getattr(e, "status_code", 502) or 502, detail=str(e))
+    except Exception as e:  # noqa: BLE001 — jamais le contenu dans le message
+        log.warning("Second avis GECO en échec", scan=str(scan.id), erreur=type(e).__name__)
+        raise HTTPException(status_code=502, detail="GECO n'a pas pu proposer de rangement pour ce scan.")
+    await db.commit()
+    return {"scan_id": str(scan.id), "par": "geco", "proposition": prop, "sensible": sensible}
 
 
 @router.post("/scan/{scan_id}/proposer", tags=["Scan"])
