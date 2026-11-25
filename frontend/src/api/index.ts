@@ -3007,6 +3007,11 @@ export const contratsApi = {
     apiClient.post<Contrat>(`/emploi-domicile/contrats/${id}/generer`, { ecraser })
       .then(r => r.data),
 
+  /** Remplace jours, horaires et heures par ceux de la GRILLE de la fiche (409 si signé ou sans grille). */
+  depuisGrille: (id: string) =>
+    apiClient.post<Contrat & { repris: Record<string, string> }>(
+      `/emploi-domicile/contrats/${id}/depuis-grille`).then(r => r.data),
+
   /** Remplit les champs ENCORE VIDES avec des valeurs plausibles — n'écrase aucune saisie. */
   exemple: (id: string) =>
     apiClient.post<Contrat & { champs_remplis: number }>(

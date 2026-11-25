@@ -184,7 +184,7 @@ export default function ContratNounou({ intervenantId }: { intervenantId: string
 
       {!detail ? (
         <p className="text-center text-sm text-gray-400 py-10">
-          Aucun contrat. Il se pré-remplit depuis la fiche — agrément, adresse, tarif annoncé.
+          Aucun contrat. Il se pré-remplit depuis la fiche — agrément, adresse, jours et heures de la grille d'horaires.
         </p>
       ) : <>
 
@@ -203,7 +203,8 @@ export default function ContratNounou({ intervenantId }: { intervenantId: string
             </label>
             <label className="flex flex-col gap-0.5">
               <span className="text-[10px] font-semibold uppercase tracking-wide text-gray-400">Heures par semaine</span>
-              <input type="text" inputMode="decimal" defaultValue={String(detail.champs.heures_semaine ?? '')}
+              <input type="text" inputMode="decimal" key={`hs:${String(detail.champs.heures_semaine ?? '')}`}
+                defaultValue={String(detail.champs.heures_semaine ?? '')}
                 onBlur={e => majChamp('heures_semaine', e.target.value)}
                 className="text-sm border border-gray-300 rounded-md px-2 py-1.5" />
             </label>
@@ -301,12 +302,32 @@ export default function ContratNounou({ intervenantId }: { intervenantId: string
         {/* Le reste du formulaire */}
         {GROUPES.map(groupe => (
           <section key={groupe.titre} className="bg-white border border-gray-200 rounded-lg p-3">
-            <h4 className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">{groupe.titre}</h4>
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <h4 className="text-xs font-semibold text-gray-500 uppercase tracking-wide">{groupe.titre}</h4>
+              {/* Les heures fondent la mensualisation : on les DÉDUIT de la grille de la fiche au lieu
+                  de les recopier de tête (25/11/2026). Corrigeables ensuite à la main. */}
+              {groupe.titre === 'Jours et horaires' && !['signe', 'termine'].includes(detail.statut) && (
+                <button type="button"
+                  onClick={async () => {
+                    if (!await confirmerTexte("Remplacer jours, horaires et heures par semaine par ceux de la "
+                      + "grille d'horaires de la fiche ?\n\nLe reste du contrat ne bouge pas.")) return
+                    try {
+                      const maj = await contratsApi.depuisGrille(detail.id)
+                      setDetail(maj)
+                      toast.success(`Grille reprise : ${maj.repris.heures_semaine} h par semaine`)
+                    } catch (e) { toast.error(extractApiError(e)) }
+                  }}
+                  className="text-xs px-2 py-1 rounded-md border border-blue-200 text-blue-700 hover:bg-blue-50">
+                  Reprendre la grille de la fiche
+                </button>
+              )}
+            </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               {groupe.champs.map(([cle, label, type, aide]) => (
                 <label key={cle} className="flex flex-col gap-0.5">
                   <span className="text-[10px] font-semibold uppercase tracking-wide text-gray-400">{label}</span>
-                  <input type={type} placeholder={aide}
+                  {/* `key` suit la valeur : une reprise de la grille (ou l'exemple) doit se VOIR. */}
+                  <input type={type} placeholder={aide} key={`${cle}:${String(detail.champs[cle] ?? '')}`}
                     defaultValue={String(detail.champs[cle] ?? '')}
                     onBlur={e => {
                       if (e.target.value !== String(detail.champs[cle] ?? '')) majChamp(cle, e.target.value)

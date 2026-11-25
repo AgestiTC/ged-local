@@ -252,12 +252,16 @@ async def creer(iid: str, body: ContratIn, db: AsyncSession = Depends(get_db)) -
     coquille dans un document qui engage.
     """
     i = await _get_intervenant(db, iid)
+    from services.emploi_domicile import horaires as horaires_mod
     champs = {
         "agrement_numero": i.agrement_numero,
         "agrement_echeance": i.agrement_echeance.isoformat() if i.agrement_echeance else None,
         "places": i.places,
         "lieu_accueil": i.adresse,
         "annee_complete": True,
+        # Jours, horaires et heures DÉDUITS de la grille de la fiche (25/11/2026) : le chiffre qui
+        # fonde la mensualisation n'est plus recopié de tête. Rien si la fiche n'a pas de grille.
+        **horaires_mod.champs_contrat(i.horaires),
         **body.champs,   # ce qui vient de l'écran prime sur le pré-remplissage
     }
     c = Contrat(intervenant_id=i.id, profil=i.profil, champs=champs,
@@ -358,6 +362,36 @@ async def supprimer(cid: str, db: AsyncSession = Depends(get_db)) -> dict:
     await db.delete(c)
     await db.commit()
     return {"supprime": True}
+
+
+@router.post("/emploi-domicile/contrats/{cid}/depuis-grille", tags=["Emploi à domicile"])
+async def reprendre_grille(cid: str, db: AsyncSession = Depends(get_db)) -> dict:
+    """
+    Reprend jours, horaires et heures par semaine de la **grille de la fiche** (25/11/2026).
+
+    Geste EXPLICITE (l'écran demande confirmation) : il remplace ces cinq champs, et eux seuls —
+    taux, congés, frais… ne bougent pas. Refusé sur un contrat signé (un avenant s'impose), et
+    quand la fiche n'a pas de grille (rien à reprendre, plutôt que d'effacer).
+    """
+    from services.emploi_domicile import horaires as horaires_mod
+    c = await _get_contrat(db, cid)
+    if c.statut in ("signe", "termine"):
+        raise HTTPException(status_code=409,
+                            detail="Ce contrat est signé : une modification des horaires passe par un avenant.")
+    i = await _get_intervenant(db, str(c.intervenant_id))
+    repris = horaires_mod.champs_contrat(i.horaires)
+    if not repris:
+        raise HTTPException(status_code=409,
+                            detail="La fiche n'a pas de grille d'horaires : rien à reprendre.")
+    # Les champs « par jour » absents de la reprise (durées différentes) sont VIDÉS : garder une
+    # ancienne durée par jour à côté d'une nouvelle grille ferait un contrat incohérent.
+    nouveaux = {k: repris.get(k) for k in horaires_mod.CHAMPS_CONTRAT}
+    c.champs = {**(c.champs or {}), **nouveaux}
+    await db.commit()
+    await db.refresh(c)
+    log.info("Contrat — horaires repris de la grille", contrat=str(c.id), heures=repris.get("heures_semaine"))
+    bareme = await _bareme(db)
+    return {**_serialiser(c, *_calculer(c.champs, bareme)), "repris": repris}
 
 
 @router.post("/emploi-domicile/contrats/{cid}/exemple", tags=["Emploi à domicile"])

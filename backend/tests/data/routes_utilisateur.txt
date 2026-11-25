@@ -152,6 +152,7 @@ POST /api/dossiers/{ref}/ressources/import
 POST /api/dossiers/{ref}/veille/lu-tout
 POST /api/dossiers/{ref}/veille/refresh
 POST /api/emploi-domicile/contrats/{cid}/deposer
+POST /api/emploi-domicile/contrats/{cid}/depuis-grille
 POST /api/emploi-domicile/contrats/{cid}/exemple
 POST /api/emploi-domicile/contrats/{cid}/generer
 POST /api/emploi-domicile/contrats/{cid}/rappels
