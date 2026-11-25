@@ -6,6 +6,35 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.238.0] — 2026-11-25 — Mails : l'écran « Mes mails »
+
+### Ajouté
+- **Menu « Mails »** : toutes tes boîtes connectées dans **une seule liste**, les plus récents
+  d'abord, avec un filtre par boîte et une recherche (objet ou expéditeur).
+- **Tuiles de compteurs** cliquables : non lus, à traiter, à répondre, traités, total sur la
+  fenêtre de relève. Elles suivent tes actions sans recharger.
+- **Un statut par mail** : *à traiter*, *à répondre* ou *traité*. Le mail affiche **qui** l'a posé
+  (« Traité · Thomas ») : c'est ce que verront les autres sur une boîte commune.
+- « **Marquer la liste lue** » et « **Marquer la liste traitée** » s'appliquent aux mails affichés.
+  « **Relever maintenant** » et « **Mes boîtes** » (→ Paramètres) sont en haut de l'écran.
+- Une boîte en erreur (mot de passe refusé…) est signalée en rouge en haut de l'écran.
+- **Lecture sécurisée** : le contenu d'un mail n'est **jamais stocké** dans Matothèque. Il est
+  relu sur ta boîte quand tu l'ouvres, puis affiché dans une zone isolée :
+  - **aucun script**, **aucune image distante** (donc pas de pixel de suivi) ;
+  - les images intégrées au mail restent visibles ;
+  - les pièces jointes sont listées (nom, taille), pas téléchargées.
+- Ouvrir un mail le marque **lu sur ta boîte**, comme n'importe quelle messagerie. Rien d'autre
+  n'est écrit sur la boîte.
+- **Répondre** / **Transférer** ouvrent la messagerie de ton appareil, avec l'objet et la
+  citation prêts. L'envoi depuis Matothèque viendra avec le SMTP de la boîte.
+
+### Pas encore
+- La **boîte commune** à plusieurs utilisateurs : le statut « par qui » est prêt pour elle.
+- Les **catégories** posées par l'IA (étape D3), puis « Tâche » / « RDV » depuis un mail et
+  « Expéditeur inconnu → créer le contact » (D4 à D6).
+
+Aucune étape applicative : les colonnes s'ajoutent seules au démarrage.
+
 ## [v1.237.0] — 2026-11-25 — Scans : l'IA apprend de tes corrections
 
 ### Ajouté

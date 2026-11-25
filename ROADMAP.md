@@ -655,7 +655,8 @@ D4 → D5 → D6 → D7 → D8 → D9 → 16 → 17 → 18 → 19.
 - [x] *(v1.233.0, 25/11 : `services/mail/oauth_microsoft.py`, XOAUTH2 IMAP/SMTP, state signé, jeton chiffré par boîte, chaque utilisateur connecte la sienne ; reste à Thomas : déclarer l'application dans Entra.)* Étape 13 bis — **OAuth Microsoft** (365 / Exchange / Outlook.com).
 - [ ] Mailjet — envoi d'une campagne (avec l'étape 16, rédaction).
 - [x] *(v1.234.0, 25/11 : `services/mail/releve.py` — en-têtes de la boîte de réception, fenêtre N jours, incrémentale (UID/UIDVALIDITY), lecture seule, job `mail_releve` toutes les 5 min + « Relever maintenant », `mail_messages`.)* Étape 14 — Relève IMAP.
-- [ ] D2 — Écran « Mes mails » unifié (compteurs, puces, traité par qui, Tâche / RDV depuis un mail).
+- [x] *(v1.238.0, 25/11 : `services/mail/lecture.py` — corps relu à l'ouverture, jamais stocké ; HTML nettoyé + CSP `default-src 'none'` + iframe sandbox ; Seen posé à l'ouverture seulement.)* Étape 15 — Lecture sécurisée.
+- [~] *(v1.238.0, 25/11 : menu Mails, liste unifiée + filtre boîte + recherche, tuiles de compteurs, statut à traiter / à répondre / traité PAR QUI, marquer la liste lue / traitée, boîte en erreur signalée ; reste : boîte commune, puces de catégories (après D3), Tâche / RDV, expéditeur inconnu → contact.)* D2 — Écran « Mes mails » unifié (compteurs, puces, traité par qui, Tâche / RDV depuis un mail).
 - [ ] D3 — Tri IA et règles (règles d'abord, liste fermée, corrections apprises).
 - [ ] D4 — Contacts : base commune, sources, dédoublonnage, liens mails / nounou / dossiers.
 - [ ] D5 — Agenda unique : sources en lecture, agenda Matothèque, RDV depuis un mail, jalons publiés.
