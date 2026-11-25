@@ -376,6 +376,7 @@ async def init_db() -> None:
     # Proposition de rangement d'un scan par l'IA (plan scans, phase 5) : lue par l'ORM avec la boîte.
     await garantir_colonnes("scans", {
         "proposition_ia": "JSONB",
+        "correction_ia": "JSONB",
         "utilisateur_id": "UUID REFERENCES utilisateurs(id) ON DELETE SET NULL"})
     await garantir_colonnes("scan_profils", {
         "proprietaire_id": "UUID REFERENCES utilisateurs(id) ON DELETE CASCADE"})

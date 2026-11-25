@@ -350,7 +350,9 @@ export default function SettingsPage() {
   const [showAcronymes, setShowAcronymes] = useState(false)
   // Accordéon des sous-blocs de « Sources & indexation » : chacun porte un formulaire différent,
   // on n'en garde qu'UN ouvert à la fois (lisibilité). '' = tout replié.
-  const [sousSource, setSousSource] = useState<string>('sources')
+  // `?sous=scanners` ouvre directement une sous-section (ex. « Créer ce profil » depuis la page Scans).
+  const [sousSource, setSousSource] = useState<string>(
+    () => new URLSearchParams(window.location.search).get('sous') || 'sources')
   const [acronymes, setAcronymes] = useState('[]')
   const [backuping, setBackuping] = useState(false)
   const [backupAuto, setBackupAuto] = useState('3')   // heures (0 = off)

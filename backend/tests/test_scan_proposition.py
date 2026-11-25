@@ -243,7 +243,7 @@ def test_prompt_au_registre_avec_ses_garde_fous():
     assert p.usage == "analyse" and p.sortie == "json"
     assert {g.nom for g in prompts.garde_fous_de("scan.rangement")} == {"json_strict", "ne_rien_inventer", "francais"}
     rendu = prompts.rendre("scan.rangement", profils="- Facture", destinations="[Facture]\n- x",
-                           indices="", metadonnees="catégorie : facture", texte="EDF")
+                           indices="", exemples="", metadonnees="catégorie : facture", texte="EDF")
     assert '"destination": str|null' in rendu and "{profils}" not in rendu
 
 

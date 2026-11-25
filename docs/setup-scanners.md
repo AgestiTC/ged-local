@@ -38,14 +38,41 @@ par l'IA, cherchable dans la GED, **et listé dans la page Scans** pour être ra
 | 👶 Assmat / Pajemploi | `smb://NAS-MATO/Documents/Enfant/Pajemploi/{annee}` | pajemploi, assmat | pajemploi, assistante maternelle, garde | chargeur, gris, 300 dpi |
 
 - **Modèle de nom** : `{date}_{profil}` donne `2026-09-11_facture.pdf` ; `{nom}` reprend le
-  nom d'origine, `{annee}`/`{mois}` sont disponibles. Deux scans le même jour → `_(1)`.
-- **Rangé aussitôt indexé** (`fixe`) : dès l'OCR terminé, le fichier part à destination.
-- **Attend ma confirmation** (`ia_confirme`) : le scan reste dans la boîte ; la page Scans
-  affiche le profil **proposé** d'après ce que l'IA a lu (mots-clés), on confirme d'un clic.
+  nom d'origine, `{annee}`/`{mois}` sont disponibles, et `{emetteur}` / `{type}` / `{objet}`
+  reprennent ce que l'IA a reconnu. Il ne sert que si l'IA ne propose pas de nom. Deux scans le
+  même jour → `_(1)`.
+- **Destination personnelle** : `{utilisateur}` est remplacé par le compte NAS de la personne à qui
+  est le scan, ex. `smb://NAS-MATO/homes/{utilisateur}/Factures/{annee}`.
+- **Profil à moi** : coché, le profil n'est proposé (et visible) qu'à toi ; décoché, il est partagé.
+- **Attend ma confirmation** (`ia_confirme`) — **le mode conseillé** : le scan reste dans la boîte
+  et l'IA propose où le ranger (voir § 2 bis) ; rien ne part sans ton clic.
+- **Rangé aussitôt indexé** (`fixe`) : dès l'OCR terminé, le fichier part à destination, sans
+  proposition ni confirmation. À réserver aux profils choisis à l'avance dans la modale « Scanner ».
 - Les tags du profil **s'ajoutent** à ceux de l'IA, ils ne les remplacent pas.
 - Une destination locale doit être sous la racine documents du conteneur ; en pratique on
   vise le NAS en `smb://hote/partage/…` (l'hôte doit être une source SMB déclarée : c'est
   là que Matothèque prend les identifiants).
+
+## 2 bis. L'IA propose le nom et le dossier (page Scans)
+
+Chaque scan de la boîte est lu par l'**IA locale** (modèle de l'usage `classement_plan`, aucun
+réglage à part) : elle reconnaît le papier (type, émetteur, date, objet), propose **un dossier**
+pris parmi ceux de tes profils (leur dossier et ses sous-dossiers réels, sur deux niveaux), **un
+nom** de fichier et des tags, avec sa confiance et sa raison.
+
+- **Confirmer** range comme proposé ; **Modifier** pré-remplit profil, dossier et nom ; **Ignorer**
+  laisse la saisie à la main ; **Reproposer** relance l'IA.
+- **Valider les propositions sûres (N)** range d'un coup, après confirmation, les scans dont la
+  confiance atteint le seuil (Paramètres › Scanners & profils, **80 %** par défaut).
+- Un scan déposé par le bouton du scanner est reconnu et nommé dès son arrivée ; le dossier est
+  proposé au **premier utilisateur qui ouvre la boîte**, et le scan lui est attribué.
+- **Tes corrections servent** : quand tu ranges autrement que proposé, tes 5 dernières corrections
+  sont données à l'IA comme exemples pour les scans semblables (les tiennes seulement).
+- Aucun profil ne convient : l'IA suggère un profil, **« Créer ce profil »** ouvre le formulaire
+  pré-rempli. Rien n'est créé sans « Enregistrer ».
+- **Avis de GECO** (administrateur, bouton « IA GECO » activé) : second avis sur demande. Un scan
+  santé ou confidentiel demande un second accord, inscrit au journal avant l'envoi. Les tâches
+  automatiques n'envoient jamais rien à GECO.
 
 ## 3. Canon G3570 — piloté depuis Matothèque (eSCL)
 

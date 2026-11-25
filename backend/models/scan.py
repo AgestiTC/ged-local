@@ -105,6 +105,10 @@ class Scan(Base):
     # liste fermée, nom, tags, reconnaissance, confiance, raison) + modèle et version du prompt.
     # En base, jamais en mémoire : le backend tourne sur plusieurs processus.
     proposition_ia: Mapped[dict | None] = mapped_column(JSONB)
+    # Ce que l'utilisateur a choisi QUAND il a rangé autrement que proposé (phase 5.5) :
+    # {"le", "reconnaissance", "ia": {profil_nom, destination, nom}, "choix": {profil_id, profil_nom,
+    # dossier, nom}}. Ses dernières corrections servent d'exemples à la consigne `scan.rangement`.
+    correction_ia: Mapped[dict | None] = mapped_column(JSONB)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
     range_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

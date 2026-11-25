@@ -6,6 +6,28 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.237.0] — 2026-11-25 — Scans : l'IA apprend de tes corrections
+
+### Ajouté
+- **Tes corrections servent d'exemples** : quand tu ranges un scan autrement que l'IA ne le
+  proposait (autre profil, autre dossier ou autre nom), la correction est gardée sur le scan, et
+  tes **5 dernières** sont données à l'IA pour les scans semblables (« pour une facture EDF, il
+  range dans Factures/2026/Énergie »).
+  - Seulement **tes** corrections, et seulement sur des profils que l'IA a le droit de te proposer :
+    elles ne font jamais connaître les papiers d'un autre, ni un profil privé.
+  - Confirmer une proposition telle quelle n'est pas une correction.
+- **« Créer ce profil »** : quand aucun profil ne convient et que l'IA en suggère un, le bouton ouvre
+  Paramètres › Scanners & profils avec le formulaire pré-rempli (nom, dossier). Rien n'est créé sans
+  « Enregistrer ».
+- Une proposition sans profil n'affiche plus « confiance 0 % » mais « à classer à la main ».
+- Le guide `docs/setup-scanners.md` décrit la proposition de l'IA (§ 2 bis), `{utilisateur}`,
+  « Profil à moi », et conseille le mode « Attend ma confirmation ».
+
+### Pas encore
+- La page d'aide BookStack sur la proposition de rangement.
+
+Aucune étape applicative.
+
 ## [v1.236.0] — 2026-11-25 — Scans : l'IA propose le nom et le dossier
 
 ### Ajouté
