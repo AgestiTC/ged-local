@@ -6,6 +6,21 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.238.1] — 2026-11-25 — Scans : lien vers l'aide
+
+### Ajouté
+- **« Comment ça marche ? »** dans la page **Scans** : ouvre la page d'aide du wiki *Comment l'IA
+  propose où ranger un scan* (trouvée par son titre, livre *Matothèque › Utilisation*). Le lien
+  n'apparaît que si l'adresse du wiki est connue.
+- Le texte de cette page est dans le dépôt (`docs/aide/scans-proposition-ia.md`) : propositions de
+  l'IA, gestes, profils « à moi » et `{utilisateur}`, apprentissage des corrections, second avis
+  GECO, et comment faire rédiger une page wiki par Matothèque (*Créer › Tuto wiki*).
+
+### Étapes applicatives
+- **Publier la page d'aide** dans le wiki, livre *Matothèque › Utilisation*, sous le titre exact
+  *Comment l'IA propose où ranger un scan* (texte : `docs/aide/scans-proposition-ia.md`). Tant
+  qu'elle n'existe pas, le lien mène à une recherche vide.
+
 ## [v1.238.0] — 2026-11-25 — Mails : l'écran « Mes mails »
 
 ### Ajouté

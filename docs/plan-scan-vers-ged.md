@@ -368,7 +368,7 @@ le bouton général est sur *IA GECO* — même règle que « Auto reste LOCAL �
    destination ou le profil proposé, la correction est notée ; les dernières servent d'exemples
    à la consigne (même mécanique que les corrections d'enrichissement, B7). Si aucun profil ne
    va, l'IA propose un profil à créer (formulaire pré-rempli, jamais créé seul).
-6. [~] **5.6 — Documentation** *(guide `setup-scanners.md` à jour le 25/11 (§ 2 bis) ; reste la page d'aide BookStack, publication à faire avec Thomas)*. `docs/setup-scanners.md` (le mode `ia_confirme` devient le mode
+6. [~] **5.6 — Documentation** *(guide `setup-scanners.md` à jour le 25/11 (§ 2 bis) ; page d'aide rédigée : `docs/aide/scans-proposition-ia.md`, lien « Comment ça marche ? » dans la page Scans (trouvée par son titre) ; reste : Thomas la publie dans Matothèque › Utilisation)*. `docs/setup-scanners.md` (le mode `ia_confirme` devient le mode
    conseillé), page d'aide BookStack « Comment l'IA propose où ranger un scan », CHANGELOG,
    ROADMAP.
 
