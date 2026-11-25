@@ -6,6 +6,20 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.228.0] — 2026-11-25 — Sauvegardes restaurables directement
+
+### Corrigé
+- **Les sauvegardes de la base (manuelles et automatiques) sont maintenant au format de
+  PostgreSQL 16**, la version du serveur. Avant, l'image du backend embarquait l'outil de
+  sauvegarde en version 17 : ses fichiers ne se relisaient pas avec l'outil de restauration du
+  conteneur postgres. C'est le piège rencontré lors de la restauration du 17/07, qu'il avait fallu
+  contourner. Vérifié : une sauvegarde faite par la nouvelle image se relit avec le
+  `pg_restore` 16 du conteneur postgres.
+- Les sauvegardes faites **avant** cette version restent au format 17. La procédure pour les
+  restaurer (un conteneur `postgres:17` jetable) est décrite en tête de `backend/services/backup.py`.
+
+Aucune étape applicative.
+
 ## [v1.227.0] — 2026-11-25 — Créer : une tuile « Courrier / mail »
 
 ### Ajouté

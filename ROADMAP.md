@@ -3117,7 +3117,8 @@ Pistes retenues, à prioriser/chiffrer avant d'en faire des phases :
     monter un partage NAS (NFS/CIFS) sur le LXC et pointer **`BACKUP_DIR`** dessus (`.env`) → les dumps
     auto atterrissent **hors du LXC** (survivent à une perte du conteneur/LXC). Aujourd'hui : backups sur
     `./storage/backups` (disque LXC, persisté). CIFS → options de montage `uid=10001,gid=10001`.
-  - [ ] **Épingler `postgresql-client-16`** dans `backend/Dockerfile` (dépôt PGDG) → les dumps auto
+  - [x] *(25/11, v1.228.0 : dépôt PGDG, client 16.16 ; dump de la nouvelle image relu par le pg_restore 16
+    du conteneur postgres — vérifié sur base jetable.)* **Épingler `postgresql-client-16`** dans `backend/Dockerfile` (dépôt PGDG) → les dumps auto
     seront en **v16**, restaurables directement par le conteneur postgres (fin du piège v17/v16).
   - **Évolutions sécurité/stockage demandées (user 17/07 soir)** :
     - [ ] **1 — Chiffrer la sauvegarde** : option « sauvegarde chiffrée » → **demander une passphrase**

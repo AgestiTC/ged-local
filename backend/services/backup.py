@@ -4,17 +4,20 @@ Sauvegarde de la base — pg_dump (manuel + AUTO planifié par le worker).
 Crée un dump PostgreSQL (format custom `-Fc`) dans `storage/backups/` (monté hors conteneur
 via `BACKUP_DIR`). L'auto est planifié dans `job_worker._backup_scheduler`.
 
-⚠️ RESTAURATION — piège de version rencontré le 17/07 : le client `pg_dump` de cette image est
-**plus récent** (v17) que le serveur PostgreSQL (v16). Un dump v17 n'est PAS lisible par le
-`pg_restore` du conteneur *postgres* (v16). Restaurer via le conteneur **backend** (client v17) :
+RESTAURATION — depuis la v1.228.0 (25/11/2026), l'image embarque `postgresql-client-16`, la même
+version majeure que le serveur : un dump récent se restaure par le conteneur *postgres* lui-même :
 
-    docker cp <dump> docflow_backend:/tmp/d.dump
-    docker exec -e PGPASSWORD="$(cat secrets/db_password.txt)" docflow_backend \\
-      pg_restore -h postgres -U <user> -d <db> --clean --if-exists --no-owner /tmp/d.dump
+    docker cp <dump> docflow_postgres:/tmp/d.dump
+    docker exec docflow_postgres pg_restore -U <user> -d <db> --clean --if-exists --no-owner /tmp/d.dump
+
+⚠️ Dumps faits AVANT la v1.228.0 : client v17, format NON lisible par un pg_restore v16 (piège du
+17/07). Les restaurer avec un client v17 jetable, sur le réseau de l'application :
+
+    docker run --rm --network docflow_network -v <dossier_du_dump>:/d -e PGPASSWORD=… postgres:17 \\
+      pg_restore -h postgres -U <user> -d <db> --clean --if-exists --no-owner /d/<dump>
 
 (les WARNING `already exists` / `unrecognized parameter transaction_timeout` sont cosmétiques ;
-pg_restore continue). Pour un dump 100 % compatible v16 : `pg_dump` DEPUIS le conteneur postgres.
-Correctif de fond prévu : épingler `postgresql-client-16` dans le Dockerfile.
+pg_restore continue).
 """
 import asyncio
 import os
