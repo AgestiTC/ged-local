@@ -9,7 +9,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Inbox, Loader2, Plug, Trash2, Wifi } from 'lucide-react'
 import { clsx } from 'clsx'
-import { extractApiError, mailApi, type FournisseurMail, type MailCompte } from '../../api'
+import { extractApiError, mailApi, systemApi, type FournisseurMail, type MailCompte } from '../../api'
 import { useToast } from '../common/Toast'
 import { confirmerTexte } from '../common/Confirmation'
 
@@ -48,7 +48,18 @@ export default function BoitesMail() {
   useEffect(() => {
     mailApi.fournisseurs().then(setFournisseurs).catch(() => {})
     charger()
-  }, [charger])
+    // Retour de la connexion Microsoft (OAuth) : le serveur redirige ici avec le résultat.
+    const p = new URLSearchParams(window.location.search)
+    if (p.get('mail') === 'ok') toast.success('Boîte Microsoft connectée')
+    if (p.get('mail_erreur')) toast.error(p.get('mail_erreur') as string)
+    if (p.has('mail') || p.has('mail_erreur')) window.history.replaceState(null, '', window.location.pathname + window.location.hash)
+  }, [charger, toast])
+
+  const connecterMicrosoft = async () => {
+    if (!await confirmerTexte('Vous allez être envoyé sur la page de connexion Microsoft pour autoriser Matothèque '
+      + "à lire (et envoyer depuis) VOTRE boîte. Aucun mot de passe n'est stocké. Continuer ?")) return
+    try { window.location.href = await mailApi.demarrerMicrosoft() } catch (e) { toast.error(extractApiError(e)) }
+  }
 
   const choisi = fournisseurs.find(f => f.cle === form?.fournisseur)
   const maj = (champ: keyof Form, v: string | boolean) => setForm(f => f && ({ ...f, [champ]: v }))
@@ -146,11 +157,16 @@ export default function BoitesMail() {
 
       {form && choisi && (
         choisi.oauth ? (
-          <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-md p-2 leading-relaxed">
-            <strong>{choisi.nom}</strong> impose une connexion <strong>OAuth</strong> (bouton « Connecter ma boîte
-            Microsoft »), pas un mot de passe. Elle demande d'enregistrer une application chez Microsoft
-            (Azure) : pas encore branchée.
-          </p>
+          <div className="border border-sky-200 bg-sky-50/40 rounded-lg p-3 flex flex-col gap-2">
+            <p className="text-xs text-gray-600 leading-relaxed">
+              <strong>{choisi.nom}</strong> se connecte par <strong>OAuth</strong> : vous vous identifiez chez
+              Microsoft, vous autorisez Matothèque, vous revenez ici. Aucun mot de passe n'est stocké.
+            </p>
+            <button type="button" onClick={connecterMicrosoft}
+              className="self-start flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-md bg-sky-600 text-white hover:bg-sky-700">
+              <Plug size={13} /> Connecter ma boîte Microsoft 365
+            </button>
+          </div>
         ) : (
           <div className="border border-teal-200 bg-teal-50/30 rounded-lg p-3 flex flex-col gap-3">
             {choisi.mot_de_passe_application && (
@@ -208,6 +224,54 @@ export default function BoitesMail() {
           </div>
         )
       )}
+
+      <ApplicationMicrosoft />
     </div>
+  )
+}
+
+/** Réglage ADMINISTRATEUR, une seule fois : l'application déclarée chez Microsoft (Entra). Les
+ *  utilisateurs n'en ont pas besoin — ils cliquent « Connecter ma boîte Microsoft 365 ». */
+function ApplicationMicrosoft() {
+  const toast = useToast()
+  const [v, setV] = useState({ ms_oauth_client_id: '', ms_oauth_tenant: '', ms_oauth_client_secret: '' })
+  const [secretDefini, setSecretDefini] = useState(false)
+  const charger = () => systemApi.getConfig().then(c => {
+    const conf = c as unknown as Record<string, { valeur?: string; defini?: boolean } | undefined>
+    setV({ ms_oauth_client_id: conf.ms_oauth_client_id?.valeur ?? '', ms_oauth_tenant: conf.ms_oauth_tenant?.valeur ?? '',
+           ms_oauth_client_secret: '' })
+    setSecretDefini(Boolean(conf.ms_oauth_client_secret?.defini))
+  }).catch(() => {})
+  return (
+    <details className="text-xs border-t border-gray-100 pt-2" onToggle={e => { if ((e.target as HTMLDetailsElement).open) charger() }}>
+      <summary className="cursor-pointer font-medium text-gray-600">Application Microsoft (administrateur, une seule fois)</summary>
+      <div className="mt-2 grid grid-cols-1 sm:grid-cols-3 gap-2">
+        {([
+          ['ms_oauth_client_id', "ID d'application (client)", 'text'],
+          ['ms_oauth_tenant', "ID de l'annuaire (ou organizations)", 'text'],
+          ['ms_oauth_client_secret', secretDefini ? 'Secret client (enregistré)' : 'Secret client', 'password'],
+        ] as const).map(([cle, label, type]) => (
+          <label key={cle} className="flex flex-col gap-0.5">
+            <span className="text-gray-500">{label}</span>
+            <input type={type} value={v[cle]} autoComplete={type === 'password' ? 'new-password' : 'off'}
+              placeholder={cle === 'ms_oauth_client_secret' && secretDefini ? 'laisser vide pour conserver' : ''}
+              onChange={e => setV(x => ({ ...x, [cle]: e.target.value }))}
+              className="border border-gray-200 rounded-md px-2 py-1.5 text-sm" />
+          </label>
+        ))}
+      </div>
+      <p className="mt-1 text-gray-400">Adresse de redirection à déclarer chez Microsoft : https://&lt;votre domaine&gt;/api/mail/oauth/microsoft/callback (déduite de la connexion SSO).</p>
+      <button type="button"
+        onClick={async () => {
+          try {
+            await systemApi.updateConfig({ ms_oauth_client_id: v.ms_oauth_client_id.trim(),
+              ms_oauth_tenant: v.ms_oauth_tenant.trim() || 'organizations',
+              ms_oauth_client_secret: v.ms_oauth_client_secret } as never)
+            toast.success('Application Microsoft enregistrée')
+            charger()
+          } catch (e) { toast.error(extractApiError(e)) }
+        }}
+        className="mt-2 text-xs px-3 py-1.5 rounded-md bg-blue-600 text-white hover:bg-blue-700">Enregistrer</button>
+    </details>
   )
 }

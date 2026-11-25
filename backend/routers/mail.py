@@ -12,6 +12,7 @@ from datetime import datetime, timezone
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -21,6 +22,7 @@ from logger import get_logger
 from models.mail import MailCompte
 from services import crypto
 from services.mail import connexion, fournisseurs
+from services.mail import oauth_microsoft as msoauth
 
 router = APIRouter()
 log = get_logger(__name__)
@@ -69,7 +71,7 @@ def _dict(c: MailCompte) -> dict:
         "imap_verifier_tls": c.imap_verifier_tls, "identifiant": c.identifiant,
         "secret_defini": bool(c.secret_chiffre), "smtp_hote": c.smtp_hote, "smtp_port": c.smtp_port,
         "smtp_chiffrement": c.smtp_chiffrement, "fenetre_jours": c.fenetre_jours,
-        "etiquette_imap": c.etiquette_imap, "resume": c.resume or {},
+        "etiquette_imap": c.etiquette_imap, "resume": c.resume or {}, "auth": c.auth or "mot_de_passe",
         "verifie_le": c.verifie_le.isoformat() if c.verifie_le else None, "erreur": c.erreur,
     }
 
@@ -107,7 +109,7 @@ async def tester_et_connecter(body: CompteIn, db: AsyncSession = Depends(get_db)
     if fournisseurs.exige_oauth(body.fournisseur):
         raise HTTPException(status_code=409, detail=(
             "Microsoft (Exchange / Microsoft 365 / Outlook.com) impose une connexion OAuth, pas un mot de "
-            "passe : elle demande d'enregistrer une application Azure et n'est pas encore branchée."))
+            "passe : utilisez le bouton « Connecter ma boîte Microsoft 365 »."))
     smtp = (body.smtp_hote, body.smtp_port or 587, body.smtp_chiffrement or "starttls") if body.smtp_hote else None
     try:
         resume = await connexion.tester(
@@ -138,11 +140,16 @@ async def tester(cid: str, db: AsyncSession = Depends(get_db), qui=Depends(exige
     smtp = (c.smtp_hote, c.smtp_port, c.smtp_chiffrement) if c.smtp_hote else None
     erreur = None
     try:
+        secret = crypto.decrypt(c.secret_chiffre or "") or ""
+        if c.auth == "oauth_microsoft":
+            # Jeton d'accès frais à chaque test ; Microsoft fait tourner le jeton de rafraîchissement.
+            jetons = await msoauth.rafraichir(msoauth.reglages(), crypto.decrypt(c.oauth_refresh_chiffre or ""))
+            c.oauth_refresh_chiffre = crypto.encrypt(jetons["refresh_token"])
+            secret = "oauth:" + jetons["access_token"]
         c.resume = await connexion.tester(
             imap=(c.imap_hote, c.imap_port, c.imap_chiffrement), smtp=smtp, verifier=c.imap_verifier_tls,
-            identifiant=c.identifiant, secret=crypto.decrypt(c.secret_chiffre or "") or "",
-            mdp_application=_mdp_application(c.fournisseur))
-    except connexion.ErreurConnexion as e:
+            identifiant=c.identifiant, secret=secret, mdp_application=_mdp_application(c.fournisseur))
+    except (connexion.ErreurConnexion, msoauth.ErreurOAuth) as e:
         erreur = str(e)
     c.erreur = erreur
     c.verifie_le = datetime.now(timezone.utc)
@@ -173,3 +180,64 @@ async def supprimer(cid: str, db: AsyncSession = Depends(get_db), qui=Depends(ex
     await db.delete(c)
     await db.commit()
     return {"ok": True}
+
+
+# ─── OAuth Microsoft (étape 13 bis) : chaque utilisateur connecte SA boîte ────────────────────
+
+@router.get("/mail/oauth/microsoft/demarrer", tags=["Mails"])
+async def microsoft_demarrer(qui=Depends(exiger_utilisateur)) -> dict:
+    """L'adresse de connexion Microsoft, liée à la session par un `state` signé (10 min)."""
+    r = msoauth.reglages()
+    if not msoauth.configure(r):
+        raise HTTPException(status_code=409, detail=(
+            "L'application Microsoft n'est pas encore déclarée : l'administrateur doit renseigner l'ID client, "
+            "l'annuaire et le secret (Paramètres › Boîtes mail › Application Microsoft), avec une adresse HTTPS."))
+    return {"url": msoauth.url_autorisation(r, msoauth.state_emettre(str(qui.id)))}
+
+
+def _retour(erreur: str | None = None) -> RedirectResponse:
+    from urllib.parse import quote
+    cible = "/settings?mail=ok" if erreur is None else f"/settings?mail_erreur={quote(erreur[:300])}"
+    return RedirectResponse(cible + "#set-mails", status_code=302)
+
+
+def utilisateur_ou_rien(request: Request):
+    """La personne connectée, ou None : le retour de Microsoft REDIRIGE toujours, il ne lève pas."""
+    return getattr(request.state, "utilisateur", None)
+
+
+@router.get("/mail/oauth/microsoft/callback", tags=["Mails"])
+async def microsoft_retour(code: str | None = None, state: str | None = None,
+                           error_description: str | None = None, db: AsyncSession = Depends(get_db),
+                           qui=Depends(utilisateur_ou_rien)):
+    """Retour de Microsoft : vérifie le `state`, échange le code, teste IMAP/SMTP en XOAUTH2, enregistre
+    la boîte (ou la met à jour) — jeton de rafraîchissement CHIFFRÉ, aucun mot de passe. Toujours une
+    redirection vers Paramètres, avec le résultat en clair."""
+    if qui is None:
+        return _retour("Session expirée : reconnectez-vous à Matothèque, puis recommencez.")
+    if error_description or not code or not state:
+        return _retour(f"Connexion Microsoft annulée ou refusée : {(error_description or 'aucun code reçu').splitlines()[0]}")
+    r = msoauth.reglages()
+    try:
+        msoauth.state_verifier(state, str(qui.id))
+        jetons = await msoauth.echanger_code(r, code)
+        resume = await connexion.tester(imap=msoauth.IMAP, smtp=msoauth.SMTP, verifier=True,
+                                        identifiant=jetons["adresse"], secret="oauth:" + jetons["access_token"])
+    except (msoauth.ErreurOAuth, connexion.ErreurConnexion) as e:
+        log.warning("Connexion Microsoft échouée", motif=str(e))
+        return _retour(str(e))
+    existante = (await db.execute(select(MailCompte).where(
+        MailCompte.utilisateur_id == qui.id, MailCompte.adresse == jetons["adresse"],
+        MailCompte.auth == "oauth_microsoft"))).scalar_one_or_none()
+    c = existante or MailCompte(utilisateur_id=qui.id, fournisseur="microsoft365", libelle=jetons["adresse"],
+                                adresse=jetons["adresse"], imap_hote=msoauth.IMAP[0], imap_port=msoauth.IMAP[1],
+                                imap_chiffrement=msoauth.IMAP[2], identifiant=jetons["adresse"],
+                                smtp_hote=msoauth.SMTP[0], smtp_port=msoauth.SMTP[1], smtp_chiffrement=msoauth.SMTP[2],
+                                auth="oauth_microsoft")
+    c.oauth_refresh_chiffre = crypto.encrypt(jetons["refresh_token"])
+    c.resume, c.erreur, c.verifie_le = resume, None, datetime.now(timezone.utc)
+    if existante is None:
+        db.add(c)
+    await db.commit()
+    log.info("Boîte Microsoft connectée (OAuth)", compte=str(c.id))
+    return _retour()

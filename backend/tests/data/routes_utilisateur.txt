@@ -87,6 +87,8 @@ GET /api/links
 GET /api/links/document/{document_id}
 GET /api/mail/comptes
 GET /api/mail/fournisseurs
+GET /api/mail/oauth/microsoft/callback
+GET /api/mail/oauth/microsoft/demarrer
 GET /api/maison/enceintes
 GET /api/musique/etat
 GET /api/musique/{job_id}/fichier

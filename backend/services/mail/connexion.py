@@ -49,6 +49,11 @@ def traduire(exc: BaseException, protocole: str, mdp_application: bool = False) 
     return f"{protocole} : {str(exc) or type(exc).__name__}"
 
 
+def _sasl(identifiant: str, secret: str) -> str:
+    """Chaîne XOAUTH2 quand `secret` est un jeton OAuth (préfixe « oauth: »)."""
+    return f"user={identifiant}\x01auth=Bearer {secret[6:]}\x01\x01"
+
+
 def _imap(hote, port, chiffrement, verifier, identifiant, secret) -> dict:
     ctx = _contexte(verifier)
     if chiffrement == "ssl":
@@ -57,7 +62,10 @@ def _imap(hote, port, chiffrement, verifier, identifiant, secret) -> dict:
         m = imaplib.IMAP4(hote, port, timeout=DELAI_S)
         m.starttls(ssl_context=ctx)
     try:
-        m.login(identifiant, secret)
+        if secret.startswith("oauth:"):
+            m.authenticate("XOAUTH2", lambda _defi: _sasl(identifiant, secret).encode())
+        else:
+            m.login(identifiant, secret)
         _t, dossiers = m.list()
         _t, compte = m.select("INBOX", readonly=True)
         return {"dossiers": len(dossiers or []), "inbox": int(compte[0] or 0) if compte else 0}
@@ -76,7 +84,14 @@ def _smtp(hote, port, chiffrement, verifier, identifiant, secret) -> None:
         s = smtplib.SMTP(hote, port, timeout=DELAI_S)
         s.starttls(context=ctx)
     try:
-        s.login(identifiant, secret)
+        if secret.startswith("oauth:"):
+            import base64
+            s.ehlo()
+            code, rep = s.docmd("AUTH", "XOAUTH2 " + base64.b64encode(_sasl(identifiant, secret).encode()).decode())
+            if code != 235:
+                raise smtplib.SMTPAuthenticationError(code, rep)
+        else:
+            s.login(identifiant, secret)
     finally:
         try:
             s.quit()

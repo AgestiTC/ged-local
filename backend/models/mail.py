@@ -40,6 +40,10 @@ class MailCompte(Base):
     fenetre_jours: Mapped[int] = mapped_column(Integer, nullable=False, default=7)
     # Écrire la catégorie de l'IA comme étiquette IMAP sur la boîte : une ÉCRITURE → éteint par défaut.
     etiquette_imap: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    # Mode d'authentification : 'mot_de_passe' (IMAP/SMTP classiques) ou 'oauth_microsoft' (étape 13 bis :
+    # Microsoft 365 / Exchange / Outlook.com, jeton de rafraîchissement CHIFFRÉ, aucun mot de passe stocké).
+    auth: Mapped[str] = mapped_column(Text, nullable=False, default="mot_de_passe")
+    oauth_refresh_chiffre: Mapped[str | None] = mapped_column(Text)
     resume: Mapped[dict | None] = mapped_column(JSONB)
     verifie_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     erreur: Mapped[str | None] = mapped_column(Text)
