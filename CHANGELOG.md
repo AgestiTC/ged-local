@@ -6,6 +6,20 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.245.0] — 2026-11-26 — Mails : le dossier Spam de ta boîte est relevé
+
+### Ajouté
+- **Le dossier des indésirables de ta boîte** (« Spam » de Gmail, « Courrier indésirable »
+  d'Outlook…) est maintenant relevé, **en lecture seule**, sur la même fenêtre de jours que la
+  réception. Matothèque le trouve seul : par le marquage standard des serveurs, sinon par son nom.
+- Ces mails **ne s'affichent pas** dans la liste de « Mes mails » et ne comptent pas dans les tuiles :
+  ils sont comptés à part, pour la tuile « Indésirables » qui viendra avec le tri (plan
+  *mails-tri-pj*, étapes M2 et M6). Ils serviront aussi à repérer un vrai mail que le fournisseur
+  aurait classé en spam par erreur.
+- Rien n'est écrit dans ta boîte ; une boîte sans dossier Spam est relevée comme avant.
+
+Aucune étape applicative.
+
 ## [v1.244.0] — 2026-11-25 — Contacts : la base commune
 
 ### Ajouté
