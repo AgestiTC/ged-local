@@ -164,3 +164,15 @@ class TestRoutes:
             autre = await c.get("/api/mail/messages", params={"compte_id": str(b.id)})
         assert [m["objet"] for m in msgs] == ["à moi"]
         assert autre.status_code == 404
+
+    @pytest.mark.asyncio
+    async def test_bouton_entete_releve_toutes_mes_boites(self, client, db_session):
+        app, c = client
+        _en_tant_que(app, CAMILLE)
+        await _boite(db_session, CAMILLE)
+        await _boite(db_session, CAMILLE)
+        await _boite(db_session, DOMINIQUE)
+        async with c:
+            r1 = (await c.post("/api/mail/relever-tout")).json()
+            r2 = (await c.post("/api/mail/relever-tout")).json()
+        assert r1 == {"boites": 2, "lancees": 2} and r2 == {"boites": 2, "lancees": 0}

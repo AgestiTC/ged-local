@@ -3311,6 +3311,8 @@ export const mailApi = {
   /** OAuth Microsoft (365 / Exchange / Outlook.com) : l'adresse de connexion Microsoft où envoyer le navigateur. */
   /** « Relever maintenant » : met une relève en file (le worker la fait). */
   relever: (id: string) => apiClient.post<{ en_file: boolean; deja?: boolean }>(`/mail/comptes/${id}/relever`).then(r => r.data),
+  /** Bouton 🔄 de l'en-tête : relève toutes les boîtes de l'utilisateur. */
+  releverTout: () => apiClient.post<{ boites: number; lancees: number }>('/mail/relever-tout').then(r => r.data),
   demarrerMicrosoft: () => apiClient.get<{ url: string }>('/mail/oauth/microsoft/demarrer').then(r => r.data.url),
   /** Mailjet (mailing, offre gratuite) — SORTIE INTERNET, à confirmer avant l'appel. */
   testerMailjet: () =>

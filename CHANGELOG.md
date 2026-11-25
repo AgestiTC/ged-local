@@ -6,6 +6,16 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.235.0] — 2026-11-25 — Bouton 🔄 « Relever mes mails » dans la barre du haut
+
+### Ajouté
+- **Une icône 🔄 dans la barre du haut**, à côté des tâches, fait arriver tes mails tout de suite :
+  elle relève **toutes** tes boîtes d'un clic, sans attendre le passage automatique des 5 minutes.
+  Une relève déjà en cours n'est pas doublée. L'icône n'apparaît que si tu as au moins une boîte
+  connectée.
+
+Aucune étape applicative.
+
 ## [v1.234.0] — 2026-11-25 — Relève des boîtes mail (étape 14)
 
 ### Ajouté

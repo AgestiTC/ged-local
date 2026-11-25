@@ -277,3 +277,21 @@ async def lister_messages(compte_id: str | None = None, limite: int = 100,
         "id": str(m.id), "compte_id": str(m.compte_id), "expediteur": m.expediteur, "expediteur_nom": m.expediteur_nom,
         "objet": m.objet, "date": m.date.isoformat() if m.date else None, "lu": m.lu, "a_pj": m.a_pj,
         "taille": m.taille} for m in rows]}
+
+
+@router.post("/mail/relever-tout", tags=["Mails"])
+async def relever_tout(db: AsyncSession = Depends(get_db), qui=Depends(exiger_utilisateur)) -> dict:
+    """Bouton 🔄 de l'en-tête : une relève pour CHAQUE boîte de l'utilisateur (sauf celles déjà en cours)."""
+    from sqlalchemy import text as _text
+    from services import job_worker
+    boites = (await db.execute(select(MailCompte).where(MailCompte.utilisateur_id == qui.id))).scalars().all()
+    lancees = 0
+    for c in boites:
+        deja = (await db.execute(_text(
+            "SELECT 1 FROM jobs WHERE statut IN ('pending','running') AND type = 'mail_releve' "
+            "AND parametres->>'compte_id' = :cid LIMIT 1"), {"cid": str(c.id)})).scalar()
+        if not deja:
+            await job_worker.enqueue(db, "mail_releve", {"compte_id": str(c.id), "cible": c.libelle})
+            lancees += 1
+    await db.commit()
+    return {"boites": len(boites), "lancees": lancees}

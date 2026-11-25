@@ -192,6 +192,7 @@ POST /api/links/{link_id}/validate
 POST /api/mail/comptes
 POST /api/mail/comptes/{cid}/relever
 POST /api/mail/comptes/{cid}/tester
+POST /api/mail/relever-tout
 POST /api/maison/diffuser
 POST /api/musique
 POST /api/musique/preparer
