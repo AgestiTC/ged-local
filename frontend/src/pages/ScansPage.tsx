@@ -25,6 +25,11 @@ import { useAuthStore } from '../stores/authStore'
 import { useIaDestinationStore } from '../stores/iaDestinationStore'
 import { estAdmin } from '../utils/acces'
 import { cheminCourt, consentementRequis, enAttenteIA, pourcent, scansSurs } from '../utils/scanProposition'
+import { lienAideWiki } from '../utils/aideWiki'
+
+// Page d'aide du wiki (livre Matothèque › Utilisation), trouvée par son titre exact.
+// Texte source : docs/aide/scans-proposition-ia.md.
+export const PAGE_AIDE_SCANS = "Comment l'IA propose où ranger un scan"
 
 const STATUTS: Record<ScanItem['statut'], { label: string; cls: string }> = {
   en_cours: { label: 'numérisation', cls: 'bg-blue-100 text-blue-700' },
@@ -46,6 +51,7 @@ export default function ScansPage() {
   const toast = useToast()
   const admin = useAuthStore(s => estAdmin(s))
   const gecoActif = useIaDestinationStore(s => s.destination) === 'geco'
+  const aide = lienAideWiki(useAuthStore(s => s.wikiUrl), PAGE_AIDE_SCANS)
   const [items, setItems] = useState<ScanItem[]>([])
   const [profils, setProfils] = useState<ScanProfil[]>([])
   const [boite, setBoite] = useState('')
@@ -163,6 +169,7 @@ export default function ScansPage() {
           <p className="text-sm text-gray-500">
             La boîte à scans : ce qui vient d'être numérisé, où ça en est, et où le ranger. L'IA propose un nom et un
             dossier ; vous validez.
+            {aide && <> <a href={aide} target="_blank" rel="noopener noreferrer" className="text-blue-600 underline">Comment ça marche ?</a></>}
             {boite ? <> Dossier de dépôt : <code className="text-xs bg-gray-100 px-1 rounded">{boite}</code>.</> : <> Aucun dossier de dépôt configuré (<Link to="/settings?section=set-sources" className="text-blue-600 underline">Paramètres</Link>).</>}
           </p>
         </div>

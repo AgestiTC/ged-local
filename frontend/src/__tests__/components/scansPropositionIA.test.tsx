@@ -52,7 +52,7 @@ vi.mock('../../components/ged/ScanModal', () => ({ default: () => null }))
 import { createRoot, type Root } from 'react-dom/client'
 import { act } from 'react-dom/test-utils'
 import { MemoryRouter } from 'react-router-dom'
-import ScansPage from '../../pages/ScansPage'
+import ScansPage, { PAGE_AIDE_SCANS } from '../../pages/ScansPage'
 import { useAuthStore } from '../../stores/authStore'
 import { useIaDestinationStore } from '../../stores/iaDestinationStore'
 
@@ -189,6 +189,18 @@ describe('Boîte à scans — proposition de l’IA', () => {
     expect(lien?.getAttribute('href')).toContain('nouveauProfil=Administratif')
     expect(hote.textContent).toContain('à classer à la main')
     expect(hote.textContent).not.toContain('confiance')
+  })
+
+  it('lien « Comment ça marche ? » vers la page d’aide du wiki, seulement si le wiki est connu', async () => {
+    api.inbox.mockResolvedValue({ scans: [], nouveaux: 0, boite_chemin: '' })
+    await rendre()
+    expect(Array.from(hote.querySelectorAll('a')).some(a => a.textContent === 'Comment ça marche ?')).toBe(false)
+    act(() => racine.unmount()); racine = createRoot(hote)
+    useAuthStore.setState({ wikiUrl: 'https://wiki.example.test/' } as never)
+    await rendre()
+    const lien = Array.from(hote.querySelectorAll('a')).find(a => a.textContent === 'Comment ça marche ?')
+    expect(decodeURIComponent(lien?.getAttribute('href') ?? '')).toContain(`"${PAGE_AIDE_SCANS}"`)
+    useAuthStore.setState({ wikiUrl: null } as never)
   })
 
   it('sans proposition de l’IA : message d’attente et saisie à la main', async () => {
