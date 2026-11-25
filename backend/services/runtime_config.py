@@ -122,6 +122,9 @@ _DEFAULTS = {
     # Boîte à scans : dossier (logique) où les scanners déposent leurs PDF — `smb://hote/partage/Scans`
     # ou chemin local sous la racine documents. Vide = seule la capture eSCL alimente la boîte.
     "scan_boite_chemin": lambda: "",
+    # Mailjet — mailing, offre gratuite (25/11/2026) : clé API + clé secrète (chiffrée).
+    "mailjet_api_key": lambda: "",
+    "mailjet_api_secret": lambda: "",
     "ha_url": lambda: "",
     "ha_token": lambda: "",
     # Plex (LAN) : titres des épisodes pour le Rangement — lecture seule.
@@ -293,7 +296,7 @@ _DEFAULTS = {
 # Clés dont la valeur est un secret : à chiffrer en écriture, à masquer en lecture.
 SECRET_KEYS = {"bookstack_token_secret", "huggingface_token", "huggingface_password",
                "gdrive_client_secret", "dropbox_app_secret", "transcription_api_key",
-               "ha_token", "oidc_client_secret", "plex_token"}
+               "ha_token", "oidc_client_secret", "plex_token", "mailjet_api_secret"}
 
 
 def est_actif(valeur: str | None) -> bool:

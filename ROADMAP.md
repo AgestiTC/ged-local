@@ -651,6 +651,9 @@ D4 → D5 → D6 → D7 → D8 → D9 → 16 → 17 → 18 → 19.
   IA locale (`mail_tri`, `mail_extraction`, `briefing`, refusés à GECO) ; liste fermée des catégories ;
   **réouverture** de la décision du 06/09 (abonnement au calendrier).
 - [x] *(v1.231.0, 25/11 : `dav_comptes` par utilisateur, `services/dav/client.py` (découverte PROPFIND), Paramètres › Agendas et contacts + guide DAVx⁵ ; vérifié contre un Radicale jetable ; reste : brancher le vrai compte Synology.)* D1 — Socle DAV : connexion au CalDAV/CardDAV du Synology (réglages, test, collections), guide DAVx⁵.
+- [x] *(v1.232.0, 25/11 : `mail_comptes`, préréglages (Gmail, Yahoo, iCloud, Orange, Free, SFR, La Poste, OVH, Gandi, Synology, IMAP ; Microsoft = OAuth à venir), « Tester et connecter » (imaplib/smtplib), Paramètres › Boîtes mail ; **Mailjet** (clés + test, offre gratuite).)* Étape 13 — Comptes mail (phase C).
+- [ ] Étape 13 bis — **OAuth Microsoft** (365 / Exchange / Outlook.com) : application Azure à enregistrer (Thomas).
+- [ ] Mailjet — envoi d'une campagne (avec l'étape 16, rédaction).
 - [ ] D2 — Écran « Mes mails » unifié (compteurs, puces, traité par qui, Tâche / RDV depuis un mail).
 - [ ] D3 — Tri IA et règles (règles d'abord, liste fermée, corrections apprises).
 - [ ] D4 — Contacts : base commune, sources, dédoublonnage, liens mails / nounou / dossiers.

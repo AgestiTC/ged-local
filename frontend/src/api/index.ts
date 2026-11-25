@@ -3255,3 +3255,57 @@ export const davApi = {
     apiClient.post<{ ok: boolean; erreur: string | null; compte: DavCompte }>(`/dav/comptes/${id}/tester`)
       .then(r => r.data),
 }
+
+// ─── Boîtes mail (plan mails, étape 13, 25/11/2026) ─────────────────────────────────────────────
+
+export interface FournisseurMail {
+  cle: string
+  nom: string
+  imap_hote: string; imap_port: number; imap_chiffrement: 'ssl' | 'starttls'
+  smtp_hote: string; smtp_port: number; smtp_chiffrement: 'ssl' | 'starttls'
+  /** Microsoft : connexion OAuth obligatoire (pas encore branchée). */
+  oauth: boolean
+  /** Le fournisseur refuse le mot de passe habituel : il faut un mot de passe d'application. */
+  mot_de_passe_application: boolean
+  /** Serveur sur le réseau local (Synology MailPlus) : pas de sortie Internet. */
+  local: boolean
+  aide: string | null
+}
+
+export interface MailCompte {
+  id: string
+  fournisseur: string
+  libelle: string
+  adresse: string
+  imap_hote: string; imap_port: number; imap_chiffrement: string; imap_verifier_tls: boolean
+  identifiant: string
+  secret_defini: boolean
+  smtp_hote: string | null; smtp_port: number | null; smtp_chiffrement: string | null
+  fenetre_jours: number
+  etiquette_imap: boolean
+  resume: { dossiers?: number; inbox?: number; smtp?: boolean }
+  verifie_le: string | null
+  erreur: string | null
+}
+
+export interface MailCompteInput {
+  fournisseur: string; libelle: string; adresse: string
+  imap_hote: string; imap_port: number; imap_chiffrement: 'ssl' | 'starttls'; imap_verifier_tls: boolean
+  identifiant: string; secret: string
+  smtp_hote?: string | null; smtp_port?: number | null; smtp_chiffrement?: 'ssl' | 'starttls' | null
+  fenetre_jours?: number; etiquette_imap?: boolean
+}
+
+export const mailApi = {
+  fournisseurs: () => apiClient.get<{ fournisseurs: FournisseurMail[] }>('/mail/fournisseurs').then(r => r.data.fournisseurs),
+  comptes: () => apiClient.get<{ comptes: MailCompte[] }>('/mail/comptes').then(r => r.data.comptes),
+  /** Teste IMAP (+ SMTP) puis enregistre ; un échec n'enregistre rien (422 avec le motif). */
+  connecter: (body: MailCompteInput) => apiClient.post<MailCompte>('/mail/comptes', body).then(r => r.data),
+  tester: (id: string) =>
+    apiClient.post<{ ok: boolean; erreur: string | null; compte: MailCompte }>(`/mail/comptes/${id}/tester`).then(r => r.data),
+  supprimer: (id: string) => apiClient.delete(`/mail/comptes/${id}`).then(r => r.data),
+  /** Mailjet (mailing, offre gratuite) — SORTIE INTERNET, à confirmer avant l'appel. */
+  testerMailjet: () =>
+    apiClient.post<{ ok: boolean; erreur?: string; expediteurs?: { adresse: string; etat: string }[] }>('/system/mailjet/tester')
+      .then(r => r.data),
+}
