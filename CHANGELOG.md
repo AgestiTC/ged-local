@@ -6,6 +6,25 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.243.0] — 2026-11-25 — Mails : la relève voit les abonnements, le spam et les vraies pièces jointes
+
+### Ajouté
+- **La relève lit plus d'en-têtes** : désinscription (`List-Unsubscribe`, un clic ou non), liste
+  d'envoi (`List-Id`), envoi en masse (`Precedence`), réponse automatique, adresse de réponse,
+  verdict anti-spam du fournisseur et résultats d'authentification (SPF, DKIM, DMARC). Ils sont
+  gardés pour le tri qui vient : abonnements, indésirables, catégories (plan *mails-tri-pj*).
+- **Les vraies pièces jointes** sont relevées, avec leur nom, leur type et leur taille, sans
+  télécharger le mail ni le marquer lu. Les images intégrées à une lettre d'info et les signatures ne
+  comptent plus comme pièce jointe : l'icône 📎 de la liste devient juste pour les nouveaux mails.
+
+### Pas encore
+- Rien ne change encore à l'écran : le tri (abonnements, indésirables, catégories, statuts proposés)
+  et le rangement des pièces jointes viennent aux étapes suivantes du plan (`docs/plan-mails-tri-pj.md`).
+- Les mails déjà relevés gardent l'ancienne estimation des pièces jointes ; seuls les nouveaux en
+  profitent.
+
+Aucune étape applicative.
+
 ## [v1.242.0] — 2026-11-25 — Dossiers : sous-dossiers thématiques, sections déplaçables, renommer ; analyse d'import ouverte à l'IA GECO
 
 ### Ajouté
