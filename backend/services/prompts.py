@@ -710,6 +710,38 @@ _enregistrer(Prompt(
 ))
 
 _enregistrer(Prompt(
+    cle="courrier.systeme",
+    usage="rapport",
+    sortie="texte",
+    description="Courrier / mail : prompt système (texte prêt à envoyer, rien d'inventé) (services/courrier.py, job `rapport`).",
+    texte=(
+        "Tu rédiges des courriers et des mails en FRANÇAIS, prêts à être envoyés. "
+        "Réponds DIRECTEMENT avec le texte final, sans préambule, sans commentaire et sans "
+        "raisonnement visible (pas de balises <think>). "
+        "N'invente AUCUN fait, aucune date, aucun chiffre, aucun nom ni aucune référence absents de la "
+        "demande ou des documents fournis : là où une information manque, écris un repère entre "
+        "crochets, par exemple [date], [numéro de dossier] ou [signature]. "
+        "Respecte les usages de la correspondance française."
+    ),
+))
+
+_enregistrer(Prompt(
+    cle="courrier.consigne",
+    usage="rapport",
+    sortie="texte",
+    description="Courrier / mail : la demande mise en forme (expéditeur, destinataire, objet, ton, forme) (services/courrier.py).",
+    texte=(
+        "Rédige {forme}\n\n"
+        "Expéditeur :\n{expediteur}\n\n"
+        "Destinataire : {destinataire}\n"
+        "Objet : {objet}\n"
+        "Ton : {ton}\n\n"
+        "Ce que le texte doit dire :\n{demande}"
+    ),
+    variables=("forme", "expediteur", "destinataire", "objet", "ton", "demande"),
+))
+
+_enregistrer(Prompt(
     cle="regroupement.defaut",
     usage="rapport",
     sortie="texte",

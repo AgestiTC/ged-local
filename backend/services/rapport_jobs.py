@@ -28,6 +28,10 @@ log = get_logger(__name__)
 # d'Ollama — vu sur la grille d'analyse le 01/10/2026 (300 s puis 504 de la passerelle).
 TOKENS_RAPPORT_MAX = 4_096
 
+# Consignes système qu'un job `rapport` peut demander (paramètre `systeme_cle`) : liste FERMÉE —
+# une clé venue des paramètres ne choisit jamais un prompt arbitraire du registre.
+SYSTEMES_PERMIS = frozenset({"rapport.systeme", "courrier.systeme"})
+
 # Fréquence d'écriture du texte partiel en base : assez pour un affichage fluide, sans écrire
 # une ligne par token (un rapport en compte des milliers).
 _PERSISTANCE_S = 1.0
@@ -76,7 +80,8 @@ async def handler_rapport(ctx: JobContext) -> dict:
 
     docs = await _charger_documents(p.get("document_ids") or [])
     from utils.contexte_ia import budget_documents
-    systeme = prompts.texte("rapport.systeme")
+    cle_systeme = p.get("systeme_cle") if p.get("systeme_cle") in SYSTEMES_PERMIS else "rapport.systeme"
+    systeme = prompts.texte(cle_systeme)
     prompt_complet = _construire_contexte(docs, prompt, max_chars=budget_documents(
         80_000, tokens_reponse=TOKENS_RAPPORT_MAX, texte_fixe=prompt + systeme, modele=model))
     await ctx.report(10, f"Rédaction — modèle {model}…")
@@ -105,9 +110,11 @@ async def handler_rapport(ctx: JobContext) -> dict:
         raise RuntimeError(cause) from e
 
     # Sources listées À LA FIN (reprises dans tous les exports : PDF/DOCX/MD/Wiki).
-    rapport_final = "".join(morceaux) + _bloc_sources(sources)
+    # Un courrier ne se termine pas par la liste des documents consultés : elle partirait avec lui.
+    courrier = p.get("mode") == "courrier"
+    rapport_final = "".join(morceaux) + ("" if courrier else _bloc_sources(sources))
     if not ctx.cancelled:
-        await _archiver_rapport(_titre_rapport(rapport_final, prompt), p.get("mode") or "rapport_libre",
-                                prompt, model, rapport_final, sources)
+        await _archiver_rapport(p.get("titre") or _titre_rapport(rapport_final, prompt),
+                                p.get("mode") or "rapport_libre", prompt, model, rapport_final, sources)
     log.info("Rapport généré", job_id=ctx.job_id, nb_chars=len(rapport_final), modele=model)
     return {"rapport": rapport_final, "nb_chars": len(rapport_final)}

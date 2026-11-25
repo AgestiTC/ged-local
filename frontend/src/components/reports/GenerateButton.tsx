@@ -13,21 +13,27 @@ interface Props {
 
 export default function GenerateButton({ className }: Props) {
   const { selectedIds } = useDocumentStore()
-  const { prompt, isGenerating, startGeneration, outputMode } = useReportStore()
+  const { prompt, isGenerating, startGeneration, outputMode, courrier } = useReportStore()
 
-  // En mode « Tuto wiki », les documents sources sont optionnels (rédaction from scratch possible).
+  // En mode « Tuto wiki » et « Courrier / mail », les documents sont optionnels (rédaction sans source).
   const isWiki = outputMode === 'wiki'
-  const canGenerate = prompt.trim().length > 0 && !isGenerating && (isWiki || selectedIds.size > 0)
+  const isCourrier = outputMode === 'courrier'
+  const docsOptionnels = isWiki || isCourrier
+  const canGenerate = prompt.trim().length > 0 && !isGenerating && (docsOptionnels || selectedIds.size > 0)
 
   const nbDocs = selectedIds.size
+  const avecDocs = nbDocs > 0 ? ` (${nbDocs} doc${nbDocs > 1 ? 's' : ''})` : ''
+  const quoi = courrier.genre === 'mail' ? 'le mail' : 'le courrier'
   const label = isGenerating
     ? 'Génération en cours…'
-    : !isWiki && nbDocs === 0
+    : !docsOptionnels && nbDocs === 0
     ? 'Sélectionnez des documents'
     : !prompt.trim()
-    ? (isWiki ? 'Décrivez le tuto à rédiger' : 'Entrez une instruction')
+    ? (isWiki ? 'Décrivez le tuto à rédiger' : isCourrier ? `Dites ce que ${quoi} doit dire` : 'Entrez une instruction')
     : isWiki
-    ? (nbDocs > 0 ? `Rédiger le tuto (${nbDocs} doc${nbDocs > 1 ? 's' : ''})` : 'Rédiger le tuto')
+    ? `Rédiger le tuto${avecDocs}`
+    : isCourrier
+    ? `Rédiger ${quoi}${avecDocs}`
     : `Générer (${nbDocs} doc${nbDocs > 1 ? 's' : ''})`
 
   return (

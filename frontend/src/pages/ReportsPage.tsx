@@ -27,6 +27,7 @@ import DocumentsMarche from '../components/reports/DocumentsMarche'
 import SelectionCandidat from '../components/reports/SelectionCandidat'
 import CritereBuilder from '../components/reports/CritereBuilder'
 import ResultPanel from '../components/reports/ResultPanel'
+import CourrierForm from '../components/reports/CourrierForm'
 import ChatPanel from '../components/reports/ChatPanel'
 import { FolderSearch, Sparkles, Settings2, ChevronDown, Loader2, FileType2, FileText, MessageSquare } from 'lucide-react'
 import { clsx } from 'clsx'
@@ -430,17 +431,23 @@ export default function ReportsPage() {
   const isComparatif = outputMode === 'comparatif'
   const isTemplate = outputMode === 'remplir_template'
   const isWiki = outputMode === 'wiki'
+  const isCourrier = outputMode === 'courrier'
+  const genreCourrier = useReportStore(s => s.courrier.genre)
+  const quoiCourrier = genreCourrier === 'mail' ? 'le mail' : 'le courrier'
+  const docsOptionnels = isWiki || isCourrier
 
   // Étapes « Documents » et « Sujet / Instructions » extraites en sous-rendus pour pouvoir les
   // RÉORDONNER : en mode wiki, le sujet du tuto passe AVANT les documents (optionnels).
   // (Plus de numérotation : le repère d'étape est neutre, le titre porte le nom — cf. Step.tsx.)
   const renderDocsStep = () => (
     <Step
-      title={isWiki ? 'Documents sources (optionnel)' : 'Quels documents ?'}
-      hint={isWiki
+      title={isWiki ? 'Documents sources (optionnel)' : isCourrier ? 'Documents utiles (optionnel)' : 'Quels documents ?'}
+      hint={docsOptionnels
         ? (selectedIds.size > 0
             ? `${selectedIds.size} document${selectedIds.size > 1 ? 's' : ''} comme appui.`
-            : 'Facultatif — appuie-toi sur des documents indexés, ou rédige le tuto from scratch.')
+            : isCourrier
+              ? `Facultatif — un certificat, une facture… dont ${quoiCourrier} doit tenir compte.`
+              : 'Facultatif — appuie-toi sur des documents indexés, ou rédige le tuto from scratch.')
         : (selectedIds.size > 0
             ? `${selectedIds.size} document${selectedIds.size > 1 ? 's' : ''} sélectionné${selectedIds.size > 1 ? 's' : ''}.`
             : 'Coche des fichiers — ou laisse l\'Assistant les proposer.')}
@@ -473,9 +480,11 @@ export default function ReportsPage() {
 
   const renderPromptStep = () => (
     <Step
-      title={isWiki ? 'Sujet / consignes du tuto' : 'Instructions'}
+      title={isWiki ? 'Sujet / consignes du tuto' : isCourrier ? `Ce que ${quoiCourrier} doit dire` : 'Instructions'}
       hint={isWiki
         ? 'Décris le tuto à rédiger — l\'IA produit le Markdown (publiable sur le wiki).'
+        : isCourrier
+          ? 'La demande, les faits, les dates — en quelques phrases : l\'IA met en forme.'
         : isComparatif
           ? 'Décris comment comparer : ce qui compte, ce qu\'il faut faire ressortir, comment trancher.'
           : outputMode === 'classement'
@@ -489,6 +498,8 @@ export default function ReportsPage() {
         ? 'Décrivez la comparaison à mener…\n\nExemples :\n• Compare les offres sur le prix, les délais et les garanties\n• Mets en valeur les points différenciants, avec des chiffres précis\n• Signale ce qui manque dans chaque dossier'
         : outputMode === 'classement'
           ? 'Décrivez le classement à produire…\n\nExemples :\n• Classe les candidats par années d\'expérience\n• Trie les offres de la moins chère à la plus chère\n• Note chaque dossier sur 10 et justifie'
+          : isCourrier
+          ? 'Ex. : Demander à mon employeur une heure de pause par jour pendant ma grossesse, à partir du [date], comme le prévoit ma convention collective.'
           : undefined} />
 
       {/* Modèle — réglage avancé replié par défaut */}
@@ -502,11 +513,19 @@ export default function ReportsPage() {
         <span className="text-gray-400">
           {/* « Auto » = aucun modèle imposé → on affiche celui que le backend appliquera.
               Ne jamais afficher une valeur figée côté front : c'était le bug « mixtral ». */}
-          ({model ? model.split(':')[0] : libelleAuto({ nom: infoModeles.defaut, internet: infoModeles.autoInternet }, { sep: ' : ', court: n => n.split(':')[0] })})
+          ({model ? model.split(':')[0]
+            // Courrier : « Auto » reste sur l'IA LOCALE, même en mode IA GECO (données personnelles).
+            : isCourrier ? 'Auto : IA locale'
+            : libelleAuto({ nom: infoModeles.defaut, internet: infoModeles.autoInternet }, { sep: ' : ', court: n => n.split(':')[0] })})
         </span>
         <ChevronDown size={13} className={clsx('transition-transform', showModele && 'rotate-180')} />
       </button>
       {showModele && <div className="mt-2"><ModelSelector {...infoModeles} /></div>}
+      {isCourrier && model.startsWith('geco/') && (
+        <p role="alert" className="mt-2 text-xs text-red-700 bg-red-50 border border-red-200 rounded-md px-2.5 py-1.5">
+          Modèle GECO choisi : ce courrier partira par Internet. Revenez sur « Auto » pour le garder en local.
+        </p>
+      )}
     </Step>
   )
 
@@ -618,8 +637,16 @@ export default function ReportsPage() {
               </Step>
             )}
 
-            {/* En wiki : Sujet (②) AVANT Documents (③). Sinon : Documents puis Instructions. */}
-            {isWiki ? (
+            {/* Courrier / mail : destinataire, objet, ton — puis ce qu'il doit dire, puis les documents. */}
+            {isCourrier && (
+              <Step title={genreCourrier === 'mail' ? 'Le mail' : 'Le courrier'}
+                    hint="Rédigé par l'IA locale — rien n'est envoyé : vous relisez, puis copiez, exportez ou ouvrez votre messagerie.">
+                <CourrierForm />
+              </Step>
+            )}
+
+            {/* En wiki et en courrier : Sujet AVANT Documents. Sinon : Documents puis Instructions. */}
+            {docsOptionnels ? (
               <>
                 {renderPromptStep()}
                 {renderDocsStep()}

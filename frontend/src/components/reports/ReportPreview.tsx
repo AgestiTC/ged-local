@@ -12,7 +12,7 @@
  */
 import { useEffect, useRef, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
-import { BookOpen, Copy, Download, FileText, Hash, RotateCcw, RefreshCw } from 'lucide-react'
+import { BookOpen, Copy, Download, FileText, Hash, Mail, RotateCcw, RefreshCw } from 'lucide-react'
 import { clsx } from 'clsx'
 import { useReportStore } from '../../stores/reportStore'
 import { useDocumentStore } from '../../stores/documentStore'
@@ -22,6 +22,7 @@ import PublishBookStackModal from '../common/PublishBookStackModal'
 import ReportHistory from './ReportHistory'
 import { useToast } from '../common/Toast'
 import { copierTexte } from '../../utils/clipboard'
+import { lienMailto } from '../../utils/courrier'
 
 /** Déduit un titre par défaut depuis le 1er titre Markdown (ou une valeur générique). */
 function titreParDefaut(markdown: string): string {
@@ -31,7 +32,7 @@ function titreParDefaut(markdown: string): string {
 
 const MODE_LABEL: Record<string, string> = {
   rapport_libre: 'Rapport libre', remplir_template: 'Remplir un template',
-  classement: 'Classement / tri', comparatif: 'Comparatif', wiki: 'Tuto wiki',
+  classement: 'Classement / tri', comparatif: 'Comparatif', wiki: 'Tuto wiki', courrier: 'Courrier / mail',
 }
 
 type Onglet = 'apercu' | 'rendu' | 'source' | 'edit' | 'historique'
@@ -40,10 +41,12 @@ export default function ReportPreview() {
   const {
     rapportEnCours, rapportFinal, isGenerating, error, startedAt, prepSnapshot,
     resetRapport, exportPdf, exportDocx, exportMarkdown, startGeneration, editRapport,
-    outputMode, prompt, jobId,
+    outputMode, prompt, jobId, courrier,
   } = useReportStore()
   const { selectedIds } = useDocumentStore()
   const isWiki = outputMode === 'wiki'
+  const isCourrier = outputMode === 'courrier'
+  const docsOptionnels = isWiki || isCourrier
 
   const [mode, setMode] = useState<Onglet>('apercu')
   const [exporting, setExporting] = useState<'pdf' | 'docx' | 'md' | null>(null)
@@ -151,6 +154,13 @@ export default function ReportPreview() {
             <button onClick={copier} title="Copier" className="p-1.5 text-gray-400 hover:text-gray-700 rounded-md hover:bg-gray-100">
               <Copy size={13} />
             </button>
+            {/* Mail : la messagerie de l'utilisateur s'ouvre, préremplie — Matothèque n'envoie rien. */}
+            {isCourrier && courrier.genre === 'mail' && (
+              <a href={lienMailto(contenu, courrier.objet)} title="Ouvrir dans ma messagerie (objet et texte préremplis — rien n'est envoyé)"
+                className="flex items-center gap-1 text-xs px-2 py-1.5 text-blue-600 hover:bg-blue-50 rounded-md">
+                <Mail size={12} /> Messagerie
+              </a>
+            )}
             {/* Un rapport en échec ne s'exporte pas comme un rapport valide (M11). */}
             <button onClick={() => handleExport('pdf')} disabled={!!exporting || !!error} title="Exporter en PDF"
               className="flex items-center gap-1 text-xs px-2 py-1.5 text-gray-600 hover:bg-gray-100 rounded-md disabled:opacity-40">
@@ -174,8 +184,8 @@ export default function ReportPreview() {
               className="flex items-center gap-1 text-xs px-2 py-1.5 text-purple-600 hover:bg-purple-50 rounded-md disabled:opacity-40">
               <BookOpen size={12} /> Wiki
             </button>
-            <button onClick={() => startGeneration([...selectedIds])} disabled={isGenerating || selectedIds.size === 0}
-              title={selectedIds.size === 0 ? 'Sélectionnez des documents pour régénérer' : 'Régénérer avec la sélection et le prompt actuels'}
+            <button onClick={() => startGeneration([...selectedIds])} disabled={isGenerating || (!docsOptionnels && selectedIds.size === 0)}
+              title={!docsOptionnels && selectedIds.size === 0 ? 'Sélectionnez des documents pour régénérer' : 'Régénérer avec la sélection et le prompt actuels'}
               className="flex items-center gap-1 text-xs px-2 py-1.5 text-gray-600 hover:bg-gray-100 rounded-md disabled:opacity-40">
               <RefreshCw size={12} className={isGenerating ? 'animate-spin' : ''} /> Régénérer
             </button>
@@ -192,12 +202,14 @@ export default function ReportPreview() {
         {/* ── APERÇU : préparation figée + avancement ── */}
         {mode === 'apercu' && (
           <div className="h-full p-5 flex flex-col gap-4">
-            <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide">{isWiki ? 'Votre tuto' : 'Votre rapport'}</p>
+            <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide">
+              {isWiki ? 'Votre tuto' : isCourrier ? (courrier.genre === 'mail' ? 'Votre mail' : 'Votre courrier') : 'Votre rapport'}
+            </p>
             <ul className="space-y-2 text-sm text-gray-600">
               <li className="flex items-center gap-2">
-                <span>{nbDocs > 0 ? '✅' : isWiki ? '➖' : '⬜'}</span>
+                <span>{nbDocs > 0 ? '✅' : docsOptionnels ? '➖' : '⬜'}</span>
                 Documents : <strong>{nbDocs}</strong>{' '}
-                {isWiki && nbDocs === 0 ? '(optionnel)' : `sélectionné${nbDocs > 1 ? 's' : ''}`}
+                {docsOptionnels && nbDocs === 0 ? '(optionnel)' : `sélectionné${nbDocs > 1 ? 's' : ''}`}
               </li>
               <li className="flex items-center gap-2">
                 <span>📄</span> Mode : <strong>{MODE_LABEL[modeAffiche] ?? modeAffiche}</strong>
@@ -216,10 +228,11 @@ export default function ReportPreview() {
                 : 'bg-gray-50 border-gray-200 text-gray-500')}>
               <span className="text-base leading-none mt-0.5">{av.icone}</span>
               <div className="min-w-0">
-                <p className="font-medium flex items-center gap-2">
+                {/* div et non p : LoadingSpinner rend une div (avertissement React « validateDOMNesting »). */}
+                <div className="font-medium flex items-center gap-2">
                   {av.texte}
                   {isGenerating && <LoadingSpinner size={12} />}
-                </p>
+                </div>
                 {av.sousTexte && <p className="text-xs mt-0.5 opacity-80 break-words">{av.sousTexte}</p>}
               </div>
             </div>
@@ -228,10 +241,13 @@ export default function ReportPreview() {
             {!isGenerating && !contenu && !error && (
               <div className="mt-auto bg-blue-50 border border-blue-100 rounded-lg p-3 text-xs text-blue-800">
                 <strong>Prochaine étape :</strong>{' '}
-                {!isWiki && selectedIds.size === 0
+                {!docsOptionnels && selectedIds.size === 0
                   ? 'sélectionnez des documents (liste « Documents du rapport » ou Assistant).'
                   : !prompt.trim()
-                  ? (isWiki ? 'décrivez le tuto à rédiger dans « Instructions ».' : 'décrivez le rapport à générer dans « Instructions ».')
+                  ? (isWiki ? 'décrivez le tuto à rédiger dans « Instructions ».'
+                    : isCourrier ? `dites ce que ${courrier.genre === 'mail' ? 'le mail' : 'le courrier'} doit dire.`
+                    : 'décrivez le rapport à générer dans « Instructions ».')
+                  : isCourrier ? `cliquez sur « Rédiger ${courrier.genre === 'mail' ? 'le mail' : 'le courrier'} » en bas.`
                   : 'cliquez sur « Générer » en bas.'}
               </div>
             )}
