@@ -6,6 +6,19 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.224.1] — 2026-11-25 — Paramètres : plus d'état périmé après « Enregistrer »
+
+### Corrigé
+- **Paramètres › Enregistrer** : juste après l'enregistrement, la liste des modèles GECO et les
+  voyants des services pouvaient montrer l'**ancien** état pendant quelques secondes. Le serveur
+  tourne en deux processus, et l'autre relit les réglages toutes les 2 s. L'écran recharge
+  maintenant une seconde fois, 2,5 s plus tard, comme le faisait déjà l'enregistrement seul de
+  l'adresse GECO.
+
+Aucune étape applicative.
+
+---
+
 ## [v1.224.0] — 2026-11-25 — Congés de naissance : « Employeur prévenu »
 
 ### Ajouté
