@@ -6,6 +6,28 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.248.0] — 2026-11-26 — Mails : « Mes abonnements » et la désinscription
+
+### Ajouté
+- **Les lettres d'info sont reconnues toutes seules**, sans IA, à leurs en-têtes (lien de
+  désinscription, liste d'envoi, envoi en masse). Les **notifications** automatiques (avis
+  d'expédition, alertes, adresses « ne pas répondre ») aussi. Une étiquette le dit dans la liste ;
+  survolez-la pour savoir pourquoi. Les mails déjà relevés sont classés à la prochaine relève.
+- **« Abonnements (N) »** dans « Mes mails » : un expéditeur par ligne, avec le nombre de mails, les
+  non-lus et le dernier reçu. **Tout marquer lu** pour un expéditeur d'un clic.
+- **« Se désinscrire »**, toujours après votre accord, car c'est une connexion vers Internet :
+  - si l'expéditeur le permet (désinscription en un clic), Matothèque le prévient elle-même — après
+    avoir vérifié que l'adresse est publique, et en l'inscrivant au journal d'activité ;
+  - sinon, sa page de désinscription s'ouvre dans un nouvel onglet (ou votre messagerie, pour un mail
+    de désinscription), et vous terminez la démarche.
+
+### Choix assumés
+- Une règle ne remplace jamais une catégorie déjà choisie.
+- Les lettres d'info restent dans la liste principale pour l'instant : les masquer viendra avec la
+  vue remplie (étape M6 du plan *mails-tri-pj*).
+
+Aucune étape applicative.
+
 ## [v1.247.0] — 2026-11-26 — Agenda : tous vos agendas dans une seule vue
 
 ### Ajouté
