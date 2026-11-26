@@ -6,6 +6,33 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.249.0] — 2026-11-26 — Agenda : les jalons des dossiers et les anniversaires
+
+### Ajouté
+- **Les jalons de vos dossiers dans votre agenda, donc sur votre téléphone.** Dans *Paramètres ›
+  Agendas et contacts*, sous votre agenda Matothèque, cochez les dossiers à publier. Leurs jalons à
+  date précise (rendez-vous pris, examens comptés en semaines) s'écrivent sur le Synology, et
+  Business Calendar les montre. Plus besoin de réimporter le fichier `.ics`.
+  - Un jalon modifié (date, heure, titre) est réécrit ; un jalon supprimé, ou un dossier décoché,
+    disparaît de l'agenda. Cela se fait à chaque synchronisation de l'agenda, ou tout de suite quand
+    vous cochez.
+  - Un rendez-vous à heure fixe occupe l'agenda ; un examen sans heure est posé en journée entière.
+- **Les anniversaires de vos contacts** apparaissent dans l'agenda, avec l'âge quand l'année est
+  connue. Le bouton « Anniversaires » les masque.
+
+### Choix assumés
+- Les repères « dans le mois » (sans date précise) ne sont pas publiés : un agenda de téléphone ne
+  sait pas dire « quelque part en mars ». Ils restent dans le planning du dossier.
+- Les anniversaires ne sont pas écrits dans l'agenda : le téléphone les tire déjà des contacts, les
+  publier les doublerait.
+- Ces jalons appartiennent à Matothèque : modifiés sur le téléphone, ils reprennent la version du
+  dossier à la synchronisation suivante. On les modifie dans le dossier.
+- Retirer l'agenda de Matothèque laisse les jalons déjà publiés sur le Synology (on n'efface rien
+  chez le fournisseur) ; décochez d'abord les dossiers pour les retirer.
+
+### Étapes applicatives
+- Dans *Paramètres › Agendas et contacts*, sous l'agenda Matothèque : cocher les dossiers à publier.
+
 ## [v1.248.0] — 2026-11-26 — Mails : « Mes abonnements » et la désinscription
 
 ### Ajouté

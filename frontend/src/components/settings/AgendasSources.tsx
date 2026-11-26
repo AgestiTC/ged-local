@@ -8,7 +8,7 @@
  */
 import { useCallback, useEffect, useState } from 'react'
 import { AlertTriangle, CalendarPlus, Link2, Loader2, RefreshCw, Trash2 } from 'lucide-react'
-import { agendaApi, extractApiError, type AgendaDisponible, type AgendaSource } from '../../api'
+import { agendaApi, extractApiError, type AgendaDisponible, type AgendaDossier, type AgendaSource } from '../../api'
 import { useToast } from '../common/Toast'
 import { confirmerTexte } from '../common/Confirmation'
 
@@ -24,12 +24,14 @@ export default function AgendasSources() {
   const toast = useToast()
   const [sources, setSources] = useState<AgendaSource[]>([])
   const [disponibles, setDisponibles] = useState<AgendaDisponible[]>([])
+  const [dossiers, setDossiers] = useState<AgendaDossier[]>([])
   const [occupe, setOccupe] = useState<string | null>(null)
   const [ics, setIcs] = useState({ libelle: '', url: '', intervalle: '60' })
 
   const charger = useCallback(() => agendaApi.sources().then(r => {
     setSources(r.sources)
     setDisponibles(r.disponibles)
+    setDossiers(r.dossiers ?? [])
   }).catch(e => toast.error(extractApiError(e))), [toast])
 
   useEffect(() => { charger() }, [charger])
@@ -45,6 +47,16 @@ export default function AgendasSources() {
     } finally {
       setOccupe(null)
     }
+  }
+
+  /** Coche / décoche un dossier, puis resynchronise : la publication des jalons se fait à la synchro. */
+  const basculerDossier = (s: AgendaSource, id: string, coche: boolean) => {
+    const voulus = coche ? [...s.jalons_dossiers, id] : s.jalons_dossiers.filter(x => x !== id)
+    return agir(s.id, async () => {
+      await agendaApi.modifier(s.id, { jalons_dossiers: voulus })
+      const r = await agendaApi.synchroniserSource(s.id)
+      if (r.erreur) toast.error(r.erreur)
+    }, coche ? 'Jalons publiés dans votre agenda' : 'Jalons retirés de votre agenda')
   }
 
   const ajouterIcs = async () => {
@@ -108,6 +120,22 @@ export default function AgendasSources() {
                 }}
                 className="p-1 text-gray-400 hover:text-red-600"><Trash2 size={13} /></button>
             </span>
+            {s.ecriture && s.type === 'caldav' && dossiers.length > 0 && (
+              <div className="basis-full flex flex-col gap-1 pl-8 pt-1">
+                <p className="text-[11px] text-gray-500">
+                  Jalons des dossiers publiés dans cet agenda (donc sur le téléphone) — seulement ceux à date précise :
+                </p>
+                <div className="flex flex-wrap gap-x-3 gap-y-1">
+                  {dossiers.map(d => (
+                    <label key={d.id} className="flex items-center gap-1 text-xs text-gray-700">
+                      <input type="checkbox" disabled={occupe === s.id} checked={s.jalons_dossiers.includes(d.id)}
+                        onChange={e => basculerDossier(s, d.id, e.target.checked)} />
+                      {d.titre} <span className="text-gray-400">({d.jalons_dates} daté{d.jalons_dates > 1 ? 's' : ''})</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+            )}
           </li>
         ))}
       </ul>

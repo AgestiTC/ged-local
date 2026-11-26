@@ -152,7 +152,16 @@ async def evenements_de(db, source, debut: datetime, fin: datetime) -> list[dict
 async def synchroniser_source(db, source, *, maintenant: datetime | None = None) -> dict:
     """Remplace la copie locale d'UNE source. Lève ErreurDav (motif lisible) — la copie reste alors intacte."""
     from models.agenda import AgendaEvenement
+    from services.agenda import jalons
     debut, fin = fenetre(maintenant)
+    # D5b : les jalons des dossiers sont écrits AVANT la relecture — ils reviennent ainsi dans la copie
+    # locale comme n'importe quel rendez-vous de l'agenda, une seule fois. Un refus n'empêche pas la relecture.
+    avertissement = None
+    try:
+        await jalons.publier(db, source, maintenant=maintenant)
+    except ErreurDav as e:
+        avertissement = f"Jalons des dossiers non publiés : {e}"
+        log.warning("Publication des jalons échouée", source=str(source.id), erreur=str(e))
     occs = await evenements_de(db, source, debut, fin)
     await db.execute(delete(AgendaEvenement).where(AgendaEvenement.source_id == source.id))
     for o in occs:
@@ -160,7 +169,7 @@ async def synchroniser_source(db, source, *, maintenant: datetime | None = None)
                                occurrence=o["occurrence"], href=o.get("href"), etag=o.get("etag"), titre=o["titre"],
                                debut=o["debut"], fin=o["fin"], journee=o["journee"], recurrent=o["recurrent"],
                                lieu=o["lieu"], description=o["description"]))
-    source.derniere_synchro, source.erreur = maintenant or datetime.now(timezone.utc), None
+    source.derniere_synchro, source.erreur = maintenant or datetime.now(timezone.utc), avertissement
     await db.commit()
     log.info("Agenda synchronisé", source=str(source.id), type=source.type, evenements=len(occs))
     return {"evenements": len(occs)}

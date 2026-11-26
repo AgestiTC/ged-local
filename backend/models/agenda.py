@@ -12,8 +12,8 @@ dépliées) : reconstruite à chaque synchro de la source, effacée avec elle �
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, Text
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, Text, UniqueConstraint
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.sql import func
 
@@ -40,7 +40,29 @@ class AgendaSource(Base):
     intervalle_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=30)
     derniere_synchro: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     erreur: Mapped[str | None] = mapped_column(Text)
+    # Dossiers dont les jalons DATÉS sont publiés dans cet agenda (seulement l'agenda Matothèque, D5b).
+    jalons_dossiers: Mapped[list] = mapped_column(JSONB, nullable=False, default=list, server_default="[]")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class AgendaPublication(Base):
+    """
+    Un jalon de dossier publié par Matothèque dans un agenda CalDAV (D5b). Matothèque est la source de
+    vérité de ces événements : nom de ressource fixe par jalon, réécrit quand le jalon change (empreinte),
+    effacé quand il n'est plus à publier. Sans clé étrangère vers `jalons` : un jalon supprimé doit
+    encore être retrouvé ici pour être effacé de l'agenda.
+    """
+    __tablename__ = "agenda_publications"
+    __table_args__ = (UniqueConstraint("source_id", "jalon_id", name="uq_agenda_publication"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    source_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("agenda_sources.id", ondelete="CASCADE"), nullable=False, index=True)
+    jalon_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    href: Mapped[str] = mapped_column(Text, nullable=False)
+    etag: Mapped[str | None] = mapped_column(Text)
+    empreinte: Mapped[str] = mapped_column(Text, nullable=False)    # SHA-256 du VCALENDAR, hors DTSTAMP
+    publie_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class AgendaEvenement(Base):
