@@ -10,7 +10,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import { Link } from 'react-router-dom'
 import { clsx } from 'clsx'
 import {
-  AlertTriangle, CalendarDays, ChevronLeft, ChevronRight, Clock, Loader2, MapPin, Plus, RefreshCw, Repeat,
+  AlertTriangle, CalendarDays, Cake, ChevronLeft, ChevronRight, Clock, Loader2, MapPin, Plus, RefreshCw, Repeat,
   Settings, Trash2, X,
 } from 'lucide-react'
 import {
@@ -22,6 +22,8 @@ import {
   cleJour, decaler, duJour, grilleMois, instantLocal, joursSemaine, libellePeriode, periode, plage, type Vue,
 } from '../utils/agenda'
 
+/** Source calculée par le serveur (contacts), pas un agenda : elle n'apparaît pas dans Paramètres. */
+const ANNIVERSAIRES = 'anniversaires'
 const NOMS_JOURS = ['lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.']
 
 export default function AgendaPage() {
@@ -30,6 +32,7 @@ export default function AgendaPage() {
   const [ref, setRef] = useState(() => new Date())
   const [sources, setSources] = useState<AgendaSource[] | null>(null)
   const [evenements, setEvenements] = useState<AgendaEvenement[]>([])
+  const [avecAnniversaires, setAvecAnniversaires] = useState(false)
   const [masques, setMasques] = useState<Set<string>>(new Set())
   const [chargement, setChargement] = useState(false)
   const [synchro, setSynchro] = useState(false)
@@ -44,7 +47,9 @@ export default function AgendaPage() {
   const chargerEvenements = useCallback(async () => {
     setChargement(true)
     try {
-      setEvenements(await agendaApi.evenements(debut, fin))
+      const r = await agendaApi.evenements(debut, fin)
+      setEvenements(r.evenements)
+      setAvecAnniversaires(r.anniversaires)
     } catch (e) {
       toast.error(extractApiError(e))
     } finally {
@@ -163,6 +168,15 @@ export default function AgendaPage() {
             {s.erreur && <AlertTriangle size={11} className="text-red-500" />}
           </button>
         ))}
+        {avecAnniversaires && (
+          <button type="button" onClick={() => basculer(ANNIVERSAIRES)} aria-pressed={!masques.has(ANNIVERSAIRES)}
+            title="Les anniversaires de vos contacts"
+            className={clsx('flex items-center gap-1.5 text-xs px-2 py-1 rounded-full border',
+              masques.has(ANNIVERSAIRES) ? 'border-gray-200 text-gray-400' : 'border-gray-300 text-gray-700 bg-white')}>
+            <Cake size={11} style={{ color: masques.has(ANNIVERSAIRES) ? '#d1d5db' : '#db2777' }} />
+            Anniversaires
+          </button>
+        )}
       </div>
 
       <div className="flex-1 min-h-0 border border-gray-200 rounded-lg bg-white overflow-hidden flex flex-col">

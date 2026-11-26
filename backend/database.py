@@ -286,6 +286,8 @@ async def init_db() -> None:
         "ALTER TABLE mail_messages ADD COLUMN IF NOT EXISTS statut_le TIMESTAMPTZ",
         # Contacts (v1.244.0, D4) : état de la synchro des carnets, par compte DAV.
         "ALTER TABLE dav_comptes ADD COLUMN IF NOT EXISTS contacts_synchro_le TIMESTAMPTZ",
+        # Agenda (D5b) : dossiers dont les jalons sont publiés dans l'agenda Matothèque.
+        "ALTER TABLE agenda_sources ADD COLUMN IF NOT EXISTS jalons_dossiers JSONB NOT NULL DEFAULT '[]'::jsonb",
         "ALTER TABLE dav_comptes ADD COLUMN IF NOT EXISTS contacts_erreur TEXT",
         # Dossier surveillé devenu inaccessible : la raison, visible dans Paramètres (audit
         # du 28/09/2026) — `dossiers_surveilles` existe déjà, `create_all` n'ajoute rien.

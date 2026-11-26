@@ -3529,9 +3529,13 @@ export interface AgendaSource {
   intervalle_minutes: number
   erreur: string | null
   derniere_synchro: string | null
+  /** Dossiers dont les jalons datés sont publiés dans cet agenda (agenda Matothèque seulement). */
+  jalons_dossiers: string[]
 }
 
 export interface AgendaDisponible { dav_compte_id: string; compte: string; url: string; nom: string | null }
+/** Dossier qui a des jalons : `jalons_dates` = ceux à date précise, les seuls publiés dans l'agenda (D5b). */
+export interface AgendaDossier { id: string; titre: string; jalons_dates: number }
 
 export interface AgendaEvenement {
   id: string
@@ -3561,13 +3565,15 @@ export interface AgendaEvenementIn {
 
 export const agendaApi = {
   sources: () =>
-    apiClient.get<{ sources: AgendaSource[]; disponibles: AgendaDisponible[] }>('/agenda/sources').then(r => r.data),
+    apiClient.get<{ sources: AgendaSource[]; disponibles: AgendaDisponible[]; dossiers: AgendaDossier[] }>('/agenda/sources')
+      .then(r => r.data),
   /** SORTIE INTERNET (agenda Gmail…) : à faire confirmer avant l'appel. */
   ajouterIcs: (libelle: string, url: string, intervalle_minutes = 60) =>
     apiClientLong.post<AgendaSource>('/agenda/sources/ics', { libelle, url, intervalle_minutes }).then(r => r.data),
   ajouterCaldav: (dav_compte_id: string, url: string, libelle?: string) =>
     apiClientLong.post<AgendaSource>('/agenda/sources/caldav', { dav_compte_id, url, libelle }).then(r => r.data),
-  modifier: (id: string, champs: Partial<Pick<AgendaSource, 'libelle' | 'couleur' | 'actif' | 'ecriture' | 'intervalle_minutes'>>) =>
+  modifier: (id: string, champs: Partial<Pick<AgendaSource,
+    'libelle' | 'couleur' | 'actif' | 'ecriture' | 'intervalle_minutes' | 'jalons_dossiers'>>) =>
     apiClient.patch<AgendaSource>(`/agenda/sources/${id}`, champs).then(r => r.data),
   retirer: (id: string) => apiClient.delete(`/agenda/sources/${id}`).then(r => r.data),
   synchroniserSource: (id: string) =>
@@ -3575,10 +3581,11 @@ export const agendaApi = {
       .then(r => r.data),
   synchroniser: () =>
     apiClientLong.post<{ resultats: { source: string; erreur: string | null }[] }>('/agenda/synchroniser').then(r => r.data.resultats),
+  /** Les RDV de mes agendas + les anniversaires de mes contacts (`source_id` = « anniversaires »). */
   evenements: (debut: Date, fin: Date) =>
-    apiClient.get<{ evenements: AgendaEvenement[] }>('/agenda/evenements', {
+    apiClient.get<{ evenements: AgendaEvenement[]; anniversaires: boolean }>('/agenda/evenements', {
       params: { debut: debut.toISOString(), fin: fin.toISOString() },
-    }).then(r => r.data.evenements),
+    }).then(r => r.data),
   /** Écrit le RDV dans l'agenda Matothèque (Synology) : il apparaît sur le téléphone. */
   creer: (ev: AgendaEvenementIn) => apiClientLong.post<AgendaEvenement>('/agenda/evenements', ev).then(r => r.data),
   supprimer: (id: string) => apiClientLong.delete(`/agenda/evenements/${id}`).then(r => r.data),

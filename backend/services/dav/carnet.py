@@ -87,11 +87,14 @@ def _verifier(rep: httpx.Response, quoi: str) -> None:
 
 
 async def ecrire(c: httpx.AsyncClient, url_fiche: str, vcard: str, etag: str | None,
-                 type_contenu: str = "text/vcard; charset=utf-8") -> str | None:
+                 type_contenu: str = "text/vcard; charset=utf-8", *, forcer: bool = False) -> str | None:
     """Crée (etag=None : jamais d'écrasement) ou modifie (etag connu) une ressource DAV — fiche vCard ou,
-    avec `type_contenu="text/calendar; charset=utf-8"`, événement d'agenda (D5). Rend le nouvel ETag."""
+    avec `type_contenu="text/calendar; charset=utf-8"`, événement d'agenda (D5). Rend le nouvel ETag.
+    `forcer=True` : écrit sans condition — réservé aux ressources dont Matothèque est la seule source
+    (jalons publiés, D5b), où la copie de Matothèque fait foi."""
     entetes = {"Content-Type": type_contenu}
-    entetes["If-Match" if etag else "If-None-Match"] = etag or "*"
+    if not forcer:
+        entetes["If-Match" if etag else "If-None-Match"] = etag or "*"
     try:
         rep = await c.put(url_fiche, content=vcard.encode("utf-8"), headers=entetes)
     except httpx.HTTPError as e:

@@ -15,16 +15,19 @@ from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import delete, select, update
+from sqlalchemy import case, delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from database import get_db
 from logger import get_logger
-from models.agenda import AgendaEvenement, AgendaSource
+from models.agenda import AgendaEvenement, AgendaPublication, AgendaSource
+from models.contacts import ContactCache
 from models.dav import DavCompte
+from models.dossier import DossierThematique
+from models.jalon import Jalon
 from routers.dav import exiger_utilisateur
 from services import crypto
-from services.agenda import ical, synchro
+from services.agenda import anniversaires, ical, synchro
 from services.dav import carnet
 from services.dav.client import ErreurDav
 
@@ -55,6 +58,8 @@ class SourcePatch(BaseModel):
     actif: bool | None = None
     ecriture: bool | None = None
     intervalle_minutes: int | None = Field(default=None, ge=15, le=1440)
+    # Dossiers dont les jalons datés partent dans l'agenda Matothèque (D5b) ; [] = aucun.
+    jalons_dossiers: list[str] | None = Field(default=None, max_length=100)
 
 
 class EvenementIn(BaseModel):
@@ -72,6 +77,7 @@ def _source_dict(s: AgendaSource) -> dict:
             "ecriture": s.ecriture, "dav_compte_id": str(s.dav_compte_id) if s.dav_compte_id else None,
             "url": s.url if s.type == "caldav" else None,   # l'adresse iCal secrète n'est jamais rendue
             "intervalle_minutes": s.intervalle_minutes, "erreur": s.erreur,
+            "jalons_dossiers": list(s.jalons_dossiers or []),
             "derniere_synchro": s.derniere_synchro.isoformat() if s.derniere_synchro else None}
 
 
@@ -129,7 +135,18 @@ async def lister_sources(db: AsyncSession = Depends(get_db), qui=Depends(exiger_
     comptes = (await db.execute(select(DavCompte).where(DavCompte.utilisateur_id == qui.id))).scalars().all()
     disponibles = [{"dav_compte_id": str(c.id), "compte": c.libelle, "url": a["url"], "nom": a.get("nom")}
                    for c in comptes for a in _agendas_dav(c) if (str(c.id), a["url"]) not in deja]
-    return {"sources": [_source_dict(s) for s in sources], "disponibles": disponibles}
+    return {"sources": [_source_dict(s) for s in sources], "disponibles": disponibles,
+            "dossiers": await _dossiers_avec_jalons(db)}
+
+
+async def _dossiers_avec_jalons(db: AsyncSession) -> list[dict]:
+    """Dossiers qui ont des jalons, avec le nombre de ceux qui portent une date précise (publiables)."""
+    dates = func.sum(case((or_(Jalon.date_reelle.isnot(None), Jalon.sa.isnot(None)), 1), else_=0))
+    rows = (await db.execute(
+        select(DossierThematique.id, DossierThematique.titre, dates)
+        .join(Jalon, Jalon.dossier_id == DossierThematique.id)
+        .group_by(DossierThematique.id, DossierThematique.titre).order_by(DossierThematique.titre))).all()
+    return [{"id": str(i), "titre": t, "jalons_dates": int(n or 0)} for i, t, n in rows]
 
 
 @router.post("/agenda/sources/ics", status_code=201, tags=["Agenda"])
@@ -189,9 +206,27 @@ async def modifier_source(sid: str, body: SourcePatch, db: AsyncSession = Depend
     s = await _la_mienne(db, sid, qui)
     if body.ecriture and s.type != "caldav":
         raise HTTPException(422, "Seul un agenda CalDAV (Synology) peut recevoir les rendez-vous créés ici.")
-    if body.ecriture:
+    if body.ecriture and not s.ecriture:
+        # Le choix des dossiers publiés suit l'agenda Matothèque quand on en change ; l'ancien fera le
+        # ménage de ses jalons à la prochaine synchro de l'agenda courant (services/agenda/jalons.py).
+        ancienne = next((x for x in await _mes_sources(db, qui) if x.ecriture and x.id != s.id), None)
+        if ancienne is not None and not s.jalons_dossiers:
+            s.jalons_dossiers = list(ancienne.jalons_dossiers or [])
         await db.execute(update(AgendaSource).where(AgendaSource.utilisateur_id == qui.id, AgendaSource.id != s.id)
                          .values(ecriture=False))
+    if body.jalons_dossiers is not None:
+        if not (s.ecriture or body.ecriture):
+            raise HTTPException(422, "Les jalons des dossiers ne se publient que dans l'agenda Matothèque.")
+        try:
+            voulus = sorted({str(uuid.UUID(x)) for x in body.jalons_dossiers})
+        except ValueError as e:
+            raise HTTPException(422, "Identifiant de dossier invalide") from e
+        if voulus:
+            connus = {str(i) for i in (await db.execute(select(DossierThematique.id).where(
+                DossierThematique.id.in_([uuid.UUID(x) for x in voulus])))).scalars().all()}
+            if set(voulus) - connus:
+                raise HTTPException(422, "Dossier introuvable")
+        s.jalons_dossiers = voulus
     for champ in ("libelle", "couleur", "actif", "ecriture", "intervalle_minutes"):
         v = getattr(body, champ)
         if v is not None:
@@ -205,6 +240,9 @@ async def retirer_source(sid: str, db: AsyncSession = Depends(get_db), qui=Depen
     """Retire l'agenda de la vue : sa copie locale disparaît, RIEN n'est effacé chez le fournisseur."""
     s = await _la_mienne(db, sid, qui)
     await db.execute(delete(AgendaEvenement).where(AgendaEvenement.source_id == s.id))
+    # Les jalons publiés restent dans l'agenda chez le fournisseur (rien n'y est effacé) ; s'il est
+    # rajouté plus tard, leur nom de ressource fixe les fait réécrire, pas dupliquer.
+    await db.execute(delete(AgendaPublication).where(AgendaPublication.source_id == s.id))
     await db.delete(s)
     await db.commit()
     return {"retire": True}
@@ -242,18 +280,23 @@ def _instant(v: str) -> datetime:
 @router.get("/agenda/evenements", tags=["Agenda"])
 async def lister_evenements(debut: str, fin: str, db: AsyncSession = Depends(get_db),
                             qui=Depends(exiger_utilisateur)) -> dict:
-    """Les rendez-vous de mes agendas ACTIFS qui chevauchent [debut, fin[ (400 jours au plus)."""
+    """Les rendez-vous de mes agendas ACTIFS qui chevauchent [debut, fin[ (400 jours au plus), plus les
+    anniversaires de mes contacts (calculés, source « anniversaires »)."""
     a, b = _instant(debut), _instant(fin)
     if b <= a or b - a > timedelta(days=400):
         raise HTTPException(422, "Période invalide (400 jours au plus)")
+    sortie: list[dict] = []
     sources = {s.id: s for s in await _mes_sources(db, qui) if s.actif}
-    if not sources:
-        return {"evenements": []}
-    rows = (await db.execute(select(AgendaEvenement).where(
-        AgendaEvenement.source_id.in_(list(sources)), AgendaEvenement.debut < b,
-        (AgendaEvenement.fin > a) | ((AgendaEvenement.fin == AgendaEvenement.debut) & (AgendaEvenement.debut >= a)),
-    ).order_by(AgendaEvenement.debut))).scalars().all()
-    return {"evenements": [_evenement_dict(e, sources[e.source_id]) for e in rows]}
+    if sources:
+        rows = (await db.execute(select(AgendaEvenement).where(
+            AgendaEvenement.source_id.in_(list(sources)), AgendaEvenement.debut < b,
+            (AgendaEvenement.fin > a) | ((AgendaEvenement.fin == AgendaEvenement.debut) & (AgendaEvenement.debut >= a)),
+        ).order_by(AgendaEvenement.debut))).scalars().all()
+        sortie = [_evenement_dict(e, sources[e.source_id]) for e in rows]
+    contacts = (await db.execute(select(ContactCache.id, ContactCache.nom_affiche, ContactCache.anniversaire).where(
+        ContactCache.utilisateur_id == qui.id, ContactCache.anniversaire.isnot(None)))).all()
+    fetes = anniversaires.occurrences(contacts, a, b)
+    return {"evenements": sorted(sortie + fetes, key=lambda e: e["debut"]), "anniversaires": bool(contacts)}
 
 
 def _nom_ressource(uid: str) -> str:

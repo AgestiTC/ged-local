@@ -22,7 +22,7 @@ from models.agenda import AgendaEvenement, AgendaSource
 from models.auth import Utilisateur
 from models.dav import DavCompte
 from services import crypto
-from services.agenda import ical, synchro
+from services.agenda import anniversaires, ical, jalons, synchro
 from services.dav import carnet
 
 UTC = timezone.utc
@@ -276,6 +276,114 @@ class TestRoutes:
             dav = await c.post("/api/agenda/sources/caldav", json={"dav_compte_id": str(compte.id), "url": AGENDA})
             periode = await c.get("/api/agenda/evenements", params={"debut": "2026-01-01T00:00:00Z",
                                                                     "fin": "2028-01-01T00:00:00Z"})
-        assert evs == [] and sources == {"sources": [], "disponibles": []}
+        assert evs == [] and sources["sources"] == [] and sources["disponibles"] == []
         assert mod.status_code == sup.status_code == dav.status_code == 404
         assert periode.status_code == 422
+
+
+# ─── D5b : anniversaires des contacts ─────────────────────────────────────────────────
+
+class TestAnniversaires:
+    def test_formats_bday(self):
+        assert anniversaires.lire("1985-04-12") == (1985, 4, 12)
+        assert anniversaires.lire("19850412") == (1985, 4, 12)
+        assert anniversaires.lire("--04-12") == (None, 4, 12)
+        assert anniversaires.lire("--0412") == (None, 4, 12)
+        assert anniversaires.lire("1604-04-12") == (None, 4, 12), "année inconnue chez Apple"
+        assert anniversaires.lire("2026-02-30") is None and anniversaires.lire("") is None
+
+    def test_occurrences_age_bissextile_et_doublon(self):
+        contacts = [("a", "Alix", "1990-12-31"), ("b", "Bao", "--02-29"), ("c", "alix", "1990-12-31"),
+                    ("d", "Sans date", None)]
+        o = anniversaires.occurrences(contacts, datetime(2026, 12, 15, tzinfo=UTC), datetime(2027, 3, 15, tzinfo=UTC))
+        assert [(e["titre"], e["debut"][:10]) for e in o] == [
+            ("Anniversaire de Alix (36 ans)", "2026-12-31"), ("Anniversaire de Bao", "2027-02-28")]
+        assert all(e["journee"] and not e["supprimable"] and e["source_id"] == "anniversaires" for e in o)
+        assert o[0]["fin"].startswith("2027-01-01")
+
+
+# ─── D5b : jalons des dossiers publiés dans l'agenda Matothèque ───────────────────────
+
+async def _dossier_avec_jalons(db):
+    from models.dossier import DossierThematique
+    from models.jalon import Jalon
+    d = DossierThematique(titre="Devenir parent", slug=f"devenir-parent-{uuid.uuid4().hex[:6]}")
+    db.add(d)
+    await db.flush()
+    rdv = Jalon(dossier_id=d.id, mois=0, titre="Échographie", date_reelle=date(2026, 12, 10), heure_debut="14:00")
+    examen = Jalon(dossier_id=d.id, mois=-1, sa=36, titre="Consultation 9e mois")
+    periode = Jalon(dossier_id=d.id, mois=1, titre="Préparer la valise")
+    db.add_all([rdv, examen, periode])
+    await db.flush()
+    return d, rdv, examen, periode
+
+
+class TestJalonsPublies:
+    @pytest.mark.asyncio
+    async def test_publication_mise_a_jour_et_retrait(self, client, db_session, faux, monkeypatch):
+        import routers.dossiers as dossiers
+        monkeypatch.setattr(synchro, "fenetre", lambda maintenant=None: (datetime(2026, 11, 1, tzinfo=UTC),
+                                                                         datetime(2027, 3, 1, tzinfo=UTC)))
+        monkeypatch.setattr(dossiers, "_ancre_courante", lambda *a: date(2027, 2, 10))
+        app, c = client
+        camille = await _personne(db_session, "Camille")
+        compte = await _compte(db_session, camille)
+        d, rdv, examen, periode = await _dossier_avec_jalons(db_session)
+        _en_tant_que(app, camille)
+        puts = lambda: [u for m, u in faux.requetes if m == "PUT"]          # noqa: E731
+        async with c:
+            src = (await c.post("/api/agenda/sources/caldav", json={"dav_compte_id": str(compte.id), "url": AGENDA})).json()
+            liste = (await c.get("/api/agenda/sources")).json()
+            choix = await c.patch(f"/api/agenda/sources/{src['id']}", json={"jalons_dossiers": [str(d.id)]})
+            await c.post(f"/api/agenda/sources/{src['id']}/synchroniser")
+            evs = (await c.get("/api/agenda/evenements", params={"debut": "2026-12-01T00:00:00Z",
+                                                                 "fin": "2027-01-01T00:00:00Z"})).json()["evenements"]
+            n_puts = len(puts())
+            await c.post(f"/api/agenda/sources/{src['id']}/synchroniser")
+            sans_changement = len(puts()) - n_puts
+            rdv.titre = "Échographie T3"
+            await db_session.flush()
+            await c.post(f"/api/agenda/sources/{src['id']}/synchroniser")
+            apres_modif = len(puts()) - n_puts
+            await db_session.delete(examen)
+            await db_session.flush()
+            await c.post(f"/api/agenda/sources/{src['id']}/synchroniser")
+            restants = sorted(u for u in faux.dav if "matotheque-jalon" in u)
+            await c.patch(f"/api/agenda/sources/{src['id']}", json={"jalons_dossiers": []})
+            await c.post(f"/api/agenda/sources/{src['id']}/synchroniser")
+        assert liste["dossiers"] == [{"id": str(d.id), "titre": "Devenir parent", "jalons_dates": 2}]
+        assert choix.status_code == 200 and choix.json()["jalons_dossiers"] == [str(d.id)]
+        # Le rendez-vous daté et l'examen en SA ; jamais le repère de période.
+        assert [e["titre"] for e in evs] == ["Synology", "Échographie"], "le jalon une seule fois, relu depuis l'agenda"
+        assert sorted(u for u in faux.dav if "matotheque-jalon" in u) == []
+        assert n_puts == 2 and sans_changement == 0 and apres_modif == 1
+        assert restants == [AGENDA + jalons.nom_ressource(rdv.id)]
+        assert not any("Préparer la valise" in v for _e, v in faux.dav.values())
+
+    @pytest.mark.asyncio
+    async def test_seulement_dans_l_agenda_matotheque(self, client, db_session, faux):
+        app, c = client
+        camille = await _personne(db_session, "Camille")
+        d, *_ = await _dossier_avec_jalons(db_session)
+        _en_tant_que(app, camille)
+        async with c:
+            ics = (await c.post("/api/agenda/sources/ics", json={"libelle": "Gmail", "url": ICS_URL})).json()
+            refus = await c.patch(f"/api/agenda/sources/{ics['id']}", json={"jalons_dossiers": [str(d.id)]})
+        assert refus.status_code == 422
+
+    @pytest.mark.asyncio
+    async def test_anniversaires_de_mes_contacts(self, client, db_session, faux):
+        from models.contacts import ContactCache
+        app, c = client
+        camille, dominique = await _personne(db_session, "Camille"), await _personne(db_session, "Dominique")
+        for qui, nom in ((camille, "Alix Martin"), (dominique, "Inconnu")):
+            cpt = await _compte(db_session, qui)
+            db_session.add(ContactCache(utilisateur_id=qui.id, dav_compte_id=cpt.id, carnet_url="https://dav.exemple.test/c/",
+                                        href=f"https://dav.exemple.test/c/{nom}.vcf", nom_affiche=nom,
+                                        anniversaire="1990-12-15", vcard="BEGIN:VCARD\r\nEND:VCARD\r\n"))
+        await db_session.flush()
+        _en_tant_que(app, camille)
+        async with c:
+            r = (await c.get("/api/agenda/evenements", params=DECEMBRE)).json()
+        assert [e["titre"] for e in r["evenements"]] == ["Anniversaire de Alix Martin (36 ans)"]
+        assert r["anniversaires"] is True
