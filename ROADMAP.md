@@ -680,7 +680,7 @@ D4 → D5 → D6 → D7 → D8 → D9 → 16 → 17 → 18 → 19.
       M7 aide. **T-1 à T-5 retenues (« go » de Thomas, 25/11).** M1 fait le 25/11 (en-têtes de tri + vraies PJ) ;
       M1b fait le 26/11 (dossier Spam relevé en lecture, hors de la vue) ; M3 fait le 26/11 (abonnements reconnus sans IA, « Mes abonnements », désinscription confirmée) ; suivant : M2 indésirables.
 - [~] *(v1.244.0, 25/11 : menu Contacts — carnets CardDAV des comptes DAV, copie `contacts_cache`, synchro 15 min + « Synchroniser », création / modification / suppression écrites sur le serveur (ETag : jamais d'écrasement ; photo et champs Android gardés), doublons e-mail / téléphone proposés + fusion décidée, route « qui est cet expéditeur ? » ; vérifié contre un Radicale jetable ; reste : afficher l'expéditeur connu dans Mes mails (avec la session tri des mails), liens nounou / dossiers, sources Google / Microsoft.)* D4 — Contacts : base commune, sources, dédoublonnage, liens mails / nounou / dossiers.
-- [~] *(v1.247.0, 26/11 : D5a — menu Agenda (mois / semaine, couleurs, filtre), sources CalDAV (Synology) + abonnements iCal (Gmail, sortie Internet confirmée, adresse chiffrée), répétitions dépliées (dateutil), agenda Matothèque en écriture (RDV créés / supprimés sur le Synology), synchro 15 min / intervalle ; vérifié contre un Radicale jetable ; reste D5b jalons + anniversaires, D5c RDV depuis un mail (IA), modification d'un RDV.)* D5 — Agenda unique : sources en lecture, agenda Matothèque, RDV depuis un mail, jalons publiés.
+- [~] *(v1.249.0, 26/11 : D5b — jalons à date précise des dossiers COCHÉS publiés dans l'agenda Matothèque (Synology → téléphone), réécrits / retirés à chaque synchro, vérifié contre un Radicale jetable ; anniversaires des contacts dans la vue (calculés, non publiés). Reste D5c RDV depuis un mail (IA, avec la session mails), participants ↔ contacts, modification d'un RDV.)* *(v1.247.0, 26/11 : D5a — menu Agenda (mois / semaine, couleurs, filtre), sources CalDAV (Synology) + abonnements iCal (Gmail, sortie Internet confirmée, adresse chiffrée), répétitions dépliées (dateutil), agenda Matothèque en écriture (RDV créés / supprimés sur le Synology), synchro 15 min / intervalle ; vérifié contre un Radicale jetable ; reste D5b jalons + anniversaires, D5c RDV depuis un mail (IA), modification d'un RDV.)* D5 — Agenda unique : sources en lecture, agenda Matothèque, RDV depuis un mail, jalons publiés.
 - [ ] D6 — Tâches : VTODO, écran, tâche depuis un mail, reprise de la liste de courses HA.
 - [ ] D7 — Home Assistant : rappels vocaux seulement si `person = home`, blueprint, « Tester ».
 - [ ] D8 — Briefing « tasse de café » (IA locale, 6 h + à la demande, lu par HA).
@@ -1542,9 +1542,9 @@ document, pas une fonctionnalité en attente.
 
 ### Session 2026-09-06 — Abonnement au calendrier — ❌ TRANCHÉ : on n'en fait pas
 
-> ⚠️ **25/11/2026 : à rouvrir** — la demande d'un agenda unique synchronisé sur Android
-> (`docs/plan-mails-agenda-contacts-taches.md`, étape D5) publierait les jalons dans l'agenda
-> Matothèque. À confirmer par Thomas (étape D0).
+> ✅ **ROUVERT puis LIVRÉ (v1.249.0, 26/11/2026)** — D0 a rouvert le sujet ; D5b publie les jalons
+> datés des dossiers cochés dans l'agenda Matothèque (Synology, donc Android), sans ré-import.
+> L'export `.ics` reste disponible pour un agenda hors Synology.
 >
 > **Décision de Thomas, 06/09/2026 : sujet clos.** On reste sur l'export `.ics` (livré en
 > v1.77.0). À ne rouvrir que si le ré-import devient une corvée — l'analyse ci-dessous reste
