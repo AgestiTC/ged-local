@@ -59,6 +59,20 @@ export function tailleLisible(octets: number | null): string {
   return `${(octets / (1024 * 1024)).toFixed(1).replace('.', ',')} Mo`
 }
 
+/** Libellés des catégories de tri (liste fermée D-10 ; plan mails-tri-pj, M3+). */
+const CATEGORIES_MAIL: Record<string, string> = {
+  lettres_info: "Lettre d'info", information: 'Information', indesirable: 'Indésirable',
+  prioritaire: 'Prioritaire', famille: 'Famille', administratif: 'Administratif', factures: 'Factures',
+  banque: 'Banque', sante: 'Santé', ecole: 'Crèche / école', commandes: 'Commandes',
+  rendez_vous: 'Rendez-vous', supervision: 'Supervision',
+}
+
+/** `lettres_info` → « Lettre d'info » ; catégorie inconnue → telle quelle ; rien → ''. */
+export function libelleCategorie(categorie: string | null | undefined): string {
+  if (!categorie) return ''
+  return CATEGORIES_MAIL[categorie] ?? categorie
+}
+
 /** Pastille de l'icône des mails (en-tête) : rien à 0, le nombre jusqu'à 99, puis « 99+ ». */
 export function libellePastille(nonLus: number | null | undefined): string {
   const n = Math.floor(Number(nonLus) || 0)

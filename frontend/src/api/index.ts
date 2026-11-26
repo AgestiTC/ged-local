@@ -3376,6 +3376,30 @@ export const mailApi = {
     apiClient.post<{ modifies: number }>('/mail/messages/statut', { ids, statut }).then(r => r.data),
   marquerLus: (ids: string[]) =>
     apiClientLong.post<{ marques: number; erreurs: string[] }>('/mail/messages/marquer-lus', { ids }).then(r => r.data),
+  /** « Mes abonnements » (plan mails-tri-pj, M3) : lettres d'info regroupées par expéditeur. */
+  abonnements: (compteId?: string) =>
+    apiClient.get<{ total: number; abonnements: MailAbonnement[] }>('/mail/abonnements',
+      { params: compteId ? { compte_id: compteId } : {} }).then(r => r.data),
+  /** « Se désinscrire » : SORTIE INTERNET, toujours après l'accord de l'utilisateur (`confirme`). En un clic
+   *  (RFC 8058) le serveur s'en charge ; sinon il rend le lien ou le mailto, que le navigateur ouvre. */
+  desinscrire: (messageId: string) =>
+    apiClientLong.post<{ mode: 'un_clic' | 'lien' | 'mailto'; fait?: boolean; statut_http?: number;
+      url?: string | null; mailto?: string | null }>('/mail/abonnements/desinscrire',
+      { message_id: messageId, confirme: true }).then(r => r.data),
+}
+
+export interface MailAbonnement {
+  compte_id: string
+  expediteur: string | null
+  expediteur_nom: string | null
+  nb: number
+  non_lus: number
+  dernier: string | null
+  dernier_objet: string | null
+  desinscription: { un_clic: boolean; lien: boolean; mailto: boolean } | null
+  /** Mail porteur du lien de désinscription (à passer à `desinscrire`). */
+  message_id: string | null
+  ids: string[]
 }
 
 export type MailStatut = 'a_traiter' | 'a_repondre' | 'traite'
@@ -3395,6 +3419,10 @@ export interface MailResume {
   /** Qui a posé le statut (nom affiché) — utile pour une boîte commune. */
   statut_par: string | null
   statut_le: string | null
+  /** Tri (M3+) : catégorie de la liste fermée (`lettres_info`, `information`…) et pourquoi. */
+  categorie?: string | null
+  tri_raison?: string | null
+  desinscription?: boolean
 }
 
 export interface MailFiltres {
@@ -3410,7 +3438,9 @@ export interface MailFiltres {
 export interface MailTableau {
   boites: { id: string; libelle: string; adresse: string; fournisseur: string; fenetre_jours: number;
             erreur: string | null; derniere_releve: string | null }[]
-  compteurs: { total: number; non_lus: number; a_traiter: number; a_repondre: number; traites: number }
+  compteurs: { total: number; non_lus: number; a_traiter: number; a_repondre: number; traites: number
+    /** Dossier Spam du fournisseur (M1b) et lettres d'info de la réception (M3). */
+    spam?: number; lettres_info?: number }
   fenetre_jours: number
 }
 

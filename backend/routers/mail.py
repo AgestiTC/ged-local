@@ -298,7 +298,10 @@ def _message_dict(m, noms: dict) -> dict:
         "destinataires": m.destinataires, "objet": m.objet, "date": m.date.isoformat() if m.date else None,
         "lu": m.lu, "a_pj": m.a_pj, "taille": m.taille, "statut": m.statut,
         "statut_par": noms.get(m.statut_par) if m.statut_par else None,
-        "statut_le": m.statut_le.isoformat() if m.statut_le else None}
+        "statut_le": m.statut_le.isoformat() if m.statut_le else None,
+        # Tri (M3+) : catégorie de la liste fermée, et pourquoi (affiché au survol).
+        "categorie": m.categorie, "tri_raison": m.tri_raison,
+        "desinscription": bool(m.abonnement)}
 
 
 @router.get("/mail/messages", tags=["Mails"])
@@ -345,6 +348,10 @@ async def tableau(compte_id: str | None = None, db: AsyncSession = Depends(get_d
         # Le dossier Spam du fournisseur, relevé en lecture (M1b) : compté à part, hors de la vue.
         compteurs["spam"] = int((await db.execute(select(_func.count()).where(
             MailMessage.compte_id.in_(ids), MailMessage.dossier == "Spam"))).scalar() or 0)
+        # Les lettres d'info de la réception (M3) : la tuile « Abonnements ».
+        compteurs["lettres_info"] = int((await db.execute(select(_func.count()).where(
+            MailMessage.compte_id.in_(ids), MailMessage.dossier == "INBOX",
+            MailMessage.categorie == "lettres_info"))).scalar() or 0)
     return {
         "boites": [{"id": str(c.id), "libelle": c.libelle, "adresse": c.adresse, "fournisseur": c.fournisseur,
                     "fenetre_jours": c.fenetre_jours, "erreur": c.erreur,
@@ -461,3 +468,88 @@ async def relever_tout(db: AsyncSession = Depends(get_db), qui=Depends(exiger_ut
             lancees += 1
     await db.commit()
     return {"boites": len(boites), "lancees": lancees}
+
+
+# ─── Abonnements (plan mails-tri-pj, M3) ──────────────────────────────────────────────
+
+ABONNEMENTS_IDS_MAX = 200
+
+
+@router.get("/mail/abonnements", tags=["Mails"])
+async def lister_abonnements(compte_id: str | None = None, db: AsyncSession = Depends(get_db),
+                             qui=Depends(exiger_utilisateur)) -> dict:
+    """« Mes abonnements » : les lettres d'info de la réception, un expéditeur par ligne (par boîte)."""
+    from models.mail import MailMessage
+    mes = select(MailCompte.id).where(MailCompte.utilisateur_id == qui.id)
+    req = select(MailMessage).where(MailMessage.compte_id.in_(mes), MailMessage.dossier == "INBOX",
+                                    MailMessage.categorie == "lettres_info")
+    if compte_id:
+        req = req.where(MailMessage.compte_id == (await _la_mienne(db, compte_id, qui)).id)
+    rows = (await db.execute(req.order_by(MailMessage.date.desc().nullslast()))).scalars().all()
+    groupes: dict = {}
+    for m in rows:
+        cle = (str(m.compte_id), (m.expediteur or "").lower())
+        g = groupes.get(cle)
+        if g is None:
+            g = groupes[cle] = {"compte_id": cle[0], "expediteur": m.expediteur, "expediteur_nom": m.expediteur_nom,
+                                "nb": 0, "non_lus": 0, "dernier": m.date.isoformat() if m.date else None,
+                                "dernier_objet": m.objet, "desinscription": None, "message_id": None, "ids": []}
+        g["nb"] += 1
+        g["non_lus"] += 0 if m.lu else 1
+        if len(g["ids"]) < ABONNEMENTS_IDS_MAX:
+            g["ids"].append(str(m.id))
+        if g["desinscription"] is None and m.abonnement:
+            g["desinscription"] = {"un_clic": bool(m.abonnement.get("un_clic")),
+                                   "lien": bool(m.abonnement.get("url")), "mailto": bool(m.abonnement.get("mailto"))}
+            g["message_id"] = str(m.id)
+    liste = sorted(groupes.values(), key=lambda g: (-g["nb"], g["expediteur"] or ""))
+    return {"abonnements": liste, "total": len(liste)}
+
+
+class DesinscrireIn(BaseModel):
+    message_id: str
+    # La désinscription est une SORTIE INTERNET : jamais sans un accord explicite (décision T-2).
+    confirme: bool = False
+
+
+@router.post("/mail/abonnements/desinscrire", tags=["Mails"])
+async def desinscrire(body: DesinscrireIn, db: AsyncSession = Depends(get_db),
+                      qui=Depends(exiger_utilisateur)) -> dict:
+    """
+    « Se désinscrire » d'une lettre d'info (T-2). Désinscription en un clic (RFC 8058) : le SERVEUR
+    poste `List-Unsubscribe=One-Click` sur l'URL https de l'expéditeur — après l'accord, une adresse
+    PUBLIQUE vérifiée (jamais le réseau local, redirections comprises) et une ligne au journal écrite
+    AVANT l'envoi. Sinon : le lien (ou le mailto) est rendu pour que le navigateur de l'utilisateur
+    l'ouvre — le serveur ne visite pas une page de désinscription à sa place.
+    """
+    import httpx
+
+    from services import audit
+    from services.destination_publique import DestinationInterdite, crochet_requete, verifier_url
+
+    if not body.confirme:
+        raise HTTPException(status_code=400, detail="La désinscription demande votre accord explicite.")
+    m, _c = await _message_a_moi(db, body.message_id, qui)
+    a = m.abonnement or {}
+    if not a:
+        raise HTTPException(status_code=404, detail="Ce mail ne donne aucun moyen de se désinscrire.")
+    if not a.get("un_clic"):
+        return {"mode": "lien" if a.get("url") else "mailto", "url": a.get("url"), "mailto": a.get("mailto")}
+    url = a["url"]
+    try:
+        await verifier_url(url)
+    except DestinationInterdite as e:
+        raise HTTPException(status_code=400, detail=f"Lien de désinscription refusé : {e}")
+    await audit.emit_strict("mail_desinscription", "info", cible=m.expediteur,
+                            message="Désinscription en un clic (RFC 8058) confirmée par l'utilisateur",
+                            detail={"hote": httpx.URL(url).host})
+    try:
+        async with httpx.AsyncClient(timeout=15, follow_redirects=True,
+                                     event_hooks={"request": [crochet_requete]}) as http:
+            rep = await http.post(url, content=b"List-Unsubscribe=One-Click",
+                                  headers={"Content-Type": "application/x-www-form-urlencoded"})
+    except DestinationInterdite as e:
+        raise HTTPException(status_code=400, detail=f"Lien de désinscription refusé : {e}")
+    except httpx.HTTPError as e:
+        raise HTTPException(status_code=502, detail=f"L'expéditeur n'a pas répondu ({type(e).__name__}).")
+    return {"mode": "un_clic", "fait": rep.status_code < 400, "statut_http": rep.status_code}

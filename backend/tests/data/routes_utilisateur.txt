@@ -251,3 +251,5 @@ PUT /api/emploi-domicile/intervenants/{iid}/identite
 PUT /api/journal-questions/{qid}/retour
 PUT /api/notifications/preferences
 PUT /api/regroupements/{rid}
+GET /api/mail/abonnements
+POST /api/mail/abonnements/desinscrire
