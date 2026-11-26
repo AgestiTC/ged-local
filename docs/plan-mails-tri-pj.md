@@ -85,6 +85,8 @@ Suivi par dossier (`mail_dossiers` : compte, nom, UIDVALIDITY, dernier UID), dos
   dans la boîte (T-1).
 
 ### M3 — Abonnements
+> ✅ **Fait le 26/11** : `services/mail/abonnements.py` (règles sur les en-têtes, adresse « ne pas répondre » → *Information*), catégorie posée à la relève + rattrapage des mails relevés depuis M1, colonnes `categorie / categorie_par / tri_raison / abonnement`, `GET /api/mail/abonnements` (par expéditeur), `POST /api/mail/abonnements/desinscrire` (accord exigé ; un clic RFC 8058 = POST serveur vers une adresse publique vérifiée, journal avant envoi ; sinon lien/mailto ouvert par le navigateur), panneau « Mes abonnements » et étiquette de catégorie dans la liste. « Garder » non fait (rien à garder tant que M6 ne masque pas les lettres d'info).
+
 - **Signaux** : `List-Unsubscribe` / `List-Id` / `Precedence: bulk|list` / `Auto-Submitted`,
   expéditeurs `no-reply`, plateformes d'envoi connues (liste réglable). Pas d'IA quand l'en-tête parle.
 - Catégorie **Lettres d'info** (abonnement) ou **Information** (notification d'un service).

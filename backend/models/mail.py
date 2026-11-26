@@ -89,6 +89,13 @@ class MailMessage(Base):
     # None = structure non relevée (mails d'avant M1) : `a_pj` garde alors l'estimation par Content-Type.
     entetes_tri: Mapped[dict | None] = mapped_column(JSONB)
     pieces: Mapped[list | None] = mapped_column(JSONB)
+    # Tri (plan mails-tri-pj, M3+) : catégorie de la liste fermée D-10 (`lettres_info`, `information`…),
+    # qui l'a posée (`regle` | `ia` | `utilisateur` — une règle n'écrase jamais l'utilisateur), pourquoi,
+    # et, pour une lettre d'info, le moyen de s'en désinscrire {url, mailto, un_clic}.
+    categorie: Mapped[str | None] = mapped_column(Text)
+    categorie_par: Mapped[str | None] = mapped_column(Text)
+    tri_raison: Mapped[str | None] = mapped_column(Text)
+    abonnement: Mapped[dict | None] = mapped_column(JSONB)
     # Suivi « Mes mails » (D2) : a_traiter | a_repondre | traite | NULL (rien posé), PAR QUI et QUAND —
     # pour qu'une boîte commune montre « traité · Thomas » aux autres.
     statut: Mapped[str | None] = mapped_column(Text)

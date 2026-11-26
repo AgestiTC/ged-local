@@ -13,15 +13,17 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties }
 import { Link } from 'react-router-dom'
 import { clsx } from 'clsx'
 import {
-  AlertTriangle, CheckCheck, Forward, Inbox, Loader2, Mail, MailOpen, Paperclip, RefreshCw, Reply, Search, Settings, ShieldCheck,
+  AlertTriangle, CheckCheck, Forward, Inbox, Loader2, Mail, MailOpen, Newspaper, Paperclip, RefreshCw, Reply, Search, Settings,
+  ShieldCheck,
 } from 'lucide-react'
+import AbonnementsMails from '../components/mails/AbonnementsMails'
 import {
   extractApiError, mailApi, type MailFiltres, type MailLecture, type MailResume, type MailStatut, type MailTableau,
 } from '../api'
 import { useToast } from '../components/common/Toast'
 import SeparateurVolets, { useLargeurVolet } from '../components/common/SeparateurVolets'
 import {
-  STATUTS_MAIL, dateCourte, libelleStatut, lienRepondre, lienTransferer, tailleLisible,
+  STATUTS_MAIL, dateCourte, libelleCategorie, libelleStatut, lienRepondre, lienTransferer, tailleLisible,
 } from '../utils/mails'
 import type { BornesVolet } from '../utils/volets'
 
@@ -58,6 +60,7 @@ export default function MailsPage() {
   const [tableau, setTableau] = useState<MailTableau | null>(null)
   const [compteId, setCompteId] = useState('')
   const [filtre, setFiltre] = useState<Filtre>('tous')
+  const [abonnementsOuvert, setAbonnementsOuvert] = useState(false)
   const [recherche, setRecherche] = useState('')
   const [messages, setMessages] = useState<MailResume[]>([])
   const [total, setTotal] = useState(0)
@@ -207,6 +210,12 @@ export default function MailsPage() {
             className="w-full text-sm border border-gray-200 rounded-md pl-7 pr-2 py-1.5" />
         </label>
         <div className="ml-auto flex items-center gap-2">
+          <button type="button" onClick={() => setAbonnementsOuvert(o => !o)} aria-pressed={abonnementsOuvert}
+            title="Les lettres d'info, un expéditeur par ligne : tout marquer lu, se désinscrire"
+            className={clsx('flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-md border hover:bg-gray-50',
+              abonnementsOuvert ? 'border-blue-400 bg-blue-50' : 'border-gray-200')}>
+            <Newspaper size={13} /> Abonnements{tableau?.compteurs.lettres_info ? ` (${tableau.compteurs.lettres_info})` : ''}
+          </button>
           <button type="button" onClick={releverMaintenant} disabled={releve}
             className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-md border border-gray-200 hover:bg-gray-50 disabled:opacity-60">
             <RefreshCw size={13} className={clsx(releve && 'animate-spin')} /> Relever maintenant
@@ -240,9 +249,16 @@ export default function MailsPage() {
         ))}
       </div>
 
+      {/* Mes abonnements (M3) : à la place des volets tant qu'il est ouvert. */}
+      {abonnementsOuvert && (
+        <AbonnementsMails compteId={compteId} onFermer={() => setAbonnementsOuvert(false)}
+          onChange={() => { void chargerTableau(); void chargerListe() }} />
+      )}
+
       {/* Liste | séparateur réglable | lecture. Sur petit écran, les volets s'empilent (pas de séparateur). */}
       <div ref={zoneVolets} style={{ '--mails-liste': `${largeurListe}%` } as CSSProperties}
-        className="flex-1 min-h-0 grid grid-cols-1 gap-3 lg:gap-0 lg:grid-cols-[minmax(280px,var(--mails-liste))_14px_minmax(0,1fr)]">
+        className={clsx('flex-1 min-h-0 grid grid-cols-1 gap-3 lg:gap-0 lg:grid-cols-[minmax(280px,var(--mails-liste))_14px_minmax(0,1fr)]',
+          abonnementsOuvert && 'hidden')}>
         {/* Liste */}
         <section className="min-h-0 flex flex-col border border-gray-200 rounded-lg bg-white overflow-hidden">
           <div className="flex items-center gap-2 px-3 py-2 border-b border-gray-100 text-xs text-gray-500">
@@ -275,6 +291,11 @@ export default function MailsPage() {
                   <div className={clsx('text-sm truncate', m.lu ? 'text-gray-500' : 'text-gray-800')}>{m.objet || '(sans objet)'}</div>
                   <div className="flex items-center gap-2 text-[11px]">
                     {boites.length > 1 && <span className="text-gray-400 truncate">{libelleBoite[m.compte_id]}</span>}
+                    {m.categorie && (
+                      <span className="px-1.5 py-0.5 rounded bg-gray-100 text-gray-600" title={m.tri_raison ?? undefined}>
+                        {libelleCategorie(m.categorie)}
+                      </span>
+                    )}
                     {m.statut && (
                       <span className={clsx('px-1.5 py-0.5 rounded', STATUTS_MAIL[m.statut].cls)}>
                         {libelleStatut(m.statut, m.statut_par)}

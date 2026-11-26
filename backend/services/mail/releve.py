@@ -29,7 +29,7 @@ from logger import get_logger
 from services import crypto
 from services.mail import connexion
 from services.mail import oauth_microsoft as msoauth
-from services.mail import structure
+from services.mail import abonnements, structure
 
 log = get_logger(__name__)
 
@@ -277,10 +277,23 @@ async def relever(compte_id) -> dict:
             c.spam_dossier, c.spam_uidvalidity = r["spam_nom"], r["spam"]["uidvalidity"]
             c.spam_dernier_uid = s.pop("dernier_uid")
             stats["spam"] = s
+        stats["classes"] = await rattraper_classement(db, MailMessage, c.id)
         c.derniere_releve, c.erreur = maintenant, None
         await db.commit()
         log.info("Boîte relevée", compte=str(c.id), **stats)
         return stats
+
+
+RATTRAPAGE_MAX = 2000
+
+
+async def rattraper_classement(db, MailMessage, compte_id) -> int:
+    """Les mails relevés avant M3 (en-têtes connus, pas de catégorie) reçoivent la leur, par règle.
+    Borné ; idempotent (un mail classé n'est plus repris, un mail sans indice reste à l'IA)."""
+    candidats = (await db.execute(select(MailMessage).where(
+        MailMessage.compte_id == compte_id, MailMessage.categorie.is_(None),
+        MailMessage.entetes_tri.is_not(None)).limit(RATTRAPAGE_MAX))).scalars().all()
+    return sum(1 for m in candidats if abonnements.poser(m, m.entetes_tri))
 
 
 async def _appliquer(db, MailMessage, compte_id, dossier: str, r: dict, dernier_connu: int | None) -> dict:
@@ -295,8 +308,10 @@ async def _appliquer(db, MailMessage, compte_id, dossier: str, r: dict, dernier_
         pieces = structure.pieces_jointes(e.get("structure"))
         if pieces is not None:      # structure lue : elle fait foi (images intégrées et signatures écartées)
             champs["a_pj"] = bool(pieces)
-        db.add(MailMessage(compte_id=compte_id, dossier=dossier, uidvalidity=r["uidvalidity"], uid=e["uid"],
-                           lu=e["lu"], taille=e["taille"], pieces=pieces, **champs))
+        nouveau = MailMessage(compte_id=compte_id, dossier=dossier, uidvalidity=r["uidvalidity"], uid=e["uid"],
+                              lu=e["lu"], taille=e["taille"], pieces=pieces, **champs)
+        abonnements.poser(nouveau, champs.get("entetes_tri"))   # lettre d'info / notification, par règle (M3)
+        db.add(nouveau)
     for uid, lu in r["lus"].items():
         await db.execute(update(MailMessage).where(
             *du_dossier, MailMessage.uidvalidity == r["uidvalidity"], MailMessage.uid == uid).values(lu=lu))
