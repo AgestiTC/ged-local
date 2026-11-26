@@ -253,3 +253,4 @@ PUT /api/notifications/preferences
 PUT /api/regroupements/{rid}
 GET /api/mail/abonnements
 POST /api/mail/abonnements/desinscrire
+POST /api/mail/messages/{mid}/indesirable

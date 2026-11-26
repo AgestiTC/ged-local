@@ -265,10 +265,26 @@ async def relever_maintenant(cid: str, db: AsyncSession = Depends(get_db), qui=D
 STATUTS = ("a_traiter", "a_repondre", "traite")
 
 
-def _filtre_messages(q, MailMessage, statut: str | None, non_lus: bool, recherche: str | None):
+def vue_principale(MailMessage):
+    """La vue principale de « Mes mails » : la réception SANS les indésirables (M2), plus les mails du
+    dossier Spam que l'utilisateur (ou l'IA) a jugés sains — un faux positif du fournisseur s'y retrouve."""
+    from sqlalchemy import and_, or_
+    return or_(and_(MailMessage.dossier == "INBOX", MailMessage.indesirable.is_not(True)),
+               and_(MailMessage.dossier == "Spam", MailMessage.indesirable.is_(False)))
+
+
+def vue_indesirables(MailMessage):
+    """La tuile « Indésirables » (M2) : tout mail jugé indésirable, et le dossier Spam pas encore jugé."""
+    from sqlalchemy import and_, or_
+    return or_(MailMessage.indesirable.is_(True),
+               and_(MailMessage.dossier == "Spam", MailMessage.indesirable.is_(None)))
+
+
+def _filtre_messages(q, MailMessage, statut: str | None, non_lus: bool, recherche: str | None,
+                     indesirables: bool = False):
     """Filtres de la liste « Mes mails » : statut (ou « sans »), non lus, texte (objet / expéditeur).
-    Toujours la boîte de réception : le dossier Spam relevé (M1b) n'entre pas dans la vue principale."""
-    q = q.where(MailMessage.dossier == "INBOX")
+    La vue principale (réception sans les indésirables), ou seulement les indésirables (M2)."""
+    q = q.where(vue_indesirables(MailMessage) if indesirables else vue_principale(MailMessage))
     if statut == "sans":
         q = q.where(MailMessage.statut.is_(None))
     elif statut in STATUTS:
@@ -301,12 +317,15 @@ def _message_dict(m, noms: dict) -> dict:
         "statut_le": m.statut_le.isoformat() if m.statut_le else None,
         # Tri (M3+) : catégorie de la liste fermée, et pourquoi (affiché au survol).
         "categorie": m.categorie, "tri_raison": m.tri_raison,
-        "desinscription": bool(m.abonnement)}
+        "desinscription": bool(m.abonnement),
+        # Indésirables (M2) : verdict, qui l'a rendu, pourquoi ; et le dossier (réception ou Spam du fournisseur).
+        "dossier": m.dossier, "indesirable": m.indesirable, "indesirable_par": m.indesirable_par,
+        "indesirable_raison": m.indesirable_raison}
 
 
 @router.get("/mail/messages", tags=["Mails"])
 async def lister_messages(compte_id: str | None = None, statut: str | None = None, non_lus: bool = False,
-                          q: str | None = None, limite: int = 100, decalage: int = 0,
+                          q: str | None = None, limite: int = 100, decalage: int = 0, indesirables: bool = False,
                           db: AsyncSession = Depends(get_db), qui=Depends(exiger_utilisateur)) -> dict:
     """Les en-têtes relevés des boîtes de l'utilisateur (les plus récents d'abord), filtrables."""
     from sqlalchemy import func as _func
@@ -316,7 +335,7 @@ async def lister_messages(compte_id: str | None = None, statut: str | None = Non
     req = select(MailMessage).where(MailMessage.compte_id.in_(mes))
     if compte_id:
         req = req.where(MailMessage.compte_id == (await _la_mienne(db, compte_id, qui)).id)
-    req = _filtre_messages(req, MailMessage, statut, non_lus, q)
+    req = _filtre_messages(req, MailMessage, statut, non_lus, q, indesirables)
     total = (await db.execute(select(_func.count()).select_from(req.subquery()))).scalar() or 0
     rows = (await db.execute(req.order_by(MailMessage.date.desc().nullslast(), MailMessage.uid.desc())
                              .offset(max(0, decalage)).limit(limite))).scalars().all()
@@ -343,15 +362,20 @@ async def tableau(compte_id: str | None = None, db: AsyncSession = Depends(get_d
             _func.sum(case((MailMessage.statut == "a_traiter", 1), else_=0)),
             _func.sum(case((MailMessage.statut == "a_repondre", 1), else_=0)),
             _func.sum(case((MailMessage.statut == "traite", 1), else_=0)),
-        ).where(MailMessage.compte_id.in_(ids), MailMessage.dossier == "INBOX"))).one()
+        ).where(MailMessage.compte_id.in_(ids), vue_principale(MailMessage)))).one()
         compteurs = dict(zip(compteurs, (int(x or 0) for x in r)))
         # Le dossier Spam du fournisseur, relevé en lecture (M1b) : compté à part, hors de la vue.
         compteurs["spam"] = int((await db.execute(select(_func.count()).where(
             MailMessage.compte_id.in_(ids), MailMessage.dossier == "Spam"))).scalar() or 0)
-        # Les lettres d'info de la réception (M3) : la tuile « Abonnements ».
+        # Les lettres d'info de la réception (M3) : la tuile « Abonnements » (indésirables à part).
         compteurs["lettres_info"] = int((await db.execute(select(_func.count()).where(
-            MailMessage.compte_id.in_(ids), MailMessage.dossier == "INBOX",
+            MailMessage.compte_id.in_(ids), MailMessage.dossier == "INBOX", MailMessage.indesirable.is_not(True),
             MailMessage.categorie == "lettres_info"))).scalar() or 0)
+        # Indésirables (M2) : la tuile pour les revoir, et les douteux que l'IA locale n'a pas encore tranchés.
+        compteurs["indesirables"] = int((await db.execute(select(_func.count()).where(
+            MailMessage.compte_id.in_(ids), vue_indesirables(MailMessage)))).scalar() or 0)
+        compteurs["douteux"] = int((await db.execute(select(_func.count()).where(
+            MailMessage.compte_id.in_(ids), MailMessage.indesirable_par == "douteux"))).scalar() or 0)
     return {
         "boites": [{"id": str(c.id), "libelle": c.libelle, "adresse": c.adresse, "fournisseur": c.fournisseur,
                     "fenetre_jours": c.fenetre_jours, "erreur": c.erreur,
@@ -482,7 +506,7 @@ async def lister_abonnements(compte_id: str | None = None, db: AsyncSession = De
     from models.mail import MailMessage
     mes = select(MailCompte.id).where(MailCompte.utilisateur_id == qui.id)
     req = select(MailMessage).where(MailMessage.compte_id.in_(mes), MailMessage.dossier == "INBOX",
-                                    MailMessage.categorie == "lettres_info")
+                                    MailMessage.indesirable.is_not(True), MailMessage.categorie == "lettres_info")
     if compte_id:
         req = req.where(MailMessage.compte_id == (await _la_mienne(db, compte_id, qui)).id)
     rows = (await db.execute(req.order_by(MailMessage.date.desc().nullslast()))).scalars().all()
@@ -553,3 +577,46 @@ async def desinscrire(body: DesinscrireIn, db: AsyncSession = Depends(get_db),
     except httpx.HTTPError as e:
         raise HTTPException(status_code=502, detail=f"L'expéditeur n'a pas répondu ({type(e).__name__}).")
     return {"mode": "un_clic", "fait": rep.status_code < 400, "statut_http": rep.status_code}
+
+
+# ─── Indésirables (plan mails-tri-pj, M2) ─────────────────────────────────────────────
+
+class IndesirableIn(BaseModel):
+    # False = « Ce n'est pas indésirable » (liste blanche) ; True = « Toujours indésirable » (liste noire).
+    indesirable: bool
+
+
+@router.post("/mail/messages/{mid}/indesirable", tags=["Mails"])
+async def juger_indesirable(mid: str, body: IndesirableIn, db: AsyncSession = Depends(get_db),
+                            qui=Depends(exiger_utilisateur)) -> dict:
+    """
+    Le geste de l'utilisateur sur un mail : son verdict est posé (`indesirable_par = "utilisateur"`, jamais
+    réécrit), et l'EXPÉDITEUR entre dans sa liste blanche (ou noire) — ses autres mails sont rejugés tout de
+    suite, les suivants le seront à la relève. Rien n'est déplacé ni écrit dans la boîte (T-1).
+    """
+    from models.mail import MailListeExpediteur, MailMessage
+    from services.mail import indesirables
+    from services.mail.releve import listes_de
+    m, _c = await _message_a_moi(db, mid, qui)
+    motif = indesirables.normaliser_motif(m.expediteur)
+    if motif is None:
+        raise HTTPException(422, "Ce mail n'a pas d'adresse d'expéditeur lisible.")
+    liste = indesirables.NOIRE if body.indesirable else indesirables.BLANCHE
+    existant = (await db.execute(select(MailListeExpediteur).where(
+        MailListeExpediteur.utilisateur_id == qui.id, MailListeExpediteur.motif == motif))).scalar_one_or_none()
+    if existant:
+        existant.liste = liste
+    else:
+        db.add(MailListeExpediteur(utilisateur_id=qui.id, motif=motif, liste=liste))
+    m.indesirable, m.indesirable_par = body.indesirable, "utilisateur"
+    m.indesirable_raison = ("vous l'avez marqué « toujours indésirable »" if body.indesirable
+                            else "vous l'avez marqué « pas indésirable »")
+    await db.flush()
+    listes = await listes_de(db, qui.id)
+    mes = select(MailCompte.id).where(MailCompte.utilisateur_id == qui.id)
+    autres = (await db.execute(select(MailMessage).where(
+        MailMessage.compte_id.in_(mes), MailMessage.id != m.id,
+        MailMessage.expediteur == m.expediteur))).scalars().all()
+    rejuges = sum(1 for a in autres if indesirables.poser(a, a.entetes_tri, listes))
+    await db.commit()
+    return {"liste": liste, "motif": motif, "rejuges": rejuges}

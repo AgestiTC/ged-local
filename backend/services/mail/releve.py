@@ -29,7 +29,7 @@ from logger import get_logger
 from services import crypto
 from services.mail import connexion
 from services.mail import oauth_microsoft as msoauth
-from services.mail import abonnements, structure
+from services.mail import abonnements, indesirables, structure
 
 log = get_logger(__name__)
 
@@ -269,15 +269,20 @@ async def relever(compte_id) -> dict:
         except Exception as e:  # noqa: BLE001 — tout échec IMAP devient un motif lisible
             raise connexion.ErreurConnexion(connexion.traduire(e, "IMAP")) from e
 
-        stats = await _appliquer(db, MailMessage, c.id, "INBOX", r, c.dernier_uid)
+        listes = await listes_de(db, c.utilisateur_id)
+        stats = await _appliquer(db, MailMessage, c.id, "INBOX", r, c.dernier_uid, listes)
         c.uidvalidity, c.dernier_uid = r["uidvalidity"], stats.pop("dernier_uid")
         # Dossier Spam (M1b) : même traitement, suivi à part ; absent ou illisible = rien n'y change.
         if r.get("spam"):
-            s = await _appliquer(db, MailMessage, c.id, SPAM, r["spam"], c.spam_dernier_uid)
+            s = await _appliquer(db, MailMessage, c.id, SPAM, r["spam"], c.spam_dernier_uid, listes)
             c.spam_dossier, c.spam_uidvalidity = r["spam_nom"], r["spam"]["uidvalidity"]
             c.spam_dernier_uid = s.pop("dernier_uid")
             stats["spam"] = s
         stats["classes"] = await rattraper_classement(db, MailMessage, c.id)
+        stats["indesirables_rejuges"] = await rattraper_indesirables(db, MailMessage, c.id, listes)
+        await db.flush()
+        # Des mails douteux (indice faible) : l'IA LOCALE tranche en lot de fond (M2).
+        stats["douteux_en_file"] = await indesirables.enfiler_si_douteux(db, c.id, c.libelle)
         c.derniere_releve, c.erreur = maintenant, None
         await db.commit()
         log.info("Boîte relevée", compte=str(c.id), **stats)
@@ -296,7 +301,23 @@ async def rattraper_classement(db, MailMessage, compte_id) -> int:
     return sum(1 for m in candidats if abonnements.poser(m, m.entetes_tri))
 
 
-async def _appliquer(db, MailMessage, compte_id, dossier: str, r: dict, dernier_connu: int | None) -> dict:
+async def listes_de(db, utilisateur_id) -> dict[str, str]:
+    """Listes blanche / noire de l'utilisateur : {motif: liste}."""
+    from models.mail import MailListeExpediteur
+    rows = (await db.execute(select(MailListeExpediteur.motif, MailListeExpediteur.liste).where(
+        MailListeExpediteur.utilisateur_id == utilisateur_id))).all()
+    return {motif: liste for motif, liste in rows}
+
+
+async def rattraper_indesirables(db, MailMessage, compte_id, listes: dict[str, str]) -> int:
+    """Les mails relevés avant M2 (jamais jugés) reçoivent un verdict, par règle. Borné ; idempotent."""
+    candidats = (await db.execute(select(MailMessage).where(
+        MailMessage.compte_id == compte_id, MailMessage.indesirable_par.is_(None)).limit(RATTRAPAGE_MAX))).scalars().all()
+    return sum(1 for m in candidats if indesirables.poser(m, m.entetes_tri, listes))
+
+
+async def _appliquer(db, MailMessage, compte_id, dossier: str, r: dict, dernier_connu: int | None,
+                     listes: dict[str, str] | None = None) -> dict:
     """Le résultat IMAP d'UN dossier → le cache : nouveaux mails, état « lu », mails sortis de la fenêtre.
     Chaque requête est bornée au dossier : la relève de la réception ne touche jamais au Spam."""
     du_dossier = (MailMessage.compte_id == compte_id, MailMessage.dossier == dossier)
@@ -311,6 +332,7 @@ async def _appliquer(db, MailMessage, compte_id, dossier: str, r: dict, dernier_
         nouveau = MailMessage(compte_id=compte_id, dossier=dossier, uidvalidity=r["uidvalidity"], uid=e["uid"],
                               lu=e["lu"], taille=e["taille"], pieces=pieces, **champs)
         abonnements.poser(nouveau, champs.get("entetes_tri"))   # lettre d'info / notification, par règle (M3)
+        indesirables.poser(nouveau, champs.get("entetes_tri"), listes)   # indésirable, sain ou douteux (M2)
         db.add(nouveau)
     for uid, lu in r["lus"].items():
         await db.execute(update(MailMessage).where(

@@ -389,6 +389,9 @@ async def init_db() -> None:
     # Tri des mails (M3+) : catégorie, qui l'a posée, pourquoi, désabonnement.
     await garantir_colonnes("mail_messages", {"categorie": "TEXT", "categorie_par": "TEXT", "tri_raison": "TEXT",
                                               "abonnement": "JSONB"})
+    # Indésirables (M2) : verdict, qui l'a rendu, pourquoi.
+    await garantir_colonnes("mail_messages", {"indesirable": "BOOLEAN", "indesirable_par": "TEXT",
+                                              "indesirable_raison": "TEXT"})
     # Dossier Spam relevé en lecture (M1b) : suivi par boîte.
     await garantir_colonnes("mail_comptes", {"spam_dossier": "TEXT", "spam_uidvalidity": "BIGINT",
                                              "spam_dernier_uid": "INTEGER"})

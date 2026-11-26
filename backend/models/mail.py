@@ -96,10 +96,30 @@ class MailMessage(Base):
     categorie_par: Mapped[str | None] = mapped_column(Text)
     tri_raison: Mapped[str | None] = mapped_column(Text)
     abonnement: Mapped[dict | None] = mapped_column(JSONB)
+    # Indésirables (M2) : True / False, ou None tant que rien n'est jugé (ou douteux, en attente de l'IA).
+    # `indesirable_par` : regle | douteux | ia | ia_echec | utilisateur — l'utilisateur n'est jamais réécrit.
+    indesirable: Mapped[bool | None] = mapped_column(Boolean)
+    indesirable_par: Mapped[str | None] = mapped_column(Text)
+    indesirable_raison: Mapped[str | None] = mapped_column(Text)
     # Suivi « Mes mails » (D2) : a_traiter | a_repondre | traite | NULL (rien posé), PAR QUI et QUAND —
     # pour qu'une boîte commune montre « traité · Thomas » aux autres.
     statut: Mapped[str | None] = mapped_column(Text)
     statut_par: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("utilisateurs.id", ondelete="SET NULL"))
     statut_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class MailListeExpediteur(Base):
+    """Liste blanche / noire d'un utilisateur (plan mails-tri-pj, M2) : une adresse (`a@b.fr`) ou un
+    domaine (`@b.fr`). Posée par les gestes « Ce n'est pas indésirable » / « Toujours indésirable »."""
+
+    __tablename__ = "mail_listes_expediteurs"
+    __table_args__ = (UniqueConstraint("utilisateur_id", "motif", name="uq_mail_liste_motif"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    utilisateur_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("utilisateurs.id", ondelete="CASCADE"), nullable=False, index=True)
+    motif: Mapped[str] = mapped_column(Text, nullable=False)
+    liste: Mapped[str] = mapped_column(Text, nullable=False)      # blanche | noire
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
