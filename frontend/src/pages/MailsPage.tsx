@@ -17,6 +17,7 @@ import {
   ShieldCheck,
 } from 'lucide-react'
 import AbonnementsMails from '../components/mails/AbonnementsMails'
+import BandeauIndesirable from '../components/mails/BandeauIndesirable'
 import {
   extractApiError, mailApi, type MailFiltres, type MailLecture, type MailResume, type MailStatut, type MailTableau,
 } from '../api'
@@ -34,13 +35,15 @@ const CLE_VOLET_LISTE = 'mats.mails.largeurListe'
 
 const PAGE = 100
 
-type Filtre = 'tous' | 'non_lus' | MailStatut
+type Filtre = 'tous' | 'non_lus' | 'indesirables' | MailStatut
 
 const TUILES: { cle: Filtre; label: string; compteur: keyof MailTableau['compteurs'] }[] = [
   { cle: 'non_lus', label: 'Non lus', compteur: 'non_lus' },
   { cle: 'a_traiter', label: 'À traiter', compteur: 'a_traiter' },
   { cle: 'a_repondre', label: 'À répondre', compteur: 'a_repondre' },
   { cle: 'traite', label: 'Traités', compteur: 'traites' },
+  // Indésirables (M2) : hors de la vue principale, revus ici.
+  { cle: 'indesirables', label: 'Indésirables', compteur: 'indesirables' },
   { cle: 'tous', label: 'Total', compteur: 'total' },
 ]
 
@@ -48,6 +51,7 @@ function filtresDe(filtre: Filtre, compteId: string, recherche: string): MailFil
   const f: MailFiltres = { limite: PAGE }
   if (compteId) f.compte_id = compteId
   if (filtre === 'non_lus') f.non_lus = true
+  else if (filtre === 'indesirables') f.indesirables = true
   else if (filtre !== 'tous') f.statut = filtre
   if (recherche.trim()) f.q = recherche.trim()
   return f
@@ -235,7 +239,7 @@ export default function MailsPage() {
       ))}
 
       {/* Tuiles de compteurs (cliquables = filtre) */}
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
         {TUILES.map(t => (
           <button key={t.cle} type="button" onClick={() => setFiltre(f => f === t.cle && t.cle !== 'tous' ? 'tous' : t.cle)}
             aria-pressed={filtre === t.cle}
@@ -291,6 +295,16 @@ export default function MailsPage() {
                   <div className={clsx('text-sm truncate', m.lu ? 'text-gray-500' : 'text-gray-800')}>{m.objet || '(sans objet)'}</div>
                   <div className="flex items-center gap-2 text-[11px]">
                     {boites.length > 1 && <span className="text-gray-400 truncate">{libelleBoite[m.compte_id]}</span>}
+                    {m.indesirable && (
+                      <span className="px-1.5 py-0.5 rounded bg-red-50 text-red-700" title={m.indesirable_raison ?? undefined}>
+                        Indésirable
+                      </span>
+                    )}
+                    {m.indesirable_par === 'douteux' && (
+                      <span className="px-1.5 py-0.5 rounded bg-amber-50 text-amber-700" title={m.indesirable_raison ?? undefined}>
+                        À vérifier
+                      </span>
+                    )}
                     {m.categorie && (
                       <span className="px-1.5 py-0.5 rounded bg-gray-100 text-gray-600" title={m.tri_raison ?? undefined}>
                         {libelleCategorie(m.categorie)}
@@ -328,7 +342,7 @@ export default function MailsPage() {
           {courant && (
             <VoletLecture m={courant} l={lecture && lecture.id === ouvert ? lecture : null}
               boite={libelleBoite[courant.compte_id] ?? ''} enCours={lectureEnCours} erreur={lectureErreur}
-              onStatut={poserStatut} />
+              onStatut={poserStatut} onJugement={tout} />
           )}
         </section>
       </div>
@@ -338,9 +352,10 @@ export default function MailsPage() {
 
 /** Volet de lecture : l'en-tête et le statut viennent de la LISTE (toujours là, même si la boîte est
  *  injoignable) ; seul le corps dépend de la lecture sur la boîte. */
-function VoletLecture({ m, l, boite, enCours, erreur, onStatut }: {
+function VoletLecture({ m, l, boite, enCours, erreur, onStatut, onJugement }: {
   m: MailResume; l: MailLecture | null; boite: string; enCours: boolean; erreur: string | null
   onStatut: (id: string, s: MailStatut | null) => void
+  onJugement: () => void
 }) {
   const c = l?.contenu ?? null
   const de = c?.de || (m.expediteur_nom ? `${m.expediteur_nom} <${m.expediteur ?? ''}>` : m.expediteur ?? '')
@@ -376,6 +391,7 @@ function VoletLecture({ m, l, boite, enCours, erreur, onStatut }: {
           </a>
         </div>
       </div>
+      <BandeauIndesirable m={m} onChange={onJugement} />
       {enCours && (
         <div className="flex-1 flex items-center justify-center text-sm text-gray-400 gap-2">
           <Loader2 size={16} className="animate-spin" /> Lecture sur la boîte…

@@ -3386,6 +3386,12 @@ export const mailApi = {
     apiClientLong.post<{ mode: 'un_clic' | 'lien' | 'mailto'; fait?: boolean; statut_http?: number;
       url?: string | null; mailto?: string | null }>('/mail/abonnements/desinscrire',
       { message_id: messageId, confirme: true }).then(r => r.data),
+  /** Indésirables (M2) : `false` = « Ce n'est pas indésirable » (liste blanche de l'expéditeur), `true` =
+   *  « Toujours indésirable » (liste noire). Les autres mails de l'expéditeur sont rejugés ; rien n'est
+   *  déplacé dans la boîte. */
+  jugerIndesirable: (id: string, indesirable: boolean) =>
+    apiClient.post<{ liste: 'blanche' | 'noire'; motif: string; rejuges: number }>(
+      `/mail/messages/${id}/indesirable`, { indesirable }).then(r => r.data),
 }
 
 export interface MailAbonnement {
@@ -3423,6 +3429,11 @@ export interface MailResume {
   categorie?: string | null
   tri_raison?: string | null
   desinscription?: boolean
+  /** Indésirables (M2) : dossier d'origine (`INBOX` ou `Spam` du fournisseur), verdict, qui l'a rendu, pourquoi. */
+  dossier?: string
+  indesirable?: boolean | null
+  indesirable_par?: 'regle' | 'douteux' | 'ia' | 'ia_echec' | 'utilisateur' | null
+  indesirable_raison?: string | null
 }
 
 export interface MailFiltres {
@@ -3433,6 +3444,8 @@ export interface MailFiltres {
   q?: string
   limite?: number
   decalage?: number
+  /** Seulement les indésirables (tuile « Indésirables », M2) au lieu de la vue principale. */
+  indesirables?: boolean
 }
 
 export interface MailTableau {
@@ -3440,7 +3453,9 @@ export interface MailTableau {
             erreur: string | null; derniere_releve: string | null }[]
   compteurs: { total: number; non_lus: number; a_traiter: number; a_repondre: number; traites: number
     /** Dossier Spam du fournisseur (M1b) et lettres d'info de la réception (M3). */
-    spam?: number; lettres_info?: number }
+    spam?: number; lettres_info?: number
+    /** Indésirables à revoir, et douteux que l'IA locale n'a pas encore tranchés (M2). */
+    indesirables?: number; douteux?: number }
   fenetre_jours: number
 }
 

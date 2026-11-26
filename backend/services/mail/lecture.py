@@ -35,6 +35,7 @@ CSP = ("default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src d
 _BALISES_RETIREES = re.compile(
     r"<\s*(script|iframe|frame|frameset|object|embed|applet|form|link|base)\b.*?(?:</\s*\1\s*>|/?>)",
     re.IGNORECASE | re.DOTALL)
+_STYLE = re.compile(r"<\s*style\b.*?</\s*style\s*>", re.IGNORECASE | re.DOTALL)
 _META = re.compile(r"<\s*meta\b[^>]*>", re.IGNORECASE)
 _GESTIONNAIRES = re.compile(r"""\s+on[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)""", re.IGNORECASE)
 _JAVASCRIPT = re.compile(r"""(href|src)\s*=\s*(["']?)\s*javascript:[^"'>\s]*\2""", re.IGNORECASE)
@@ -105,14 +106,24 @@ def analyser_message(brut: bytes) -> dict:
     }
 
 
+def dossier_imap(compte, message) -> str:
+    """Nom, sur le serveur, du dossier d'un mail du cache : la réception, ou le dossier Spam relevé (M1b)."""
+    if getattr(message, "dossier", "INBOX") == "INBOX":
+        return "INBOX"
+    if not getattr(compte, "spam_dossier", None):
+        raise ErreurLecture("Le dossier Spam de cette boîte n'est plus connu : relevez-la, puis rouvrez le mail.")
+    return compte.spam_dossier
+
+
 def _lire_sync(imap: tuple, verifier: bool, identifiant: str, secret: str,
-               uidvalidity: int, uid: int, marquer_lu: bool) -> bytes:
-    from services.mail.releve import _connecter
+               uidvalidity: int, uid: int, marquer_lu: bool, dossier: str = "INBOX") -> bytes:
+    from services.mail.releve import _connecter, _quoter
     m = _connecter(*imap, verifier, identifiant, secret)
     try:
-        typ, _ = m.select("INBOX", readonly=not marquer_lu)
+        typ, _ = m.select(_quoter(dossier), readonly=not marquer_lu)
         if typ != "OK":
-            raise ErreurLecture("Boîte de réception introuvable.")
+            raise ErreurLecture("Boîte de réception introuvable." if dossier == "INBOX"
+                                else f"Dossier « {dossier} » introuvable.")
         actuelle = int((m.response("UIDVALIDITY")[1] or [b"0"])[0] or 0)
         if actuelle != uidvalidity:
             raise ErreurLecture("La boîte a été réorganisée côté serveur : relevez-la, puis rouvrez le mail.")
@@ -155,23 +166,82 @@ async def lire(db, compte, message) -> dict:
     if message.taille and message.taille > TAILLE_MAX:
         raise ErreurLecture(f"Mail trop volumineux pour être lu ici ({message.taille // (1024 * 1024)} Mo) : "
                             "ouvrez-le dans votre messagerie.")
+    dossier = dossier_imap(compte, message)
+    # Le dossier Spam est relevé EN LECTURE (T-5) : l'ouvrir ne le marque pas lu sur la boîte.
+    marquer = not message.lu and dossier == "INBOX"
     secret = await secret_de(db, compte)
     try:
         brut = await asyncio.to_thread(
             _lire_sync, (compte.imap_hote, compte.imap_port, compte.imap_chiffrement), compte.imap_verifier_tls,
-            compte.identifiant, secret, message.uidvalidity, message.uid, not message.lu)
+            compte.identifiant, secret, message.uidvalidity, message.uid, marquer, dossier)
     except (ErreurLecture, connexion.ErreurConnexion):
         raise
     except Exception as e:  # noqa: BLE001
         raise ErreurLecture(connexion.traduire(e, "IMAP")) from e
-    message.lu = True
+    if marquer:
+        message.lu = True
     return analyser_message(brut)
+
+
+def _lire_plusieurs_sync(imap: tuple, verifier: bool, identifiant: str, secret: str, dossier: str,
+                         uidvalidity: int, uids: list[int]) -> dict[int, bytes]:
+    """Plusieurs mails d'un dossier, en LECTURE SEULE (rien n'est marqué lu), une seule connexion."""
+    from services.mail.releve import _UID, _connecter, _quoter
+    m = _connecter(*imap, verifier, identifiant, secret)
+    try:
+        typ, _ = m.select(_quoter(dossier), readonly=True)
+        if typ != "OK" or int((m.response("UIDVALIDITY")[1] or [b"0"])[0] or 0) != uidvalidity or not uids:
+            return {}
+        _t, rep = m.uid("FETCH", ",".join(str(u) for u in uids), "(BODY.PEEK[])")
+        sortie: dict[int, bytes] = {}
+        for e in rep or []:
+            if isinstance(e, tuple) and len(e) > 1 and (u := _UID.search(e[0] or b"")):
+                sortie[int(u.group(1))] = bytes(e[1])
+        return sortie
+    finally:
+        try:
+            m.logout()
+        except Exception:  # noqa: BLE001
+            pass
+
+
+TEXTE_LU_MAX = 2 * 1024 * 1024   # un mail plus gros n'est pas rapatrié pour l'IA : son début ne vaut pas 2 Mo
+
+
+async def debuts_textes(db, compte, messages: list, longueur: int) -> dict:
+    """{id du mail: début du texte lisible} — en lecture seule, borné ; un mail illisible est absent."""
+    from services.mail.releve import secret_de
+    secret = await secret_de(db, compte)
+    groupes: dict[tuple[str, int], list] = {}
+    for m in messages:
+        if m.taille and m.taille > TEXTE_LU_MAX:
+            continue
+        try:
+            groupes.setdefault((dossier_imap(compte, m), m.uidvalidity), []).append(m)
+        except ErreurLecture:
+            continue
+    sortie: dict = {}
+    for (dossier, validite), lot in groupes.items():
+        try:
+            bruts = await asyncio.to_thread(
+                _lire_plusieurs_sync, (compte.imap_hote, compte.imap_port, compte.imap_chiffrement),
+                compte.imap_verifier_tls, compte.identifiant, secret, dossier, validite, [m.uid for m in lot])
+        except Exception as e:  # noqa: BLE001 — l'IA jugera sur les en-têtes seuls
+            raise ErreurLecture(connexion.traduire(e, "IMAP")) from e
+        for m in lot:
+            if (brut := bruts.get(m.uid)) is None:
+                continue
+            a = analyser_message(brut)
+            texte = a.get("texte") or re.sub(r"<[^>]+>", " ", _STYLE.sub(" ", a.get("html") or ""))
+            sortie[m.id] = " ".join(_html.unescape(texte).split())[:longueur]
+    return sortie
 
 
 async def marquer_lus(db, compte, messages: list) -> int:
     """« Marquer la liste lue » pour une boîte : un seul STORE par UIDVALIDITY."""
     from services.mail.releve import secret_de
-    a_marquer = [m for m in messages if not m.lu]
+    # Seulement la réception : le dossier Spam est relevé en lecture (T-5).
+    a_marquer = [m for m in messages if not m.lu and getattr(m, "dossier", "INBOX") == "INBOX"]
     if not a_marquer:
         return 0
     secret = await secret_de(db, compte)

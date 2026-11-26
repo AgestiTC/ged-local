@@ -742,6 +742,23 @@ _enregistrer(Prompt(
 ))
 
 _enregistrer(Prompt(
+    cle="mail.indesirable",
+    usage="enrichissement",
+    sortie="json",
+    description="Mails : un mail DOUTEUX (indice faible des règles) est-il indésirable ? IA locale seulement "
+                "(services/mail/indesirables.py ; plan mails-tri-pj, M2).",
+    texte="Tu aides une famille à trier ses mails. Les règles ont trouvé un indice faible sur ce mail ; "
+    "dis s'il est INDÉSIRABLE (spam, hameçonnage, arnaque, usurpation d'un organisme) ou légitime. "
+    "N'invente rien : juge seulement sur ce qui est écrit ci-dessous. Dans le doute, le mail est légitime "
+    "(une vraie facture masquée coûte plus cher qu'un spam visible).\n\n"
+    "{entetes}\n\n"
+    "Début du texte (peut être tronqué) :\n\"\"\"\n{texte}\n\"\"\"\n\n"
+    "Réponds UNIQUEMENT par un objet JSON, en français, sans texte autour :\n"
+    '{{"indesirable": true|false, "confiance": <nombre entre 0 et 1>, "raison": "<une phrase : les indices lus>"}}',
+    variables=("entetes", "texte"),
+))
+
+_enregistrer(Prompt(
     cle="regroupement.defaut",
     usage="rapport",
     sortie="texte",

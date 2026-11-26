@@ -73,6 +73,8 @@ Suivi par dossier (`mail_dossiers` : compte, nom, UIDVALIDITY, dernier UID), dos
 - **Acceptation** : un serveur jetable avec un dossier Junk : ses mails sont relevés en lecture, sans écriture ; un dossier Spam absent n'est pas une erreur.
 
 ### M2 — Indésirables
+> ✅ **Fait le 26/11** : `services/mail/indesirables.py` — verdict à la relève (liste blanche > liste noire > dossier Spam > `X-Spam-Flag`/`X-Spam-Status` > DMARC en échec avec `p=reject|quarantine` > SPF en échec sans DKIM valide > nom affiché montrant une autre adresse) ; indices faibles (DMARC sans politique, SPF/DKIM en échec, organisme sensible imité sans DKIM) = **douteux**, tranchés par l'IA LOCALE en lot de fond (job `mail_indesirables`, consigne `mail.indesirable`, usage `enrichissement`, GECO refusé, le doute profite au mail). Colonnes `indesirable / indesirable_par / indesirable_raison`, table `mail_listes_expediteurs` (adresse ou `@domaine`), gestes « Ce n'est pas indésirable » / « Toujours indésirable » (`POST /api/mail/messages/{id}/indesirable`, autres mails de l'expéditeur rejugés), tuile « Indésirables », bandeau « pourquoi ». Un mail du Spam du fournisseur jugé sain revient dans la vue ; la lecture d'un mail du Spam ouvre son dossier en lecture seule. Rien n'est écrit dans la boîte. Pas d'écran de gestion des listes (les gestes suffisent pour l'instant).
+
 - **Règles d'abord** (sans IA) : `X-Spam-Flag: YES` du fournisseur ; mail venu du dossier Spam ;
   échec `spf`/`dkim`/`dmarc` dans `Authentication-Results` ; nom affiché qui usurpe une adresse
   (« Ma Banque » <x@domaine-inconnu>) ; listes noire/blanche de l'utilisateur.
