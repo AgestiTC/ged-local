@@ -6,6 +6,34 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.250.0] — 2026-11-26 — Mails : les indésirables mis de côté
+
+### Ajouté
+- **Les courriers indésirables sont repérés tout seuls** et sortent de la liste principale de
+  « Mes mails ». Sans IA quand un indice ne trompe pas : mail rangé en Spam par votre fournisseur,
+  marqué comme spam par le serveur, expéditeur que son propre domaine n'autorise pas, ou nom affiché
+  qui montre une autre adresse que la vraie.
+- **Les cas douteux sont tranchés par l'IA locale**, la nuit ou dans la plage horaire des tâches de
+  fond : une authentification incomplète, ou un nom comme « Ma Banque » écrit depuis une adresse qui
+  n'y ressemble pas. L'IA ne voit que ces mails-là. Dans le doute, le mail reste dans votre liste. Un
+  mail n'est jamais envoyé à l'IA GECO.
+- **Tuile « Indésirables (N) »** pour les revoir. En ouvrant un mail, un bandeau dit **pourquoi** il
+  a été écarté, avec deux boutons :
+  - **« Ce n'est pas indésirable »** : l'expéditeur ne sera plus jamais écarté, et ses autres mails
+    reviennent dans la liste ;
+  - **« Toujours indésirable »** : tous ses mails sont écartés, les suivants aussi.
+- Un mail que votre fournisseur avait rangé en Spam à tort revient dans votre liste dès que vous
+  l'avez dit, et s'ouvre normalement.
+
+### Choix assumés
+- Rien n'est déplacé ni supprimé dans votre boîte : le tri reste dans Matothèque.
+- Votre choix l'emporte toujours, sur les règles comme sur l'IA.
+- La pastille ✉ de l'en-tête ne compte plus les indésirables.
+
+Aucune étape applicative : les mails déjà relevés sont triés à la prochaine relève (5 min au plus).
+
+---
+
 ## [v1.249.0] — 2026-11-26 — Agenda : les jalons des dossiers et les anniversaires
 
 ### Ajouté
