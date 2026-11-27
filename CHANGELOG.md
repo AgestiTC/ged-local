@@ -6,6 +6,35 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.253.0] — 2026-11-27 — Mails : catégorie et statut proposés
+
+### Ajouté
+- **Chaque mail reçoit une catégorie** de la liste fermée : Prioritaire, Famille, Administratif,
+  Factures, Banque, Santé, Crèche / école, Commandes, Rendez-vous, Supervision, Information ou
+  Lettres d'info. Des règles classent sans IA ce qui est évident : votre banque, les impôts,
+  l'Assurance maladie, l'école, un transporteur, une facture, une invitation d'agenda, une alerte
+  de supervision. L'IA locale classe le reste en tâche de fond, dans la plage horaire des tâches IA.
+- **Un statut est proposé** quand le mail demande une action : « À traiter » (facture,
+  échéance, rendez-vous, démarche) ou « À répondre » (une question qui vous est adressée). Il
+  s'affiche en pointillés, avec un point d'interrogation, tant que vous ne l'avez pas confirmé.
+  Les tuiles « À traiter » et « À répondre » le comptent. La nouvelle tuile **« Proposés »**
+  liste ceux qui restent à confirmer.
+- **Dans le volet de lecture**, vous pouvez changer la catégorie, et « Confirmer » ou retirer
+  (« Rien à faire ») le statut proposé.
+- **Vos corrections servent d'exemples.** Un mail que vous avez corrigé n'est plus jamais
+  reclassé, et l'IA locale s'inspire de vos derniers choix pour les mails suivants.
+
+### Choix assumés
+- L'IA des mails reste **locale** : rien ne part jamais vers GECO.
+- Une lettre d'info ou une notification n'est jamais « à traiter ».
+- Rien n'est écrit dans votre boîte : aucune étiquette, aucun déplacement.
+- « Traité » marque un avancement, pas une correction du tri. Confirmer une proposition non plus.
+
+Aucune étape applicative : les mails déjà relevés sont triés dès la prochaine relève. Les
+règles s'appliquent tout de suite, puis l'IA traite 20 mails par passe.
+
+---
+
 ## [v1.252.0] — 2026-11-27 — Agenda : participants ↔ contacts
 
 ### Ajouté

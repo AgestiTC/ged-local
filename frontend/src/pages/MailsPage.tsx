@@ -7,7 +7,9 @@
  * `sandbox` sans scripts, sous une politique qui bloque toute image distante (pixels de suivi).
  *
  * Répondre / Transférer ouvrent la messagerie de l'appareil (mailto:) tant que l'envoi par le SMTP
- * de la boîte n'est pas branché. Le tri par l'IA (catégories) arrive avec l'étape D3.
+ * de la boîte n'est pas branché. Tri (plan mails-tri-pj, M4) : chaque mail a une catégorie et, s'il
+ * demande une action, un statut PROPOSÉ (règle ou IA locale) affiché « à confirmer » tant que la personne
+ * n'a rien posé ; tuile « Proposés ».
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
@@ -18,13 +20,15 @@ import {
 } from 'lucide-react'
 import AbonnementsMails from '../components/mails/AbonnementsMails'
 import BandeauIndesirable from '../components/mails/BandeauIndesirable'
+import TriMail from '../components/mails/TriMail'
 import {
   extractApiError, mailApi, type MailFiltres, type MailLecture, type MailResume, type MailStatut, type MailTableau,
 } from '../api'
 import { useToast } from '../components/common/Toast'
 import SeparateurVolets, { useLargeurVolet } from '../components/common/SeparateurVolets'
 import {
-  STATUTS_MAIL, dateCourte, libelleCategorie, libelleStatut, lienRepondre, lienTransferer, tailleLisible,
+  STATUTS_MAIL, dateCourte, libelleCategorie, libelleStatut, lienRepondre, lienTransferer, origineTri, statutAffiche,
+  tailleLisible,
 } from '../utils/mails'
 import type { BornesVolet } from '../utils/volets'
 
@@ -35,12 +39,14 @@ const CLE_VOLET_LISTE = 'mats.mails.largeurListe'
 
 const PAGE = 100
 
-type Filtre = 'tous' | 'non_lus' | 'indesirables' | MailStatut
+type Filtre = 'tous' | 'non_lus' | 'indesirables' | 'proposes' | MailStatut
 
 const TUILES: { cle: Filtre; label: string; compteur: keyof MailTableau['compteurs'] }[] = [
   { cle: 'non_lus', label: 'Non lus', compteur: 'non_lus' },
   { cle: 'a_traiter', label: 'À traiter', compteur: 'a_traiter' },
   { cle: 'a_repondre', label: 'À répondre', compteur: 'a_repondre' },
+  // Tri (M4) : statuts proposés par une règle ou l'IA locale, pas encore confirmés (déjà comptés ci-dessus).
+  { cle: 'proposes', label: 'Proposés', compteur: 'proposes' },
   { cle: 'traite', label: 'Traités', compteur: 'traites' },
   // Indésirables (M2) : hors de la vue principale, revus ici.
   { cle: 'indesirables', label: 'Indésirables', compteur: 'indesirables' },
@@ -145,6 +151,13 @@ export default function MailsPage() {
     }
   }
 
+  // Catégorie corrigée (M4) : la ligne et le volet suivent, les compteurs aussi.
+  const surTri = (r: MailResume) => {
+    setMessages(ms => ms.map(x => x.id === r.id ? { ...x, ...r } : x))
+    setLecture(l => l && l.id === r.id ? { ...l, ...r } : l)
+    chargerTableau()
+  }
+
   const releverMaintenant = async () => {
     setReleve(true)
     try {
@@ -239,7 +252,7 @@ export default function MailsPage() {
       ))}
 
       {/* Tuiles de compteurs (cliquables = filtre) */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
         {TUILES.map(t => (
           <button key={t.cle} type="button" onClick={() => setFiltre(f => f === t.cle && t.cle !== 'tous' ? 'tous' : t.cle)}
             aria-pressed={filtre === t.cle}
@@ -267,6 +280,11 @@ export default function MailsPage() {
         <section className="min-h-0 flex flex-col border border-gray-200 rounded-lg bg-white overflow-hidden">
           <div className="flex items-center gap-2 px-3 py-2 border-b border-gray-100 text-xs text-gray-500">
             <span>{total} mail{total > 1 ? 's' : ''}</span>
+            {(tableau?.compteurs.a_trier ?? 0) > 0 && (
+              <span title="L'IA locale les classe en tâche de fond, dans la plage horaire des lots">
+                · {tableau?.compteurs.a_trier} en attente du tri
+              </span>
+            )}
             <button type="button" onClick={marquerListeLue} className="ml-auto flex items-center gap-1 hover:text-blue-700">
               <MailOpen size={12} /> Marquer la liste lue
             </button>
@@ -306,15 +324,12 @@ export default function MailsPage() {
                       </span>
                     )}
                     {m.categorie && (
-                      <span className="px-1.5 py-0.5 rounded bg-gray-100 text-gray-600" title={m.tri_raison ?? undefined}>
+                      <span className="px-1.5 py-0.5 rounded bg-gray-100 text-gray-600"
+                        title={[m.categorie_par && `par ${origineTri(m.categorie_par)}`, m.tri_raison].filter(Boolean).join(' — ') || undefined}>
                         {libelleCategorie(m.categorie)}
                       </span>
                     )}
-                    {m.statut && (
-                      <span className={clsx('px-1.5 py-0.5 rounded', STATUTS_MAIL[m.statut].cls)}>
-                        {libelleStatut(m.statut, m.statut_par)}
-                      </span>
-                    )}
+                    <StatutLigne m={m} />
                   </div>
                 </button>
               </li>
@@ -342,7 +357,7 @@ export default function MailsPage() {
           {courant && (
             <VoletLecture m={courant} l={lecture && lecture.id === ouvert ? lecture : null}
               boite={libelleBoite[courant.compte_id] ?? ''} enCours={lectureEnCours} erreur={lectureErreur}
-              onStatut={poserStatut} onJugement={tout} />
+              onStatut={poserStatut} onJugement={tout} onTri={surTri} />
           )}
         </section>
       </div>
@@ -352,10 +367,11 @@ export default function MailsPage() {
 
 /** Volet de lecture : l'en-tête et le statut viennent de la LISTE (toujours là, même si la boîte est
  *  injoignable) ; seul le corps dépend de la lecture sur la boîte. */
-function VoletLecture({ m, l, boite, enCours, erreur, onStatut, onJugement }: {
+function VoletLecture({ m, l, boite, enCours, erreur, onStatut, onJugement, onTri }: {
   m: MailResume; l: MailLecture | null; boite: string; enCours: boolean; erreur: string | null
   onStatut: (id: string, s: MailStatut | null) => void
   onJugement: () => void
+  onTri: (r: MailResume) => void
 }) {
   const c = l?.contenu ?? null
   const de = c?.de || (m.expediteur_nom ? `${m.expediteur_nom} <${m.expediteur ?? ''}>` : m.expediteur ?? '')
@@ -374,8 +390,11 @@ function VoletLecture({ m, l, boite, enCours, erreur, onStatut, onJugement }: {
           {(Object.keys(STATUTS_MAIL) as MailStatut[]).map(s => (
             <button key={s} type="button" onClick={() => onStatut(m.id, m.statut === s ? null : s)}
               aria-pressed={m.statut === s}
+              title={!m.statut && m.statut_propose === s ? 'Proposé — cliquer pour confirmer' : undefined}
               className={clsx('text-xs px-2 py-1 rounded-md border',
-                m.statut === s ? `${STATUTS_MAIL[s].cls} border-transparent` : 'border-gray-200 text-gray-600 hover:bg-gray-50')}>
+                m.statut === s ? `${STATUTS_MAIL[s].cls} border-transparent`
+                  : !m.statut && m.statut_propose === s ? 'border-dashed border-sky-400 text-sky-800 bg-sky-50'
+                    : 'border-gray-200 text-gray-600 hover:bg-gray-50')}>
               {STATUTS_MAIL[s].label}
             </button>
           ))}
@@ -392,6 +411,7 @@ function VoletLecture({ m, l, boite, enCours, erreur, onStatut, onJugement }: {
         </div>
       </div>
       <BandeauIndesirable m={m} onChange={onJugement} />
+      <TriMail m={m} onStatut={onStatut} onChange={onTri} />
       {enCours && (
         <div className="flex-1 flex items-center justify-center text-sm text-gray-400 gap-2">
           <Loader2 size={16} className="animate-spin" /> Lecture sur la boîte…
@@ -402,6 +422,20 @@ function VoletLecture({ m, l, boite, enCours, erreur, onStatut, onJugement }: {
       )}
       {c && <CorpsMail c={c} />}
     </div>
+  )
+}
+
+/** Étiquette de statut d'une ligne : le statut posé (« Traité · Camille »), sinon le PROPOSÉ, en pointillés. */
+function StatutLigne({ m }: { m: MailResume }) {
+  const a = statutAffiche(m)
+  if (!a) return null
+  return a.propose ? (
+    <span className={clsx('px-1.5 py-0.5 rounded border border-dashed border-current', STATUTS_MAIL[a.statut].cls)}
+      title={`Proposé par ${origineTri(m.categorie_par) || 'le tri'} — à confirmer`}>
+      {STATUTS_MAIL[a.statut].label} ?
+    </span>
+  ) : (
+    <span className={clsx('px-1.5 py-0.5 rounded', STATUTS_MAIL[a.statut].cls)}>{libelleStatut(a.statut, m.statut_par)}</span>
   )
 }
 

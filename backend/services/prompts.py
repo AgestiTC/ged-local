@@ -759,6 +759,29 @@ _enregistrer(Prompt(
 ))
 
 _enregistrer(Prompt(
+    cle="mail.tri",
+    usage="enrichissement",
+    sortie="json",
+    description="Mails : catégorie (liste fermée D-10) et statut proposé (à traiter / à répondre) d'un mail "
+                "qu'aucune règle ne classe. IA locale seulement (services/mail/tri.py ; plan mails-tri-pj, M4).",
+    texte="Tu aides une famille à trier ses mails. Pour CE mail, choisis UNE catégorie de la liste et dis "
+    "s'il demande une action de la personne. N'invente rien : juge seulement sur ce qui est écrit ci-dessous.\n\n"
+    "Catégories (recopie EXACTEMENT un code) :\n{categories}\n\n"
+    "Statut :\n"
+    "- \"a_repondre\" : une question ou une demande est adressée personnellement à la personne, qui doit répondre ;\n"
+    "- \"a_traiter\" : une action est attendue sans réponse (facture à payer, échéance, document à fournir, "
+    "rendez-vous à noter) ;\n"
+    "- null : simple information, rien à faire (toujours null pour information et lettres_info).\n\n"
+    "{exemples}"
+    "{mail}\n\n"
+    "Début du texte (peut être tronqué) :\n\"\"\"\n{texte}\n\"\"\"\n\n"
+    "Réponds UNIQUEMENT par un objet JSON, en français, sans texte autour :\n"
+    '{{"categorie": "<code>", "statut": "a_traiter"|"a_repondre"|null, "confiance": <nombre entre 0 et 1>, '
+    '"raison": "<une phrase : les indices lus>"}}',
+    variables=("categories", "exemples", "mail", "texte"),
+))
+
+_enregistrer(Prompt(
     cle="regroupement.defaut",
     usage="rapport",
     sortie="texte",

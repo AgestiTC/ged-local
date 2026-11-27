@@ -29,7 +29,7 @@ from logger import get_logger
 from services import crypto
 from services.mail import connexion
 from services.mail import oauth_microsoft as msoauth
-from services.mail import abonnements, indesirables, structure
+from services.mail import indesirables, structure, tri
 
 log = get_logger(__name__)
 
@@ -283,6 +283,8 @@ async def relever(compte_id) -> dict:
         await db.flush()
         # Des mails douteux (indice faible) : l'IA LOCALE tranche en lot de fond (M2).
         stats["douteux_en_file"] = await indesirables.enfiler_si_douteux(db, c.id, c.libelle)
+        # Des mails qu'aucune règle ne classe : l'IA LOCALE propose catégorie et statut en lot de fond (M4).
+        stats["tri_en_file"] = await tri.enfiler_si_besoin(db, c.id, c.libelle)
         c.derniere_releve, c.erreur = maintenant, None
         await db.commit()
         log.info("Boîte relevée", compte=str(c.id), **stats)
@@ -293,12 +295,15 @@ RATTRAPAGE_MAX = 2000
 
 
 async def rattraper_classement(db, MailMessage, compte_id) -> int:
-    """Les mails relevés avant M3 (en-têtes connus, pas de catégorie) reçoivent la leur, par règle.
-    Borné ; idempotent (un mail classé n'est plus repris, un mail sans indice reste à l'IA)."""
+    """Les mails pas encore triés reçoivent leur catégorie par règle, et ceux triés PAR RÈGLE sont rejoués
+    (les règles s'enrichissent : M4 après M3). Jamais un tri de l'IA ni de l'utilisateur. Borné ; idempotent
+    (rien n'est écrit si la règle redonne la même chose ; un mail sans règle reste à l'IA)."""
+    from sqlalchemy import and_, or_
     candidats = (await db.execute(select(MailMessage).where(
-        MailMessage.compte_id == compte_id, MailMessage.categorie.is_(None),
-        MailMessage.entetes_tri.is_not(None)).limit(RATTRAPAGE_MAX))).scalars().all()
-    return sum(1 for m in candidats if abonnements.poser(m, m.entetes_tri))
+        MailMessage.compte_id == compte_id,
+        or_(and_(MailMessage.categorie.is_(None), MailMessage.categorie_par.is_(None)),
+            MailMessage.categorie_par == "regle")).limit(RATTRAPAGE_MAX))).scalars().all()
+    return sum(1 for m in candidats if tri.poser(m, m.entetes_tri))
 
 
 async def listes_de(db, utilisateur_id) -> dict[str, str]:
@@ -331,7 +336,7 @@ async def _appliquer(db, MailMessage, compte_id, dossier: str, r: dict, dernier_
             champs["a_pj"] = bool(pieces)
         nouveau = MailMessage(compte_id=compte_id, dossier=dossier, uidvalidity=r["uidvalidity"], uid=e["uid"],
                               lu=e["lu"], taille=e["taille"], pieces=pieces, **champs)
-        abonnements.poser(nouveau, champs.get("entetes_tri"))   # lettre d'info / notification, par règle (M3)
+        tri.poser(nouveau, champs.get("entetes_tri"))   # catégorie et statut proposé, par règle (M3, M4)
         indesirables.poser(nouveau, champs.get("entetes_tri"), listes)   # indésirable, sain ou douteux (M2)
         db.add(nouveau)
     for uid, lu in r["lus"].items():
