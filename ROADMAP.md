@@ -3148,7 +3148,7 @@ pour `/ecc:plan-orchestrate`). Le 16/11, deux canaux sont nés le même jour : u
 en GED et montré par la page (le Composeur Yealink), et un `manifeste.json` publié dans BookStack
 (le cockpit). Cible : déposer = publié dans BookStack, et la page devient une supervision sous Wiki.
 
-- [ ] **Étape 0 — Cadrage** (D1 lieu de lecture, D2 sort du dépôt `.md`, D3 sort de la page, D4 double index GED)
+- [x] **Étape 0 — Cadrage** *(27/11, recommandations validées)* : D1 BookStack seul pour lire · D2 dépôt `.md` gardé et publié · D3 page → supervision sous Wiki · D4 plus d'index GED une fois le wiki réindexé
 - [ ] **Étape 1 — Un `.md` déposé est publié dans BookStack** (manifeste implicite, republié si l'empreinte change)
 - [ ] **Étape 2 — Écran de supervision** sous Wiki › Réception des docs (état, lien BookStack, alerte à 90 j)
 - [ ] **Étape 3 — Arrêter le double index GED**, une fois le wiki réindexé dans les questions

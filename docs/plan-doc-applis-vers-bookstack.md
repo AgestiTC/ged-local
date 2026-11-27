@@ -1,6 +1,6 @@
 # Plan — « Doc des applis » : un seul lieu de lecture, BookStack
 
-> **Statut : plan écrit, rien n'est codé — POUR PLUS TARD** (question de Thomas le 27/11/2026 :
+> **Statut : plan écrit, décisions D1 à D4 prises (27/11), rien n'est codé — POUR PLUS TARD** (question de Thomas le 27/11/2026 :
 > « pourquoi une section Doc des applis alors que nous avons BookStack ? »).
 > Format pensé pour `/ecc:plan-orchestrate docs/plan-doc-applis-vers-bookstack.md` : une étape = un
 > objectif, des fichiers, des tests, un critère de fin.
@@ -23,7 +23,11 @@ Résultat : **deux canaux pour le même besoin**. Le canal 2, qui mène à BookS
 qui justifiait la page (un jeton par appli). Le Composeur Yealink est resté sur le canal 1 : son guide
 (v1.5.22) n'est lisible **que** dans la Matothèque, pas dans le wiki.
 
-## Décisions à trancher AVANT de coder (étape 0)
+## Décisions (étape 0) — ✅ TRANCHÉES le 27/11/2026
+
+> **Thomas valide les quatre recommandations** : **D1 = A** (BookStack seul pour lire),
+> **D2 = b** (le dépôt `.md` est gardé, publié par la Matothèque), **D3 = supervision** sous Wiki,
+> **D4 = non à terme** (la GED garde ces docs jusqu'à la réindexation automatique du wiki).
 
 | # | Question | Options | Recommandation |
 |---|---|---|---|
@@ -43,7 +47,7 @@ qui justifiait la page (un jeton par appli). Le Composeur Yealink est resté sur
 ## Étapes
 
 ### Étape 0 — Cadrage (D1 à D4)
-Thomas tranche. Sans réponse, on suit les recommandations ci-dessus.
+✅ Fait le 27/11/2026 : les recommandations sont retenues telles quelles.
 
 ### Étape 1 — Publier un `.md` déposé dans BookStack (D2 b)
 - Dans le relevé `docs_cockpit`, un `<appli>/*.md` **sans** `manifeste.json` devient le manifeste
