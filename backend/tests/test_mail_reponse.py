@@ -1,0 +1,250 @@
+"""Tests — fenêtre « Répondre » (plan mails, étapes 16 et 18) : en-têtes de la réponse, signature, citation,
+dossiers Brouillons / Envoyés, dépôt IMAP et envoi SMTP simulés, IA locale (jamais GECO), routes. Données fictives."""
+from email.message import EmailMessage
+from unittest.mock import AsyncMock, patch
+
+import pytest
+
+from models.mail import MailMessage
+from services.mail import reponse
+from tests.test_mail_releve import CAMILLE, DOMINIQUE, _boite, _en_tant_que, client  # noqa: F401 — fixture
+
+
+def _origine(**k) -> bytes:
+    m = EmailMessage()
+    m["From"] = k.get("de", "Dominique Martin <dominique@exemple.test>")
+    m["To"] = "camille@exemple.test"
+    m["Subject"] = k.get("objet", "Devis cuisine")
+    m["Date"] = "Thu, 26 Nov 2026 10:00:00 +0100"
+    m["Message-ID"] = "<abc@exemple.test>"
+    if k.get("reply_to"):
+        m["Reply-To"] = k["reply_to"]
+    if k.get("references"):
+        m["References"] = k["references"]
+    m.set_content(k.get("texte", "Bonjour,\nPouvez-vous confirmer le rendez-vous de mardi ?\nMerci"))
+    return m.as_bytes()
+
+
+ENTETES = reponse.lire_entetes(_origine(references="<debut@exemple.test>"))
+
+
+# ─── Pur ───────────────────────────────────────────────────────────────────────────────
+
+def test_entetes_destinataire_et_objet():
+    assert ENTETES["message_id"] == "<abc@exemple.test>" and "confirmer le rendez-vous" in ENTETES["texte"]
+    assert reponse.destinataire(ENTETES) == "dominique@exemple.test"
+    assert reponse.destinataire(reponse.lire_entetes(_origine(reply_to="devis@exemple.test"))) == "devis@exemple.test"
+    assert reponse.objet_reponse("Devis cuisine") == "Re: Devis cuisine"
+    assert reponse.objet_reponse("RE: Devis") == "RE: Devis" and reponse.objet_reponse("Réf : x") == "Réf : x"
+
+
+@pytest.mark.parametrize("texte", ["", "pas-une-adresse", "a@b.fr\nBcc: x@y.fr",
+                                   ", ".join(f"a{i}@b.fr" for i in range(11))])
+def test_adresses_refusees(texte):
+    with pytest.raises(reponse.ErreurReponse):
+        reponse.adresses_valides(texte)
+
+
+def test_adresses_acceptees():
+    assert reponse.adresses_valides("Dominique <dominique@exemple.test>, devis@exemple.test") == \
+        ["dominique@exemple.test", "devis@exemple.test"]
+
+
+def test_construire_conversation_signature_citation():
+    msg = reponse.construire(de_nom="Camille Durand", de_adresse="camille@exemple.test", a=["dominique@exemple.test"],
+                             objet="Re: Devis cuisine", texte="Bonjour Dominique,\nC'est confirmé.",
+                             signature="Camille Durand\n06 00 00 00 00", entetes=ENTETES)
+    assert msg["In-Reply-To"] == "<abc@exemple.test>"
+    assert msg["References"] == "<debut@exemple.test> <abc@exemple.test>"
+    assert msg["From"] == "Camille Durand <camille@exemple.test>" and msg["To"] == "dominique@exemple.test"
+    corps = msg.get_content()
+    assert corps.index("C'est confirmé.") < corps.index("-- \nCamille Durand") < corps.index("> Pouvez-vous confirmer")
+    with pytest.raises(reponse.ErreurReponse):
+        reponse.construire(de_nom=None, de_adresse="c@e.test", a=["d@e.test"], objet="Re:", texte="  ",
+                           signature=None, entetes=ENTETES)
+
+
+def test_trouver_dossier():
+    lignes = [b'(\\HasNoChildren) "/" "INBOX"', b'(\\HasNoChildren \\Drafts) "/" "Brouillons perso"',
+              b'(\\HasNoChildren) "/" "Sent"']
+    assert reponse.trouver_dossier(lignes, b"\\drafts", reponse.NOMS_BROUILLONS) == "Brouillons perso"
+    assert reponse.trouver_dossier(lignes, b"\\sent", reponse.NOMS_ENVOYES) == "Sent"
+    assert reponse.trouver_dossier([b'(\\HasNoChildren) "/" "INBOX"'], b"\\drafts", reponse.NOMS_BROUILLONS) is None
+
+
+def test_nettoyer_redaction():
+    assert reponse.nettoyer_redaction("```\nObjet : Re: x\n\nBonjour,\nOui.\n```") == "Bonjour,\nOui."
+
+
+# ─── IMAP et SMTP simulés ──────────────────────────────────────────────────────────────
+
+class FauxIMAP:
+    def __init__(self):
+        self.depots = []
+
+    def list(self, *a):
+        return "OK", [b'(\\HasNoChildren \\Drafts) "/" "[Gmail]/Brouillons"', b'(\\Sent) "/" "[Gmail]/Sent Mail"']
+
+    def append(self, dossier, drapeaux, date, octets):
+        self.depots.append((dossier, drapeaux, octets))
+        return "OK", [b"APPEND completed"]
+
+    def logout(self):
+        pass
+
+
+def test_deposer_dans_brouillons_avec_le_drapeau():
+    faux = FauxIMAP()
+    msg = reponse.construire(de_nom=None, de_adresse="c@e.test", a=["d@e.test"], objet="Re: x", texte="Oui.",
+                             signature=None, entetes=ENTETES)
+    with patch("services.mail.releve._connecter", return_value=faux):
+        dossier = reponse._deposer_sync(("h", 993, "ssl"), True, "c@e.test", "mdp", bytes(msg), b"\\drafts",
+                                        reponse.NOMS_BROUILLONS, "(\\Draft \\Seen)")
+    assert dossier == "[Gmail]/Brouillons" and faux.depots[0][0] == "[Gmail]/Brouillons"
+    assert faux.depots[0][1] == "(\\Draft \\Seen)" and b"In-Reply-To: <abc@exemple.test>" in faux.depots[0][2]
+
+
+def test_envoyer_par_le_smtp_de_la_boite():
+    envois = []
+
+    class FauxSMTP:
+        def __init__(self, *a, **k):
+            pass
+
+        def starttls(self, **k):
+            pass
+
+        def login(self, ident, secret):
+            envois.append(("login", ident))
+
+        def send_message(self, msg, from_addr=None):
+            envois.append(("envoi", from_addr, msg["To"]))
+
+        def quit(self):
+            pass
+
+    msg = reponse.construire(de_nom=None, de_adresse="c@e.test", a=["d@e.test"], objet="Re: x", texte="Oui.",
+                             signature=None, entetes=ENTETES)
+    with patch.object(reponse.smtplib, "SMTP", FauxSMTP):
+        reponse._envoyer_sync(("smtp.e.test", 587, "starttls"), True, "c@e.test", "mdp", msg, "c@e.test")
+    assert envois == [("login", "c@e.test"), ("envoi", "c@e.test", "d@e.test")]
+
+
+# ─── IA locale ─────────────────────────────────────────────────────────────────────────
+
+@pytest.mark.asyncio
+async def test_rediger_avec_la_consigne_et_jamais_geco():
+    vus = []
+
+    async def appel(prompt, modele):
+        vus.append(prompt)
+        return "Bonjour Dominique,\nC'est confirmé pour mardi.\nBien à toi"
+
+    r = await reponse.rediger(ENTETES, personne="Camille", consigne="tutoie-la", appel=appel)
+    assert r["texte"].startswith("Bonjour Dominique") and "tutoie-la" in vus[0] and "Camille" in vus[0]
+    assert "confirmer le rendez-vous" in vus[0]
+    with patch("services.ollama_service.est_geco", return_value=True), pytest.raises(reponse.ErreurReponse):
+        await reponse.rediger(ENTETES, personne="Camille", consigne=None, appel=appel)
+    assert len(vus) == 1
+
+    async def muette(prompt, modele):
+        raise RuntimeError("Ollama injoignable")
+
+    with pytest.raises(reponse.ErreurReponse):
+        await reponse.rediger(ENTETES, personne="Camille", consigne=None, appel=muette)
+
+
+# ─── Routes ────────────────────────────────────────────────────────────────────────────
+
+async def _mail(db, c):
+    m = MailMessage(compte_id=c.id, dossier="INBOX", uidvalidity=1, uid=1, objet="Devis cuisine",
+                    expediteur="dominique@exemple.test", lu=True)
+    db.add(m)
+    await db.flush()
+    return m
+
+
+@pytest.fixture
+def original():
+    with patch("routers.mail_reponse._original", AsyncMock(return_value=ENTETES)):
+        yield
+
+
+@pytest.mark.asyncio
+async def test_routes_preparer_et_signature_de_la_boite(client, db_session, original):
+    app, http = client
+    _en_tant_que(app, CAMILLE)
+    c = await _boite(db_session, CAMILLE)
+    m = await _mail(db_session, c)
+    r = (await http.get(f"/api/mail/messages/{m.id}/reponse")).json()
+    assert (r["a"], r["objet"], r["envoi_possible"], r["signature_de_la_boite"]) == \
+        ("dominique@exemple.test", "Re: Devis cuisine", False, False)
+    patch_ = await http.patch(f"/api/mail/comptes/{c.id}", json={"signature": "Camille\nMicro Info"})
+    assert patch_.json()["signature"] == "Camille\nMicro Info"
+    r = (await http.get(f"/api/mail/messages/{m.id}/reponse")).json()
+    assert r["signature"] == "Camille\nMicro Info" and r["signature_de_la_boite"] is True
+    _en_tant_que(app, DOMINIQUE)
+    assert (await http.get(f"/api/mail/messages/{m.id}/reponse")).status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_routes_rediger_brouillon_envoyer(client, db_session, original):
+    app, http = client
+    _en_tant_que(app, CAMILLE)
+    c = await _boite(db_session, CAMILLE)
+    m = await _mail(db_session, c)
+    with patch.object(reponse, "_appel_ollama", AsyncMock(return_value="Bonjour,\nC'est noté.")):
+        r = await http.post(f"/api/mail/messages/{m.id}/reponse/rediger", json={"consigne": "bref"})
+    assert r.status_code == 200 and r.json()["texte"] == "Bonjour,\nC'est noté." and r.json()["le"]
+
+    corps = {"a": "dominique@exemple.test", "texte": "Bonjour,\nC'est noté."}
+    with patch.object(reponse, "deposer_brouillon", AsyncMock(return_value="Drafts")) as depot:
+        r = await http.post(f"/api/mail/messages/{m.id}/reponse/brouillon", json=corps)
+    assert r.json() == {"dossier": "Drafts"} and depot.await_count == 1
+    assert (await http.post(f"/api/mail/messages/{m.id}/reponse/brouillon",
+                            json={**corps, "a": "x@y.fr\nBcc: z@w.fr"})).status_code == 422
+
+    # Sans SMTP : pas d'envoi, rien au journal.
+    with patch("services.audit.emit_strict", AsyncMock()) as journal, \
+            patch.object(reponse, "envoyer", AsyncMock(return_value=None)) as envoi:
+        assert (await http.post(f"/api/mail/messages/{m.id}/reponse/envoyer", json=corps)).status_code == 409
+        assert not journal.await_count and not envoi.await_count
+        c.smtp_hote = "smtp.exemple.test"
+        await db_session.flush()
+        r = await http.post(f"/api/mail/messages/{m.id}/reponse/envoyer", json=corps)
+    assert r.status_code == 200 and r.json()["mail"]["statut"] == "traite"
+    assert journal.await_count == 1 and "texte" not in journal.await_args.kwargs["detail"], "jamais le corps au journal"
+    assert envoi.await_count == 1
+
+
+def test_consigne_au_registre():
+    from services import prompts
+    p = prompts._REGISTRE["mail.reponse"]
+    assert set(p.variables) == {"personne", "mail", "consigne"} and p.usage == "rapport"
+
+
+def test_brouillons_absent_est_cree():
+    class SansBrouillons(FauxIMAP):
+        def __init__(self):
+            super().__init__()
+            self.crees = []
+
+        def list(self, *a):
+            return "OK", [b'(\HasNoChildren) "." "INBOX"']
+
+        def create(self, nom):
+            self.crees.append(nom)
+            return "OK", [b"CREATE completed"]
+
+    faux = SansBrouillons()
+    with patch("services.mail.releve._connecter", return_value=faux):
+        dossier = reponse._deposer_sync(("h", 993, "ssl"), True, "c@e.test", "mdp", b"x", b"\drafts",
+                                        reponse.NOMS_BROUILLONS, "(\Draft \Seen)")
+    assert dossier == "Drafts" and faux.crees == ["Drafts"] and faux.depots[0][0] == "Drafts"
+
+
+def test_le_nom_signe_par_l_ia_est_retire():
+    texte = "Bonjour Dominique,\n\nC'est noté.\n\nCordialement,\nCamille"
+    assert reponse.nettoyer_redaction(texte, "Camille Durand") == "Bonjour Dominique,\n\nC'est noté.\n\nCordialement,"
+    assert reponse.nettoyer_redaction(texte + "\n\nCamille Durand", "Camille Durand").endswith("Cordialement,")
+    assert reponse.nettoyer_redaction("Bonjour,\nMerci Camille", "Camille Durand") == "Bonjour,\nMerci Camille"

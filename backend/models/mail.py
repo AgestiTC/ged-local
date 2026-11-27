@@ -40,6 +40,9 @@ class MailCompte(Base):
     fenetre_jours: Mapped[int] = mapped_column(Integer, nullable=False, default=7)
     # Écrire la catégorie de l'IA comme étiquette IMAP sur la boîte : une ÉCRITURE → éteint par défaut.
     etiquette_imap: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    # Signature ajoutée sous chaque réponse envoyée ou mise en brouillon depuis Matothèque (étapes 16/18,
+    # décision R-1 : propre à la BOÎTE). Vide = le nom de la personne connectée.
+    signature: Mapped[str | None] = mapped_column(Text)
     # Mode d'authentification : 'mot_de_passe' (IMAP/SMTP classiques) ou 'oauth_microsoft' (étape 13 bis :
     # Microsoft 365 / Exchange / Outlook.com, jeton de rafraîchissement CHIFFRÉ, aucun mot de passe stocké).
     auth: Mapped[str] = mapped_column(Text, nullable=False, default="mot_de_passe")

@@ -261,6 +261,10 @@ POST /api/mail/pieces/{pid}/ignorer
 POST /api/mail/pieces/{pid}/proposer
 POST /api/mail/pieces/{pid}/ranger
 POST /api/mail/pieces/ranger-sures
+GET /api/mail/messages/{mid}/reponse
+POST /api/mail/messages/{mid}/reponse/rediger
+POST /api/mail/messages/{mid}/reponse/brouillon
+POST /api/mail/messages/{mid}/reponse/envoyer
 PUT /api/agenda/evenements/{eid}
 GET /api/agenda/contact/{cid}
 GET /api/taches/listes

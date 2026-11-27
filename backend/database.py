@@ -280,6 +280,8 @@ async def init_db() -> None:
         "ALTER TABLE mail_comptes ADD COLUMN IF NOT EXISTS derniere_releve TIMESTAMPTZ",
         "ALTER TABLE mail_comptes ADD COLUMN IF NOT EXISTS uidvalidity BIGINT",
         "ALTER TABLE mail_comptes ADD COLUMN IF NOT EXISTS dernier_uid INTEGER",
+        # Signature de la boîte, ajoutée aux réponses (étapes 16/18, v1.262.0).
+        "ALTER TABLE mail_comptes ADD COLUMN IF NOT EXISTS signature TEXT",
         # Écran « Mes mails » (v1.237.0, D2) : suivi par message (statut, par qui, quand).
         "ALTER TABLE mail_messages ADD COLUMN IF NOT EXISTS statut TEXT",
         "ALTER TABLE mail_messages ADD COLUMN IF NOT EXISTS statut_par UUID REFERENCES utilisateurs(id) ON DELETE SET NULL",

@@ -150,6 +150,7 @@ export default function BoitesMail() {
                 {c.derniere_releve ? ` · relevée le ${new Date(c.derniere_releve).toLocaleString('fr-FR')}`
                   : c.verifie_le ? ` · vérifiée le ${new Date(c.verifie_le).toLocaleString('fr-FR')}` : ''}
               </p>}
+          <SignatureBoite compte={c} onEnregistre={charger} />
         </div>
       ))}
 
@@ -283,6 +284,39 @@ function ApplicationMicrosoft() {
           } catch (e) { toast.error(extractApiError(e)) }
         }}
         className="mt-2 text-xs px-3 py-1.5 rounded-md bg-blue-600 text-white hover:bg-blue-700">Enregistrer</button>
+    </details>
+  )
+}
+
+/** Signature ajoutée sous les réponses envoyées (ou mises en brouillon) depuis cette boîte (décision R-1).
+ *  Vide = le nom de la personne connectée. */
+function SignatureBoite({ compte, onEnregistre }: { compte: MailCompte; onEnregistre: () => void }) {
+  const toast = useToast()
+  const [valeur, setValeur] = useState(compte.signature ?? '')
+  const [enCours, setEnCours] = useState(false)
+  const modifiee = valeur !== (compte.signature ?? '')
+  return (
+    <details className="text-xs">
+      <summary className="cursor-pointer text-gray-600">
+        Signature des réponses{compte.signature ? '' : ' — non réglée (votre nom sera utilisé)'}
+      </summary>
+      <div className="mt-1.5 flex flex-col gap-1.5">
+        <textarea value={valeur} onChange={e => setValeur(e.target.value)} rows={3} maxLength={2000}
+          aria-label={`Signature de la boîte ${compte.libelle}`} placeholder={'Prénom NOM\nSociété — téléphone'}
+          className="border border-gray-200 rounded-md px-2 py-1.5 text-sm" />
+        <button type="button" disabled={!modifiee || enCours}
+          onClick={async () => {
+            setEnCours(true)
+            try {
+              await mailApi.modifierCompte(compte.id, { signature: valeur })
+              toast.success('Signature enregistrée')
+              onEnregistre()
+            } catch (e) { toast.error(extractApiError(e)) } finally { setEnCours(false) }
+          }}
+          className="self-start text-xs px-3 py-1.5 rounded-md bg-teal-600 text-white hover:bg-teal-700 disabled:opacity-50">
+          Enregistrer la signature
+        </button>
+      </div>
     </details>
   )
 }

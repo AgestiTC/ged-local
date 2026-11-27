@@ -3328,6 +3328,8 @@ export interface MailCompte {
   smtp_hote: string | null; smtp_port: number | null; smtp_chiffrement: string | null
   fenetre_jours: number
   etiquette_imap: boolean
+  /** Signature ajoutée aux réponses envoyées depuis Matothèque (vide = le nom de la personne). */
+  signature?: string
   resume: { dossiers?: number; inbox?: number; smtp?: boolean }
   /** 'oauth_microsoft' : boîte connectée par OAuth (aucun mot de passe stocké). */
   auth?: string
@@ -3335,6 +3337,18 @@ export interface MailCompte {
   derniere_releve?: string | null
   verifie_le: string | null
   erreur: string | null
+}
+
+export interface MailReponsePrete {
+  a: string
+  objet: string
+  personne: string
+  /** Signature de la boîte, sinon le nom de la personne (décision R-1). */
+  signature: string
+  signature_de_la_boite: boolean
+  /** La boîte a un serveur d'envoi (SMTP) : « Envoyer maintenant » est possible. */
+  envoi_possible: boolean
+  boite: { libelle: string; adresse: string }
 }
 
 export interface MailCompteInput {
@@ -3353,6 +3367,23 @@ export const mailApi = {
   tester: (id: string) =>
     apiClient.post<{ ok: boolean; erreur: string | null; compte: MailCompte }>(`/mail/comptes/${id}/tester`).then(r => r.data),
   supprimer: (id: string) => apiClient.delete(`/mail/comptes/${id}`).then(r => r.data),
+  /** Réglages d'une boîte (libellé, fenêtre, signature des réponses…). */
+  modifierCompte: (id: string, champs: { libelle?: string; fenetre_jours?: number; signature?: string }) =>
+    apiClient.patch<MailCompte>(`/mail/comptes/${id}`, champs).then(r => r.data),
+  /** Fenêtre « Répondre » (étapes 16/18) : à qui, objet, signature, envoi possible ? (mail relu en lecture seule) */
+  preparerReponse: (id: string) =>
+    apiClientLong.get<MailReponsePrete>(`/mail/messages/${id}/reponse`).then(r => r.data),
+  /** « Rédiger » : texte proposé par l'IA LOCALE d'après la consigne. Rien n'est écrit ni envoyé. */
+  redigerReponse: (id: string, consigne: string) =>
+    apiClientLong.post<{ texte: string; modele: string; au_nom_de: string; le: string }>(
+      `/mail/messages/${id}/reponse/rediger`, { consigne }).then(r => r.data),
+  /** « Créer le brouillon » : déposé dans le dossier Brouillons de la boîte. */
+  brouillonReponse: (id: string, a: string, texte: string) =>
+    apiClientLong.post<{ dossier: string }>(`/mail/messages/${id}/reponse/brouillon`, { a, texte }).then(r => r.data),
+  /** « Envoyer maintenant » : SMTP de la boîte, journalisé ; le mail passe « traité ». */
+  envoyerReponse: (id: string, a: string, texte: string) =>
+    apiClientLong.post<{ envoye: boolean; copie: string | null; mail: MailResume }>(
+      `/mail/messages/${id}/reponse/envoyer`, { a, texte }).then(r => r.data),
   /** OAuth Microsoft (365 / Exchange / Outlook.com) : l'adresse de connexion Microsoft où envoyer le navigateur. */
   /** « Relever maintenant » : met une relève en file (le worker la fait). */
   relever: (id: string) => apiClient.post<{ en_file: boolean; deja?: boolean }>(`/mail/comptes/${id}/relever`).then(r => r.data),

@@ -3078,9 +3078,9 @@ par défaut.** Prérequis strict : **authentification active** (sinon le module 
 - [ ] **Étape 13 — Comptes mail et secrets** : `mail_comptes` (IMAP + SMTP), secrets chiffrés (Fernet, jamais renvoyés), `mode_auth` `mot_de_passe` | `oauth2`
 - [ ] **Étape 14 — Synchro IMAP** : relève périodique de 5 min réglable, pas d'IDLE en v1, en-têtes seuls, corps à la demande
 - [ ] **Étape 15 — Lecture sécurisée** : HTML assaini (nh3), iframe `sandbox`, CSP, pièces jointes passées par ClamAV
-- [ ] **Étape 16 — Rédaction, réponse, modèles** : envoi SMTP par le worker, journal d'envoi, modèles avec marqueurs et ↺ (absorbe la session « Envoyer des mails » du 13/09)
+- [~] **Étape 16 — Rédaction, réponse, modèles** — **réponse faite le 27/11 (v1.262.0)** : fenêtre « Répondre », brouillon IMAP, envoi SMTP journalisé, signature par boîte ; reste : nouveau mail, transfert, PJ en réponse, modèles — : envoi SMTP par le worker, journal d'envoi, modèles avec marqueurs et ↺ (absorbe la session « Envoyer des mails » du 13/09)
 - [x] **Étape 17 — PJ vers la GED et tri automatique** (règles explicites, l'IA propose, l'humain valide) — fait le 27/11 par le plan [mails-tri-pj](docs/plan-mails-tri-pj.md) : tri M4 (v1.253.0), PJ rangées M5 (v1.260.0)
-- [ ] **Étape 18 — Brouillon de réponse IA** validé par un humain (usage `mail_reponse`), aucun envoi sans clic
+- [x] **Étape 18 — Brouillon de réponse IA** validé par un humain, aucun envoi sans clic — fait le 27/11 (v1.262.0) : « ✨ Rédiger » avec consigne, IA locale (usage `rapport`, consigne `mail.reponse`), jamais GECO
 - [ ] **Étape 19 — Tests de bout en bout et documentation** des deux modules
 
 ## 📝 Backlog — idées à cadrer (besoins 4+)

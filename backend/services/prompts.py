@@ -835,6 +835,27 @@ _enregistrer(Prompt(
 ))
 
 _enregistrer(Prompt(
+    cle="mail.reponse",
+    usage="rapport",
+    sortie="texte",
+    description="Mails : brouillon de RÉPONSE à un mail, rédigé au nom de la personne d'après sa consigne ; relu et "
+                "corrigé avant tout envoi. IA locale seulement (services/mail/reponse.py ; plan mails, étapes 16/18).",
+    texte="Tu rédiges, au nom de {personne}, la réponse à un mail qu'elle a reçu. Elle relira et corrigera "
+    "ton texte avant de l'envoyer.\n\n"
+    "Le mail reçu :\n\"\"\"\n{mail}\n\"\"\"\n\n"
+    "Sa consigne pour cette réponse : {consigne}\n\n"
+    "Règles :\n"
+    "- réponds en français, sur le ton du mail reçu (vouvoiement par défaut, tutoiement si la consigne le demande) ;\n"
+    "- commence par une salutation, réponds à ce qui est demandé, termine par une formule de politesse ;\n"
+    "- n'invente AUCUN fait, date, montant ni engagement que ni le mail ni la consigne ne donnent : s'il "
+    "manque une information, écris-la entre crochets, par exemple [date à confirmer] ;\n"
+    "- PAS de signature ni de nom à la fin : elle est ajoutée automatiquement ;\n"
+    "- pas d'objet, pas de Markdown : seulement le texte du mail.\n\n"
+    "Réponds UNIQUEMENT par le texte de la réponse.",
+    variables=("personne", "mail", "consigne"),
+))
+
+_enregistrer(Prompt(
     cle="regroupement.defaut",
     usage="rapport",
     sortie="texte",
