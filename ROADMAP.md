@@ -3138,6 +3138,22 @@ une proposition de dossier par l'IA. Réglage dans Paramètres › **Intégratio
 - [ ] **Étape 8 — (option) Envoyer un document vers la tablette** (action confirmée)
 - [ ] **Étape 9 — Recette, aide utilisateur, livraison**
 
+### 📚 Épic — « Doc des applis » → BookStack, un seul lieu de lecture (plan écrit, POUR PLUS TARD)
+
+- [ ] **Chantier complet** (étapes 0 à 4). Question de Thomas le 27/11/2026 : « pourquoi une section
+      Doc des applis alors que nous avons BookStack ? ». Rien n'est codé.
+
+Plan : [docs/plan-doc-applis-vers-bookstack.md](docs/plan-doc-applis-vers-bookstack.md) (format prêt
+pour `/ecc:plan-orchestrate`). Le 16/11, deux canaux sont nés le même jour : un `.md` déposé, indexé
+en GED et montré par la page (le Composeur Yealink), et un `manifeste.json` publié dans BookStack
+(le cockpit). Cible : déposer = publié dans BookStack, et la page devient une supervision sous Wiki.
+
+- [ ] **Étape 0 — Cadrage** (D1 lieu de lecture, D2 sort du dépôt `.md`, D3 sort de la page, D4 double index GED)
+- [ ] **Étape 1 — Un `.md` déposé est publié dans BookStack** (manifeste implicite, republié si l'empreinte change)
+- [ ] **Étape 2 — Écran de supervision** sous Wiki › Réception des docs (état, lien BookStack, alerte à 90 j)
+- [ ] **Étape 3 — Arrêter le double index GED**, une fois le wiki réindexé dans les questions
+- [ ] **Étape 4 — Convention, recette, livraison** (+ suppression du livre BookStack 186, en doublon)
+
 ## 📝 Backlog — idées à cadrer (besoins 4+)
 
 ### ⚠️ Ne plus masquer une commande faute de donnée (leçon v1.84.3)
