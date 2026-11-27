@@ -6,6 +6,45 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.262.0] — 2026-11-27 — Mails : répondre depuis Matothèque
+
+### Ajouté
+- **« Répondre » ouvre une fenêtre** dans « Mes mails », au lieu de la messagerie de l'appareil.
+  De haut en bas :
+  - **Répondre à** : l'adresse de réponse de l'expéditeur, modifiable ;
+  - **Consigne pour l'IA** et **« ✨ Rédiger »** : l'IA locale propose une réponse d'après votre
+    consigne (« tutoie-la, accepte le rendez-vous de mardi »). Un bandeau dit quand et au nom de
+    qui elle a été préparée. « Rédiger » de nouveau en produit une autre version ; un texte que
+    vous avez modifié n'est remplacé qu'avec votre accord ;
+  - **le texte**, librement modifiable, ou écrit entièrement par vous ;
+  - **la signature**, ajoutée automatiquement.
+- **« Créer le brouillon »** : la réponse est déposée dans le dossier Brouillons de votre boîte,
+  à relire et envoyer depuis votre client mail habituel.
+- **« Envoyer maintenant »** : la réponse part par le serveur d'envoi de votre boîte et le mail
+  passe « Traité ». Une copie est rangée dans « Envoyés » quand le fournisseur ne le fait pas
+  lui-même (Gmail, Microsoft et Yahoo le font).
+- La réponse reste **dans la conversation** et cite le mail d'origine en dessous.
+- **Signature par boîte** : *Paramètres › Mes boîtes › Signature des réponses*. Sans signature
+  réglée, c'est votre nom qui est utilisé.
+- La consigne donnée à l'IA est modifiable dans Paramètres › Prompts (`mail.reponse`).
+
+### Choix assumés
+- **IA locale seulement** : un mail ne part jamais vers GECO.
+- « Envoyer maintenant » part **sans confirmation de plus**, comme sur la capture. L'envoi est
+  inscrit au **journal d'activité** (de qui, à qui, objet — jamais le texte), et sans cette
+  trace rien ne part.
+- Une boîte sans serveur d'envoi ne propose que le brouillon. Une boîte sans dossier Brouillons
+  en reçoit un (« Drafts ») au premier brouillon.
+- Pas encore : les pièces jointes dans une réponse, le transfert et les nouveaux mails, qui
+  passent toujours par la messagerie de l'appareil.
+
+### Étapes applicatives
+1. Pour pouvoir **envoyer**, la boîte doit avoir son serveur d'envoi (SMTP), réglé lors de la
+   connexion. La ligne de la boîte indique « envoi configuré » ou « lecture seule ».
+2. Facultatif : régler la **signature** de chaque boîte dans *Paramètres › Mes boîtes*.
+
+---
+
 ## [v1.261.1] — 2026-11-27 — Le menu de gauche défile
 
 ### Corrigé

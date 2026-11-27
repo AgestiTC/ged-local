@@ -220,6 +220,8 @@ Icône avec le nombre de mails **prioritaires non traités** (toutes boîtes acc
 - **Acceptation** : le compteur baisse quand un mail est traité, sans recharger ; il ne compte que les boîtes de l'utilisateur et les boîtes partagées dont il est membre.
 
 ### Étapes 16 et 18 — « Répondre » : la fenêtre de réponse, précisée par Thomas le 27/11
+> ✅ **Fait le 27/11 (v1.262.0)** : `services/mail/reponse.py` + `routers/mail_reponse.py`, fenêtre `FenetreRepondre.tsx`. Mail d'origine relu en lecture seule ; IA locale sur l'usage `rapport` (la belle écriture française, au lieu d'un usage `mail_reponse` à créer), consigne `mail.reponse`, le nom signé par l'IA en dernière ligne est retiré ; brouillon = APPEND `\Draft` (dossier `\Drafts`, sinon nom connu, sinon créé) ; envoi SMTP de la boîte, journal `mail_envoi` AVANT l'envoi (sans le corps), copie Envoyés sauf Gmail/Microsoft/Yahoo/iCloud, mail « traité » ; signature `mail_comptes.signature`. Vérifié sur un GreenMail jetable (brouillon, réception, `In-Reply-To`/`References`, journal). Reste à l'étape 16 : nouveau mail, transfert, PJ en réponse, modèles.
+
 Capture de son outil professionnel, **à reproduire** (même disposition, mêmes gestes). Les deux
 étapes livrent une seule fenêtre : la rédaction et l'envoi (16), et le brouillon de l'IA (18).
 

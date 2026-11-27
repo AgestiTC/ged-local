@@ -62,6 +62,8 @@ class ComptePatch(BaseModel):
     secret: str | None = Field(default=None, max_length=500)    # vide / absent = inchangé
     fenetre_jours: int | None = Field(default=None, ge=1, le=365)
     etiquette_imap: bool | None = None
+    # Signature des réponses (R-1) ; une chaîne vide l'efface (retour au nom de la personne).
+    signature: str | None = Field(default=None, max_length=2000)
 
 
 def _dict(c: MailCompte) -> dict:
@@ -72,6 +74,7 @@ def _dict(c: MailCompte) -> dict:
         "secret_defini": bool(c.secret_chiffre), "smtp_hote": c.smtp_hote, "smtp_port": c.smtp_port,
         "smtp_chiffrement": c.smtp_chiffrement, "fenetre_jours": c.fenetre_jours,
         "etiquette_imap": c.etiquette_imap, "resume": c.resume or {}, "auth": c.auth or "mot_de_passe",
+        "signature": c.signature or "",
         "verifie_le": c.verifie_le.isoformat() if c.verifie_le else None, "erreur": c.erreur,
         "derniere_releve": c.derniere_releve.isoformat() if c.derniere_releve else None,
     }

@@ -22,6 +22,7 @@ import {
 } from 'lucide-react'
 import AbonnementsMails from '../components/mails/AbonnementsMails'
 import BandeauIndesirable from '../components/mails/BandeauIndesirable'
+import FenetreRepondre from '../components/mails/FenetreRepondre'
 import PiecesARanger, { PiecesDuMail } from '../components/mails/PiecesMail'
 import PucesCategories from '../components/mails/PucesCategories'
 import TriMail from '../components/mails/TriMail'
@@ -31,7 +32,7 @@ import {
 import { useToast } from '../components/common/Toast'
 import SeparateurVolets, { useLargeurVolet } from '../components/common/SeparateurVolets'
 import {
-  STATUTS_MAIL, dateCourte, lettresMasquees, libelleCategorie, libelleStatut, lienRepondre, lienTransferer, masquerLettres,
+  STATUTS_MAIL, dateCourte, lettresMasquees, libelleCategorie, libelleStatut, lienTransferer, masquerLettres,
   origineTri, statutAffiche, tailleLisible,
 } from '../utils/mails'
 import type { BornesVolet } from '../utils/volets'
@@ -433,6 +434,8 @@ function VoletLecture({ m, l, boite, enCours, erreur, onStatut, onJugement, onTr
   onTri: (r: MailResume) => void
 }) {
   const c = l?.contenu ?? null
+  // Fenêtre « Répondre » (étapes 16/18) : rédaction par l'IA locale, brouillon dans la boîte, envoi.
+  const [repondre, setRepondre] = useState(false)
   const de = c?.de || (m.expediteur_nom ? `${m.expediteur_nom} <${m.expediteur ?? ''}>` : m.expediteur ?? '')
   const objet = c?.objet ?? m.objet
   return (
@@ -459,16 +462,17 @@ function VoletLecture({ m, l, boite, enCours, erreur, onStatut, onJugement, onTr
           ))}
           {m.statut && m.statut_par && <span className="text-[11px] text-gray-400">par {m.statut_par}</span>}
           <span className="ml-auto" />
-          <a href={lienRepondre(m.expediteur, objet, c?.texte ?? null)}
+          <button type="button" onClick={() => setRepondre(true)}
             className="flex items-center gap-1 text-xs px-2 py-1 rounded-md border border-gray-200 text-gray-700 hover:bg-gray-50">
             <Reply size={12} /> Répondre
-          </a>
+          </button>
           <a href={lienTransferer(objet, de, c?.texte ?? null)}
             className="flex items-center gap-1 text-xs px-2 py-1 rounded-md border border-gray-200 text-gray-700 hover:bg-gray-50">
             <Forward size={12} /> Transférer
           </a>
         </div>
       </div>
+      {repondre && <FenetreRepondre mail={m} onFermer={() => setRepondre(false)} onEnvoye={onTri} />}
       <BandeauIndesirable m={m} onChange={onJugement} />
       <TriMail m={m} onStatut={onStatut} onChange={onTri} />
       {(m.nb_pj ?? (m.a_pj ? 1 : 0)) > 0 && <PiecesDuMail key={m.id} mailId={m.id} onChange={onJugement} />}
