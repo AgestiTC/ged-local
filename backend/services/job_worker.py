@@ -60,6 +60,7 @@ GPU_TYPES: frozenset[str] = frozenset({
     "plan_propositions",   # plan de classement : propositions de l'IA (Rangement, étape 9)
     "scan_finaliser",  # assemble puis indexe AVEC l'IA immédiate (`differer_ia=False` : l'utilisateur attend sa fiche)
     "scan_proposition", "scan_proposition_direct",   # scans : rangement proposé par l'IA locale (phase 5)
+    "mail_tri",            # catégorie et statut proposés par l'IA locale (plan mails-tri-pj, M4) : un lot de fond
     "mail_indesirables",   # mails douteux tranchés par l'IA locale (plan mails-tri-pj, M2) : un lot de fond
 })
 # `indexation` et `index_connector` ne sont PLUS des tâches GPU (étape 3 du plan lots IA) : depuis que

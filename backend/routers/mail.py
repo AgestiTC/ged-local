@@ -280,15 +280,24 @@ def vue_indesirables(MailMessage):
                and_(MailMessage.dossier == "Spam", MailMessage.indesirable.is_(None)))
 
 
+def statut_effectif(MailMessage):
+    """Le statut affiché (M4) : celui posé à la main, sinon celui PROPOSÉ par une règle ou l'IA locale."""
+    from sqlalchemy import func as _func
+    return _func.coalesce(MailMessage.statut, MailMessage.statut_propose)
+
+
 def _filtre_messages(q, MailMessage, statut: str | None, non_lus: bool, recherche: str | None,
                      indesirables: bool = False):
-    """Filtres de la liste « Mes mails » : statut (ou « sans »), non lus, texte (objet / expéditeur).
+    """Filtres de la liste « Mes mails » : statut affiché (posé, sinon proposé — M4), « sans », « proposes »
+    (proposé et pas encore confirmé), non lus, texte (objet / expéditeur).
     La vue principale (réception sans les indésirables), ou seulement les indésirables (M2)."""
     q = q.where(vue_indesirables(MailMessage) if indesirables else vue_principale(MailMessage))
     if statut == "sans":
-        q = q.where(MailMessage.statut.is_(None))
+        q = q.where(statut_effectif(MailMessage).is_(None))
+    elif statut == "proposes":
+        q = q.where(MailMessage.statut.is_(None), MailMessage.statut_propose.is_not(None))
     elif statut in STATUTS:
-        q = q.where(MailMessage.statut == statut)
+        q = q.where(statut_effectif(MailMessage) == statut)
     if non_lus:
         q = q.where(MailMessage.lu.is_(False))
     if recherche and recherche.strip():
@@ -316,7 +325,9 @@ def _message_dict(m, noms: dict) -> dict:
         "statut_par": noms.get(m.statut_par) if m.statut_par else None,
         "statut_le": m.statut_le.isoformat() if m.statut_le else None,
         # Tri (M3+) : catégorie de la liste fermée, et pourquoi (affiché au survol).
-        "categorie": m.categorie, "tri_raison": m.tri_raison,
+        "categorie": m.categorie, "tri_raison": m.tri_raison, "categorie_par": m.categorie_par,
+        # Statut PROPOSÉ (M4) par une règle ou l'IA, distinct du statut posé à la main.
+        "statut_propose": m.statut_propose,
         "desinscription": bool(m.abonnement),
         # Indésirables (M2) : verdict, qui l'a rendu, pourquoi ; et le dossier (réception ou Spam du fournisseur).
         "dossier": m.dossier, "indesirable": m.indesirable, "indesirable_par": m.indesirable_par,
@@ -354,14 +365,19 @@ async def tableau(compte_id: str | None = None, db: AsyncSession = Depends(get_d
     ids = [c.id for c in boites]
     if compte_id:
         ids = [(await _la_mienne(db, compte_id, qui)).id]
-    compteurs = {"total": 0, "non_lus": 0, "a_traiter": 0, "a_repondre": 0, "traites": 0}
+    # « À traiter » / « À répondre » comptent le statut affiché (posé, sinon proposé — M4) ; « Proposés »
+    # = proposés et pas encore confirmés ; « a_trier » = mails que l'IA locale n'a pas encore vus.
+    compteurs = {"total": 0, "non_lus": 0, "a_traiter": 0, "a_repondre": 0, "traites": 0, "proposes": 0}
     if ids:
+        from services.mail import tri as _tri
+        effectif = statut_effectif(MailMessage)
         r = (await db.execute(select(
             _func.count(),
             _func.sum(case((MailMessage.lu.is_(False), 1), else_=0)),
-            _func.sum(case((MailMessage.statut == "a_traiter", 1), else_=0)),
-            _func.sum(case((MailMessage.statut == "a_repondre", 1), else_=0)),
+            _func.sum(case((effectif == "a_traiter", 1), else_=0)),
+            _func.sum(case((effectif == "a_repondre", 1), else_=0)),
             _func.sum(case((MailMessage.statut == "traite", 1), else_=0)),
+            _func.sum(case(((MailMessage.statut.is_(None)) & (MailMessage.statut_propose.is_not(None)), 1), else_=0)),
         ).where(MailMessage.compte_id.in_(ids), vue_principale(MailMessage)))).one()
         compteurs = dict(zip(compteurs, (int(x or 0) for x in r)))
         # Le dossier Spam du fournisseur, relevé en lecture (M1b) : compté à part, hors de la vue.
@@ -376,6 +392,8 @@ async def tableau(compte_id: str | None = None, db: AsyncSession = Depends(get_d
             MailMessage.compte_id.in_(ids), vue_indesirables(MailMessage)))).scalar() or 0)
         compteurs["douteux"] = int((await db.execute(select(_func.count()).where(
             MailMessage.compte_id.in_(ids), MailMessage.indesirable_par == "douteux"))).scalar() or 0)
+        compteurs["a_trier"] = int((await db.execute(select(_func.count()).where(
+            MailMessage.compte_id.in_(ids), _tri.a_trier(MailMessage)))).scalar() or 0)
     return {
         "boites": [{"id": str(c.id), "libelle": c.libelle, "adresse": c.adresse, "fournisseur": c.fournisseur,
                     "fenetre_jours": c.fenetre_jours, "erreur": c.erreur,
@@ -464,14 +482,37 @@ class StatutIn(BaseModel):
 @router.patch("/mail/messages/{mid}", tags=["Mails"])
 async def poser_statut(mid: str, body: StatutIn, db: AsyncSession = Depends(get_db),
                        qui=Depends(exiger_utilisateur)) -> dict:
-    """À traiter / à répondre / traité (ou rien) — retient qui l'a posé et quand."""
+    """À traiter / à répondre / traité (ou rien) — retient qui l'a posé et quand.
+    Un statut qui CONTREDIT le tri proposé (M4) est une correction : le tri est figé et l'exemple gardé
+    pour l'IA. Retirer le statut d'un mail qui avait une proposition = « rien à faire »."""
     from datetime import datetime, timezone
+    from services.mail import tri
     if body.statut is not None and body.statut not in STATUTS:
         raise HTTPException(422, "Statut inconnu")
     m, _c = await _message_a_moi(db, mid, qui)
+    if tri.est_correction_statut(m, body.statut):
+        await tri.corriger(db, qui.id, m, categorie=None, statut=body.statut)
     m.statut = body.statut
     m.statut_par = qui.id if body.statut else None
     m.statut_le = datetime.now(timezone.utc) if body.statut else None
+    await db.commit()
+    return _message_dict(m, await _noms(db, {m.statut_par}))
+
+
+class CategorieIn(BaseModel):
+    categorie: str
+
+
+@router.patch("/mail/messages/{mid}/categorie", tags=["Mails"])
+async def poser_categorie(mid: str, body: CategorieIn, db: AsyncSession = Depends(get_db),
+                          qui=Depends(exiger_utilisateur)) -> dict:
+    """Changer la catégorie d'un mail (liste fermée D-10, M4) : le tri est figé (ni règle ni IA ne le
+    réécrivent) et la correction devient un exemple pour l'IA locale. Rien n'est écrit dans la boîte."""
+    from services.mail import tri
+    if body.categorie not in tri.CATEGORIES:
+        raise HTTPException(422, "Catégorie inconnue")
+    m, _c = await _message_a_moi(db, mid, qui)
+    await tri.corriger(db, qui.id, m, categorie=body.categorie, statut=m.statut)
     await db.commit()
     return _message_dict(m, await _noms(db, {m.statut_par}))
 

@@ -107,6 +107,26 @@ class MailMessage(Base):
     statut_par: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("utilisateurs.id", ondelete="SET NULL"))
     statut_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Tri (M4) : statut PROPOSÉ par une règle ou l'IA locale (a_traiter | a_repondre | NULL), DISTINCT du
+    # statut posé à la main : la vue affiche le statut posé, sinon la proposition (« proposé », à confirmer).
+    statut_propose: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class MailTriExemple(Base):
+    """Une correction du tri par l'utilisateur (plan mails-tri-pj, M4) : ce que la règle ou l'IA proposait,
+    ce que la personne a choisi. Montrée en EXEMPLE à l'IA locale pour les mails suivants — même mécanique
+    que les scans (v1.237.0). Gardée à part du cache des mails, qui oublie les mails sortis de la fenêtre."""
+
+    __tablename__ = "mail_tri_exemples"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    utilisateur_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("utilisateurs.id", ondelete="CASCADE"), nullable=False, index=True)
+    expediteur: Mapped[str | None] = mapped_column(Text)
+    objet: Mapped[str | None] = mapped_column(Text)
+    propose: Mapped[dict | None] = mapped_column(JSONB)     # {categorie, statut, par}
+    choisi: Mapped[dict] = mapped_column(JSONB, nullable=False)   # {categorie, statut}
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 

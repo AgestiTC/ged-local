@@ -3392,6 +3392,10 @@ export const mailApi = {
   jugerIndesirable: (id: string, indesirable: boolean) =>
     apiClient.post<{ liste: 'blanche' | 'noire'; motif: string; rejuges: number }>(
       `/mail/messages/${id}/indesirable`, { indesirable }).then(r => r.data),
+  /** Tri (M4) : changer la catégorie (liste fermée D-10). Le tri du mail est figé et la correction sert
+   *  d'exemple à l'IA locale ; rien n'est écrit dans la boîte. */
+  poserCategorie: (id: string, categorie: string) =>
+    apiClient.patch<MailResume>(`/mail/messages/${id}/categorie`, { categorie }).then(r => r.data),
 }
 
 export interface MailAbonnement {
@@ -3428,6 +3432,10 @@ export interface MailResume {
   /** Tri (M3+) : catégorie de la liste fermée (`lettres_info`, `information`…) et pourquoi. */
   categorie?: string | null
   tri_raison?: string | null
+  /** Qui a posé la catégorie (M4) : `regle`, `ia` (IA locale), `utilisateur` (figé), `ia_echec`. */
+  categorie_par?: 'regle' | 'ia' | 'utilisateur' | 'ia_echec' | null
+  /** Statut PROPOSÉ par une règle ou l'IA locale (M4), distinct du statut posé à la main. */
+  statut_propose?: 'a_traiter' | 'a_repondre' | null
   desinscription?: boolean
   /** Indésirables (M2) : dossier d'origine (`INBOX` ou `Spam` du fournisseur), verdict, qui l'a rendu, pourquoi. */
   dossier?: string
@@ -3438,8 +3446,8 @@ export interface MailResume {
 
 export interface MailFiltres {
   compte_id?: string
-  /** 'sans' = aucun statut posé */
-  statut?: MailStatut | 'sans'
+  /** Statut affiché (posé, sinon proposé — M4) ; 'sans' = aucun ; 'proposes' = proposé, pas encore confirmé. */
+  statut?: MailStatut | 'sans' | 'proposes'
   non_lus?: boolean
   q?: string
   limite?: number
@@ -3455,7 +3463,9 @@ export interface MailTableau {
     /** Dossier Spam du fournisseur (M1b) et lettres d'info de la réception (M3). */
     spam?: number; lettres_info?: number
     /** Indésirables à revoir, et douteux que l'IA locale n'a pas encore tranchés (M2). */
-    indesirables?: number; douteux?: number }
+    indesirables?: number; douteux?: number
+    /** Tri (M4) : proposés pas encore confirmés, et mails que l'IA locale n'a pas encore triés. */
+    proposes?: number; a_trier?: number }
   fenetre_jours: number
 }
 

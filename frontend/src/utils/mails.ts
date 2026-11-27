@@ -73,6 +73,25 @@ export function libelleCategorie(categorie: string | null | undefined): string {
   return CATEGORIES_MAIL[categorie] ?? categorie
 }
 
+/** Catégories proposées au choix de la personne (M4) : toute la liste fermée sauf « Indésirable » (geste M2). */
+export const CHOIX_CATEGORIES: { code: string; label: string }[] = Object.entries(CATEGORIES_MAIL)
+  .filter(([code]) => code !== 'indesirable')
+  .map(([code, label]) => ({ code, label }))
+  .sort((a, b) => a.label.localeCompare(b.label, 'fr'))
+
+/** Statut à AFFICHER (M4) : celui posé à la main, sinon celui proposé, marqué comme tel. */
+export function statutAffiche(m: { statut: StatutMail | null; statut_propose?: 'a_traiter' | 'a_repondre' | null }):
+  { statut: StatutMail; propose: boolean } | null {
+  if (m.statut) return { statut: m.statut, propose: false }
+  if (m.statut_propose) return { statut: m.statut_propose, propose: true }
+  return null
+}
+
+/** Qui a classé le mail, en clair (survol de la catégorie). */
+export function origineTri(par: string | null | undefined): string {
+  return ({ regle: 'règle', ia: 'IA locale', utilisateur: 'vous', ia_echec: "l'IA n'a pas su" } as Record<string, string>)[par ?? ''] ?? ''
+}
+
 /** Pastille de l'icône des mails (en-tête) : rien à 0, le nombre jusqu'à 99, puis « 99+ ». */
 export function libellePastille(nonLus: number | null | undefined): string {
   const n = Math.floor(Number(nonLus) || 0)
