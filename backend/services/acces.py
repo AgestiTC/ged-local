@@ -103,7 +103,9 @@ INTERDIT_AUX_JETONS = ("/api/auth/*", "/api/fiscalite/*", "/api/emploi-domicile/
                        # Contacts (base commune du foyer, plan mails/agenda D4) : données personnelles.
                        "/api/contacts", "/api/contacts/*",
                        # Agenda unique (D5) : rendez-vous personnels, adresses iCal secrètes.
-                       "/api/agenda/*")
+                       "/api/agenda/*",
+                       # Tâches (D6) : listes personnelles (Home Assistant passe par CalDAV, pas par ici).
+                       "/api/taches", "/api/taches/*")
 
 # Jetons de POSTE (agent Go du rangement) — décision d'architecture n° 2 : un jeton de portée `agent`
 # n'atteint QUE ce préfixe, et ce préfixe n'accepte QUE ces jetons (ni session, ni autre jeton).
@@ -250,6 +252,8 @@ REGLES: list[tuple[str, str, str]] = [
     ("*", "/api/contacts", UTILISATEUR), ("*", "/api/contacts/*", UTILISATEUR),
     # Agenda unique (D5) : chacun ne voit que SES agendas — 404 sur ceux d'un autre.
     ("*", "/api/agenda/*", UTILISATEUR),
+    # Tâches (D6) : chacun ne voit que SES listes — 404 sur celles d'un autre.
+    ("*", "/api/taches", UTILISATEUR), ("*", "/api/taches/*", UTILISATEUR),
     ("*", "/api/export/*", UTILISATEUR),
     ("*", "/api/presentations", UTILISATEUR), ("*", "/api/presentations/*", UTILISATEUR),
     ("*", "/api/projets", UTILISATEUR), ("*", "/api/projets/*", UTILISATEUR),

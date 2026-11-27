@@ -12,7 +12,7 @@
  */
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { BookOpen, BookText, BookUser, CalendarDays, Boxes, ChevronDown, Copy, ExternalLink, Folder, HardDrive, Layers, LayoutGrid, Library, Link2, Mail, Notebook, PenSquare, FolderOpen, ScanLine, Settings, Upload, X } from 'lucide-react'
+import { BookOpen, BookText, BookUser, CalendarDays, CheckSquare, Boxes, ChevronDown, Copy, ExternalLink, Folder, HardDrive, Layers, LayoutGrid, Library, Link2, Mail, Notebook, PenSquare, FolderOpen, ScanLine, Settings, Upload, X } from 'lucide-react'
 import { dossiersApi, fiscaliteApi, systemApi, type DossierResume } from '../../api'
 import { DOSSIERS_MAJ } from '../../utils/evenements'
 import Logo from './Logo'
@@ -103,6 +103,7 @@ export default function Sidebar({ drawerOpen = false, onClose }: { drawerOpen?: 
     { to: '/doc-applications', label: 'Doc des applis', Icon: BookText, show: true },
     { to: '/mails', label: 'Mails', Icon: Mail, show: true },
     { to: '/agenda', label: 'Agenda', Icon: CalendarDays, show: true },
+    { to: '/taches', label: 'Tâches', Icon: CheckSquare, show: true },
     { to: '/contacts', label: 'Contacts', Icon: BookUser, show: true },
     { to: '/scans', label: 'Scans', Icon: ScanLine, show: true },
     { to: '/regroupements', label: 'Regroupements', Icon: Layers, show: true },

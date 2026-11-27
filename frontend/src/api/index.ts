@@ -3639,3 +3639,70 @@ export const agendaApi = {
     apiClientLong.put<AgendaEvenement>(`/agenda/evenements/${id}`, ev).then(r => r.data),
   supprimer: (id: string) => apiClientLong.delete(`/agenda/evenements/${id}`).then(r => r.data),
 }
+
+// ─── Tâches (plan mails/agenda, D6) ────────────────────────────────────────────────────
+/** Liste de tâches = collection CalDAV à VTODO d'un compte DAV (Synology) ; HA et le téléphone y cochent les mêmes. */
+export interface TacheListe {
+  id: string
+  libelle: string
+  couleur: string
+  actif: boolean
+  /** Liste où tombe une tâche ajoutée sans liste précisée. */
+  defaut: boolean
+  dav_compte_id: string
+  compte: string | null
+  url: string
+  erreur: string | null
+  derniere_synchro: string | null
+}
+export interface TacheListeDisponible { dav_compte_id: string; compte: string; url: string; nom: string | null }
+
+export interface Tache {
+  id: string
+  liste_id: string
+  liste: string
+  couleur: string
+  titre: string
+  description: string | null
+  /** Instant ISO (UTC) ; échéance « jour » : 00:00 UTC du jour (`echeance_journee`). */
+  echeance: string | null
+  echeance_journee: boolean
+  /** 0 aucune, 1 la plus haute … 9 la plus basse (iCalendar). */
+  priorite: number
+  statut: string
+  fait: boolean
+  termine_le: string | null
+  recurrent: boolean
+  /** Faux pour une tâche répétée : elle se modifie depuis l'appli de tâches. */
+  modifiable: boolean
+}
+export interface TacheIn {
+  titre: string
+  liste_id?: string | null
+  /** « AAAA-MM-JJ » ou instant ISO avec fuseau ; null = sans échéance. */
+  echeance?: string | null
+  priorite?: number
+  description?: string | null
+}
+
+export const tachesApi = {
+  listes: () =>
+    apiClient.get<{ listes: TacheListe[]; disponibles: TacheListeDisponible[] }>('/taches/listes').then(r => r.data),
+  ajouterListe: (dav_compte_id: string, url: string, libelle?: string) =>
+    apiClientLong.post<TacheListe & { erreur: string | null }>('/taches/listes', { dav_compte_id, url, libelle })
+      .then(r => r.data),
+  modifierListe: (id: string, champs: Partial<Pick<TacheListe, 'libelle' | 'couleur' | 'actif' | 'defaut'>>) =>
+    apiClient.patch<TacheListe>(`/taches/listes/${id}`, champs).then(r => r.data),
+  retirerListe: (id: string) => apiClient.delete(`/taches/listes/${id}`).then(r => r.data),
+  synchroniser: () =>
+    apiClientLong.post<{ resultats: { liste: string; erreur: string | null }[] }>('/taches/synchroniser')
+      .then(r => r.data.resultats),
+  taches: (liste?: string) =>
+    apiClient.get<{ taches: Tache[] }>('/taches', { params: liste ? { liste } : {} }).then(r => r.data.taches),
+  /** Écrit la tâche sur le serveur : elle apparaît dans Home Assistant et sur le téléphone. */
+  creer: (t: TacheIn) => apiClientLong.post<Tache>('/taches', t).then(r => r.data),
+  /** Seuls les champs envoyés sont réécrits ; 409 si la tâche a changé ailleurs entre-temps. */
+  modifier: (id: string, champs: Partial<Omit<TacheIn, 'liste_id'>> & { fait?: boolean }) =>
+    apiClientLong.patch<Tache>(`/taches/${id}`, champs).then(r => r.data),
+  supprimer: (id: string) => apiClientLong.delete(`/taches/${id}`).then(r => r.data),
+}

@@ -6,6 +6,46 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.255.0] — 2026-11-27 — Tâches : vos listes du Synology dans Matothèque
+
+### Ajouté
+- **Nouvel écran « Tâches »** (menu de gauche). Il regroupe vos listes de tâches du Synology
+  (« Maison », listes personnelles…) par échéance : En retard, Aujourd'hui, 7 prochains jours,
+  Plus tard, Sans échéance, Terminées récemment.
+- **Ajouter, cocher, modifier, supprimer** une tâche (titre, note, échéance avec ou sans heure,
+  priorité) écrit **directement sur le Synology**. Le téléphone (DAVx⁵) et Home Assistant
+  (intégration CalDAV) voient donc la même liste. Ce qui y est coché revient dans Matothèque à la
+  synchronisation : toutes les 15 minutes, ou avec le bouton « Synchroniser ».
+- **Bouton « Listes »** : choisir quelles listes afficher, leur couleur, et la liste « par défaut »
+  qui reçoit les tâches ajoutées sans liste précisée. Une liste partagée (« Maison ») s'ajoute
+  depuis le compte de chacun.
+- **La cloche rappelle les échéances** : une seule notification par jour, pour les tâches du jour
+  et celles en retard depuis moins d'une semaine. Chacun ne reçoit que les siennes. On peut couper
+  ce rappel dans les réglages de la cloche (« Échéances de mes tâches »).
+
+### Choix assumés
+- **Le Synology fait foi.** Matothèque garde une copie pour afficher et rappeler. Si une tâche a
+  été modifiée ailleurs (téléphone, Home Assistant) depuis la dernière synchronisation,
+  Matothèque refuse d'écraser et demande de synchroniser.
+- Une modification ne réécrit **que les champs changés** : les alarmes, catégories et
+  sous-tâches posées depuis le téléphone sont conservées.
+- Les **tâches répétées** se lisent ici, mais se cochent et se modifient depuis l'appli de tâches.
+  Cocher une tâche répétée terminerait toute la série chez certains clients.
+- Les tâches terminées depuis plus de 30 jours et les tâches annulées restent sur le Synology, pas
+  dans Matothèque.
+
+### Étapes applicatives
+1. Dans **Synology Calendar**, créer une liste de tâches (par exemple « Maison »), si ce n'est pas
+   déjà fait.
+2. Dans **Paramètres › Agendas et contacts**, cliquer « Tester » sur le compte Synology, pour que
+   Matothèque découvre la liste.
+3. Dans **Tâches › Listes**, cliquer sur la liste pour l'ajouter.
+
+Restent à venir : la reprise de la liste de courses de Home Assistant (D6b), et la tâche créée
+depuis un mail (D6c, avec l'écran Mails).
+
+---
+
 ## [v1.254.0] — 2026-11-27 — Les lots IA cèdent la carte aux transcriptions Voxtral
 
 ### Modifié

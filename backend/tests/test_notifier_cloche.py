@@ -245,16 +245,17 @@ async def test_preferences_par_personne(client, db_session, auth_on):
     assert next(x for x in r.json()["alertes"] if x["type"] == "rangement_disque")["active"] is False
 
     # Un utilisateur n'a pas les alertes du Rangement, et ne peut pas les régler. Il n'a que les
-    # alertes ouvertes à tous (échéances du planning, 24/11/2026), qu'il peut couper.
+    # alertes ouvertes à tous (échéances du planning, 24/11/2026 ; de ses tâches, D6), qu'il peut couper.
     r = await client.get("/api/notifications/preferences", headers=cu)
-    assert [x["type"] for x in r.json()["alertes"]] == ["jalons_echeance"]
+    assert [x["type"] for x in r.json()["alertes"]] == ["jalons_echeance", "taches_echeance"]
     assert r.json()["seuil_disque_pct"] == 80                                  # celles de A ne le touchent pas
     r = await client.put("/api/notifications/preferences", json=corps, headers=cu)
     assert r.status_code == 403
     r = await client.put("/api/notifications/preferences", headers=cu,
                          json=corps | {"alertes": {"jalons_echeance": False}, "seuil_disque_pct": 80})
     assert r.status_code == 200 and r.json()["alertes"] == [
-        {"type": "jalons_echeance", "libelle": notifier.TYPES["jalons_echeance"]["libelle"], "active": False}]
+        {"type": "jalons_echeance", "libelle": notifier.TYPES["jalons_echeance"]["libelle"], "active": False},
+        {"type": "taches_echeance", "libelle": notifier.TYPES["taches_echeance"]["libelle"], "active": True}]
 
     r = await client.put("/api/notifications/preferences", json=corps | {"silence_fin": "25:00"}, headers=ca)
     assert r.status_code == 422
