@@ -130,7 +130,7 @@ export default function Sidebar({ drawerOpen = false, onClose }: { drawerOpen?: 
       'fixed inset-y-0 left-0 transform transition-transform duration-200 md:static md:translate-x-0 md:w-52 ' +
       (drawerOpen ? 'translate-x-0' : '-translate-x-full')
     }>
-      <div className="p-4 border-b border-gray-700 flex items-center justify-between">
+      <div className="p-4 border-b border-gray-700 flex items-center justify-between shrink-0">
         <div className="flex items-center gap-2.5">
           {/* En thème sombre, on atténue le badge (feuilles blanches pleines) pour retirer la sur-brillance. */}
           <Logo size={32} className="shrink-0 dark:brightness-75" />
@@ -144,7 +144,9 @@ export default function Sidebar({ drawerOpen = false, onClose }: { drawerOpen?: 
           <X size={18} />
         </button>
       </div>
-      <ul className="flex-1 p-2 space-y-0.5">
+      {/* La liste défile quand le menu dépasse la hauteur de l'écran (dossiers et wiki dépliés) :
+          sans `min-h-0`, un enfant flex ne rétrécit pas sous son contenu et le bas était coupé. */}
+      <ul className="flex-1 min-h-0 overflow-y-auto [scrollbar-width:thin] [scrollbar-color:#4b5563_transparent] p-2 space-y-0.5">
         {items.map(({ to, label, Icon }) => to === '/dossiers' ? (
           /* Dossiers — le lien reste un lien (on clique le mot pour aller à la liste) ;
              seul le chevron déplie l'arborescence. Mélanger les deux gestes sur la même
@@ -266,7 +268,7 @@ export default function Sidebar({ drawerOpen = false, onClose }: { drawerOpen?: 
           </Link>
         </li>}
       </ul>
-      <div className="p-3 border-t border-gray-700 text-xs text-gray-500">
+      <div className="p-3 border-t border-gray-700 text-xs text-gray-500 shrink-0">
         Ollama · Tika · pgvector
       </div>
     </nav>
