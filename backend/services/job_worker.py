@@ -63,6 +63,7 @@ GPU_TYPES: frozenset[str] = frozenset({
     "mail_tri",            # catégorie et statut proposés par l'IA locale (plan mails-tri-pj, M4) : un lot de fond
     "mail_indesirables",   # mails douteux tranchés par l'IA locale (plan mails-tri-pj, M2) : un lot de fond
     "briefing",            # briefing « tasse de café » (plan mails/agenda, D8) : IA locale, un texte court
+    "mail_pj", "mail_pj_direct",   # rangement des pièces jointes proposé par l'IA locale (plan mails-tri-pj, M5)
 })
 # `indexation` et `index_connector` ne sont PLUS des tâches GPU (étape 3 du plan lots IA) : depuis que
 # `process_file` diffère l'IA (jobs `ia_enrich` / `ia_embed`), elles ne font que Tika, ClamAV, le
@@ -87,7 +88,8 @@ CLASSES: tuple[str, ...] = ("gpu", "io", "fond")
 # et repartent seules quand il revient (`tika_service.principal_absent`). Le repli du LXC reste aux
 # tâches qu'on attend devant l'écran (dépôt, upload, finalisation d'un scan). Une tâche déjà partie
 # se termine comme avant (avec le repli si besoin) : c'est le flot de la nuit qu'on arrête.
-TIKA_FOND_TYPES: frozenset[str] = frozenset({"sync_source", "indexation", "index_connector", "ia_contenu"})
+TIKA_FOND_TYPES: frozenset[str] = frozenset({"sync_source", "indexation", "index_connector", "ia_contenu",
+                                            "mail_pj"})
 
 
 def classe_tache(type_job: str) -> str:
@@ -112,6 +114,7 @@ INTERACTIF_TYPES: frozenset[str] = frozenset({
     "musique", "video",
     "scan_proposition_direct",   # dossier proposé à l'ouverture de la boîte : l'utilisateur attend
     "briefing",                  # tasse de café (D8) : demandé à l'écran, ou prêt pour le réveil
+    "mail_pj_direct", "mail_pj_ranger",   # « Reproposer » / « Ranger » une pièce jointe de mail (M5)
 })
 
 

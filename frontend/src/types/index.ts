@@ -17,6 +17,8 @@ export interface Document {
   doublon_de?: string | null
   /** L'original, quand la fiche est une copie (détail d'un document uniquement). */
   original?: { id: string; nom: string; chemin: string } | null
+  /** Mails dont une pièce jointe a été rangée dans ce document (M5) — visibles seulement par la personne à qui appartient la boîte. */
+  mails?: { expediteur: string | null; objet: string | null; date: string | null; piece: string }[]
   nom: string
   extension: string
   type_mime?: string

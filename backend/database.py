@@ -188,7 +188,7 @@ async def init_db() -> None:
         return definition is not None and set(re.findall(r"'([^']+)'", definition)) == set(valeurs)
 
     statuts_doc = ("pending", "extracted", "enriched", "error", "catalogued", "absent")
-    sources_doc = ("watch", "upload", "drag_drop", "connector", "wiki", "smb", "synology", "scan")
+    sources_doc = ("watch", "upload", "drag_drop", "connector", "wiki", "smb", "synology", "scan", "mail")
     statuts_job = ("pending", "running", "completed", "failed", "cancelled")
     types_template = ("docx", "pdf", "xlsx")
     _en_sql = lambda vs: ",".join(f"'{v}'" for v in vs)   # noqa: E731 — constantes internes
@@ -200,7 +200,7 @@ async def init_db() -> None:
             f"ALTER TABLE documents ADD CONSTRAINT documents_statut_check "
             f"CHECK (statut IN ({_en_sql(statuts_doc)}))",
         ])
-    # Origine 'scan' (module Scan → GED) : les bases créées via init-db.sql portent un CHECK fermé.
+    # Origines 'scan' (module Scan → GED) et 'mail' (pièce jointe rangée, M5) : init-db.sql portait un CHECK fermé.
     if not await _check_conforme("documents", "documents_source_check", sources_doc):
         await _migration([
             "ALTER TABLE documents DROP CONSTRAINT IF EXISTS documents_source_check",

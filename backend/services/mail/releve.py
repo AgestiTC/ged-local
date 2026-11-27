@@ -285,6 +285,14 @@ async def relever(compte_id) -> dict:
         stats["douteux_en_file"] = await indesirables.enfiler_si_douteux(db, c.id, c.libelle)
         # Des mails qu'aucune règle ne classe : l'IA LOCALE propose catégorie et statut en lot de fond (M4).
         stats["tri_en_file"] = await tri.enfiler_si_besoin(db, c.id, c.libelle)
+        # Des pièces jointes utiles : l'IA LOCALE propose où les ranger, en lot de fond (M5). Un échec ici
+        # ne coûte pas la relève : les PJ attendront la suivante.
+        try:
+            from services.mail import pieces
+            stats["pj_nouvelles"] = await pieces.inventorier(db, c.id)
+            stats["pj_en_file"] = await pieces.enfiler_si_besoin(db, c.id, c.libelle)
+        except Exception as e:  # noqa: BLE001
+            log.warning("Inventaire des pièces jointes en échec", compte=str(c.id), erreur=str(e) or type(e).__name__)
         c.derniere_releve, c.erreur = maintenant, None
         await db.commit()
         log.info("Boîte relevée", compte=str(c.id), **stats)

@@ -143,3 +143,45 @@ class MailListeExpediteur(Base):
     motif: Mapped[str] = mapped_column(Text, nullable=False)
     liste: Mapped[str] = mapped_column(Text, nullable=False)      # blanche | noire
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class MailPiece(Base):
+    """Une pièce jointe UTILE d'un mail relevé (plan mails-tri-pj, M5) : PDF, bureautique, image de
+    document — pas les logos ni les signatures. L'IA LOCALE propose où la ranger (même contrat que les
+    scans : profil, dossier de la liste fermée, nom, tags) ; rien n'est écrit sans un clic.
+
+    Gardée à part du cache des mails : une PJ RANGÉE garde son lien vers le document et ce qu'il faut
+    pour dire d'où elle vient (expéditeur, objet, date) quand le mail sort de la fenêtre de relève —
+    `mail_id` devient alors NULL. Une PJ non rangée dont le mail est sorti est oubliée.
+
+    `statut` : a_proposer (l'IA ne l'a pas encore vue) | a_ranger (proposition faite, ou échouée :
+    `erreur`) | en_cours (rangement demandé) | range | ignore | refuse (antivirus)."""
+
+    __tablename__ = "mail_pieces"
+    __table_args__ = (UniqueConstraint("mail_id", "partie", name="uq_mail_piece_partie"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    compte_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("mail_comptes.id", ondelete="CASCADE"), nullable=False, index=True)
+    mail_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("mail_messages.id", ondelete="SET NULL"), index=True)
+    partie: Mapped[str] = mapped_column(Text, nullable=False)
+    nom: Mapped[str] = mapped_column(Text, nullable=False)
+    type: Mapped[str | None] = mapped_column(Text)
+    taille: Mapped[int | None] = mapped_column(BigInteger)
+    # D'où elle vient, recopié du mail : survit à sa sortie du cache.
+    expediteur: Mapped[str | None] = mapped_column(Text)
+    objet: Mapped[str | None] = mapped_column(Text)
+    date_mail: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    statut: Mapped[str] = mapped_column(Text, nullable=False, default="a_proposer", index=True)
+    sha256: Mapped[str | None] = mapped_column(Text)
+    # Proposition de l'IA (contrat de `scan_proposition.valider_proposition`) + `deja` (même contenu déjà
+    # dans la GED) et `proche` (texte presque identique, v1.240.0) — des informations, jamais des gestes.
+    proposition: Mapped[dict | None] = mapped_column(JSONB)
+    correction: Mapped[dict | None] = mapped_column(JSONB)
+    document_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("documents.id", ondelete="SET NULL"), index=True)
+    chemin: Mapped[str | None] = mapped_column(Text)
+    erreur: Mapped[str | None] = mapped_column(Text)
+    range_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

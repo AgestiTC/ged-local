@@ -22,7 +22,7 @@ import re
 import uuid
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import FileResponse
 from typing import Literal
 
@@ -423,6 +423,7 @@ async def get_documents_stats(db: AsyncSession = Depends(get_db)):
 @router.get("/documents/{document_id}")
 async def get_document(
     document_id: str,
+    request: Request,
     db: AsyncSession = Depends(get_db),
 ):
     """Retourne le détail complet d'un document (avec métadonnées IA si disponibles)."""
@@ -453,7 +454,21 @@ async def get_document(
         )).first()
         if ligne:
             data["original"] = {"id": str(ligne[0]), "nom": ligne[1], "chemin": ligne[2]}
+    data["mails"] = await _mails_d_origine(db, doc.id, getattr(request.state, "utilisateur", None))
     return data
+
+
+async def _mails_d_origine(db: AsyncSession, document_id, qui) -> list[dict]:
+    """Les mails dont une pièce jointe a été rangée dans ce document (plan mails-tri-pj, M5). Une boîte est
+    personnelle : seule la personne à qui appartient la boîte voit d'où vient la pièce."""
+    if qui is None:
+        return []
+    from models.mail import MailCompte, MailPiece
+    lignes = (await db.execute(select(MailPiece.expediteur, MailPiece.objet, MailPiece.date_mail, MailPiece.nom)
+                               .join(MailCompte, MailCompte.id == MailPiece.compte_id)
+                               .where(MailPiece.document_id == document_id, MailCompte.utilisateur_id == qui.id)
+                               .order_by(MailPiece.date_mail.desc().nullslast()).limit(10))).all()
+    return [{"expediteur": e, "objet": o, "date": d.isoformat() if d else None, "piece": n} for e, o, d, n in lignes]
 
 
 _TYPES_ACTIFS = frozenset({

@@ -53,6 +53,7 @@ async def main() -> None:
     from services.mail import releve as _mail_releve  # noqa: F401 — relève des boîtes mail (étape 14)
     from services.mail import indesirables as _mail_indesirables  # noqa: F401 — mails douteux, IA locale (M2)
     from services.mail import tri as _mail_tri  # noqa: F401 — catégorie et statut proposés, IA locale (M4)
+    from services.mail import pieces as _mail_pieces  # noqa: F401 — pièces jointes rangées, IA locale (M5)
     from services.contacts import synchro as _contacts_synchro  # noqa: F401 — synchro des carnets (D4)
     from services.agenda import synchro as _agenda_synchro  # noqa: F401 — synchro des agendas (D5)
     from services.taches import synchro as _taches_synchro  # noqa: F401 — synchro des listes de tâches (D6)

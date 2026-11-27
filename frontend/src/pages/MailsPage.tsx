@@ -10,7 +10,8 @@
  * de la boîte n'est pas branché. Tri (plan mails-tri-pj, M4) : chaque mail a une catégorie et, s'il
  * demande une action, un statut PROPOSÉ (règle ou IA locale) affiché « à confirmer » tant que la personne
  * n'a rien posé ; tuile « Proposés ». Vue remplie (M6) : tuile « Prioritaires », puces de catégories avec
- * compteurs (filtre, combinable avec une tuile), lettres d'info masquables, nombre de pièces jointes.
+ * compteurs (filtre, combinable avec une tuile), lettres d'info masquables, nombre de pièces jointes. Pièces jointes
+ * rangées (M5) : tuile « PJ à ranger » (panneau), et les cartes de rangement dans le volet de lecture.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
@@ -21,6 +22,7 @@ import {
 } from 'lucide-react'
 import AbonnementsMails from '../components/mails/AbonnementsMails'
 import BandeauIndesirable from '../components/mails/BandeauIndesirable'
+import PiecesARanger, { PiecesDuMail } from '../components/mails/PiecesMail'
 import PucesCategories from '../components/mails/PucesCategories'
 import TriMail from '../components/mails/TriMail'
 import {
@@ -43,14 +45,17 @@ const PAGE = 100
 
 type Filtre = 'tous' | 'non_lus' | 'indesirables' | 'proposes' | MailStatut
 
-// `categorie` : la tuile pose un filtre de catégorie au lieu d'un statut (« Prioritaires », M6).
-const TUILES: { cle: Filtre; label: string; compteur: keyof MailTableau['compteurs']; categorie?: string }[] = [
+// `categorie` : la tuile pose un filtre de catégorie au lieu d'un statut (« Prioritaires », M6) ; `panneau` : elle
+// ouvre un panneau à la place des volets (« PJ à ranger », M5).
+const TUILES: { cle: Filtre; label: string; compteur: keyof MailTableau['compteurs']; categorie?: string; panneau?: 'pieces' }[] = [
   { cle: 'non_lus', label: 'Non lus', compteur: 'non_lus' },
   { cle: 'tous', label: 'Prioritaires', compteur: 'prioritaires', categorie: 'prioritaire' },
   { cle: 'a_traiter', label: 'À traiter', compteur: 'a_traiter' },
   { cle: 'a_repondre', label: 'À répondre', compteur: 'a_repondre' },
   // Tri (M4) : statuts proposés par une règle ou l'IA locale, pas encore confirmés (déjà comptés ci-dessus).
   { cle: 'proposes', label: 'Proposés', compteur: 'proposes' },
+  // Pièces jointes (M5) : l'IA locale propose où les ranger, la personne range.
+  { cle: 'tous', label: 'PJ à ranger', compteur: 'pj_a_ranger', panneau: 'pieces' },
   { cle: 'traite', label: 'Traités', compteur: 'traites' },
   // Indésirables (M2) : hors de la vue principale, revus ici.
   { cle: 'indesirables', label: 'Indésirables', compteur: 'indesirables' },
@@ -80,6 +85,7 @@ export default function MailsPage() {
   const [categorie, setCategorie] = useState('')
   const [sansLettres, setSansLettres] = useState(lettresMasquees)
   const [abonnementsOuvert, setAbonnementsOuvert] = useState(false)
+  const [piecesOuvert, setPiecesOuvert] = useState(false)
   const [recherche, setRecherche] = useState('')
   const [messages, setMessages] = useState<MailResume[]>([])
   const [total, setTotal] = useState(0)
@@ -236,7 +242,7 @@ export default function MailsPage() {
             className="w-full text-sm border border-gray-200 rounded-md pl-7 pr-2 py-1.5" />
         </label>
         <div className="ml-auto flex items-center gap-2">
-          <button type="button" onClick={() => setAbonnementsOuvert(o => !o)} aria-pressed={abonnementsOuvert}
+          <button type="button" onClick={() => { setPiecesOuvert(false); setAbonnementsOuvert(o => !o) }} aria-pressed={abonnementsOuvert}
             title="Les lettres d'info, un expéditeur par ligne : tout marquer lu, se désinscrire"
             className={clsx('flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-md border hover:bg-gray-50',
               abonnementsOuvert ? 'border-blue-400 bg-blue-50' : 'border-gray-200')}>
@@ -261,13 +267,16 @@ export default function MailsPage() {
       ))}
 
       {/* Tuiles de compteurs (cliquables = filtre) */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2">
+      <div className="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-9 gap-2">
         {TUILES.map(t => {
           // « Total » = ni statut ni catégorie ; « Prioritaires » = la catégorie ; une tuile de statut se
-          // combine avec la catégorie choisie dans les puces.
-          const actif = t.categorie ? categorie === t.categorie && filtre === 'tous'
-            : t.cle === 'tous' ? filtre === 'tous' && !categorie : filtre === t.cle
+          // combine avec la catégorie choisie dans les puces ; « PJ à ranger » ouvre son panneau.
+          const actif = t.panneau ? piecesOuvert
+            : t.categorie ? categorie === t.categorie && filtre === 'tous'
+              : t.cle === 'tous' ? filtre === 'tous' && !categorie && !piecesOuvert : filtre === t.cle
           const cliquer = () => {
+            if (t.panneau) { setAbonnementsOuvert(false); setPiecesOuvert(o => !o); return }
+            setPiecesOuvert(false)
             if (t.categorie) { setFiltre('tous'); setCategorie(actif ? '' : t.categorie) }
             else if (t.cle === 'tous') { setFiltre('tous'); setCategorie('') }
             else {
@@ -281,7 +290,7 @@ export default function MailsPage() {
                 actif ? 'border-blue-400 bg-blue-50' : 'border-gray-200 bg-white hover:bg-gray-50')}>
               <div className="text-xl font-semibold text-gray-800">{tableau?.compteurs[t.compteur] ?? '—'}</div>
               <div className="text-xs text-gray-500">
-                {t.label}{t.cle === 'tous' && !t.categorie && tableau ? ` (${tableau.fenetre_jours} j)` : ''}
+                {t.label}{t.cle === 'tous' && !t.categorie && !t.panneau && tableau ? ` (${tableau.fenetre_jours} j)` : ''}
               </div>
             </button>
           )
@@ -300,10 +309,15 @@ export default function MailsPage() {
           onChange={() => { void chargerTableau(); void chargerListe() }} />
       )}
 
+      {/* Pièces jointes à ranger (M5) : à la place des volets tant qu'il est ouvert. */}
+      {piecesOuvert && (
+        <PiecesARanger compteId={compteId} onFermer={() => setPiecesOuvert(false)} onChange={chargerTableau} />
+      )}
+
       {/* Liste | séparateur réglable | lecture. Sur petit écran, les volets s'empilent (pas de séparateur). */}
       <div ref={zoneVolets} style={{ '--mails-liste': `${largeurListe}%` } as CSSProperties}
         className={clsx('flex-1 min-h-0 grid grid-cols-1 gap-3 lg:gap-0 lg:grid-cols-[minmax(280px,var(--mails-liste))_14px_minmax(0,1fr)]',
-          abonnementsOuvert && 'hidden')}>
+          (abonnementsOuvert || piecesOuvert) && 'hidden')}>
         {/* Liste */}
         <section className="min-h-0 flex flex-col border border-gray-200 rounded-lg bg-white overflow-hidden">
           <div className="flex items-center gap-2 px-3 py-2 border-b border-gray-100 text-xs text-gray-500">
@@ -445,6 +459,7 @@ function VoletLecture({ m, l, boite, enCours, erreur, onStatut, onJugement, onTr
       </div>
       <BandeauIndesirable m={m} onChange={onJugement} />
       <TriMail m={m} onStatut={onStatut} onChange={onTri} />
+      {(m.nb_pj ?? (m.a_pj ? 1 : 0)) > 0 && <PiecesDuMail key={m.id} mailId={m.id} onChange={onJugement} />}
       {enCours && (
         <div className="flex-1 flex items-center justify-center text-sm text-gray-400 gap-2">
           <Loader2 size={16} className="animate-spin" /> Lecture sur la boîte…

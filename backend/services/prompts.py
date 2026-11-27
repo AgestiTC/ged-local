@@ -802,6 +802,39 @@ _enregistrer(Prompt(
 ))
 
 _enregistrer(Prompt(
+    cle="mail.pj_rangement",
+    usage="analyse",
+    sortie="json",
+    description="Mails : reconnaissance d'une pièce jointe (type, émetteur, date, objet) et proposition de rangement — "
+                "profil, dossier de la liste fermée, nom, tags ; même contrat que les scans. IA locale seulement "
+                "(services/mail/pieces.py ; plan mails-tri-pj, M5).",
+    texte="Tu aides une famille à ranger les pièces jointes de ses mails. Tu lis le texte d'une pièce jointe "
+    "et d'où elle vient, et tu proposes où la ranger. Tu n'inventes RIEN : un champ que le texte ne montre pas "
+    "vaut null.\n\n"
+    "Profils de rangement (nom — mots-clés) :\n{profils}\n\n"
+    "Dossiers autorisés, par profil (recopie EXACTEMENT un chemin de cette liste) :\n{destinations}\n\n"
+    "{indices}"
+    "{exemples}"
+    "Le mail qui porte la pièce :\n{mail}\n\n"
+    "Texte de la pièce jointe (peut être tronqué) :\n\"\"\"\n{texte}\n\"\"\"\n\n"
+    "Règles :\n"
+    "- \"profil\" : le nom exact d'un profil de la liste, ou null si aucun ne convient ;\n"
+    "- \"destination\" : un chemin de la liste, rattaché à ce profil, le plus précis qui convient ; null sinon ;\n"
+    "- \"date\" : la date du document (émission), au format AAAA-MM-JJ, ou null ;\n"
+    "- \"nom\" : un nom de fichier court et parlant, SANS extension, de la forme AAAA-MM-JJ_emetteur_objet "
+    "(ex. 2026-11-12_EDF_facture-electricite-octobre) ; null si rien ne le permet ;\n"
+    "- \"tags\" : 0 à 5 mots courts, en français, utiles pour retrouver la pièce ;\n"
+    "- \"nouveau_profil\" : seulement si \"profil\" est null, un profil à créer {{\"nom\", \"destination\"}} ; sinon null ;\n"
+    "- \"confiance\" : entre 0 et 1, basse si le texte est pauvre ou ambigu (une pièce sans texte lisible : 0,3 au plus).\n\n"
+    "Réponds UNIQUEMENT par un objet JSON, en français, sans texte autour :\n"
+    '{{"type": str|null, "emetteur": str|null, "date": str|null, "objet": str|null, "nom": str|null, '
+    '"profil": str|null, "destination": str|null, "tags": [str], '
+    '"nouveau_profil": {{"nom": str, "destination": str}}|null, '
+    '"confiance": nombre, "raison": "<une phrase : les indices lus>"}}',
+    variables=("profils", "destinations", "indices", "exemples", "mail", "texte"),
+))
+
+_enregistrer(Prompt(
     cle="regroupement.defaut",
     usage="rapport",
     sortie="texte",
