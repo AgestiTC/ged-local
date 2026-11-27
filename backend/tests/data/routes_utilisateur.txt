@@ -257,3 +257,13 @@ POST /api/mail/abonnements/desinscrire
 POST /api/mail/messages/{mid}/indesirable
 PUT /api/agenda/evenements/{eid}
 GET /api/agenda/contact/{cid}
+GET /api/taches/listes
+POST /api/taches/listes
+PATCH /api/taches/listes/{lid}
+DELETE /api/taches/listes/{lid}
+POST /api/taches/listes/{lid}/synchroniser
+POST /api/taches/synchroniser
+GET /api/taches
+POST /api/taches
+PATCH /api/taches/{tid}
+DELETE /api/taches/{tid}

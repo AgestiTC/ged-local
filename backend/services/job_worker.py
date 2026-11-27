@@ -343,6 +343,7 @@ _rattrapage_task: asyncio.Task | None = None   # rattrapage de nuit (erreurs, an
 _mail_releve_task: asyncio.Task | None = None  # relève périodique des boîtes mail (étape 14)
 _contacts_task: asyncio.Task | None = None  # synchro périodique des carnets de contacts (D4)
 _agenda_task: asyncio.Task | None = None  # synchro périodique des agendas (D5)
+_taches_task: asyncio.Task | None = None  # synchro périodique des listes de tâches (D6)
 
 
 def register(job_type: str):
@@ -937,6 +938,12 @@ async def _jalons_scheduler() -> None:
                 await alertes_jalons.signaler_echeances(db)
         except Exception as e:  # noqa: BLE001
             log.warning("Contrôle des échéances du planning échoué", erreur=str(e))
+        try:
+            from services.taches import alertes as alertes_taches
+            async with AsyncSessionLocal() as db:
+                await alertes_taches.signaler(db)
+        except Exception as e:  # noqa: BLE001
+            log.warning("Contrôle des échéances des tâches échoué", erreur=str(e))
         await asyncio.sleep(3600)
 
 
@@ -1365,6 +1372,11 @@ async def start() -> None:
         from services.agenda import synchro as _agenda
         global _agenda_task
         _agenda_task = asyncio.create_task(_agenda.planificateur())
+    # Synchro des listes de tâches (D6) : là où sa tâche est enregistrée.
+    if "taches_synchro" in _HANDLERS:
+        from services.taches import synchro as _taches
+        global _taches_task
+        _taches_task = asyncio.create_task(_taches.planificateur())
     log.info("Worker de jobs démarré", concurrence_gpu=CONCURRENCE_GPU, concurrence_io=CONCURRENCE_IO,
              handlers=sorted(_HANDLERS))
 

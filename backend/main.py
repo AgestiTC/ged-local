@@ -23,6 +23,7 @@ from routers import doc_applications, journal_questions, prompts_systeme, regles
 from routers import dav as dav_router
 from routers import contacts as contacts_router
 from routers import agenda as agenda_router
+from routers import taches as taches_router
 from routers import mail as mail_router
 from routers import assistant, audit, bookstack, compare, conges, connectors, corbeille, documents, dossiers, duplicates, emploi_domicile, emploi_domicile_contrats, emploi_domicile_journal, emploi_domicile_visites, export, extract, fiscalite, folders, generate, huggingface, jobs, links, maison, musique, organize, passerelle, projets, video, presentations, prompts, rapports, regroupements, scan, search, sources, system, templates, upload, wiki
 from services.ollama_service import ErreurGeco, OllamaService
@@ -354,6 +355,7 @@ app.include_router(journal_questions.router, prefix=API_PREFIX, tags=["Journal d
 app.include_router(dav_router.router, prefix=API_PREFIX, tags=["Agendas et contacts"])
 app.include_router(contacts_router.router, prefix=API_PREFIX, tags=["Contacts"])
 app.include_router(agenda_router.router, prefix=API_PREFIX, tags=["Agenda"])
+app.include_router(taches_router.router, prefix=API_PREFIX, tags=["Tâches"])
 app.include_router(mail_router.router, prefix=API_PREFIX, tags=["Mails"])
 
 

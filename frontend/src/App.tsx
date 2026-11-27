@@ -13,6 +13,7 @@ const ScansPage = lazy(() => import('./pages/ScansPage'))
 const MailsPage = lazy(() => import('./pages/MailsPage'))
 const ContactsPage = lazy(() => import('./pages/ContactsPage'))
 const AgendaPage = lazy(() => import('./pages/AgendaPage'))
+const TachesPage = lazy(() => import('./pages/TachesPage'))
 const DocApplicationsPage = lazy(() => import('./pages/DocApplicationsPage'))
 const LinksPage = lazy(() => import('./pages/LinksPage'))
 const RegroupementsPage = lazy(() => import('./pages/RegroupementsPage'))
@@ -70,6 +71,13 @@ export default function App() {
             <ErrorBoundary>
               <Suspense fallback={<PageLoader />}>
                 <AgendaPage />
+              </Suspense>
+            </ErrorBoundary>
+          } />
+          <Route path="taches" element={
+            <ErrorBoundary>
+              <Suspense fallback={<PageLoader />}>
+                <TachesPage />
               </Suspense>
             </ErrorBoundary>
           } />
