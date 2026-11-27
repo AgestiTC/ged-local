@@ -219,8 +219,51 @@ Icône avec le nombre de mails **prioritaires non traités** (toutes boîtes acc
 *Mes mails* filtré ; rafraîchie par la cloche existante (pas d'interrogation supplémentaire).
 - **Acceptation** : le compteur baisse quand un mail est traité, sans recharger ; il ne compte que les boîtes de l'utilisateur et les boîtes partagées dont il est membre.
 
-### Étapes 16 à 19 (phase C, inchangées)
-Rédaction et envoi, PJ vers la GED, brouillon de réponse IA, tests de bout en bout et
+### Étapes 16 et 18 — « Répondre » : la fenêtre de réponse, précisée par Thomas le 27/11
+Capture de son outil professionnel, **à reproduire** (même disposition, mêmes gestes). Les deux
+étapes livrent une seule fenêtre : la rédaction et l'envoi (16), et le brouillon de l'IA (18).
+
+**La fenêtre « ↩ Répondre — *objet du mail* »**, de haut en bas :
+
+1. **Répondre à** : l'adresse, pré-remplie par `Reply-To` sinon `From`, modifiable.
+2. **Consigne pour l'IA** : un champ d'une ligne (« tutoie la cliente et appelle-la par son
+   prénom… ») et un bouton violet **« ✨ Rédiger »**. Sans consigne, l'IA répond au mail tel quel.
+3. **Bandeau d'origine** (fond violet clair), dès qu'un texte vient de l'IA : *« Réponse préparée
+   par l'IA locale le JJ/MM/AAAA HH:MM au nom de Prénom NOM : relisez et adaptez avant d'envoyer.
+   « Rédiger » en produit une nouvelle version avec votre consigne. »*
+4. **Le texte de la réponse**, grand champ modifiable, librement corrigé à la main. « Rédiger »
+   de nouveau remplace le texte (après confirmation s'il a été modifié à la main).
+5. **Signature ajoutée automatiquement** : affichée en dessous, non modifiable ici, ajoutée à
+   l'envoi. Dans Matothèque, elle vient de la **boîte** (Paramètres › Mes boîtes, nouveau champ
+   « Signature »), sinon du nom de la personne connectée.
+6. Une ligne d'aide : *« Brouillon = déposé dans votre boîte, à relire et envoyer depuis votre
+   client mail. « Envoyer maintenant » part immédiatement (journalisé). »*
+7. Trois boutons : **Annuler** (gris) · **« ✎ Créer le brouillon »** (vert canard) ·
+   **« ➤ Envoyer maintenant »** (rouge).
+
+**Ce que fait chaque bouton :**
+
+| Bouton | Effet | Garde-fous |
+|---|---|---|
+| ✨ Rédiger | IA **LOCALE** (usage `mail_reponse`, consigne au registre `mail.reponse`) : mail d'origine (borné) + consigne + nom de la personne → texte de réponse. | Jamais GECO (D-8) ; rien n'est envoyé ; on peut rédiger sans IA (champ vide, on écrit soi-même). |
+| Créer le brouillon | `IMAP APPEND` dans le dossier **Brouillons** de la boîte (SPECIAL-USE `\Drafts`, sinon nom connu), drapeau `\Draft`, en-têtes `In-Reply-To` / `References` pour rester dans la conversation. | Une écriture dans la boîte, faite par un clic ; journalisée. |
+| Envoyer maintenant | SMTP de la boîte (réglé à l'étape 13), même en-têtes, copie déposée dans **Envoyés** (`\Sent`) si le serveur ne le fait pas lui-même. Le mail d'origine passe « traité · par qui ». | Bouton absent si la boîte n'a pas de SMTP ; **journal d'envoi** (qui, quand, à qui, objet — jamais le corps) ; un seul envoi par clic (bouton désactivé pendant l'envoi). |
+
+**Acceptation** : sur une boîte de test (GreenMail/Dovecot jetable) :
+- « Rédiger » produit un texte, et le bandeau donne la date et le nom ;
+- « Créer le brouillon » dépose un mail dans Brouillons, avec les bons `In-Reply-To` et `References` ;
+- « Envoyer maintenant » envoie une seule fois et écrit la ligne du journal ;
+- une boîte sans SMTP n'offre que le brouillon ;
+- un modèle GECO pour `mail_reponse` est refusé.
+
+**Questions ouvertes (à trancher avant de coder)** :
+- **R-1** — La signature est-elle propre à chaque **boîte** (proposé) ou à chaque **personne** ?
+- **R-2** — « Envoyer maintenant » demande-t-il une confirmation ? Proposé : **non**, car le bouton
+  rouge et la ligne d'aide suffisent, comme sur la capture.
+- **R-3** — Les **pièces jointes** en réponse et le transfert avec PJ : à faire plus tard (hors 16/18).
+
+### Étapes 17 et 19 (phase C)
+PJ vers la GED (faite par le plan mails-tri-pj, M5, v1.260.0) ; tests de bout en bout et
 documentation — la doc couvre aussi D1 à D9 (guide DAVx⁵, blueprints HA).
 
 ## 6. Risques
