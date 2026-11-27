@@ -2348,10 +2348,9 @@ démarrage. Le reste du LXC répondait : ni disque (27 %), ni mémoire (pas de c
   3. Stockage des liens validés en base (table `document_liens` : source, cible, type
      « facture-de / commande-de », score). Recherche « trouve le doc lié » via ces liens.
       À cadrer dans un plan dédié.
-- [x] *(audit 24/11 : livré v1.39.0 (services/connectors/remarkable.py) — jamais validé sur un vrai compte.)* **Connecteur reMarkable** *(NOTE utilisateur 01/07 — pour plus tard)* : connexion avec la
-      tablette **reMarkable** (via son API cloud) pour **importer** notes/PDF annotés dans la GED
-      (et éventuellement pousser des documents vers l'appareil). À cadrer : auth (token), sens de
-      synchro ; sortie Internet → garde-fou « Demandes Mise à jour internet ».
+- [x] *(audit 24/11 : livré v1.39.0 (services/connectors/remarkable.py) — jamais validé sur un vrai compte.)* **Connecteur reMarkable** *(NOTE utilisateur 01/07 — pour plus tard)* → **repris et
+      développé le 27/11/2026** dans l'épic « Menu REMARKABLE » (chantiers cadrés) :
+      [docs/plan-remarkable.md](docs/plan-remarkable.md). Le cloud n'y est plus qu'un repli.
 - [x] *(audit 24/11 : livré autrement en v1.37.0 : transcription par un serveur compatible OpenAI (Voxtral via le proxy 8012).)* **Connecteur openplaud (transcription audio via Voxtral)** : ajouter dans Paramètres une
       **URL openplaud** (service de transcription audio existant) pour que Matothèque envoie les
       **fichiers audio** à transcrire via **Voxtral** — évite de recréer une connexion Voxtral
@@ -3117,6 +3116,27 @@ par défaut.** Prérequis strict : **authentification active** (sinon le module 
 - [x] **Étape 17 — PJ vers la GED et tri automatique** (règles explicites, l'IA propose, l'humain valide) — fait le 27/11 par le plan [mails-tri-pj](docs/plan-mails-tri-pj.md) : tri M4 (v1.253.0), PJ rangées M5 (v1.260.0)
 - [x] **Étape 18 — Brouillon de réponse IA** validé par un humain, aucun envoi sans clic — fait le 27/11 (v1.262.0) : « ✨ Rédiger » avec consigne, IA locale (usage `rapport`, consigne `mail.reponse`), jamais GECO
 - [ ] **Étape 19 — Tests de bout en bout et documentation** des deux modules
+
+### 📓 Épic — Menu « REMARKABLE » : notes manuscrites (plan écrit, POUR PLUS TARD)
+
+- [ ] **Chantier complet** (étapes 0 à 9) — demandé le 27/11/2026 ; rien n'est codé.
+
+Plan : [docs/plan-remarkable.md](docs/plan-remarkable.md) (format prêt pour `/ecc:plan-orchestrate`).
+Récupérer les notes de la tablette **en local** (SSH en Wi-Fi ou dépôt manuel ; le cloud seulement en
+repli, comme sortie Internet confirmée), les **transcrire** avec le modèle de vision local, les
+**corriger** (proposition IA, validée par Thomas), puis les **ranger** via le module Rangement avec
+une proposition de dossier par l'IA. Réglage dans Paramètres › **Intégrations**.
+
+- [ ] **Étape 0 — Cadrage** : modèle de tablette (Paper Pro : SSH = mode développeur, qui efface la tablette), mode d'accès, sens de synchro
+- [ ] **Étape 1 — Données et réglages** (`remarkable_appareils`, `remarkable_notes`, section Intégrations)
+- [ ] **Étape 2 — Client de la tablette** (transport injectable, fausse tablette pour les tests, lecture seule)
+- [ ] **Étape 3 — Rendu des pages** (`.rm` v6 → PDF pour la GED + PNG pour la vision, `rmscene`/`rmc` épinglés)
+- [ ] **Étape 4 — Transcription manuscrite** (usage `transcription_manuscrit`, Markdown, `[?]` sur l'illisible)
+- [ ] **Étape 5 — Menu REMARKABLE** (arborescence, statuts, vue côte à côte manuscrit | transcription)
+- [ ] **Étape 6 — Correction de la note** (enregistrement auto, différences IA à accepter, brut conservé)
+- [ ] **Étape 7 — Ranger la note** (IA propose dossier, nom et tags ; déplacement par `deplacements.py`) — **dépend de l'épic Rangement, étapes 8 à 10** ; d'ici là, tags seulement
+- [ ] **Étape 8 — (option) Envoyer un document vers la tablette** (action confirmée)
+- [ ] **Étape 9 — Recette, aide utilisateur, livraison**
 
 ## 📝 Backlog — idées à cadrer (besoins 4+)
 
