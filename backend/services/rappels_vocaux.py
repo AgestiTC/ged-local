@@ -31,6 +31,8 @@ DOMAINES = {"calendar": "calendriers", "person": "personnes", "assist_satellite"
             "media_player": "lecteurs", "tts": "voix"}
 MOTIF_ENTITE = re.compile(r"^[a-z_]+\.[a-z0-9_]+$")
 MOTIF_HEURE = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
+# Capteurs qui peuvent réveiller le briefing du matin (D8) : mouvement, occupation, présence.
+CLASSES_CAPTEUR = {"motion", "occupancy", "presence"}
 MESSAGE_ESSAI = "Ceci est un essai des rappels de rendez-vous de Matothèque."
 
 
@@ -39,14 +41,20 @@ class ErreurHA(Exception):
 
 
 def analyser_entites(etats: list) -> dict:
-    """`/api/states` → {calendriers, personnes, satellites, lecteurs, voix} : [{entity_id, nom, etat}]."""
+    """`/api/states` → {calendriers, personnes, satellites, lecteurs, voix, capteurs} : [{entity_id, nom, etat}]."""
     sortie: dict[str, list] = {v: [] for v in DOMAINES.values()}
+    sortie["capteurs"] = []
     for e in etats or []:
         eid = str(e.get("entity_id") or "")
         domaine = eid.split(".", 1)[0]
-        if domaine in DOMAINES and MOTIF_ENTITE.match(eid):
-            sortie[DOMAINES[domaine]].append({"entity_id": eid, "etat": e.get("state"),
-                                              "nom": (e.get("attributes") or {}).get("friendly_name") or eid})
+        attributs = e.get("attributes") or {}
+        if not MOTIF_ENTITE.match(eid):
+            continue
+        ligne = {"entity_id": eid, "etat": e.get("state"), "nom": attributs.get("friendly_name") or eid}
+        if domaine in DOMAINES:
+            sortie[DOMAINES[domaine]].append(ligne)
+        elif domaine == "binary_sensor" and attributs.get("device_class") in CLASSES_CAPTEUR:
+            sortie["capteurs"].append(ligne)
     for liste in sortie.values():
         liste.sort(key=lambda x: str(x["nom"]).lower())
     return sortie
@@ -124,6 +132,61 @@ def automatisation(r: dict, nom: str = "") -> str:
         lignes += ["  - condition: time", f'    after: "{fin}:00"', f'    before: "{debut}:00"']
     lignes += ["action:", *_action(r, message)]
     return "\n".join(lignes) + "\n"
+
+
+def nom_technique(nom: str) -> str:
+    """« Camille Dupont » → « camille_dupont » (nom de commande / de secret HA). PURE."""
+    import unicodedata
+    t = unicodedata.normalize("NFKD", nom or "").encode("ascii", "ignore").decode().lower()
+    return re.sub(r"[^a-z0-9]+", "_", t).strip("_")[:30]
+
+
+def automatisation_briefing(r: dict, *, base: str, nom: str = "", heure: str = "07:30",
+                            capteur: str | None = None) -> dict:
+    """
+    Briefing du matin lu par Home Assistant (D8) — trois morceaux à coller : la ligne du jeton dans
+    `secrets.yaml`, la commande REST dans `configuration.yaml`, l'automatisation. Déclencheur : le premier
+    mouvement du matin (capteur, une fois par jour entre 6 h et 11 h) ou une heure fixe ; condition : la
+    personne est à la maison (HA décide, comme D7). Réutilise la personne et le haut-parleur des rappels.
+    """
+    manques = [m for m in verifier(r) if m != "l'agenda"]
+    if manques:
+        raise ValueError("Choisissez d'abord, dans les rappels vocaux : " + ", ".join(manques) + ".")
+    if not re.match(r"^https?://[^\s/]+$", base or ""):
+        raise ValueError("Adresse de Matothèque invalide.")
+    if not MOTIF_HEURE.match(heure or ""):
+        raise ValueError(f"Heure invalide : {heure!r} (HH:MM attendu).")
+    if capteur and not (capteur.startswith("binary_sensor.") and MOTIF_ENTITE.match(capteur)):
+        raise ValueError("Capteur invalide (binary_sensor.* attendu).")
+    suffixe = nom_technique(nom)
+    commande = "matotheque_briefing" + (f"_{suffixe}" if suffixe else "")
+    secrets = f'{commande}: "Bearer COLLEZ_ICI_LE_JETON"\n'
+    configuration = "\n".join([
+        "rest_command:", f"  {commande}:", f'    url: "{base}/api/briefing/voix"', "    method: GET",
+        "    headers:", f"      Authorization: !secret {commande}", "    timeout: 20"]) + "\n"
+    titre = "Matothèque — briefing du matin" + (f" ({nom})" if nom else "")
+    lignes = [f"alias: {_chaine(titre)}",
+              "description: " + _chaine(
+                  "Généré par Matothèque. Lit le briefing du jour " +
+                  (f"au premier passage devant {capteur} (entre 06:00 et 11:00)" if capteur else f"à {heure}") +
+                  f", seulement si {r['personne']} est à la maison."),
+              "mode: single", "trigger:"]
+    if capteur:
+        lignes += ["  - platform: state", f"    entity_id: {capteur}", '    to: "on"']
+    else:
+        lignes += ["  - platform: time", f'    at: "{heure}:00"']
+    lignes += ["condition:", "  - condition: state", f"    entity_id: {r['personne']}", "    state: home"]
+    if capteur:
+        lignes += ["  - condition: time", '    after: "06:00:00"', '    before: "11:00:00"',
+                   "  - condition: template",
+                   "    value_template: >-",
+                   "      {{ this.attributes.last_triggered is none or",
+                   "         as_local(this.attributes.last_triggered).date() != now().date() }}"]
+    lignes += ["action:", f"  - service: rest_command.{commande}", "    response_variable: briefing",
+               "  - condition: template", "    value_template: \"{{ briefing['status'] == 200 }}\"",
+               *_action(r, ["      message: \"{{ briefing['content']['texte'] }}\""])]
+    return {"secrets": secrets, "configuration": configuration, "automatisation": "\n".join(lignes) + "\n",
+            "commande": commande}
 
 
 # ─── Réseau ───────────────────────────────────────────────────────────────────────────

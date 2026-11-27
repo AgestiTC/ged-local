@@ -782,6 +782,26 @@ _enregistrer(Prompt(
 ))
 
 _enregistrer(Prompt(
+    cle="assistant.briefing",
+    usage="resume",
+    sortie="texte",
+    description="Briefing « tasse de café » : les faits du jour (agenda, tâches, mails prioritaires, échéances) "
+                "en un petit texte lu à voix haute. IA locale seulement ; une heure absente des faits = réponse "
+                "rejetée, la liste sans IA est servie (services/briefing.py ; plan mails/agenda, D8).",
+    texte="Tu prépares le briefing du matin d'une personne, lu à voix haute par un assistant vocal pendant "
+    "qu'elle boit son café. Nous sommes {jour}.\n\n"
+    "Voici TOUT ce que tu sais de sa journée :\n\"\"\"\n{faits}\n\"\"\"\n\n"
+    "Règles :\n"
+    "- n'utilise QUE ces faits : aucun rendez-vous, aucune heure, aucun nom, aucune tâche en plus ;\n"
+    "- commence par le plus important (rendez-vous avec leur heure, tâches en retard, mails prioritaires) ;\n"
+    "- 120 mots au plus, des phrases courtes et chaleureuses, en français, en tutoyant ;\n"
+    "- écris les heures comme « 9 h 30 » ;\n"
+    "- pas de liste à puces, pas de Markdown, pas d'émoji : ce texte sera PRONONCÉ.\n\n"
+    "Réponds UNIQUEMENT par le texte du briefing.",
+    variables=("jour", "faits"),
+))
+
+_enregistrer(Prompt(
     cle="regroupement.defaut",
     usage="rapport",
     sortie="texte",

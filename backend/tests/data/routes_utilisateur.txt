@@ -274,3 +274,9 @@ PUT /api/rappels/reglages
 GET /api/rappels/home-assistant
 POST /api/rappels/tester
 GET /api/rappels/automatisation
+GET /api/assistant/briefing
+POST /api/assistant/briefing
+GET /api/assistant/briefing/acces
+POST /api/assistant/briefing/acces
+DELETE /api/assistant/briefing/acces
+GET /api/assistant/briefing/home-assistant

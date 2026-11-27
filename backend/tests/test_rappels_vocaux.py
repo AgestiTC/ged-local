@@ -66,7 +66,7 @@ class TestAutomatisation:
             {"entity_id": "media_player.cuisine", "state": "off", "attributes": {"friendly_name": "Cuisine"}}])
         assert [x["entity_id"] for x in e["personnes"]] == ["person.camille"]
         assert e["personnes"][0]["etat"] == "home" and e["lecteurs"][0]["nom"] == "Cuisine"
-        assert set(e) == {"calendriers", "personnes", "satellites", "lecteurs", "voix"}
+        assert set(e) == {"calendriers", "personnes", "satellites", "lecteurs", "voix", "capteurs"}
 
 
 # ─── Routes ───────────────────────────────────────────────────────────────────────────

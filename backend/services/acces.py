@@ -55,6 +55,9 @@ LISTE_BLANCHE = frozenset({
     "/api/version", "/healthz",
     "/api/auth/login", "/api/auth/callback", "/api/auth/logout", "/api/auth/me",
     "/api/passerelle/publish",
+    # Briefing lu par Home Assistant (D8) : SON jeton personnel (dépendance `personne_du_jeton`), ni
+    # session ni jeton d'automate ; il n'ouvre que le briefing de sa personne.
+    "/api/briefing/voix",
 })
 SANS_CSRF = frozenset({"/api/passerelle/publish"})
 
@@ -107,7 +110,9 @@ INTERDIT_AUX_JETONS = ("/api/auth/*", "/api/fiscalite/*", "/api/emploi-domicile/
                        # Tâches (D6) : listes personnelles (Home Assistant passe par CalDAV, pas par ici).
                        "/api/taches", "/api/taches/*",
                        # Rappels vocaux (D7) : réglages personnels + annonce sur les enceintes.
-                       "/api/rappels/*")
+                       "/api/rappels/*",
+                       # Briefing (D8) : le résumé personnel du jour (Home Assistant a son propre jeton).
+                       "/api/assistant/briefing", "/api/assistant/briefing/*")
 
 # Jetons de POSTE (agent Go du rangement) — décision d'architecture n° 2 : un jeton de portée `agent`
 # n'atteint QUE ce préfixe, et ce préfixe n'accepte QUE ces jetons (ni session, ni autre jeton).
