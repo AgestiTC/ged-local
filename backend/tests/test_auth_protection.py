@@ -136,7 +136,8 @@ class TestDemarrageAFroid:
 # ─── Liste blanche stricte ────────────────────────────────────────────────────
 
 ATTENDUE = {"/api/version", "/healthz", "/api/auth/login", "/api/auth/callback",
-            "/api/auth/logout", "/api/auth/me", "/api/passerelle/publish"}
+            "/api/auth/logout", "/api/auth/me", "/api/passerelle/publish",
+            "/api/briefing/voix"}   # jeton PERSONNEL du briefing (D8), vérifié par la route
 
 
 class TestListeBlanche:

@@ -1,0 +1,370 @@
+"""
+Briefing « tasse de café » — plan mails/agenda, D8 (27/11/2026)
+================================================================
+Le résumé du jour d'une personne, lisible à voix haute :
+
+1. `collecter()` lit les FAITS en base (lecture seule) : rendez-vous et anniversaires du jour (agendas
+   actifs de la personne), tâches du jour et en retard (7 jours, comme la cloche), mails PRIORITAIRES
+   pas encore traités (ses boîtes, vue principale de « Mes mails »), échéances des dossiers dans la
+   semaine (planning du foyer) ;
+2. `liste_brute()` (PURE) les met en phrases SANS IA. Rien à dire → « Rien de prévu aujourd'hui » ;
+3. `generer()` demande à l'IA LOCALE (prompt `assistant.briefing` du registre, usage « resume ») d'en
+   faire un petit texte parlé. Jamais GECO : un briefing ne contient que des données personnelles
+   (décision D-8). Garde-fous : rien à dire → pas d'IA du tout ; réponse vide, trop longue, ou citant une
+   heure absente des faits → on garde la liste (l'IA ne doit RIEN inventer) ;
+4. le résultat est rangé dans `briefings` (un par personne et par jour, remplacé).
+
+Généré par le worker (job `briefing`, classe GPU, servi avant les lots : on l'attend devant l'écran)
+vers 6 h pour chaque personne qui a un agenda, une liste de tâches ou une boîte mail, et à la demande.
+"""
+from __future__ import annotations
+
+import re
+import uuid
+from dataclasses import dataclass, field
+from datetime import date, datetime, time, timedelta
+from zoneinfo import ZoneInfo
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from logger import get_logger
+
+log = get_logger(__name__)
+
+TYPE_JOB = "briefing"
+CLE_PROMPT = "assistant.briefing"
+USAGE_MODELE = "resume_modele"
+FUSEAU = ZoneInfo("Europe/Paris")
+HEURE_MATIN = 6            # le briefing du jour est préparé à partir de 6 h…
+HEURE_LIMITE_MATIN = 12    # …et plus après midi (on ne réveille pas l'IA l'après-midi pour rien)
+JOURS_JALONS = 7
+MAILS_MAX = 5
+MAILS_JOURS = 30
+TEXTE_MAX = 1500
+TOKENS_REPONSE = 400
+RIEN = "Rien de prévu aujourd'hui : ni rendez-vous, ni tâche, ni mail prioritaire."
+
+_JOURS = ("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche")
+_MOIS = ("janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre",
+         "octobre", "novembre", "décembre")
+
+
+def date_parlee(d: date) -> str:
+    return f"{_JOURS[d.weekday()]} {d.day}{'ᵉʳ' if d.day == 1 else ''} {_MOIS[d.month - 1]}"
+
+
+@dataclass
+class Faits:
+    """Ce que le briefing a le droit de dire. Découplé de l'ORM : `liste_brute` reste PURE et testable."""
+    jour: date
+    rdv: list[tuple[str | None, str, str | None]] = field(default_factory=list)   # (HH:MM | None, titre, lieu)
+    anniversaires: list[str] = field(default_factory=list)
+    taches_jour: list[str] = field(default_factory=list)
+    taches_retard: list[tuple[str, int]] = field(default_factory=list)              # (titre, jours de retard)
+    mails: list[tuple[str, str]] = field(default_factory=list)                      # (expéditeur, objet)
+    mails_reste: int = 0
+    jalons: list[tuple[int, str, str]] = field(default_factory=list)                # (dans N jours, titre, dossier)
+
+    def vide(self) -> bool:
+        return not (self.rdv or self.anniversaires or self.taches_jour or self.taches_retard or self.mails
+                    or self.jalons)
+
+
+def _quand(n: int) -> str:
+    return "aujourd'hui" if n == 0 else "demain" if n == 1 else f"dans {n} jours"
+
+
+def _enum(elements: list[str]) -> str:
+    if len(elements) <= 1:
+        return "".join(elements)
+    return ", ".join(elements[:-1]) + " et " + elements[-1]
+
+
+def _heure_parlee(h: str) -> str:
+    hh, mm = h.split(":")
+    return f"{int(hh)} h" + (f" {mm}" if mm != "00" else "")
+
+
+def liste_brute(f: Faits) -> str:
+    """Les faits en phrases courtes, SANS IA, lisibles à voix haute. PURE."""
+    lignes = [f"Bonjour ! Nous sommes {date_parlee(f.jour)}."]
+    if f.vide():
+        return lignes[0] + " " + RIEN
+    if f.rdv:
+        morceaux = [(f"à {_heure_parlee(h)}" if h else "toute la journée") + f" : {t}" + (f" ({lieu})" if lieu else "")
+                    for h, t, lieu in f.rdv]
+        lignes.append(f"Agenda, {len(f.rdv)} rendez-vous : " + " ; ".join(morceaux) + ".")
+    else:
+        lignes.append("Aucun rendez-vous aujourd'hui.")
+    if f.anniversaires:
+        lignes.append("Anniversaire : " + _enum(f.anniversaires) + ".")
+    if f.taches_jour:
+        lignes.append(f"Tâches du jour : {_enum(f.taches_jour)}.")
+    if f.taches_retard:
+        lignes.append("En retard : " + _enum([f"{t} (depuis {n} jour{'s' if n > 1 else ''})"
+                                              for t, n in f.taches_retard]) + ".")
+    if f.mails:
+        total = len(f.mails) + f.mails_reste
+        pluriel = "s" if total > 1 else ""
+        lignes.append(f"{total} mail{pluriel} prioritaire{pluriel} à traiter : "
+                      + " ; ".join(f"{e}, « {o} »" for e, o in f.mails)
+                      + (f", et {f.mails_reste} autre{'s' if f.mails_reste > 1 else ''}" if f.mails_reste else "") + ".")
+    if f.jalons:
+        lignes.append("Dossiers : " + " ; ".join(f"{_quand(n)}, {t} ({d})" for n, t, d in f.jalons) + ".")
+    return "\n".join(lignes)
+
+
+def sources(f: Faits) -> list[dict]:
+    """Les éléments cités, affichés sous le texte (on vérifie d'un coup d'œil ce que l'IA a résumé). PURE."""
+    s: list[dict] = []
+    s += [{"type": "rdv", "titre": t, "detail": h or "journée", "lien": "/agenda"} for h, t, _ in f.rdv]
+    s += [{"type": "anniversaire", "titre": n, "detail": "anniversaire", "lien": "/agenda"} for n in f.anniversaires]
+    s += [{"type": "tache", "titre": t, "detail": "aujourd'hui", "lien": "/taches"} for t in f.taches_jour]
+    s += [{"type": "tache", "titre": t, "detail": f"en retard de {n} j", "lien": "/taches"} for t, n in f.taches_retard]
+    s += [{"type": "mail", "titre": o, "detail": e, "lien": "/mails"} for e, o in f.mails]
+    s += [{"type": "jalon", "titre": t, "detail": f"{_quand(n)} · {d}", "lien": "/dossiers"} for n, t, d in f.jalons]
+    return s
+
+
+# Une heure écrite « 9 h 30 », « 9h30 », « 09:30 », « 14 h ».
+_HEURE = re.compile(r"\b([01]?\d|2[0-3])\s*(?:h|:)\s*([0-5]\d)?(?!\d)")
+
+
+def _heures(texte: str) -> set[tuple[int, int]]:
+    return {(int(h), int(m or 0)) for h, m in _HEURE.findall(texte or "")}
+
+
+def verifier_ia(reponse: str | None, liste: str) -> tuple[str | None, str | None]:
+    """
+    (texte retenu, motif du refus). L'IA est refusée si elle ne dit rien, déborde, ou cite une HEURE
+    absente des faits — l'invention la plus trompeuse dans un rappel. PURE.
+    """
+    t = (reponse or "").strip().strip('"').strip()
+    t = re.sub(r"^\s*(?:#+|[*>-])\s*", "", t, flags=re.M).replace("**", "")   # pas de Markdown à voix haute
+    if len(t) < 20:
+        return None, "l'IA n'a rien répondu"
+    if len(t) > TEXTE_MAX:
+        return None, "réponse de l'IA trop longue"
+    if _heures(t) - _heures(liste):
+        return None, "l'IA citait une heure absente de l'agenda"
+    return t, None
+
+
+# ─── Lecture des faits (lecture seule) ────────────────────────────────────────────────
+
+def _bornes(jour: date) -> tuple[datetime, datetime]:
+    a = datetime.combine(jour, time.min, FUSEAU)
+    return a, a + timedelta(days=1)
+
+
+async def collecter(db: AsyncSession, utilisateur_id: uuid.UUID, jour: date) -> Faits:
+    from sqlalchemy import func as _func
+
+    from models.agenda import AgendaEvenement, AgendaSource
+    from models.contacts import ContactCache
+    from models.mail import MailCompte, MailMessage
+    from models.taches import Tache, TacheListe
+    from routers.mail import vue_principale
+    from services.agenda import anniversaires
+    from services.taches.alertes import JOURS_RETARD, jour_local
+
+    f = Faits(jour=jour)
+    a, b = _bornes(jour)
+
+    # Rendez-vous du jour, agendas ACTIFS de la personne (mêmes règles que l'écran Agenda).
+    rows = (await db.execute(
+        select(AgendaEvenement).join(AgendaSource, AgendaSource.id == AgendaEvenement.source_id)
+        .where(AgendaSource.utilisateur_id == utilisateur_id, AgendaSource.actif.is_(True),
+               AgendaEvenement.debut < b,
+               (AgendaEvenement.fin > a) | ((AgendaEvenement.fin == AgendaEvenement.debut) & (AgendaEvenement.debut >= a)))
+        .order_by(AgendaEvenement.journee.desc(), AgendaEvenement.debut))).scalars().all()
+    vus: set[tuple] = set()
+    for e in rows:
+        debut = e.debut if e.debut.tzinfo else e.debut.replace(tzinfo=ZoneInfo("UTC"))
+        heure = None if e.journee or debut < a else debut.astimezone(FUSEAU).strftime("%H:%M")
+        cle = (heure, (e.titre or "").strip().casefold())
+        if cle in vus:          # le même RDV dans deux agendas (perso + partagé)
+            continue
+        vus.add(cle)
+        f.rdv.append((heure, (e.titre or "Sans titre").strip(), (e.lieu or "").strip() or None))
+
+    contacts = (await db.execute(select(ContactCache.id, ContactCache.nom_affiche, ContactCache.anniversaire).where(
+        ContactCache.utilisateur_id == utilisateur_id, ContactCache.anniversaire.isnot(None)))).all()
+    jour_utc = datetime.combine(jour, time.min, ZoneInfo("UTC"))
+    for occ in anniversaires.occurrences(contacts, jour_utc, jour_utc + timedelta(days=1)):
+        nom = str(occ.get("titre") or "").removeprefix("Anniversaire de ").strip()
+        if nom:
+            f.anniversaires.append(nom)
+
+    # Tâches : du jour, et en retard de JOURS_RETARD au plus (au-delà : l'écran Tâches, sans rappel).
+    borne = datetime.combine(jour - timedelta(days=JOURS_RETARD + 1), time.min, FUSEAU)
+    for titre, echeance, journee in (await db.execute(
+            select(Tache.titre, Tache.echeance, Tache.echeance_journee)
+            .join(TacheListe, TacheListe.id == Tache.liste_id)
+            .where(Tache.utilisateur_id == utilisateur_id, TacheListe.actif.is_(True), Tache.fait.is_(False),
+                   Tache.echeance.isnot(None), Tache.echeance >= borne, Tache.echeance < b)
+            .order_by(Tache.echeance))).all():
+        j = jour_local(echeance, journee)
+        if j == jour:
+            f.taches_jour.append(titre)
+        elif jour - timedelta(days=JOURS_RETARD) <= j < jour:
+            f.taches_retard.append((titre, (jour - j).days))
+
+    # Mails PRIORITAIRES pas encore traités, dans la vue principale de « Mes mails ».
+    ids = list((await db.execute(select(MailCompte.id).where(MailCompte.utilisateur_id == utilisateur_id))).scalars().all())
+    if ids:
+        filtre = [MailMessage.compte_id.in_(ids), vue_principale(MailMessage), MailMessage.categorie == "prioritaire",
+                  MailMessage.statut.is_(None) | (MailMessage.statut != "traite"),
+                  MailMessage.date >= a - timedelta(days=MAILS_JOURS)]
+        total = int((await db.execute(select(_func.count()).where(*filtre))).scalar() or 0)
+        for m in (await db.execute(select(MailMessage).where(*filtre)
+                                   .order_by(MailMessage.date.desc().nullslast()).limit(MAILS_MAX))).scalars().all():
+            f.mails.append(((m.expediteur_nom or m.expediteur or "expéditeur inconnu").strip(),
+                            (m.objet or "sans objet").strip()))
+        f.mails_reste = max(0, total - len(f.mails))
+
+    # Échéances du planning des dossiers (foyer) dans la semaine — les jalons qu'annonce la cloche.
+    try:
+        from services.alertes_jalons import _jalons_ouverts
+        for j in await _jalons_ouverts(db):
+            if j.date_prevue is None or j.fait or not (j.precise or j.obligatoire):
+                continue
+            n = (j.date_prevue - jour).days
+            if 0 <= n <= JOURS_JALONS:
+                f.jalons.append((n, j.titre, j.dossier_titre))
+        f.jalons.sort()
+    except Exception as e:  # noqa: BLE001 — sans planning lisible, le reste du briefing tient
+        log.warning("Briefing : planning des dossiers illisible", erreur=str(e))
+    return f
+
+
+# ─── Génération ───────────────────────────────────────────────────────────────────────
+
+async def _appel_ollama(prompt: str, modele: str) -> str:
+    from services import prompts
+    from services.ollama_service import OllamaService
+    with prompts.usage_pour(CLE_PROMPT):
+        return await OllamaService().generate(prompt, model=modele, num_predict=TOKENS_REPONSE)
+
+
+def _dict(b, jour: date) -> dict:
+    return {"jour": jour.isoformat(), "texte": b.texte, "liste": b.liste, "sources": b.sources or [],
+            "par": b.par, "modele": b.modele, "repli": b.repli,
+            "cree_le": b.cree_le.isoformat() if b.cree_le else None}
+
+
+async def generer(db: AsyncSession, utilisateur_id: uuid.UUID, jour: date | None = None, *, appel=None):
+    """Calcule, rédige (IA locale si possible) et range le briefing du jour. Rend la ligne `Briefing`. Engage."""
+    from models.briefing import Briefing
+    from services import prompts, runtime_config
+    from services.ollama_service import est_geco
+
+    jour = jour or datetime.now(FUSEAU).date()
+    f = await collecter(db, utilisateur_id, jour)
+    liste = liste_brute(f)
+    texte, par, modele, repli = liste, "liste", None, None
+    if f.vide():
+        repli = "rien à résumer"
+    else:
+        modele = runtime_config.model_for(USAGE_MODELE)
+        if not modele:
+            repli = "aucun modèle d'IA réglé"
+        elif est_geco(modele):
+            repli = "un briefing ne part jamais vers GECO"
+        else:
+            try:
+                prompt = prompts.rendre(CLE_PROMPT, jour=date_parlee(jour), faits=liste)
+                retenu, repli = verifier_ia(await (appel or _appel_ollama)(prompt, modele), liste)
+                if retenu:
+                    texte, par = retenu, "ia"
+            except Exception as e:  # noqa: BLE001 — IA indisponible : la liste, jamais un écran vide
+                log.warning("Briefing : IA indisponible, liste sans IA", erreur=str(e))
+                repli = "IA indisponible"
+    b = (await db.execute(select(Briefing).where(Briefing.utilisateur_id == utilisateur_id,
+                                                 Briefing.jour == jour))).scalar_one_or_none()
+    if b is None:
+        b = Briefing(utilisateur_id=utilisateur_id, jour=jour)
+        db.add(b)
+    b.texte, b.liste, b.sources, b.par, b.repli = texte, liste, sources(f), par, repli
+    b.modele = modele if par == "ia" else None
+    b.cree_le = datetime.now(FUSEAU)
+    await db.commit()
+    log.info("Briefing préparé", par=par, repli=repli)
+    return b
+
+
+async def du_jour(db: AsyncSession, utilisateur_id: uuid.UUID, jour: date | None = None) -> dict:
+    """Le briefing du jour tel qu'on le sert : rangé s'il existe, sinon la liste calculée à l'instant (sans IA)."""
+    from models.briefing import Briefing
+    jour = jour or datetime.now(FUSEAU).date()
+    b = (await db.execute(select(Briefing).where(Briefing.utilisateur_id == utilisateur_id,
+                                                 Briefing.jour == jour))).scalar_one_or_none()
+    if b is not None:
+        return _dict(b, jour)
+    f = await collecter(db, utilisateur_id, jour)
+    liste = liste_brute(f)
+    return {"jour": jour.isoformat(), "texte": liste, "liste": liste, "sources": sources(f), "par": "liste",
+            "modele": None, "repli": "pas encore préparé aujourd'hui", "cree_le": None}
+
+
+# ─── Worker : job + préparation du matin ──────────────────────────────────────────────
+
+async def en_cours(db: AsyncSession, utilisateur_id: uuid.UUID) -> bool:
+    from models.job import Job
+    rows = (await db.execute(select(Job.parametres).where(
+        Job.type == TYPE_JOB, Job.statut.in_(("pending", "running"))))).scalars().all()
+    return any((p or {}).get("utilisateur_id") == str(utilisateur_id) for p in rows)
+
+
+async def demander(db: AsyncSession, utilisateur_id: uuid.UUID) -> str | None:
+    """Enfile la préparation (sauf si une est déjà en cours). Rend l'id du job, ou None. Engage."""
+    from services import job_worker
+    if await en_cours(db, utilisateur_id):
+        return None
+    job_id = await job_worker.enqueue(db, TYPE_JOB, {"utilisateur_id": str(utilisateur_id)})
+    await db.commit()
+    return job_id
+
+
+def matin_du(maintenant: datetime) -> bool:
+    """Est-ce l'heure de préparer le briefing du jour ? PURE."""
+    return HEURE_MATIN <= maintenant.astimezone(FUSEAU).hour < HEURE_LIMITE_MATIN
+
+
+async def preparer_matin(db: AsyncSession, maintenant: datetime | None = None) -> int:
+    """
+    Vers 6 h (passe horaire du worker) : enfile le briefing de chaque personne qui a un agenda, une liste
+    de tâches ou une boîte mail, et dont celui du jour n'est pas encore prêt. Rend le nombre enfilé.
+    """
+    from models.agenda import AgendaSource
+    from models.briefing import Briefing
+    from models.mail import MailCompte
+    from models.taches import Tache
+
+    maintenant = maintenant or datetime.now(FUSEAU)
+    if not matin_du(maintenant):
+        return 0
+    jour = maintenant.astimezone(FUSEAU).date()
+    personnes: set = set()
+    for colonne in (AgendaSource.utilisateur_id, MailCompte.utilisateur_id, Tache.utilisateur_id):
+        personnes |= set((await db.execute(select(colonne).distinct())).scalars().all())
+    prets = set((await db.execute(select(Briefing.utilisateur_id).where(Briefing.jour == jour))).scalars().all())
+    n = 0
+    for uid in personnes - prets - {None}:
+        if await demander(db, uid):
+            n += 1
+    if n:
+        log.info("Briefings du matin enfilés", nb=n)
+    return n
+
+
+from services.job_worker import JobContext, register  # noqa: E402
+
+
+@register(TYPE_JOB)
+async def handler_briefing(ctx: JobContext) -> dict:
+    from database import AsyncSessionLocal
+    async with AsyncSessionLocal() as db:
+        b = await generer(db, uuid.UUID(ctx.parametres["utilisateur_id"]))
+        return {"par": b.par, "repli": b.repli}

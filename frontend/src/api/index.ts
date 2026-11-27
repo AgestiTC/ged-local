@@ -3751,6 +3751,8 @@ export interface EntitesHA {
   satellites: EntiteHA[]
   lecteurs: EntiteHA[]
   voix: EntiteHA[]
+  /** Capteurs de mouvement / présence (binary_sensor), pour le briefing du matin (D8). */
+  capteurs?: EntiteHA[]
 }
 
 export const rappelsApi = {
@@ -3765,4 +3767,49 @@ export const rappelsApi = {
   tester: (r: RappelsReglages) =>
     apiClientLong.post<{ ok: boolean; erreur: string | null }>('/rappels/tester', r).then(r => r.data),
   automatisation: () => apiClient.get<{ yaml: string }>('/rappels/automatisation').then(r => r.data.yaml),
+}
+
+// ─── Briefing « tasse de café » (plan mails/agenda, D8) ─────────────────────────────
+
+export interface BriefingSource {
+  type: 'rdv' | 'anniversaire' | 'tache' | 'mail' | 'jalon'
+  titre: string
+  detail: string
+  lien: string
+}
+
+export interface Briefing {
+  jour: string
+  texte: string
+  liste: string
+  sources: BriefingSource[]
+  /** « ia » : rédigé par l'IA locale ; « liste » : les faits mis en phrases, sans IA. */
+  par: 'ia' | 'liste'
+  modele: string | null
+  /** Pourquoi la liste plutôt que l'IA (rien à résumer, IA indisponible, heure inventée…). */
+  repli: string | null
+  cree_le: string | null
+  en_cours: boolean
+}
+
+export interface BriefingHA {
+  secrets: string
+  configuration: string
+  automatisation: string
+  commande: string
+}
+
+export const briefingApi = {
+  lire: () => apiClient.get<Briefing>('/assistant/briefing').then(r => r.data),
+  /** Prépare le briefing avec l'IA locale (en file, servi avant les lots). */
+  preparer: () => apiClient.post<{ en_cours: boolean; job_id: string | null }>('/assistant/briefing').then(r => r.data),
+  acces: () =>
+    apiClient.get<{ actif: boolean; cree_le: string | null; utilise_le: string | null }>('/assistant/briefing/acces')
+      .then(r => r.data),
+  /** Nouveau jeton personnel pour Home Assistant — montré UNE seule fois. */
+  creerAcces: () => apiClient.post<{ jeton: string; avertissement: string }>('/assistant/briefing/acces').then(r => r.data),
+  revoquerAcces: () => apiClient.delete<{ actif: false }>('/assistant/briefing/acces').then(r => r.data),
+  homeAssistant: (base: string, heure: string, capteur: string | null) =>
+    apiClient.get<BriefingHA>('/assistant/briefing/home-assistant',
+      { params: { base, heure, ...(capteur ? { capteur } : {}) } }).then(r => r.data),
 }

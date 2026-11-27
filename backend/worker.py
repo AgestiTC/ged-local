@@ -56,6 +56,7 @@ async def main() -> None:
     from services.contacts import synchro as _contacts_synchro  # noqa: F401 — synchro des carnets (D4)
     from services.agenda import synchro as _agenda_synchro  # noqa: F401 — synchro des agendas (D5)
     from services.taches import synchro as _taches_synchro  # noqa: F401 — synchro des listes de tâches (D6)
+    from services import briefing as _briefing  # noqa: F401 — briefing « tasse de café », IA locale (D8)
     from services import job_worker
     await job_worker.start()
     log.info("Worker dédié prêt — en attente de jobs",

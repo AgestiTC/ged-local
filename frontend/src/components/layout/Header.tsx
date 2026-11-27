@@ -9,6 +9,7 @@ import { useThemeStore } from '../../stores/themeStore'
 import JobsIndicator from './JobsIndicator'
 import BoutonReleveMails from './BoutonReleveMails'
 import BoutonMails from './BoutonMails'
+import BoutonBriefing from './BoutonBriefing'
 import NotificationsBell from './NotificationsBell'
 import MenuUtilisateur from './MenuUtilisateur'
 import BoutonIaDestination from '../ia/BoutonIaDestination'
@@ -140,6 +141,8 @@ export default function Header({ onBurger }: { onBurger?: () => void }) {
         )}
         <BoutonReleveMails />
         <JobsIndicator />
+        {/* ☕ Briefing du jour (plan mails/agenda, D8) : agenda, tâches, mails prioritaires, échéances. */}
+        <BoutonBriefing />
         {/* ✉ Mes mails, avec la pastille des non-lus, juste avant la cloche (25/11/2026). */}
         <BoutonMails />
         {/* Cloche entre « Tâches » et « Tika » : bilan « idées d'évolution » (11/10/2026). */}

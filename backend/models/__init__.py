@@ -39,6 +39,7 @@ from models.contacts import ContactCache  # noqa: E402 — copie locale des carn
 from models.agenda import AgendaEvenement, AgendaPublication, AgendaSource  # noqa: E402 — agenda unique (plan mails/agenda, D5)
 from models.taches import Tache, TacheListe  # noqa: E402 — listes de tâches (plan mails/agenda, D6)
 from models.rappels import RappelVocal  # noqa: E402 — rappels vocaux par HA (plan mails/agenda, D7)
+from models.briefing import Briefing, BriefingAcces  # noqa: E402 — briefing « tasse de café » (D8)
 from models.mail import MailCompte, MailListeExpediteur, MailMessage, MailTriExemple  # noqa: E402 — boîtes mail (plan mails, étapes 13-14)
 
 from models.plan_classement import PlanLot, PlanNoeud, PlanProposition, PlanRegle  # noqa: E402 — plan de classement (Rangement)

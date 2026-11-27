@@ -62,6 +62,7 @@ GPU_TYPES: frozenset[str] = frozenset({
     "scan_proposition", "scan_proposition_direct",   # scans : rangement proposé par l'IA locale (phase 5)
     "mail_tri",            # catégorie et statut proposés par l'IA locale (plan mails-tri-pj, M4) : un lot de fond
     "mail_indesirables",   # mails douteux tranchés par l'IA locale (plan mails-tri-pj, M2) : un lot de fond
+    "briefing",            # briefing « tasse de café » (plan mails/agenda, D8) : IA locale, un texte court
 })
 # `indexation` et `index_connector` ne sont PLUS des tâches GPU (étape 3 du plan lots IA) : depuis que
 # `process_file` diffère l'IA (jobs `ia_enrich` / `ia_embed`), elles ne font que Tika, ClamAV, le
@@ -110,6 +111,7 @@ INTERACTIF_TYPES: frozenset[str] = frozenset({
     "rapport", "comparatif", "comparatif_reparer", "presentation", "fill_template", "analyse_regroupement",
     "musique", "video",
     "scan_proposition_direct",   # dossier proposé à l'ouverture de la boîte : l'utilisateur attend
+    "briefing",                  # tasse de café (D8) : demandé à l'écran, ou prêt pour le réveil
 })
 
 
@@ -948,6 +950,12 @@ async def _jalons_scheduler() -> None:
                 await alertes_taches.signaler(db)
         except Exception as e:  # noqa: BLE001
             log.warning("Contrôle des échéances des tâches échoué", erreur=str(e))
+        try:
+            from services import briefing
+            async with AsyncSessionLocal() as db:
+                await briefing.preparer_matin(db)
+        except Exception as e:  # noqa: BLE001
+            log.warning("Préparation des briefings du matin échouée", erreur=str(e))
         await asyncio.sleep(3600)
 
 

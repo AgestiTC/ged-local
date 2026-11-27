@@ -6,6 +6,48 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.259.0] — 2026-11-27 — Le briefing « tasse de café »
+
+### Ajouté
+- **☕ dans l'en-tête** : le **briefing du jour**. Il rassemble :
+  - les rendez-vous et les anniversaires du jour ;
+  - les tâches du jour, et celles en retard depuis 7 jours au plus ;
+  - les mails **prioritaires** pas encore traités ;
+  - les échéances des dossiers dans la semaine.
+- Le texte est préparé par l'**IA locale vers 6 h**, et à la demande avec le bouton « Préparer ».
+  Sous le texte, la liste **« D'après »** montre les éléments cités, cliquables : on vérifie d'un
+  coup d'œil que rien n'est inventé.
+- **« Le faire lire par Home Assistant »** :
+  - un **jeton personnel**, affiché une seule fois ;
+  - trois morceaux à coller dans Home Assistant (la ligne du jeton, la commande qui va chercher
+    le texte, l'automatisation) ;
+  - lecture au **premier passage devant un capteur de mouvement** (une fois par matin, entre 6 h
+    et 11 h) ou à heure fixe, **seulement si vous êtes à la maison**.
+  - Home Assistant reprend la personne et le haut-parleur réglés dans les rappels vocaux.
+- Le prompt du briefing est modifiable dans Paramètres › Prompts (`assistant.briefing`).
+
+### Choix assumés
+- **Rien d'inventé.** S'il n'y a rien à dire, l'IA n'est pas appelée : « Rien de prévu
+  aujourd'hui ». Si l'IA cite une heure qui n'est pas dans l'agenda, sa réponse est écartée et
+  Matothèque sert la **liste des faits sans IA**. C'est aussi ce qui se passe quand l'IA est
+  indisponible : jamais de panneau vide.
+- **IA locale seulement** : un briefing ne part jamais vers GECO.
+- Le jeton de Home Assistant **n'ouvre que votre briefing**. Les jetons d'automates n'atteignent
+  aucune donnée personnelle, et l'adresse lue par Home Assistant n'accepte que ce jeton.
+  Remplacer le jeton coupe l'ancien aussitôt.
+- La préparation se fait dans la file de l'IA, devant les lots. Elle ne bloque jamais l'écran.
+
+### Étapes applicatives
+1. Rien à régler pour voir le briefing : ☕ en haut à droite.
+2. Pour l'entendre le matin :
+   - régler d'abord **Agenda › Rappels vocaux** (personne et haut-parleur) ;
+   - puis, dans ☕ › « Le faire lire par Home Assistant » : **Créer le jeton**, choisir le capteur
+     ou l'heure, cliquer **Générer la configuration** ;
+   - coller les trois morceaux dans Home Assistant : `secrets.yaml`, puis `configuration.yaml`
+     (redémarrer Home Assistant), puis une nouvelle automatisation en YAML.
+3. Home Assistant joint Matothèque à l'adresse affichée dans le navigateur au moment de la
+   génération. Ouvrez Matothèque par l'adresse que Home Assistant peut atteindre.
+
 ## [v1.258.0] — 2026-11-27 — Agenda : rappels vocaux, seulement quand vous êtes à la maison
 
 ### Ajouté
