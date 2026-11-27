@@ -29,7 +29,7 @@ from services import crypto
 from services.agenda import ical
 from services.dav import carnet
 from services.dav.client import ErreurDav
-from services.taches import synchro, vtodo
+from services.taches import home_assistant, synchro, vtodo
 
 log = get_logger(__name__)
 router = APIRouter()
@@ -174,11 +174,18 @@ async def lister_listes(db: AsyncSession = Depends(get_db), qui=Depends(exiger_u
     """Mes listes + les listes de tâches de mes comptes DAV qu'on peut encore ajouter."""
     listes = await _mes_listes(db, qui)
     comptes = (await db.execute(select(DavCompte).where(DavCompte.utilisateur_id == qui.id))).scalars().all()
-    noms = {c.id: c.libelle for c in comptes}
+    par_id = {c.id: c for c in comptes}
     deja = {(li.dav_compte_id, li.url) for li in listes}
     disponibles = [{"dav_compte_id": str(c.id), "compte": c.libelle, "url": a["url"], "nom": a.get("nom")}
                    for c in comptes for a in _listes_dav(c) if (c.id, a["url"]) not in deja]
-    return {"listes": [_liste_dict(li, noms.get(li.dav_compte_id)) for li in listes], "disponibles": disponibles}
+
+    def avec_compte(li: TacheListe) -> dict:
+        c = par_id.get(li.dav_compte_id)
+        # Adresse du serveur + identifiant (pas le mot de passe) : ce que demande l'intégration CalDAV
+        # de Home Assistant pour se brancher sur la même liste (guide D6b).
+        return {**_liste_dict(li, c.libelle if c else None),
+                "url_caldav": (c.url_caldav if c else None), "identifiant": (c.identifiant if c else None)}
+    return {"listes": [avec_compte(li) for li in listes], "disponibles": disponibles}
 
 
 @router.post("/taches/listes", status_code=201, tags=["Tâches"])
@@ -361,3 +368,71 @@ async def supprimer_tache(tid: str, db: AsyncSession = Depends(get_db), qui=Depe
     await db.delete(t)
     await db.commit()
     return {"supprime": True}
+
+
+# ─── Reprise d'une liste Home Assistant (D6b) ─────────────────────────────────────────
+
+class RepriseIn(BaseModel):
+    entity_id: str = Field(min_length=6, max_length=200)
+    avec_faites: bool = False
+
+
+@router.get("/taches/home-assistant", tags=["Tâches"])
+async def listes_home_assistant(qui=Depends(exiger_utilisateur)) -> dict:
+    """Les listes de tâches de Home Assistant (entités `todo.*`), pour la reprise unique."""
+    from services import maison_service
+    if not maison_service.configure():
+        return {"configure": False, "listes": []}
+    try:
+        return {"configure": True, "listes": await home_assistant.listes()}
+    except home_assistant.ErreurHA as e:
+        raise HTTPException(502, str(e)) from e
+
+
+@router.post("/taches/listes/{lid}/reprendre", tags=["Tâches"])
+async def reprendre_home_assistant(lid: str, body: RepriseIn, db: AsyncSession = Depends(get_db),
+                                   qui=Depends(exiger_utilisateur)) -> dict:
+    """
+    Recopie les éléments d'une liste Home Assistant dans CETTE liste du Synology. La liste HA est
+    seulement LUE. Sans doublon : un élément dont le titre existe déjà dans la liste (à faire ou fait
+    récemment, accents et casse ignorés) est sauté — relancer la reprise ne recrée rien.
+    Les éléments déjà cochés dans HA ne sont repris que sur demande (`avec_faites`).
+    """
+    li = await _la_mienne(db, lid, qui)
+    compte = await _compte(db, li)
+    erreur = await _synchro_immediate(db, li)      # comparer à l'état ACTUEL du serveur
+    if erreur:
+        raise HTTPException(502, erreur)
+    li = await db.get(TacheListe, uuid.UUID(lid))
+    try:
+        elements = await home_assistant.elements(body.entity_id)
+    except home_assistant.ErreurHA as e:
+        raise HTTPException(502, str(e)) from e
+    connus = {home_assistant.normaliser(t) for t in (await db.execute(
+        select(Tache.titre).where(Tache.liste_id == li.id))).scalars().all()}
+    repris, doublons, faites_ignorees, echecs = 0, 0, 0, []
+    async with _client(compte) as cl:
+        for el in elements:
+            if el["fait"] and not body.avec_faites:
+                faites_ignorees += 1
+                continue
+            cle = home_assistant.normaliser(el["titre"])
+            if cle in connus:
+                doublons += 1
+                continue
+            texte, uid = vtodo.creer_tache(titre=el["titre"], echeance=el["echeance"], description=el["description"])
+            if el["fait"]:
+                texte = vtodo.modifier_tache(texte, {"fait": True})
+            href = li.url.rstrip("/") + "/" + quote(re.sub(r"[^A-Za-z0-9._-]", "-", uid)) + ".ics"
+            try:
+                await carnet.ecrire(cl, href, texte, None, type_contenu=_ICS)
+            except ErreurDav as e:
+                echecs.append(f"{el['titre']} : {e}")
+                if len(echecs) >= 3:
+                    break           # serveur en panne : inutile d'insister sur 200 éléments
+                continue
+            connus.add(cle)
+            repris += 1
+    await _synchro_immediate(db, li)
+    log.info("Liste Home Assistant reprise", liste=lid, repris=repris, doublons=doublons)
+    return {"repris": repris, "doublons": doublons, "faites_ignorees": faites_ignorees, "echecs": echecs}

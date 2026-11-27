@@ -3654,6 +3654,9 @@ export interface TacheListe {
   url: string
   erreur: string | null
   derniere_synchro: string | null
+  /** Adresse CalDAV du compte et identifiant (jamais le mot de passe) : pour brancher Home Assistant. */
+  url_caldav?: string | null
+  identifiant?: string | null
 }
 export interface TacheListeDisponible { dav_compte_id: string; compte: string; url: string; nom: string | null }
 
@@ -3705,4 +3708,12 @@ export const tachesApi = {
   modifier: (id: string, champs: Partial<Omit<TacheIn, 'liste_id'>> & { fait?: boolean }) =>
     apiClientLong.patch<Tache>(`/taches/${id}`, champs).then(r => r.data),
   supprimer: (id: string) => apiClientLong.delete(`/taches/${id}`).then(r => r.data),
+  /** Listes de tâches de Home Assistant (`todo.*`), pour la reprise unique (D6b). */
+  homeAssistant: () =>
+    apiClient.get<{ configure: boolean; listes: { entity_id: string; nom: string; a_faire: number | null }[] }>(
+      '/taches/home-assistant').then(r => r.data),
+  /** Recopie une liste HA dans une liste du Synology ; HA est seulement LU, les doublons sont sautés. */
+  reprendre: (listeId: string, entity_id: string, avec_faites = false) =>
+    apiClientLong.post<{ repris: number; doublons: number; faites_ignorees: number; echecs: string[] }>(
+      `/taches/listes/${listeId}/reprendre`, { entity_id, avec_faites }).then(r => r.data),
 }

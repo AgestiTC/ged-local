@@ -267,3 +267,5 @@ GET /api/taches
 POST /api/taches
 PATCH /api/taches/{tid}
 DELETE /api/taches/{tid}
+GET /api/taches/home-assistant
+POST /api/taches/listes/{lid}/reprendre
