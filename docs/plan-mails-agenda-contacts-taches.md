@@ -256,11 +256,11 @@ Capture de son outil professionnel, **à reproduire** (même disposition, mêmes
 - une boîte sans SMTP n'offre que le brouillon ;
 - un modèle GECO pour `mail_reponse` est refusé.
 
-**Questions ouvertes (à trancher avant de coder)** :
-- **R-1** — La signature est-elle propre à chaque **boîte** (proposé) ou à chaque **personne** ?
-- **R-2** — « Envoyer maintenant » demande-t-il une confirmation ? Proposé : **non**, car le bouton
-  rouge et la ligne d'aide suffisent, comme sur la capture.
-- **R-3** — Les **pièces jointes** en réponse et le transfert avec PJ : à faire plus tard (hors 16/18).
+**Décisions (« go » de Thomas, 27/11/2026 : les trois propositions retenues)** :
+- **R-1** — La signature est propre à chaque **boîte** (Paramètres › Mes boîtes), sinon le nom de la personne.
+- **R-2** — « Envoyer maintenant » part **sans confirmation** : le bouton rouge et la ligne d'aide
+  suffisent, comme sur la capture.
+- **R-3** — Les **pièces jointes** en réponse et le transfert avec PJ viendront plus tard (hors 16/18).
 
 ### Étapes 17 et 19 (phase C)
 PJ vers la GED (faite par le plan mails-tri-pj, M5, v1.260.0) ; tests de bout en bout et

@@ -35,6 +35,12 @@ import {
   origineTri, statutAffiche, tailleLisible,
 } from '../utils/mails'
 import type { BornesVolet } from '../utils/volets'
+import { lienAideWiki } from '../utils/aideWiki'
+import { useAuthStore } from '../stores/authStore'
+
+// Page d'aide du wiki (livre Matothèque › Utilisation), trouvée par son titre exact (M7).
+// Texte source : docs/aide/mails-tri-pj.md.
+export const PAGE_AIDE_MAILS = 'Comment Matothèque trie vos mails et range leurs pièces jointes'
 
 // Largeur de la liste (boîte de réception) face au volet de lecture, en % ; réglable par le séparateur,
 // mémorisée dans le navigateur. 40 % = l'ancien partage 2/5 – 3/5.
@@ -77,6 +83,7 @@ function filtresDe(filtre: Filtre, compteId: string, recherche: string, categori
 
 export default function MailsPage() {
   const toast = useToast()
+  const aide = lienAideWiki(useAuthStore(s => s.wikiUrl), PAGE_AIDE_MAILS)
   const zoneVolets = useRef<HTMLDivElement>(null)
   const [largeurListe, setLargeurListe] = useLargeurVolet(CLE_VOLET_LISTE, VOLET_LISTE)
   const [tableau, setTableau] = useState<MailTableau | null>(null)
@@ -256,6 +263,11 @@ export default function MailsPage() {
             className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-md border border-gray-200 hover:bg-gray-50">
             <Settings size={13} /> Mes boîtes
           </Link>
+          {aide && (
+            <a href={aide} target="_blank" rel="noopener noreferrer" className="text-xs text-blue-600 underline">
+              Comment ça marche ?
+            </a>
+          )}
         </div>
       </div>
 

@@ -6,6 +6,22 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.261.0] — 2026-11-27 — Mails : l'aide
+
+### Ajouté
+- **« Comment ça marche ? »** en haut de « Mes mails ». Ce lien ouvre la page d'aide du wiki :
+  les tuiles, les catégories et leurs corrections, le statut proposé, les indésirables, les
+  abonnements et les pièces jointes à ranger.
+- Le texte de la page est dans le dépôt : `docs/aide/mails-tri-pj.md`.
+
+### Étapes applicatives
+1. Publier `docs/aide/mails-tri-pj.md` dans le wiki, livre *Matothèque › Utilisation*, sous son
+   titre exact : **« Comment Matothèque trie vos mails et range leurs pièces jointes »**.
+   Le lien retrouve la page par ce titre.
+2. Tant que la page n'est pas publiée, le lien mène à une recherche vide du wiki.
+
+---
+
 ## [v1.260.0] — 2026-11-27 — Mails : les pièces jointes rangées
 
 ### Ajouté
