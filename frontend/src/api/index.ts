@@ -3717,3 +3717,39 @@ export const tachesApi = {
     apiClientLong.post<{ repris: number; doublons: number; faites_ignorees: number; echecs: string[] }>(
       `/taches/listes/${listeId}/reprendre`, { entity_id, avec_faites }).then(r => r.data),
 }
+
+// ─── Rappels vocaux par Home Assistant (plan mails/agenda, D7) ─────────────────────────
+export interface RappelsReglages {
+  calendrier: string | null
+  personne: string | null
+  /** « satellite » = assistant vocal HA (assist_satellite.announce) ; « tts » = voix sur une enceinte. */
+  mode: 'satellite' | 'tts'
+  cible: string | null
+  tts: string | null
+  delai_minutes: number
+  silence_debut: string
+  silence_fin: string
+}
+export interface EntiteHA { entity_id: string; nom: string; etat: string | null }
+export interface EntitesHA {
+  configure: boolean
+  calendriers: EntiteHA[]
+  personnes: EntiteHA[]
+  satellites: EntiteHA[]
+  lecteurs: EntiteHA[]
+  voix: EntiteHA[]
+}
+
+export const rappelsApi = {
+  reglages: () =>
+    apiClient.get<{ reglages: RappelsReglages; manques: string[]; ha_configure: boolean }>('/rappels/reglages')
+      .then(r => r.data),
+  enregistrer: (r: RappelsReglages) =>
+    apiClient.put<{ reglages: RappelsReglages; manques: string[]; ha_configure: boolean }>('/rappels/reglages', r)
+      .then(r => r.data),
+  entites: () => apiClient.get<EntitesHA>('/rappels/home-assistant').then(r => r.data),
+  /** Annonce d'essai avec les réglages affichés ; un échec revient en message, jamais en exception. */
+  tester: (r: RappelsReglages) =>
+    apiClientLong.post<{ ok: boolean; erreur: string | null }>('/rappels/tester', r).then(r => r.data),
+  automatisation: () => apiClient.get<{ yaml: string }>('/rappels/automatisation').then(r => r.data.yaml),
+}
