@@ -6,6 +6,17 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.261.1] — 2026-11-27 — Le menu de gauche défile
+
+### Corrigé
+- **Le menu de gauche défile** quand il dépasse la hauteur de l'écran, par exemple avec les
+  dossiers et le wiki dépliés, ou sur un petit écran. Avant, le bas du menu était coupé :
+  Wiki et Paramètres devenaient inaccessibles. Le logo en haut et la ligne du bas restent en place.
+
+Aucune étape applicative.
+
+---
+
 ## [v1.261.0] — 2026-11-27 — Mails : l'aide
 
 ### Ajouté
