@@ -6,6 +6,41 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.258.0] — 2026-11-27 — Agenda : rappels vocaux, seulement quand vous êtes à la maison
+
+### Ajouté
+- **Agenda › « Rappels vocaux »** : Home Assistant annonce vos rendez-vous quelques minutes avant
+  qu'ils commencent, **seulement si votre téléphone est à la maison**. Vous choisissez :
+  - l'agenda à surveiller ;
+  - votre personne dans Home Assistant ;
+  - par quoi annoncer : l'assistant vocal, ou une enceinte avec une voix de synthèse ;
+  - combien de minutes avant (15 par défaut) ;
+  - une plage silencieuse (22 h – 7 h 30 par défaut).
+- **« Tester »** fait dire une phrase d'essai tout de suite par l'assistant ou l'enceinte choisis.
+  Si Home Assistant ne répond pas, un message dit pourquoi.
+- **« Enregistrer et générer l'automatisation »** prépare l'automatisation à coller dans Home
+  Assistant, avec un bouton « Copier » et les trois étapes à suivre. Elle annonce : « Dans
+  15 minutes : Dentiste, à 14:30, Cabinet du centre. ». Les journées entières ne sont jamais
+  annoncées.
+
+### Choix assumés
+- **C'est Home Assistant qui sait si vous êtes à la maison** (appli compagnon du téléphone), et
+  c'est lui qui annonce. Matothèque ne connaît ni ne suit votre position : elle garde seulement
+  vos choix, et prépare l'automatisation.
+- Les réglages sont **personnels** : chacun son agenda, sa présence, sa plage silencieuse.
+- Matothèque ne crée rien dans Home Assistant à votre place : l'automatisation se colle à la
+  main, pour que vous la voyiez et la gardiez sous la main dans Home Assistant.
+
+### Étapes applicatives
+1. Home Assistant doit voir votre agenda : intégration **CalDAV** branchée sur le Synology (le
+   guide est dans Tâches › Listes › « Brancher Home Assistant »). Elle donne aussi les agendas.
+2. Dans **Agenda › Rappels vocaux** : choisir l'agenda, votre personne et l'assistant vocal,
+   cliquer « Tester », puis « Enregistrer et générer l'automatisation ».
+3. Dans **Home Assistant** : Paramètres › Automatisations et scènes › Créer une automatisation ›
+   ⋮ › Modifier en YAML, puis coller le texte et enregistrer.
+
+---
+
 ## [v1.257.0] — 2026-11-27 — Mails : la vue remplie
 
 ### Ajouté
