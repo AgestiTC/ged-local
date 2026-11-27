@@ -791,6 +791,10 @@ async def _worker_loop() -> None:
             # les tâches en cours se terminent ; l'I/O (synchro, réorg) continue.
             # Hors de la PLAGE HORAIRE des lots (étape 4 du plan lots IA) : même conduite que la pause.
             ia_pause = runtime_config.lots_ia_suspendus()
+            # Transcription Voxtral en cours (même carte) : même conduite que la pause (27/11/2026).
+            if not ia_pause:
+                from services.voxtral_pause import lots_retenus
+                ia_pause = await lots_retenus()
             # Tika principal absent (PC-GAME éteint) : les tâches de fond qui passent par Tika attendent.
             tika_absent = await _tika_principal_absent()
             if tika_absent != tika_absent_avant:
