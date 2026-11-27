@@ -140,6 +140,8 @@ Suivi par dossier (`mail_dossiers` : compte, nom, UIDVALIDITY, dernier UID), dos
   chaque chiffre se vérifie en cliquant la tuile ; un geste met à jour les compteurs.
 
 ### M7 — Documentation et aide
+> ✅ **Fait le 27/11** : page [docs/aide/mails-tri-pj.md](aide/mails-tri-pj.md) (« Comment Matothèque trie vos mails et range leurs pièces jointes »), à publier par Thomas dans *Matothèque › Utilisation* ; lien « Comment ça marche ? » dans l'en-tête de « Mes mails », trouvé par le titre (`lienAideWiki`, comme les scans). **Le plan mails-tri-pj est terminé.**
+
 - Guide d'utilisation (dépôt) + page d'aide BookStack *Matothèque › Utilisation*, rédigée et publiée
   par Thomas (comme l'aide des scans).
 
