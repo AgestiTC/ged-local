@@ -6,6 +6,22 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.254.0] — 2026-11-27 — Les lots IA cèdent la carte aux transcriptions Voxtral
+
+### Modifié
+- **Pendant une transcription Voxtral, Matothèque ne démarre plus de traitement IA de fond**
+  (enrichissement, embeddings, tri des mails, analyses d'images…). Les deux partagent la carte de
+  PC-GAME, et calculer en même temps triplait la durée d'une transcription — tout en valant des
+  erreurs 504 à Matothèque. Les tâches attendent dans la file, sans échouer, et repartent seules
+  dès que Voxtral est libre (état relu toutes les 30 s).
+- Ce que vous demandez à l'écran (rapport, comparatif, présentation, chat…) n'attend jamais. Une
+  tâche de fond déjà lancée va jusqu'au bout.
+- Proxy Voxtral non réglé ou injoignable : rien ne change, les lots tournent normalement.
+
+Aucune étape applicative : le réglage *Proxy Voxtral* existant suffit.
+
+---
+
 ## [v1.253.0] — 2026-11-27 — Mails : catégorie et statut proposés
 
 ### Ajouté
