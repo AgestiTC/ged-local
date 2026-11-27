@@ -168,7 +168,8 @@ async def synchroniser_source(db, source, *, maintenant: datetime | None = None)
         db.add(AgendaEvenement(source_id=source.id, utilisateur_id=source.utilisateur_id, uid=o["uid"],
                                occurrence=o["occurrence"], href=o.get("href"), etag=o.get("etag"), titre=o["titre"],
                                debut=o["debut"], fin=o["fin"], journee=o["journee"], recurrent=o["recurrent"],
-                               lieu=o["lieu"], description=o["description"]))
+                               lieu=o["lieu"], description=o["description"],
+                               participants=o.get("participants") or None))
     source.derniere_synchro, source.erreur = maintenant or datetime.now(timezone.utc), avertissement
     await db.commit()
     log.info("Agenda synchronisé", source=str(source.id), type=source.type, evenements=len(occs))

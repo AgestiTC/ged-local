@@ -143,6 +143,40 @@ def _valeur(ev: dict, nom: str) -> str:
     return x[1] if x else ""
 
 
+# ─── Participants ─────────────────────────────────────────────────────────────────────
+
+_REPONSES = {"ACCEPTED": "accepte", "DECLINED": "refuse", "TENTATIVE": "peut-etre", "NEEDS-ACTION": "en-attente"}
+
+
+def participants(ev: dict, limite: int = 50) -> list[dict]:
+    """ORGANIZER + ATTENDEE d'un VEVENT : [{nom, email, organisateur, reponse}], une ligne par personne
+    (l'organisateur figure souvent aussi parmi les invités). Les salles et ressources sont écartées."""
+    sortie: list[dict] = []
+    vus: dict[str, dict] = {}
+    for prop in ("ORGANIZER", "ATTENDEE"):
+        for params, valeur in ev.get(prop) or []:
+            if params.get("CUTYPE", "").upper() in ("ROOM", "RESOURCE"):
+                continue
+            v = valeur.strip()
+            email = v[7:].strip().lower() if v.lower().startswith("mailto:") else None
+            if email and "@" not in email:
+                email = None
+            nom = _texte(params.get("CN", "")) or None
+            if not email and not nom:
+                continue
+            reponse = _REPONSES.get(params.get("PARTSTAT", "").upper()) if prop == "ATTENDEE" else None
+            cle = email or (nom or "").lower()
+            if cle in vus:
+                deja = vus[cle]
+                deja["nom"] = deja["nom"] or nom
+                deja["reponse"] = deja["reponse"] or reponse
+                continue
+            p = {"nom": nom, "email": email, "organisateur": prop == "ORGANIZER", "reponse": reponse}
+            vus[cle] = p
+            sortie.append(p)
+    return sortie[:limite]
+
+
 # ─── Occurrences ──────────────────────────────────────────────────────────────────────
 
 def _comme_instant(d: date | datetime) -> datetime:
@@ -216,6 +250,7 @@ def occurrences(texte: str, debut_fenetre: datetime, fin_fenetre: datetime,
             "debut": debut, "fin": fin, "journee": journee, "recurrent": recurrent,
             "lieu": _texte(_valeur(ev, "LOCATION")) or None,
             "description": _texte(_valeur(ev, "DESCRIPTION")) or None,
+            "participants": participants(ev),
         })
 
     for ev in maitres:

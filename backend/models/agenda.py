@@ -85,3 +85,6 @@ class AgendaEvenement(Base):
     recurrent: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     lieu: Mapped[str | None] = mapped_column(Text)
     description: Mapped[str | None] = mapped_column(Text)
+    # Organisateur + invités tels que l'agenda les porte : [{nom, email, organisateur, reponse}].
+    # Reliés aux contacts À LA LECTURE (par e-mail) : un contact ajouté plus tard est reconnu sans resynchro.
+    participants: Mapped[list | None] = mapped_column(JSONB)

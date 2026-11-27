@@ -8,25 +8,32 @@
  * c'est vous qui décidez laquelle garder.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { clsx } from 'clsx'
 import {
-  AlertTriangle, BookUser, Building2, Cake, Copy, Loader2, Mail, MapPin, Pencil, Phone, Plus, RefreshCw, Search,
-  Trash2, Users, X,
+  AlertTriangle, BookUser, Building2, Cake, CalendarDays, Copy, Loader2, Mail, MapPin, Pencil, Phone, Plus, RefreshCw,
+  Search, Trash2, Users, X,
 } from 'lucide-react'
-import { contactsApi, extractApiError, type Contact, type ContactChamps, type ContactsListe } from '../api'
+import {
+  agendaApi, contactsApi, extractApiError, type AgendaEvenement, type Contact, type ContactChamps, type ContactsListe,
+} from '../api'
 import { useToast } from '../components/common/Toast'
 import { confirmerTexte } from '../components/common/Confirmation'
-import { couleurAvatar, initiales, lienTel, lignes, sousTitre } from '../utils/contacts'
+import { champsDepuisInvitation, couleurAvatar, initiales, lienTel, lignes, sousTitre } from '../utils/contacts'
+import { plage } from '../utils/agenda'
 
 type Groupe = { raisons: string[]; contacts: Contact[] }
 
 export default function ContactsPage() {
   const toast = useToast()
+  // Liens depuis l'agenda : « ?id=…&q=… » ouvre une fiche, « ?nouveau=1&email=…&nom=… » en prépare une.
+  const [params] = useSearchParams()
   const [liste, setListe] = useState<ContactsListe | null>(null)
-  const [recherche, setRecherche] = useState('')
-  const [choisi, setChoisi] = useState<string | null>(null)
-  const [edition, setEdition] = useState<'nouveau' | 'modifier' | null>(null)
+  const [recherche, setRecherche] = useState(() => params.get('q') ?? '')
+  const [choisi, setChoisi] = useState<string | null>(() => params.get('id'))
+  const [edition, setEdition] = useState<'nouveau' | 'modifier' | null>(() => (params.get('nouveau') ? 'nouveau' : null))
+  const [preRempli] = useState(() => (params.get('nouveau')
+    ? champsDepuisInvitation(params.get('nom'), params.get('email')) : undefined))
   const [groupes, setGroupes] = useState<Groupe[]>([])
   const [voirDoublons, setVoirDoublons] = useState(false)
   const [synchro, setSynchro] = useState(false)
@@ -183,8 +190,10 @@ export default function ContactsPage() {
         </section>
 
         <section className="min-h-0 overflow-y-auto border border-gray-200 rounded-lg bg-white">
-          {edition === 'nouveau' && (
-            <FormulaireContact carnets={carnets} onAnnuler={() => setEdition(null)} onEnregistre={apresEcriture} />
+          {/* Attendre les carnets : ouvert depuis un lien (« Créer le contact »), le formulaire choisirait sinon un carnet vide. */}
+          {edition === 'nouveau' && carnets.length > 0 && (
+            <FormulaireContact carnets={carnets} initial={preRempli} onAnnuler={() => setEdition(null)}
+              onEnregistre={apresEcriture} />
           )}
           {edition === 'modifier' && contact && (
             <FormulaireContact key={contact.id} contact={contact} carnets={carnets} onAnnuler={() => setEdition(null)}
@@ -244,19 +253,60 @@ function FicheContact({ c, onModifier, onSupprimer }: { c: Contact; onModifier: 
         )}
       </dl>
       {c.note && <p className="text-sm text-gray-600 whitespace-pre-wrap border-t border-gray-100 pt-3">{c.note}</p>}
+      {c.emails.length > 0 && <RendezVousDuContact key={c.id} contactId={c.id} />}
     </div>
   )
 }
 
-function FormulaireContact({ contact, carnets, onAnnuler, onEnregistre }: {
+/** Les RDV de mes agendas où ce contact figure (par e-mail) ; rien affiché s'il n'y en a aucun. */
+function RendezVousDuContact({ contactId }: { contactId: string }) {
+  const [r, setR] = useState<{ a_venir: AgendaEvenement[]; passes: AgendaEvenement[] } | null>(null)
+  useEffect(() => {
+    let vivant = true
+    agendaApi.duContact(contactId).then(x => { if (vivant) setR(x) }).catch(() => { if (vivant) setR(null) })
+    return () => { vivant = false }
+  }, [contactId])
+  if (!r || (r.a_venir.length === 0 && r.passes.length === 0)) return null
+  const ligne = (e: AgendaEvenement) => {
+    const jour = new Date(e.journee ? `${e.debut.slice(0, 10)}T12:00:00` : e.debut)
+    const cle = e.journee ? e.debut.slice(0, 10)
+      : `${jour.getFullYear()}-${String(jour.getMonth() + 1).padStart(2, '0')}-${String(jour.getDate()).padStart(2, '0')}`
+    return (
+      <li key={e.id}>
+        <Link to={`/agenda?jour=${cle}`} className="flex items-baseline gap-2 text-sm hover:underline">
+          <span className="text-xs text-gray-500 shrink-0 w-28">
+            {jour.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' })} · {plage(e)}
+          </span>
+          <span className="text-gray-800 truncate">{e.titre}</span>
+        </Link>
+      </li>
+    )
+  }
+  return (
+    <div className="border-t border-gray-100 pt-3 flex flex-col gap-2">
+      <p className="text-xs text-gray-500 flex items-center gap-1.5"><CalendarDays size={13} /> Rendez-vous</p>
+      {r.a_venir.length > 0 && <ul className="flex flex-col gap-1">{r.a_venir.map(ligne)}</ul>}
+      {r.passes.length > 0 && (
+        <>
+          <p className="text-[11px] text-gray-400">Derniers</p>
+          <ul className="flex flex-col gap-1 opacity-70">{r.passes.map(ligne)}</ul>
+        </>
+      )}
+    </div>
+  )
+}
+
+function FormulaireContact({ contact, carnets, initial, onAnnuler, onEnregistre }: {
   contact?: Contact; carnets: { url: string; nom: string | null; compte: string }[]
+  initial?: { prenom: string; nom: string; emails: string }
   onAnnuler: () => void; onEnregistre: (c: Contact) => void
 }) {
   const toast = useToast()
   const [carnet, setCarnet] = useState(carnets[0]?.url ?? '')
   const [v, setV] = useState({
-    prenom: contact?.prenom ?? '', nom: contact?.nom ?? '', organisation: contact?.organisation ?? '',
-    emails: (contact?.emails ?? []).join('\n'), telephones: (contact?.telephones ?? []).join('\n'),
+    prenom: contact?.prenom ?? initial?.prenom ?? '', nom: contact?.nom ?? initial?.nom ?? '',
+    organisation: contact?.organisation ?? '',
+    emails: contact ? contact.emails.join('\n') : initial?.emails ?? '', telephones: (contact?.telephones ?? []).join('\n'),
     adresses: (contact?.adresses ?? []).join('\n'), anniversaire: contact?.anniversaire ?? '', note: contact?.note ?? '',
   })
   const [envoi, setEnvoi] = useState(false)

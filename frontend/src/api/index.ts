@@ -3570,6 +3570,19 @@ export interface AgendaEvenement {
   modifiable?: boolean
   /** Jalon d'un dossier publié par Matothèque : il se modifie dans le dossier. */
   jalon?: boolean
+  /** Organisateur + invités, reliés à MES contacts par e-mail (`contact_id`), `moi` = une de mes adresses. */
+  participants?: AgendaParticipant[]
+}
+
+export interface AgendaParticipant {
+  nom: string | null
+  email: string | null
+  organisateur: boolean
+  /** accepte | refuse | peut-etre | en-attente | null */
+  reponse: string | null
+  moi: boolean
+  contact_id: string | null
+  contact_nom: string | null
 }
 
 export interface AgendaEvenementIn {
@@ -3605,6 +3618,10 @@ export const agendaApi = {
     apiClient.get<{ evenements: AgendaEvenement[]; anniversaires: boolean }>('/agenda/evenements', {
       params: { debut: debut.toISOString(), fin: fin.toISOString() },
     }).then(r => r.data),
+  /** Les RDV où ce contact figure (organisateur ou invité) : 10 prochains, 5 derniers. */
+  duContact: (contactId: string) =>
+    apiClient.get<{ a_venir: AgendaEvenement[]; passes: AgendaEvenement[] }>(`/agenda/contact/${contactId}`)
+      .then(r => r.data),
   /** Écrit le RDV dans l'agenda Matothèque (Synology) : il apparaît sur le téléphone. */
   creer: (ev: AgendaEvenementIn) => apiClientLong.post<AgendaEvenement>('/agenda/evenements', ev).then(r => r.data),
   /** Réécrit le RDV sur le serveur (alarmes, participants posés ailleurs gardés) ; 409 s'il a changé entre-temps. */

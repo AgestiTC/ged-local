@@ -15,7 +15,7 @@ from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import case, delete, func, or_, select, update
+from sqlalchemy import Text, case, cast, delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from database import get_db
@@ -25,6 +25,7 @@ from models.contacts import ContactCache
 from models.dav import DavCompte
 from models.dossier import DossierThematique
 from models.jalon import Jalon
+from models.mail import MailCompte
 from routers.dav import exiger_utilisateur
 from services import crypto
 from services.agenda import anniversaires, ical, synchro
@@ -87,13 +88,45 @@ def _est_jalon(e: AgendaEvenement) -> bool:
     return bool(e.href) and e.href.rstrip("/").rsplit("/", 1)[-1].startswith("matotheque-jalon-")
 
 
-def _evenement_dict(e: AgendaEvenement, s: AgendaSource) -> dict:
+class Annuaire:
+    """Qui est derrière une adresse : mes contacts (e-mail → fiche) et mes propres adresses (boîtes mail,
+    comptes DAV). Chargé une fois par requête, puis consulté pour chaque participant."""
+
+    def __init__(self, contacts: dict[str, tuple[str, str]], moi: set[str]):
+        self.contacts, self.moi = contacts, moi
+
+    def participants(self, liste: list | None) -> list[dict]:
+        sortie = []
+        for p in liste or []:
+            email = (p.get("email") or "").lower()
+            fiche = self.contacts.get(email) if email else None
+            sortie.append({**p, "moi": bool(email) and email in self.moi,
+                           "contact_id": fiche[0] if fiche else None, "contact_nom": fiche[1] if fiche else None})
+        return sortie
+
+
+async def _annuaire(db: AsyncSession, qui) -> Annuaire:
+    contacts: dict[str, tuple[str, str]] = {}
+    for cid, nom, emails in (await db.execute(select(ContactCache.id, ContactCache.nom_affiche, ContactCache.emails)
+                                              .where(ContactCache.utilisateur_id == qui.id)
+                                              .order_by(ContactCache.nom_affiche))).all():
+        for e in emails or []:
+            contacts.setdefault(str(e).strip().lower(), (str(cid), nom))
+    moi = {str(a).strip().lower() for a in (await db.execute(
+        select(MailCompte.adresse).where(MailCompte.utilisateur_id == qui.id))).scalars().all() if a}
+    moi |= {str(i).strip().lower() for i in (await db.execute(
+        select(DavCompte.identifiant).where(DavCompte.utilisateur_id == qui.id))).scalars().all() if i and "@" in i}
+    return Annuaire(contacts, moi)
+
+
+def _evenement_dict(e: AgendaEvenement, s: AgendaSource, annuaire: Annuaire | None = None) -> dict:
     jalon = _est_jalon(e)
     editable = bool(s.ecriture and s.type == "caldav" and e.href and not e.recurrent and not jalon)
     return {"id": str(e.id), "source_id": str(e.source_id), "source": s.libelle, "couleur": s.couleur,
             "titre": e.titre, "debut": e.debut.isoformat(), "fin": e.fin.isoformat(), "journee": e.journee,
             "recurrent": e.recurrent, "lieu": e.lieu, "description": e.description, "jalon": jalon,
-            "supprimable": editable, "modifiable": editable}
+            "supprimable": editable, "modifiable": editable,
+            "participants": (annuaire or Annuaire({}, set())).participants(e.participants)}
 
 
 async def _mes_sources(db: AsyncSession, qui) -> list[AgendaSource]:
@@ -300,11 +333,46 @@ async def lister_evenements(debut: str, fin: str, db: AsyncSession = Depends(get
             AgendaEvenement.source_id.in_(list(sources)), AgendaEvenement.debut < b,
             (AgendaEvenement.fin > a) | ((AgendaEvenement.fin == AgendaEvenement.debut) & (AgendaEvenement.debut >= a)),
         ).order_by(AgendaEvenement.debut))).scalars().all()
-        sortie = [_evenement_dict(e, sources[e.source_id]) for e in rows]
+        annuaire = await _annuaire(db, qui)
+        sortie = [_evenement_dict(e, sources[e.source_id], annuaire) for e in rows]
     contacts = (await db.execute(select(ContactCache.id, ContactCache.nom_affiche, ContactCache.anniversaire).where(
         ContactCache.utilisateur_id == qui.id, ContactCache.anniversaire.isnot(None)))).all()
     fetes = anniversaires.occurrences(contacts, a, b)
     return {"evenements": sorted(sortie + fetes, key=lambda e: e["debut"]), "anniversaires": bool(contacts)}
+
+
+def _maintenant() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+@router.get("/agenda/contact/{cid}", tags=["Agenda"])
+async def rendez_vous_du_contact(cid: str, db: AsyncSession = Depends(get_db), qui=Depends(exiger_utilisateur)) -> dict:
+    """Les rendez-vous de mes agendas actifs où ce contact figure (organisateur ou invité, par e-mail) :
+    les 10 prochains et les 5 derniers, dans la fenêtre synchronisée."""
+    try:
+        c = await db.get(ContactCache, uuid.UUID(cid))
+    except ValueError:
+        c = None
+    if c is None or c.utilisateur_id != qui.id:
+        raise HTTPException(404, "Contact introuvable")
+    emails = {str(e).strip().lower() for e in c.emails or [] if e}
+    sources = {s.id: s for s in await _mes_sources(db, qui) if s.actif}
+    if not emails or not sources:
+        return {"a_venir": [], "passes": []}
+    # Pré-filtre SQL grossier (le texte JSON contient l'adresse), puis contrôle exact en Python.
+    texte = func.lower(cast(AgendaEvenement.participants, Text))
+    rows = (await db.execute(select(AgendaEvenement).where(
+        AgendaEvenement.source_id.in_(list(sources)), AgendaEvenement.participants.isnot(None),
+        or_(*[texte.like(f"%{e}%") for e in emails])).order_by(AgendaEvenement.debut))).scalars().all()
+    rows = [e for e in rows if emails & {(p.get("email") or "").lower() for p in e.participants or []}]
+    maintenant = _maintenant()
+    annuaire = await _annuaire(db, qui)
+    def fini(e: AgendaEvenement) -> bool:      # SQLite rend des dates naïves (UTC), PostgreSQL des conscientes
+        f = e.fin if e.fin.tzinfo else e.fin.replace(tzinfo=timezone.utc)
+        return f < maintenant
+    a_venir = [_evenement_dict(e, sources[e.source_id], annuaire) for e in rows if not fini(e)][:10]
+    passes = [_evenement_dict(e, sources[e.source_id], annuaire) for e in rows if fini(e)][-5:][::-1]
+    return {"a_venir": a_venir, "passes": passes}
 
 
 def _bornes(body: EvenementIn) -> tuple[date, date] | tuple[datetime, datetime]:
@@ -417,10 +485,10 @@ async def modifier_evenement(eid: str, body: EvenementIn, db: AsyncSession = Dep
         raise _erreur_http(err) from err
     o = ical.occurrences(texte, datetime(1970, 1, 1, tzinfo=timezone.utc), datetime(2200, 1, 1, tzinfo=timezone.utc))[0]
     e.etag, e.titre, e.debut, e.fin, e.journee = etag, o["titre"], o["debut"], o["fin"], o["journee"]
-    e.lieu, e.description = o["lieu"], o["description"]
+    e.lieu, e.description, e.participants = o["lieu"], o["description"], o["participants"] or None
     await db.commit()
     log.info("Rendez-vous modifié", source=str(s.id))
-    return _evenement_dict(e, s)
+    return _evenement_dict(e, s, await _annuaire(db, qui))
 
 
 @router.delete("/agenda/evenements/{eid}", tags=["Agenda"])
