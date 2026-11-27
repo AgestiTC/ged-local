@@ -286,12 +286,25 @@ def statut_effectif(MailMessage):
     return _func.coalesce(MailMessage.statut, MailMessage.statut_propose)
 
 
+def sans_lettres_info(MailMessage):
+    """Vue principale SANS les lettres d'info (M6, au choix de la personne) : une catégorie vide reste visible."""
+    from sqlalchemy import or_
+    return or_(MailMessage.categorie.is_(None), MailMessage.categorie != "lettres_info")
+
+
 def _filtre_messages(q, MailMessage, statut: str | None, non_lus: bool, recherche: str | None,
-                     indesirables: bool = False):
+                     indesirables: bool = False, categorie: str | None = None, sans_lettres: bool = False):
     """Filtres de la liste « Mes mails » : statut affiché (posé, sinon proposé — M4), « sans », « proposes »
-    (proposé et pas encore confirmé), non lus, texte (objet / expéditeur).
-    La vue principale (réception sans les indésirables), ou seulement les indésirables (M2)."""
+    (proposé et pas encore confirmé), non lus, texte (objet / expéditeur), catégorie (M6 ; « sans » = pas
+    encore triée). La vue principale (réception sans les indésirables, et sans les lettres d'info si la
+    personne les masque — sauf quand elle les demande par leur catégorie), ou seulement les indésirables (M2)."""
     q = q.where(vue_indesirables(MailMessage) if indesirables else vue_principale(MailMessage))
+    if categorie == "sans":
+        q = q.where(MailMessage.categorie.is_(None))
+    elif categorie:
+        q = q.where(MailMessage.categorie == categorie)
+    elif sans_lettres and not indesirables:
+        q = q.where(sans_lettres_info(MailMessage))
     if statut == "sans":
         q = q.where(statut_effectif(MailMessage).is_(None))
     elif statut == "proposes":
@@ -322,6 +335,8 @@ def _message_dict(m, noms: dict) -> dict:
         "id": str(m.id), "compte_id": str(m.compte_id), "expediteur": m.expediteur, "expediteur_nom": m.expediteur_nom,
         "destinataires": m.destinataires, "objet": m.objet, "date": m.date.isoformat() if m.date else None,
         "lu": m.lu, "a_pj": m.a_pj, "taille": m.taille, "statut": m.statut,
+        # Nombre de vraies pièces jointes (M1, BODYSTRUCTURE) ; None = mail relevé avant M1 (icône seule).
+        "nb_pj": len(m.pieces) if isinstance(m.pieces, list) else None,
         "statut_par": noms.get(m.statut_par) if m.statut_par else None,
         "statut_le": m.statut_le.isoformat() if m.statut_le else None,
         # Tri (M3+) : catégorie de la liste fermée, et pourquoi (affiché au survol).
@@ -337,16 +352,20 @@ def _message_dict(m, noms: dict) -> dict:
 @router.get("/mail/messages", tags=["Mails"])
 async def lister_messages(compte_id: str | None = None, statut: str | None = None, non_lus: bool = False,
                           q: str | None = None, limite: int = 100, decalage: int = 0, indesirables: bool = False,
+                          categorie: str | None = None, sans_lettres: bool = False,
                           db: AsyncSession = Depends(get_db), qui=Depends(exiger_utilisateur)) -> dict:
     """Les en-têtes relevés des boîtes de l'utilisateur (les plus récents d'abord), filtrables."""
     from sqlalchemy import func as _func
     from models.mail import MailMessage
+    from services.mail import tri as _tri
+    if categorie and categorie != "sans" and categorie not in _tri.CATEGORIES:
+        raise HTTPException(422, "Catégorie inconnue")
     limite = max(1, min(limite, 500))
     mes = select(MailCompte.id).where(MailCompte.utilisateur_id == qui.id)
     req = select(MailMessage).where(MailMessage.compte_id.in_(mes))
     if compte_id:
         req = req.where(MailMessage.compte_id == (await _la_mienne(db, compte_id, qui)).id)
-    req = _filtre_messages(req, MailMessage, statut, non_lus, q, indesirables)
+    req = _filtre_messages(req, MailMessage, statut, non_lus, q, indesirables, categorie, sans_lettres)
     total = (await db.execute(select(_func.count()).select_from(req.subquery()))).scalar() or 0
     rows = (await db.execute(req.order_by(MailMessage.date.desc().nullslast(), MailMessage.uid.desc())
                              .offset(max(0, decalage)).limit(limite))).scalars().all()
@@ -355,7 +374,7 @@ async def lister_messages(compte_id: str | None = None, statut: str | None = Non
 
 
 @router.get("/mail/tableau", tags=["Mails"])
-async def tableau(compte_id: str | None = None, db: AsyncSession = Depends(get_db),
+async def tableau(compte_id: str | None = None, sans_lettres: bool = False, db: AsyncSession = Depends(get_db),
                   qui=Depends(exiger_utilisateur)) -> dict:
     """En-tête de « Mes mails » : les boîtes (état de la relève) et les compteurs des tuiles."""
     from sqlalchemy import case, func as _func
@@ -367,10 +386,17 @@ async def tableau(compte_id: str | None = None, db: AsyncSession = Depends(get_d
         ids = [(await _la_mienne(db, compte_id, qui)).id]
     # « À traiter » / « À répondre » comptent le statut affiché (posé, sinon proposé — M4) ; « Proposés »
     # = proposés et pas encore confirmés ; « a_trier » = mails que l'IA locale n'a pas encore vus.
-    compteurs = {"total": 0, "non_lus": 0, "a_traiter": 0, "a_repondre": 0, "traites": 0, "proposes": 0}
+    # M6 : les tuiles suivent la vue affichée (lettres d'info masquées ou non) ; les puces de catégories
+    # comptent toute la vue principale, pour qu'une catégorie masquée reste atteignable.
+    compteurs = {"total": 0, "non_lus": 0, "a_traiter": 0, "a_repondre": 0, "traites": 0, "proposes": 0,
+                 "prioritaires": 0}
+    categories: dict[str, int] = {}
     if ids:
         from services.mail import tri as _tri
         effectif = statut_effectif(MailMessage)
+        vue = vue_principale(MailMessage)
+        if sans_lettres:
+            vue = vue & sans_lettres_info(MailMessage)
         r = (await db.execute(select(
             _func.count(),
             _func.sum(case((MailMessage.lu.is_(False), 1), else_=0)),
@@ -378,8 +404,13 @@ async def tableau(compte_id: str | None = None, db: AsyncSession = Depends(get_d
             _func.sum(case((effectif == "a_repondre", 1), else_=0)),
             _func.sum(case((MailMessage.statut == "traite", 1), else_=0)),
             _func.sum(case(((MailMessage.statut.is_(None)) & (MailMessage.statut_propose.is_not(None)), 1), else_=0)),
-        ).where(MailMessage.compte_id.in_(ids), vue_principale(MailMessage)))).one()
+            _func.sum(case((MailMessage.categorie == "prioritaire", 1), else_=0)),
+        ).where(MailMessage.compte_id.in_(ids), vue))).one()
         compteurs = dict(zip(compteurs, (int(x or 0) for x in r)))
+        # Puces de catégories (M6) : « sans » = pas encore triés.
+        for cat, n in (await db.execute(select(MailMessage.categorie, _func.count()).where(
+                MailMessage.compte_id.in_(ids), vue_principale(MailMessage)).group_by(MailMessage.categorie))).all():
+            categories[cat or "sans"] = int(n)
         # Le dossier Spam du fournisseur, relevé en lecture (M1b) : compté à part, hors de la vue.
         compteurs["spam"] = int((await db.execute(select(_func.count()).where(
             MailMessage.compte_id.in_(ids), MailMessage.dossier == "Spam"))).scalar() or 0)
@@ -400,6 +431,7 @@ async def tableau(compte_id: str | None = None, db: AsyncSession = Depends(get_d
                     "derniere_releve": c.derniere_releve.isoformat() if c.derniere_releve else None}
                    for c in boites],
         "compteurs": compteurs,
+        "categories": categories,
         "fenetre_jours": max((c.fenetre_jours for c in boites), default=7),
     }
 
