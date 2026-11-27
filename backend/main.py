@@ -26,6 +26,7 @@ from routers import agenda as agenda_router
 from routers import taches as taches_router
 from routers import rappels as rappels_router
 from routers import mail as mail_router
+from routers import mail_pieces as mail_pieces_router
 from routers import assistant, audit, briefing, bookstack, compare, conges, connectors, corbeille, documents, dossiers, duplicates, emploi_domicile, emploi_domicile_contrats, emploi_domicile_journal, emploi_domicile_visites, export, extract, fiscalite, folders, generate, huggingface, jobs, links, maison, musique, organize, passerelle, projets, video, presentations, prompts, rapports, regroupements, scan, search, sources, system, templates, upload, wiki
 from services.ollama_service import ErreurGeco, OllamaService
 from services.tika_service import TikaService
@@ -360,6 +361,7 @@ app.include_router(agenda_router.router, prefix=API_PREFIX, tags=["Agenda"])
 app.include_router(taches_router.router, prefix=API_PREFIX, tags=["Tâches"])
 app.include_router(rappels_router.router, prefix=API_PREFIX, tags=["Rappels vocaux"])
 app.include_router(mail_router.router, prefix=API_PREFIX, tags=["Mails"])
+app.include_router(mail_pieces_router.router, prefix=API_PREFIX, tags=["Mails"])
 
 
 # --- Liveness probe (modèle docker AgestiTC) ---

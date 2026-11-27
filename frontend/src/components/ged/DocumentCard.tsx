@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   X, FileText, FolderOpen, Clock, Hash, HardDrive, CalendarPlus, PenLine,
-  RefreshCw, ExternalLink, Globe, Shield, AlignLeft, Copy, Check, Bot, Loader2, Link2,
+  RefreshCw, ExternalLink, Globe, Shield, AlignLeft, Copy, Check, Bot, Loader2, Link2, Mail,
 } from 'lucide-react'
 import { documentsApi, suivreJob } from '../../api'
 import type { Document, MetadonneeIA } from '../../types'
@@ -421,6 +421,16 @@ export default function DocumentCard({ documentId, onClose, onUseInReport, onOpe
                         </span>
                       </div>
                     )}
+                    {/* Pièce jointe rangée depuis « Mes mails » (M5) : d'où elle vient. */}
+                    {doc.mails?.map((m, i) => (
+                      <div key={i} className="flex items-start gap-2" title={`Pièce jointe « ${m.piece} »`}>
+                        <Mail size={11} className="text-sky-500 shrink-0 mt-0.5" />
+                        <span className="text-sky-800">
+                          Reçu par mail{m.expediteur ? ` de ${m.expediteur}` : ''}{m.date ? ` le ${formatDate(m.date) ?? ''}` : ''}
+                          {m.objet ? <> — « {m.objet} »</> : null}
+                        </span>
+                      </div>
+                    ))}
                     <div className="flex items-center gap-2">
                       <Hash size={11} className="text-gray-400 shrink-0" />
                       <span className="font-mono text-gray-400">{doc.hash_sha256.slice(0, 16)}…</span>

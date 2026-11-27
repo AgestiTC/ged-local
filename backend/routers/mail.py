@@ -425,6 +425,12 @@ async def tableau(compte_id: str | None = None, sans_lettres: bool = False, db: 
             MailMessage.compte_id.in_(ids), MailMessage.indesirable_par == "douteux"))).scalar() or 0)
         compteurs["a_trier"] = int((await db.execute(select(_func.count()).where(
             MailMessage.compte_id.in_(ids), _tri.a_trier(MailMessage)))).scalar() or 0)
+        # Pièces jointes à ranger (M5) : celles des mails de la vue, pas encore rangées ni ignorées.
+        from models.mail import MailPiece
+        from services.mail import pieces as _pieces
+        compteurs["pj_a_ranger"] = int((await db.execute(select(_func.count()).select_from(MailPiece).join(
+            MailMessage, _pieces.vue_pieces(MailMessage, MailPiece)).where(
+            MailPiece.compte_id.in_(ids), MailPiece.statut.in_(("a_proposer", "a_ranger", "en_cours"))))).scalar() or 0)
     return {
         "boites": [{"id": str(c.id), "libelle": c.libelle, "adresse": c.adresse, "fournisseur": c.fournisseur,
                     "fenetre_jours": c.fenetre_jours, "erreur": c.erreur,

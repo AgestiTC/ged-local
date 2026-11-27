@@ -6,6 +6,48 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.260.0] — 2026-11-27 — Mails : les pièces jointes rangées
+
+### Ajouté
+- **Tuile « PJ à ranger »** dans « Mes mails ». Elle ouvre la liste des pièces jointes utiles :
+  PDF, documents bureautiques, photos de documents. Les logos, les signatures et les petites
+  images sont laissés de côté, ainsi que les pièces des mails indésirables.
+- Pour chaque pièce, l'**IA locale propose** un dossier, un nom et des tags. Elle choisit
+  seulement parmi les dossiers de **vos profils de rangement** (ceux des scans) et de leurs
+  sous-dossiers, comme pour un scan.
+- Les gestes, sur chaque carte :
+  - **Ranger** : la pièce part dans le dossier proposé, sous le nom proposé ;
+  - **Autre dossier…** : choisir le profil, le dossier et le nom. Votre choix sert d'exemple à
+    l'IA pour les pièces suivantes ;
+  - **Reproposer**, **Ignorer** (et **Reprendre** depuis « Ignorées ») ;
+  - **Valider les PJ sûres (N)** : range d'un coup les propositions au-dessus du seuil des scans.
+- **Déjà dans la GED** : une pièce identique à un document déjà indexé n'est pas copiée une
+  seconde fois. « Lier à la fiche » relie le mail au document existant. Une pièce dont le texte
+  ressemble beaucoup à un document déjà rangé est signalée (« Ressemble à… »).
+- Les mêmes cartes apparaissent dans le **volet de lecture** d'un mail qui a des pièces jointes.
+- La **fiche du document** dit d'où il vient : « Reçu par mail de … le … — « objet » ». Cette
+  ligne n'est visible que par la personne à qui appartient la boîte.
+- Le prompt est modifiable dans Paramètres › Prompts (`mail.pj_rangement`).
+
+### Choix assumés
+- **Rien n'est écrit sans un clic.** La boîte mail est lue en lecture seule : une pièce relue
+  pour la proposition ne marque pas le mail comme lu.
+- **Antivirus deux fois** : à la lecture pour la proposition, puis juste avant l'écriture. Une
+  pièce infectée est refusée et n'est jamais écrite.
+- **IA locale seulement** : une pièce jointe ne part jamais vers GECO.
+- Les propositions sont faites **en tâche de fond**, dans la plage horaire des lots IA, comme le
+  tri des mails. « Reproposer » passe devant.
+- Si la pièce est écrite mais que son indexation échoue, elle est marquée rangée, avec une note.
+  Un nouvel essai ne crée pas de seconde copie, et la synchronisation de la source reprend
+  l'indexation.
+
+### Étapes applicatives
+Rien à faire si vos profils de scan existent déjà : à la prochaine relève (5 minutes au plus),
+les pièces jointes des mails relevés apparaissent dans « PJ à ranger ». Sans profil de
+rangement, créez-en un dans Paramètres › Scans › Profils.
+
+---
+
 ## [v1.259.0] — 2026-11-27 — Le briefing « tasse de café »
 
 ### Ajouté

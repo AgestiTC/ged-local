@@ -3399,6 +3399,69 @@ export const mailApi = {
    *  d'exemple à l'IA locale ; rien n'est écrit dans la boîte. */
   poserCategorie: (id: string, categorie: string) =>
     apiClient.patch<MailResume>(`/mail/messages/${id}/categorie`, { categorie }).then(r => r.data),
+  /** Pièces jointes à ranger (M5) : celles de mes boîtes (`a_ranger` par défaut), ou toutes celles d'un mail. */
+  pieces: (params: { compte_id?: string; mail_id?: string; etat?: 'a_ranger' | 'range' | 'ignore' | 'tout' } = {}) =>
+    apiClient.get<{ pieces: MailPiece[]; seuil: number; sures: number }>('/mail/pieces', { params }).then(r => r.data),
+  /** La liste fermée où ranger : mes profils de rangement et leurs dossiers. */
+  destinationsPieces: () =>
+    apiClient.get<{ profils: MailPieceProfil[] }>('/mail/pieces/destinations').then(r => r.data.profils),
+  /** « Ranger » : relue sur la boîte, examinée par l'antivirus, écrite dans le dossier, indexée (tâche de fond). */
+  rangerPiece: (id: string, choix: { profil_id?: string; dossier?: string; nom?: string } = {}) =>
+    apiClient.post<{ piece_id: string; job_id: string }>(`/mail/pieces/${id}/ranger`, choix).then(r => r.data),
+  /** « Valider les PJ sûres (N) » : seules les PJ affichées et sûres sont rangées ; les autres sont laissées. */
+  rangerPiecesSures: (ids: string[]) =>
+    apiClient.post<{ jobs: { piece_id: string; job_id: string }[]; ignorees: number }>(
+      '/mail/pieces/ranger-sures', { ids }).then(r => r.data),
+  ignorerPiece: (id: string, ignorer = true) =>
+    apiClient.post<MailPiece>(`/mail/pieces/${id}/ignorer`, { ignorer }).then(r => r.data),
+  reproposerPiece: (id: string) =>
+    apiClient.post<{ piece_id: string; job_id: string | null; deja_en_file: boolean }>(
+      `/mail/pieces/${id}/proposer`).then(r => r.data),
+}
+
+export type MailPieceStatut = 'a_proposer' | 'a_ranger' | 'en_cours' | 'range' | 'ignore' | 'refuse'
+
+/** Proposition de rangement d'une PJ : même contrat que celle d'un scan (profil, dossier de la liste fermée,
+ *  nom, tags, confiance), plus `deja` (même contenu déjà dans la GED) et `proche` (texte presque identique). */
+export interface MailPieceProposition {
+  reconnaissance?: { type: string | null; emetteur: string | null; objet: string | null; date: string | null }
+  profil_id?: string | null
+  profil_nom?: string | null
+  destination?: string | null
+  destination_rejetee?: string | null
+  nom?: string | null
+  tags?: string[]
+  confiance?: number
+  raison?: string
+  deja?: { document_id: string; nom: string; chemin: string }
+  proche?: { document_id: string; nom: string; chemin: string; similarite: number }
+}
+
+export interface MailPiece {
+  id: string
+  compte_id: string
+  mail_id: string | null
+  nom: string
+  type: string | null
+  taille: number | null
+  expediteur: string | null
+  objet: string | null
+  date_mail: string | null
+  statut: MailPieceStatut
+  proposition: MailPieceProposition | null
+  erreur: string | null
+  document_id: string | null
+  chemin: string | null
+  range_le: string | null
+  /** Rangeable par « Valider les PJ sûres » (seuil des scans, pas de document presque identique). */
+  sure: boolean
+}
+
+export interface MailPieceProfil {
+  id: string
+  nom: string
+  /** Le dossier du profil d'abord, puis ses sous-dossiers réels. */
+  dossiers: string[]
 }
 
 export interface MailAbonnement {
@@ -3476,7 +3539,9 @@ export interface MailTableau {
     /** Tri (M4) : proposés pas encore confirmés, et mails que l'IA locale n'a pas encore triés. */
     proposes?: number; a_trier?: number
     /** Vue remplie (M6) : catégorie « Prioritaire ». */
-    prioritaires?: number }
+    prioritaires?: number
+    /** Pièces jointes pas encore rangées ni ignorées (M5). */
+    pj_a_ranger?: number }
   /** Puces de catégories (M6) : nombre de mails par catégorie dans la vue principale ; 'sans' = pas triés. */
   categories?: Record<string, number>
   fenetre_jours: number

@@ -255,6 +255,12 @@ PUT /api/regroupements/{rid}
 GET /api/mail/abonnements
 POST /api/mail/abonnements/desinscrire
 POST /api/mail/messages/{mid}/indesirable
+GET /api/mail/pieces
+GET /api/mail/pieces/destinations
+POST /api/mail/pieces/{pid}/ignorer
+POST /api/mail/pieces/{pid}/proposer
+POST /api/mail/pieces/{pid}/ranger
+POST /api/mail/pieces/ranger-sures
 PUT /api/agenda/evenements/{eid}
 GET /api/agenda/contact/{cid}
 GET /api/taches/listes
