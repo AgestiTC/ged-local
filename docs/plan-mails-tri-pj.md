@@ -126,6 +126,8 @@ Suivi par dossier (`mail_dossiers` : compte, nom, UIDVALIDITY, dernier UID), dos
   nom parlant ; une PJ infectée est refusée ; une PJ déjà indexée devient une copie liée.
 
 ### M6 — Vue « Mes mails » remplie
+> ✅ **Fait le 27/11** : tuile **« Prioritaires »** ; **puces de catégories** avec compteurs (Prioritaire en tête, « Non triés » en dernier), filtre par catégorie **combinable** avec une tuile de statut (`GET /api/mail/messages?categorie=`, « sans » = pas encore trié) ; case **« Masquer les lettres d'info »** (mémorisée dans le navigateur, `sans_lettres`) : les tuiles et la pastille ✉ suivent la vue affichée, la puce *Lettre d'info* reste pour y revenir ; nombre de pièces jointes à côté du trombone (`nb_pj`, depuis l'inventaire M1). Les compteurs suivent déjà les gestes (M4). Non fait : la tuile « PJ à ranger » (M5) ; « Abonnements » reste le bouton de l'en-tête avec son compteur (M3) plutôt qu'une tuile.
+
 - Tuiles : **Non lus · Prioritaires · À traiter · À répondre · Proposés par l'IA · PJ à ranger ·
   Abonnements · Indésirables · Total (N j)** ; **puces de catégories** avec compteurs ; filtre par
   catégorie ; colonne catégorie + icône PJ (avec le nombre) dans la liste.
