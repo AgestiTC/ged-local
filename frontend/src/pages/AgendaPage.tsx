@@ -13,12 +13,14 @@ import { clsx } from 'clsx'
 import {
   AlertTriangle, CalendarDays, Cake, ChevronLeft, ChevronRight, Clock, Loader2, MapPin, Pencil, Plus, RefreshCw, Repeat,
   Settings, Trash2, Users, X,
+  Volume2,
 } from 'lucide-react'
 import {
   agendaApi, extractApiError, type AgendaEvenement, type AgendaSource,
 } from '../api'
 import { useToast } from '../components/common/Toast'
 import { confirmerTexte } from '../components/common/Confirmation'
+import RappelsVocaux from '../components/agenda/RappelsVocaux'
 import {
   changerJour, cleJour, decaler, duJour, envoiRdv, etatParticipant, grilleMois, jourDepuisUrl, joursSemaine,
   libellePeriode, lienParticipant, nomParticipant, periode, plage, trierParticipants, valeursRdv, type ValeursRdv,
@@ -41,6 +43,7 @@ export default function AgendaPage() {
   const [masques, setMasques] = useState<Set<string>>(new Set())
   const [chargement, setChargement] = useState(false)
   const [synchro, setSynchro] = useState(false)
+  const [rappels, setRappels] = useState(false)
   const [detail, setDetail] = useState<AgendaEvenement | null>(null)
   const [nouveau, setNouveau] = useState<string | null>(null)     // jour pré-rempli « AAAA-MM-JJ »
   const [enModif, setEnModif] = useState<AgendaEvenement | null>(null)
@@ -150,6 +153,10 @@ export default function AgendaPage() {
             className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-md border border-gray-200 hover:bg-gray-50 disabled:opacity-60">
             <RefreshCw size={13} className={clsx(synchro && 'animate-spin')} /> Synchroniser
           </button>
+          <button type="button" onClick={() => setRappels(x => !x)} aria-expanded={rappels}
+            className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-md border border-gray-200 hover:bg-gray-50">
+            <Volume2 size={13} /> Rappels vocaux
+          </button>
           <Link to="/settings#set-dav" className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-md border border-gray-200 hover:bg-gray-50">
             <Settings size={13} /> Mes agendas
           </Link>
@@ -160,6 +167,8 @@ export default function AgendaPage() {
           </button>
         </div>
       </div>
+
+      {rappels && <RappelsVocaux fermer={() => setRappels(false)} />}
 
       {/* Agendas : un clic masque / affiche, la couleur est celle du rendez-vous */}
       <div className="flex flex-wrap items-center gap-1.5">
