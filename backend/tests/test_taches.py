@@ -330,3 +330,87 @@ class TestAlertes:
         await db_session.commit()
         assert await alertes.signaler(db_session, auj) == 0
         assert await alertes.signaler(db_session, auj + timedelta(days=1)) == 1
+
+
+# ─── Reprise d'une liste Home Assistant (D6b) ─────────────────────────────────────────
+
+from services import maison_service  # noqa: E402
+from services.taches import home_assistant  # noqa: E402
+
+HA_ITEMS = {"todo.shopping_list": {"items": [
+    {"summary": "Lait", "uid": "1", "status": "needs_action"},
+    {"summary": "pain", "uid": "2", "status": "needs_action"},          # déjà dans la liste (« Pain »)
+    {"summary": "Pâtes", "uid": "3", "status": "needs_action", "due": "2026-11-30", "description": "complètes"},
+    {"summary": "lait ", "uid": "4", "status": "needs_action"},         # doublon interne
+    {"summary": "Œufs", "uid": "5", "status": "completed"},
+    {"summary": "  ", "uid": "6", "status": "needs_action"},
+]}}
+
+
+class TestRepriseHA:
+    def test_analyse_pure(self):
+        etats = [{"entity_id": "todo.shopping_list", "state": "4", "attributes": {"friendly_name": "Liste de courses"}},
+                 {"entity_id": "light.salon", "state": "on"}, {"entity_id": "todo.bricolage", "state": "unavailable"}]
+        assert home_assistant.analyser_etats(etats) == [      # triées par nom
+            {"entity_id": "todo.shopping_list", "nom": "Liste de courses", "a_faire": 4},
+            {"entity_id": "todo.bricolage", "nom": "todo.bricolage", "a_faire": None}]
+        enveloppe = home_assistant.analyser_elements({"changed_states": [], "service_response": HA_ITEMS},
+                                                     "todo.shopping_list")
+        nue = home_assistant.analyser_elements(HA_ITEMS, "todo.shopping_list")
+        assert enveloppe == nue and len(nue) == 5
+        pates = nue[2]
+        assert pates["echeance"] == date(2026, 11, 30) and pates["description"] == "complètes"
+        assert home_assistant.normaliser("  Pâtes  Complètes ") == home_assistant.normaliser("pates complètes")
+
+    @pytest.mark.asyncio
+    async def test_reprise_sans_doublon_et_ha_seulement_lu(self, client, db_session, faux, monkeypatch):
+        appels: list[tuple[str, str]] = []
+
+        def ha(req: httpx.Request) -> httpx.Response:
+            appels.append((req.method, req.url.path))
+            if req.url.path == "/api/states":
+                return httpx.Response(200, json=[{"entity_id": "todo.shopping_list", "state": "4",
+                                                  "attributes": {"friendly_name": "Liste de courses"}}])
+            if req.url.path == "/api/services/todo/get_items":
+                return httpx.Response(200, json={"changed_states": [], "service_response": HA_ITEMS})
+            return httpx.Response(404)
+
+        monkeypatch.setattr(maison_service, "configure", lambda: True)
+        monkeypatch.setattr(maison_service, "_base", lambda: "http://ha.exemple.test")
+        monkeypatch.setattr(maison_service, "_entetes", lambda: {"Authorization": "Bearer fictif"})
+        monkeypatch.setattr(home_assistant, "TRANSPORT", httpx.MockTransport(ha))
+        app, c = client
+        camille = await _personne(db_session, "Camille")
+        compte = await _compte(db_session, camille)
+        await db_session.commit()
+        _en_tant_que(app, camille)
+        lid = (await c.post("/api/taches/listes", json={"dav_compte_id": str(compte.id), "url": LISTE})).json()["id"]
+        r = await c.get("/api/taches/home-assistant")
+        assert r.json() == {"configure": True, "listes": [
+            {"entity_id": "todo.shopping_list", "nom": "Liste de courses", "a_faire": 4}]}
+
+        r = await c.post(f"/api/taches/listes/{lid}/reprendre", json={"entity_id": "todo.shopping_list"})
+        assert r.status_code == 200
+        assert r.json() == {"repris": 2, "doublons": 2, "faites_ignorees": 1, "echecs": []}
+        titres = [t["titre"] for t in (await c.get("/api/taches")).json()["taches"]]
+        assert sorted(titres) == ["Lait", "Pain", "Poubelles", "Pâtes"]
+        # Relancer ne recrée rien ; avec les faites, seuls les « Œufs » (cochés) arrivent, cochés.
+        r = await c.post(f"/api/taches/listes/{lid}/reprendre", json={"entity_id": "todo.shopping_list"})
+        assert r.json()["repris"] == 0
+        r = await c.post(f"/api/taches/listes/{lid}/reprendre",
+                         json={"entity_id": "todo.shopping_list", "avec_faites": True})
+        assert r.json()["repris"] == 1
+        oeufs = next(t for t in (await c.get("/api/taches")).json()["taches"] if t["titre"] == "Œufs")
+        assert oeufs["fait"]
+        # Home Assistant n'a reçu que des lectures.
+        assert {p for _m, p in appels} == {"/api/states", "/api/services/todo/get_items"}
+        assert all(m in ("GET", "POST") for m, _p in appels)
+        assert (await c.post(f"/api/taches/listes/{lid}/reprendre",
+                             json={"entity_id": "light.salon"})).status_code == 502
+
+    @pytest.mark.asyncio
+    async def test_non_configure(self, client, db_session, monkeypatch):
+        monkeypatch.setattr(maison_service, "configure", lambda: False)
+        app, c = client
+        _en_tant_que(app, await _personne(db_session, "Camille"))
+        assert (await c.get("/api/taches/home-assistant")).json() == {"configure": False, "listes": []}

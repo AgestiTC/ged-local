@@ -14,6 +14,7 @@ import {
 import { extractApiError, tachesApi, type Tache, type TacheListe, type TacheListeDisponible } from '../api'
 import { useToast } from '../components/common/Toast'
 import { confirmerTexte } from '../components/common/Confirmation'
+import { GuideBranchementHA, RepriseHomeAssistant } from '../components/taches/HomeAssistantTaches'
 import {
   echeanceVersApi, echeanceVersFormulaire, grouper, jourIso, libelleEcheance, niveauPriorite,
 } from '../utils/taches'
@@ -387,6 +388,12 @@ function GestionListes({ listes, disponibles, occupe, setOccupe, recharger }: {
             ))}
           </div>
         </div>
+      )}
+      {listes.length > 0 && (
+        <>
+          <RepriseHomeAssistant listes={listes} apres={recharger} />
+          <GuideBranchementHA listes={listes} />
+        </>
       )}
     </section>
   )
