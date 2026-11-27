@@ -6,6 +6,35 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.256.0] — 2026-11-27 — Tâches : reprise de la liste de courses Home Assistant
+
+### Ajouté
+- **Reprendre une liste de Home Assistant** (Tâches › Listes) : les éléments de votre liste de
+  courses (ou d'une autre liste de Home Assistant) sont recopiés, une fois, dans une liste du
+  Synology. Un élément déjà présent n'est pas recopié : relancer la reprise ne crée aucun doublon.
+  Les éléments déjà cochés sont laissés de côté, sauf si vous cochez « reprendre aussi les
+  éléments déjà cochés ».
+- **Guide « Brancher Home Assistant sur ces listes »**, au même endroit : les étapes de
+  l'intégration CalDAV de Home Assistant, avec l'adresse du Synology à copier et l'identifiant du
+  compte. Une fois branché, Home Assistant ajoute et coche directement dans le Synology, donc dans
+  Matothèque et sur le téléphone.
+
+### Choix assumés
+- Home Assistant est seulement **lu** : Matothèque n'y modifie ni n'efface rien. C'est à vous de
+  retirer l'ancienne liste de courses de votre tableau de bord, une fois la nouvelle branchée.
+- Le mot de passe du compte Synology n'est jamais affiché : vous le saisissez dans Home Assistant.
+
+### Étapes applicatives
+1. Home Assistant doit être relié à Matothèque : adresse et jeton dans **Paramètres › Maison —
+   diffusion**. Ce sont les mêmes réglages que la diffusion sur les enceintes ; s'ils sont déjà
+   remplis, il n'y a rien à faire.
+2. Dans **Tâches › Listes**, cliquer « Voir les listes de Home Assistant », choisir la liste de
+   courses et la liste du Synology qui la reçoit, puis « Reprendre ».
+3. Dans **Home Assistant**, ajouter l'intégration **CalDAV** en suivant le guide, puis mettre la
+   nouvelle liste sur le tableau de bord à la place de l'ancienne.
+
+---
+
 ## [v1.255.0] — 2026-11-27 — Tâches : vos listes du Synology dans Matothèque
 
 ### Ajouté
