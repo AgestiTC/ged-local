@@ -120,6 +120,8 @@ class Faux:
         url = str(req.url)
         self.requetes.append((req.method, url))
         if req.method == "GET":
+            if url in self.dav:
+                return httpx.Response(200, text=self.dav[url][1], headers={"ETag": self.dav[url][0]})
             return httpx.Response(200, text=self.ics[url]) if url in self.ics else httpx.Response(404)
         if req.method == "REPORT":
             reps = "".join(
@@ -131,6 +133,9 @@ class Faux:
                                                 f'xmlns:c="urn:ietf:params:xml:ns:caldav">{reps}</d:multistatus>').encode())
         if req.method == "PUT":
             if req.headers.get("If-None-Match") == "*" and url in self.dav:
+                return httpx.Response(412)
+            si = req.headers.get("If-Match")
+            if si and si != "*" and (url not in self.dav or self.dav[url][0] != si):
                 return httpx.Response(412)
             self.n += 1
             self.dav[url] = (f'"e{self.n}"', req.content.decode())
@@ -338,6 +343,10 @@ class TestJalonsPublies:
             await c.post(f"/api/agenda/sources/{src['id']}/synchroniser")
             evs = (await c.get("/api/agenda/evenements", params={"debut": "2026-12-01T00:00:00Z",
                                                                  "fin": "2027-01-01T00:00:00Z"})).json()["evenements"]
+            echo = next(e for e in evs if e["titre"] == "Échographie")
+            refus_suppr = await c.delete(f"/api/agenda/evenements/{echo['id']}")
+            refus_modif = await c.put(f"/api/agenda/evenements/{echo['id']}", json={
+                "titre": "x", "debut": "2026-12-03T14:00:00+01:00", "fin": "2026-12-03T15:00:00+01:00"})
             n_puts = len(puts())
             await c.post(f"/api/agenda/sources/{src['id']}/synchroniser")
             sans_changement = len(puts()) - n_puts
@@ -356,6 +365,9 @@ class TestJalonsPublies:
         # Le rendez-vous daté et l'examen en SA ; jamais le repère de période.
         assert [e["titre"] for e in evs] == ["Synology", "Échographie"], "le jalon une seule fois, relu depuis l'agenda"
         assert sorted(u for u in faux.dav if "matotheque-jalon" in u) == []
+        assert echo["jalon"] is True and echo["modifiable"] is False and echo["supprimable"] is False
+        assert refus_suppr.status_code == 409 and refus_modif.status_code == 409
+        assert "planning du dossier" in refus_suppr.json()["detail"]
         assert n_puts == 2 and sans_changement == 0 and apres_modif == 1
         assert restants == [AGENDA + jalons.nom_ressource(rdv.id)]
         assert not any("Préparer la valise" in v for _e, v in faux.dav.values())
@@ -387,3 +399,79 @@ class TestJalonsPublies:
             r = (await c.get("/api/agenda/evenements", params=DECEMBRE)).json()
         assert [e["titre"] for e in r["evenements"]] == ["Anniversaire de Alix Martin (36 ans)"]
         assert r["anniversaires"] is True
+
+
+# ─── D5 : modifier un rendez-vous de l'agenda Matothèque ──────────────────────────────
+
+class TestModifierIcal:
+    TELEPHONE = _cal(_ev("UID:t1", "DTSTAMP:20261101T080000Z", "SEQUENCE:2",
+                         "DTSTART;TZID=Europe/Paris:20261203T140000", "DURATION:PT1H", "SUMMARY:Notaire",
+                         "LOCATION:Étude", "ATTENDEE;CN=Dominique:mailto:dominique@exemple.test",
+                         "BEGIN:VALARM", "ACTION:DISPLAY", "TRIGGER:-PT30M", "DESCRIPTION:Rappel", "END:VALARM"))
+
+    def test_garde_ce_que_le_formulaire_ne_connait_pas(self):
+        t = ical.modifier_evenement(self.TELEPHONE, titre="Notaire, signature", lieu=None, description="Apporter le RIB",
+                                    debut=datetime(2026, 12, 4, 9, tzinfo=UTC), fin=datetime(2026, 12, 4, 10, tzinfo=UTC),
+                                    maintenant=datetime(2026, 11, 27, tzinfo=UTC))
+        assert "UID:t1" in t and "ATTENDEE;CN=Dominique" in t and "TRIGGER:-PT30M" in t
+        assert "DESCRIPTION:Rappel" in t, "la description de l'ALARME n'est pas celle du rendez-vous"
+        assert "SEQUENCE:3" in t and "DURATION" not in t and "LOCATION" not in t and "TZID" not in t
+        o = ical.occurrences(t, *NOV)
+        assert len(o) == 1 and o[0]["titre"] == "Notaire, signature" and o[0]["description"] == "Apporter le RIB"
+        assert o[0]["debut"] == datetime(2026, 12, 4, 9, tzinfo=UTC) and o[0]["fin"] == datetime(2026, 12, 4, 10, tzinfo=UTC)
+
+    def test_journee_entiere(self):
+        t = ical.modifier_evenement(self.TELEPHONE, titre="Congés", debut=date(2026, 12, 21), fin=date(2026, 12, 24))
+        o = ical.occurrences(t, *NOV)[0]
+        assert o["journee"] and "DTSTART;VALUE=DATE:20261221" in t and "DTEND;VALUE=DATE:20261224" in t
+
+    def test_refuse_une_repetition(self):
+        repete = _cal(_ev("UID:r1", "DTSTART:20261201T090000Z", "DTEND:20261201T100000Z", "RRULE:FREQ=WEEKLY",
+                          "SUMMARY:Sport"))
+        with pytest.raises(ical.ErreurIcal):
+            ical.modifier_evenement(repete, titre="x", debut=date(2026, 12, 1), fin=date(2026, 12, 2))
+
+
+class TestModifierRoute:
+    @pytest.mark.asyncio
+    async def test_modifier_puis_conflit_avec_le_telephone(self, client, db_session, faux, monkeypatch):
+        monkeypatch.setattr(synchro, "fenetre", lambda maintenant=None: NOV)
+        app, c = client
+        camille = await _personne(db_session, "Camille")
+        compte = await _compte(db_session, camille)
+        _en_tant_que(app, camille)
+        async with c:
+            await c.post("/api/agenda/sources/caldav", json={"dav_compte_id": str(compte.id), "url": AGENDA})
+            ics = (await c.post("/api/agenda/sources/ics", json={"libelle": "Gmail", "url": ICS_URL})).json()
+            cree = (await c.post("/api/agenda/evenements", json={
+                "titre": "Notaire", "debut": "2026-12-03T14:00:00+01:00", "fin": "2026-12-03T15:00:00+01:00",
+                "lieu": "Étude"})).json()
+            assert cree["modifiable"] is True and cree["jalon"] is False
+            href = next(u for u, (_e, v) in faux.dav.items() if "Notaire" in v)
+            # Le téléphone ajoute une alarme : nouvel ETag côté serveur, Matothèque ne le sait pas encore.
+            etag, texte = faux.dav[href]
+            faux.dav[href] = ('"tel"', texte.replace("END:VEVENT", "BEGIN:VALARM\r\nACTION:DISPLAY\r\n"
+                                                                    "TRIGGER:-PT1H\r\nEND:VALARM\r\nEND:VEVENT"))
+            corps = {"titre": "Notaire — signature", "debut": "2026-12-03T16:00:00+01:00",
+                     "fin": "2026-12-03T17:30:00+01:00", "lieu": "", "description": "Apporter le RIB"}
+            conflit = await c.put(f"/api/agenda/evenements/{cree['id']}", json=corps)
+            await c.post("/api/agenda/synchroniser")
+            evs = (await c.get("/api/agenda/evenements", params=DECEMBRE)).json()["evenements"]
+            rdv = next(e for e in evs if e["titre"] == "Notaire")
+            modif = await c.put(f"/api/agenda/evenements/{rdv['id']}", json=corps)
+            gmail = next(e for e in evs if e["source_id"] == ics["id"])
+            lecture_seule = await c.put(f"/api/agenda/evenements/{gmail['id']}", json=corps)
+            inverse = await c.put(f"/api/agenda/evenements/{rdv['id']}", json={
+                **corps, "debut": "2026-12-03T18:00:00+01:00", "fin": "2026-12-03T17:00:00+01:00"})
+            await c.post("/api/agenda/synchroniser")
+            relu = (await c.get("/api/agenda/evenements", params=DECEMBRE)).json()["evenements"]
+        assert conflit.status_code == 409 and "modifié ailleurs" in conflit.json()["detail"]
+        assert modif.status_code == 200, modif.text
+        m = modif.json()
+        assert m["titre"] == "Notaire — signature" and m["lieu"] is None and m["description"] == "Apporter le RIB"
+        assert m["debut"].startswith("2026-12-03T15:00") and m["fin"].startswith("2026-12-03T16:30")
+        serveur = faux.dav[href][1]
+        assert "TRIGGER:-PT1H" in serveur, "l'alarme posée depuis le téléphone est gardée"
+        assert "SEQUENCE:1" in serveur and serveur.count("BEGIN:VEVENT") == 1
+        assert lecture_seule.status_code == 409 and inverse.status_code == 422
+        assert [e["titre"] for e in relu if e["source_id"] != ics["id"]] == ["Synology", "Notaire — signature"]

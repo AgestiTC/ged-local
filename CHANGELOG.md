@@ -6,6 +6,31 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.251.0] — 2026-11-27 — Agenda : modifier un rendez-vous
+
+### Ajouté
+- **Modifier un rendez-vous depuis Matothèque.** Dans l'agenda, la fiche d'un rendez-vous de votre
+  agenda Matothèque a un bouton **« Modifier »**. Vous pouvez changer le titre, le jour, les heures, la
+  journée entière, le lieu et la note. Le changement part sur le Synology, donc sur le téléphone.
+- **Ce qui a été réglé depuis le téléphone est gardé** : rappels, participants, catégories. Seuls les
+  champs du formulaire sont réécrits.
+- **Rien n'est écrasé en silence.** Si le rendez-vous a été modifié ailleurs depuis la dernière
+  synchronisation, Matothèque refuse et vous le dit. Il suffit de synchroniser puis de recommencer.
+- Un rendez-vous qui passe minuit (22 h → 1 h) garde son jour de fin quand vous le modifiez.
+
+### Corrigé
+- **Un jalon de dossier publié dans l'agenda ne se supprime plus depuis l'agenda.** Sa suppression
+  l'effaçait du téléphone, mais Matothèque le croyait encore publié et ne le remettait jamais. La
+  fiche indique maintenant de le modifier dans le planning du dossier, ou de décocher le dossier.
+
+### Choix assumés
+- Les rendez-vous répétés et ceux des agendas en lecture seule (Gmail…) se modifient toujours chez
+  leur fournisseur.
+
+Aucune étape applicative.
+
+---
+
 ## [v1.250.0] — 2026-11-26 — Mails : les indésirables mis de côté
 
 ### Ajouté

@@ -4,22 +4,24 @@
  * Tous les agendas réglés dans Paramètres › Agendas et contacts (Synology Calendar, abonnements iCal
  * comme un agenda Gmail) dans une seule vue mois / semaine, une couleur par agenda, filtrables d'un
  * clic. « Nouveau rendez-vous » écrit dans l'agenda Matothèque (Synology) : il apparaît sur le
- * téléphone (DAVx⁵ → Business Calendar). Les autres agendas sont en lecture seule ici.
+ * téléphone (DAVx⁵ → Business Calendar) ; ses RDV s'y modifient et s'y suppriment aussi. Les autres
+ * agendas sont en lecture seule ici, et les jalons des dossiers se modifient dans leur dossier.
  */
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { clsx } from 'clsx'
 import {
-  AlertTriangle, CalendarDays, Cake, ChevronLeft, ChevronRight, Clock, Loader2, MapPin, Plus, RefreshCw, Repeat,
+  AlertTriangle, CalendarDays, Cake, ChevronLeft, ChevronRight, Clock, Loader2, MapPin, Pencil, Plus, RefreshCw, Repeat,
   Settings, Trash2, X,
 } from 'lucide-react'
 import {
-  agendaApi, extractApiError, type AgendaEvenement, type AgendaEvenementIn, type AgendaSource,
+  agendaApi, extractApiError, type AgendaEvenement, type AgendaSource,
 } from '../api'
 import { useToast } from '../components/common/Toast'
 import { confirmerTexte } from '../components/common/Confirmation'
 import {
-  cleJour, decaler, duJour, grilleMois, instantLocal, joursSemaine, libellePeriode, periode, plage, type Vue,
+  changerJour, cleJour, decaler, duJour, envoiRdv, grilleMois, joursSemaine, libellePeriode, periode, plage,
+  valeursRdv, type ValeursRdv, type Vue,
 } from '../utils/agenda'
 
 /** Source calculée par le serveur (contacts), pas un agenda : elle n'apparaît pas dans Paramètres. */
@@ -38,6 +40,7 @@ export default function AgendaPage() {
   const [synchro, setSynchro] = useState(false)
   const [detail, setDetail] = useState<AgendaEvenement | null>(null)
   const [nouveau, setNouveau] = useState<string | null>(null)     // jour pré-rempli « AAAA-MM-JJ »
+  const [enModif, setEnModif] = useState<AgendaEvenement | null>(null)
 
   const { debut, fin } = useMemo(() => periode(vue, ref), [vue, ref])
 
@@ -228,10 +231,15 @@ export default function AgendaPage() {
         </div>
       </div>
 
-      {detail && <DetailEvenement e={detail} onFermer={() => setDetail(null)} onSupprimer={() => supprimer(detail)} />}
+      {detail && <DetailEvenement e={detail} onFermer={() => setDetail(null)} onSupprimer={() => supprimer(detail)}
+        onModifier={() => { setEnModif(detail); setDetail(null) }} />}
       {nouveau && ecriture && (
-        <NouveauRendezVous jour={nouveau} agenda={ecriture.libelle} onFermer={() => setNouveau(null)}
-          onCree={async () => { setNouveau(null); await chargerEvenements() }} />
+        <FormulaireRendezVous jour={nouveau} agenda={ecriture.libelle} onFermer={() => setNouveau(null)}
+          onFini={async () => { setNouveau(null); await chargerEvenements() }} />
+      )}
+      {enModif && (
+        <FormulaireRendezVous jour={enModif.debut.slice(0, 10)} existant={enModif} agenda={enModif.source}
+          onFermer={() => setEnModif(null)} onFini={async () => { setEnModif(null); await chargerEvenements() }} />
       )}
     </div>
   )
@@ -257,7 +265,9 @@ function Fenetre({ titre, onFermer, children }: { titre: string; onFermer: () =>
   )
 }
 
-function DetailEvenement({ e, onFermer, onSupprimer }: { e: AgendaEvenement; onFermer: () => void; onSupprimer: () => void }) {
+function DetailEvenement({ e, onFermer, onSupprimer, onModifier }: {
+  e: AgendaEvenement; onFermer: () => void; onSupprimer: () => void; onModifier: () => void
+}) {
   const jour = new Date(e.journee ? `${e.debut.slice(0, 10)}T12:00:00` : e.debut)
   return (
     <Fenetre titre={e.titre} onFermer={onFermer}>
@@ -270,15 +280,24 @@ function DetailEvenement({ e, onFermer, onSupprimer }: { e: AgendaEvenement; onF
           <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: e.couleur }} /> {e.source}
         </p>
         {e.description && <p className="whitespace-pre-wrap text-gray-600 border-t border-gray-100 pt-2">{e.description}</p>}
-        {e.supprimable ? (
-          <button type="button" onClick={onSupprimer}
-            className="self-start mt-2 flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-md border border-gray-200 text-red-600 hover:bg-red-50">
-            <Trash2 size={12} /> Supprimer
-          </button>
+        {e.modifiable || e.supprimable ? (
+          <div className="flex gap-2 mt-2">
+            {e.modifiable && (
+              <button type="button" onClick={onModifier}
+                className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-md border border-gray-200 text-blue-700 hover:bg-blue-50">
+                <Pencil size={12} /> Modifier
+              </button>
+            )}
+            <button type="button" onClick={onSupprimer}
+              className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-md border border-gray-200 text-red-600 hover:bg-red-50">
+              <Trash2 size={12} /> Supprimer
+            </button>
+          </div>
         ) : (
           <p className="text-[11px] text-gray-400 mt-1">
-            {e.recurrent ? 'Rendez-vous répété : modifiez-le depuis votre téléphone ou le Synology.'
-              : 'Agenda en lecture seule ici : modifiez ce rendez-vous chez son fournisseur.'}
+            {e.jalon ? 'Jalon d’un dossier : modifiez-le dans le planning du dossier, il sera mis à jour ici et sur le téléphone.'
+              : e.recurrent ? 'Rendez-vous répété : modifiez-le depuis votre téléphone ou le Synology.'
+                : 'Agenda en lecture seule ici : modifiez ce rendez-vous chez son fournisseur.'}
           </p>
         )}
       </div>
@@ -286,28 +305,27 @@ function DetailEvenement({ e, onFermer, onSupprimer }: { e: AgendaEvenement; onF
   )
 }
 
-function NouveauRendezVous({ jour, agenda, onFermer, onCree }: {
-  jour: string; agenda: string; onFermer: () => void; onCree: () => void
+function FormulaireRendezVous({ jour, existant, agenda, onFermer, onFini }: {
+  jour: string; existant?: AgendaEvenement; agenda: string; onFermer: () => void; onFini: () => void
 }) {
   const toast = useToast()
-  const [v, setV] = useState({
-    titre: '', journee: false, jour, jourFin: jour, heure: '09:00', heureFin: '10:00', lieu: '', description: '',
-  })
+  const [v, setV] = useState<ValeursRdv>(() => valeursRdv(jour, existant))
   const [envoi, setEnvoi] = useState(false)
-  const maj = (cle: keyof typeof v) => (e: { target: { value: string } }) => setV(x => ({ ...x, [cle]: e.target.value }))
+  const maj = (cle: keyof ValeursRdv) => (e: { target: { value: string } }) => setV(x => ({ ...x, [cle]: e.target.value }))
+  const majJour = (e: { target: { value: string } }) => setV(x => changerJour(x, e.target.value))
+  const surDeuxJours = !v.journee && v.jourFin !== v.jour
 
   const enregistrer = async () => {
-    const ev: AgendaEvenementIn = v.journee
-      ? { titre: v.titre.trim(), journee: true, debut: v.jour, fin: v.jourFin < v.jour ? v.jour : v.jourFin }
-      : { titre: v.titre.trim(), journee: false, debut: instantLocal(v.jour, v.heure),
-          fin: instantLocal(v.jour, v.heureFin < v.heure ? v.heure : v.heureFin) }
-    ev.lieu = v.lieu.trim() || null
-    ev.description = v.description.trim() || null
     setEnvoi(true)
     try {
-      await agendaApi.creer(ev)
-      toast.success('Rendez-vous créé')
-      onCree()
+      if (existant) {
+        await agendaApi.modifierEvenement(existant.id, envoiRdv(v))
+        toast.success('Rendez-vous modifié')
+      } else {
+        await agendaApi.creer(envoiRdv(v))
+        toast.success('Rendez-vous créé')
+      }
+      onFini()
     } catch (e) {
       toast.error(extractApiError(e))
     } finally {
@@ -317,7 +335,7 @@ function NouveauRendezVous({ jour, agenda, onFermer, onCree }: {
 
   const cls = 'w-full border border-gray-200 rounded-md px-2 py-1.5 text-sm'
   return (
-    <Fenetre titre="Nouveau rendez-vous" onFermer={onFermer}>
+    <Fenetre titre={existant ? 'Modifier le rendez-vous' : 'Nouveau rendez-vous'} onFermer={onFermer}>
       <form className="flex flex-col gap-3" onSubmit={e => { e.preventDefault(); if (v.titre.trim()) enregistrer() }}>
         <label className="text-xs text-gray-500 flex flex-col gap-0.5">Titre
           <input autoFocus value={v.titre} onChange={maj('titre')} className={cls} required /></label>
@@ -326,20 +344,28 @@ function NouveauRendezVous({ jour, agenda, onFermer, onCree }: {
         </label>
         {v.journee ? (
           <div className="grid grid-cols-2 gap-2">
-            <label className="text-xs text-gray-500 flex flex-col gap-0.5">Du<input type="date" value={v.jour} onChange={maj('jour')} className={cls} /></label>
+            <label className="text-xs text-gray-500 flex flex-col gap-0.5">Du<input type="date" value={v.jour} onChange={majJour} className={cls} /></label>
             <label className="text-xs text-gray-500 flex flex-col gap-0.5">Au<input type="date" value={v.jourFin} onChange={maj('jourFin')} className={cls} /></label>
           </div>
         ) : (
           <div className="grid grid-cols-3 gap-2">
-            <label className="text-xs text-gray-500 flex flex-col gap-0.5">Le<input type="date" value={v.jour} onChange={maj('jour')} className={cls} /></label>
+            <label className="text-xs text-gray-500 flex flex-col gap-0.5">Le<input type="date" value={v.jour} onChange={majJour} className={cls} /></label>
             <label className="text-xs text-gray-500 flex flex-col gap-0.5">De<input type="time" value={v.heure} onChange={maj('heure')} className={cls} /></label>
             <label className="text-xs text-gray-500 flex flex-col gap-0.5">À<input type="time" value={v.heureFin} onChange={maj('heureFin')} className={cls} /></label>
+            {surDeuxJours && (
+              <label className="col-span-3 text-xs text-gray-500 flex flex-col gap-0.5">Se termine le
+                <input type="date" value={v.jourFin} min={v.jour} onChange={maj('jourFin')} className={cls} /></label>
+            )}
           </div>
         )}
         <label className="text-xs text-gray-500 flex flex-col gap-0.5">Lieu<input value={v.lieu} onChange={maj('lieu')} className={cls} /></label>
         <label className="text-xs text-gray-500 flex flex-col gap-0.5">Note
           <textarea rows={3} value={v.description} onChange={maj('description')} className={cls} /></label>
-        <p className="text-[11px] text-gray-400">Enregistré dans « {agenda} » : il apparaîtra aussi sur votre téléphone.</p>
+        <p className="text-[11px] text-gray-400">
+          {existant ? `Modifié dans « ${agenda} » : le téléphone le verra à sa prochaine synchronisation. `
+            + 'Les rappels et participants réglés ailleurs sont gardés.'
+            : `Enregistré dans « ${agenda} » : il apparaîtra aussi sur votre téléphone.`}
+        </p>
         <div className="flex gap-2">
           <button type="submit" disabled={envoi || !v.titre.trim()}
             className="flex items-center gap-1.5 text-sm px-4 py-1.5 rounded-md bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-60">

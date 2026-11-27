@@ -310,3 +310,62 @@ def creer_evenement(*, titre: str, debut: datetime | date, fin: datetime | date,
         lignes.append(f"DESCRIPTION:{_echapper(description)}")
     lignes += ["END:VEVENT", "END:VCALENDAR"]
     return "\r\n".join(_plier(x) for x in lignes) + "\r\n", uid
+
+
+# Champs que le formulaire de Matothèque réécrit ; tout le reste du VEVENT (alarmes, participants,
+# catégories posées depuis le téléphone…) est recopié tel quel.
+_REECRITS = {"SUMMARY", "DTSTART", "DTEND", "DURATION", "LOCATION", "DESCRIPTION", "X-ALT-DESC",
+             "DTSTAMP", "LAST-MODIFIED", "SEQUENCE"}
+
+
+def modifier_evenement(texte: str, *, titre: str, debut: datetime | date, fin: datetime | date,
+                       lieu: str | None = None, description: str | None = None,
+                       maintenant: datetime | None = None) -> str:
+    """
+    Le VCALENDAR `texte` (UN rendez-vous, non répété) avec titre / dates / lieu / note remplacés et
+    SEQUENCE incrémentée. Lève ErreurIcal si la ressource n'est pas modifiable ici (répétition, plusieurs
+    événements). `date` = journée entière (fin exclusive), `datetime` conscient sinon.
+    """
+    vevents = lire_vevents(texte)
+    if len(vevents) != 1:
+        raise ErreurIcal("Cette ressource contient plusieurs événements : modifiez-la depuis votre agenda.")
+    ev = vevents[0]
+    if any(k in ev for k in ("RRULE", "RDATE", "RECURRENCE-ID")):
+        raise ErreurIcal("Rendez-vous répété : modifiez-le depuis votre agenda (téléphone ou Synology).")
+    try:
+        sequence = int(_valeur(ev, "SEQUENCE") or 0) + 1
+    except ValueError:
+        sequence = 1
+    maintenant = maintenant or datetime.now(timezone.utc)
+    horodatage = maintenant.astimezone(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    if isinstance(debut, datetime):
+        dates = ["DTSTART:" + debut.astimezone(timezone.utc).strftime("%Y%m%dT%H%M%SZ"),
+                 "DTEND:" + fin.astimezone(timezone.utc).strftime("%Y%m%dT%H%M%SZ")]
+    else:
+        dates = ["DTSTART;VALUE=DATE:" + debut.strftime("%Y%m%d"), "DTEND;VALUE=DATE:" + fin.strftime("%Y%m%d")]
+    nouveaux = [f"DTSTAMP:{horodatage}", f"LAST-MODIFIED:{horodatage}", f"SEQUENCE:{sequence}", *dates,
+                f"SUMMARY:{_echapper(titre)}"]
+    if lieu:
+        nouveaux.append(f"LOCATION:{_echapper(lieu)}")
+    if description:
+        nouveaux.append(f"DESCRIPTION:{_echapper(description)}")
+
+    sortie: list[str] = []
+    dans_vevent, profondeur = False, 0
+    for ligne in _deplier(texte):
+        nom, _params, valeur = _decouper(ligne)
+        if nom == "BEGIN":
+            if valeur.upper() == "VEVENT" and not dans_vevent:
+                dans_vevent, profondeur = True, 0
+            elif dans_vevent:
+                profondeur += 1
+        elif nom == "END" and dans_vevent:
+            if valeur.upper() == "VEVENT" and profondeur == 0:
+                sortie += nouveaux
+                dans_vevent = False
+            else:
+                profondeur -= 1
+        elif dans_vevent and profondeur == 0 and nom in _REECRITS:
+            continue
+        sortie.append(ligne)
+    return "\r\n".join(_plier(x) for x in sortie) + "\r\n"

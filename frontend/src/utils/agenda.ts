@@ -109,3 +109,58 @@ export function instantLocal(jour: string, hhmm: string): string {
   const [h, mi] = hhmm.split(':').map(Number)
   return new Date(a, m - 1, j, h, mi).toISOString()
 }
+
+/** Champs du formulaire de rendez-vous (création et modification). Dates et heures LOCALES. */
+export interface ValeursRdv {
+  titre: string
+  journee: boolean
+  jour: string
+  /** Dernier jour (inclus). Un RDV à l'heure qui déborde sur le lendemain (22 h → 1 h) le garde. */
+  jourFin: string
+  heure: string
+  heureFin: string
+  lieu: string
+  description: string
+}
+
+export interface RdvExistant extends EvenementVue {
+  titre: string
+  lieu: string | null
+  description: string | null
+}
+
+function hhmm(d: Date): string {
+  const p = (n: number) => String(n).padStart(2, '0')
+  return `${p(d.getHours())}:${p(d.getMinutes())}`
+}
+
+/** Le formulaire pré-rempli : vide sur `jour`, ou avec le RDV à modifier. */
+export function valeursRdv(jour: string, ev?: RdvExistant | null): ValeursRdv {
+  if (!ev) return { titre: '', journee: false, jour, jourFin: jour, heure: '09:00', heureFin: '10:00', lieu: '', description: '' }
+  const commun = { titre: ev.titre, lieu: ev.lieu ?? '', description: ev.description ?? '' }
+  if (ev.journee) {
+    const d0 = ev.debut.slice(0, 10)
+    const d1 = cleJour(ajouterJours(new Date(`${ev.fin.slice(0, 10)}T12:00:00`), -1))
+    return { ...commun, journee: true, jour: d0, jourFin: d1 < d0 ? d0 : d1, heure: '09:00', heureFin: '10:00' }
+  }
+  const a = new Date(ev.debut)
+  const b = new Date(ev.fin)
+  return { ...commun, journee: false, jour: cleJour(a), jourFin: cleJour(b), heure: hhmm(a), heureFin: hhmm(b) }
+}
+
+/** Changer le jour de début emporte la fin : un RDV d'un jour reste d'un jour, la fin ne précède jamais. */
+export function changerJour(v: ValeursRdv, jour: string): ValeursRdv {
+  const jourFin = v.jourFin === v.jour || v.jourFin < jour ? jour : v.jourFin
+  return { ...v, jour, jourFin }
+}
+
+/** Ce que l'API attend : journée entière en « AAAA-MM-JJ » (fin incluse), sinon instants ISO. */
+export function envoiRdv(v: ValeursRdv): {
+  titre: string; journee: boolean; debut: string; fin: string; lieu: string | null; description: string | null
+} {
+  const base = { titre: v.titre.trim(), lieu: v.lieu.trim() || null, description: v.description.trim() || null }
+  const jourFin = v.jourFin < v.jour ? v.jour : v.jourFin
+  if (v.journee) return { ...base, journee: true, debut: v.jour, fin: jourFin }
+  const heureFin = jourFin === v.jour && v.heureFin < v.heure ? v.heure : v.heureFin
+  return { ...base, journee: false, debut: instantLocal(v.jour, v.heure), fin: instantLocal(jourFin, heureFin) }
+}
