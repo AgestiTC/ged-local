@@ -109,3 +109,20 @@ async def supprimer(c: httpx.AsyncClient, url_fiche: str, etag: str | None) -> N
     except httpx.HTTPError as e:
         raise ErreurDav(_message_erreur(e)) from e
     _verifier(rep, "suppression")
+
+
+async def lire(c: httpx.AsyncClient, url_fiche: str) -> tuple[str, str | None]:
+    """Le contenu ACTUEL d'une ressource DAV et son ETag (avant de la modifier : on part du serveur)."""
+    try:
+        rep = await c.get(url_fiche)
+    except httpx.HTTPError as e:
+        raise ErreurDav(_message_erreur(e)) from e
+    if rep.status_code == 404:
+        raise ErreurDav("Ce rendez-vous n'existe plus sur le serveur : synchronisez l'agenda.")
+    if rep.status_code in (401, 403):
+        raise ErreurDav("Identifiant ou mot de passe refusé par le serveur.")
+    if rep.status_code >= 300:
+        raise ErreurDav(f"Le serveur refuse la lecture (HTTP {rep.status_code}).")
+    if len(rep.content) > TAILLE_MAX:
+        raise ErreurDav("Ressource trop volumineuse.")
+    return rep.content.decode("utf-8", errors="replace"), rep.headers.get("ETag")

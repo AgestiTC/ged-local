@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
-  cleJour, debutSemaine, decaler, duJour, grilleMois, instantLocal, joursSemaine, periode, plage, touche,
+  changerJour, cleJour, debutSemaine, decaler, duJour, envoiRdv, grilleMois, instantLocal, joursSemaine, periode, plage,
+  touche, valeursRdv,
 } from './agenda'
 
 describe("calculs de l'agenda", () => {
@@ -51,5 +52,39 @@ describe("calculs de l'agenda", () => {
   it('compose un instant depuis le formulaire', () => {
     expect(new Date(instantLocal('2026-12-03', '14:30')).getHours()).toBe(14)
     expect(new Date(instantLocal('2026-12-03', '14:30')).getMinutes()).toBe(30)
+  })
+})
+
+describe('formulaire de rendez-vous (création et modification)', () => {
+  it('pré-remplit un RDV à l’heure en heures locales', () => {
+    const debut = instantLocal('2026-12-03', '14:00')
+    const fin = instantLocal('2026-12-03', '15:30')
+    const v = valeursRdv('2026-12-01', { titre: 'Notaire', debut, fin, journee: false, lieu: 'Étude', description: null })
+    expect(v).toMatchObject({ titre: 'Notaire', journee: false, jour: '2026-12-03', jourFin: '2026-12-03',
+      heure: '14:00', heureFin: '15:30', lieu: 'Étude', description: '' })
+    expect(envoiRdv(v)).toEqual({ titre: 'Notaire', journee: false, debut, fin, lieu: 'Étude', description: null })
+  })
+
+  it('journée entière : la fin exclusive du serveur redevient le dernier jour inclus', () => {
+    const v = valeursRdv('2026-12-01', { titre: 'Congés', debut: '2026-12-21T00:00:00+00:00',
+      fin: '2026-12-24T00:00:00+00:00', journee: true, lieu: null, description: null })
+    expect([v.jour, v.jourFin]).toEqual(['2026-12-21', '2026-12-23'])
+    expect(envoiRdv(v)).toMatchObject({ journee: true, debut: '2026-12-21', fin: '2026-12-23' })
+  })
+
+  it('garde un RDV qui passe minuit, et déplace la fin avec le début', () => {
+    const v = valeursRdv('2026-12-01', { titre: 'Garde', debut: instantLocal('2026-12-03', '22:00'),
+      fin: instantLocal('2026-12-04', '01:00'), journee: false, lieu: null, description: null })
+    expect(v.jourFin).toBe('2026-12-04')
+    expect(new Date(envoiRdv(v).fin).getDate()).toBe(4)
+    const court = changerJour(valeursRdv('2026-12-01'), '2026-12-05')
+    expect([court.jour, court.jourFin]).toEqual(['2026-12-05', '2026-12-05'])
+  })
+
+  it('une heure de fin avant le début (même jour) est ramenée au début', () => {
+    const v = { ...valeursRdv('2026-12-03'), titre: ' RDV ', heure: '10:00', heureFin: '09:00' }
+    const e = envoiRdv(v)
+    expect(e.titre).toBe('RDV')
+    expect(e.fin).toBe(e.debut)
   })
 })

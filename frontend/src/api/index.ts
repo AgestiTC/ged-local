@@ -3566,6 +3566,10 @@ export interface AgendaEvenement {
   lieu: string | null
   description: string | null
   supprimable: boolean
+  /** Modifiable ici : agenda Matothèque, RDV non répété, pas un jalon de dossier. */
+  modifiable?: boolean
+  /** Jalon d'un dossier publié par Matothèque : il se modifie dans le dossier. */
+  jalon?: boolean
 }
 
 export interface AgendaEvenementIn {
@@ -3603,5 +3607,8 @@ export const agendaApi = {
     }).then(r => r.data),
   /** Écrit le RDV dans l'agenda Matothèque (Synology) : il apparaît sur le téléphone. */
   creer: (ev: AgendaEvenementIn) => apiClientLong.post<AgendaEvenement>('/agenda/evenements', ev).then(r => r.data),
+  /** Réécrit le RDV sur le serveur (alarmes, participants posés ailleurs gardés) ; 409 s'il a changé entre-temps. */
+  modifierEvenement: (id: string, ev: AgendaEvenementIn) =>
+    apiClientLong.put<AgendaEvenement>(`/agenda/evenements/${id}`, ev).then(r => r.data),
   supprimer: (id: string) => apiClientLong.delete(`/agenda/evenements/${id}`).then(r => r.data),
 }
