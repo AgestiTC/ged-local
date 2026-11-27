@@ -52,6 +52,29 @@ export function dateCourte(iso: string | null, maintenant = new Date()): string 
     : d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })
 }
 
+/** Lettres d'info masquées de la vue principale (M6, au choix) : mémorisé dans le navigateur, partagé par
+ *  la page et la pastille ✉ de l'en-tête. */
+const CLE_SANS_LETTRES = 'mats.mails.sansLettres'
+
+export function lettresMasquees(): boolean {
+  try { return window.localStorage.getItem(CLE_SANS_LETTRES) === '1' } catch { return false }
+}
+
+export function masquerLettres(oui: boolean): void {
+  try { window.localStorage.setItem(CLE_SANS_LETTRES, oui ? '1' : '0') } catch { /* navigation privée */ }
+}
+
+/** Puces de catégories (M6) : les catégories présentes, la plus fournie d'abord (Prioritaire en tête,
+ *  « Non triés » en dernier), avec leur libellé. */
+export function pucesCategories(compte: Record<string, number> | undefined): { code: string; label: string; n: number }[] {
+  if (!compte) return []
+  const rang = (code: string) => (code === 'prioritaire' ? 0 : code === 'sans' ? 2 : 1)
+  return Object.entries(compte)
+    .filter(([, n]) => n > 0)
+    .map(([code, n]) => ({ code, n, label: code === 'sans' ? 'Non triés' : libelleCategorie(code) }))
+    .sort((a, b) => rang(a.code) - rang(b.code) || b.n - a.n || a.label.localeCompare(b.label, 'fr'))
+}
+
 export function tailleLisible(octets: number | null): string {
   if (!octets) return ''
   if (octets < 1024) return `${octets} o`

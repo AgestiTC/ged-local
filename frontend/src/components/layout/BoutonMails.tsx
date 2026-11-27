@@ -10,7 +10,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { Mail } from 'lucide-react'
 import { mailApi } from '../../api'
-import { libellePastille } from '../../utils/mails'
+import { lettresMasquees, libellePastille } from '../../utils/mails'
 
 const RELECTURE_MS = 60_000
 
@@ -20,7 +20,8 @@ export default function BoutonMails() {
   const [nonLus, setNonLus] = useState(0)
 
   const relire = useCallback(() => {
-    mailApi.tableau()
+    // Mêmes non-lus que la page : hors indésirables, et hors lettres d'info si elles sont masquées (M6).
+    mailApi.tableau(undefined, lettresMasquees())
       .then(t => { setBoites(t.boites.length); setNonLus(t.compteurs.non_lus) })
       .catch(() => { setBoites(0); setNonLus(0) })
   }, [])

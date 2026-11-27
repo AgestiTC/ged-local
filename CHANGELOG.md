@@ -6,6 +6,22 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.257.0] — 2026-11-27 — Mails : la vue remplie
+
+### Ajouté
+- **Tuile « Prioritaires »** : les mails que le tri a jugés prioritaires.
+- **Puces de catégories** sous les tuiles, chacune avec son nombre de mails : Prioritaire, Factures,
+  Banque, Lettres d'info… et « Non triés ». Cliquer une puce filtre la liste ; elle se combine avec
+  une tuile (par exemple *Factures* + *À traiter*). Recliquer retire le filtre.
+- **« Masquer les lettres d'info »** : une case pour sortir les lettres d'info de la vue principale.
+  Les tuiles et la pastille ✉ de l'en-tête ne les comptent plus ; leur puce reste, pour les revoir
+  d'un clic. Le choix est mémorisé dans le navigateur.
+- **Nombre de pièces jointes** à côté du trombone dans la liste.
+
+Aucune étape applicative.
+
+---
+
 ## [v1.256.0] — 2026-11-27 — Tâches : reprise de la liste de courses Home Assistant
 
 ### Ajouté

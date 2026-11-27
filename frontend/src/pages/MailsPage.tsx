@@ -9,7 +9,8 @@
  * Répondre / Transférer ouvrent la messagerie de l'appareil (mailto:) tant que l'envoi par le SMTP
  * de la boîte n'est pas branché. Tri (plan mails-tri-pj, M4) : chaque mail a une catégorie et, s'il
  * demande une action, un statut PROPOSÉ (règle ou IA locale) affiché « à confirmer » tant que la personne
- * n'a rien posé ; tuile « Proposés ».
+ * n'a rien posé ; tuile « Proposés ». Vue remplie (M6) : tuile « Prioritaires », puces de catégories avec
+ * compteurs (filtre, combinable avec une tuile), lettres d'info masquables, nombre de pièces jointes.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
@@ -20,6 +21,7 @@ import {
 } from 'lucide-react'
 import AbonnementsMails from '../components/mails/AbonnementsMails'
 import BandeauIndesirable from '../components/mails/BandeauIndesirable'
+import PucesCategories from '../components/mails/PucesCategories'
 import TriMail from '../components/mails/TriMail'
 import {
   extractApiError, mailApi, type MailFiltres, type MailLecture, type MailResume, type MailStatut, type MailTableau,
@@ -27,8 +29,8 @@ import {
 import { useToast } from '../components/common/Toast'
 import SeparateurVolets, { useLargeurVolet } from '../components/common/SeparateurVolets'
 import {
-  STATUTS_MAIL, dateCourte, libelleCategorie, libelleStatut, lienRepondre, lienTransferer, origineTri, statutAffiche,
-  tailleLisible,
+  STATUTS_MAIL, dateCourte, lettresMasquees, libelleCategorie, libelleStatut, lienRepondre, lienTransferer, masquerLettres,
+  origineTri, statutAffiche, tailleLisible,
 } from '../utils/mails'
 import type { BornesVolet } from '../utils/volets'
 
@@ -41,8 +43,10 @@ const PAGE = 100
 
 type Filtre = 'tous' | 'non_lus' | 'indesirables' | 'proposes' | MailStatut
 
-const TUILES: { cle: Filtre; label: string; compteur: keyof MailTableau['compteurs'] }[] = [
+// `categorie` : la tuile pose un filtre de catégorie au lieu d'un statut (« Prioritaires », M6).
+const TUILES: { cle: Filtre; label: string; compteur: keyof MailTableau['compteurs']; categorie?: string }[] = [
   { cle: 'non_lus', label: 'Non lus', compteur: 'non_lus' },
+  { cle: 'tous', label: 'Prioritaires', compteur: 'prioritaires', categorie: 'prioritaire' },
   { cle: 'a_traiter', label: 'À traiter', compteur: 'a_traiter' },
   { cle: 'a_repondre', label: 'À répondre', compteur: 'a_repondre' },
   // Tri (M4) : statuts proposés par une règle ou l'IA locale, pas encore confirmés (déjà comptés ci-dessus).
@@ -53,13 +57,16 @@ const TUILES: { cle: Filtre; label: string; compteur: keyof MailTableau['compteu
   { cle: 'tous', label: 'Total', compteur: 'total' },
 ]
 
-function filtresDe(filtre: Filtre, compteId: string, recherche: string): MailFiltres {
+function filtresDe(filtre: Filtre, compteId: string, recherche: string, categorie = '',
+  sansLettres = false): MailFiltres {
   const f: MailFiltres = { limite: PAGE }
   if (compteId) f.compte_id = compteId
   if (filtre === 'non_lus') f.non_lus = true
   else if (filtre === 'indesirables') f.indesirables = true
   else if (filtre !== 'tous') f.statut = filtre
   if (recherche.trim()) f.q = recherche.trim()
+  if (categorie && filtre !== 'indesirables') f.categorie = categorie
+  if (sansLettres) f.sans_lettres = true
   return f
 }
 
@@ -70,6 +77,8 @@ export default function MailsPage() {
   const [tableau, setTableau] = useState<MailTableau | null>(null)
   const [compteId, setCompteId] = useState('')
   const [filtre, setFiltre] = useState<Filtre>('tous')
+  const [categorie, setCategorie] = useState('')
+  const [sansLettres, setSansLettres] = useState(lettresMasquees)
   const [abonnementsOuvert, setAbonnementsOuvert] = useState(false)
   const [recherche, setRecherche] = useState('')
   const [messages, setMessages] = useState<MailResume[]>([])
@@ -85,10 +94,10 @@ export default function MailsPage() {
   nbAffiches.current = messages.length
 
   const chargerTableau = useCallback(() =>
-    mailApi.tableau(compteId || undefined).then(setTableau).catch(() => {}), [compteId])
+    mailApi.tableau(compteId || undefined, sansLettres).then(setTableau).catch(() => {}), [compteId, sansLettres])
 
   const chargerListe = useCallback(async (ajouter = false) => {
-    const f = filtresDe(filtre, compteId, recherche)
+    const f = filtresDe(filtre, compteId, recherche, categorie, sansLettres)
     if (ajouter) f.decalage = nbAffiches.current
     try {
       const r = await mailApi.messages(f)
@@ -99,7 +108,7 @@ export default function MailsPage() {
     } finally {
       setChargement(false)
     }
-  }, [filtre, compteId, recherche, toast])
+  }, [filtre, compteId, recherche, categorie, sansLettres, toast])
 
   const tout = useCallback(() => { chargerTableau(); chargerListe() }, [chargerTableau, chargerListe])
 
@@ -252,19 +261,38 @@ export default function MailsPage() {
       ))}
 
       {/* Tuiles de compteurs (cliquables = filtre) */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
-        {TUILES.map(t => (
-          <button key={t.cle} type="button" onClick={() => setFiltre(f => f === t.cle && t.cle !== 'tous' ? 'tous' : t.cle)}
-            aria-pressed={filtre === t.cle}
-            className={clsx('rounded-lg border px-3 py-2 text-left transition-colors',
-              filtre === t.cle ? 'border-blue-400 bg-blue-50' : 'border-gray-200 bg-white hover:bg-gray-50')}>
-            <div className="text-xl font-semibold text-gray-800">{tableau?.compteurs[t.compteur] ?? '—'}</div>
-            <div className="text-xs text-gray-500">
-              {t.label}{t.cle === 'tous' && tableau ? ` (${tableau.fenetre_jours} j)` : ''}
-            </div>
-          </button>
-        ))}
+      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2">
+        {TUILES.map(t => {
+          // « Total » = ni statut ni catégorie ; « Prioritaires » = la catégorie ; une tuile de statut se
+          // combine avec la catégorie choisie dans les puces.
+          const actif = t.categorie ? categorie === t.categorie && filtre === 'tous'
+            : t.cle === 'tous' ? filtre === 'tous' && !categorie : filtre === t.cle
+          const cliquer = () => {
+            if (t.categorie) { setFiltre('tous'); setCategorie(actif ? '' : t.categorie) }
+            else if (t.cle === 'tous') { setFiltre('tous'); setCategorie('') }
+            else {
+              setFiltre(actif ? 'tous' : t.cle)
+              if (t.cle === 'indesirables') setCategorie('')
+            }
+          }
+          return (
+            <button key={t.label} type="button" onClick={cliquer} aria-pressed={actif}
+              className={clsx('rounded-lg border px-3 py-2 text-left transition-colors',
+                actif ? 'border-blue-400 bg-blue-50' : 'border-gray-200 bg-white hover:bg-gray-50')}>
+              <div className="text-xl font-semibold text-gray-800">{tableau?.compteurs[t.compteur] ?? '—'}</div>
+              <div className="text-xs text-gray-500">
+                {t.label}{t.cle === 'tous' && !t.categorie && tableau ? ` (${tableau.fenetre_jours} j)` : ''}
+              </div>
+            </button>
+          )
+        })}
       </div>
+
+      {/* Puces de catégories (M6) : filtre par catégorie, combinable avec une tuile de statut. */}
+      <PucesCategories compte={tableau?.categories} choisie={categorie} sansLettres={sansLettres}
+        inactif={filtre === 'indesirables'}
+        onChoisir={c => setCategorie(x => (x === c ? '' : c))}
+        onSansLettres={oui => { masquerLettres(oui); setSansLettres(oui) }} />
 
       {/* Mes abonnements (M3) : à la place des volets tant qu'il est ouvert. */}
       {abonnementsOuvert && (
@@ -295,7 +323,7 @@ export default function MailsPage() {
           <ul className="flex-1 overflow-y-auto divide-y divide-gray-100">
             {chargement && <li className="p-4 text-sm text-gray-400 flex items-center gap-2"><Loader2 size={14} className="animate-spin" /> Chargement…</li>}
             {!chargement && messages.length === 0 && (
-              <li className="p-6 text-sm text-gray-400 text-center">Aucun mail{filtre !== 'tous' || recherche ? ' pour ce filtre' : ''}.</li>
+              <li className="p-6 text-sm text-gray-400 text-center">Aucun mail{filtre !== 'tous' || recherche || categorie ? ' pour ce filtre' : ''}.</li>
             )}
             {messages.map(m => (
               <li key={m.id}>
@@ -307,7 +335,12 @@ export default function MailsPage() {
                     <span className={clsx('truncate', m.lu ? 'text-gray-600' : 'font-semibold text-gray-900')}>
                       {m.expediteur_nom || m.expediteur || '(expéditeur inconnu)'}
                     </span>
-                    {m.a_pj && <Paperclip size={12} className="text-gray-400 shrink-0" aria-label="pièce jointe" />}
+                    {(m.nb_pj ?? (m.a_pj ? 1 : 0)) > 0 && (
+                      <span className="flex items-center gap-0.5 text-[11px] text-gray-400 shrink-0"
+                        aria-label={m.nb_pj ? `${m.nb_pj} pièce${m.nb_pj > 1 ? 's' : ''} jointe${m.nb_pj > 1 ? 's' : ''}` : 'pièce jointe'}>
+                        <Paperclip size={12} />{m.nb_pj && m.nb_pj > 1 ? m.nb_pj : ''}
+                      </span>
+                    )}
                     <span className="ml-auto text-xs text-gray-400 shrink-0">{dateCourte(m.date)}</span>
                   </div>
                   <div className={clsx('text-sm truncate', m.lu ? 'text-gray-500' : 'text-gray-800')}>{m.objet || '(sans objet)'}</div>

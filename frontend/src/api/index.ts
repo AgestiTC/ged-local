@@ -3364,8 +3364,11 @@ export const mailApi = {
     apiClient.post<{ ok: boolean; erreur?: string; expediteurs?: { adresse: string; etat: string }[] }>('/system/mailjet/tester')
       .then(r => r.data),
   // ─── Écran « Mes mails » (étape 15 + D2) ───
-  tableau: (compteId?: string) =>
-    apiClient.get<MailTableau>('/mail/tableau', { params: compteId ? { compte_id: compteId } : {} }).then(r => r.data),
+  /** `sansLettres` (M6) : tuiles comptées sans les lettres d'info, quand la personne les masque. */
+  tableau: (compteId?: string, sansLettres = false) =>
+    apiClient.get<MailTableau>('/mail/tableau', {
+      params: { ...(compteId ? { compte_id: compteId } : {}), ...(sansLettres ? { sans_lettres: true } : {}) },
+    }).then(r => r.data),
   messages: (f: MailFiltres = {}) =>
     apiClient.get<{ total: number; messages: MailResume[] }>('/mail/messages', { params: f }).then(r => r.data),
   /** Lecture sécurisée : corps relu sur la boîte (marque lu), HTML isolé, pièces jointes listées. */
@@ -3424,6 +3427,8 @@ export interface MailResume {
   date: string | null
   lu: boolean
   a_pj: boolean
+  /** Nombre de vraies pièces jointes (M6) ; null = mail relevé avant leur inventaire (icône seule). */
+  nb_pj?: number | null
   taille: number | null
   statut: MailStatut | null
   /** Qui a posé le statut (nom affiché) — utile pour une boîte commune. */
@@ -3454,6 +3459,10 @@ export interface MailFiltres {
   decalage?: number
   /** Seulement les indésirables (tuile « Indésirables », M2) au lieu de la vue principale. */
   indesirables?: boolean
+  /** Catégorie de la liste fermée (M6) ; 'sans' = pas encore triée. */
+  categorie?: string
+  /** Vue principale sans les lettres d'info (M6, au choix) — ignoré quand `categorie` est donnée. */
+  sans_lettres?: boolean
 }
 
 export interface MailTableau {
@@ -3465,7 +3474,11 @@ export interface MailTableau {
     /** Indésirables à revoir, et douteux que l'IA locale n'a pas encore tranchés (M2). */
     indesirables?: number; douteux?: number
     /** Tri (M4) : proposés pas encore confirmés, et mails que l'IA locale n'a pas encore triés. */
-    proposes?: number; a_trier?: number }
+    proposes?: number; a_trier?: number
+    /** Vue remplie (M6) : catégorie « Prioritaire ». */
+    prioritaires?: number }
+  /** Puces de catégories (M6) : nombre de mails par catégorie dans la vue principale ; 'sans' = pas triés. */
+  categories?: Record<string, number>
   fenetre_jours: number
 }
 
