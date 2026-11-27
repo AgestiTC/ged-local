@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   changerJour, cleJour, debutSemaine, decaler, duJour, envoiRdv, grilleMois, instantLocal, joursSemaine, periode, plage,
-  touche, valeursRdv,
+  touche, valeursRdv, etatParticipant, jourDepuisUrl, lienParticipant, nomParticipant, trierParticipants,
 } from './agenda'
 
 describe("calculs de l'agenda", () => {
@@ -86,5 +86,33 @@ describe('formulaire de rendez-vous (création et modification)', () => {
     const e = envoiRdv(v)
     expect(e.titre).toBe('RDV')
     expect(e.fin).toBe(e.debut)
+  })
+})
+
+describe('participants ↔ contacts', () => {
+  const base = { nom: 'Alix Martin', email: 'alix@exemple.test', organisateur: false, reponse: 'peut-etre' }
+  it('mène à la fiche connue, en gardant la recherche par e-mail', () => {
+    const l = lienParticipant({ ...base, contact_id: 'c1', contact_nom: 'Alix M.' })
+    expect(l).toBe('/contacts?id=c1&q=alix%40exemple.test')
+    expect(nomParticipant({ ...base, contact_id: 'c1', contact_nom: 'Alix M.' })).toBe('Alix M.')
+  })
+  it('propose une fiche pré-remplie pour un inconnu, rien pour moi ni sans e-mail', () => {
+    expect(lienParticipant(base)).toBe('/contacts?nouveau=1&email=alix%40exemple.test&nom=Alix+Martin')
+    expect(lienParticipant({ ...base, moi: true })).toBeNull()
+    expect(lienParticipant({ ...base, email: null })).toBeNull()
+    expect(nomParticipant({ ...base, nom: null })).toBe('alix@exemple.test')
+  })
+  it("dit l'état et met l'organisateur en tête", () => {
+    expect(etatParticipant(base)).toBe('peut-être')
+    expect(etatParticipant({ ...base, reponse: null })).toBe('')
+    const org = { ...base, nom: 'Org', organisateur: true, reponse: null }
+    expect(etatParticipant(org)).toBe('organise')
+    expect(trierParticipants([base, org]).map(p => p.nom)).toEqual(['Org', 'Alix Martin'])
+  })
+  it("lit le jour de l'adresse", () => {
+    expect(cleJour(jourDepuisUrl('2026-12-03')!)).toBe('2026-12-03')
+    expect(jourDepuisUrl('2026-02-30')).toBeNull()
+    expect(jourDepuisUrl('demain')).toBeNull()
+    expect(jourDepuisUrl(null)).toBeNull()
   })
 })

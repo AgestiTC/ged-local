@@ -6,6 +6,28 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.252.0] — 2026-11-27 — Agenda : participants ↔ contacts
+
+### Ajouté
+- **Les participants d'un rendez-vous** s'affichent dans sa fiche, dans l'agenda : qui organise, qui a
+  accepté, refusé, répondu « peut-être » ou pas encore répondu. Vos propres adresses sont marquées
+  « (vous) ». Les salles et ressources réservées ne sont pas listées.
+- **Reliés à vos contacts par e-mail.** Un participant qui est dans vos contacts mène à sa fiche. Un
+  inconnu a un lien **« Créer le contact »**, qui ouvre une fiche déjà remplie (prénom, nom, e-mail).
+  Dès qu'elle est enregistrée, le participant est reconnu dans tous les rendez-vous, sans attendre de
+  synchronisation.
+- **La fiche d'un contact montre ses rendez-vous** : les 10 prochains et les 5 derniers où il figure,
+  tous agendas confondus. Un clic ouvre l'agenda sur la semaine du rendez-vous.
+
+### Choix assumés
+- On ne peut pas **ajouter** de participants depuis Matothèque : le Synology enverrait alors des
+  invitations par mail, ce qui est une sortie vers l'extérieur. Les participants viennent de
+  l'agenda (téléphone, Outlook, invitation reçue).
+- Un contact est reconnu par son **e-mail** seulement : un participant sans e-mail reste un simple nom.
+
+Aucune étape applicative : les participants des rendez-vous existants apparaissent à la prochaine
+synchronisation de l'agenda (automatique, ou bouton « Synchroniser »).
+
 ## [v1.251.0] — 2026-11-27 — Agenda : modifier un rendez-vous
 
 ### Ajouté

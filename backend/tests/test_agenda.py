@@ -475,3 +475,72 @@ class TestModifierRoute:
         assert "SEQUENCE:1" in serveur and serveur.count("BEGIN:VEVENT") == 1
         assert lecture_seule.status_code == 409 and inverse.status_code == 422
         assert [e["titre"] for e in relu if e["source_id"] != ics["id"]] == ["Synology", "Notaire — signature"]
+
+
+# ─── D5 : participants ↔ contacts ─────────────────────────────────────────────────────
+
+REUNION = _ev("UID:p1", "DTSTART:20261210T090000Z", "DTEND:20261210T100000Z", "SUMMARY:Point travaux",
+              "ORGANIZER;CN=Camille:mailto:camille@exemple.test",
+              "ATTENDEE;CN=Camille;PARTSTAT=ACCEPTED:mailto:CAMILLE@exemple.test",
+              "ATTENDEE;CN=\"Alix Martin\";PARTSTAT=TENTATIVE:mailto:alix@exemple.test",
+              "ATTENDEE;PARTSTAT=NEEDS-ACTION:mailto:inconnu@exemple.test",
+              "ATTENDEE;CUTYPE=ROOM;CN=Salle B:mailto:salle-b@exemple.test")
+
+
+class TestParticipantsIcal:
+    def test_organisateur_et_invites_une_ligne_par_personne(self):
+        o = ical.occurrences(_cal(REUNION), *NOV)[0]
+        assert o["participants"] == [
+            {"nom": "Camille", "email": "camille@exemple.test", "organisateur": True, "reponse": "accepte"},
+            {"nom": "Alix Martin", "email": "alix@exemple.test", "organisateur": False, "reponse": "peut-etre"},
+            {"nom": None, "email": "inconnu@exemple.test", "organisateur": False, "reponse": "en-attente"},
+        ]
+
+    def test_sans_participants(self):
+        o = ical.occurrences(_cal(_ev("UID:x", "DTSTART:20261210T090000Z", "SUMMARY:Seul")), *NOV)[0]
+        assert o["participants"] == []
+
+
+class TestParticipantsRoutes:
+    @pytest.mark.asyncio
+    async def test_relies_aux_contacts_et_rdv_du_contact(self, client, db_session, faux, monkeypatch):
+        from models.contacts import ContactCache
+        from models.mail import MailCompte
+        from routers import agenda as routeur
+        monkeypatch.setattr(synchro, "fenetre", lambda maintenant=None: NOV)
+        monkeypatch.setattr(routeur, "_maintenant", lambda: datetime(2026, 12, 5, tzinfo=UTC))
+        app, c = client
+        camille, dominique = await _personne(db_session, "Camille"), await _personne(db_session, "Dominique")
+        compte = await _compte(db_session, camille)
+        db_session.add(MailCompte(utilisateur_id=camille.id, libelle="Perso", adresse="Camille@exemple.test", imap_hote="imap.exemple.test", identifiant="camille",
+                                  fournisseur="imap"))
+        alix = ContactCache(utilisateur_id=camille.id, dav_compte_id=compte.id, carnet_url="https://dav.exemple.test/c/",
+                            href="https://dav.exemple.test/c/alix.vcf", nom_affiche="Alix Martin",
+                            emails=["Alix@Exemple.test"], vcard="BEGIN:VCARD\r\nEND:VCARD\r\n")
+        db_session.add(alix)
+        # La même adresse dans le carnet de Dominique : elle ne doit pas fuiter chez Camille.
+        cpt_d = await _compte(db_session, dominique)
+        db_session.add(ContactCache(utilisateur_id=dominique.id, dav_compte_id=cpt_d.id, carnet_url="x", href="y",
+                                    nom_affiche="Fiche de Dominique", emails=["inconnu@exemple.test"], vcard="z"))
+        await db_session.flush()
+        ancien = _ev("UID:p0", "DTSTART:20261201T090000Z", "DTEND:20261201T100000Z", "SUMMARY:Visite",
+                     "ATTENDEE;CN=Alix:mailto:alix@exemple.test")
+        faux.dav[AGENDA + "p.ics"] = ('"p1"', _cal(REUNION))
+        faux.dav[AGENDA + "p0.ics"] = ('"p0"', _cal(ancien))
+        _en_tant_que(app, camille)
+        async with c:
+            await c.post("/api/agenda/sources/caldav", json={"dav_compte_id": str(compte.id), "url": AGENDA})
+            evs = (await c.get("/api/agenda/evenements", params=DECEMBRE)).json()["evenements"]
+            du_contact = (await c.get(f"/api/agenda/contact/{alix.id}")).json()
+            _en_tant_que(app, dominique)
+            interdit = await c.get(f"/api/agenda/contact/{alix.id}")
+        point = next(e for e in evs if e["titre"] == "Point travaux")
+        par_email = {p["email"]: p for p in point["participants"]}
+        assert par_email["camille@exemple.test"]["moi"] is True
+        assert par_email["alix@exemple.test"]["contact_id"] == str(alix.id)
+        assert par_email["alix@exemple.test"]["contact_nom"] == "Alix Martin"
+        assert par_email["inconnu@exemple.test"]["contact_id"] is None
+        assert next(e for e in evs if e["titre"] == "Synology")["participants"] == []
+        assert [e["titre"] for e in du_contact["a_venir"]] == ["Point travaux"]
+        assert [e["titre"] for e in du_contact["passes"]] == ["Visite"]
+        assert interdit.status_code == 404

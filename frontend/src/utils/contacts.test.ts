@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { couleurAvatar, initiales, lienTel, lignes, sousTitre } from './contacts'
+import { champsDepuisInvitation, couleurAvatar, initiales, lienTel, lignes, sousTitre } from './contacts'
 
 describe('écran Contacts', () => {
   it('fait des initiales', () => {
@@ -28,5 +28,14 @@ describe('écran Contacts', () => {
     expect(sousTitre({ organisation: 'Mairie', emails: ['a@x'], telephones: [] })).toBe('Mairie')
     expect(sousTitre({ organisation: null, emails: [], telephones: ['06'] })).toBe('06')
     expect(sousTitre({ organisation: null, emails: [], telephones: [] })).toBe('')
+  })
+})
+
+describe('fiche depuis une invitation', () => {
+  it('coupe prénom / nom au premier espace', () => {
+    expect(champsDepuisInvitation('  Alix   de la Tour ', 'a@exemple.test'))
+      .toEqual({ prenom: 'Alix', nom: 'de la Tour', emails: 'a@exemple.test' })
+    expect(champsDepuisInvitation(null, 'a@exemple.test')).toEqual({ prenom: '', nom: '', emails: 'a@exemple.test' })
+    expect(champsDepuisInvitation('Dominique', null)).toEqual({ prenom: 'Dominique', nom: '', emails: '' })
   })
 })

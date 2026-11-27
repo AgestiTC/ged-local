@@ -8,11 +8,11 @@
  * agendas sont en lecture seule ici, et les jalons des dossiers se modifient dans leur dossier.
  */
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { clsx } from 'clsx'
 import {
   AlertTriangle, CalendarDays, Cake, ChevronLeft, ChevronRight, Clock, Loader2, MapPin, Pencil, Plus, RefreshCw, Repeat,
-  Settings, Trash2, X,
+  Settings, Trash2, Users, X,
 } from 'lucide-react'
 import {
   agendaApi, extractApiError, type AgendaEvenement, type AgendaSource,
@@ -20,8 +20,9 @@ import {
 import { useToast } from '../components/common/Toast'
 import { confirmerTexte } from '../components/common/Confirmation'
 import {
-  changerJour, cleJour, decaler, duJour, envoiRdv, grilleMois, joursSemaine, libellePeriode, periode, plage,
-  valeursRdv, type ValeursRdv, type Vue,
+  changerJour, cleJour, decaler, duJour, envoiRdv, etatParticipant, grilleMois, jourDepuisUrl, joursSemaine,
+  libellePeriode, lienParticipant, nomParticipant, periode, plage, trierParticipants, valeursRdv, type ValeursRdv,
+  type Vue,
 } from '../utils/agenda'
 
 /** Source calculée par le serveur (contacts), pas un agenda : elle n'apparaît pas dans Paramètres. */
@@ -30,8 +31,10 @@ const NOMS_JOURS = ['lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.']
 
 export default function AgendaPage() {
   const toast = useToast()
-  const [vue, setVue] = useState<Vue>('mois')
-  const [ref, setRef] = useState(() => new Date())
+  const [params] = useSearchParams()
+  // « /agenda?jour=AAAA-MM-JJ » (depuis la fiche d'un contact) : la semaine de ce jour.
+  const [vue, setVue] = useState<Vue>(() => (jourDepuisUrl(params.get('jour')) ? 'semaine' : 'mois'))
+  const [ref, setRef] = useState(() => jourDepuisUrl(params.get('jour')) ?? new Date())
   const [sources, setSources] = useState<AgendaSource[] | null>(null)
   const [evenements, setEvenements] = useState<AgendaEvenement[]>([])
   const [avecAnniversaires, setAvecAnniversaires] = useState(false)
@@ -280,6 +283,7 @@ function DetailEvenement({ e, onFermer, onSupprimer, onModifier }: {
           <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: e.couleur }} /> {e.source}
         </p>
         {e.description && <p className="whitespace-pre-wrap text-gray-600 border-t border-gray-100 pt-2">{e.description}</p>}
+        {(e.participants?.length ?? 0) > 0 && <Participants e={e} />}
         {e.modifiable || e.supprimable ? (
           <div className="flex gap-2 mt-2">
             {e.modifiable && (
@@ -302,6 +306,36 @@ function DetailEvenement({ e, onFermer, onSupprimer, onModifier }: {
         )}
       </div>
     </Fenetre>
+  )
+}
+
+/** Organisateur et invités : un contact connu ouvre sa fiche, un inconnu propose d'en créer une. */
+function Participants({ e }: { e: AgendaEvenement }) {
+  const ps = trierParticipants(e.participants ?? [])
+  return (
+    <div className="border-t border-gray-100 pt-2">
+      <p className="flex items-center gap-2 text-xs text-gray-500 mb-1"><Users size={13} /> Participants ({ps.length})</p>
+      <ul className="flex flex-col gap-1">
+        {ps.map((p, i) => {
+          const lien = lienParticipant(p)
+          const etat = etatParticipant(p)
+          return (
+            <li key={`${p.email ?? p.nom}-${i}`} className="flex items-center gap-2 text-sm min-w-0">
+              <span className="truncate" title={p.email ?? undefined}>
+                {p.contact_id && lien
+                  ? <Link to={lien} className="text-blue-700 hover:underline">{nomParticipant(p)}</Link>
+                  : nomParticipant(p)}
+                {p.moi && <span className="text-gray-400"> (vous)</span>}
+              </span>
+              {etat && <span className="text-[11px] text-gray-400 shrink-0">· {etat}</span>}
+              {!p.contact_id && lien && (
+                <Link to={lien} className="ml-auto shrink-0 text-[11px] text-blue-700 hover:underline">Créer le contact</Link>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+    </div>
   )
 }
 

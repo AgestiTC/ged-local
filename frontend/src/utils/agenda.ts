@@ -164,3 +164,61 @@ export function envoiRdv(v: ValeursRdv): {
   const heureFin = jourFin === v.jour && v.heureFin < v.heure ? v.heure : v.heureFin
   return { ...base, journee: false, debut: instantLocal(v.jour, v.heure), fin: instantLocal(jourFin, heureFin) }
 }
+
+// ─── Participants ↔ contacts ───────────────────────────────────────────────────────────
+
+export interface ParticipantVue {
+  nom: string | null
+  email: string | null
+  organisateur: boolean
+  reponse: string | null
+  moi?: boolean
+  contact_id?: string | null
+  contact_nom?: string | null
+}
+
+const REPONSES: Record<string, string> = {
+  accepte: 'a accepté', refuse: 'a refusé', 'peut-etre': 'peut-être', 'en-attente': 'sans réponse',
+}
+
+/** Le nom à afficher : celui de la fiche contact d'abord (c'est le vôtre), puis celui de l'invitation. */
+export function nomParticipant(p: ParticipantVue): string {
+  return p.contact_nom || p.nom || p.email || 'Participant'
+}
+
+/** « organise », « a accepté »… ; vide si l'agenda ne dit rien. */
+export function etatParticipant(p: ParticipantVue): string {
+  if (p.organisateur) return 'organise'
+  return (p.reponse && REPONSES[p.reponse]) || ''
+}
+
+/** Organisateur d'abord, puis l'ordre de l'invitation. */
+export function trierParticipants<T extends ParticipantVue>(ps: T[]): T[] {
+  return [...ps].sort((a, b) => Number(b.organisateur) - Number(a.organisateur))
+}
+
+/**
+ * Où mène un participant : sa fiche s'il est connu (la recherche par e-mail la garde dans la liste,
+ * même au-delà des 200 premières), sinon une fiche NOUVELLE pré-remplie ; rien pour vous-même.
+ */
+export function lienParticipant(p: ParticipantVue): string | null {
+  if (p.moi) return null
+  const q = new URLSearchParams()
+  if (p.contact_id) {
+    q.set('id', p.contact_id)
+    if (p.email) q.set('q', p.email)
+    return `/contacts?${q}`
+  }
+  if (!p.email) return null
+  q.set('nouveau', '1')
+  q.set('email', p.email)
+  if (p.nom) q.set('nom', p.nom)
+  return `/contacts?${q}`
+}
+
+/** « ?jour=2026-12-03 » → la date à afficher (midi local) ; null si absent ou invalide. */
+export function jourDepuisUrl(v: string | null): Date | null {
+  if (!v || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return null
+  const d = new Date(`${v}T12:00:00`)
+  return Number.isNaN(d.getTime()) || cleJour(d) !== v ? null : d
+}

@@ -41,3 +41,16 @@ export function couleurAvatar(nom: string | null | undefined): string {
 export function sousTitre(c: { organisation: string | null; emails: string[]; telephones: string[] }): string {
   return c.organisation || c.emails[0] || c.telephones[0] || ''
 }
+
+/** Fiche pré-remplie depuis un participant : « Alix Martin » → prénom Alix, nom Martin. */
+export function champsDepuisInvitation(nom: string | null, email: string | null): {
+  prenom: string; nom: string; emails: string
+} {
+  const n = (nom || '').trim().replace(/\s+/g, ' ')
+  const espace = n.indexOf(' ')
+  return {
+    prenom: espace > 0 ? n.slice(0, espace) : n,
+    nom: espace > 0 ? n.slice(espace + 1) : '',
+    emails: (email || '').trim(),
+  }
+}
