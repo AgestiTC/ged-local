@@ -724,13 +724,15 @@ async def _renommer_dossiers_series(db: AsyncSession, depot: Depot, emp: Emplace
 
 
 async def decider(db: AsyncSession, proposition: PlanProposition, statut: str, par: str | None,
-                  destination_corrigee: str | None = None) -> PlanProposition:
-    """Valider, refuser ou corriger (= valider vers un autre nœud) une proposition."""
+                  destination_corrigee: str | None = None, partage: str | None = None) -> PlanProposition:
+    """Valider, refuser ou corriger (= valider vers un autre nœud) une proposition.
+    `partage` (celui de l'emplacement) borne la correction à SON plan : sans lui, un élément « sans place »
+    (aucun nœud) pouvait être corrigé vers le nœud homonyme d'un autre partage (28/11/2026)."""
     if statut not in ("validee", "refusee"):
         raise ValueError("statut attendu : validee ou refusee")
     if destination_corrigee is not None:
-        emp_partage = (await db.execute(select(PlanNoeud.partage).where(
-            PlanNoeud.id == proposition.noeud_id))).scalar() if proposition.noeud_id else None
+        emp_partage = partage or ((await db.execute(select(PlanNoeud.partage).where(
+            PlanNoeud.id == proposition.noeud_id))).scalar() if proposition.noeud_id else None)
         q = select(PlanNoeud).where(PlanNoeud.chemin == destination_corrigee)
         if emp_partage:
             q = q.where(PlanNoeud.partage == emp_partage)

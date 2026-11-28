@@ -156,6 +156,23 @@ async def test_corriger_vers_un_dossier_hors_plan_refuse(db_session, depot, medi
         await plan.decider(db_session, p, "rangee", "x")
 
 
+async def test_ranger_dans_reste_dans_le_plan_du_partage(db_session, depot, media):
+    """Colonne « Ranger dans » (28/11/2026) : un élément sans place (aucun nœud) ne peut pas être envoyé
+    vers le dossier homonyme d'un AUTRE partage ; vers un dossier de son plan, oui."""
+    emp, _ = media
+    await plan.charger_modele_media(db_session, depot, emp)
+    db_session.add(PlanNoeud(partage="homes", nom="Dessins", chemin="Dessins", verrouille=False, origine="humain"))
+    await db_session.commit()
+    await plan.calculer(db_session, depot, emp)            # sans IA : « 01_Liste » reste sans place
+    p = (await _props(db_session)())["01_Liste"]
+    assert p.statut == "sans_place" and p.noeud_id is None
+    partage = plan.partage_de(emp)
+    with pytest.raises(ValueError):
+        await plan.decider(db_session, p, "validee", "x", "Dessins", partage)
+    await plan.decider(db_session, p, "validee", "x", "Films", partage)
+    assert p.statut == "validee" and p.destination == "Films" and p.par == "humain"
+
+
 async def test_un_emplacement_sans_plan_n_a_pas_de_propositions(db_session, depot, media):
     _, nas2 = media
     assert (await plan.calculer(db_session, depot, nas2, ia=_ia_films))["statut"] == "ignore"
