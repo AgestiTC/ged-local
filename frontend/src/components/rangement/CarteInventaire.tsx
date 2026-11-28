@@ -17,6 +17,7 @@ import DeclarerSmb from './DeclarerSmb'
 import NomsFichiers from './NomsFichiers'
 import { partageDe } from './PlanClassement'
 import RangerDans from './RangerDans'
+import { corbeilleRefusee, estSuppression } from './choixRangement'
 
 function volume(e: EmplacementInventaire): number {
   return e.dernier_scan?.statut === 'termine' ? e.dernier_scan.volume_octets : 0
@@ -294,6 +295,8 @@ export default function CarteInventaire() {
                           if (p.statut === 'en_place') return <span className="block text-[11px] text-green-700">bien placé</span>
                           if (p.statut === 'refusee') return <span className="block text-[11px] text-gray-500">laissé où il est</span>
                           if (!p.destination) return <span className="block text-[11px] text-gray-500">sans place dans le plan</span>
+                          if (estSuppression(p.destination)) return <span className="block text-[11px] text-red-700 font-medium">
+                            sera supprimé (corbeille du NAS){p.statut === 'validee' ? ' — au prochain lot' : ''}</span>
                           return <span className="block text-[11px] text-blue-700 truncate" title={p.raison ?? undefined}>
                             irait dans {p.destination}{p.statut === 'validee' ? ' (validé)' : ''}</span>
                         })()}
@@ -308,7 +311,7 @@ export default function CarteInventaire() {
                           const p = irait.get(l.chemin)
                           if (!p || p.nouveau_nom || (p.statut as string) === 'rangee')
                             return <span className="text-xs text-gray-400" title="Seuls les éléments à la racine et ceux du 1er niveau des rubriques se rangent. Lancer un calcul du plan pour les nouveaux.">—</span>
-                          return <RangerDans proposition={p} noeuds={noeuds} apresDecision={apresDecision} />
+                          return <RangerDans proposition={p} noeuds={noeuds} apresDecision={apresDecision} corbeilleRefus={corbeilleRefusee(courant)} />
                         })()}
                       </td>}
                     </tr>

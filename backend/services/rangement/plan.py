@@ -27,6 +27,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from logger import get_logger
 from models.plan_classement import PlanNoeud, PlanProposition, PlanRegle
+from services.rangement import corbeille
 from services.rangement import series, titres_episodes
 from services.rangement.carte import famille
 from services.rangement.depot import Connu, Depot, Emplacement, chemin_enfant
@@ -724,13 +725,29 @@ async def _renommer_dossiers_series(db: AsyncSession, depot: Depot, emp: Emplace
 
 
 async def decider(db: AsyncSession, proposition: PlanProposition, statut: str, par: str | None,
-                  destination_corrigee: str | None = None, partage: str | None = None) -> PlanProposition:
+                  destination_corrigee: str | None = None, partage: str | None = None,
+                  corbeille_refus: str | None = None) -> PlanProposition:
     """Valider, refuser ou corriger (= valider vers un autre nœud) une proposition.
     `partage` (celui de l'emplacement) borne la correction à SON plan : sans lui, un élément « sans place »
     (aucun nœud) pouvait être corrigé vers le nœud homonyme d'un autre partage (28/11/2026)."""
     if statut not in ("validee", "refusee"):
         raise ValueError("statut attendu : validee ou refusee")
-    if destination_corrigee is not None:
+    if destination_corrigee is not None and statut == "validee" and corbeille.est_suppression(destination_corrigee):
+        # « Supprimer » (28/11/2026) : la corbeille du NAS, pas un dossier du plan. `corbeille_refus` : la
+        # raison, calculée par l'appelant sur l'emplacement, qui interdit la corbeille (sous-dossier…).
+        if corbeille_refus:
+            raise ValueError(corbeille_refus)
+        if proposition.nouveau_nom:
+            raise ValueError("Un renommage ne se supprime pas : le refuser plutôt.")
+        q = select(PlanNoeud.id).where(PlanNoeud.chemin == proposition.chemin)
+        if partage:
+            q = q.where(PlanNoeud.partage == partage)
+        if (await db.execute(q)).first() is not None:
+            raise ValueError(f"« {proposition.chemin} » est une rubrique du plan : elle ne se supprime pas.")
+        proposition.destination, proposition.noeud_id = corbeille.CORBEILLE, None
+        proposition.par, proposition.raison = "humain", "à supprimer : corbeille du NAS"
+        proposition.contenu = False
+    elif destination_corrigee is not None:
         emp_partage = partage or ((await db.execute(select(PlanNoeud.partage).where(
             PlanNoeud.id == proposition.noeud_id))).scalar() if proposition.noeud_id else None)
         q = select(PlanNoeud).where(PlanNoeud.chemin == destination_corrigee)

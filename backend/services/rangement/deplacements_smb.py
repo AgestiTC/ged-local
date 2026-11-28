@@ -28,6 +28,7 @@ from smb.smb_structs import OperationFailure
 
 from logger import get_logger
 from services import smb_chemins
+from services.rangement.corbeille import CORBEILLE, CORBEILLE_ABSENTE
 from services.rangement.depot import Emplacement
 from services.rangement.erreurs import RangementRefuse
 
@@ -144,7 +145,11 @@ class RangeurSmb:
             raise RangementRefuse("hors de l'emplacement") from exc
         if source == self.base:
             raise RangementRefuse("la racine de l'emplacement ne se déplace pas")
+        if op.get("suppression") and self.base != "/":
+            raise RangementRefuse("la corbeille du NAS est à la racine du partage, hors de cet emplacement")
         try:
+            if op.get("suppression") and await self.session.stat(self.dans_le_partage(CORBEILLE)) is None:
+                raise RangementRefuse(CORBEILLE_ABSENTE)   # jamais de fausse corbeille créée à la main
             e = await self.session.stat(source)
             if e is None:
                 raise RangementRefuse("introuvable (déjà bougé ou disparu)")

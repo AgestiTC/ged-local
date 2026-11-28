@@ -219,6 +219,8 @@ export interface OperationLot {
   taille: number
   /** Aperçu seulement : le nom que « Titres des épisodes (Plex) » donnera ensuite (le lot range sous `nom`). */
   nom_prevu?: string | null
+  /** « Supprimer » (28/11/2026) : l'élément part dans la corbeille du NAS (`#recycle/…`). */
+  suppression?: boolean
 }
 
 export interface LotRangement {

@@ -10,9 +10,9 @@ import { ChevronRight, FolderMinus, Loader2, PackageCheck, Undo2 } from 'lucide-
 import { extractApiError } from '../../api'
 import { rangementApi, type LotRangement, type OperationLot } from '../../api/inventaire'
 import { useToast } from '../common/Toast'
-import { confirmerTexte } from '../common/Confirmation'
+import { confirmerTexte, saisirTexte } from '../common/Confirmation'
 import { tailleLisible } from '../../utils/formatInventaire'
-import { normaliserDossier, selectionLot } from './choixRangement'
+import { nomAConfirmer, normaliserDossier, selectionLot, suppressionsAConfirmer } from './choixRangement'
 
 const STATUTS: Record<string, string> = {
   pret: 'prêt', en_cours: 'en cours', range: 'rangé', partiel: 'rangé en partie', refuse: 'refusé',
@@ -58,10 +58,19 @@ export default function LotsRangement({ emplacementId, sous = '', apresChangemen
 
   const ranger = async () => {
     if (!apercu || choix.ids.length === 0) return
-    const ok = await confirmerTexte(
-      `Déplacer ${choix.nb} élément(s) (${tailleLisible(choix.octets)}) sur le NAS ? Rien n'est supprimé, et le lot s'annule d'un clic.`,
+    const aSupprimer = apercu.operations.filter(o => o.suppression && coches.has(o.proposition_id))
+    const ok = await confirmerTexte(aSupprimer.length
+      ? `Déplacer ${choix.nb} élément(s) (${tailleLisible(choix.octets)}) sur le NAS, dont ${aSupprimer.length} mis à la corbeille du NAS ?\nLes éléments supprimés restent restaurables depuis DSM, et le lot s'annule d'un clic tant que DSM n'a pas vidé sa corbeille.`
+      : `Déplacer ${choix.nb} élément(s) (${tailleLisible(choix.octets)}) sur le NAS ? Rien n'est supprimé, et le lot s'annule d'un clic.`,
       'Ranger ce lot')
     if (!ok) return
+    // Au-delà de 10 Go, chaque suppression se confirme en retapant le nom de l'élément (28/11/2026).
+    for (const o of suppressionsAConfirmer(apercu.operations, coches)) {
+      const nom = nomAConfirmer(o.source)
+      const saisi = await saisirTexte(`Supprimer « ${nom} » (${tailleLisible(o.taille)}) ? Retape son nom pour confirmer :`)
+      if (saisi === null) return
+      if (saisi.trim() !== nom) { toast.error(`Nom différent : « ${nom} » n'est pas supprimé, rien n'a bougé.`); return }
+    }
     setOccupe(true)
     try {
       const libelle = `Lot du ${new Date().toLocaleString('fr-FR')}${dossier ? ` — ${dossier}` : ''}`
@@ -120,7 +129,9 @@ export default function LotsRangement({ emplacementId, sous = '', apresChangemen
                         aria-label={`Ranger ${o.source}`} />
                       <span className="font-mono truncate" title={o.source}>{o.source}</span>
                       <ChevronRight size={12} className="text-gray-400" />
-                      <span className="font-mono text-blue-700 truncate">{o.dossier}/{o.nom}</span>
+                      {o.suppression
+                        ? <span className="text-red-700 font-medium">🗑 corbeille du NAS ({tailleLisible(o.taille)})</span>
+                        : <span className="font-mono text-blue-700 truncate">{o.dossier}/{o.nom}</span>}
                       {o.renomme && <span className="text-amber-700">(nom pris : suffixé)</span>}
                       {o.renommage && <span className="text-gray-500">(renommé sur place)</span>}
                       {o.nom_prevu && <span className="text-gray-500 truncate" title={o.nom_prevu}>

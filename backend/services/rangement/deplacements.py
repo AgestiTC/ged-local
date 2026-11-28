@@ -33,6 +33,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from logger import get_logger
 from models.plan_classement import PlanLot, PlanProposition
 from models.reorg import ReorgMove
+from services import audit
+from services.rangement.corbeille import CORBEILLE, CORBEILLE_ABSENTE, dossier_corbeille, est_suppression
 from services.rangement.deplacements_smb import Coupure, EcritureRefusee, RangeurSmb, nom_libre_sans_casse
 from services.rangement.depot import Connu, Depot, Emplacement, chemin_enfant
 from services.rangement.erreurs import InventaireRefus, RangementRefuse
@@ -111,6 +113,9 @@ async def apercu(db: AsyncSession, depot: Depot, emp: Emplacement,
             elements = [(chemin_enfant(p.chemin, nom), nom, c.est_dossier, _taille(c))
                         for nom, c in sorted((await depot.enfants(emp.id, p.chemin)).items())]
         else:
+            if est_suppression(dest_dossier):
+                # « Supprimer » : dans la corbeille du NAS, sous son dossier d'origine (comme DSM).
+                dest_dossier = dossier_corbeille(p.chemin)
             if posixpath.dirname(p.chemin) == dest_dossier:
                 continue   # déjà au bon endroit
             if dest_dossier == p.chemin or dest_dossier.startswith(p.chemin + "/"):
@@ -131,7 +136,7 @@ async def apercu(db: AsyncSession, depot: Depot, emp: Emplacement,
             place[final] = Connu(final, est_dossier, taille, None)
             ops.append({"proposition_id": p.id, "source": source, "dossier": dest_dossier,
                         "nom": final, "renomme": final != nom, "est_dossier": est_dossier, "taille": taille,
-                        "nom_prevu": prevus.get(nom)})
+                        "nom_prevu": prevus.get(nom), "suppression": est_suppression(p.destination)})
     return ops
 
 
@@ -166,6 +171,8 @@ def _deplacer(racine: str, op: dict) -> tuple[str, str]:
     source = os.path.join(racine, *op["source"].split("/"))
     dossier = os.path.join(racine, *op["dossier"].split("/"))
     os.lstat(source)   # FileNotFoundError : déjà bougé ou disparu
+    if op.get("suppression") and not os.path.isdir(os.path.join(racine, CORBEILLE)):
+        raise RangementRefuse(CORBEILLE_ABSENTE)   # jamais de fausse corbeille créée à la main
     if os.path.islink(source):
         raise RangementRefuse("lien symbolique : jamais déplacé")
     reel = os.path.realpath(racine)
@@ -232,6 +239,11 @@ async def _journaliser(db: AsyncSession, lot: PlanLot, op: dict, source: str, de
     if p is not None:
         p.statut = "rangee"
     await db.commit()   # chaque déplacement journalisé aussitôt
+    if op.get("suppression"):
+        # Journal d'activité : qui a mis quoi à la corbeille, et combien (28/11/2026).
+        await audit.emit("rangement_suppression", "info", cible=source, auteur=lot.cree_par,
+                         message="Mis à la corbeille du NAS par un lot de rangement",
+                         detail={"lot": str(lot.id), "taille": op.get("taille"), "corbeille": destination})
 
 
 async def _session_ouverte(emp: Emplacement) -> Any:

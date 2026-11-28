@@ -365,6 +365,7 @@ from sqlalchemy import select as _select  # noqa: E402
 
 from models.plan_classement import PlanNoeud, PlanProposition, PlanRegle  # noqa: E402
 from services import audit  # noqa: E402
+from services.rangement import corbeille  # noqa: E402
 from services.rangement import plan as plan_classement  # noqa: E402
 
 
@@ -623,7 +624,8 @@ async def decider_proposition(proposition_id: int, corps: Decision, db: AsyncSes
     emp = await depot.emplacement(p.emplacement_id)
     partage = plan_classement.partage_de(emp) if emp is not None else None
     try:
-        await plan_classement.decider(db, p, corps.statut, audit.auteur_courant(), corps.destination, partage)
+        await plan_classement.decider(db, p, corps.statut, audit.auteur_courant(), corps.destination, partage,
+                                      corbeille.corbeille_refusee(emp))
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc
     return _proposition_json(p)
