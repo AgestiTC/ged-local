@@ -6,6 +6,26 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.263.0] — 2026-11-28 — Rangement : « Ranger dans », choisir la place de chaque élément
+
+### Ajouté
+- **Colonne « Ranger dans »** sur *Rangement › Carte*, dès que le partage a un plan de classement.
+  Chaque élément qui a une proposition porte un menu :
+  - **un dossier du plan** : la destination est validée (« Zootopie », marqué « bien placé » dans
+    DVD, part dans Dessins Animes) ;
+  - **« Laisser ici (dossier actuel) »** : l'élément reste où il est ;
+  - la destination proposée par une règle ou par l'IA est marquée **« (proposé) »** dans la liste.
+- Un message rappelle que le déplacement se fait **au prochain lot** (*Plan de classement › Lots*).
+
+### Corrigé
+- Corriger la destination d'un élément « sans place » ne peut plus viser le dossier de même nom
+  d'un **autre partage** : le choix reste dans le plan du partage de l'emplacement.
+
+### Choix assumés
+- **Le menu ne déplace rien.** Comme partout dans Rangement, seul un lot validé déplace des
+  fichiers, avec aperçu et annulation.
+- Seuls les éléments qui ont une proposition ont un menu : ceux à la racine et ceux du 1er niveau
+  des rubriques. Plus bas, la colonne affiche « — ».
 ## [v1.262.1] — 2026-11-28 — Sauvegardes : plus jamais de sauvegarde tronquée
 
 ### Corrigé
