@@ -1676,6 +1676,11 @@ démarrage. Le reste du LXC répondait : ni disque (27 %), ni mémoire (pas de c
     plus `sync_source` / `indexation` / `index_connector` / `ia_contenu` (`TIKA_FOND_TYPES`), qui
     attendent en file ; l'interactif bascule toujours. **Reste à Thomas** : (3) côté Proxmox, RAM du
     LXC 102 / déplacer netbox ; et suivre si les petits gels de 2–5 s (CPU) persistent.
+  - **Suivi du 28/11/2026 (lecture seule)** : aucun OOM depuis le 25/11 ; vigie : 3 gels en 72 h
+    (max 9,8 s) contre ~240/semaine avant. Mais le swap reste **plein** (2 046/2 048 Mo), dont
+    **1,3 Go pour les 4 workers de netbox** ; et le **runner Gitea Actions de NetSight** exécute ses
+    jobs de CI (`go vet`…) **sur ce même LXC, sans plafond mémoire** — pic imprévisible à côté de la
+    prod. Pistes Thomas : déplacer netbox et le runner, ou plafonner le runner ; +RAM du LXC.
 - [x] *(audit 24/11 : livré v1.178.0 : verrou consultatif autour de create_all (database.py).)* Course au démarrage sur base VIDE (les deux process créent le schéma en même temps,
   l'un meurt puis repart) — bénin en prod, à sérialiser (verrou consultatif) un jour.
 
@@ -3172,7 +3177,14 @@ Pistes retenues, à prioriser/chiffrer avant d'en faire des phases :
     1.17.0 (80k docs perdus). **Restaurée dev→prod le 17/07** (dump v16, 56 081 docs + 72 923 embeddings ;
     pièges : format pg_dump v17≠serveur v16 → restaurer via conteneur backend ; disque LXC saturé →
     `pct resize +10G`). Reconfig post-restau : mot de passe NAS + URLs Ollama/n8n (config venait de dev).
-  - [ ] **Montage NAS externe pour les backups** *(user 17/07 — « plus tard, pas besoin aujourd'hui »)* :
+  - [x] **Sauvegardes tronquées par les déploiements** *(constat prod 28/11/2026, corrigé v1.262.1)* :
+    3 des 8 dumps gardés faisaient 2,2 Go au lieu de 4,3 (pg_dump tué par le redémarrage du worker),
+    et chaque démarrage relançait un dump. Écriture en `.dump.partial` renommé au succès, échéance
+    calculée depuis la dernière sauvegarde, verrou de fichier API/worker.
+  - [ ] **Montage NAS externe pour les backups** *(user 17/07 — « plus tard, pas besoin aujourd'hui »)*
+    — *28/11 : c'est désormais le vrai trou de la sauvegarde : les 8 dumps (~30 Go) sont sur le
+    disque du LXC 102 lui-même ; une perte du LXC emporte la base ET ses sauvegardes. Action Thomas
+    (montage CIFS/NFS sur le LXC, `BACKUP_DIR` dans `.env`)* :
     monter un partage NAS (NFS/CIFS) sur le LXC et pointer **`BACKUP_DIR`** dessus (`.env`) → les dumps
     auto atterrissent **hors du LXC** (survivent à une perte du conteneur/LXC). Aujourd'hui : backups sur
     `./storage/backups` (disque LXC, persisté). CIFS → options de montage `uid=10001,gid=10001`.

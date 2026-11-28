@@ -284,7 +284,11 @@ def depot(monkeypatch) -> DepotMemoire:
     return d
 
 
-async def test_un_fichier_depose_hors_plan_arrive_dans_la_cloche_avec_sa_proposition(db_session, depot, tmp_path):
+async def test_un_fichier_depose_hors_plan_arrive_dans_la_cloche_avec_sa_proposition(db_session, depot, tmp_path,
+                                                                                    monkeypatch):
+    # Le disque RÉEL de la machine de test ne doit pas s'inviter dans la cloche : au-delà de 80 %
+    # d'occupation, `apres_scan` ajoutait une alerte « disque occupé » et le test échouait selon le poste.
+    monkeypatch.setattr(alertes, "occupation", lambda racine: (50.0, 100 * 2**30))
     bac = tmp_path / "media"
     _ecrire(bac / "Films" / "Le Film (2020)" / "film.mkv", 500)
     _ecrire(bac / "Ebook" / "livre.epub", 50)

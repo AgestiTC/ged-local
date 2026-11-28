@@ -20,10 +20,17 @@ version majeure que le serveur : un dump récent se restaure par le conteneur *p
 pg_restore continue).
 """
 import asyncio
+import contextlib
 import os
 import re
 import shutil
+import time
 from datetime import datetime, timezone
+
+try:
+    import fcntl
+except ImportError:  # Windows (poste de dev) : pas de verrou inter-process
+    fcntl = None  # type: ignore[assignment]
 from pathlib import Path
 from urllib.parse import unquote
 
@@ -87,7 +94,58 @@ async def dump() -> dict:
     et on **supprime le fichier partiel** si pg_dump échoue.
     """
     BACKUP_DIR.mkdir(parents=True, exist_ok=True)
+    with _verrou_exclusif():
+        # Sous le verrou, aucun autre dump ne tourne : un `.partial` présent est le reste d'un
+        # dump INTERROMPU (conteneur redémarré en plein pg_dump) — jamais une sauvegarde.
+        for reste in BACKUP_DIR.glob(f"*{SUFFIXE_PARTIEL}"):
+            reste.unlink(missing_ok=True)
+            log.warning("Sauvegarde interrompue retirée", fichier=reste.name)
+        return await _dump_sous_verrou()
 
+
+#: Suffixe d'un dump EN COURS. Le fichier ne prend son nom `.dump` qu'une fois pg_dump terminé
+#: avec succès : un conteneur arrêté en plein dump (chaque déploiement) laissait sinon un `.dump`
+#: tronqué (2,2 Go sur 4,3), listé et compté dans la rétention comme une vraie sauvegarde —
+#: 3 des 8 sauvegardes gardées en prod étaient inutilisables le 28/11/2026.
+SUFFIXE_PARTIEL = ".dump.partial"
+
+
+class SauvegardeEnCours(RuntimeError):
+    """Une autre sauvegarde (manuelle ou auto, autre conteneur) tourne déjà."""
+
+
+@contextlib.contextmanager
+def _verrou_exclusif():
+    """Verrou de fichier partagé par l'API et le worker (même dossier monté) : deux pg_dump de
+    20 min en parallèle doublaient la charge du LXC. Sans `fcntl` (poste Windows) : pas de verrou."""
+    if fcntl is None:
+        yield
+        return
+    with open(BACKUP_DIR / ".verrou", "a+") as f:
+        try:
+            fcntl.flock(f.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as exc:
+            raise SauvegardeEnCours("Une sauvegarde est déjà en cours — réessayer dans une vingtaine de minutes.") from exc
+        try:
+            yield
+        finally:
+            fcntl.flock(f.fileno(), fcntl.LOCK_UN)
+
+
+def secondes_avant_prochaine(heures: float, maintenant: float | None = None) -> float:
+    """Combien attendre avant la prochaine sauvegarde AUTO, d'après la plus récente déjà faite.
+    0 = due. Sans cela, chaque redémarrage du worker relançait un dump 5 min après le boot : six
+    déploiements dans la journée = six dumps (dont plusieurs tués en route)."""
+    if heures <= 0:
+        return 0.0
+    dates = [f.stat().st_mtime for f in BACKUP_DIR.glob("*.dump")] if BACKUP_DIR.exists() else []
+    if not dates:
+        return 0.0
+    ecoule = (maintenant if maintenant is not None else time.time()) - max(dates)
+    return max(0.0, heures * 3600 - ecoule)
+
+
+async def _dump_sous_verrou() -> dict:
     besoin = int(taille_estimee() * 1.3)          # marge : le dump peut grossir
     libre = espace_libre()
     if libre < besoin:
@@ -100,17 +158,19 @@ async def dump() -> dict:
     user, pwd, host, port, db = _conn()
     ts = datetime.now(tz=timezone.utc).strftime("%Y%m%d-%H%M%S")
     dest = BACKUP_DIR / f"matotheque-{ts}.dump"
+    partiel = BACKUP_DIR / f"matotheque-{ts}{SUFFIXE_PARTIEL}"
     env = {**os.environ, "PGPASSWORD": pwd}
     proc = await asyncio.create_subprocess_exec(
-        *arguments_pg_dump(host, port, user, db, str(dest)),
+        *arguments_pg_dump(host, port, user, db, str(partiel)),
         env=env, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
     )
     _, err = await proc.communicate()
     if proc.returncode != 0:
         # Ne JAMAIS laisser un fichier tronqué/0 octet derrière soi (il polluait la liste et
         # faisait croire à une sauvegarde existante).
-        dest.unlink(missing_ok=True)
+        partiel.unlink(missing_ok=True)
         raise RuntimeError((err or b"").decode(errors="replace")[:400] or "pg_dump a échoué")
+    os.replace(partiel, dest)                     # atomique : un `.dump` est TOUJOURS complet
     taille = dest.stat().st_size
     log.info("Sauvegarde base créée", fichier=dest.name, octets=taille, libre_apres=espace_libre())
     return {"fichier": dest.name, "taille_octets": taille, "date": ts}
