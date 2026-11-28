@@ -6,6 +6,26 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.264.0] — 2026-11-28 — Rangement : supprimer vers la corbeille du NAS
+
+### Ajouté
+- **« 🗑 Supprimer (corbeille du NAS) »** en bas du menu **« Ranger dans »** de *Rangement › Carte*.
+  La ligne passe en rouge (« sera supprimé »), et l'élément part au **prochain lot**.
+- Dans l'aperçu du lot, les suppressions sont marquées en rouge avec leur taille ; la confirmation
+  annonce combien d'éléments iront à la corbeille.
+- **Au-delà de 10 Go**, chaque suppression se confirme en **retapant le nom** de l'élément.
+- Chaque suppression est inscrite au **journal d'activité** (qui, quoi, combien).
+
+### Choix assumés
+- **Matothèque n'efface jamais rien.** « Supprimer » range l'élément dans la corbeille Synology du
+  partage (`#recycle/<son dossier d'origine>`, comme DSM). Il reste restaurable depuis DSM, et le
+  lot s'annule d'un clic tant que DSM n'a pas vidé sa corbeille.
+- **Corbeille non activée sur le partage** : rien ne bouge, le lot dit comment l'activer dans DSM
+  (Panneau de configuration › Dossier partagé › Modifier). Aucune fausse corbeille n'est créée.
+- Seulement depuis un emplacement déclaré sur un **partage entier** (la Médiathèque) : pour un
+  sous-dossier (NAS 2, Home-TOM), la corbeille est hors de l'emplacement et l'entrée est grisée.
+- Une **rubrique du plan** (Films, Series…) ne se supprime pas, seulement ce qu'elle contient.
+
 ## [v1.263.0] — 2026-11-28 — Rangement : « Ranger dans », choisir la place de chaque élément
 
 ### Ajouté
