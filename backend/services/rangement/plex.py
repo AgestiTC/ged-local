@@ -98,6 +98,56 @@ async def bibliotheques_series(url: str, jeton: str, client: httpx.AsyncClient |
             await client.aclose()
 
 
+@dataclass(frozen=True)
+class FilmPlex:
+    fichier: str                      # chemin vu par Plex
+    titre: str
+    annee: int | None
+    collections: tuple[str, ...]      # collections Plex (« Dune Collection », « James Bond - Saga »)
+
+
+@dataclass(frozen=True)
+class BibliothequeFilms:
+    titre: str
+    dossiers: tuple[str, ...]
+    films: tuple[FilmPlex, ...]
+
+
+async def bibliotheques_films(url: str, jeton: str, client: httpx.AsyncClient | None = None) -> list[BibliothequeFilms]:
+    """Toutes les bibliothèques de FILMS de ce Plex, avec leurs collections (sagas, 28/11/2026).
+    Les collections automatiques de Plex viennent de ses données de films : aucune sortie Internet ici."""
+    base = url.rstrip("/")
+    propre = client is None
+    client = client or httpx.AsyncClient(timeout=DELAI)
+    try:
+        sections = await _json(client, f"{base}/library/sections", jeton)
+        sortie: list[BibliothequeFilms] = []
+        for d in sections.get("Directory") or []:
+            if d.get("type") != "movie":
+                continue
+            dossiers = tuple(nfc(str(loc.get("path") or "")) for loc in d.get("Location") or [] if loc.get("path"))
+            contenu = await _json(client, f"{base}/library/sections/{d.get('key')}/all", jeton,
+                                  type=1, includeCollections=1)
+            films: list[FilmPlex] = []
+            for m in contenu.get("Metadata") or []:
+                collections = tuple(nfc(str(c.get("tag"))) for c in m.get("Collection") or [] if c.get("tag"))
+                try:
+                    annee = int(m["year"]) if m.get("year") is not None else None
+                except (TypeError, ValueError):
+                    annee = None
+                for media in m.get("Media") or []:
+                    for part in media.get("Part") or []:
+                        if part.get("file"):
+                            films.append(FilmPlex(nfc(str(part["file"])), nfc(str(m.get("title") or "")), annee,
+                                                  collections))
+            sortie.append(BibliothequeFilms(str(d.get("title") or ""), dossiers, tuple(films)))
+        log.info("Plex lu (films)", bibliotheques=len(sortie), films=sum(len(b.films) for b in sortie))
+        return sortie
+    finally:
+        if propre:
+            await client.aclose()
+
+
 def relatif(fichier: str, dossiers: tuple[str, ...], rubriques: dict[str, str]) -> str | None:
     """Chemin d'un fichier de Plex RELATIF à l'emplacement : la bibliothèque dont le dossier s'appelle
     comme une rubrique du plan (`/media/Series` ↔ rubrique `Series`) donne `Series/<reste>`.
