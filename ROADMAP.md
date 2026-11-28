@@ -3184,10 +3184,11 @@ Pistes retenues, à prioriser/chiffrer avant d'en faire des phases :
     3 des 8 dumps gardés faisaient 2,2 Go au lieu de 4,3 (pg_dump tué par le redémarrage du worker),
     et chaque démarrage relançait un dump. Écriture en `.dump.partial` renommé au succès, échéance
     calculée depuis la dernière sauvegarde, verrou de fichier API/worker.
-  - [ ] **Montage NAS externe pour les backups** *(user 17/07 — « plus tard, pas besoin aujourd'hui »)*
-    — *28/11 : c'est désormais le vrai trou de la sauvegarde : les 8 dumps (~30 Go) sont sur le
-    disque du LXC 102 lui-même ; une perte du LXC emporte la base ET ses sauvegardes. Action Thomas
-    (montage CIFS/NFS sur le LXC, `BACKUP_DIR` dans `.env`)* :
+  - [x] **Copie hors du LXC — déjà assurée par Proxmox** *(vérifié 28/11/2026)* : le job vzdump « SAV de VM
+    Proxmox » sauvegarde TOUT le LXC 102 (dumps compris) chaque nuit à 1:00 vers **Proxmox Backup Server
+    sur le NAS** (7 j / 4 sem. / 6 mois). Le montage NAS ci-dessous devient inutile. Limite : NAS unique —
+    sa perte emporte documents ET sauvegardes, sauf copie du NAS lui-même (Hyper Backup / USB).
+  - [-] ~~**Montage NAS externe pour les backups**~~ *(abandonné 28/11 : couvert par PBS)* :
     monter un partage NAS (NFS/CIFS) sur le LXC et pointer **`BACKUP_DIR`** dessus (`.env`) → les dumps
     auto atterrissent **hors du LXC** (survivent à une perte du conteneur/LXC). Aujourd'hui : backups sur
     `./storage/backups` (disque LXC, persisté). CIFS → options de montage `uid=10001,gid=10001`.
