@@ -564,6 +564,8 @@ async def backup_db() -> dict:
     from services import backup
     try:
         return {"ok": True, **(await backup.dump())}
+    except backup.SauvegardeEnCours as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
     except Exception as exc:  # noqa: BLE001
         raise HTTPException(status_code=500, detail=f"Sauvegarde échouée : {exc}")
 

@@ -6,6 +6,29 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.262.1] — 2026-11-28 — Sauvegardes : plus jamais de sauvegarde tronquée
+
+### Corrigé
+- **Une sauvegarde interrompue ne se fait plus passer pour une vraie.** Chaque déploiement
+  redémarre le worker ; s'il était en plein `pg_dump` (20 min pour 4,3 Go), il laissait un
+  fichier `.dump` tronqué (2,2 Go), listé dans *Paramètres › Maintenance* et compté dans la
+  rétention. Le 28/11, **3 des 8 sauvegardes gardées en prod étaient inutilisables**. Désormais
+  le dump s'écrit en `.dump.partial` et ne prend son nom `.dump` qu'une fois terminé ; un reste
+  interrompu est retiré à la sauvegarde suivante.
+- **Plus de sauvegarde à chaque redémarrage.** Le worker relançait un dump 5 min après chaque
+  démarrage, quelle que soit la date de la dernière : six déploiements dans la journée donnaient
+  six dumps de 20 min sur un LXC déjà juste en mémoire. Il attend maintenant l'échéance normale
+  (`backup_auto_heures`) à compter de la dernière sauvegarde complète.
+- **Deux sauvegardes ne tournent plus en même temps** (bouton manuel et automatique, API et
+  worker) : la seconde est refusée avec « Une sauvegarde est déjà en cours ».
+- Test `test_notifier_cloche` : il échouait sur toute machine dont le disque dépasse 80 %
+  (l'alerte « disque occupé » s'ajoutait dans la cloche) — on le croyait lié à l'heure.
+
+### Aucune étape applicative
+Les trois sauvegardes tronquées déjà présentes en prod partiront d'elles-mêmes avec la rétention.
+
+---
+
 ## [v1.262.0] — 2026-11-27 — Mails : répondre depuis Matothèque
 
 ### Ajouté

@@ -1005,6 +1005,13 @@ async def _backup_scheduler() -> None:
         if heures <= 0:
             await asyncio.sleep(1800)   # désactivé : on relit la config dans 30 min
             continue
+        # La dernière sauvegarde est encore fraîche (le worker vient de redémarrer, p. ex. un
+        # déploiement) : on attend son échéance au lieu d'en relancer une (28/11/2026 : six
+        # déploiements la veille = six dumps de 20 min, dont trois tués en route).
+        reste = backup.secondes_avant_prochaine(heures)
+        if reste > 0:
+            await asyncio.sleep(reste)
+            continue
         try:
             garder = int(runtime_config.effective("backup_retention") or 4)
         except (TypeError, ValueError):
