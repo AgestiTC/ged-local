@@ -6,7 +6,10 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { PlanProposition } from '../../api/inventaire'
-import { choixRangerDans, decisionRangerDans, dossierActuel, LAISSER_ICI, valeurRangerDans } from '../../components/rangement/choixRangement'
+import {
+  choixRangerDans, CORBEILLE, corbeilleRefusee, decisionRangerDans, dossierActuel, LAISSER_ICI, nomAConfirmer,
+  suppressionsAConfirmer, valeurRangerDans,
+} from '../../components/rangement/choixRangement'
 
 vi.unmock('react')
 
@@ -48,6 +51,30 @@ describe('logique du menu', () => {
   })
 })
 
+describe('supprimer = corbeille du NAS', () => {
+  it('Zootopie → Supprimer : validé vers la corbeille', () => {
+    expect(decisionRangerDans(prop({}), CORBEILLE)).toEqual({ statut: 'validee', destination: '#recycle' })
+    expect(valeurRangerDans(prop({ statut: 'validee', destination: '#recycle' }))).toBe(CORBEILLE)
+    expect(choixRangerDans('#recycle', ['DVD'])).toEqual(['DVD'])   // la corbeille a son entrée à part
+  })
+  it("seulement depuis un emplacement à la racine de son partage", () => {
+    expect(corbeilleRefusee({ source: 'smb', sous_dossier: '/' })).toBeNull()
+    expect(corbeilleRefusee({ source: 'smb', sous_dossier: 'nas-media' })).toContain('racine du partage')
+    expect(corbeilleRefusee({ source: 'agent', sous_dossier: null })).not.toBeNull()
+  })
+  it('au-delà de 10 Go, seules les suppressions cochées demandent le nom', () => {
+    const Go = 1024 ** 3
+    const ops = [
+      { proposition_id: 1, source: 'DVD/Zootopie.mkv', dossier: '#recycle/DVD', nom: 'Zootopie.mkv', renomme: false, est_dossier: false, taille: 44 * Go, suppression: true },
+      { proposition_id: 2, source: 'DVD/Petit.mkv', dossier: '#recycle/DVD', nom: 'Petit.mkv', renomme: false, est_dossier: false, taille: 2 * Go, suppression: true },
+      { proposition_id: 3, source: 'DVD/Gros.mkv', dossier: 'Films', nom: 'Gros.mkv', renomme: false, est_dossier: false, taille: 40 * Go },
+      { proposition_id: 4, source: 'DVD/Decoche.mkv', dossier: '#recycle/DVD', nom: 'Decoche.mkv', renomme: false, est_dossier: false, taille: 40 * Go, suppression: true },
+    ]
+    expect(suppressionsAConfirmer(ops, new Set([1, 2, 3])).map(o => o.proposition_id)).toEqual([1])
+    expect(nomAConfirmer('DVD/Zootopie.mkv')).toBe('Zootopie.mkv')
+  })
+})
+
 let conteneur: HTMLDivElement
 let racine: Root
 
@@ -83,5 +110,28 @@ describe('menu « Ranger dans »', () => {
     expect(decider).toHaveBeenCalledWith(7, 'validee', 'Dessins Animes')
     expect(apres).toHaveBeenCalledWith(maj)
     expect(succes.mock.calls[0][0]).toContain('prochain lot')
+  })
+
+  it('« Supprimer » est grisé quand la corbeille est hors de l\'emplacement', async () => {
+    await act(async () => {
+      racine.render(<RangerDans proposition={prop({})} noeuds={['DVD']} apresDecision={vi.fn()} corbeilleRefus="hors de l'emplacement" />)
+    })
+    const option = [...conteneur.querySelectorAll('option')].find(o => o.value === CORBEILLE) as HTMLOptionElement
+    expect(option.disabled).toBe(true)
+    expect(option.textContent).toContain('impossible ici')
+  })
+
+  it('« Supprimer » envoie la décision vers la corbeille', async () => {
+    decider.mockResolvedValue(prop({ statut: 'validee', destination: '#recycle', par: 'humain' }))
+    await act(async () => {
+      racine.render(<RangerDans proposition={prop({})} noeuds={['DVD']} apresDecision={vi.fn()} />)
+    })
+    const menu = conteneur.querySelector('select') as HTMLSelectElement
+    await act(async () => {
+      menu.value = CORBEILLE
+      menu.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    expect(decider).toHaveBeenCalledWith(7, 'validee', '#recycle')
+    expect(succes.mock.calls[0][0]).toContain('corbeille du NAS')
   })
 })

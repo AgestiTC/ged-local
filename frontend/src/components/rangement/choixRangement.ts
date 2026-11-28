@@ -3,7 +3,7 @@
  * - limiter le plan et le lot à un dossier de l'emplacement (même règle que `plan.dans_le_dossier`) ;
  * - ne mettre dans le lot que les éléments cochés dans l'aperçu.
  */
-import type { OperationLot, PlanProposition } from '../../api/inventaire'
+import type { EmplacementInventaire, OperationLot, PlanProposition } from '../../api/inventaire'
 
 /** « /Tom/Factures/ » → « Tom/Factures » ; vide = tout l'emplacement. */
 export function normaliserDossier(sous: string): string {
@@ -133,8 +133,45 @@ export function decisionRangerDans(p: Pick<PlanProposition, 'statut' | 'destinat
   return { statut: 'validee', destination: valeur }
 }
 
-/** Les choix du menu : les dossiers du plan, plus la destination proposée si elle n'en est pas un. */
+/** Les choix du menu : les dossiers du plan, plus la destination proposée si elle n'en est pas un
+ * (la corbeille a son entrée à elle, à part). */
 export function choixRangerDans(destination: string | null, noeuds: string[]): string[] {
   const liste = [...noeuds].sort((a, b) => a.localeCompare(b, 'fr'))
-  return destination && !liste.includes(destination) ? [destination, ...liste] : liste
+  return destination && !liste.includes(destination) && !estSuppression(destination) ? [destination, ...liste] : liste
+}
+
+// --------------------------------------------------------------------------- //
+// « Supprimer » = corbeille du NAS (option A, 28/11/2026). Même règle que       //
+// `services/rangement/corbeille.py` : rien n'est effacé, un lot range dans      //
+// `#recycle`, et seulement depuis un emplacement à la racine de son partage.    //
+// --------------------------------------------------------------------------- //
+
+/** Destination réservée « à supprimer » (le dossier de la corbeille DSM du partage). */
+export const CORBEILLE = '#recycle'
+
+/** Au-delà, on retape le nom de l'élément pour confirmer sa suppression (Thomas, 28/11/2026). */
+export const SEUIL_CONFIRMATION_OCTETS = 10 * 1024 ** 3
+
+export function estSuppression(destination: string | null | undefined): boolean {
+  return (destination ?? '').replace(/^\/+|\/+$/g, '') === CORBEILLE
+}
+
+/** Pourquoi cet emplacement ne peut pas supprimer ; null s'il le peut. */
+export function corbeilleRefusee(e: Pick<EmplacementInventaire, 'source' | 'sous_dossier'> | null | undefined): string | null {
+  if (!e) return 'Emplacement inconnu.'
+  if (e.source === 'smb') {
+    const sous = (e.sous_dossier ?? '/').replace(/^\/+|\/+$/g, '')
+    return sous ? `La corbeille du NAS est à la racine du partage, hors de cet emplacement (dossier « ${sous} »).` : null
+  }
+  return e.source === 'serveur' ? null : 'Seul un emplacement du NAS peut mettre à la corbeille.'
+}
+
+/** Les suppressions cochées assez grosses pour demander de retaper leur nom. */
+export function suppressionsAConfirmer(operations: OperationLot[], coches: Set<number>): OperationLot[] {
+  return operations.filter(o => o.suppression && coches.has(o.proposition_id) && o.taille > SEUIL_CONFIRMATION_OCTETS)
+}
+
+/** Le nom à retaper : le dernier morceau du chemin (« DVD/Zootopie.mkv » → « Zootopie.mkv »). */
+export function nomAConfirmer(source: string): string {
+  return source.split('/').filter(Boolean).pop() ?? source
 }
