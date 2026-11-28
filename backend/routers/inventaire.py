@@ -615,12 +615,15 @@ class Decision(BaseModel):
 
 
 @router.post("/plan/propositions/{proposition_id}/decision")
-async def decider_proposition(proposition_id: int, corps: Decision, db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
+async def decider_proposition(proposition_id: int, corps: Decision, db: AsyncSession = Depends(get_db),
+                              depot: Depot = Depends(obtenir_depot)) -> dict[str, Any]:
     p = await db.get(PlanProposition, proposition_id)
     if p is None:
         raise HTTPException(404, "Proposition inconnue.")
+    emp = await depot.emplacement(p.emplacement_id)
+    partage = plan_classement.partage_de(emp) if emp is not None else None
     try:
-        await plan_classement.decider(db, p, corps.statut, audit.auteur_courant(), corps.destination)
+        await plan_classement.decider(db, p, corps.statut, audit.auteur_courant(), corps.destination, partage)
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc
     return _proposition_json(p)

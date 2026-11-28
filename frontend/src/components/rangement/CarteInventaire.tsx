@@ -15,6 +15,8 @@ import { ilYa, nombre, statutScan, tailleLisible, variation } from '../../utils/
 import Barre from './Barre'
 import DeclarerSmb from './DeclarerSmb'
 import NomsFichiers from './NomsFichiers'
+import { partageDe } from './PlanClassement'
+import RangerDans from './RangerDans'
 
 function volume(e: EmplacementInventaire): number {
   return e.dernier_scan?.statut === 'termine' ? e.dernier_scan.volume_octets : 0
@@ -38,6 +40,8 @@ export default function CarteInventaire() {
   const [mode, setMode] = useState<'nas' | 'disque'>('nas')
   // Plan de classement (étape 9) : où irait chaque grand dossier, s'il a été calculé.
   const [irait, setIrait] = useState<Map<string, PlanProposition>>(new Map())
+  // « Ranger dans » (28/11/2026) : les dossiers du plan du partage, proposés dans le menu de chaque ligne.
+  const [noeuds, setNoeuds] = useState<string[]>([])
 
   const chargerEtat = async () => {
     try {
@@ -76,6 +80,22 @@ export default function CarteInventaire() {
       .then(r => setIrait(new Map(r.propositions.map(p => [p.chemin, p]))))
       .catch(() => setIrait(new Map()))   // pas de plan pour ce partage : la colonne reste vide
   }, [choisi])
+
+  const partageCourant = useMemo(() => {
+    const e = emplacements?.find(x => x.id === choisi)
+    return e ? partageDe(e) : ''
+  }, [emplacements, choisi])
+
+  useEffect(() => {
+    if (!partageCourant) { setNoeuds([]); return }
+    let annule = false
+    planApi.lire(partageCourant)
+      .then(r => { if (!annule) setNoeuds(r.noeuds.map(n => n.chemin)) })
+      .catch(() => { if (!annule) setNoeuds([]) })   // pas de plan : pas de colonne « Ranger dans »
+    return () => { annule = true }
+  }, [partageCourant])
+
+  const apresDecision = (p: PlanProposition) => setIrait(m => new Map(m).set(p.chemin, p))
 
   const total = useMemo(() => (emplacements ?? []).reduce((s, e) => s + volume(e), 0), [emplacements])
   const courant = emplacements?.find(e => e.id === choisi) ?? null
@@ -256,6 +276,8 @@ export default function CarteInventaire() {
                     <th className="text-right font-medium px-3 py-2">Taille</th>
                     <th className="text-right font-medium px-3 py-2 hidden sm:table-cell">Fichiers</th>
                     <th className="text-right font-medium px-3 py-2 hidden md:table-cell">Évolution</th>
+                    {noeuds.length > 0 && <th className="text-left font-medium px-3 py-2"
+                      title="Choisir un dossier valide la destination ; le déplacement se fait ensuite par un lot (Plan de classement › Lots).">Ranger dans</th>}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
@@ -281,6 +303,14 @@ export default function CarteInventaire() {
                       <td className="px-3 py-1.5 text-right tabular-nums hidden sm:table-cell">{l.est_dossier ? nombre(l.nb_fichiers) : ''}</td>
                       <td className={clsx('px-3 py-1.5 text-right tabular-nums whitespace-nowrap hidden md:table-cell',
                         (l.variation ?? 0) > 0 ? 'text-amber-700' : 'text-gray-500')}>{l.est_dossier ? variation(l.variation) : ''}</td>
+                      {noeuds.length > 0 && <td className="px-3 py-1.5">
+                        {(() => {
+                          const p = irait.get(l.chemin)
+                          if (!p || p.nouveau_nom || (p.statut as string) === 'rangee')
+                            return <span className="text-xs text-gray-400" title="Seuls les éléments à la racine et ceux du 1er niveau des rubriques se rangent. Lancer un calcul du plan pour les nouveaux.">—</span>
+                          return <RangerDans proposition={p} noeuds={noeuds} apresDecision={apresDecision} />
+                        })()}
+                      </td>}
                     </tr>
                   ))}
                 </tbody>

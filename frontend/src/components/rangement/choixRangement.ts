@@ -3,7 +3,7 @@
  * - limiter le plan et le lot à un dossier de l'emplacement (même règle que `plan.dans_le_dossier`) ;
  * - ne mettre dans le lot que les éléments cochés dans l'aperçu.
  */
-import type { OperationLot } from '../../api/inventaire'
+import type { OperationLot, PlanProposition } from '../../api/inventaire'
 
 /** « /Tom/Factures/ » → « Tom/Factures » ; vide = tout l'emplacement. */
 export function normaliserDossier(sous: string): string {
@@ -96,4 +96,45 @@ export function lienPlan(emplacementId: number, chemin: string): string {
   const dossier = normaliserDossier(chemin)
   if (dossier) p.set('sous', dossier)
   return `/rangement?${p.toString()}`
+}
+
+// --------------------------------------------------------------------------- //
+// « Ranger dans » (Carte, 28/11/2026) : Zootopie était « bien placé » dans DVD, //
+// alors que c'est un dessin animé. Un menu par ligne valide la destination     //
+// choisie ; le déplacement reste fait par un lot (aperçu, annulation).         //
+// --------------------------------------------------------------------------- //
+
+/** Valeur du menu qui veut dire « laisser l'élément où il est ». */
+export const LAISSER_ICI = '__ici__'
+
+/** Le dossier où l'élément se trouve (« DVD » pour « DVD/Zootopie… ») ; '' à la racine. */
+export function dossierActuel(chemin: string): string {
+  const i = chemin.lastIndexOf('/')
+  return i < 0 ? '' : chemin.slice(0, i)
+}
+
+/** Ce que le menu affiche : la destination DÉCIDÉE, « laisser ici », ou rien (« choisir… ») tant que la
+ * proposition n'est pas tranchée — sinon on ne pourrait pas l'accepter (choisir la valeur affichée ne
+ * déclenche rien). */
+export function valeurRangerDans(p: Pick<PlanProposition, 'statut' | 'destination'>): string {
+  if (p.statut === 'refusee' || p.statut === 'en_place') return LAISSER_ICI
+  return p.statut === 'validee' ? (p.destination ?? '') : ''
+}
+
+/** La décision à envoyer pour un choix du menu ; null quand rien ne change. Choisir la destination déjà
+ * proposée la VALIDE telle quelle (elle peut viser un sous-dossier, ex. une saison) ; un autre dossier
+ * du plan la corrige. */
+export function decisionRangerDans(p: Pick<PlanProposition, 'statut' | 'destination' | 'chemin'>, valeur: string):
+  { statut: 'validee' | 'refusee'; destination?: string } | null {
+  if (!valeur || valeur === valeurRangerDans(p)) return null
+  if (valeur === LAISSER_ICI) return { statut: 'refusee' }
+  if (p.statut === 'en_place' && valeur === dossierActuel(p.chemin)) return null
+  if (valeur === p.destination) return p.statut === 'validee' ? null : { statut: 'validee' }
+  return { statut: 'validee', destination: valeur }
+}
+
+/** Les choix du menu : les dossiers du plan, plus la destination proposée si elle n'en est pas un. */
+export function choixRangerDans(destination: string | null, noeuds: string[]): string[] {
+  const liste = [...noeuds].sort((a, b) => a.localeCompare(b, 'fr'))
+  return destination && !liste.includes(destination) ? [destination, ...liste] : liste
 }
