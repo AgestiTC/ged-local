@@ -43,6 +43,19 @@ class ErreurDav(Exception):
     """Échec lisible (français), prêt à afficher."""
 
 
+class ErreurMethode(ErreurDav):
+    """HTTP 405 : l'adresse existe mais n'accepte pas PROPFIND — typiquement la barre finale oubliée
+    (Synology DSM : `/caldav` → 405, `/caldav/` → CalDAV). Permet un second essai ciblé."""
+
+
+def avec_barre(url: str) -> str | None:
+    """L'adresse avec la barre finale du chemin, ou None si elle l'a déjà. PURE."""
+    debut, sep, requete = url.partition("?")
+    if debut.endswith("/"):
+        return None
+    return debut + "/" + (sep + requete if sep else "")
+
+
 @dataclass(frozen=True)
 class Collection:
     type: str            # "agenda" | "carnet"
@@ -118,6 +131,9 @@ async def _propfind(client: httpx.AsyncClient, url: str, profondeur: str, corps:
                 raise ErreurDav("Identifiant ou mot de passe refusé par le serveur.")
             if rep.status_code == 404:
                 raise ErreurDav(f"Adresse introuvable sur le serveur : {url}")
+            if rep.status_code == 405:
+                raise ErreurMethode(f"Le serveur ne répond pas en CalDAV/CardDAV (HTTP 405) : {url} — "
+                                    "vérifiez l'adresse (souvent une barre « / » finale manquante).")
             if rep.status_code != 207:
                 raise ErreurDav(f"Le serveur ne répond pas en CalDAV/CardDAV (HTTP {rep.status_code}) : {url}")
             lu = bytearray()
@@ -133,12 +149,29 @@ async def _propfind(client: httpx.AsyncClient, url: str, profondeur: str, corps:
 async def decouvrir(url: str, identifiant: str, secret: str | None, verifier_tls: bool = True,
                     transport: httpx.AsyncBaseTransport | None = None) -> list[Collection]:
     """Les collections visibles depuis `url` (agendas ET carnets : un même serveur peut servir les deux)."""
+    return (await decouvrir_adresse(url, identifiant, secret, verifier_tls, transport))[1]
+
+
+async def decouvrir_adresse(url: str, identifiant: str, secret: str | None, verifier_tls: bool = True,
+                            transport: httpx.AsyncBaseTransport | None = None) -> tuple[str, list[Collection]]:
+    """
+    Comme `decouvrir`, mais rend aussi l'adresse qui a RÉPONDU. Si la première renvoie 405 et n'a pas de
+    barre finale, on réessaie UNE fois avec la barre (`/caldav` → `/caldav/`, piège du Synology) : l'appelant
+    peut alors corriger l'adresse enregistrée. Aucun autre code ne déclenche de second essai.
+    """
     if not url.lower().startswith(("http://", "https://")):
         raise ErreurDav("Adresse http:// ou https:// attendue.")
     async with httpx.AsyncClient(auth=(identifiant, secret or ""), verify=verifier_tls, timeout=DELAI_S,
                                  follow_redirects=True, transport=transport) as client:
-        principal = analyser_lien(await _propfind(client, url, "0", _CORPS_PRINCIPAL),
-                                  "d:propstat/d:prop/d:current-user-principal", url) or url
+        try:
+            corps = await _propfind(client, url, "0", _CORPS_PRINCIPAL)
+        except ErreurMethode:
+            corrigee = avec_barre(url)
+            if corrigee is None:
+                raise
+            corps = await _propfind(client, corrigee, "0", _CORPS_PRINCIPAL)
+            url = corrigee
+        principal = analyser_lien(corps, "d:propstat/d:prop/d:current-user-principal", url) or url
         corps_home = await _propfind(client, principal, "0", _CORPS_HOME)
         homes = [h for h in (analyser_lien(corps_home, "d:propstat/d:prop/c:calendar-home-set", principal),
                              analyser_lien(corps_home, "d:propstat/d:prop/card:addressbook-home-set", principal)) if h]
@@ -146,4 +179,4 @@ async def decouvrir(url: str, identifiant: str, secret: str | None, verifier_tls
         for home in dict.fromkeys(homes or [url]):
             for c in analyser_collections(await _propfind(client, home, "1", _CORPS_COLLECTIONS), home):
                 vues.setdefault(c.url, c)
-        return list(vues.values())
+        return url, list(vues.values())

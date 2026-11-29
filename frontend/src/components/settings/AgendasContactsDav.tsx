@@ -7,7 +7,7 @@
  * tâches) et ses carnets d'adresses. Le guide DAVx⁵ dit comment les voir dans Business Calendar.
  */
 import { useCallback, useEffect, useState } from 'react'
-import { CalendarDays, CheckSquare, Contact, Copy, Loader2, Plus, Trash2, Wifi } from 'lucide-react'
+import { CalendarDays, CheckSquare, Contact, Copy, Loader2, Pencil, Plus, Trash2, Wifi } from 'lucide-react'
 import { davApi, extractApiError, type DavCompte } from '../../api'
 import { useToast } from '../common/Toast'
 import { confirmerTexte } from '../common/Confirmation'
@@ -21,6 +21,7 @@ export default function AgendasContactsDav() {
   const [indisponible, setIndisponible] = useState<string | null>(null)
   const [form, setForm] = useState<typeof VIDE | null>(null)
   const [enTest, setEnTest] = useState<string | null>(null)
+  const [edition, setEdition] = useState<string | null>(null)   // id du compte en cours de modification
 
   const charger = useCallback(() => {
     davApi.lister().then(c => { setComptes(c); setIndisponible(null) })
@@ -48,6 +49,61 @@ export default function AgendasContactsDav() {
     } catch (e) { toast.error(`Compte refusé : ${extractApiError(e)}`) }
   }
 
+  // Modifier un compte : mêmes champs que l'ajout ; mot de passe VIDE = inchangé (il n'est jamais renvoyé).
+  const ouvrirEdition = (c: DavCompte) => {
+    setEdition(c.id)
+    setForm({ libelle: c.libelle, url_caldav: c.url_caldav ?? '', url_carddav: c.url_carddav ?? '',
+              identifiant: c.identifiant, secret: '', tls_verifier: c.tls_verifier })
+  }
+  const fermer = () => { setForm(null); setEdition(null) }
+
+  const enregistrer = async () => {
+    if (!form || !edition) return
+    const id = edition
+    try {
+      await davApi.modifier(id, {
+        libelle: form.libelle, identifiant: form.identifiant, tls_verifier: form.tls_verifier,
+        url_caldav: form.url_caldav.trim() || null, url_carddav: form.url_carddav.trim() || null,
+        ...(form.secret ? { secret: form.secret } : {}),
+      })
+      fermer()
+      charger()
+      await tester(id)
+    } catch (e) { toast.error(`Modification refusée : ${extractApiError(e)}`) }
+  }
+
+  const formulaire = (f: typeof VIDE) => (
+    <div className="border border-blue-200 bg-blue-50/40 rounded-lg p-3 grid grid-cols-1 sm:grid-cols-2 gap-2">
+      {([
+        ['libelle', 'Nom du compte', 'text', 'Synology'],
+        ['identifiant', 'Identifiant', 'text', ''],
+        ['url_caldav', 'Adresse CalDAV (agenda, tâches)', 'url', 'https://NAS:5001/caldav/'],
+        ['url_carddav', 'Adresse CardDAV (contacts)', 'url', 'https://NAS:5001/carddav/'],
+        ['secret', 'Mot de passe', 'password', edition ? 'inchangé si laissé vide' : ''],
+      ] as const).map(([cle, label, type, aide]) => (
+        <label key={cle} className="flex flex-col gap-0.5">
+          <span className="text-xs text-gray-500">{label}</span>
+          <input type={type} value={f[cle]} placeholder={aide} autoComplete={type === 'password' ? 'new-password' : 'off'}
+            onChange={e => setForm(x => x && ({ ...x, [cle]: e.target.value }))}
+            className="border border-gray-200 rounded-md px-2 py-1.5 bg-white" />
+        </label>
+      ))}
+      <label className="flex items-center gap-1.5 text-xs text-gray-600 sm:col-span-2">
+        <input type="checkbox" checked={!f.tls_verifier}
+          onChange={e => setForm(x => x && ({ ...x, tls_verifier: !e.target.checked }))} />
+        Certificat auto-signé accepté (NAS sur le réseau local)
+      </label>
+      <div className="flex gap-2 sm:col-span-2">
+        <button type="button" onClick={edition ? enregistrer : ajouter}
+          disabled={!f.libelle.trim() || !f.identifiant.trim() || !(f.url_caldav.trim() || f.url_carddav.trim())}
+          className="text-xs px-3 py-1.5 rounded-md bg-blue-600 text-white hover:bg-blue-700 disabled:bg-gray-200 disabled:text-gray-400">
+          {edition ? 'Enregistrer et tester' : 'Ajouter et tester'}
+        </button>
+        <button type="button" onClick={fermer} className="text-xs px-3 py-1.5 rounded-md border border-gray-200">Annuler</button>
+      </div>
+    </div>
+  )
+
   if (indisponible) {
     return <p className="text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded-md p-2">{indisponible}</p>
   }
@@ -64,7 +120,7 @@ export default function AgendasContactsDav() {
 
       {comptes.length === 0 && !form && <p className="text-gray-400 text-xs">Aucun compte branché.</p>}
 
-      {comptes.map(c => (
+      {comptes.map(c => edition === c.id && form ? <div key={c.id}>{formulaire(form)}</div> : (
         <div key={c.id} className="border border-gray-200 rounded-lg p-3 flex flex-col gap-2">
           <div className="flex items-center gap-2 flex-wrap">
             <span className="font-medium text-gray-800 flex-1">{c.libelle}</span>
@@ -72,6 +128,10 @@ export default function AgendasContactsDav() {
             <button type="button" onClick={() => tester(c.id)} disabled={enTest === c.id}
               className="flex items-center gap-1 text-xs px-2 py-1 rounded-md border border-gray-200 hover:bg-gray-50 disabled:opacity-50">
               {enTest === c.id ? <Loader2 size={12} className="animate-spin" /> : <Wifi size={12} />} Tester
+            </button>
+            <button type="button" onClick={() => ouvrirEdition(c)} disabled={form !== null}
+              className="flex items-center gap-1 text-xs px-2 py-1 rounded-md border border-gray-200 hover:bg-gray-50 disabled:opacity-50">
+              <Pencil size={12} /> Modifier
             </button>
             <button type="button" aria-label={`Supprimer le compte ${c.libelle}`}
               onClick={async () => {
@@ -100,37 +160,7 @@ export default function AgendasContactsDav() {
         </div>
       ))}
 
-      {form ? (
-        <div className="border border-blue-200 bg-blue-50/40 rounded-lg p-3 grid grid-cols-1 sm:grid-cols-2 gap-2">
-          {([
-            ['libelle', 'Nom du compte', 'text', 'Synology'],
-            ['identifiant', 'Identifiant DSM', 'text', ''],
-            ['url_caldav', 'Adresse CalDAV (agenda, tâches)', 'url', 'https://NAS:5001/caldav/'],
-            ['url_carddav', 'Adresse CardDAV (contacts)', 'url', 'https://NAS:5001/carddav/'],
-            ['secret', 'Mot de passe', 'password', ''],
-          ] as const).map(([cle, label, type, aide]) => (
-            <label key={cle} className="flex flex-col gap-0.5">
-              <span className="text-xs text-gray-500">{label}</span>
-              <input type={type} value={form[cle]} placeholder={aide} autoComplete={type === 'password' ? 'new-password' : 'off'}
-                onChange={e => setForm(f => f && ({ ...f, [cle]: e.target.value }))}
-                className="border border-gray-200 rounded-md px-2 py-1.5 bg-white" />
-            </label>
-          ))}
-          <label className="flex items-center gap-1.5 text-xs text-gray-600 sm:col-span-2">
-            <input type="checkbox" checked={!form.tls_verifier}
-              onChange={e => setForm(f => f && ({ ...f, tls_verifier: !e.target.checked }))} />
-            Certificat auto-signé accepté (NAS sur le réseau local)
-          </label>
-          <div className="flex gap-2 sm:col-span-2">
-            <button type="button" onClick={ajouter}
-              disabled={!form.identifiant.trim() || !(form.url_caldav.trim() || form.url_carddav.trim())}
-              className="text-xs px-3 py-1.5 rounded-md bg-blue-600 text-white hover:bg-blue-700 disabled:bg-gray-200 disabled:text-gray-400">
-              Ajouter et tester
-            </button>
-            <button type="button" onClick={() => setForm(null)} className="text-xs px-3 py-1.5 rounded-md border border-gray-200">Annuler</button>
-          </div>
-        </div>
-      ) : (
+      {form && !edition ? formulaire(form) : !form && (
         <button type="button" onClick={() => setForm({ ...VIDE })}
           className="self-start flex items-center gap-1 text-xs px-3 py-1.5 rounded-md border border-gray-200 hover:bg-gray-50">
           <Plus size={13} /> Brancher un compte
