@@ -44,6 +44,8 @@ MAILS_JOURS = 30
 TEXTE_MAX = 1500
 TOKENS_REPONSE = 400
 RIEN = "Rien de prévu aujourd'hui : ni rendez-vous, ni tâche, ni mail prioritaire."
+#: Les jalons des dossiers sont ceux du FOYER : la liste le dit, et l'IA ne doit pas les attribuer.
+PREFIXE_FOYER = "Pour le foyer (personne concernée non précisée) :"
 
 _JOURS = ("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche")
 _MOIS = ("janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre",
@@ -65,6 +67,10 @@ class Faits:
     mails: list[tuple[str, str]] = field(default_factory=list)                      # (expéditeur, objet)
     mails_reste: int = 0
     jalons: list[tuple[int, str, str]] = field(default_factory=list)                # (dans N jours, titre, dossier)
+    #: Nom de la personne du briefing (titulaire du jeton). Les rendez-vous, tâches et mails sont les SIENS ;
+    #: les jalons des dossiers sont ceux du FOYER, sans personne connue (29/11/2026 : « tu devras passer le
+    #: 5e examen prénatal pour ta grossesse », dit à Thomas d'un jalon qui ne le concerne pas).
+    titulaire: str | None = None
 
     def vide(self) -> bool:
         return not (self.rdv or self.anniversaires or self.taches_jour or self.taches_retard or self.mails
@@ -111,20 +117,53 @@ def liste_brute(f: Faits) -> str:
                       + " ; ".join(f"{e}, « {o} »" for e, o in f.mails)
                       + (f", et {f.mails_reste} autre{'s' if f.mails_reste > 1 else ''}" if f.mails_reste else "") + ".")
     if f.jalons:
-        lignes.append("Dossiers : " + " ; ".join(f"{_quand(n)}, {t} ({d})" for n, t, d in f.jalons) + ".")
+        # Un jalon de dossier appartient au foyer : la personne concernée n'est pas connue, on le dit.
+        lignes.append(f"{PREFIXE_FOYER} " + " ; ".join(f"{_quand(n)}, {t} (dossier {d})" for n, t, d in f.jalons) + ".")
     return "\n".join(lignes)
 
 
 def sources(f: Faits) -> list[dict]:
-    """Les éléments cités, affichés sous le texte (on vérifie d'un coup d'œil ce que l'IA a résumé). PURE."""
+    """
+    Les éléments cités, affichés sous le texte et servis à Home Assistant (`elements`) pour qu'il contrôle
+    ce que l'IA a résumé. PURE. Chaque élément dit À QUI il se rapporte :
+      - `concerne` = « titulaire » (le sien : son agenda, ses tâches, ses mails), « autre » (une personne
+        nommée : un anniversaire) ou « inconnue » (un jalon du foyer : on ne devine pas) ;
+      - `personne` = le nom quand on le connaît, sinon None ;
+      - `date` = AAAA-MM-JJ de l'élément (None pour un mail : sa date de réception n'est pas un rendez-vous).
+    """
+    moi = f.titulaire
+    j = f.jour
+
+    def el(type_: str, titre: str, detail: str, lien: str, concerne: str, personne: str | None, d: date | None):
+        return {"type": type_, "titre": titre, "detail": detail, "lien": lien, "concerne": concerne,
+                "personne": personne, "date": d.isoformat() if d else None}
+
     s: list[dict] = []
-    s += [{"type": "rdv", "titre": t, "detail": h or "journée", "lien": "/agenda"} for h, t, _ in f.rdv]
-    s += [{"type": "anniversaire", "titre": n, "detail": "anniversaire", "lien": "/agenda"} for n in f.anniversaires]
-    s += [{"type": "tache", "titre": t, "detail": "aujourd'hui", "lien": "/taches"} for t in f.taches_jour]
-    s += [{"type": "tache", "titre": t, "detail": f"en retard de {n} j", "lien": "/taches"} for t, n in f.taches_retard]
-    s += [{"type": "mail", "titre": o, "detail": e, "lien": "/mails"} for e, o in f.mails]
-    s += [{"type": "jalon", "titre": t, "detail": f"{_quand(n)} · {d}", "lien": "/dossiers"} for n, t, d in f.jalons]
+    s += [el("rdv", t, h or "journée", "/agenda", "titulaire", moi, j) for h, t, _ in f.rdv]
+    s += [el("anniversaire", n, "anniversaire", "/agenda", "autre", n, j) for n in f.anniversaires]
+    s += [el("tache", t, "aujourd'hui", "/taches", "titulaire", moi, j) for t in f.taches_jour]
+    s += [el("tache", t, f"en retard de {n} j", "/taches", "titulaire", moi, j - timedelta(days=n))
+          for t, n in f.taches_retard]
+    s += [el("mail", o, e, "/mails", "titulaire", moi, None) for e, o in f.mails]
+    s += [el("jalon", t, f"{_quand(n)} · {d}", "/dossiers", "inconnue", None, j + timedelta(days=n))
+          for n, t, d in f.jalons]
     return s
+
+
+_SOURCES_VOIX = {"rdv": "agenda", "anniversaire": "contacts", "tache": "tâches", "mail": "mails",
+                 "jalon": "dossier"}
+
+
+def element_voix(s: dict) -> dict:
+    """Un élément de `sources` tel que le reçoit Home Assistant. Un briefing rangé AVANT le 29/11/2026 n'a
+    ni `concerne` ni `date` : la personne y est « inconnue », jamais supposée. PURE."""
+    source = _SOURCES_VOIX.get(s.get("type"), s.get("type"))
+    if s.get("type") == "jalon" and "·" in str(s.get("detail")):
+        source += " " + str(s["detail"]).split("·", 1)[1].strip()
+    elif s.get("type") == "mail" and s.get("detail"):
+        source += f" (de {s['detail']})"
+    return {"type": s.get("type"), "titre": s.get("titre"), "concerne": s.get("concerne", "inconnue"),
+            "personne": s.get("personne"), "date": s.get("date"), "source": source}
 
 
 # Une heure écrite « 9 h 30 », « 9h30 », « 09:30 », « 14 h ».
@@ -135,10 +174,41 @@ def _heures(texte: str) -> set[tuple[int, int]]:
     return {(int(h), int(m or 0)) for h, m in _HEURE.findall(texte or "")}
 
 
-def verifier_ia(reponse: str | None, liste: str) -> tuple[str | None, str | None]:
+#: Deuxième personne : « tu », « ton », « ta », « tes », « toi », « t' » (t'attend, t'es…).
+_TUTOIEMENT = re.compile(r"(?<![\w-])(?:tu|ton|ta|tes|toi|te)(?![\w'’-])|(?<![\w-])t['’]", re.I)
+#: Le briefing ne reçoit AUCUNE donnée météo : en parler, c'est inventer (28/11/2026 : « profite de ce
+#: samedi ensoleillé »).
+_METEO = re.compile(r"ensoleill|\bsoleil\b|\bpluie\b|pluvieu|\bmétéo\b|\bnuage|\borage|beau temps|\bneige", re.I)
+_MOTS_VIDES = {"avec", "pour", "dans", "chez", "sans", "sous", "rendez", "vous"}
+
+
+def _phrases(texte: str) -> list[str]:
+    return [p for p in re.split(r"(?<=[.!?…])\s+|\n+", texte) if p.strip()]
+
+
+def _mots(titre: str) -> set[str]:
+    """Mots porteurs d'un titre (4 lettres et plus, sans les mots-outils) : « 5e examen prénatal » → examen, prénatal."""
+    return {m for m in re.findall(r"[\wÀ-ÿ]{4,}", titre.casefold()) if m not in _MOTS_VIDES}
+
+
+def attribue_au_titulaire(texte: str, titre: str) -> bool:
+    """Une phrase du texte parle de cet élément (la moitié de ses mots porteurs au moins) en tutoyant. PURE."""
+    mots = _mots(titre)
+    if not mots:
+        return False
+    for p in _phrases(texte):
+        bas = p.casefold()
+        if sum(m in bas for m in mots) * 2 >= len(mots) and _TUTOIEMENT.search(p):
+            return True
+    return False
+
+
+def verifier_ia(reponse: str | None, liste: str, faits: Faits | None = None) -> tuple[str | None, str | None]:
     """
-    (texte retenu, motif du refus). L'IA est refusée si elle ne dit rien, déborde, ou cite une HEURE
-    absente des faits — l'invention la plus trompeuse dans un rappel. PURE.
+    (texte retenu, motif du refus). L'IA est refusée si elle ne dit rien, déborde, cite une HEURE absente
+    des faits, parle de la météo (elle n'en sait rien), ou ATTRIBUE à la personne du briefing un élément
+    du foyer dont la personne n'est pas connue (« tu devras passer le 5e examen prénatal »). Refusée, c'est
+    la liste sans IA qui est servie — elle dit « pour le foyer, personne non précisée ». PURE.
     """
     t = (reponse or "").strip().strip('"').strip()
     t = re.sub(r"^\s*(?:#+|[*>-])\s*", "", t, flags=re.M).replace("**", "")   # pas de Markdown à voix haute
@@ -148,6 +218,12 @@ def verifier_ia(reponse: str | None, liste: str) -> tuple[str | None, str | None
         return None, "réponse de l'IA trop longue"
     if _heures(t) - _heures(liste):
         return None, "l'IA citait une heure absente de l'agenda"
+    if _METEO.search(t):
+        return None, "l'IA parlait de la météo, qu'elle ne connaît pas"
+    if faits is not None:
+        for _, titre, _ in faits.jalons:
+            if attribue_au_titulaire(t, titre):
+                return None, f"l'IA attribuait à la personne un élément du foyer (« {titre} »)"
     return t, None
 
 
@@ -248,6 +324,12 @@ async def _appel_ollama(prompt: str, modele: str) -> str:
         return await OllamaService().generate(prompt, model=modele, num_predict=TOKENS_REPONSE)
 
 
+async def _nom(db: AsyncSession, utilisateur_id: uuid.UUID) -> str | None:
+    """Le nom de la personne du briefing (celui du compte), pour dire à qui se rapportent ses éléments."""
+    from models.auth import Utilisateur
+    return (await db.execute(select(Utilisateur.nom).where(Utilisateur.id == utilisateur_id))).scalar_one_or_none()
+
+
 def _dict(b, jour: date) -> dict:
     return {"jour": jour.isoformat(), "texte": b.texte, "liste": b.liste, "sources": b.sources or [],
             "par": b.par, "modele": b.modele, "repli": b.repli,
@@ -262,6 +344,7 @@ async def generer(db: AsyncSession, utilisateur_id: uuid.UUID, jour: date | None
 
     jour = jour or datetime.now(FUSEAU).date()
     f = await collecter(db, utilisateur_id, jour)
+    f.titulaire = await _nom(db, utilisateur_id)
     liste = liste_brute(f)
     texte, par, modele, repli = liste, "liste", None, None
     if f.vide():
@@ -275,7 +358,7 @@ async def generer(db: AsyncSession, utilisateur_id: uuid.UUID, jour: date | None
         else:
             try:
                 prompt = prompts.rendre(CLE_PROMPT, jour=date_parlee(jour), faits=liste)
-                retenu, repli = verifier_ia(await (appel or _appel_ollama)(prompt, modele), liste)
+                retenu, repli = verifier_ia(await (appel or _appel_ollama)(prompt, modele), liste, f)
                 if retenu:
                     texte, par = retenu, "ia"
             except Exception as e:  # noqa: BLE001 — IA indisponible : la liste, jamais un écran vide
@@ -303,6 +386,7 @@ async def du_jour(db: AsyncSession, utilisateur_id: uuid.UUID, jour: date | None
     if b is not None:
         return _dict(b, jour)
     f = await collecter(db, utilisateur_id, jour)
+    f.titulaire = await _nom(db, utilisateur_id)
     liste = liste_brute(f)
     return {"jour": jour.isoformat(), "texte": liste, "liste": liste, "sources": sources(f), "par": "liste",
             "modele": None, "repli": "pas encore préparé aujourd'hui", "cree_le": None}

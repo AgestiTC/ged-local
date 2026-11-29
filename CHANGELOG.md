@@ -6,6 +6,33 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.267.0] — 2026-11-29 — Briefing : chaque élément dit à qui il se rapporte
+
+### Corrigé
+- **Le briefing n'attribue plus à la personne ce qui concerne le foyer.** Le 29/11, Thomas a entendu
+  « dans 3 jours, tu devras passer le 5ème examen prénatal pour ta grossesse » : un jalon du dossier
+  « Devenir parent », qui ne dit pas qui il concerne, tutoyé comme le reste. Désormais :
+  - la liste dit « **Pour le foyer (personne concernée non précisée)** : dans 3 jours, 5e examen
+    prénatal (dossier Devenir parent) » ;
+  - la consigne de l'IA ne tutoie que pour l'agenda, les tâches et les mails de la personne ; pour le
+    foyer, elle dit « pour le foyer » sans deviner de qui il s'agit ;
+  - **vérification** : une phrase qui parle d'un jalon du foyer en tutoyant (« tu », « ton », « ta »…)
+    fait refuser la réponse de l'IA — c'est alors la liste, correctement étiquetée, qui est lue.
+- **La météo inventée est refusée** (« profite de ce samedi ensoleillé », 28/11) : le briefing ne
+  reçoit aucune météo.
+
+### Ajouté
+- **`elements` dans `/api/briefing/voix`** : pour chaque élément cité, `concerne` (`titulaire`,
+  `autre` pour un anniversaire, `inconnue` pour le foyer), `personne` (nom quand on le connaît),
+  `date` (AAAA-MM-JJ) et `source` (agenda, tâches, mails, dossier…). Home Assistant peut contrôler
+  avant de lire. Les éléments affichés sous le briefing dans l'appli portent les mêmes informations.
+
+### Étape applicative
+- Le briefing **déjà préparé ce matin** garde l'ancien texte : le refaire (☕ › « Préparer ») — fait
+  pour Thomas au déploiement.
+
+---
+
 ## [v1.266.0] — 2026-11-29 — Documents en erreur : la liste, enfin dans l'appli
 
 ### Ajouté
