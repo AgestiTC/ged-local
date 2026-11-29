@@ -85,6 +85,10 @@ class Jalon(Base):
     fait: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
     fait_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     note_perso: Mapped[str | None] = mapped_column(Text)
+    # Personne concernée (« Mlb », « Thomas »…), texte libre ; vide = tout le foyer, personne précisée.
+    # Le briefing vocal s'en sert pour dire « Mlb a son 5e examen prénatal » au lieu de tutoyer celui
+    # qui écoute (29/11/2026). Jamais réécrit par un seed : c'est un réglage du foyer.
+    concerne: Mapped[str | None] = mapped_column(Text)
 
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(

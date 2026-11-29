@@ -79,6 +79,28 @@ class TestListeEtGardeFous:
                                "dans 3 jours, le 5e examen prénatal.", liste, f)
         assert ok
 
+    def test_un_jalon_dit_qui_il_concerne(self):
+        """Réglage « concerne » d'un jalon : « Pour Mlb : … », le sien sous « Dossiers : », le reste au foyer."""
+        f = _faits(jalons=[(3, "5e examen prénatal", "Devenir parent", "Mlb"),
+                           (2, "Déclaration CAF", "Devenir parent", "thomas"),
+                           (5, "Choisir la crèche", "Devenir parent", None)], titulaire="Thomas Clément")
+        liste = br.liste_brute(f)
+        assert "Pour Mlb : dans 3 jours, 5e examen prénatal (dossier Devenir parent)." in liste
+        assert "Dossiers : dans 2 jours, Déclaration CAF (dossier Devenir parent)." in liste
+        assert f"{br.PREFIXE_FOYER} dans 5 jours, Choisir la crèche" in liste
+        s = {x["titre"]: x for x in br.sources(f)}
+        assert (s["5e examen prénatal"]["concerne"], s["5e examen prénatal"]["personne"]) == ("autre", "Mlb")
+        assert s["Déclaration CAF"]["concerne"] == "titulaire" and s["Choisir la crèche"]["concerne"] == "inconnue"
+        # Tutoyer pour l'examen de Mlb : refusé ; pour SA déclaration CAF : permis ; Mlb à la 3e personne : accepté.
+        assert "de Mlb" in br.verifier_ia("Bonjour ! Dans 3 jours, tu as ton 5e examen prénatal.", liste, f)[1]
+        assert br.verifier_ia("Bonjour ! Dans 2 jours, pense à ta déclaration CAF.", liste, f)[0]
+        assert br.verifier_ia("Bonjour ! Dans 3 jours, Mlb a son 5e examen prénatal.", liste, f)[0]
+
+    def test_le_titulaire_se_reconnait_prudemment(self):
+        assert br.est_titulaire("Thomas", "Thomas Clément") and br.est_titulaire("thomas clément", "Thomas Clément")
+        assert not br.est_titulaire("Mlb", "Thomas Clément") and not br.est_titulaire(None, "Thomas")
+        assert not br.est_titulaire("Thomas", None)                 # titulaire inconnu : jamais « tu »
+
     def test_la_meteo_n_est_pas_connue(self):
         """28/11/2026 : « profite de ce samedi ensoleillé » — le briefing ne reçoit aucune météo."""
         liste = br.liste_brute(_faits(taches_jour=["Pain"]))

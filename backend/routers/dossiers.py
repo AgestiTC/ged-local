@@ -911,7 +911,7 @@ HEURE = r"^([01]\d|2[0-3]):[0-5]\d$"
 class _JalonBase(BaseModel):
     """Champs communs à la création et à la modification, avec leurs nettoyages."""
 
-    @field_validator("heure_debut", "heure_fin", "echeance", "url", "detail", "titre",
+    @field_validator("heure_debut", "heure_fin", "echeance", "url", "detail", "titre", "concerne",
                      mode="before", check_fields=False)
     @classmethod
     def _vider(cls, v):
@@ -940,6 +940,7 @@ class JalonIn(_JalonBase):
     heure_debut: str | None = Field(default=None, pattern=HEURE)
     heure_fin: str | None = Field(default=None, pattern=HEURE)
     obligatoire: bool = False
+    concerne: str | None = Field(default=None, max_length=80, description="Personne concernée ; vide = le foyer")
 
 
 class JalonPatch(_JalonBase):
@@ -957,6 +958,7 @@ class JalonPatch(_JalonBase):
     obligatoire: bool | None = None
     fait: bool | None = None
     note_perso: str | None = None
+    concerne: str | None = Field(default=None, max_length=80)
 
 
 class AnalyseJalonIn(BaseModel):
@@ -1072,6 +1074,7 @@ def _serialiser_jalon(j: Jalon, ancre: date | None = None) -> dict:
         "fait": j.fait,
         "fait_le": j.fait_le.isoformat() if j.fait_le else None,
         "note_perso": j.note_perso,
+        "concerne": j.concerne,
         # Pour la vue calendrier. `date_precise=False` = « quelque part dans ce mois ».
         "date_prevue": date_prevue,
         "date_precise": precise,

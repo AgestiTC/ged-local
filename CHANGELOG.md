@@ -6,6 +6,26 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.268.0] — 2026-11-29 — Planning : « Concerne », la personne de chaque jalon
+
+### Ajouté
+- **Champ « Concerne »** dans le formulaire d'un jalon du planning (Dossiers › Planning) : qui est
+  concerné — « Mlb » pour un examen prénatal, par exemple. **Vide = tout le foyer.** Les noms déjà
+  saisis sont proposés. La fiche du jalon affiche « pour Mlb » ou « tout le foyer », la carte un
+  petit « pour Mlb ».
+- **Le briefing s'en sert** : « Pour Mlb : dans 3 jours, 5e examen prénatal », dit à la troisième
+  personne. Une réponse de l'IA qui tutoie celui qui écoute pour l'examen de Mlb est refusée (la
+  liste est lue). `elements` de `/api/briefing/voix` porte `concerne: "autre"`, `personne: "Mlb"`.
+- Le jalon de la personne du briefing elle-même est reconnu par le **nom de son compte** (ex.
+  `tclement`) : il est alors tutoyé. Un prénom différent du compte (« Thomas ») est dit à la
+  troisième personne — juste, à défaut d'être chaleureux.
+
+### Étape applicative
+- Renseigner « Concerne » sur les jalons qui ne concernent qu'une personne (examens prénatals…).
+  La colonne s'ajoute seule au démarrage.
+
+---
+
 ## [v1.267.0] — 2026-11-29 — Briefing : chaque élément dit à qui il se rapporte
 
 ### Corrigé

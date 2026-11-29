@@ -2156,6 +2156,8 @@ export interface Jalon {
   fait: boolean
   fait_le: string | null
   note_perso: string | null
+  /** Personne concernée (« Mlb »…) ; null = tout le foyer. Le briefing vocal s'en sert. */
+  concerne: string | null
   /**
    * Date où poser le jalon sur un calendrier : `date_reelle` si elle existe, sinon calculée
    * depuis le terme (null tant qu'aucun terme n'est saisi et qu'aucune date n'est fixée).
@@ -2189,6 +2191,7 @@ export type JalonInput = {
   titre: string; detail?: string | null; categorie?: string
   echeance?: string | null; url?: string | null; sa?: number | null; obligatoire?: boolean
   date_reelle?: string | null; heure_debut?: string | null; heure_fin?: string | null
+  concerne?: string | null
 }
 
 /**
