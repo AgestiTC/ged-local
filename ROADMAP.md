@@ -116,6 +116,10 @@ bouton IA GECO.* Plan : [docs/plan-dossiers-import-sous-dossier-geco.md](docs/pl
   (« Fichier vide : il ne contient que des zéros… Restaurez-le depuis une sauvegarde »), sans appel à
   Tika ni à l'IA — à l'indexation comme à la relecture (`ia_contenu`).
 - [x] Stock existant relu une fois après le déploiement (422 fichiers « format non reconnu »).
+- [x] **Écran « Documents en erreur »** *(v1.266.0, 29/11/2026)* — *Paramètres › Maintenance* : erreurs par
+  cause (fichier nul, délai, refus de Tika…) puis par dossier, liste, export CSV, « Relancer » un groupe.
+  La liste des fichiers nuls n'est plus à refaire à la main. *Recompte du 28/11 : 352 toujours nuls +
+  1 à 0 octet (`Documents\fichiers-nas-nuls-2026-11-28.txt`) ; restauration par Hyper Backup / USB.*
 - [ ] Restauration des 353 fichiers depuis les sauvegardes du NAS — **Thomas** (liste :
   `Documents\fichiers-nas-vides-2026-11-19.csv`). Le rattrapage de nuit relit les erreurs chaque
   semaine : un fichier restauré revient tout seul.
