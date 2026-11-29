@@ -106,6 +106,47 @@ class TestDecouverte:
         with pytest.raises(dav.ErreurDav, match="http"):
             await dav.decouvrir("ftp://nas/", "a", "b")
 
+    @pytest.mark.asyncio
+    async def test_405_sans_barre_finale_reessaye_avec_la_barre(self):
+        """Synology DSM : `/caldav` → 405, `/caldav/` → CalDAV (constaté le 29/11/2026)."""
+        reponses = {(f"{BASE}/caldav/", "0"): PRINCIPAL, (f"{BASE}/caldav/camille/", "0"): HOME,
+                    (f"{BASE}/caldav/camille/", "1"): COLLECTIONS}
+        vus = []
+
+        def repondre(req: httpx.Request) -> httpx.Response:
+            vus.append(str(req.url))
+            if str(req.url) == f"{BASE}/caldav":
+                return httpx.Response(405)
+            return httpx.Response(207, content=reponses[(str(req.url), req.headers.get("Depth"))])
+
+        retenue, cols = await dav.decouvrir_adresse(f"{BASE}/caldav", "camille", "s",
+                                                    transport=httpx.MockTransport(repondre))
+        assert retenue == f"{BASE}/caldav/"
+        assert {c.nom for c in cols} == {"Perso", "famille", "Contacts"}
+        assert vus[:2] == [f"{BASE}/caldav", f"{BASE}/caldav/"]
+
+    @pytest.mark.asyncio
+    async def test_405_avec_barre_finale_pas_de_second_essai(self):
+        transport, vus = _serveur({}, statut=405)
+        with pytest.raises(dav.ErreurDav, match="405"):
+            await dav.decouvrir(f"{BASE}/caldav/", "camille", "x", transport=transport)
+        assert len(vus) == 1
+
+    @pytest.mark.asyncio
+    async def test_autre_code_pas_de_second_essai(self):
+        transport, vus = _serveur({}, statut=404)
+        with pytest.raises(dav.ErreurDav, match="introuvable"):
+            await dav.decouvrir(f"{BASE}/caldav", "camille", "x", transport=transport)
+        assert len(vus) == 1
+
+    @pytest.mark.parametrize("url,attendu", [
+        ("https://nas:5001/caldav", "https://nas:5001/caldav/"),
+        ("https://nas:5001/caldav/", None),
+        ("https://h/dav/server.php?x=1", "https://h/dav/server.php/?x=1"),
+    ])
+    def test_avec_barre(self, url, attendu):
+        assert dav.avec_barre(url) == attendu
+
 
 # ─── Routes ───────────────────────────────────────────────────────────────────────────
 
@@ -181,12 +222,40 @@ class TestRoutes:
         trouve = [dav.Collection("agenda", "Perso", f"{BASE}/caldav/camille/perso/", ("VEVENT", "VTODO"))]
         async with c:
             cid = (await c.post("/api/dav/comptes", json={**COMPTE, "url_carddav": None})).json()["id"]
-            with patch.object(dav, "decouvrir", AsyncMock(return_value=trouve)) as decouvrir:
+            with patch.object(dav, "decouvrir_adresse",
+                              AsyncMock(return_value=(f"{BASE}/caldav/", trouve))) as decouvrir:
                 ok = (await c.post(f"/api/dav/comptes/{cid}/tester")).json()
             assert decouvrir.await_args.args[2] == "mot-de-passe-fictif"   # déchiffré pour l'appel seulement
             assert ok["ok"] is True and ok["compte"]["collections"][0]["composants"] == ["VEVENT", "VTODO"]
             refus = dav.ErreurDav("Identifiant ou mot de passe refusé par le serveur.")
-            with patch.object(dav, "decouvrir", AsyncMock(side_effect=refus)):
+            with patch.object(dav, "decouvrir_adresse", AsyncMock(side_effect=refus)):
                 ko = (await c.post(f"/api/dav/comptes/{cid}/tester")).json()
         assert ko["ok"] is False and "refusé" in ko["erreur"]
         assert ko["compte"]["collections"][0]["nom"] == "Perso", "un échec n'efface pas la dernière découverte"
+
+    @pytest.mark.asyncio
+    async def test_tester_enregistre_l_adresse_corrigee(self, client):
+        app, c = client
+        _en_tant_que(app, CAMILLE)
+        async with c:
+            cid = (await c.post("/api/dav/comptes", json={**COMPTE, "url_caldav": f"{BASE}/caldav",
+                                                          "url_carddav": None})).json()["id"]
+            with patch.object(dav, "decouvrir_adresse", AsyncMock(return_value=(f"{BASE}/caldav/", []))):
+                ok = (await c.post(f"/api/dav/comptes/{cid}/tester")).json()
+        assert ok["ok"] is True and ok["compte"]["url_caldav"] == f"{BASE}/caldav/"
+
+    @pytest.mark.asyncio
+    async def test_modifier_garde_le_mot_de_passe_si_vide(self, client, db_session):
+        app, c = client
+        _en_tant_que(app, CAMILLE)
+        async with c:
+            cid = (await c.post("/api/dav/comptes", json=COMPTE)).json()["id"]
+            avant = (await db_session.execute(select(DavCompte.secret_chiffre))).scalar_one()
+            r = await c.patch(f"/api/dav/comptes/{cid}", json={
+                "libelle": "NAS", "url_caldav": f"{BASE}/caldav/", "url_carddav": None,
+                "identifiant": "camille", "tls_verifier": False})
+        assert r.status_code == 200
+        d = r.json()
+        assert (d["libelle"], d["url_carddav"], d["tls_verifier"], d["secret_defini"]) == ("NAS", None, False, True)
+        db_session.expire_all()
+        assert (await db_session.execute(select(DavCompte.secret_chiffre))).scalar_one() == avant

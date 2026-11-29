@@ -6,6 +6,22 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.265.0] — 2026-11-29 — Agendas : modifier un compte, adresse Synology corrigée seule
+
+### Ajouté
+- **Paramètres › Agendas et contacts** : bouton **« Modifier »** sur chaque compte CalDAV/CardDAV
+  (nom, identifiant, adresses, mot de passe, certificat auto-signé). Le formulaire s'ouvre à la
+  place du compte ; **mot de passe laissé vide = inchangé**. À l'enregistrement, le compte est retesté.
+
+### Corrigé
+- **Erreur « HTTP 405 » avec le Synology** : DSM refuse `https://NAS:5001/caldav` mais accepte
+  `https://NAS:5001/caldav/`. Matothèque réessaie maintenant seul avec la barre finale, et
+  **« Tester » enregistre l'adresse corrigée**. Les autres erreurs ne déclenchent aucun second essai.
+
+### Étapes applicatives
+- Sur le compte « Synology » en erreur : cliquer **« Tester »** (l'adresse se corrige seule), ou
+  **« Modifier »** pour revoir l'identifiant, le mot de passe ou cocher « Certificat auto-signé accepté ».
+
 ## [v1.264.1] — 2026-11-29 — Briefing : le jeton Home Assistant se voit dès sa création
 
 ### Corrigé

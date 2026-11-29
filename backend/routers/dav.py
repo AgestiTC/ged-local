@@ -152,8 +152,17 @@ async def tester(cid: str, db: AsyncSession = Depends(get_db), qui=Depends(exige
     vues: dict[str, dav.Collection] = {}
     erreur = None
     try:
-        for url in [u for u in (c.url_caldav, c.url_carddav) if u]:
-            for col in await dav.decouvrir(url, c.identifiant, secret, c.tls_verifier):
+        for champ in ("url_caldav", "url_carddav"):
+            url = getattr(c, champ)
+            if not url:
+                continue
+            retenue, cols = await dav.decouvrir_adresse(url, c.identifiant, secret, c.tls_verifier)
+            if retenue != url:
+                # Adresse corrigée par le client (barre finale ajoutée après un 405) : on garde celle qui
+                # marche — c'est aussi celle que l'écran propose de copier dans DAVx⁵.
+                setattr(c, champ, retenue)
+                log.info("Adresse DAV corrigée (barre finale)", compte=str(c.id), champ=champ)
+            for col in cols:
                 vues.setdefault(col.url, col)
     except dav.ErreurDav as e:
         erreur = str(e)
