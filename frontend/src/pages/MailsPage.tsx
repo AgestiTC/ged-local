@@ -230,7 +230,7 @@ export default function MailsPage() {
         <p className="text-sm text-gray-500">
           Connectez vos boîtes (Gmail, Microsoft 365, Yahoo, IMAP…) : leurs mails arriveront ici, dans une seule liste.
         </p>
-        <Link to="/settings#set-mails" className="mt-2 px-4 py-2 rounded-md bg-blue-600 text-white text-sm hover:bg-blue-700">
+        <Link to="/mails/boites" className="mt-2 px-4 py-2 rounded-md bg-blue-600 text-white text-sm hover:bg-blue-700">
           Connecter ma boîte
         </Link>
       </div>
@@ -278,7 +278,7 @@ export default function MailsPage() {
             className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-md border border-gray-200 hover:bg-gray-50 disabled:opacity-60">
             <RefreshCw size={13} className={clsx(releve && 'animate-spin')} /> Relever maintenant
           </button>
-          <Link to="/settings#set-mails"
+          <Link to="/mails/boites"
             className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-md border border-gray-200 hover:bg-gray-50">
             <Settings size={13} /> Mes boîtes
           </Link>

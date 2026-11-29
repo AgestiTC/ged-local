@@ -134,7 +134,7 @@ class TestRoutes:
              patch.object(connexion, "tester", AsyncMock(return_value={"dossiers": 5, "inbox": 42, "smtp": True})) as t:
             async with c:
                 r = await c.get("/api/mail/oauth/microsoft/callback", params={"code": "c", "state": state})
-        assert r.status_code == 302 and r.headers["location"].startswith("/settings?mail=ok")
+        assert r.status_code == 302 and r.headers["location"].startswith("/mails/boites?mail=ok")
         assert t.await_args.kwargs["secret"] == "oauth:A"
         boite = (await db_session.execute(select(MailCompte))).scalar_one()
         assert boite.auth == "oauth_microsoft" and boite.adresse == "camille@exemple.test"

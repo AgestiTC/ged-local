@@ -392,7 +392,7 @@ async def envoyer(db, compte, msg: EmailMessage) -> str | None:
     from services.mail.releve import secret_de
     if not compte.smtp_hote:
         raise ErreurReponse("Cette boîte n'a pas de serveur d'envoi (SMTP) : créez un brouillon, ou réglez "
-                            "l'envoi dans Paramètres › Mes boîtes.")
+                            "l'envoi dans Mes mails › Mes boîtes.")
     secret = await secret_de(db, compte)
     smtp = (compte.smtp_hote, compte.smtp_port or 587, compte.smtp_chiffrement or "starttls")
     try:

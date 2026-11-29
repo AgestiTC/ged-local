@@ -1,5 +1,7 @@
 /**
- * BoitesMail — Paramètres › Boîtes mail (plan mails, étape 13, 25/11/2026).
+ * BoitesMail — Mes mails › Mes boîtes (`/mails/boites`, ouvert à tous) et Paramètres › Boîtes mail (admins)
+ * (plan mails, étape 13, 25/11/2026 ; ouvert aux non-administrateurs le 29/11/2026). Seul l'encart
+ * « Application Microsoft », un réglage système, reste réservé aux administrateurs.
  *
  * Reprend l'écran « Connecter ma boîte » de l'outil professionnel de Thomas : choisir son
  * fournisseur remplit serveurs, ports et chiffrement ; « Tester et connecter » n'enregistre la boîte
@@ -11,6 +13,8 @@ import { Download, Inbox, Loader2, Plug, Trash2, Wifi } from 'lucide-react'
 import { clsx } from 'clsx'
 import { extractApiError, mailApi, systemApi, type FournisseurMail, type MailCompte } from '../../api'
 import { useToast } from '../common/Toast'
+import { useAuthStore } from '../../stores/authStore'
+import { estAdmin } from '../../utils/acces'
 import { confirmerTexte } from '../common/Confirmation'
 
 type Form = {
@@ -34,6 +38,8 @@ function depuis(f: FournisseurMail): Form {
 const CHIFFREMENTS = [{ v: 'ssl', l: 'SSL' }, { v: 'starttls', l: 'STARTTLS' }] as const
 
 export default function BoitesMail() {
+  // L'application Microsoft (Entra) est un réglage SYSTÈME : son encart n'est montré qu'aux administrateurs.
+  const admin = useAuthStore(estAdmin)
   const toast = useToast()
   const [fournisseurs, setFournisseurs] = useState<FournisseurMail[]>([])
   const [comptes, setComptes] = useState<MailCompte[] | null>(null)
@@ -237,7 +243,7 @@ export default function BoitesMail() {
         )
       )}
 
-      <ApplicationMicrosoft />
+      {admin && <ApplicationMicrosoft />}
     </div>
   )
 }
