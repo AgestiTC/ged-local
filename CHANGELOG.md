@@ -6,6 +6,36 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.269.0] — 2026-11-29 — Rangement : réunir les sagas de films dans un dossier
+
+### Ajouté
+- **Encart « Sagas de films »** dans *Rangement › Plan de classement*, au-dessus des lots. Il propose de
+  réunir les films d'une même suite (Dune, Astérix, Avatar, James Bond 007…) dans un dossier
+  `<rubrique>/<nom>`, pour les rubriques **Films** et **Dessins Animes** seulement :
+  - **Plex d'abord, tout de suite** : ses collections (« Dune Collection » → dossier `Dune`, nom court
+    sans « Collection ») ;
+  - **l'IA locale ensuite, la nuit**, pour les films que Plex ne range dans aucune collection. Elle ne
+    voit que les noms de dossier et ne peut désigner que des films de la liste : rien d'inventé.
+    Sa confiance est affichée (« IA · 78 % ») ;
+  - le **nom du dossier est modifiable** avant création, et n'est jamais écrasé par une nouvelle
+    recherche ; « **Ignorer** » est retenu (« Reprendre » pour revenir dessus).
+- **« Créer le dossier »** ajoute le dossier au plan et y **propose** chaque film non rangé : ils
+  apparaissent dans la colonne **« Ranger dans »** de la Carte, et **un lot les déplace** — rien ne
+  bouge avant. Un film déjà décidé (validé, laissé ici, rangé) n'est pas touché, et le calcul du plan
+  ne renvoie pas les films de la saga dans « Films ».
+
+### Refusé (assumé)
+- Accepter une saga **pendant un calcul du plan** est refusé avec un message, plutôt que de bloquer la
+  page en attendant.
+- Pas de nouvelle recherche automatique après un scan pour l'instant : bouton « Chercher les sagas ».
+
+### Étape applicative
+- Dans Plex, vérifier que les **collections automatiques** sont activées pour les bibliothèques de
+  films (sinon seule l'IA propose).
+- *Rangement › Plan de classement* › **« Chercher les sagas »** une première fois.
+
+---
+
 ## [v1.268.0] — 2026-11-29 — Planning : « Concerne », la personne de chaque jalon
 
 ### Ajouté
