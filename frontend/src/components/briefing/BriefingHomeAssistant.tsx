@@ -107,10 +107,16 @@ export default function BriefingHomeAssistant() {
         )}
       </div>
       {jeton && (
-        <p className="text-amber-700 bg-amber-50 border border-amber-200 rounded p-1.5">
-          Jeton créé : il est placé dans la ligne « secrets.yaml » ci-dessous. Copiez-la MAINTENANT : il ne sera plus
-          jamais affiché.
-        </p>
+        // Le jeton est montré TOUT DE SUITE, dans son propre cadre : avant, il n'apparaissait que dans les
+        // blocs générés — invisible tant que la génération échouait (réglages des rappels vocaux incomplets).
+        <div className="flex flex-col gap-1 text-amber-800 bg-amber-50 border border-amber-200 rounded p-1.5">
+          <p>
+            <strong>Votre jeton, à copier MAINTENANT</strong> : il ne sera plus jamais affiché (recharger la page le
+            fait disparaître ; il faudra alors le remplacer). Il est aussi repris dans le bloc « secrets.yaml » de la
+            configuration générée.
+          </p>
+          <Bloc titre="Jeton du briefing" texte={jeton} />
+        </div>
       )}
       <div className="flex flex-wrap items-end gap-3">
         <label className="flex flex-col gap-0.5">Lire au premier passage devant
