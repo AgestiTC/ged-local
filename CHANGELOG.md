@@ -6,6 +6,19 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.264.1] — 2026-11-29 — Briefing : le jeton Home Assistant se voit dès sa création
+
+### Corrigé
+- **☕ Briefing › « Le faire lire par Home Assistant »** : le jeton s'affiche **aussitôt créé**,
+  dans un cadre à lui avec un bouton **Copier**. Avant, il n'apparaissait que dans les blocs de
+  « Générer la configuration » : si la génération échouait (personne ou haut-parleur pas encore
+  choisis dans *Agenda › Rappels vocaux*), l'écran annonçait un jeton « ci-dessous » introuvable.
+- Le jeton reste repris dans le bloc « secrets.yaml » quand la configuration est générée.
+
+### Choix assumés
+- Le jeton n'est **toujours montré qu'une fois** (seule son empreinte est gardée) : recharger la
+  page le fait disparaître, il faut alors cliquer sur « Remplacer le jeton ».
+
 ## [v1.264.0] — 2026-11-28 — Rangement : supprimer vers la corbeille du NAS
 
 ### Ajouté
