@@ -113,8 +113,13 @@ async def personne_du_jeton(authorization: str | None = Header(default=None),
 
 @router.get("/briefing/voix", tags=["Briefing"])
 async def voix(a: BriefingAcces = Depends(personne_du_jeton), db: AsyncSession = Depends(get_db)) -> dict:
-    """Le texte à lire (Home Assistant). Jamais d'IA ici : le briefing rangé, sinon la liste du moment."""
+    """
+    Le texte à lire (Home Assistant). Jamais d'IA ici : le briefing rangé, sinon la liste du moment.
+    `elements` : ce sur quoi s'appuie le texte, avec À QUI chaque élément se rapporte (`concerne` =
+    titulaire | autre | inconnue, `personne`, `date` AAAA-MM-JJ, `source`) — HA peut contrôler avant de lire.
+    """
     b = await briefing.du_jour(db, a.utilisateur_id)
     a.utilise_le = datetime.now(timezone.utc)
     await db.commit()
-    return {"jour": b["jour"], "texte": b["texte"], "par": b["par"]}
+    return {"jour": b["jour"], "texte": b["texte"], "par": b["par"],
+            "elements": [briefing.element_voix(s) for s in b.get("sources") or []]}

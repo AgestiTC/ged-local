@@ -48,7 +48,7 @@ class TestListeEtGardeFous:
         assert "toute la journée : Congés" in t and "à 9 h 30 : Dentiste (Cabinet du centre)" in t
         assert "Anniversaire : Dominique (40 ans)." in t and "Tâches du jour : Pain." in t
         assert "Gîte (depuis 2 jours)" in t and "3 mails prioritaires" in t and "et 2 autres" in t
-        assert "demain, Échographie (Devenir parent)" in t
+        assert f"{br.PREFIXE_FOYER} demain, Échographie (dossier Devenir parent)" in t
         assert [s["type"] for s in br.sources(f)] == ["rdv", "rdv", "anniversaire", "tache", "tache", "mail", "jalon"]
 
     def test_heure_inventee_refusee(self):
@@ -62,6 +62,45 @@ class TestListeEtGardeFous:
         # Le Markdown ne se lit pas à voix haute : retiré.
         assert br.verifier_ia("## Briefing\n- **Dentiste** à 9 h 30, pense à partir tôt.", liste)[0] == \
             "Briefing\nDentiste à 9 h 30, pense à partir tôt."
+
+    def test_un_jalon_du_foyer_n_est_jamais_attribue_a_la_personne(self):
+        """29/11/2026, briefing de Thomas : « tu devras passer le 5ème examen prénatal pour ta grossesse »."""
+        f = _faits(rdv=[("09:30", "Dentiste", None)], jalons=[(3, "5e examen prénatal", "Devenir parent")],
+                   titulaire="Thomas")
+        liste = br.liste_brute(f)
+        assert "Pour le foyer (personne concernée non précisée) : dans 3 jours, 5e examen prénatal" in liste
+        # La réponse réellement servie en prod : refusée, c'est la liste qui sera lue.
+        ok, motif = br.verifier_ia("Bonjour ! Mais rappel, dans 3 jours, tu devras passer le 5ème examen "
+                                   "prénatal pour ta grossesse. Bonne journée !", liste, f)
+        assert ok is None and "5e examen prénatal" in motif
+        assert br.verifier_ia("Bonjour ! Dans 3 jours, ton examen prénatal.", liste, f)[0] is None
+        # Dit pour le foyer, sans deviner de qui : accepté, et le tutoiement reste permis pour SES rendez-vous.
+        ok, _ = br.verifier_ia("Bonjour ! Tu as le dentiste à 9 h 30. Pour le foyer, dossier Devenir parent : "
+                               "dans 3 jours, le 5e examen prénatal.", liste, f)
+        assert ok
+
+    def test_la_meteo_n_est_pas_connue(self):
+        """28/11/2026 : « profite de ce samedi ensoleillé » — le briefing ne reçoit aucune météo."""
+        liste = br.liste_brute(_faits(taches_jour=["Pain"]))
+        assert br.verifier_ia("Bonjour ! Pense au pain. Profite de ce samedi ensoleillé !", liste)[1] == \
+            "l'IA parlait de la météo, qu'elle ne connaît pas"
+
+    def test_chaque_element_dit_a_qui_il_se_rapporte(self):
+        f = _faits(rdv=[("09:30", "Dentiste", None)], anniversaires=["Dominique"], taches_retard=[("Gîte", 2)],
+                   mails=[("Banque", "Prêt")], jalons=[(3, "5e examen prénatal", "Devenir parent")], titulaire="Thomas")
+        s = {x["titre"]: x for x in br.sources(f)}
+        assert (s["Dentiste"]["concerne"], s["Dentiste"]["personne"], s["Dentiste"]["date"]) == \
+            ("titulaire", "Thomas", "2026-11-27")
+        assert (s["Dominique"]["concerne"], s["Dominique"]["personne"]) == ("autre", "Dominique")
+        assert s["Gîte"]["date"] == "2026-11-25" and s["Prêt"]["date"] is None
+        jalon = s["5e examen prénatal"]
+        assert (jalon["concerne"], jalon["personne"], jalon["date"]) == ("inconnue", None, "2026-11-30")
+        # Ce que reçoit Home Assistant.
+        assert br.element_voix(jalon) == {"type": "jalon", "titre": "5e examen prénatal", "concerne": "inconnue",
+                                          "personne": None, "date": "2026-11-30", "source": "dossier Devenir parent"}
+        assert br.element_voix(s["Prêt"])["source"] == "mails (de Banque)"
+        # Un briefing rangé avant le 29/11 n'a pas ces champs : personne « inconnue », jamais supposée.
+        assert br.element_voix({"type": "rdv", "titre": "Dentiste", "detail": "09:30"})["concerne"] == "inconnue"
 
     def test_matin(self):
         assert not br.matin_du(datetime(2026, 11, 27, 4, 59, tzinfo=UTC))      # 5 h 59 à Paris
@@ -291,6 +330,7 @@ class TestRoutes:
         await db_session.commit()
         r = await c.get("/api/briefing/voix", headers={"Authorization": f"Bearer {jeton}"})
         assert r.status_code == 200 and r.json()["texte"] == "Bonjour Camille, dentiste à 9 h 30."
+        assert r.json()["elements"] == []                      # rangé sans sources : rien à contrôler
         etat = (await c.get("/api/assistant/briefing/acces")).json()
         assert etat["actif"] and etat["utilise_le"]
         # Un nouveau jeton remplace l'ancien ; révoqué, plus rien.
