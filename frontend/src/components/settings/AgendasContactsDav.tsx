@@ -8,26 +8,70 @@
  */
 import { useCallback, useEffect, useState } from 'react'
 import { CalendarDays, CheckSquare, Contact, Copy, Loader2, Pencil, Plus, Trash2, Wifi } from 'lucide-react'
-import { davApi, extractApiError, type DavCompte } from '../../api'
+import { agendaApi, davApi, extractApiError, type AgendaSource, type DavCollection, type DavCompte } from '../../api'
 import { useToast } from '../common/Toast'
 import { confirmerTexte } from '../common/Confirmation'
+import Interrupteur from '../common/Interrupteur'
 import { copierTexte } from '../../utils/clipboard'
 
 const VIDE = { libelle: 'Synology', url_caldav: '', url_carddav: '', identifiant: '', secret: '', tls_verifier: true }
 
-export default function AgendasContactsDav() {
+/** Un agenda d'ÉVÉNEMENTS (affichable dans « Agenda ») — pas une liste de tâches seule, pas un carnet. PURE. */
+export function estAgendaEvenements(col: DavCollection): boolean {
+  return col.type === 'agenda' && (col.composants.length === 0 || col.composants.includes('VEVENT'))
+}
+
+/** L'agenda de la vue « Agenda » qui correspond à cette collection du compte, s'il a déjà été ajouté. PURE. */
+export function sourceDeCollection(sources: AgendaSource[], compteId: string, url: string): AgendaSource | undefined {
+  return sources.find(s => s.type === 'caldav' && s.dav_compte_id === compteId && s.url === url)
+}
+
+export default function AgendasContactsDav({ version = 0, apresChangement }: {
+  /** Change quand la liste « Agendas affichés » a bougé : les interrupteurs se relisent. */
+  version?: number
+  apresChangement?: () => void
+} = {}) {
   const toast = useToast()
   const [comptes, setComptes] = useState<DavCompte[] | null>(null)
   const [indisponible, setIndisponible] = useState<string | null>(null)
   const [form, setForm] = useState<typeof VIDE | null>(null)
   const [enTest, setEnTest] = useState<string | null>(null)
   const [edition, setEdition] = useState<string | null>(null)   // id du compte en cours de modification
+  const [sources, setSources] = useState<AgendaSource[]>([])
+  const [bascule, setBascule] = useState<string | null>(null)   // « compte|url » en cours d'affichage / masquage
 
   const charger = useCallback(() => {
     davApi.lister().then(c => { setComptes(c); setIndisponible(null) })
       .catch(e => { setComptes([]); setIndisponible(extractApiError(e)) })
   }, [])
   useEffect(() => { charger() }, [charger])
+
+  const chargerSources = useCallback(() => agendaApi.sources().then(r => setSources(r.sources)).catch(() => setSources([])), [])
+  useEffect(() => { void chargerSources() }, [chargerSources, version])
+
+  /** L'interrupteur « affiché dans Agenda » d'une collection : ajoute l'agenda la 1re fois, sinon l'active / le masque. */
+  const basculerAffichage = async (c: DavCompte, col: DavCollection, voulu: boolean) => {
+    const s = sourceDeCollection(sources, c.id, col.url)
+    if (!voulu && s?.ecriture && !await confirmerTexte(
+      `« ${col.nom} » est votre agenda Matothèque : les rendez-vous créés dans Matothèque continueront d'y être écrits, `
+      + "mais ne seront plus affichés dans « Agenda ». Le masquer quand même ?", 'Masquer')) return
+    setBascule(`${c.id}|${col.url}`)
+    try {
+      if (!s) {
+        const r = await agendaApi.ajouterCaldav(c.id, col.url, col.nom)
+        if (r.erreur) toast.error(r.erreur)
+      } else {
+        await agendaApi.modifier(s.id, { actif: voulu })
+        if (voulu) {                       // masqué, il n'était plus relu : on le remet à jour tout de suite
+          const r = await agendaApi.synchroniserSource(s.id)
+          if (r.erreur) toast.error(r.erreur)
+        }
+      }
+      toast.success(voulu ? `« ${col.nom} » est affiché dans Agenda` : `« ${col.nom} » est masqué dans Agenda`)
+      await chargerSources()
+      apresChangement?.()
+    } catch (e) { toast.error(extractApiError(e)) } finally { setBascule(null) }
+  }
 
   const tester = async (id: string) => {
     setEnTest(id)
@@ -143,16 +187,29 @@ export default function AgendasContactsDav() {
           {c.erreur && <p className="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-md px-2 py-1">{c.erreur}</p>}
           {c.collections.length > 0 && (
             <ul className="flex flex-col gap-1">
-              {c.collections.map(col => (
-                <li key={col.url} className="flex items-center gap-1.5 text-xs text-gray-600">
+              {c.collections.map(col => {
+                const affichable = estAgendaEvenements(col)
+                const actif = !!sourceDeCollection(sources, c.id, col.url)?.actif
+                return (
+                <li key={col.url} className="flex items-center gap-1.5 text-xs text-gray-600 min-w-0">
+                  {affichable ? (
+                    <Interrupteur actif={actif} occupe={bascule === `${c.id}|${col.url}`}
+                      desactive={bascule !== null && bascule !== `${c.id}|${col.url}`}
+                      libelle={`${actif ? 'Masquer' : 'Afficher'} « ${col.nom} » dans Agenda`}
+                      onChange={v => void basculerAffichage(c, col, v)} />
+                  ) : <span className="w-9 shrink-0" aria-hidden />}
                   {col.type === 'carnet' ? <Contact size={12} className="text-violet-600" /> : <CalendarDays size={12} className="text-emerald-600" />}
-                  <span className="font-medium">{col.nom}</span>
+                  <span className={affichable && !actif ? 'font-medium text-gray-400' : 'font-medium'}>{col.nom}</span>
                   {col.composants.includes('VEVENT') && <span className="px-1.5 rounded bg-emerald-50 text-emerald-700">agenda</span>}
                   {col.composants.includes('VTODO') && <span className="px-1.5 rounded bg-sky-50 text-sky-700 flex items-center gap-0.5"><CheckSquare size={10} /> tâches</span>}
                   {col.type === 'carnet' && <span className="px-1.5 rounded bg-violet-50 text-violet-700">contacts</span>}
                 </li>
-              ))}
+                )
+              })}
             </ul>
+          )}
+          {c.collections.some(estAgendaEvenements) && (
+            <p className="text-[11px] text-gray-400">Interrupteur bleu = agenda affiché dans « Agenda ».</p>
           )}
           {c.verifie_le && !c.erreur && (
             <p className="text-[11px] text-gray-400">Vérifié le {new Date(c.verifie_le).toLocaleString('fr-FR')}</p>
