@@ -118,3 +118,28 @@ class PlanLot(Base):
     range_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     annule_par: Mapped[str | None] = mapped_column(Text)
     annule_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class PlanSaga(Base):
+    """Une saga de films proposée (plan `docs/plan-sagas-films.md`, étape 2, 28/11/2026) : réunir ses films
+    dans `<rubrique>/<nom>`. `cle` (rubrique + nom court d'origine, sans casse ni accents) reste stable
+    quand Thomas renomme la saga. Un recalcul garde « acceptee » et « ignoree »."""
+    __tablename__ = "plan_sagas"
+    __table_args__ = (UniqueConstraint("emplacement_id", "cle", name="uq_plan_saga"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    emplacement_id: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
+    cle: Mapped[str] = mapped_column(Text, nullable=False)
+    rubrique: Mapped[str] = mapped_column(Text, nullable=False)
+    nom: Mapped[str] = mapped_column(Text, nullable=False, comment="nom du dossier, modifiable avant création")
+    collection: Mapped[str | None] = mapped_column(Text, comment="nom d'origine (collection Plex)")
+    source: Mapped[str] = mapped_column(Text, nullable=False, comment="plex | ia")
+    confiance: Mapped[float | None] = mapped_column(Float)
+    raison: Mapped[str | None] = mapped_column(Text)
+    membres: Mapped[list] = mapped_column(JSON, nullable=False, default=list,
+                                          comment="[{chemin, titre, annee, range}]")
+    statut: Mapped[str] = mapped_column(Text, nullable=False, default="proposee",
+                                        comment="proposee | acceptee | ignoree")
+    calcule_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_maintenant)
+    decide_par: Mapped[str | None] = mapped_column(Text)
+    decide_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

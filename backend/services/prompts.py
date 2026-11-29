@@ -1008,6 +1008,23 @@ _enregistrer(Prompt(
 ))
 
 _enregistrer(Prompt(
+    cle="rangement.sagas",
+    usage="analyse",
+    sortie="json",
+    description="Rangement du NAS : regrouper les films d'une même saga, d'après leurs noms de dossier seulement (services/rangement/sagas.py, proposer_par_ia ; plan docs/plan-sagas-films.md).",
+    texte="Tu ranges la vidéothèque d'une famille, rubrique « {rubrique} ». Voici des films, numérotés :\n"
+    "{liste}\n\n"
+    "Repère les SAGAS : des films qui sont des suites, des préquelles ou des épisodes d'une même série de "
+    "films (ex. Dune, Astérix et Obélix, Avatar, James Bond 007). Ne regroupe que des films de cette liste, "
+    "au moins 2 par saga ; un film n'appartient qu'à une saga ; un remake seul n'est pas une saga. "
+    "Si tu n'es pas sûr, ne propose rien. Nomme chaque saga par son nom court, sans « saga » ni « collection ».\n"
+    "Réponds UNIQUEMENT en JSON : "
+    '{{"sagas": [{{"nom": "<nom court>", "films": [<numéros>], "confiance": <entre 0 et 1>, '
+    '"raison": "<une phrase>"}}]}}',
+    variables=("rubrique", "liste"),
+))
+
+_enregistrer(Prompt(
     cle="dossier.import_ressources",
     usage="analyse",
     sortie="json",

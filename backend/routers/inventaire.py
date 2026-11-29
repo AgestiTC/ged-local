@@ -597,6 +597,111 @@ async def calculer_titres(emplacement_id: int, depot: Depot = Depends(obtenir_de
     return {"job_id": job_id, "statut": "demarre"}
 
 
+# --------------------------------------------------------------------------- #
+# Sagas de films (plan docs/plan-sagas-films.md, étape 2 — 28/11/2026)          #
+# --------------------------------------------------------------------------- #
+from models.plan_classement import PlanSaga  # noqa: E402
+from services.rangement import sagas as sagas_films  # noqa: E402
+
+TYPES_SAGAS = ("plan_sagas", "plan_sagas_ia")
+
+
+def _saga_json(s: PlanSaga) -> dict[str, Any]:
+    membres = list(s.membres or [])
+    return {"id": s.id, "emplacement_id": s.emplacement_id, "rubrique": s.rubrique, "nom": s.nom,
+            "dossier": f"{s.rubrique}/{s.nom}", "collection": s.collection, "source": s.source,
+            "confiance": s.confiance, "raison": s.raison, "statut": s.statut, "membres": membres,
+            "nb_films": len(membres), "nb_ranges": sum(1 for m in membres if m.get("range")),
+            "calcule_le": _date(s.calcule_le), "decide_par": s.decide_par, "decide_le": _date(s.decide_le)}
+
+
+async def _saga(db: AsyncSession, saga_id: int) -> PlanSaga:
+    s = await db.get(PlanSaga, saga_id)
+    if s is None:
+        raise HTTPException(404, "Saga inconnue.")
+    return s
+
+
+@router.get("/plan/sagas")
+async def lister_sagas(emplacement_id: int, db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
+    """Les sagas d'un emplacement, et l'issue des dernières recherches (bandeau « Plex indisponible »)."""
+    from models.job import Job
+    rangs = {"proposee": 0, "acceptee": 1, "ignoree": 2}
+    lignes = (await db.execute(_select(PlanSaga).where(PlanSaga.emplacement_id == emplacement_id))).scalars().all()
+    lignes = sorted(lignes, key=lambda s: (rangs.get(s.statut, 3), sagas_films.cle(s.rubrique), sagas_films.cle(s.nom)))
+    derniers: dict[str, Any] = {}
+    for j in (await db.execute(_select(Job).where(Job.type.in_(TYPES_SAGAS)).order_by(Job.created_at.desc())
+                               .limit(50))).scalars().all():
+        if j.type in derniers or int((j.parametres or {}).get("emplacement_id", -1)) != emplacement_id:
+            continue
+        r = j.resultat or {}
+        derniers[j.type] = {"statut": j.statut, "message": r.get("message"), "cree_le": _date(j.created_at)}
+    return {"sagas": [_saga_json(s) for s in lignes], "derniers": derniers,
+            "plex_configure": bool((runtime_config.effective("plex_url") or "").strip())}
+
+
+class ChercherSagas(BaseModel):
+    ia: bool = True
+
+
+@router.post("/plan/sagas/{emplacement_id}/chercher", status_code=202)
+async def chercher_sagas(emplacement_id: int, corps: ChercherSagas | None = None,
+                         depot: Depot = Depends(obtenir_depot), db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
+    """Cherche les sagas : Plex tout de suite, puis l'IA dans la plage de nuit (si `ia`)."""
+    from models.job import Job
+    if await depot.emplacement(emplacement_id) is None:
+        raise HTTPException(404, "Emplacement inconnu.")
+    # Anti-empilement (comme le plan, 18/11/2026) : une recherche qui attend pour cet emplacement suffit.
+    for jid, params in (await db.execute(_select(Job.id, Job.parametres).where(
+            Job.type == "plan_sagas", Job.statut == "pending"))).all():
+        if int((params or {}).get("emplacement_id", -1)) == emplacement_id:
+            return {"job_id": str(jid), "statut": "deja_en_file"}
+    job_id = await job_worker.enqueue(db, "plan_sagas", {"emplacement_id": emplacement_id,
+                                                         "ia": (corps or ChercherSagas()).ia,
+                                                         "cible": f"emplacement:{emplacement_id}"})
+    await db.commit()
+    return {"job_id": job_id, "statut": "demarre"}
+
+
+@router.post("/plan/sagas/{saga_id}/ignorer")
+async def ignorer_saga(saga_id: int, db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
+    """« Ignorer » : la saga n'est plus jamais reproposée (sauf « Reprendre »)."""
+    s = await _saga(db, saga_id)
+    if s.statut == "acceptee":
+        raise HTTPException(400, "Saga déjà acceptée : son dossier existe dans le plan.")
+    s.statut, s.decide_par, s.decide_le = "ignoree", audit.auteur_courant(), datetime.now(timezone.utc)
+    await db.commit()
+    return _saga_json(s)
+
+
+@router.post("/plan/sagas/{saga_id}/reprendre")
+async def reprendre_saga(saga_id: int, db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
+    s = await _saga(db, saga_id)
+    if s.statut != "ignoree":
+        raise HTTPException(400, "Seule une saga ignorée se reprend.")
+    s.statut, s.decide_par, s.decide_le = "proposee", None, None
+    await db.commit()
+    return _saga_json(s)
+
+
+class RenommerSaga(BaseModel):
+    nom: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
+
+
+@router.patch("/plan/sagas/{saga_id}")
+async def renommer_saga(saga_id: int, corps: RenommerSaga, db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
+    """D1 : le nom du dossier se change AVANT sa création (la clé de la saga, elle, ne bouge pas)."""
+    s = await _saga(db, saga_id)
+    if s.statut == "acceptee":
+        raise HTTPException(400, "Saga déjà acceptée : renommer son dossier se fait dans le plan.")
+    nom = sagas_films.nom_court(corps.nom)
+    if not nom or nom in (".", ".."):
+        raise HTTPException(400, "Nom de dossier invalide.")
+    s.nom = nom
+    await db.commit()
+    return _saga_json(s)
+
+
 @router.get("/plan/propositions")
 async def lister_propositions(emplacement_id: int, statut: str | None = None,
                               db: AsyncSession = Depends(get_db)) -> dict[str, Any]:

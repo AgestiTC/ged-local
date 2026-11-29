@@ -14,9 +14,19 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from logger import get_logger
+from services.ollama_service import avec_usage
+from services.rangement.depot import Depot, Emplacement
 from services.rangement.plex import BibliothequeFilms, relatif
+
+log = get_logger(__name__)
 
 #: D3 — rubriques où l'on cherche des sagas (comparaison sans casse ni accents).
 RUBRIQUES_SAGAS = frozenset({"films", "dessins animes"})
@@ -57,6 +67,8 @@ class SagaProposee:
     collection: str               # le nom d'origine dans Plex
     source: str = "plex"
     membres: list[Membre] = field(default_factory=list)
+    confiance: float | None = None    # IA seulement
+    raison: str | None = None         # IA seulement
 
     @property
     def cle(self) -> str:
@@ -109,3 +121,168 @@ def sagas_plex(bibliotheques: list[BibliothequeFilms], rubriques: dict[str, str]
     for s in sortie:
         s.membres.sort(key=lambda m: (m.annee or 9999, cle(m.titre)))
     return sorted(sortie, key=lambda s: (cle(s.rubrique), cle(s.nom)))
+
+
+# --------------------------------------------------------------------------- #
+# L'IA locale, pour les films sans collection Plex (étape 2, la nuit — D4)      #
+# --------------------------------------------------------------------------- #
+#: Noms envoyés par appel : triés par ordre alphabétique, les films d'une saga sont voisins.
+PAQUET_IA = 150
+
+ProposeurSagas = Callable[[str, list[str]], Awaitable[dict]]
+
+
+def sagas_depuis_ia(reponse: dict, elements: list[tuple[str, str]], rubrique: str) -> list[SagaProposee]:
+    """Les sagas d'une réponse de l'IA, VÉRIFIÉES : numéros existants, au moins 2 films distincts, un film
+    dans une seule saga (la première qui le cite). `elements` : (chemin, nom) dans l'ordre numéroté.
+    L'IA ne peut rien inventer : elle ne désigne que des numéros de la liste qu'on lui a donnée."""
+    sortie: list[SagaProposee] = []
+    pris: set[int] = set()
+    for brut in (reponse or {}).get("sagas") or []:
+        if not isinstance(brut, dict):
+            continue
+        nom = nom_court(str(brut.get("nom") or "").strip())
+        if not nom:
+            continue
+        numeros: list[int] = []
+        for n in brut.get("films") or []:
+            try:
+                i = int(n)
+            except (TypeError, ValueError):
+                continue
+            if 1 <= i <= len(elements) and i not in pris and i not in numeros:
+                numeros.append(i)
+        if len(numeros) < 2:
+            continue
+        try:
+            confiance = max(0.0, min(1.0, float(brut.get("confiance") or 0)))
+        except (TypeError, ValueError):
+            confiance = 0.0
+        s = SagaProposee(rubrique, nom, collection="", source="ia", confiance=confiance,
+                         raison=str(brut.get("raison") or "")[:300] or None,
+                         membres=[Membre(elements[i - 1][0], elements[i - 1][1], None) for i in numeros])
+        pris.update(numeros)
+        sortie.append(s)
+    return sortie
+
+
+@avec_usage("analyse")
+async def proposer_par_ia(rubrique: str, noms: list[str]) -> dict:
+    """Une réponse brute de l'IA locale pour un paquet de noms (lue par `sagas_depuis_ia`)."""
+    from services import prompts, runtime_config
+    from services.ollama_service import OllamaService
+    from utils.json_ia import lire_objet
+
+    liste = "\n".join(f"{i}. {n}" for i, n in enumerate(noms, 1))
+    texte = await OllamaService().generate(prompts.rendre("rangement.sagas", rubrique=rubrique, liste=liste),
+                                           model=runtime_config.model_for("classement_plan"), format="json")
+    return lire_objet(texte, strict=False) or {}
+
+
+# --------------------------------------------------------------------------- #
+# Mémoire des sagas (table `plan_sagas`)                                       #
+# --------------------------------------------------------------------------- #
+def _membres_json(s: SagaProposee) -> list[dict]:
+    return [{"chemin": m.chemin, "titre": m.titre, "annee": m.annee, "range": m.range} for m in s.membres]
+
+
+async def enregistrer(db: AsyncSession, emplacement_id: int, proposees: list[SagaProposee], source: str,
+                      retirer: bool = True) -> dict:
+    """Écrit les sagas d'une source. Gardées telles quelles : « ignoree » (plus jamais reproposée) ; une saga
+    de Plex face à l'IA (Plex l'emporte). « acceptee » : ses membres sont mis à jour, rien d'autre. Le nom
+    choisi par Thomas n'est jamais écrasé. `retirer` : les « proposee » de CETTE source disparues sont
+    retirées (pas quand le calcul a été interrompu)."""
+    from models.plan_classement import PlanSaga
+
+    existantes = {s.cle: s for s in (await db.execute(
+        select(PlanSaga).where(PlanSaga.emplacement_id == emplacement_id))).scalars().all()}
+    maintenant = datetime.now(timezone.utc)
+    compte = {"nouvelles": 0, "mises_a_jour": 0, "ignorees_gardees": 0, "retirees": 0}
+    vues: set[str] = set()
+    for p in proposees:
+        s = existantes.get(p.cle)
+        vues.add(p.cle)
+        if s is not None and s.statut == "ignoree":
+            compte["ignorees_gardees"] += 1
+            continue
+        if s is not None and s.source == "plex" and source == "ia":
+            continue   # Plex l'emporte sur l'IA pour une même saga
+        confiance, raison = p.confiance, p.raison
+        if s is None:
+            s = PlanSaga(emplacement_id=emplacement_id, cle=p.cle, rubrique=p.rubrique, nom=p.nom,
+                         collection=p.collection or None, source=source, confiance=confiance, raison=raison,
+                         membres=_membres_json(p), statut="proposee", calcule_le=maintenant)
+            db.add(s)
+            existantes[p.cle] = s
+            compte["nouvelles"] += 1
+            continue
+        s.membres, s.calcule_le = _membres_json(p), maintenant
+        if s.statut == "proposee":
+            s.source, s.confiance, s.raison = source, confiance, raison
+            s.collection = p.collection or s.collection
+        compte["mises_a_jour"] += 1
+    if retirer:
+        for c, s in existantes.items():
+            if c not in vues and s.source == source and s.statut == "proposee":
+                await db.delete(s)
+                compte["retirees"] += 1
+    await db.commit()
+    return compte
+
+
+async def rubriques_du_plan(db: AsyncSession, emp: Emplacement) -> dict[str, str]:
+    """Nœuds de 1er niveau du plan du partage de l'emplacement : nom en minuscules → nom réel."""
+    from models.plan_classement import PlanNoeud
+    from services.rangement import plan
+
+    partage = plan.partage_de(emp)
+    if not partage:
+        return {}
+    return {n.chemin.casefold(): n.chemin for n in (await db.execute(
+        select(PlanNoeud).where(PlanNoeud.partage == partage))).scalars().all() if "/" not in n.chemin}
+
+
+async def calculer(db: AsyncSession, depot: Depot, emp: Emplacement, *,
+                   bibliotheques: list[BibliothequeFilms] | None = None, ia: ProposeurSagas | None = None,
+                   arret: Callable[[], bool] | None = None) -> dict:
+    """Recalcule les sagas d'un emplacement : d'après Plex (`bibliotheques`, None = Plex non lu, ses sagas
+    restent), puis, si `ia`, d'après l'IA pour les films qu'aucune saga connue ne couvre."""
+    from models.plan_classement import PlanSaga
+
+    rubriques = await rubriques_du_plan(db, emp)
+    portee = [r for r in rubriques.values() if cle(r) in RUBRIQUES_SAGAS]
+    if not portee:
+        return {"statut": "ignore", "message": "ni « Films » ni « Dessins Animes » dans le plan de cet emplacement"}
+    resultat: dict = {"statut": "termine"}
+    if bibliotheques is not None:
+        resultat["plex"] = await enregistrer(db, emp.id, sagas_plex(bibliotheques, rubriques), "plex")
+    if ia is None:
+        return resultat
+
+    connues = (await db.execute(select(PlanSaga).where(PlanSaga.emplacement_id == emp.id))).scalars().all()
+    couverts = {m["chemin"] for s in connues if s.source == "plex" or s.statut != "proposee" for m in s.membres}
+    noms_de_sagas = {cle(s.nom) for s in connues} | {cle(s.collection) for s in connues if s.collection}
+    proposees: list[SagaProposee] = []
+    interrompu: str | None = None
+    for rubrique in portee:
+        elements = sorted(((f"{rubrique}/{nom}", nom) for nom, _ in (await depot.enfants(emp.id, rubrique)).items()
+                           if f"{rubrique}/{nom}" not in couverts and cle(nom) not in noms_de_sagas),
+                          key=lambda e: cle(e[1]))
+        for i in range(0, len(elements), PAQUET_IA):
+            if arret is not None and arret():
+                interrompu = "arrêté à la demande"
+                break
+            paquet = elements[i:i + PAQUET_IA]
+            try:
+                reponse = await ia(rubrique, [n for _, n in paquet])
+            except Exception as exc:  # noqa: BLE001 — une IA indisponible arrête l'IA, pas la tâche
+                log.warning("Sagas : IA indisponible", emplacement_id=emp.id, erreur=str(exc))
+                interrompu = f"IA indisponible ({type(exc).__name__}) : à relancer"
+                break
+            proposees += sagas_depuis_ia(reponse, paquet, rubrique)
+        if interrompu:
+            break
+    resultat["ia"] = await enregistrer(db, emp.id, proposees, "ia", retirer=interrompu is None)
+    if interrompu:
+        resultat["message"] = interrompu
+    return resultat

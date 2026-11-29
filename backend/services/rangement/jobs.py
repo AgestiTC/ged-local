@@ -338,6 +338,61 @@ async def _handler_titres(ctx: job_worker.JobContext) -> dict:
         return await titres_episodes.calculer(db, depot, emp, bibliotheques)
 
 
+@job_worker.register("plan_sagas")
+async def _handler_sagas(ctx: job_worker.JobContext) -> dict:
+    """Sagas de films d'après Plex (classe `io`, tout de suite), puis enfile l'IA pour le reste
+    (`plan_sagas_ia`, classe GPU en lot : elle attend la plage de nuit — D4). Plex absent ou injoignable :
+    ses sagas déjà connues restent, et l'IA est enfilée quand même."""
+    from database import AsyncSessionLocal
+    from services import runtime_config
+    from services.crypto import decrypt
+    from services.rangement import plex, sagas
+    p = ctx.parametres
+    depot = _depot()
+    emp = await depot.emplacement(int(p["emplacement_id"]))
+    if emp is None:
+        return {"statut": "refuse", "message": "emplacement inconnu"}
+    url = (runtime_config.effective("plex_url") or "").strip()
+    jeton = decrypt(runtime_config.effective("plex_token") or "").strip()
+    bibliotheques, plex_message = None, None
+    if not url or not jeton:
+        plex_message = "Plex n'est pas configuré (Paramètres › Plex) : l'IA seule cherchera les sagas."
+    else:
+        try:
+            bibliotheques = await plex.bibliotheques_films(url, jeton)
+        except plex.PlexIndisponible as exc:
+            plex_message = f"{exc} : les sagas déjà trouvées restent, l'IA cherchera le reste."
+    async with AsyncSessionLocal() as db:
+        resultat = await sagas.calculer(db, depot, emp, bibliotheques=bibliotheques)
+        if p.get("ia", True) and resultat.get("statut") != "ignore":
+            from sqlalchemy import select
+
+            from models.job import Job
+            attend = any(int((params or {}).get("emplacement_id", -1)) == emp.id for (params,) in (await db.execute(
+                select(Job.parametres).where(Job.type == "plan_sagas_ia", Job.statut == "pending"))).all())
+            if not attend:   # une IA qui attend déjà la nuit pour cet emplacement fera le travail
+                await job_worker.enqueue(db, "plan_sagas_ia", {"emplacement_id": emp.id,
+                                                               "cible": f"emplacement:{emp.id}"})
+                await db.commit()
+            resultat["ia_enfilee"] = True
+    if plex_message:
+        resultat["message"] = plex_message
+    return resultat
+
+
+@job_worker.register("plan_sagas_ia")
+async def _handler_sagas_ia(ctx: job_worker.JobContext) -> dict:
+    """L'IA locale propose des sagas pour les films qu'aucune saga connue ne couvre (la nuit)."""
+    from database import AsyncSessionLocal
+    from services.rangement import sagas
+    depot = _depot()
+    emp = await depot.emplacement(int(ctx.parametres["emplacement_id"]))
+    if emp is None:
+        return {"statut": "refuse", "message": "emplacement inconnu"}
+    async with AsyncSessionLocal() as db:
+        return await sagas.calculer(db, depot, emp, ia=sagas.proposer_par_ia, arret=lambda: ctx.cancelled)
+
+
 @job_worker.register("rangement_retirer_vides")
 async def _handler_retirer_vides(ctx: job_worker.JobContext) -> dict:
     from database import AsyncSessionLocal
