@@ -11,6 +11,7 @@ const DuplicatesPage = lazy(() => import('./pages/DuplicatesPage'))
 const RangementPage = lazy(() => import('./pages/RangementPage'))
 const ScansPage = lazy(() => import('./pages/ScansPage'))
 const MailsPage = lazy(() => import('./pages/MailsPage'))
+const MesBoitesPage = lazy(() => import('./pages/MesBoitesPage'))
 const ContactsPage = lazy(() => import('./pages/ContactsPage'))
 const AgendaPage = lazy(() => import('./pages/AgendaPage'))
 const TachesPage = lazy(() => import('./pages/TachesPage'))
@@ -92,6 +93,14 @@ export default function App() {
             <ErrorBoundary>
               <Suspense fallback={<PageLoader />}>
                 <MailsPage />
+              </Suspense>
+            </ErrorBoundary>
+          } />
+          {/* Mes boîtes : ouvert à tous (Paramètres est réservé aux administrateurs) — 29/11/2026. */}
+          <Route path="mails/boites" element={
+            <ErrorBoundary>
+              <Suspense fallback={<PageLoader />}>
+                <MesBoitesPage />
               </Suspense>
             </ErrorBoundary>
           } />

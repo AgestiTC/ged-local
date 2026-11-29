@@ -189,7 +189,7 @@ async def _expedier(db, c, msg, tous: list[str], mode: str) -> str | None:
     from services import audit
     if not c.smtp_hote:
         raise HTTPException(409, "Cette boîte n'a pas de serveur d'envoi (SMTP) : créez un brouillon, ou réglez "
-                                 "l'envoi dans Paramètres › Mes boîtes.")
+                                 "l'envoi dans Mes mails › Mes boîtes.")
     detail = {"mode": mode, "de": c.adresse, "a": tous, "objet": str(msg["Subject"]),
               "message_id": str(msg["Message-ID"]), "pieces": _noms_pieces(msg)}
     await audit.emit_strict("mail_envoi", "info", cible=c.adresse, message="Mail envoyé depuis Matothèque",

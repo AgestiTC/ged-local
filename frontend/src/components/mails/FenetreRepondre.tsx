@@ -84,7 +84,7 @@ export default function FenetreRepondre({ cible, onFermer, onEnvoye }: Props) {
     let actif = true
     setPret(null); setErreur(null)
     const charge = mailId ? mailApi.preparerReponse(mailId, mode) : compteId ? mailApi.preparerNouveau(compteId) : null
-    if (!charge) { setErreur('Aucune boîte mail : ajoutez-en une dans Paramètres › Boîtes mail.'); return }
+    if (!charge) { setErreur('Aucune boîte mail : ajoutez-en une dans Mes mails › Mes boîtes.'); return }
     charge
       .then(p => {
         if (!actif) return
@@ -308,7 +308,7 @@ export default function FenetreRepondre({ cible, onFermer, onEnvoye }: Props) {
             <div className="flex flex-col gap-1">
               <span className="text-xs text-gray-500">
                 Signature ajoutée automatiquement ({pret.signature_de_la_boite ? 'réglée sur la boîte'
-                  : 'votre nom — à régler dans Paramètres › Mes boîtes'}) :
+                  : 'votre nom — à régler dans Mes mails › Mes boîtes'}) :
               </span>
               <p className="whitespace-pre-line text-gray-800 border border-dashed border-gray-300 rounded-md px-3 py-2 bg-gray-50">
                 {pret.signature || '—'}

@@ -200,9 +200,11 @@ async def microsoft_demarrer(qui=Depends(exiger_utilisateur)) -> dict:
 
 
 def _retour(erreur: str | None = None) -> RedirectResponse:
+    """Retour de Microsoft sur « Mes boîtes » (`/mails/boites`), ouvert à tous — pas sur Paramètres, réservé aux
+    administrateurs : la boîte est celle de la personne qui se connecte (29/11/2026)."""
     from urllib.parse import quote
-    cible = "/settings?mail=ok" if erreur is None else f"/settings?mail_erreur={quote(erreur[:300])}"
-    return RedirectResponse(cible + "#set-mails", status_code=302)
+    cible = "/mails/boites?mail=ok" if erreur is None else f"/mails/boites?mail_erreur={quote(erreur[:300])}"
+    return RedirectResponse(cible, status_code=302)
 
 
 def utilisateur_ou_rien(request: Request):
