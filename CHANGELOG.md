@@ -6,6 +6,27 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.270.0] — 2026-11-29 — Agenda : un interrupteur par agenda, dans Paramètres
+
+### Ajouté
+- **Interrupteur « affiché dans Agenda »** devant chaque agenda d'un compte, dans *Paramètres ›
+  Agendas et contacts* (Synology, PRO-MIS…). Allumé la première fois, l'agenda est ajouté à la vue
+  Agenda et relu tout de suite ; éteint, il est **masqué** (plus relu, plus affiché) mais garde sa
+  couleur et ses réglages ; rallumé, il est relu aussitôt. Les listes de tâches seules et les carnets
+  d'adresses n'en ont pas.
+- Masquer l'**agenda Matothèque** demande confirmation : les rendez-vous créés ici continuent d'y être
+  écrits, mais ne s'affichent plus.
+
+### Modifié
+- La case « Affiché » de la liste « Agendas affichés » devient le même interrupteur. Les boutons
+  « + agenda » sous cette liste disparaissent : l'interrupteur du compte les remplace.
+
+### Étape applicative
+- Les agendas des comptes ajoutés récemment ne s'affichaient pas parce qu'ils n'avaient jamais été
+  ajoutés à la vue : allumer leur interrupteur dans *Paramètres › Agendas et contacts*.
+
+---
+
 ## [v1.269.0] — 2026-11-29 — Rangement : réunir les sagas de films dans un dossier
 
 ### Ajouté

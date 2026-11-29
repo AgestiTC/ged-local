@@ -7,10 +7,11 @@
  * jamais réaffichée. L'« agenda Matothèque » reçoit les rendez-vous créés dans Matothèque.
  */
 import { useCallback, useEffect, useState } from 'react'
-import { AlertTriangle, CalendarPlus, Link2, Loader2, RefreshCw, Trash2 } from 'lucide-react'
-import { agendaApi, extractApiError, type AgendaDisponible, type AgendaDossier, type AgendaSource } from '../../api'
+import { AlertTriangle, Link2, Loader2, RefreshCw, Trash2 } from 'lucide-react'
+import { agendaApi, extractApiError, type AgendaDossier, type AgendaSource } from '../../api'
 import { useToast } from '../common/Toast'
 import { confirmerTexte } from '../common/Confirmation'
+import Interrupteur from '../common/Interrupteur'
 
 function hote(url: string): string {
   try {
@@ -20,21 +21,23 @@ function hote(url: string): string {
   }
 }
 
-export default function AgendasSources() {
+export default function AgendasSources({ version = 0, apresChangement }: {
+  /** Change quand un interrupteur d'un compte (au-dessus) a bougé : la liste se relit. */
+  version?: number
+  apresChangement?: () => void
+} = {}) {
   const toast = useToast()
   const [sources, setSources] = useState<AgendaSource[]>([])
-  const [disponibles, setDisponibles] = useState<AgendaDisponible[]>([])
   const [dossiers, setDossiers] = useState<AgendaDossier[]>([])
   const [occupe, setOccupe] = useState<string | null>(null)
   const [ics, setIcs] = useState({ libelle: '', url: '', intervalle: '60' })
 
   const charger = useCallback(() => agendaApi.sources().then(r => {
     setSources(r.sources)
-    setDisponibles(r.disponibles)
     setDossiers(r.dossiers ?? [])
   }).catch(e => toast.error(extractApiError(e))), [toast])
 
-  useEffect(() => { charger() }, [charger])
+  useEffect(() => { charger() }, [charger, version])
 
   const agir = async (cle: string, action: () => Promise<unknown>, succes?: string) => {
     setOccupe(cle)
@@ -42,6 +45,7 @@ export default function AgendasSources() {
       await action()
       if (succes) toast.success(succes)
       await charger()
+      apresChangement?.()
     } catch (e) {
       toast.error(extractApiError(e))
     } finally {
@@ -75,7 +79,7 @@ export default function AgendasSources() {
       <h3 className="text-sm font-semibold text-gray-800">Agendas affichés dans « Agenda »</h3>
 
       {sources.length === 0 && (
-        <p className="text-xs text-gray-500">Aucun agenda pour l'instant : ajoutez-en un ci-dessous.</p>
+        <p className="text-xs text-gray-500">Aucun agenda pour l'instant : activez l'interrupteur d'un agenda de vos comptes (au-dessus), ou abonnez-vous à une adresse iCal (ci-dessous).</p>
       )}
       <ul className="flex flex-col gap-1.5">
         {sources.map(s => (
@@ -92,11 +96,15 @@ export default function AgendasSources() {
                 Agenda Matothèque
               </label>
             )}
-            <label className="flex items-center gap-1 text-xs text-gray-600">
-              <input type="checkbox" checked={s.actif}
-                onChange={e => agir(s.id, () => agendaApi.modifier(s.id, { actif: e.target.checked }))} />
-              Affiché
-            </label>
+            <span className="flex items-center gap-1.5 text-xs text-gray-600">
+              <Interrupteur actif={s.actif} occupe={occupe === `actif-${s.id}`}
+                libelle={`${s.actif ? 'Masquer' : 'Afficher'} « ${s.libelle} » dans Agenda`}
+                onChange={v => agir(`actif-${s.id}`, async () => {
+                  await agendaApi.modifier(s.id, { actif: v })
+                  if (v) await agendaApi.synchroniserSource(s.id)   // masqué, il n'était plus relu
+                }, v ? `« ${s.libelle} » est affiché dans Agenda` : `« ${s.libelle} » est masqué dans Agenda`)} />
+              {s.actif ? 'Affiché' : 'Masqué'}
+            </span>
             {s.erreur ? (
               <span className="text-xs text-red-600 flex items-center gap-1"><AlertTriangle size={12} /> {s.erreur}</span>
             ) : s.derniere_synchro ? (
@@ -140,23 +148,6 @@ export default function AgendasSources() {
         ))}
       </ul>
 
-      {disponibles.length > 0 && (
-        <div className="flex flex-col gap-1">
-          <p className="text-xs text-gray-500">Agendas de vos comptes (réseau local) :</p>
-          <div className="flex flex-wrap gap-1.5">
-            {disponibles.map(d => (
-              <button key={d.url} type="button" disabled={occupe === d.url}
-                onClick={() => agir(d.url, async () => {
-                  const r = await agendaApi.ajouterCaldav(d.dav_compte_id, d.url)
-                  if (r.erreur) toast.error(r.erreur)
-                }, 'Agenda ajouté')}
-                className="flex items-center gap-1 text-xs px-2 py-1 rounded-md border border-gray-200 hover:bg-gray-50 disabled:opacity-50">
-                <CalendarPlus size={12} /> {d.nom || d.url} <span className="text-gray-400">— {d.compte}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
 
       <form className="flex flex-col gap-2 border border-gray-100 rounded-md p-2"
         onSubmit={e => { e.preventDefault(); if (ics.libelle.trim() && ics.url.trim()) ajouterIcs() }}>
