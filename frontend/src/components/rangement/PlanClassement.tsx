@@ -15,6 +15,7 @@ import { useToast } from '../common/Toast'
 import { confirmerTexte, saisirTexte } from '../common/Confirmation'
 import { tailleLisible } from '../../utils/formatInventaire'
 import LotsRangement from './LotsRangement'
+import SagasFilms from './SagasFilms'
 import { dansLeDossier, normaliserDossier } from './choixRangement'
 import ChoixDossier from './ChoixDossier'
 import NomsPrevus from './NomsPrevus'
@@ -277,7 +278,8 @@ export default function PlanClassement() {
                   <span className="text-xs text-gray-400 ml-auto whitespace-nowrap">{tailleLisible(p.taille)}</span>
                 </div>
                 <p className="text-xs text-gray-500 mt-1">
-                  {p.par === 'regle' ? 'Par une règle' : p.par === 'ia' ? "Proposé par l'IA" : p.par === 'humain' ? 'Décidé à la main' : 'Aucune règle, pas d\'IA'}
+                  {p.par === 'regle' ? 'Par une règle' : p.par === 'ia' ? "Proposé par l'IA" : p.par === 'humain' ? 'Décidé à la main'
+                    : p.par === 'saga' ? 'Par une saga acceptée' : 'Aucune règle, pas d\'IA'}
                   {p.raison ? ` — ${p.raison}` : ''}
                   {p.par === 'ia' && p.confiance !== null ? ` (confiance ${Math.round(p.confiance * 100)}\u00a0%)` : ''}
                   {p.valide_par ? ` · décidé par ${p.valide_par}` : ''}
@@ -309,6 +311,8 @@ export default function PlanClassement() {
           </ul>
         </section>
       )}
+
+      {emp && noeuds.length > 0 && <SagasFilms emplacementId={emp.id} apresChangement={() => void charger()} />}
 
       {emp && noeuds.length > 0 && <LotsRangement emplacementId={emp.id} sous={dossier} apresChangement={() => void charger()} />}
 

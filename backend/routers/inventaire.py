@@ -663,6 +663,29 @@ async def chercher_sagas(emplacement_id: int, corps: ChercherSagas | None = None
     return {"job_id": job_id, "statut": "demarre"}
 
 
+@router.post("/plan/sagas/{saga_id}/accepter")
+async def accepter_saga(saga_id: int, depot: Depot = Depends(obtenir_depot),
+                        db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
+    """« Créer le dossier » : le dossier de la saga entre dans le plan, ses films y sont PROPOSÉS (colonne
+    « Ranger dans » de la Carte) ; un lot les rangera. Rien n'est déplacé ici."""
+    from models.job import Job
+    s = await _saga(db, saga_id)
+    emp = await depot.emplacement(s.emplacement_id)
+    if emp is None:
+        raise HTTPException(404, "Emplacement inconnu.")
+    # Un calcul du plan EN COURS écrit les mêmes propositions (il les a chargées au départ) : on ne l'attend
+    # pas — un calcul IA dure des heures —, on le dit (le verrou `verrou_plan` est fait pour les tâches).
+    for (params,) in (await db.execute(_select(Job.parametres).where(
+            Job.type.in_(("plan_propositions", "plan_regles")), Job.statut == "running"))).all():
+        if int((params or {}).get("emplacement_id", -1)) == emp.id:
+            raise HTTPException(409, "Un calcul du plan est en cours pour cet emplacement : réessaie quand il sera fini.")
+    try:
+        bilan = await sagas_films.accepter(db, depot, emp, s, audit.auteur_courant())
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    return {"saga": _saga_json(s), **bilan}
+
+
 @router.post("/plan/sagas/{saga_id}/ignorer")
 async def ignorer_saga(saga_id: int, db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
     """« Ignorer » : la saga n'est plus jamais reproposée (sauf « Reprendre »)."""

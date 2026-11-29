@@ -230,6 +230,62 @@ async def enregistrer(db: AsyncSession, emplacement_id: int, proposees: list[Sag
     return compte
 
 
+async def accepter(db: AsyncSession, depot: Depot, emp: Emplacement, saga, par: str | None) -> dict:
+    """« Créer le dossier » (étape 3) : le nœud `<rubrique>/<nom>` entre dans le plan, et chaque film pas
+    encore rangé reçoit une proposition vers lui (`par = "saga"`, que le calcul du plan garde). Une décision
+    déjà prise sur un film (validée, refusée, rangée) n'est pas touchée. Rien n'est déplacé : un lot le fera."""
+    from models.plan_classement import PlanNoeud, PlanProposition
+    from services.rangement import plan
+
+    if saga.statut == "acceptee":
+        raise ValueError("Saga déjà acceptée.")
+    partage = plan.partage_de(emp)
+    if not partage:
+        raise ValueError("Cet emplacement n'a pas de plan de classement.")
+    noeuds = {n.chemin: n for n in (await db.execute(select(PlanNoeud).where(PlanNoeud.partage == partage))).scalars().all()}
+    rubrique = noeuds.get(saga.rubrique)
+    if rubrique is None:
+        raise ValueError(f"La rubrique « {saga.rubrique} » n'est plus dans le plan.")
+    chemin = f"{rubrique.chemin}/{saga.nom}"
+    noeud = next((n for c, n in noeuds.items() if cle(c) == cle(chemin)), None)
+    if noeud is None:
+        source = "Plex" if saga.source == "plex" else "l'IA"
+        noeud = PlanNoeud(partage=partage, parent_id=rubrique.id, nom=saga.nom, chemin=chemin, verrouille=False,
+                          origine="ia" if saga.source == "ia" else "humain",
+                          description=f"Saga « {saga.nom} », proposée par {source}.")
+        db.add(noeud)
+        await db.flush()
+    existantes = {p.chemin: p for p in (await db.execute(select(PlanProposition).where(
+        PlanProposition.emplacement_id == emp.id, PlanProposition.nouveau_nom.is_(None)))).scalars().all()}
+    compte = {"proposees": 0, "deja_decidees": 0, "introuvables": 0, "deja_rangees": 0}
+    for m in saga.membres or []:
+        if m.get("range"):
+            compte["deja_rangees"] += 1
+            continue
+        parent, _, nom = m["chemin"].rpartition("/")
+        connu = (await depot.enfants(emp.id, parent)).get(nom)
+        if connu is None:
+            compte["introuvables"] += 1          # bougé ou disparu depuis le calcul
+            continue
+        p = existantes.get(m["chemin"])
+        if p is not None and p.statut in ("validee", "refusee", "rangee"):
+            compte["deja_decidees"] += 1
+            continue
+        if p is None:
+            p = await plan.proposition_pour(db, emp.id, m["chemin"])
+        taille = (connu.totaux[0] if connu.totaux else 0) if connu.est_dossier else connu.taille
+        p.est_dossier, p.taille, p.contenu, p.nouveau_nom, p.noms_prevus = connu.est_dossier, taille, False, None, None
+        p.destination, p.noeud_id, p.regle_id = noeud.chemin, noeud.id, None
+        p.par, p.statut, p.confiance = "saga", "proposee", saga.confiance if saga.source == "ia" else 1.0
+        p.raison = f"Saga « {saga.nom} » ({'Plex' if saga.source == 'plex' else 'IA'})"
+        p.valide_par = p.valide_le = None
+        p.calcule_le = datetime.now(timezone.utc)
+        compte["proposees"] += 1
+    saga.statut, saga.decide_par, saga.decide_le = "acceptee", par, datetime.now(timezone.utc)
+    await db.commit()
+    return {"dossier": noeud.chemin, **compte}
+
+
 async def rubriques_du_plan(db: AsyncSession, emp: Emplacement) -> dict[str, str]:
     """Nœuds de 1er niveau du plan du partage de l'emplacement : nom en minuscules → nom réel."""
     from models.plan_classement import PlanNoeud

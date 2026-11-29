@@ -156,7 +156,8 @@ export interface PlanProposition {
   noms_prevus?: NomsPrevus | null
   noeud_id: number | null
   regle_id: number | null
-  par: 'regle' | 'ia' | 'humain' | null
+  /** `saga` : film proposé dans le dossier d'une saga acceptée (plan sagas, étape 3). */
+  par: 'regle' | 'ia' | 'humain' | 'saga' | null
   raison: string | null
   confiance: number | null
   statut: StatutProposition
@@ -237,6 +238,48 @@ export interface LotRangement {
   range_le: string | null
   annule_par: string | null
   annule_le: string | null
+}
+
+// ── Sagas de films (plan docs/plan-sagas-films.md, étapes 2 et 3) ─────────────────
+export interface MembreSaga {
+  chemin: string
+  titre: string
+  annee: number | null
+  /** Déjà dans le dossier de la saga. */
+  range: boolean
+}
+
+export interface SagaFilms {
+  id: number
+  emplacement_id: number
+  rubrique: string
+  nom: string
+  /** `<rubrique>/<nom>` : le dossier qui sera créé. */
+  dossier: string
+  collection: string | null
+  source: 'plex' | 'ia'
+  confiance: number | null
+  raison: string | null
+  statut: 'proposee' | 'acceptee' | 'ignoree'
+  membres: MembreSaga[]
+  nb_films: number
+  nb_ranges: number
+}
+
+export interface RechercheSagas { statut: string; message: string | null; cree_le: string | null }
+
+export const sagasApi = {
+  lister: (emplacementId: number) =>
+    apiClient.get<{ sagas: SagaFilms[]; derniers: Partial<Record<'plan_sagas' | 'plan_sagas_ia', RechercheSagas>>; plex_configure: boolean }>(
+      '/inventaire/plan/sagas', { params: { emplacement_id: emplacementId } }).then(r => r.data),
+  chercher: (emplacementId: number, ia = true) =>
+    apiClient.post<Lancement>(`/inventaire/plan/sagas/${emplacementId}/chercher`, { ia }).then(r => r.data),
+  accepter: (id: number) =>
+    apiClient.post<{ saga: SagaFilms; dossier: string; proposees: number; deja_decidees: number; introuvables: number; deja_rangees: number }>(
+      `/inventaire/plan/sagas/${id}/accepter`).then(r => r.data),
+  ignorer: (id: number) => apiClient.post<SagaFilms>(`/inventaire/plan/sagas/${id}/ignorer`).then(r => r.data),
+  reprendre: (id: number) => apiClient.post<SagaFilms>(`/inventaire/plan/sagas/${id}/reprendre`).then(r => r.data),
+  renommer: (id: number, nom: string) => apiClient.patch<SagaFilms>(`/inventaire/plan/sagas/${id}`, { nom }).then(r => r.data),
 }
 
 export const rangementApi = {

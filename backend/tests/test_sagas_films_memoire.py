@@ -122,6 +122,41 @@ async def test_ia_en_panne_ne_retire_rien(db_session, depot, media):
     assert "IA indisponible" in r["message"] and "films/avatar" in await _lignes(db_session)
 
 
+async def test_accepter_cree_le_dossier_et_propose_les_films_que_le_calcul_garde(db_session, depot, media):
+    from models.plan_classement import PlanNoeud, PlanProposition
+
+    await plan.calculer(db_session, depot, media, ia=None)                 # les films ont leurs propositions
+    await sagas.calculer(db_session, depot, media, bibliotheques=PLEX)
+    dune = (await _lignes(db_session))["films/dune"]
+    bilan = await sagas.accepter(db_session, depot, media, dune, "tclement")
+    assert bilan["dossier"] == "Films/Dune" and bilan["proposees"] == 2 and dune.statut == "acceptee"
+    noeud = (await db_session.execute(select(PlanNoeud).where(PlanNoeud.chemin == "Films/Dune"))).scalar_one()
+    assert noeud.parent_id is not None and not noeud.verrouille
+
+    async def props():
+        return {p.chemin: p for p in (await db_session.execute(select(PlanProposition))).scalars().all()}
+    p = (await props())["Films/Dune (2021)"]
+    assert (p.destination, p.par, p.statut) == ("Films/Dune", "saga", "proposee")
+
+    # Le calcul du plan (règles) ne les remet pas dans « Films ».
+    await plan.calculer(db_session, depot, media, ia=None)
+    assert {c: (x.destination, x.par) for c, x in (await props()).items() if c.startswith("Films/Dune ")} == {
+        "Films/Dune (1984)": ("Films/Dune", "saga"), "Films/Dune (2021)": ("Films/Dune", "saga")}
+    with pytest.raises(ValueError):
+        await sagas.accepter(db_session, depot, media, dune, "tclement")      # pas deux fois
+
+
+async def test_accepter_ne_touche_pas_une_decision_deja_prise(db_session, depot, media):
+    from models.plan_classement import PlanProposition
+
+    await plan.calculer(db_session, depot, media, ia=None)
+    p = (await db_session.execute(select(PlanProposition).where(PlanProposition.chemin == "Films/Dune (1984)"))).scalar_one()
+    await plan.decider(db_session, p, "refusee", "tclement")              # Thomas l'a laissé où il est
+    await sagas.calculer(db_session, depot, media, bibliotheques=PLEX)
+    bilan = await sagas.accepter(db_session, depot, media, (await _lignes(db_session))["films/dune"], "tclement")
+    assert bilan["proposees"] == 1 and bilan["deja_decidees"] == 1 and p.statut == "refusee"
+
+
 def test_classes_et_prompt():
     assert job_worker.classe_tache("plan_sagas_ia") == "gpu"   # en lot : la plage de nuit (D4)
     assert job_worker.classe_tache("plan_sagas") == "io"       # Plex : tout de suite
@@ -147,3 +182,14 @@ async def test_routes_des_sagas(client, db_session, depot, media):
     assert premier.status_code == 202 and second.json()["statut"] == "deja_en_file"
     jobs = (await db_session.execute(select(Job).where(Job.type == "plan_sagas"))).scalars().all()
     assert len(jobs) == 1 and jobs[0].parametres["ia"] is True
+
+    # Accepter pendant un calcul du plan en cours : refusé, sans attendre (409).
+    db_session.add(Job(type="plan_propositions", statut="running", parametres={"emplacement_id": media.id}))
+    await db_session.commit()
+    assert (await client.post(f"/api/inventaire/plan/sagas/{dune['id']}/accepter")).status_code == 409
+    en_cours = (await db_session.execute(select(Job).where(Job.statut == "running"))).scalar_one()
+    en_cours.statut = "completed"
+    await db_session.commit()
+    r = await client.post(f"/api/inventaire/plan/sagas/{dune['id']}/accepter")
+    assert r.status_code == 200 and r.json()["dossier"] == "Films/Dune - Arrakis" and r.json()["saga"]["statut"] == "acceptee"
+    assert (await client.post(f"/api/inventaire/plan/sagas/{dune['id']}/ignorer")).status_code == 400
