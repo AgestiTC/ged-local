@@ -121,3 +121,39 @@ export function libellePastille(nonLus: number | null | undefined): string {
   if (n <= 0) return ''
   return n > 99 ? '99+' : String(n)
 }
+
+/** Ce qui remplit les marqueurs d'un modèle de mail (étape 16). */
+export interface ValeursModele {
+  /** Nom complet de la personne qui écrit. */
+  personne: string
+  /** Nom (ou adresse) de la personne à qui l'on répond ; vide pour un nouveau mail. */
+  expediteur?: string | null
+  /** Objet du mail d'origine. */
+  objet?: string | null
+  maintenant?: Date
+}
+
+/** Nom affiché d'un « Camille Durand <c@d.fr> » → « Camille Durand » ; adresse seule → l'adresse. */
+export function nomAffiche(de: string | null | undefined): string {
+  const t = (de ?? '').trim()
+  const m = t.match(/^"?([^"<]*?)"?\s*<[^>]*>$/)
+  return (m?.[1] ?? '').trim() || t.replace(/^<|>$/g, '')
+}
+
+/** Remplit les marqueurs [[PRENOM]], [[NOM]], [[DATE]], [[EXPEDITEUR]], [[OBJET]] d'un modèle. Un marqueur
+ *  sans valeur (pas d'expéditeur pour un nouveau mail) devient vide, et l'espace qui le précède aussi :
+ *  « Bonjour [[EXPEDITEUR]], » → « Bonjour, ». PURE. */
+export function remplirModele(texte: string, v: ValeursModele): string {
+  const personne = v.personne.trim()
+  const valeurs: Record<string, string> = {
+    PRENOM: personne.split(/\s+/)[0] ?? '',
+    NOM: personne,
+    DATE: (v.maintenant ?? new Date()).toLocaleDateString('fr-FR'),
+    EXPEDITEUR: nomAffiche(v.expediteur),
+    OBJET: (v.objet ?? '').replace(/^\s*((re|tr|fw|fwd)\s*:\s*)+/i, '').trim(),
+  }
+  return texte.replace(/( ?)\[\[([A-Z_]+)\]\]/g, (tout, espace: string, cle: string) => {
+    if (!(cle in valeurs)) return tout
+    return valeurs[cle] ? espace + valeurs[cle] : ''
+  })
+}

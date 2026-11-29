@@ -188,3 +188,24 @@ class MailPiece(Base):
     erreur: Mapped[str | None] = mapped_column(Text)
     range_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class MailModele(Base):
+    """Un modèle de mail d'un utilisateur (plan mails, étape 16, 29/11/2026). Deux sortes de lignes :
+    un modèle À SOI (`cle_defaut` vide), ou la version RETOUCHÉE d'un modèle par défaut du code
+    (`cle_defaut` = sa clé). Supprimer une version retouchée = ↺ revenir au défaut. Texte brut avec
+    marqueurs `[[PRENOM]]`… remplis à l'insertion (cf. `services/mail/modeles.py`)."""
+
+    __tablename__ = "mail_modeles"
+    __table_args__ = (UniqueConstraint("utilisateur_id", "cle_defaut", name="uq_mail_modele_defaut"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    utilisateur_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("utilisateurs.id", ondelete="CASCADE"), nullable=False, index=True)
+    cle_defaut: Mapped[str | None] = mapped_column(Text)
+    nom: Mapped[str] = mapped_column(Text, nullable=False)
+    objet: Mapped[str | None] = mapped_column(Text)
+    texte: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(),
+                                                 onupdate=func.now())
