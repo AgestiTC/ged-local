@@ -613,6 +613,11 @@ async def calculer(db: AsyncSession, depot: Depot, emp: Emplacement, *, ia: Prop
         if p is not None and p.statut in ("validee", "refusee", "rangee") and p.taille == c.taille:
             compte["gardees"] += 1
             continue
+        if p is not None and p.par == "saga" and p.statut == "proposee" and p.taille == c.taille:
+            # Saga acceptée par Thomas (plan sagas, étape 3) : comme une décision humaine, la proposition
+            # tient tant que l'élément ne change pas — sinon le calcul suivant la remettait dans « Films ».
+            compte["gardees"] += 1
+            continue
         dest = noeud_id = regle_id = None
         par, raison, confiance = None, None, None
         regle = None if c.serie_dest else next((r for r in regles if correspond(r, c)), None)
