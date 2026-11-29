@@ -290,3 +290,10 @@ GET /api/assistant/briefing/acces
 POST /api/assistant/briefing/acces
 DELETE /api/assistant/briefing/acces
 GET /api/assistant/briefing/home-assistant
+GET /api/mail/comptes/{cid}/nouveau
+POST /api/mail/comptes/{cid}/nouveau/brouillon
+POST /api/mail/comptes/{cid}/nouveau/envoyer
+GET /api/mail/modeles
+POST /api/mail/modeles
+PUT /api/mail/modeles/{ident}
+DELETE /api/mail/modeles/{ident}

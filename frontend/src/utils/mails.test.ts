@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { citer, dateCourte, libelleStatut, lienRepondre, lienTransferer, prefixer, tailleLisible } from './mails'
+import { citer, dateCourte, libelleStatut, lienRepondre, lienTransferer, nomAffiche, prefixer, remplirModele, tailleLisible } from './mails'
 
 describe('écran Mes mails', () => {
   it('dit qui a posé le statut', () => {
@@ -38,5 +38,24 @@ describe('écran Mes mails', () => {
     expect(tailleLisible(512)).toBe('512 o')
     expect(tailleLisible(2048)).toBe('2 Ko')
     expect(tailleLisible(3 * 1024 * 1024)).toBe('3,0 Mo')
+  })
+})
+
+describe('remplirModele (étape 16)', () => {
+  const maintenant = new Date(2026, 10, 29)
+  it('remplit les marqueurs connus', () => {
+    const t = remplirModele('Bonjour [[EXPEDITEUR]], au sujet de « [[OBJET]] » ([[DATE]]). [[PRENOM]] / [[NOM]]',
+      { personne: 'Camille Durand', expediteur: 'Dominique Martin <dominique@exemple.test>', objet: 'Re: Devis', maintenant })
+    expect(t).toBe('Bonjour Dominique Martin, au sujet de « Devis » (29/11/2026). Camille / Camille Durand')
+  })
+  it('un marqueur sans valeur disparaît avec son espace', () => {
+    expect(remplirModele('Bonjour [[EXPEDITEUR]],', { personne: 'Camille' })).toBe('Bonjour,')
+  })
+  it('laisse un marqueur inconnu tel quel', () => {
+    expect(remplirModele('[[INCONNU]]', { personne: 'Camille' })).toBe('[[INCONNU]]')
+  })
+  it('adresse seule : prise telle quelle', () => {
+    expect(nomAffiche('dominique@exemple.test')).toBe('dominique@exemple.test')
+    expect(nomAffiche('"Martin, Dominique" <d@exemple.test>')).toBe('Martin, Dominique')
   })
 })

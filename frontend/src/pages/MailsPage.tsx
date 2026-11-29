@@ -6,8 +6,8 @@
  * lecture SÉCURISÉ : le corps est relu sur la boîte à l'ouverture, affiché dans une iframe
  * `sandbox` sans scripts, sous une politique qui bloque toute image distante (pixels de suivi).
  *
- * Répondre / Transférer ouvrent la messagerie de l'appareil (mailto:) tant que l'envoi par le SMTP
- * de la boîte n'est pas branché. Tri (plan mails-tri-pj, M4) : chaque mail a une catégorie et, s'il
+ * Répondre, Répondre à tous, Transférer et « Nouveau mail » ouvrent la fenêtre de rédaction de Matothèque
+ * (étape 16) : brouillon dans la boîte ou envoi par son SMTP, journalisé. Tri (plan mails-tri-pj, M4) : chaque mail a une catégorie et, s'il
  * demande une action, un statut PROPOSÉ (règle ou IA locale) affiché « à confirmer » tant que la personne
  * n'a rien posé ; tuile « Proposés ». Vue remplie (M6) : tuile « Prioritaires », puces de catégories avec
  * compteurs (filtre, combinable avec une tuile), lettres d'info masquables, nombre de pièces jointes. Pièces jointes
@@ -17,10 +17,11 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties }
 import { Link } from 'react-router-dom'
 import { clsx } from 'clsx'
 import {
-  AlertTriangle, CheckCheck, Forward, Inbox, Loader2, Mail, MailOpen, Newspaper, Paperclip, RefreshCw, Reply, Search, Settings,
-  ShieldCheck,
+  AlertTriangle, CheckCheck, FileText, Forward, Inbox, Loader2, Mail, MailOpen, Newspaper, Paperclip, PenSquare, RefreshCw, Reply,
+  ReplyAll, Search, Settings, ShieldCheck,
 } from 'lucide-react'
 import AbonnementsMails from '../components/mails/AbonnementsMails'
+import MesModelesMail from '../components/mails/MesModelesMail'
 import BandeauIndesirable from '../components/mails/BandeauIndesirable'
 import FenetreRepondre from '../components/mails/FenetreRepondre'
 import PiecesARanger, { PiecesDuMail } from '../components/mails/PiecesMail'
@@ -32,7 +33,7 @@ import {
 import { useToast } from '../components/common/Toast'
 import SeparateurVolets, { useLargeurVolet } from '../components/common/SeparateurVolets'
 import {
-  STATUTS_MAIL, dateCourte, lettresMasquees, libelleCategorie, libelleStatut, lienTransferer, masquerLettres,
+  STATUTS_MAIL, dateCourte, lettresMasquees, libelleCategorie, libelleStatut, masquerLettres,
   origineTri, statutAffiche, tailleLisible,
 } from '../utils/mails'
 import type { BornesVolet } from '../utils/volets'
@@ -93,6 +94,8 @@ export default function MailsPage() {
   const [categorie, setCategorie] = useState('')
   const [sansLettres, setSansLettres] = useState(lettresMasquees)
   const [abonnementsOuvert, setAbonnementsOuvert] = useState(false)
+  const [nouveauMail, setNouveauMail] = useState(false)
+  const [modelesOuvert, setModelesOuvert] = useState(false)
   const [piecesOuvert, setPiecesOuvert] = useState(false)
   const [recherche, setRecherche] = useState('')
   const [messages, setMessages] = useState<MailResume[]>([])
@@ -250,6 +253,21 @@ export default function MailsPage() {
             className="w-full text-sm border border-gray-200 rounded-md pl-7 pr-2 py-1.5" />
         </label>
         <div className="ml-auto flex items-center gap-2">
+          <button type="button" onClick={() => setNouveauMail(true)}
+            title="Écrire un mail depuis une de vos boîtes"
+            className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-md bg-teal-600 text-white hover:bg-teal-700">
+            <PenSquare size={13} /> Nouveau mail
+          </button>
+          {nouveauMail && (
+            <FenetreRepondre cible={{ mode: 'nouveau', comptes: boites, compteId: compteId || undefined }}
+              onFermer={() => setNouveauMail(false)} />
+          )}
+          <button type="button" onClick={() => setModelesOuvert(true)}
+            title="Vos modèles de mail : les retoucher, en créer, revenir au texte par défaut"
+            className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-md border border-gray-200 hover:bg-gray-50">
+            <FileText size={13} /> Modèles
+          </button>
+          {modelesOuvert && <MesModelesMail onFermer={() => setModelesOuvert(false)} />}
           <button type="button" onClick={() => { setPiecesOuvert(false); setAbonnementsOuvert(o => !o) }} aria-pressed={abonnementsOuvert}
             title="Les lettres d'info, un expéditeur par ligne : tout marquer lu, se désinscrire"
             className={clsx('flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-md border hover:bg-gray-50',
@@ -435,7 +453,7 @@ function VoletLecture({ m, l, boite, enCours, erreur, onStatut, onJugement, onTr
 }) {
   const c = l?.contenu ?? null
   // Fenêtre « Répondre » (étapes 16/18) : rédaction par l'IA locale, brouillon dans la boîte, envoi.
-  const [repondre, setRepondre] = useState(false)
+  const [rediger, setRediger] = useState<'repondre' | 'tous' | 'transferer' | null>(null)
   const de = c?.de || (m.expediteur_nom ? `${m.expediteur_nom} <${m.expediteur ?? ''}>` : m.expediteur ?? '')
   const objet = c?.objet ?? m.objet
   return (
@@ -462,17 +480,24 @@ function VoletLecture({ m, l, boite, enCours, erreur, onStatut, onJugement, onTr
           ))}
           {m.statut && m.statut_par && <span className="text-[11px] text-gray-400">par {m.statut_par}</span>}
           <span className="ml-auto" />
-          <button type="button" onClick={() => setRepondre(true)}
+          <button type="button" onClick={() => setRediger('repondre')}
             className="flex items-center gap-1 text-xs px-2 py-1 rounded-md border border-gray-200 text-gray-700 hover:bg-gray-50">
             <Reply size={12} /> Répondre
           </button>
-          <a href={lienTransferer(objet, de, c?.texte ?? null)}
+          <button type="button" onClick={() => setRediger('tous')}
+            title="Répondre à l'expéditeur et aux autres destinataires (en copie)"
+            className="flex items-center gap-1 text-xs px-2 py-1 rounded-md border border-gray-200 text-gray-700 hover:bg-gray-50">
+            <ReplyAll size={12} /> Répondre à tous
+          </button>
+          <button type="button" onClick={() => setRediger('transferer')}
             className="flex items-center gap-1 text-xs px-2 py-1 rounded-md border border-gray-200 text-gray-700 hover:bg-gray-50">
             <Forward size={12} /> Transférer
-          </a>
+          </button>
         </div>
       </div>
-      {repondre && <FenetreRepondre mail={m} onFermer={() => setRepondre(false)} onEnvoye={onTri} />}
+      {rediger && (
+        <FenetreRepondre cible={{ mode: rediger, mail: m }} onFermer={() => setRediger(null)} onEnvoye={onTri} />
+      )}
       <BandeauIndesirable m={m} onChange={onJugement} />
       <TriMail m={m} onStatut={onStatut} onChange={onTri} />
       {(m.nb_pj ?? (m.a_pj ? 1 : 0)) > 0 && <PiecesDuMail key={m.id} mailId={m.id} onChange={onJugement} />}

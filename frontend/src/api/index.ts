@@ -3342,9 +3342,50 @@ export interface MailCompte {
   erreur: string | null
 }
 
-export interface MailReponsePrete {
-  a: string
+/** Fenêtre de rédaction (étape 16) : répondre, répondre à tous, transférer, nouveau mail. */
+export type ModeRedaction = 'repondre' | 'tous' | 'transferer' | 'nouveau'
+
+/** Ce qu'on envoie : `garder_pj` = joindre les pièces du mail transféré ; `fichiers` = pièces ajoutées. */
+export interface MailRedige {
+  a: string; cc: string; objet: string; texte: string; mode: ModeRedaction
+  garder_pj?: boolean; fichiers?: File[]
+}
+
+/** Modèle de mail (étape 16) : un défaut du code (`defaut:<clé>`, retouchable, ↺) ou un modèle à soi. */
+export interface MailModele {
+  id: string
+  cle_defaut: string | null
+  a_moi: boolean
+  /** Défaut retouché par la personne : ↺ le ramène au texte d'origine. */
+  modifie: boolean
+  nom: string
   objet: string
+  texte: string
+  defaut: { nom: string; objet: string; texte: string } | null
+}
+
+export interface MailModeles {
+  modeles: MailModele[]
+  marqueurs: { cle: string; libelle: string }[]
+}
+
+export interface MailModeleIn { nom: string; objet: string; texte: string }
+
+function formulaireMail(m: MailRedige): FormData {
+  const f = new FormData()
+  f.append('a', m.a); f.append('cc', m.cc); f.append('objet', m.objet); f.append('texte', m.texte)
+  f.append('mode', m.mode); f.append('garder_pj', m.garder_pj === false ? 'false' : 'true')
+  for (const fichier of m.fichiers ?? []) f.append('fichiers', fichier, fichier.name)
+  return f
+}
+
+export interface MailReponsePrete {
+  mode: ModeRedaction
+  a: string
+  cc: string
+  objet: string
+  /** Transfert : les pièces jointes du mail d'origine (jointes par défaut). */
+  pieces_origine: { nom: string; taille: number }[]
   personne: string
   /** Signature de la boîte, sinon le nom de la personne (décision R-1). */
   signature: string
@@ -3374,19 +3415,39 @@ export const mailApi = {
   modifierCompte: (id: string, champs: { libelle?: string; fenetre_jours?: number; signature?: string }) =>
     apiClient.patch<MailCompte>(`/mail/comptes/${id}`, champs).then(r => r.data),
   /** Fenêtre « Répondre » (étapes 16/18) : à qui, objet, signature, envoi possible ? (mail relu en lecture seule) */
-  preparerReponse: (id: string) =>
-    apiClientLong.get<MailReponsePrete>(`/mail/messages/${id}/reponse`).then(r => r.data),
+  preparerReponse: (id: string, mode: ModeRedaction = 'repondre') =>
+    apiClientLong.get<MailReponsePrete>(`/mail/messages/${id}/reponse`, { params: { mode } }).then(r => r.data),
+  /** Nouveau mail depuis une boîte : signature et serveur d'envoi. */
+  preparerNouveau: (compteId: string) =>
+    apiClient.get<MailReponsePrete>(`/mail/comptes/${compteId}/nouveau`).then(r => r.data),
+  brouillonNouveau: (compteId: string, m: MailRedige) =>
+    apiClientLong.post<{ dossier: string }>(`/mail/comptes/${compteId}/nouveau/brouillon`, formulaireMail(m))
+      .then(r => r.data),
+  envoyerNouveau: (compteId: string, m: MailRedige) =>
+    apiClientLong.post<{ envoye: boolean; copie: string | null }>(`/mail/comptes/${compteId}/nouveau/envoyer`,
+      formulaireMail(m)).then(r => r.data),
   /** « Rédiger » : texte proposé par l'IA LOCALE d'après la consigne. Rien n'est écrit ni envoyé. */
   redigerReponse: (id: string, consigne: string) =>
     apiClientLong.post<{ texte: string; modele: string; au_nom_de: string; le: string }>(
       `/mail/messages/${id}/reponse/rediger`, { consigne }).then(r => r.data),
   /** « Créer le brouillon » : déposé dans le dossier Brouillons de la boîte. */
-  brouillonReponse: (id: string, a: string, texte: string) =>
-    apiClientLong.post<{ dossier: string }>(`/mail/messages/${id}/reponse/brouillon`, { a, texte }).then(r => r.data),
-  /** « Envoyer maintenant » : SMTP de la boîte, journalisé ; le mail passe « traité ». */
-  envoyerReponse: (id: string, a: string, texte: string) =>
+  brouillonReponse: (id: string, m: MailRedige) =>
+    apiClientLong.post<{ dossier: string }>(`/mail/messages/${id}/reponse/brouillon`, formulaireMail(m))
+      .then(r => r.data),
+  /** « Envoyer maintenant » : SMTP de la boîte, journalisé ; une réponse fait passer le mail « traité ». */
+  envoyerReponse: (id: string, m: MailRedige) =>
     apiClientLong.post<{ envoye: boolean; copie: string | null; mail: MailResume }>(
-      `/mail/messages/${id}/reponse/envoyer`, { a, texte }).then(r => r.data),
+      `/mail/messages/${id}/reponse/envoyer`, formulaireMail(m)).then(r => r.data),
+  /** Modèles de mail de la personne (défauts + les siens) et marqueurs possibles. */
+  modeles: () => apiClient.get<MailModeles>('/mail/modeles').then(r => r.data),
+  creerModele: (m: MailModeleIn) =>
+    apiClient.post<MailModeles & { id: string }>('/mail/modeles', m).then(r => r.data),
+  /** `defaut:<clé>` → enregistre la version retouchée du défaut. */
+  modifierModele: (id: string, m: MailModeleIn) =>
+    apiClient.put<MailModeles>(`/mail/modeles/${encodeURIComponent(id)}`, m).then(r => r.data),
+  /** Modèle à soi : supprimé. Défaut retouché : ↺ revient au texte par défaut. */
+  supprimerModele: (id: string) =>
+    apiClient.delete<MailModeles>(`/mail/modeles/${encodeURIComponent(id)}`).then(r => r.data),
   /** OAuth Microsoft (365 / Exchange / Outlook.com) : l'adresse de connexion Microsoft où envoyer le navigateur. */
   /** « Relever maintenant » : met une relève en file (le worker la fait). */
   relever: (id: string) => apiClient.post<{ en_file: boolean; deja?: boolean }>(`/mail/comptes/${id}/relever`).then(r => r.data),

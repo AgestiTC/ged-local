@@ -678,7 +678,7 @@ mieux que le texte libre sans le perdre.
   fragile, une mise en page change sans prévenir. Saisie à la main, pendant ou après l'appel :
   la grille se remplit en une minute.
 
-### Session 2026-11-25 — Mails, agenda unique, contacts, tâches, assistant vocal — **en cours (v1.231.0 → v1.270.0)** ; reste D2, D5c, D6c, D9, Mailjet
+### Session 2026-11-25 — Mails, agenda unique, contacts, tâches, assistant vocal — **en cours (v1.231.0 → v1.271.0)** ; reste D2, D5c, D6c, D9, Mailjet
 
 Plan : [docs/plan-mails-agenda-contacts-taches.md](docs/plan-mails-agenda-contacts-taches.md) — COMPLÈTE la
 phase C (étapes 13-19) de `plan-integration-rangement-mails.md`. Ordre : D0 → D1 → 13 → 14 → 15+D2 → D3 →
@@ -3100,7 +3100,7 @@ exécutant des déplacements (`services/deplacements.py`), un seul journal (`reo
 
 ### ✉️ Épic — Gestion des mails dans Matothèque (en cours — en production depuis v1.232.0)
 
-- [~] *(29/11 : étapes 2, 13 à 15, 17 et 18 faites (v1.232.0 → v1.262.0) ; reste : fin de l'étape 16 (nouveau mail, transfert, PJ en réponse, modèles) et étape 19.)* **Chantier complet** (étapes 2 et 13 à 19).
+- [~] *(29/11 : étapes 2, 13 à 18 faites (v1.232.0 → v1.271.0) ; reste : étape 19 (tests de bout en bout et documentation).)* **Chantier complet** (étapes 2 et 13 à 19).
 
 Plan : [docs/plan-integration-rangement-mails.md](docs/plan-integration-rangement-mails.md) ·
 cahier des charges : [docs/cahier-des-charges-mails.md](docs/cahier-des-charges-mails.md).
@@ -3112,7 +3112,8 @@ par défaut.** Prérequis strict : **authentification active** (sinon le module 
 - [x] *(v1.232.0 + v1.233.0, 25/11 : `mail_comptes`, préréglages fournisseurs, « Tester et connecter », OAuth Microsoft XOAUTH2, jetons chiffrés par boîte.)* **Étape 13 — Comptes mail et secrets** : `mail_comptes` (IMAP + SMTP), secrets chiffrés (Fernet, jamais renvoyés), `mode_auth` `mot_de_passe` | `oauth2`
 - [x] *(v1.234.0, 25/11 : `services/mail/releve.py`, job `mail_releve` toutes les 5 min, en-têtes seuls, incrémentale UID/UIDVALIDITY ; Spam en lecture v1.246.0.)* **Étape 14 — Synchro IMAP** : relève périodique de 5 min réglable, pas d'IDLE en v1, en-têtes seuls, corps à la demande
 - [x] *(v1.238.0, 25/11 : `services/mail/lecture.py`, corps relu à l'ouverture et jamais stocké, HTML nettoyé + CSP `default-src 'none'` + iframe sandbox ; PJ passées par ClamAV avec M5, v1.260.0.)* **Étape 15 — Lecture sécurisée** : HTML assaini (nh3), iframe `sandbox`, CSP, pièces jointes passées par ClamAV
-- [~] **Étape 16 — Rédaction, réponse, modèles** — **réponse faite le 27/11 (v1.262.0)** : fenêtre « Répondre », brouillon IMAP, envoi SMTP journalisé, signature par boîte ; reste : nouveau mail, transfert, PJ en réponse, modèles — : envoi SMTP par le worker, journal d'envoi, modèles avec marqueurs et ↺ (absorbe la session « Envoyer des mails » du 13/09)
+- [x] **Étape 16 — Rédaction, réponse, modèles** — réponse le 27/11 (v1.262.0) ; **répondre à tous, transférer (PJ d'origine jointes), nouveau mail, pièces jointes ajoutées, modèles de mail** (défauts retouchables + ↺, modèles personnels, marqueurs `[[PRENOM]]`…, inconnu refusé) le 29/11 (v1.271.0) — `services/mail/modeles.py`, `routers/mail_modeles.py`, bouton *Modèles* dans *Mes mails*. Vérifié sur GreenMail jetable : réponse à tous suivie dans la conversation, transfert avec PJ, copie dans Envoyés, brouillon dans Drafts, panne SMTP visible puis rejouée. *Hors périmètre, à trancher* : marqueurs d'image (texte brut seulement), modèles partagés entre personnes.
+- [ ] **Constat du 29/11 — « Mes boîtes » inaccessible aux non-administrateurs** : le lien *Mes boîtes* de *Mes mails* mène à *Paramètres*, réservé aux admins. Un utilisateur ne peut donc ni ajouter sa boîte ni régler sa signature, alors que les boîtes sont personnelles (décision du 25/11). Les modèles ont été placés dans *Mes mails* pour cette raison. Piste : déplacer *Boîtes mail* (et la signature) au même endroit, ou ouvrir cette seule section aux utilisateurs.
 - [x] **Étape 17 — PJ vers la GED et tri automatique** (règles explicites, l'IA propose, l'humain valide) — fait le 27/11 par le plan [mails-tri-pj](docs/plan-mails-tri-pj.md) : tri M4 (v1.253.0), PJ rangées M5 (v1.260.0)
 - [x] **Étape 18 — Brouillon de réponse IA** validé par un humain, aucun envoi sans clic — fait le 27/11 (v1.262.0) : « ✨ Rédiger » avec consigne, IA locale (usage `rapport`, consigne `mail.reponse`), jamais GECO
 - [ ] **Étape 19 — Tests de bout en bout et documentation** des deux modules

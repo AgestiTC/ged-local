@@ -222,6 +222,8 @@ Icône avec le nombre de mails **prioritaires non traités** (toutes boîtes acc
 ### Étapes 16 et 18 — « Répondre » : la fenêtre de réponse, précisée par Thomas le 27/11
 > ✅ **Fait le 27/11 (v1.262.0)** : `services/mail/reponse.py` + `routers/mail_reponse.py`, fenêtre `FenetreRepondre.tsx`. Mail d'origine relu en lecture seule ; IA locale sur l'usage `rapport` (la belle écriture française, au lieu d'un usage `mail_reponse` à créer), consigne `mail.reponse`, le nom signé par l'IA en dernière ligne est retiré ; brouillon = APPEND `\Draft` (dossier `\Drafts`, sinon nom connu, sinon créé) ; envoi SMTP de la boîte, journal `mail_envoi` AVANT l'envoi (sans le corps), copie Envoyés sauf Gmail/Microsoft/Yahoo/iCloud, mail « traité » ; signature `mail_comptes.signature`. Vérifié sur un GreenMail jetable (brouillon, réception, `In-Reply-To`/`References`, journal). Reste à l'étape 16 : nouveau mail, transfert, PJ en réponse, modèles.
 
+> ✅ **Étape 16 terminée le 29/11 (v1.271.0)** : répondre à tous, transférer (PJ d'origine jointes), nouveau mail, pièces jointes ajoutées depuis le poste (R-3 levée), modèles de mail (`services/mail/modeles.py`, `routers/mail_modeles.py` : défauts retouchables + ↺, modèles personnels, marqueurs `[[PRENOM]]` `[[NOM]]` `[[DATE]]` `[[EXPEDITEUR]]` `[[OBJET]]`, inconnu refusé). Gestion dans *Mes mails › Modèles*, pas dans Paramètres (réservé aux admins).
+
 Capture de son outil professionnel, **à reproduire** (même disposition, mêmes gestes). Les deux
 étapes livrent une seule fenêtre : la rédaction et l'envoi (16), et le brouillon de l'IA (18).
 

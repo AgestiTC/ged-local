@@ -72,7 +72,80 @@ def lire_entetes(brut: bytes) -> dict:
         "message_id": str(msg.get("Message-ID") or "").strip(),
         "references": " ".join(str(msg.get("References") or "").split()),
         "texte": re.sub(r"[ \t]+\n", "\n", texte or "").strip(),
+        "a": str(msg.get("To") or ""), "cc": str(msg.get("Cc") or ""),
     }
+
+
+# ─── Répondre à tous, transférer, pièces jointes (étape 16, 29/11/2026) ────────────────
+
+#: Pièces jointes d'un mail : au plus ce total (les serveurs refusent souvent au-delà de 20 à 25 Mo).
+PJ_TOTAL_MAX = 20 * 1024 * 1024
+PJ_NOMBRE_MAX = 20
+OBJET_MAX = 300
+MODES = ("repondre", "tous", "transferer", "nouveau")
+
+
+def pieces_jointes(brut: bytes) -> list[dict]:
+    """Les pièces jointes d'un mail : [{nom, type, contenu}]. Les images insérées dans le texte (sans nom de
+    fichier) ne sont pas des pièces jointes. PURE."""
+    msg = BytesParser(policy=policy.default).parsebytes(brut)
+    pj = []
+    for part in msg.iter_attachments():
+        nom = part.get_filename()
+        if not nom:
+            continue
+        try:
+            contenu = part.get_payload(decode=True) or b""
+        except Exception:  # noqa: BLE001 — une pièce illisible est ignorée, le transfert part sans elle
+            continue
+        pj.append({"nom": nom, "type": part.get_content_type(), "contenu": contenu})
+    return pj
+
+
+def destinataires_tous(entetes: dict, moi: str) -> tuple[str, str]:
+    """« Répondre à tous » : (À, Cc). À = Reply-To sinon l'expéditeur ; Cc = les autres destinataires du mail
+    d'origine (À et Cc), sans moi ni doublon. PURE."""
+    a = destinataire(entetes)
+    vus = {x.casefold() for x in [moi, *[y.strip() for y in a.split(",")]] if x}
+    cc = []
+    for _n, adr in getaddresses([entetes.get("a") or "", entetes.get("cc") or ""]):
+        adr = adr.strip()
+        if adr and adr.casefold() not in vus:
+            vus.add(adr.casefold())
+            cc.append(adr)
+    return a, ", ".join(cc)
+
+
+def objet_transfert(objet: str | None) -> str:
+    o = " ".join((objet or "").split())
+    return o if re.match(r"^\s*(tr|fw|fwd)\s*:", o, re.IGNORECASE) else f"Tr: {o}" if o else "Tr:"
+
+
+def objet_libre(objet: str | None) -> str:
+    """L'objet saisi : une seule ligne, borné. Lève `ErreurReponse` s'il est vide. PURE."""
+    o = " ".join((objet or "").split())
+    if not o:
+        raise ErreurReponse("Indiquez l'objet du mail.")
+    return o[:OBJET_MAX]
+
+
+def bloc_transfert(entetes: dict) -> str:
+    """Le mail transféré, sous le texte : ses en-têtes puis son texte, borné. PURE."""
+    lignes = ["---------- Message transféré ----------", f"De : {entetes.get('de') or ''}"]
+    for libelle, cle in (("Date", "date"), ("Objet", "objet"), ("À", "a"), ("Cc", "cc")):
+        if entetes.get(cle):
+            lignes.append(f"{libelle} : {entetes[cle]}")
+    return "\n".join(lignes) + "\n\n" + (entetes.get("texte") or "")[:CITATION_MAX]
+
+
+def verifier_pieces(pieces: list[dict]) -> None:
+    """Nombre et poids total des pièces jointes. Lève `ErreurReponse` avec le motif. PURE."""
+    if len(pieces) > PJ_NOMBRE_MAX:
+        raise ErreurReponse(f"Au plus {PJ_NOMBRE_MAX} pièces jointes.")
+    total = sum(len(p["contenu"]) for p in pieces)
+    if total > PJ_TOTAL_MAX:
+        raise ErreurReponse(f"Pièces jointes trop lourdes : {total / 1024 / 1024:.1f} Mo, "
+                            f"au plus {PJ_TOTAL_MAX // 1024 // 1024} Mo.")
 
 
 def destinataire(entetes: dict) -> str:
@@ -88,13 +161,16 @@ def objet_reponse(objet: str | None) -> str:
     return o if _PREFIXE_RE.match(o) else f"Re: {o}" if o else "Re:"
 
 
-def adresses_valides(texte: str) -> list[str]:
-    """« a@b.fr, Camille <c@d.fr> » → adresses ; lève `ErreurReponse` si une ne tient pas debout."""
+def adresses_valides(texte: str, *, obligatoire: bool = True) -> list[str]:
+    """« a@b.fr, Camille <c@d.fr> » → adresses ; lève `ErreurReponse` si une ne tient pas debout.
+    `obligatoire=False` (Cc) : un champ vide rend une liste vide."""
+    if not obligatoire and not (texte or "").strip():
+        return []
     if not texte or "\n" in texte or "\r" in texte:
-        raise ErreurReponse("Indiquez à qui répondre.")
+        raise ErreurReponse("Indiquez à qui écrire.")
     adresses = [a.strip() for _n, a in getaddresses([texte]) if a.strip()]
     if not adresses:
-        raise ErreurReponse("Indiquez à qui répondre.")
+        raise ErreurReponse("Indiquez à qui écrire.")
     if len(adresses) > DESTINATAIRES_MAX:
         raise ErreurReponse(f"Au plus {DESTINATAIRES_MAX} destinataires.")
     fausses = [a for a in adresses if not _ADRESSE.match(a)]
@@ -114,30 +190,57 @@ def citation(entetes: dict) -> str:
 
 
 def construire(*, de_nom: str | None, de_adresse: str, a: list[str], objet: str, texte: str,
-               signature: str | None, entetes: dict) -> EmailMessage:
-    """Le mail de réponse, prêt à déposer ou envoyer. PURE. Les en-têtes refusent tout saut de ligne."""
+               signature: str | None, entetes: dict, cc: list[str] | None = None, mode: str = "repondre",
+               pieces: list[dict] | None = None) -> EmailMessage:
+    """
+    Le mail, prêt à déposer ou envoyer. PURE. Les en-têtes refusent tout saut de ligne.
+    `mode` : « repondre » / « tous » (le mail d'origine est cité, la conversation suivie), « transferer »
+    (le mail d'origine est recopié sous le texte, sans suivre la conversation), « nouveau » (rien d'origine).
+    `pieces` : [{nom, type, contenu}] jointes au mail.
+    """
     corps = (texte or "").strip()
-    if not corps:
-        raise ErreurReponse("La réponse est vide.")
+    if not corps and mode != "transferer":          # un transfert sans mot d'accompagnement reste un transfert
+        raise ErreurReponse("Le texte du mail est vide." if mode == "nouveau" else "La réponse est vide.")
     if len(corps) > REPONSE_MAX:
-        raise ErreurReponse("La réponse est trop longue.")
+        raise ErreurReponse("Le texte du mail est trop long.")
     if signature and signature.strip():
-        corps += "\n\n-- \n" + signature.strip()
-    cite = citation(entetes)
-    if cite:
-        corps += "\n\n" + cite
+        corps = (corps + "\n\n" if corps else "") + "-- \n" + signature.strip()
+    if mode == "transferer":
+        corps += "\n\n" + bloc_transfert(entetes)
+    elif mode in ("repondre", "tous"):
+        cite = citation(entetes)
+        if cite:
+            corps += "\n\n" + cite
+    pieces = pieces or []
+    verifier_pieces(pieces)
     msg = EmailMessage(policy=policy.SMTP)
     msg["From"] = formataddr((de_nom, de_adresse)) if de_nom else de_adresse
     msg["To"] = ", ".join(a)
+    if cc:
+        msg["Cc"] = ", ".join(cc)
     msg["Subject"] = " ".join(objet.split())
     msg["Date"] = formatdate(localtime=True)
     domaine = de_adresse.rsplit("@", 1)[-1] if "@" in de_adresse else None
     msg["Message-ID"] = make_msgid(domain=domaine)
     origine = entetes.get("message_id") or ""
-    if origine and "\n" not in origine and "\r" not in origine:
+    if mode in ("repondre", "tous") and origine and "\n" not in origine and "\r" not in origine:
         msg["In-Reply-To"] = origine
         msg["References"] = " ".join(x for x in (entetes.get("references") or "", origine) if x)[:4000]
     msg.set_content(corps)
+    for p in pieces:
+        principal, _, secondaire = (p.get("type") or "application/octet-stream").partition("/")
+        if not secondaire:
+            principal, secondaire = "application", "octet-stream"
+        nom = " ".join(str(p["nom"]).split())[:200] or "piece-jointe"
+        params = None
+        if principal == "text":
+            # Sans charset, un client qui affiche la pièce texte lit de l'ASCII : « accentuée » devient illisible.
+            try:
+                p["contenu"].decode("utf-8")
+                params = {"charset": "utf-8"}
+            except UnicodeDecodeError:
+                pass
+        msg.add_attachment(p["contenu"], maintype=principal, subtype=secondaire, filename=nom, params=params)
     return msg
 
 

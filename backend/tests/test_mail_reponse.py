@@ -21,7 +21,11 @@ def _origine(**k) -> bytes:
         m["Reply-To"] = k["reply_to"]
     if k.get("references"):
         m["References"] = k["references"]
+    if k.get("cc"):
+        m["Cc"] = k["cc"]
     m.set_content(k.get("texte", "Bonjour,\nPouvez-vous confirmer le rendez-vous de mardi ?\nMerci"))
+    for nom, contenu in k.get("pj", []):
+        m.add_attachment(contenu, maintype="application", subtype="pdf", filename=nom)
     return m.as_bytes()
 
 
@@ -164,9 +168,13 @@ async def _mail(db, c):
     return m
 
 
+BRUT = _origine(references="<debut@exemple.test>", cc="Sacha <sacha@exemple.test>, camille@exemple.test",
+                pj=[("devis.pdf", b"%PDF-1.4 devis")])
+
+
 @pytest.fixture
 def original():
-    with patch("routers.mail_reponse._original", AsyncMock(return_value=ENTETES)):
+    with patch("routers.mail_reponse._brut", AsyncMock(return_value=BRUT)):
         yield
 
 
@@ -199,22 +207,112 @@ async def test_routes_rediger_brouillon_envoyer(client, db_session, original):
 
     corps = {"a": "dominique@exemple.test", "texte": "Bonjour,\nC'est noté."}
     with patch.object(reponse, "deposer_brouillon", AsyncMock(return_value="Drafts")) as depot:
-        r = await http.post(f"/api/mail/messages/{m.id}/reponse/brouillon", json=corps)
+        r = await http.post(f"/api/mail/messages/{m.id}/reponse/brouillon", data=corps)
     assert r.json() == {"dossier": "Drafts"} and depot.await_count == 1
     assert (await http.post(f"/api/mail/messages/{m.id}/reponse/brouillon",
-                            json={**corps, "a": "x@y.fr\nBcc: z@w.fr"})).status_code == 422
+                            data={**corps, "a": "x@y.fr\nBcc: z@w.fr"})).status_code == 422
 
     # Sans SMTP : pas d'envoi, rien au journal.
     with patch("services.audit.emit_strict", AsyncMock()) as journal, \
             patch.object(reponse, "envoyer", AsyncMock(return_value=None)) as envoi:
-        assert (await http.post(f"/api/mail/messages/{m.id}/reponse/envoyer", json=corps)).status_code == 409
+        assert (await http.post(f"/api/mail/messages/{m.id}/reponse/envoyer", data=corps)).status_code == 409
         assert not journal.await_count and not envoi.await_count
         c.smtp_hote = "smtp.exemple.test"
         await db_session.flush()
-        r = await http.post(f"/api/mail/messages/{m.id}/reponse/envoyer", json=corps)
+        r = await http.post(f"/api/mail/messages/{m.id}/reponse/envoyer", data=corps)
     assert r.status_code == 200 and r.json()["mail"]["statut"] == "traite"
     assert journal.await_count == 1 and "texte" not in journal.await_args.kwargs["detail"], "jamais le corps au journal"
     assert envoi.await_count == 1
+
+
+# ─── Répondre à tous, transférer, nouveau mail, pièces jointes (étape 16, 29/11/2026) ───
+
+def test_repondre_a_tous_sans_moi_ni_doublon():
+    e = reponse.lire_entetes(_origine(cc="Sacha <sacha@exemple.test>, Camille@Exemple.test, dominique@exemple.test"))
+    # À = l'expéditeur ; Cc = les autres (le « To » d'origine était moi, retiré ; l'expéditeur pas en double).
+    assert reponse.destinataires_tous(e, "camille@exemple.test") == ("dominique@exemple.test", "sacha@exemple.test")
+
+
+def test_transfert_recopie_le_mail_et_ses_pieces():
+    brut = _origine(pj=[("devis.pdf", b"%PDF devis"), ("plan.pdf", b"%PDF plan")])
+    e, pj = reponse.lire_entetes(brut), reponse.pieces_jointes(brut)
+    assert [p["nom"] for p in pj] == ["devis.pdf", "plan.pdf"]
+    assert reponse.objet_transfert("Devis cuisine") == "Tr: Devis cuisine" and reponse.objet_transfert("Fwd: x") == "Fwd: x"
+    msg = reponse.construire(de_nom=None, de_adresse="c@e.test", a=["sacha@e.test"], objet="Tr: Devis cuisine",
+                             texte="", signature=None, entetes=e, mode="transferer", pieces=pj)
+    corps = msg.get_body(preferencelist=("plain",)).get_content()
+    assert "---------- Message transféré ----------" in corps and "Objet : Devis cuisine" in corps
+    assert "confirmer le rendez-vous" in corps and "> " not in corps          # recopié, pas cité
+    assert msg["In-Reply-To"] is None                                          # pas dans la conversation
+    assert [p.get_filename() for p in msg.iter_attachments()] == ["devis.pdf", "plan.pdf"]
+
+
+def test_nouveau_mail_et_pieces_bornees():
+    msg = reponse.construire(de_nom="Camille", de_adresse="c@e.test", a=["d@e.test"], cc=["s@e.test"],
+                             objet="Facture", texte="Bonjour,\nCi-joint.", signature="Camille", entetes={},
+                             mode="nouveau", pieces=[{"nom": "f.pdf", "type": "application/pdf", "contenu": b"%PDF"}])
+    assert msg["Cc"] == "s@e.test" and msg["In-Reply-To"] is None and "a écrit" not in msg.as_string()
+    with pytest.raises(reponse.ErreurReponse, match="vide"):
+        reponse.construire(de_nom=None, de_adresse="c@e.test", a=["d@e.test"], objet="x", texte=" ",
+                           signature=None, entetes={}, mode="nouveau")
+    lourd = [{"nom": "a.bin", "type": "application/octet-stream", "contenu": b"0" * (reponse.PJ_TOTAL_MAX + 1)}]
+    with pytest.raises(reponse.ErreurReponse, match="trop lourdes"):
+        reponse.verifier_pieces(lourd)
+    with pytest.raises(reponse.ErreurReponse, match="objet"):
+        reponse.objet_libre("   ")
+    assert reponse.adresses_valides("", obligatoire=False) == []
+
+
+def test_piece_texte_accentuee_garde_son_charset():
+    """Vu sur GreenMail le 29/11 : sans charset, « accentuée » se relisait de travers côté destinataire."""
+    texte = "Note accentuée é".encode()
+    msg = reponse.construire(de_nom=None, de_adresse="c@e.test", a=["d@e.test"], objet="x", texte="t", signature=None,
+                             entetes={}, mode="nouveau",
+                             pieces=[{"nom": "note.txt", "type": "text/plain", "contenu": texte},
+                                     {"nom": "latin1.txt", "type": "text/plain", "contenu": "é".encode("latin-1")}])
+    note, latin = list(msg.iter_attachments())
+    assert note.get_content_charset() == "utf-8" and note.get_content() == "Note accentuée é"
+    assert latin.get_payload(decode=True) == "é".encode("latin-1")     # pas d'UTF-8 : les octets, intacts
+
+
+@pytest.mark.asyncio
+async def test_routes_tous_transfert_et_nouveau(client, db_session, original):
+    app, http = client
+    _en_tant_que(app, CAMILLE)
+    c = await _boite(db_session, CAMILLE)
+    c.smtp_hote = "smtp.exemple.test"
+    m = await _mail(db_session, c)
+    await db_session.flush()
+    r = (await http.get(f"/api/mail/messages/{m.id}/reponse", params={"mode": "tous"})).json()
+    assert r["cc"] == "sacha@exemple.test" and r["objet"] == "Re: Devis cuisine"
+    r = (await http.get(f"/api/mail/messages/{m.id}/reponse", params={"mode": "transferer"})).json()
+    assert (r["a"], r["objet"]) == ("", "Tr: Devis cuisine") and r["pieces_origine"][0]["nom"] == "devis.pdf"
+
+    # Transférer avec une pièce ajoutée : les deux partent, le mail d'origine ne passe PAS « traité ».
+    with patch("services.audit.emit_strict", AsyncMock()) as journal, \
+            patch.object(reponse, "envoyer", AsyncMock(return_value=None)) as envoi:
+        r = await http.post(f"/api/mail/messages/{m.id}/reponse/envoyer",
+                            data={"a": "sacha@exemple.test", "texte": "Pour info", "mode": "transferer",
+                                  "objet": "Tr: Devis cuisine"},
+                            files={"fichiers": ("note.txt", b"bonjour", "text/plain")})
+    assert r.status_code == 200, r.text
+    assert r.json()["mail"]["statut"] is None
+    envoye = envoi.await_args.args[2]
+    assert [p.get_filename() for p in envoye.iter_attachments()] == ["devis.pdf", "note.txt"]
+    assert journal.await_args.kwargs["detail"]["pieces"] == ["devis.pdf", "note.txt"]
+    assert journal.await_args.kwargs["detail"]["mode"] == "transferer"
+
+    # Nouveau mail depuis la boîte : sans objet, refusé ; complet, envoyé et journalisé.
+    assert (await http.get(f"/api/mail/comptes/{c.id}/nouveau")).json()["envoi_possible"] is True
+    corps = {"a": "dominique@exemple.test", "texte": "Bonjour", "objet": ""}
+    assert (await http.post(f"/api/mail/comptes/{c.id}/nouveau/envoyer", data=corps)).status_code == 422
+    with patch("services.audit.emit_strict", AsyncMock()) as journal, \
+            patch.object(reponse, "envoyer", AsyncMock(return_value="Sent")):
+        r = await http.post(f"/api/mail/comptes/{c.id}/nouveau/envoyer", data={**corps, "objet": "Bonjour"})
+    assert r.json() == {"envoye": True, "copie": "Sent"} and journal.await_args.kwargs["detail"]["mode"] == "nouveau"
+    # La boîte d'une autre personne : 404.
+    _en_tant_que(app, DOMINIQUE)
+    assert (await http.get(f"/api/mail/comptes/{c.id}/nouveau")).status_code == 404
 
 
 def test_consigne_au_registre():

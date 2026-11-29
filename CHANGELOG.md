@@ -6,6 +6,43 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.271.0] — 2026-11-29 — Mails : répondre à tous, transférer, nouveau mail, pièces jointes et modèles
+
+Fin de l'étape 16 du plan mails : la fenêtre « Répondre » de la v1.262.0 devient la fenêtre de
+rédaction de tous les cas. Même garde-fous : rien n'est écrit dans la boîte ni envoyé sans un clic sur
+« Créer le brouillon » ou « Envoyer maintenant », chaque envoi est inscrit au journal (qui, à qui, objet,
+noms des pièces — **jamais le corps**), et une boîte n'écrit que pour son propriétaire.
+
+### Ajouté
+- **Répondre à tous** : l'expéditeur en « À », les autres destinataires du mail en « Cc » — sans
+  vous-même ni doublon. La conversation est suivie (`In-Reply-To`, `References`).
+- **Transférer** depuis Matothèque (au lieu d'ouvrir la messagerie de l'appareil) : le mail d'origine
+  est recopié sous votre mot, **ses pièces jointes sont jointes** (case pour les retirer), objet
+  « Tr: ». Un mot d'accompagnement est facultatif. Un transfert ne change pas le statut du mail.
+- **Nouveau mail** (bouton dans *Mes mails*) : choix de la boîte d'envoi quand on en a plusieurs.
+- **Joindre des fichiers** depuis le poste, dans tous les cas (au plus 10 Mo ajoutés — le proxy TLS
+  refuse au-delà ; 20 pièces et 20 Mo pour le mail entier). Un fichier texte garde son encodage.
+- **Modèles de mail** (bouton *Modèles* dans *Mes mails*, et « Insérer un modèle… » dans la fenêtre) :
+  - quatre modèles par défaut (accusé de réception, demande d'un document, relance, remerciement),
+    **retouchables** ; **↺ « Revenir au défaut »** rend leur texte d'origine ;
+  - vos propres modèles (50 au plus) ;
+  - marqueurs remplis à l'insertion : `[[PRENOM]]`, `[[NOM]]`, `[[DATE]]`, `[[EXPEDITEUR]]`,
+    `[[OBJET]]`. Un marqueur inconnu est **refusé à l'enregistrement** (il partirait tel quel) ;
+  - personnels : vos modèles et vos retouches ne sont visibles que par vous ;
+  - l'objet d'un modèle ne remplit qu'un **nouveau** mail à l'objet vide (une réponse garde « Re: ») ;
+    un texte déjà écrit n'est remplacé qu'avec votre accord.
+
+### Refus assumés
+- **Pas de marqueur d'image** (`[[MAIL_LOGO_ENTETE]]` de l'appli d'origine) : les mails partent en
+  texte brut.
+- Les modèles ne sont **pas dans Paramètres** : la page est réservée aux administrateurs, or chacun a
+  les siens.
+
+### Étape applicative
+- Aucune : la table `mail_modeles` se crée seule au démarrage.
+
+---
+
 ## [v1.270.0] — 2026-11-29 — Agenda : un interrupteur par agenda, dans Paramètres
 
 ### Ajouté

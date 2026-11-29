@@ -1,47 +1,100 @@
 /**
- * Fenêtre « Répondre » (plan mails, étapes 16 et 18 — capture de Thomas du 27/11/2026)
+ * Fenêtre de rédaction (plan mails, étapes 16 et 18 — capture de Thomas du 27/11/2026)
  * ====================================================================================
- * De haut en bas : « Répondre à » ; « Consigne pour l'IA » + « ✨ Rédiger » (IA LOCALE) ; le bandeau qui dit
- * qui a préparé le texte et quand ; le texte, modifiable ; la signature ajoutée automatiquement (celle de la
- * boîte, sinon le nom) ; la ligne d'aide ; Annuler · « Créer le brouillon » · « Envoyer maintenant ».
+ * Une seule fenêtre pour RÉPONDRE, RÉPONDRE À TOUS, TRANSFÉRER et écrire un NOUVEAU mail (29/11/2026).
+ * De haut en bas : (nouveau mail) la boîte d'envoi ; À ; Cc ; Objet ; (réponse) « Consigne pour l'IA » +
+ * « ✨ Rédiger » (IA LOCALE) et le bandeau qui dit qui a préparé le texte et quand ; le texte, modifiable ;
+ * les pièces jointes (celles du mail transféré, et celles ajoutées depuis le poste) ; la signature ajoutée
+ * automatiquement ; la ligne d'aide ; Annuler · « Créer le brouillon » · « Envoyer maintenant ».
  *
  * Rien n'est écrit dans la boîte ni envoyé sans un de ces deux derniers clics. « Envoyer maintenant » part sans
  * confirmation de plus (décision R-2) et n'apparaît que si la boîte a un serveur d'envoi.
  */
-import { useEffect, useRef, useState } from 'react'
-import { Loader2, PenLine, Reply, Send, Sparkles } from 'lucide-react'
-import { extractApiError, mailApi, type MailReponsePrete, type MailResume } from '../../api'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Forward, Loader2, Mail, Paperclip, PenLine, Reply, ReplyAll, Send, Sparkles, X } from 'lucide-react'
+import {
+  extractApiError, mailApi, type MailCompte, type MailModele, type MailRedige, type MailReponsePrete, type MailResume,
+  type ModeRedaction,
+} from '../../api'
 import { useToast } from '../common/Toast'
 import { confirmerTexte } from '../common/Confirmation'
+import { remplirModele } from '../../utils/mails'
+
+/** Pièces ajoutées depuis le poste : au plus 10 Mo (le proxy TLS refuse les envois plus lourds). */
+export const AJOUT_MAX = 10 * 1024 * 1024
+
+export type CibleRedaction =
+  | { mode: 'repondre' | 'tous' | 'transferer'; mail: MailResume }
+  | { mode: 'nouveau'; comptes: Pick<MailCompte, 'id' | 'libelle' | 'adresse'>[]; compteId?: string }
 
 interface Props {
-  mail: MailResume
+  cible: CibleRedaction
   onFermer: () => void
-  /** Après l'envoi : le mail est passé « traité ». */
-  onEnvoye: (m: MailResume) => void
+  /** Après l'envoi d'une réponse : le mail est passé « traité ». */
+  onEnvoye?: (m: MailResume) => void
 }
 
 type Action = 'rediger' | 'brouillon' | 'envoyer' | null
 
-export default function FenetreRepondre({ mail, onFermer, onEnvoye }: Props) {
+const TITRES: Record<ModeRedaction, { libelle: string; Icone: typeof Reply }> = {
+  repondre: { libelle: 'Répondre', Icone: Reply },
+  tous: { libelle: 'Répondre à tous', Icone: ReplyAll },
+  transferer: { libelle: 'Transférer', Icone: Forward },
+  nouveau: { libelle: 'Nouveau mail', Icone: Mail },
+}
+
+export function taille(o: number): string {
+  return o < 1024 * 1024 ? `${Math.max(1, Math.round(o / 1024))} Ko` : `${(o / 1024 / 1024).toFixed(1).replace('.', ',')} Mo`
+}
+
+export default function FenetreRepondre({ cible, onFermer, onEnvoye }: Props) {
   const toast = useToast()
+  const mode = cible.mode
+  const mail = cible.mode === 'nouveau' ? null : cible.mail
+  const mailId = mail?.id ?? null
+  const comptesEnvoi = cible.mode === 'nouveau' ? cible.comptes : []
+  const [compteId, setCompteId] = useState(cible.mode === 'nouveau' ? (cible.compteId ?? cible.comptes[0]?.id ?? '') : '')
   const [pret, setPret] = useState<MailReponsePrete | null>(null)
   const [erreur, setErreur] = useState<string | null>(null)
   const [a, setA] = useState('')
+  const [cc, setCc] = useState('')
+  const [objet, setObjet] = useState('')
   const [consigne, setConsigne] = useState('')
   const [texte, setTexte] = useState('')
   const [origine, setOrigine] = useState<{ au_nom_de: string; le: string } | null>(null)
   const [texteIA, setTexteIA] = useState<string | null>(null)
+  const [garderPj, setGarderPj] = useState(true)
+  const [fichiers, setFichiers] = useState<File[]>([])
   const [action, setAction] = useState<Action>(null)
+  // Modèles de mail (étape 16) : sans eux (erreur, liste vide), la fenêtre marche comme avant.
+  const [modeles, setModeles] = useState<MailModele[]>([])
   const zone = useRef<HTMLTextAreaElement>(null)
 
   useEffect(() => {
     let actif = true
-    mailApi.preparerReponse(mail.id)
-      .then(p => { if (actif) { setPret(p); setA(p.a) } })
-      .catch(e => { if (actif) setErreur(extractApiError(e, 'Mail illisible sur la boîte')) })
+    Promise.resolve()
+      .then(() => mailApi.modeles())
+      .then(r => { if (actif) setModeles(r.modeles) })
+      .catch(() => { /* pas de modèles : le choix n'apparaît pas */ })
     return () => { actif = false }
-  }, [mail.id])
+  }, [])
+  const choixFichiers = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    let actif = true
+    setPret(null); setErreur(null)
+    const charge = mailId ? mailApi.preparerReponse(mailId, mode) : compteId ? mailApi.preparerNouveau(compteId) : null
+    if (!charge) { setErreur('Aucune boîte mail : ajoutez-en une dans Paramètres › Boîtes mail.'); return }
+    charge
+      .then(p => {
+        if (!actif) return
+        setPret(p)
+        // Changer de boîte d'envoi ne vide pas ce qui est déjà saisi.
+        setA(prev => prev || p.a); setCc(prev => prev || p.cc); setObjet(prev => prev || p.objet)
+      })
+      .catch(e => { if (actif) setErreur(extractApiError(e, mailId ? 'Mail illisible sur la boîte' : 'Boîte illisible')) })
+    return () => { actif = false }
+  }, [mailId, mode, compteId])
 
   // Échap ferme la fenêtre, sauf pendant une action (un envoi ne s'interrompt pas).
   useEffect(() => {
@@ -50,14 +103,25 @@ export default function FenetreRepondre({ mail, onFermer, onEnvoye }: Props) {
     return () => window.removeEventListener('keydown', touche)
   }, [action, onFermer])
 
+  const poidsAjout = useMemo(() => fichiers.reduce((s, f) => s + f.size, 0), [fichiers])
+  const tropLourd = poidsAjout > AJOUT_MAX
+  const piecesOrigine = pret?.pieces_origine ?? []
+
+  const ajouter = (liste: FileList | null) => {
+    if (!liste?.length) return
+    setFichiers(prev => [...prev, ...Array.from(liste)])
+    if (choixFichiers.current) choixFichiers.current.value = ''
+  }
+
   const rediger = async () => {
+    if (!mailId) return
     // Le texte retouché à la main n'est remplacé qu'avec l'accord de la personne.
     if (texte.trim() && texte !== texteIA
       && !await confirmerTexte("Remplacer votre texte ?\nL'IA va proposer une nouvelle version avec votre consigne.",
         'Remplacer')) return
     setAction('rediger')
     try {
-      const r = await mailApi.redigerReponse(mail.id, consigne)
+      const r = await mailApi.redigerReponse(mailId, consigne)
       setTexte(r.texte)
       setTexteIA(r.texte)
       setOrigine({ au_nom_de: r.au_nom_de, le: r.le })
@@ -69,10 +133,28 @@ export default function FenetreRepondre({ mail, onFermer, onEnvoye }: Props) {
     }
   }
 
+  const insererModele = async (id: string) => {
+    const m = modeles.find(x => x.id === id)
+    if (!m || !pret) return
+    // Le texte déjà écrit n'est remplacé qu'avec l'accord de la personne.
+    if (texte.trim() && !await confirmerTexte(`Remplacer votre texte par le modèle « ${m.nom} » ?`, 'Remplacer')) return
+    const valeurs = {
+      personne: pret.personne,
+      expediteur: mail && mode !== 'transferer' ? (mail.expediteur_nom || mail.expediteur) : '',
+      objet: mail?.objet ?? '',
+    }
+    setTexte(remplirModele(m.texte, valeurs))
+    // L'objet du modèle ne remplace jamais celui d'une réponse (« Re: … » garde la conversation).
+    if (m.objet && mode === 'nouveau' && !objet.trim()) setObjet(remplirModele(m.objet, valeurs))
+    zone.current?.focus()
+  }
+
+  const contenu = (): MailRedige => ({ a, cc, objet, texte, mode, garder_pj: garderPj, fichiers })
+
   const brouillon = async () => {
     setAction('brouillon')
     try {
-      const r = await mailApi.brouillonReponse(mail.id, a, texte)
+      const r = mailId ? await mailApi.brouillonReponse(mailId, contenu()) : await mailApi.brouillonNouveau(compteId, contenu())
       toast.success(`Brouillon déposé dans « ${r.dossier} »`)
       onFermer()
     } catch (e) {
@@ -85,9 +167,13 @@ export default function FenetreRepondre({ mail, onFermer, onEnvoye }: Props) {
   const envoyer = async () => {
     setAction('envoyer')
     try {
-      const r = await mailApi.envoyerReponse(mail.id, a, texte)
-      toast.success('Réponse envoyée')
-      onEnvoye(r.mail)
+      if (mailId) {
+        const r = await mailApi.envoyerReponse(mailId, contenu())
+        onEnvoye?.(r.mail)
+      } else {
+        await mailApi.envoyerNouveau(compteId, contenu())
+      }
+      toast.success(mode === 'transferer' ? 'Mail transféré' : mode === 'nouveau' ? 'Mail envoyé' : 'Réponse envoyée')
       onFermer()
     } catch (e) {
       toast.error(extractApiError(e, 'Envoi impossible'))
@@ -97,41 +183,81 @@ export default function FenetreRepondre({ mail, onFermer, onEnvoye }: Props) {
   }
 
   const occupe = action !== null
-  const pretAPartir = Boolean(pret && a.trim() && texte.trim())
+  // Un transfert peut partir sans mot d'accompagnement ; les autres non.
+  const pretAPartir = Boolean(pret && a.trim() && objet.trim() && (texte.trim() || mode === 'transferer') && !tropLourd)
+  const { libelle, Icone } = TITRES[mode]
+  const champ = 'border border-gray-300 rounded-md px-2 py-1.5'
+  const ligne = 'grid grid-cols-[9.5rem_1fr] items-center gap-2'
 
   return (
     <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4"
       onMouseDown={e => { if (e.target === e.currentTarget && !occupe) onFermer() }}>
-      <div role="dialog" aria-modal="true" aria-label="Répondre"
+      <div role="dialog" aria-modal="true" aria-label={libelle}
         className="w-full max-w-2xl max-h-[92vh] overflow-y-auto bg-white rounded-lg shadow-xl p-4 flex flex-col gap-3 text-sm">
         <h2 className="text-lg font-semibold text-teal-700 flex items-center gap-2 min-w-0">
-          <Reply size={18} className="shrink-0" />
-          <span className="truncate">Répondre — {pret?.objet ?? mail.objet ?? '(sans objet)'}</span>
+          <Icone size={18} className="shrink-0" />
+          <span className="truncate">{libelle}{mail ? ` — ${pret?.objet ?? mail.objet ?? '(sans objet)'}` : ''}</span>
         </h2>
+
+        {mode === 'nouveau' && comptesEnvoi.length > 1 && (
+          <label className={ligne}>
+            <span className="font-semibold text-gray-700">De</span>
+            <select value={compteId} onChange={e => setCompteId(e.target.value)} aria-label="Boîte d'envoi" className={champ}>
+              {comptesEnvoi.map(c => <option key={c.id} value={c.id}>{c.libelle} — {c.adresse}</option>)}
+            </select>
+          </label>
+        )}
 
         {erreur && <p className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-md p-2">{erreur}</p>}
         {!pret && !erreur && (
-          <p className="text-gray-400 flex items-center gap-2"><Loader2 size={14} className="animate-spin" /> Lecture du mail…</p>
+          <p className="text-gray-400 flex items-center gap-2"><Loader2 size={14} className="animate-spin" />
+            {mailId ? 'Lecture du mail…' : 'Préparation…'}</p>
         )}
 
         {pret && (
           <>
-            <label className="grid grid-cols-[9.5rem_1fr] items-center gap-2">
-              <span className="font-semibold text-gray-700">Répondre à</span>
-              <input value={a} onChange={e => setA(e.target.value)} aria-label="Répondre à"
-                className="border border-gray-300 rounded-md px-2 py-1.5" />
+            {mode === 'nouveau' && comptesEnvoi.length === 1 && (
+              <p className="text-xs text-gray-500">Depuis {pret.boite.libelle} — {pret.boite.adresse}</p>
+            )}
+            <label className={ligne}>
+              <span className="font-semibold text-gray-700">{mode === 'repondre' || mode === 'tous' ? 'Répondre à' : 'À'}</span>
+              <input value={a} onChange={e => setA(e.target.value)} aria-label="Destinataires"
+                placeholder={mode === 'transferer' || mode === 'nouveau' ? 'adresse@exemple.fr, autre@exemple.fr' : undefined}
+                autoFocus={mode === 'transferer' || mode === 'nouveau'} className={champ} />
             </label>
-            <div className="grid grid-cols-[9.5rem_1fr_auto] items-center gap-2">
-              <span className="font-semibold text-gray-700">Consigne pour l'IA</span>
-              <input value={consigne} onChange={e => setConsigne(e.target.value)} aria-label="Consigne pour l'IA"
-                placeholder="ex. tutoie-la, accepte le rendez-vous de mardi"
-                onKeyDown={e => { if (e.key === 'Enter' && !occupe) { e.preventDefault(); void rediger() } }}
-                className="border border-gray-300 rounded-md px-2 py-1.5" />
-              <button type="button" onClick={() => void rediger()} disabled={occupe}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-violet-600 text-white hover:bg-violet-700 disabled:opacity-60">
-                {action === 'rediger' ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />} Rédiger
-              </button>
-            </div>
+            <label className={ligne}>
+              <span className="font-semibold text-gray-700">Cc</span>
+              <input value={cc} onChange={e => setCc(e.target.value)} aria-label="Copie à" className={champ} />
+            </label>
+            <label className={ligne}>
+              <span className="font-semibold text-gray-700">Objet</span>
+              <input value={objet} onChange={e => setObjet(e.target.value)} aria-label="Objet" maxLength={300} className={champ} />
+            </label>
+
+            {modeles.length > 0 && (
+              <label className={ligne} title="Vos modèles se règlent dans Mes mails › Modèles">
+                <span className="font-semibold text-gray-700">Modèle</span>
+                <select value="" onChange={e => void insererModele(e.target.value)} disabled={occupe}
+                  aria-label="Insérer un modèle" className={champ}>
+                  <option value="">Insérer un modèle…</option>
+                  {modeles.map(m => <option key={m.id} value={m.id}>{m.nom}</option>)}
+                </select>
+              </label>
+            )}
+
+            {(mode === 'repondre' || mode === 'tous') && (
+              <div className="grid grid-cols-[9.5rem_1fr_auto] items-center gap-2">
+                <span className="font-semibold text-gray-700">Consigne pour l'IA</span>
+                <input value={consigne} onChange={e => setConsigne(e.target.value)} aria-label="Consigne pour l'IA"
+                  placeholder="ex. tutoie-la, accepte le rendez-vous de mardi"
+                  onKeyDown={e => { if (e.key === 'Enter' && !occupe) { e.preventDefault(); void rediger() } }}
+                  className={champ} />
+                <button type="button" onClick={() => void rediger()} disabled={occupe}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-violet-600 text-white hover:bg-violet-700 disabled:opacity-60">
+                  {action === 'rediger' ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />} Rédiger
+                </button>
+              </div>
+            )}
 
             {origine && (
               <p className="text-xs text-violet-900 bg-violet-50 border border-violet-100 rounded-md px-2 py-1.5">
@@ -141,9 +267,43 @@ export default function FenetreRepondre({ mail, onFermer, onEnvoye }: Props) {
               </p>
             )}
 
-            <textarea ref={zone} value={texte} onChange={e => setTexte(e.target.value)} rows={10} aria-label="Texte de la réponse"
-              placeholder="Écrivez votre réponse, ou cliquez « Rédiger » pour une proposition de l'IA locale."
+            <textarea ref={zone} value={texte} onChange={e => setTexte(e.target.value)} rows={10} aria-label="Texte du mail"
+              placeholder={mode === 'transferer' ? 'Un mot pour accompagner le transfert (facultatif) — le mail transféré est recopié dessous.'
+                : mode === 'nouveau' ? 'Votre message.'
+                  : "Écrivez votre réponse, ou cliquez « Rédiger » pour une proposition de l'IA locale."}
               className="w-full border-2 border-gray-800 rounded-md px-3 py-2 resize-y min-h-[180px]" />
+
+            <div className="flex flex-col gap-1.5">
+              {piecesOrigine.length > 0 && (
+                <label className="flex items-start gap-2 text-xs text-gray-700">
+                  <input type="checkbox" checked={garderPj} onChange={e => setGarderPj(e.target.checked)} className="mt-0.5" />
+                  <span>Joindre les pièces du mail transféré : {piecesOrigine.map(p => `${p.nom} (${taille(p.taille)})`).join(', ')}</span>
+                </label>
+              )}
+              {fichiers.length > 0 && (
+                <ul className="flex flex-wrap gap-1.5" aria-label="Pièces ajoutées">
+                  {fichiers.map((f, i) => (
+                    <li key={`${f.name}-${i}`} className="flex items-center gap-1 text-xs bg-gray-100 rounded-full pl-2 pr-1 py-0.5">
+                      <Paperclip size={11} className="text-gray-400" /> {f.name} <span className="text-gray-400">{taille(f.size)}</span>
+                      <button type="button" onClick={() => setFichiers(prev => prev.filter((_, j) => j !== i))}
+                        aria-label={`Retirer ${f.name}`} className="p-0.5 text-gray-400 hover:text-red-600"><X size={11} /></button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <div className="flex items-center gap-2">
+                <button type="button" onClick={() => choixFichiers.current?.click()} disabled={occupe}
+                  className="flex items-center gap-1 text-xs px-2 py-1 rounded-md border border-gray-200 text-gray-700 hover:bg-gray-50 disabled:opacity-60">
+                  <Paperclip size={12} /> Joindre des fichiers
+                </button>
+                <input ref={choixFichiers} type="file" multiple hidden onChange={e => ajouter(e.target.files)} />
+                {fichiers.length > 0 && (
+                  <span className={tropLourd ? 'text-xs text-red-700' : 'text-xs text-gray-400'}>
+                    {taille(poidsAjout)} ajoutés{tropLourd ? ` — au plus ${taille(AJOUT_MAX)} depuis le poste` : ''}
+                  </span>
+                )}
+              </div>
+            </div>
 
             <div className="flex flex-col gap-1">
               <span className="text-xs text-gray-500">
