@@ -6,6 +6,26 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.271.1] — 2026-11-29 — Mails : « Mes boîtes » ouvert à tous
+
+### Corrigé
+- **Un utilisateur non administrateur ne pouvait ni ajouter sa boîte mail, ni régler sa signature** : le
+  lien *Mes boîtes* menait à *Paramètres*, réservé aux administrateurs, alors que les boîtes sont
+  personnelles. L'écran est désormais servi dans **Mes mails › Mes boîtes** (`/mails/boites`), ouvert à
+  tous : ajouter, tester, relever, supprimer sa boîte, régler sa signature.
+- Le retour de **« Connecter ma boîte Microsoft 365 »** arrive sur *Mes boîtes* au lieu de *Paramètres* :
+  un utilisateur tombait sur « réservée aux administrateurs » juste après s'être connecté.
+- Les messages d'aide (« ajoutez une boîte », « réglez la signature », « pas de serveur d'envoi »)
+  renvoient vers *Mes mails › Mes boîtes*.
+
+### Inchangé, volontairement
+- L'encart **« Application Microsoft »** (identifiants de l'application déclarée chez Microsoft) reste
+  un réglage système : visible des seuls administrateurs, qui retrouvent aussi *Boîtes mail* dans
+  *Paramètres*.
+
+### Étape applicative
+- Aucune.
+
 ## [v1.271.0] — 2026-11-29 — Mails : répondre à tous, transférer, nouveau mail, pièces jointes et modèles
 
 Fin de l'étape 16 du plan mails : la fenêtre « Répondre » de la v1.262.0 devient la fenêtre de
