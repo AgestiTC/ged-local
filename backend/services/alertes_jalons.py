@@ -66,6 +66,7 @@ class JalonADater:
     echeance: str | None
     dossier_slug: str
     dossier_titre: str
+    concerne: str | None = None          # personne concernée ; None = le foyer
 
 
 def alerte(j: JalonADater, aujourdhui: date) -> Evenement | None:
@@ -109,7 +110,7 @@ async def _jalons_ouverts(db: AsyncSession) -> list[JalonADater]:
         sortie.append(JalonADater(
             id=str(j.id), titre=j.titre, date_prevue=date.fromisoformat(iso) if iso else None,
             precise=precise, obligatoire=bool(j.obligatoire), fait=bool(j.fait), heure_debut=j.heure_debut,
-            echeance=j.echeance, dossier_slug=slug, dossier_titre=titre_dossier))
+            echeance=j.echeance, dossier_slug=slug, dossier_titre=titre_dossier, concerne=j.concerne))
     return sortie
 
 

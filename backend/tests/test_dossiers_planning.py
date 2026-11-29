@@ -215,6 +215,20 @@ class TestSuivi:
         assert maj["note_perso"] == "Dossier déposé le 12, relancer en mars"
 
     @pytest.mark.asyncio
+    async def test_personne_concernee(self, client, dossier):
+        """Le briefing vocal dit « Mlb a son examen » au lieu de tutoyer celui qui écoute (29/11/2026)."""
+        async with client as c:
+            j = (await c.post(f"/api/dossiers/{dossier}/jalons",
+                              json={"mois": -3, "titre": "5e examen prénatal", "concerne": "Mlb"})).json()
+            assert j["concerne"] == "Mlb"
+            assert (await c.patch(f"/api/dossiers/jalons/{j['id']}", json={"concerne": "Thomas"})).json()["concerne"] == "Thomas"
+            # Champ vidé = le foyer (null), pas une chaîne vide.
+            assert (await c.patch(f"/api/dossiers/jalons/{j['id']}", json={"concerne": "  "})).json()["concerne"] is None
+            # Sans le champ, rien ne change (cocher un jalon ne l'efface pas).
+            await c.patch(f"/api/dossiers/jalons/{j['id']}", json={"concerne": "Mlb"})
+            assert (await c.patch(f"/api/dossiers/jalons/{j['id']}", json={"fait": True})).json()["concerne"] == "Mlb"
+
+    @pytest.mark.asyncio
     async def test_suppression(self, client, dossier):
         async with client as c:
             j = (await c.post(f"/api/dossiers/{dossier}/jalons",

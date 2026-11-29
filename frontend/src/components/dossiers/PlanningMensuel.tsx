@@ -62,8 +62,11 @@ const jolieDate = (iso: string | null) =>
 
 const JALON_VIDE: JalonInput = {
   mois: 0, titre: '', detail: '', categorie: 'preparation', echeance: '', url: '', obligatoire: false,
-  date_reelle: '', heure_debut: '', heure_fin: '',
+  date_reelle: '', heure_debut: '', heure_fin: '', concerne: '',
 }
+
+/** Liste de suggestions des personnes déjà saisies dans le planning (une seule, partagée par les formulaires). */
+const ID_PERSONNES = 'planning-personnes'
 
 /**
  * Corps de requête à partir du formulaire.
@@ -385,6 +388,14 @@ function ChampsEvenement({ form, setForm, categories }: {
         className="w-full px-3 py-2 text-sm border border-gray-300 rounded-md" />
       <input value={form.url ?? ''} onChange={e => maj({ url: e.target.value })}
         placeholder="https://…" className="w-full px-3 py-2 text-sm border border-gray-300 rounded-md" />
+      <label className="block">
+        <span className={LEGENDE}>Concerne</span>
+        <input value={form.concerne ?? ''} onChange={e => maj({ concerne: e.target.value })}
+          list={ID_PERSONNES} maxLength={80} placeholder="Tout le foyer"
+          aria-label="Personne concernée"
+          title="Qui est concerné (ex. Mlb pour un examen prénatal). Vide = tout le foyer. Le briefing vocal dit alors « Mlb a… » au lieu de tutoyer celui qui écoute."
+          className={CHAMP} />
+      </label>
       <label className="flex items-center gap-2 text-xs text-gray-600">
         <input type="checkbox" checked={form.obligatoire ?? false}
           onChange={e => maj({ obligatoire: e.target.checked })} />
@@ -622,6 +633,7 @@ function FicheJalon({ jalon, mois, slug, categories, onFerme, onChange, onSuppri
     categorie: j.categorie, echeance: j.echeance ?? '', url: j.url ?? '',
     sa: j.sa, obligatoire: j.obligatoire,
     date_reelle: j.date_reelle ?? '', heure_debut: j.heure_debut ?? '', heure_fin: j.heure_fin ?? '',
+    concerne: j.concerne ?? '',
   })
   const [form, setForm] = useState<JalonInput>(() => formDepuis(jalon))
   // La fiche peut rester ouverte pendant qu'on coche : on resynchronise la note si le
@@ -697,6 +709,7 @@ function FicheJalon({ jalon, mois, slug, categories, onFerme, onChange, onSuppri
                 </>
               )}
               {jalon.sa != null && <> · {jalon.sa} SA</>}
+              <> · <span className="text-gray-600">{jalon.concerne ? `pour ${jalon.concerne}` : 'tout le foyer'}</span></>
             </p>
           </div>
           <button type="button" onClick={onFerme} aria-label="Fermer"
@@ -1259,6 +1272,9 @@ export default function PlanningMensuel({ slug, conges }: { slug: string; conges
                           {j.obligatoire && (
                             <span className="text-[10px] uppercase tracking-wide text-red-400">obligatoire</span>
                           )}
+                          {j.concerne && (
+                            <span className="text-[10px] text-violet-500" title="Personne concernée">pour {j.concerne}</span>
+                          )}
                           {j.note_perso && <Pencil size={10} className="text-blue-300" />}
                           {j.url && <ExternalLink size={10} />}
                         </div>
@@ -1277,6 +1293,12 @@ export default function PlanningMensuel({ slug, conges }: { slug: string; conges
       })}
 
       </>)}
+
+      {/* Suggestions du champ « Concerne » : les personnes déjà saisies dans ce planning. */}
+      <datalist id={ID_PERSONNES}>
+        {[...new Set((planning?.mois ?? []).flatMap(m => m.jalons.map(j => j.concerne).filter((p): p is string => !!p)))]
+          .sort((a, b) => a.localeCompare(b, 'fr')).map(p => <option key={p} value={p} />)}
+      </datalist>
 
       {jalonOuvert && (
         <FicheJalon

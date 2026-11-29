@@ -798,6 +798,8 @@ _enregistrer(Prompt(
     "- ce qui est « pour le foyer » ne dit PAS qui est concerné : ne l'attribue jamais à la personne "
     "(ni « tu », ni « ton », ni « ta ») ; dis « pour le foyer » et le nom du dossier, sans deviner de qui il "
     "s'agit ;\n"
+    "- ce qui est « Pour <prénom> » concerne CETTE personne : parle d'elle à la troisième personne "
+    "(« Mlb a son examen dans 3 jours »), jamais avec « tu » ;\n"
     "- un anniversaire est celui de la personne nommée, jamais de celle qui écoute ;\n"
     "- commence par le plus important (rendez-vous avec leur heure, tâches en retard, mails prioritaires) ;\n"
     "- 120 mots au plus, des phrases courtes et chaleureuses, en français ;\n"

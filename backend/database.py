@@ -249,6 +249,8 @@ async def init_db() -> None:
         "ALTER TABLE jalons ADD COLUMN IF NOT EXISTS date_reelle DATE",
         "ALTER TABLE jalons ADD COLUMN IF NOT EXISTS heure_debut TEXT",
         "ALTER TABLE jalons ADD COLUMN IF NOT EXISTS heure_fin TEXT",
+        # Personne concernée par un jalon (vide = le foyer) — briefing vocal, 29/11/2026.
+        "ALTER TABLE jalons ADD COLUMN IF NOT EXISTS concerne TEXT",
         # Hiérarchie des dossiers thématiques (« MON BÉBÉ » → sous-dossiers par tranche d'âge).
         "ALTER TABLE dossiers_thematiques ADD COLUMN IF NOT EXISTS parent_id UUID "
         "REFERENCES dossiers_thematiques(id) ON DELETE CASCADE",

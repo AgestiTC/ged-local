@@ -66,7 +66,8 @@ class Faits:
     taches_retard: list[tuple[str, int]] = field(default_factory=list)              # (titre, jours de retard)
     mails: list[tuple[str, str]] = field(default_factory=list)                      # (expéditeur, objet)
     mails_reste: int = 0
-    jalons: list[tuple[int, str, str]] = field(default_factory=list)                # (dans N jours, titre, dossier)
+    #: (dans N jours, titre, dossier[, personne concernée]) — sans 4ᵉ élément (ou vide) : le foyer.
+    jalons: list[tuple] = field(default_factory=list)
     #: Nom de la personne du briefing (titulaire du jeton). Les rendez-vous, tâches et mails sont les SIENS ;
     #: les jalons des dossiers sont ceux du FOYER, sans personne connue (29/11/2026 : « tu devras passer le
     #: 5e examen prénatal pour ta grossesse », dit à Thomas d'un jalon qui ne le concerne pas).
@@ -117,9 +118,36 @@ def liste_brute(f: Faits) -> str:
                       + " ; ".join(f"{e}, « {o} »" for e, o in f.mails)
                       + (f", et {f.mails_reste} autre{'s' if f.mails_reste > 1 else ''}" if f.mails_reste else "") + ".")
     if f.jalons:
-        # Un jalon de dossier appartient au foyer : la personne concernée n'est pas connue, on le dit.
-        lignes.append(f"{PREFIXE_FOYER} " + " ; ".join(f"{_quand(n)}, {t} (dossier {d})" for n, t, d in f.jalons) + ".")
+        # Chaque jalon dit à qui il se rapporte : la personne du briefing (« Dossiers : »), une personne
+        # nommée (« Pour Mlb : »), ou le foyer quand personne n'est précisé — jamais deviné.
+        groupes: dict[str, list[str]] = {}
+        for jl in f.jalons:
+            n, t, d = jl[0], jl[1], jl[2]
+            qui = personne_jalon(jl)
+            if qui is None:
+                cle = PREFIXE_FOYER
+            elif est_titulaire(qui, f.titulaire):
+                cle = "Dossiers :"
+            else:
+                cle = f"Pour {qui} :"
+            groupes.setdefault(cle, []).append(f"{_quand(n)}, {t} (dossier {d})")
+        for cle, morceaux in groupes.items():
+            lignes.append(f"{cle} " + " ; ".join(morceaux) + ".")
     return "\n".join(lignes)
+
+
+def personne_jalon(jl: tuple) -> str | None:
+    """La personne concernée par un jalon de `Faits.jalons`, ou None (le foyer). PURE."""
+    return (str(jl[3]).strip() or None) if len(jl) > 3 and jl[3] else None
+
+
+def est_titulaire(nom: str | None, titulaire: str | None) -> bool:
+    """« Thomas » désigne-t-il la personne du briefing (« Thomas Clément », « thomas »…) ? Comparaison
+    prudente : le nom entier, ou son premier mot. Dans le doute, ce n'est PAS elle (pas de tutoiement). PURE."""
+    if not nom or not titulaire:
+        return False
+    a, b = nom.strip().casefold(), titulaire.strip().casefold()
+    return a == b or a == b.split()[0] or a.split()[0] == b
 
 
 def sources(f: Faits) -> list[dict]:
@@ -145,8 +173,11 @@ def sources(f: Faits) -> list[dict]:
     s += [el("tache", t, f"en retard de {n} j", "/taches", "titulaire", moi, j - timedelta(days=n))
           for t, n in f.taches_retard]
     s += [el("mail", o, e, "/mails", "titulaire", moi, None) for e, o in f.mails]
-    s += [el("jalon", t, f"{_quand(n)} · {d}", "/dossiers", "inconnue", None, j + timedelta(days=n))
-          for n, t, d in f.jalons]
+    for jl in f.jalons:
+        n, t, d = jl[0], jl[1], jl[2]
+        qui = personne_jalon(jl)
+        concerne = "inconnue" if qui is None else "titulaire" if est_titulaire(qui, moi) else "autre"
+        s.append(el("jalon", t, f"{_quand(n)} · {d}", "/dossiers", concerne, qui, j + timedelta(days=n)))
     return s
 
 
@@ -221,9 +252,13 @@ def verifier_ia(reponse: str | None, liste: str, faits: Faits | None = None) -> 
     if _METEO.search(t):
         return None, "l'IA parlait de la météo, qu'elle ne connaît pas"
     if faits is not None:
-        for _, titre, _ in faits.jalons:
+        for jl in faits.jalons:
+            qui, titre = personne_jalon(jl), jl[1]
+            if est_titulaire(qui, faits.titulaire):
+                continue                     # c'est bien le sien : le tutoiement est juste
             if attribue_au_titulaire(t, titre):
-                return None, f"l'IA attribuait à la personne un élément du foyer (« {titre} »)"
+                a_qui = f"de {qui}" if qui else "du foyer"
+                return None, f"l'IA attribuait à la personne un élément {a_qui} (« {titre} »)"
     return t, None
 
 
@@ -308,8 +343,8 @@ async def collecter(db: AsyncSession, utilisateur_id: uuid.UUID, jour: date) -> 
                 continue
             n = (j.date_prevue - jour).days
             if 0 <= n <= JOURS_JALONS:
-                f.jalons.append((n, j.titre, j.dossier_titre))
-        f.jalons.sort()
+                f.jalons.append((n, j.titre, j.dossier_titre, j.concerne))
+        f.jalons.sort(key=lambda x: (x[0], x[1]))      # la personne (None ou texte) ne se compare pas
     except Exception as e:  # noqa: BLE001 — sans planning lisible, le reste du briefing tient
         log.warning("Briefing : planning des dossiers illisible", erreur=str(e))
     return f
