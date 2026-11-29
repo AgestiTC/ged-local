@@ -6,6 +6,26 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.266.0] — 2026-11-29 — Documents en erreur : la liste, enfin dans l'appli
+
+### Ajouté
+- **« Documents en erreur »** dans *Paramètres › Maintenance*, sous « Rattrapage de nuit ». Le
+  message d'un document en échec n'était visible que sur sa fiche : impossible de lister, par
+  exemple, les 352 fichiers du NAS remplis de zéros. L'écran montre :
+  - les erreurs **regroupées par cause** — fichier rempli de zéros, délai dépassé, service
+    injoignable, fichier refusé par l'extraction, fichier introuvable, menace antivirus… — avec,
+    pour chacune, **ce qu'il faut faire** ;
+  - pour chaque cause, les **dossiers touchés** (partage + premier dossier, ex. `home/[01.Agesti]`),
+    et la liste des fichiers d'un dossier en un clic ;
+  - **CSV** d'un groupe ou de tout (s'ouvre dans Excel, accents compris) ;
+  - **Relancer** : remet le groupe en analyse (après restauration des fichiers, retour d'un
+    service). Ce qui est déjà en file n'est pas doublé ; une fenêtre de confirmation dit combien.
+- Recherche dans Paramètres : « erreur », « fichier nul », « restaurer » mènent à Maintenance.
+
+### Aucune étape applicative
+
+---
+
 ## [v1.265.0] — 2026-11-29 — Agendas : modifier un compte, adresse Synology corrigée seule
 
 ### Ajouté

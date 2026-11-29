@@ -27,6 +27,7 @@ import { useToast } from '../components/common/Toast'
 import { OptionsModeles } from '../components/common/OptionsModeles'
 import { PlageLotsIA } from '../components/settings/PlageLotsIA'
 import { RattrapageNuit } from '../components/settings/RattrapageNuit'
+import { DocumentsEnErreur } from '../components/settings/DocumentsEnErreur'
 import { CategoriesListeFermee } from '../components/settings/CategoriesListeFermee'
 import { ConfirmationSortieInternet } from '../components/common/ConfirmationSortieInternet'
 import { ReglageIaGeco, EntreeInternetIaGeco } from '../components/ia/ReglageIaGeco'
@@ -251,7 +252,8 @@ const SETTINGS_SECTIONS: { id: string; groupe: ThemeParametres; title: string; I
     mots: 'cloche bilan idées évolution mensuel trimestriel' },
   { id: 'set-stats', groupe: 'systeme',       title: 'Statistiques',                     Icon: Database,      color: 'text-blue-600' },
   { id: 'set-recherche', groupe: 'documents',   title: 'Recherche & pertinence',           Icon: Search,        color: 'text-blue-600' },
-  { id: 'set-maintenance', groupe: 'systeme', title: 'Maintenance',                      Icon: AlertTriangle, color: 'text-amber-600' },
+  { id: 'set-maintenance', groupe: 'systeme', title: 'Maintenance',                      Icon: AlertTriangle, color: 'text-amber-600',
+    mots: 'documents en erreur échec fichier nul zéros restaurer relancer rattrapage sauvegarde' },
   { id: 'set-services', groupe: 'ia',    title: 'Services & modèles IA',            Icon: HardDrive,     color: 'text-gray-600' },
   { id: 'set-internet', groupe: 'systeme',    title: 'Demandes Mise à jour internet',    Icon: Globe,         color: 'text-blue-600' },
   { id: 'set-wiki', groupe: 'integrations',        title: 'Wiki BookStack',                   Icon: BookOpen,      color: 'text-purple-600',
@@ -2457,6 +2459,9 @@ export default function SettingsPage() {
 
           {/* Rattrapage de nuit : erreurs, analyse IA et vecteurs manquants (remplace n8n, 18/11/2026) */}
           <RattrapageNuit />
+
+          {/* Documents en erreur : par cause puis par dossier, export CSV, relance (28/11/2026) */}
+          <DocumentsEnErreur />
 
           {/* Prewarm — garder le modèle de rapport chaud (réglable à chaud) */}
           <div className="flex items-center justify-between px-4 py-3 gap-4 border-t border-gray-100">
