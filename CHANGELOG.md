@@ -6,6 +6,37 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.272.0] — 2026-11-29 — Un seul explorateur de dossiers : GED › Dossiers, Sources, Rangement
+
+La GED, les Sources et la Carte du Rangement parcourent maintenant les dossiers avec le même
+explorateur (maquette A choisie par Thomas) : emplacements en cartes à gauche ; à droite, le fil
+d'Ariane, un bandeau de totaux et le tableau trié du plus gros au plus petit, avec la **part écrite en %**
+à côté de la barre.
+
+### Ajouté
+- **GED › Dossiers** (bouton à côté de « Tout afficher ») : la GED dossier par dossier. La part se compte
+  en nombre de documents ; colonnes *Documents*, *Sans texte* (introuvables par la recherche) et *État*
+  (« indexé », « en cours », « en erreur », écrit en toutes lettres). Un clic sur un fichier ouvre sa
+  fiche. L'adresse suit le dossier : *Précédent* remonte d'un niveau, et un lien copié rouvre ce dossier.
+- `GET /api/documents/dossiers` : les compteurs sont calculés par la base (et non plus en rapatriant
+  chaque chemin), avec un index adapté aux recherches par début de chemin. Copies exclues, comme partout.
+
+### Modifié
+- **Sources › Indexés** passe au même rendu. Cocher un dossier retire tout ce qu'il contient : ses
+  sous-dossiers affichent « compris dans la sélection ». La confirmation dit combien de documents
+  partiront. La colonne *Surveillance* (comparer un dossier au NAS à intervalle) est conservée.
+- **Rangement › Carte** : même rendu qu'avant, désormais fourni par l'explorateur commun.
+
+### Corrigé
+- **Retirer un dossier de l'index pouvait en retirer d'autres** : un nom contenant `_` ou `%` (ex.
+  « 100%_net ») retirait aussi les dossiers voisins qui lui ressemblaient (« 100xyz_net »). Seul l'index était
+  touché, jamais les fichiers du NAS.
+
+### Étape applicative
+- Aucune : l'index se crée seul au démarrage du backend (quelques secondes sur la base de prod).
+- Aide à publier par Thomas dans *Matothèque › Utilisation* : `docs/aide/explorateur-dossiers.md`, titre
+  « Parcourir vos documents dossier par dossier ».
+
 ## [v1.271.1] — 2026-11-29 — Mails : « Mes boîtes » ouvert à tous
 
 ### Corrigé

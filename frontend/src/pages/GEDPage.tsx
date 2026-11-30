@@ -3,15 +3,16 @@
  * Barre de recherche + filtres + grille de résultats + panneau détail
  */
 import { useEffect, useRef, useState } from 'react'
-import { Search, X, Tag, FolderOpen, FileText, List, Eye, Download, Copy, Trash2, FolderMinus, Loader2, MonitorPlay, ChevronDown, BookOpen, ExternalLink, Sparkles, Layers, SlidersHorizontal } from 'lucide-react'
+import { Search, X, Tag, FolderOpen, FolderTree, FileText, List, Eye, Download, Copy, Trash2, FolderMinus, Loader2, MonitorPlay, ChevronDown, BookOpen, ExternalLink, Sparkles, Layers, SlidersHorizontal } from 'lucide-react'
 import { clsx } from 'clsx'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useGEDStore } from '../stores/gedStore'
 import { useDocumentStore } from '../stores/documentStore'
 import { useGedSelection } from '../stores/gedSelectionStore'
 import DocumentCard from '../components/ged/DocumentCard'
 import DocumentPreview from '../components/ged/DocumentPreview'
 import AllDocumentsView, { type QuickFilter, type Mode } from '../components/ged/AllDocumentsView'
+import DossiersGED from '../components/ged/DossiersGED'
 import LoadingSpinner from '../components/common/LoadingSpinner'
 import FileIA from '../components/common/FileIA'
 import { refusEnvoiIa } from '../utils/gardeEnvoiIa'
@@ -159,6 +160,15 @@ export default function GEDPage() {
 
   // GED « parcourable par défaut » : on ouvre sur la liste (Tout afficher), pas sur une recherche vide.
   const [showAll, setShowAll] = useState(true)
+  // Vue « Dossiers » (explorateur, 29/11/2026) : portée par l'URL (?vue=dossiers&chemin=…), ce qui donne le
+  // retour arrière et le lien partageable sans état en double.
+  const [params, setParams] = useSearchParams()
+  const vueDossiers = params.get('vue') === 'dossiers'
+  const quitterDossiers = () => { if (params.has('vue') || params.has('chemin')) setParams({}, { replace: true }) }
+  const ouvrirDossiers = () => {
+    setShowAll(false); setQuickFilter(null); setSelectedDocId(null); clearResults(); setAssistantPieces(null)
+    setAfficherProposes(false); setParams({ vue: 'dossiers' })
+  }
   // Filtre rapide piloté par le rail (catégorie/tag), appliqué à la liste sans requête.
   const [quickFilter, setQuickFilter] = useState<QuickFilter | null>(null)
   // Mode de regroupement (remonté d'AllDocumentsView) — sert à masquer le rail Catégories/Tags
@@ -166,7 +176,7 @@ export default function GEDPage() {
   const [groupBy, setGroupBy] = useState<Mode>('none')
   const [tagSearch, setTagSearch] = useState('')   // filtre de la liste de tags (sidebar)
   const [filtresOpen, setFiltresOpen] = useState(false)  // tiroir de filtres sur mobile (< md)
-  const toutAfficher = () => { setShowAll(true); setQuickFilter(null); setSelectedDocId(null); clearResults(); setAssistantPieces(null); setAfficherProposes(false) }
+  const toutAfficher = () => { quitterDossiers(); setShowAll(true); setQuickFilter(null); setSelectedDocId(null); clearResults(); setAssistantPieces(null); setAfficherProposes(false) }
 
   useEffect(() => {
     loadTags()
@@ -327,6 +337,11 @@ export default function GEDPage() {
   // dire. Quand rien n'est pertinent, on le dit — et « Afficher quand même » révèle les
   // proposés déjà en mémoire (aucun second appel réseau).
   const [afficherProposes, setAfficherProposes] = useState(false)
+  // Une recherche (ou une réponse de l'assistant) referme la vue « Dossiers » : ses résultats s'affichent.
+  useEffect(() => {
+    if (vueDossiers && (results.length > 0 || answer || assistantPieces)) quitterDossiers()
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [results, answer, assistantPieces])
   const pertinents = results.filter(r => r.pertinent !== false)
   const visibles = afficherProposes ? results : pertinents
   // Testé sur ce que l'on a CHARGÉ, pas sur le compteur global : si une page ne contenait que
@@ -588,6 +603,18 @@ export default function GEDPage() {
             >
               <List size={14} /> Tout afficher
             </button>
+            <button
+              type="button"
+              onClick={ouvrirDossiers}
+              aria-pressed={vueDossiers}
+              className={clsx(
+                'flex items-center gap-1.5 px-3 py-2 text-sm font-medium rounded-lg border transition-colors',
+                vueDossiers ? 'bg-blue-50 text-blue-700 border-blue-300' : 'text-gray-600 border-gray-200 hover:bg-gray-50',
+              )}
+              title="Parcourir les documents dossier par dossier"
+            >
+              <FolderTree size={14} /> Dossiers
+            </button>
             {(results.length > 0 || query || assistantPieces || answer) && (
               <button
                 type="button"
@@ -704,6 +731,9 @@ export default function GEDPage() {
           {/* Présentation en attente : hors de la barre de sélection, qui disparaît si l'on désélectionne. */}
           {presJobId && <div className="mb-3"><FileIA jobId={presJobId} /></div>}
 
+          {vueDossiers && <DossiersGED onOuvrirDocument={setSelectedDocId} />}
+
+          {!vueDossiers && <>
           {/* ── Mode parcourir (liste + vue groupée + filtre rapide) ── */}
           {showAll && (
             <AllDocumentsView
@@ -914,6 +944,7 @@ export default function GEDPage() {
               )}
             </>
           )}
+          </>}
         </div>
       </div>
 

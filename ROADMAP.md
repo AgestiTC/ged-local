@@ -3155,17 +3155,19 @@ en GED et montré par la page (le Composeur Yealink), et un `manifeste.json` pub
 - [ ] **Étape 3 — Arrêter le double index GED**, une fois le wiki réindexé dans les questions
 - [ ] **Étape 4 — Convention, recette, livraison** (+ suppression du livre BookStack 186, en doublon)
 
-### 🗂️ Épic — Un seul explorateur de dossiers (maquette A) (plan écrit, à coder)
+### 🗂️ Épic — Un seul explorateur de dossiers (maquette A) — **✅ LIVRÉ en v1.272.0** (B, C et Doublons pour plus tard)
 
 Plan : [docs/plan-explorateur-dossiers.md](docs/plan-explorateur-dossiers.md). Sept navigateurs de
 dossiers différents ; cible = la colonne de droite de Rangement › Carte, généralisée. **Partir de `main`.**
 
 - [x] **Étape 0 — Cadrage** *(28/11, Thomas : « go A »)* : D1 maquette A · D2 part en documents dans la GED · D3 B, C et Doublons pour plus tard
-- [ ] **Étape 1 — Extraire `ExplorateurDossiers`** de `CarteInventaire` (Rangement inchangé à l'œil)
-- [ ] **Étape 2 — API `/api/documents/dossiers`** agrégée en SQL (< 500 ms à la racine de NAS-MATO)
-- [ ] **Étape 3 — GED › vue « Dossiers »**
-- [ ] **Étape 4 — Sources** : l'explorateur remplace `IndexedFolders` (désindexation inchangée)
-- [ ] **Étape 5 — Recette, aide, livraison**
+- [x] *(v1.272.0 : `components/explorateur/` — cartes, fil d'Ariane, tableau trié par poids, sélection multiple ; la Carte n'en garde que ses données et colonnes ; ordre identique (taille décroissante puis nom, côté serveur). Contrôle à l'œil AVEC données à faire en prod : la pile jetable n'a pas d'inventaire.)* **Étape 1 — Extraire `ExplorateurDossiers`** de `CarteInventaire` (Rangement inchangé à l'œil)
+- [x] *(v1.272.0 : `services/dossiers_ged.py`, index `chemin text_pattern_ops` (base en en_US.utf8) ; PostgreSQL jetable à 300 000 documents : 160-250 ms à la racine, 78 ms en profondeur. Mesure sur la vraie base de prod à faire après déploiement : refusée en lecture par le garde-fou, à faire avec l'accord de Thomas.)* **Étape 2 — API `/api/documents/dossiers`** agrégée en SQL (< 500 ms à la racine de NAS-MATO)
+- [x] *(v1.272.0 : bouton « Dossiers » à côté de « Tout afficher », `?vue=dossiers&chemin=` dans l'URL, fiche au clic sur un fichier.)* **Étape 3 — GED › vue « Dossiers »**
+- [x] *(v1.272.0 : même composant, nouveau rendu ; dossiers de tête seulement envoyés (le serveur retire déjà tout le dessous) ; LIKE de la désindexation échappé au passage.)* **Étape 4 — Sources** : l'explorateur remplace `IndexedFolders` (désindexation inchangée)
+- [x] *(v1.272.0 : aide `docs/aide/explorateur-dossiers.md`, à publier par Thomas dans Matothèque › Utilisation.)* **Étape 5 — Recette, aide, livraison**
+- [ ] **Désindexation lente** *(constat du 29/11)* : la route supprime document par document par l'ORM — ~50 s pour 42 857 documents. Piste : un `DELETE` SQL par dossier (les clés étrangères sont en `ON DELETE CASCADE`), en tâche de fond pour un très gros dossier.
+- [ ] **Pour plus tard** (décision D3) : maquette B (Créer › Parcourir), maquette C (fenêtre « Choisir un dossier »), Doublons › Copies sur disque dans l'explorateur.
 
 ## 📝 Backlog — idées à cadrer (besoins 4+)
 
