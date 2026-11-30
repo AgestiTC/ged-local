@@ -365,6 +365,24 @@ async def documents_tree(
     return {"prefixe": prefixe, "dossiers": dossiers_out, "fichiers": fichiers}
 
 
+@router.get("/documents/dossiers")
+async def documents_dossiers(
+    chemin: str = Query(default="", max_length=4000,
+                        description="Dossier à ouvrir ('' = les emplacements : sources, wiki, dossiers locaux)"),
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    La GED **dossier par dossier**, agrégée en SQL (explorateur de dossiers, maquette A — plan explorateur,
+    étape 2). Sans `chemin` : les emplacements et leurs compteurs. Avec `chemin` : ses sous-dossiers comptés
+    (documents, sans texte, en cours, en erreur), ses fichiers directs et le fil d'Ariane. Copies exclues.
+    Déclarée AVANT `/documents/{document_id}`, qui avalerait sinon « dossiers ».
+    """
+    from services import dossiers_ged
+    if not chemin:
+        return await dossiers_ged.emplacements(db)
+    return await dossiers_ged.niveau(db, chemin)
+
+
 @router.get("/documents/groups")
 async def document_groups(
     by: str = Query(description="Critère de regroupement : extension | categorie | tag"),

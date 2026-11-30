@@ -406,6 +406,10 @@ async def init_db() -> None:
         "proprietaire_id": "UUID REFERENCES utilisateurs(id) ON DELETE CASCADE"})
     await _migration(["CREATE INDEX IF NOT EXISTS idx_documents_doublon_de ON documents (doublon_de) "
                       "WHERE doublon_de IS NOT NULL"])
+    # Explorateur de dossiers (29/11/2026) : `chemin LIKE 'préfixe%'`. La base est en collation en_US.utf8,
+    # où l'index B-tree ordinaire ne sert PAS un LIKE par préfixe : il faut `text_pattern_ops`.
+    await _migration(["CREATE INDEX IF NOT EXISTS idx_documents_chemin_motif ON documents (chemin text_pattern_ops)"],
+                     timeout="10s")
 
     # Recherche full-text : colonne `tsv` STOCKÉE (générée) sur documents → `ts_rank(tsv,…)` sans
     # recalcul (~20×). ⚠️ On VÉRIFIE le catalogue AVANT l'ALTER (lecture sans verrou) → on ne prend le
