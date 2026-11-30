@@ -14,9 +14,10 @@ chaque source a son intervalle.
 from __future__ import annotations
 
 import asyncio
+import time
 import uuid
 from datetime import datetime, timedelta, timezone
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlsplit
 from xml.etree import ElementTree as ET
 
 import httpx
@@ -33,6 +34,10 @@ log = get_logger(__name__)
 
 JOURS_AVANT, JOURS_APRES = 60, 400
 TAILLE_ICS_MAX = 15_000_000
+# Relecture CalDAV : un serveur qui déroule beaucoup d'événements (Dolibarr, PRO-MIS) prend son temps. 60 s pour
+# lire la réponse, 10 s pour se connecter : un serveur vraiment injoignable reste signalé vite.
+DELAI_LECTURE_S = 60.0
+DELAI_LECTURE = httpx.Timeout(DELAI_LECTURE_S, connect=10.0)
 DELAI_ICS_S = 20.0
 _LOCK = 724100727
 # Transport HTTP de remplacement pour l'iCal (tests : faux serveur). None = réseau réel.
@@ -109,8 +114,13 @@ def analyser_report(corps: bytes, base: str) -> list[dict]:
 
 
 async def lire_caldav(cl: httpx.AsyncClient, url: str, debut: datetime, fin: datetime) -> list[dict]:
+    """La relecture d'un agenda CalDAV sur la fenêtre. Délai PROPRE (`DELAI_LECTURE_S`, 30/11/2026) : un serveur
+    qui doit dérouler beaucoup d'événements (Dolibarr de PRO-MIS) dépassait les 15 s du client DAV et tombait en
+    « Serveur injoignable » alors qu'il répondait. La durée est journalisée, pour juger si le délai suffit."""
+    depart = time.monotonic()
+    hote = urlsplit(url).hostname or "?"
     try:
-        async with cl.stream("REPORT", url, content=_corps_requete(debut, fin), headers={
+        async with cl.stream("REPORT", url, content=_corps_requete(debut, fin), timeout=DELAI_LECTURE, headers={
                 "Depth": "1", "Content-Type": "application/xml; charset=utf-8"}) as rep:
             if rep.status_code in (401, 403):
                 raise ErreurDav("Identifiant ou mot de passe refusé par le serveur.")
@@ -123,8 +133,13 @@ async def lire_caldav(cl: httpx.AsyncClient, url: str, debut: datetime, fin: dat
                 lu.extend(morceau)
                 if len(lu) > TAILLE_ICS_MAX:
                     raise ErreurDav("Agenda trop volumineux pour être relu d'un coup.")
+    except httpx.ReadTimeout as e:
+        log.warning("Agenda CalDAV trop lent", hote=hote, duree_s=round(time.monotonic() - depart, 1))
+        raise ErreurDav(f"Le serveur met trop de temps à envoyer cet agenda (plus de {int(DELAI_LECTURE_S)} s). "
+                        "Il répond, mais trop lentement : réessayez plus tard.") from e
     except httpx.HTTPError as e:
         raise ErreurDav(_message_erreur(e)) from e
+    log.info("Agenda CalDAV relu", hote=hote, duree_s=round(time.monotonic() - depart, 1), octets=len(lu))
     return analyser_report(bytes(lu), url)
 
 

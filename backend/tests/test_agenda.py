@@ -544,3 +544,32 @@ class TestParticipantsRoutes:
         assert [e["titre"] for e in du_contact["a_venir"]] == ["Point travaux"]
         assert [e["titre"] for e in du_contact["passes"]] == ["Visite"]
         assert interdit.status_code == 404
+
+
+# ─── Relecture CalDAV lente (30/11/2026 : Dolibarr de PRO-MIS) ─────────────────────────────
+
+@pytest.mark.asyncio
+async def test_caldav_trop_lent_dit_lentement_pas_injoignable():
+    """Un serveur qui RÉPOND mais trop lentement n'est pas « injoignable » ; le délai de lecture est propre."""
+    vus = {}
+
+    def lent(requete: httpx.Request):
+        vus["timeout"] = requete.extensions.get("timeout")
+        raise httpx.ReadTimeout("trop long", request=requete)
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(lent), timeout=15.0) as cl:
+        with pytest.raises(synchro.ErreurDav) as e:
+            await synchro.lire_caldav(cl, "https://dav.exemple.test/cal/", datetime(2026, 1, 1, tzinfo=timezone.utc),
+                                      datetime(2026, 2, 1, tzinfo=timezone.utc))
+    assert "trop de temps" in str(e.value) and "injoignable" not in str(e.value)
+    assert vus["timeout"]["read"] == synchro.DELAI_LECTURE_S == 60.0     # pas les 15 s du client DAV
+    assert vus["timeout"]["connect"] == 10.0                             # un vrai injoignable reste vite signalé
+
+
+@pytest.mark.asyncio
+async def test_caldav_relecture_normale_inchangee():
+    corps = ('<?xml version="1.0"?><d:multistatus xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav">'
+             '</d:multistatus>').encode()
+    async with httpx.AsyncClient(transport=httpx.MockTransport(lambda r: httpx.Response(207, content=corps))) as cl:
+        assert await synchro.lire_caldav(cl, "https://dav.exemple.test/cal/", datetime(2026, 1, 1, tzinfo=timezone.utc),
+                                         datetime(2026, 2, 1, tzinfo=timezone.utc)) == []
