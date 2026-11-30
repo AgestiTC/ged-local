@@ -1,6 +1,6 @@
 # Plan — Un seul explorateur de dossiers (maquette A)
 
-> **Statut : plan écrit, rien n'est codé** (demande de Thomas le 28/11/2026 : « unifier la navigation
+> **Statut : ✅ étapes 1 à 5 livrées en v1.272.0 (29/11/2026)** — maquettes B, C et Doublons pour plus tard. *(Avant : plan écrit, rien n'est codé)* (demande de Thomas le 28/11/2026 : « unifier la navigation
 > des dossiers… dans Rangement j'aime bien le rendu visuel de la colonne de droite, à garder »).
 > Maquettes : <https://claude.ai/artifact/NgXTuya5kQLHYnvPeoVWFg> — **Thomas a choisi la maquette A**.
 > Format pensé pour `/ecc:plan-orchestrate docs/plan-explorateur-dossiers.md` : une étape = un
