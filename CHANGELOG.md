@@ -6,6 +6,19 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.272.1] — 2026-11-30 — Retirer un dossier de l'index : en une à deux secondes
+
+### Modifié
+- **Sources › Indexés › Retirer de l'index** est passé d'environ **50 secondes à moins de 2 secondes**
+  pour un dossier de 42 857 documents (mesuré sur une base de test PostgreSQL de 300 000 documents).
+  Les documents étaient supprimés un par un ; ils le sont maintenant en une fois par dossier.
+- Même résultat qu'avant : les documents du dossier et tout ce qui leur est rattaché (analyse IA,
+  passages de recherche, versions, tâches) disparaissent de la GED ; les **fichiers du NAS ne sont
+  jamais touchés**.
+
+### Étape applicative
+- Aucune.
+
 ## [v1.272.0] — 2026-11-29 — Un seul explorateur de dossiers : GED › Dossiers, Sources, Rangement
 
 La GED, les Sources et la Carte du Rangement parcourent maintenant les dossiers avec le même

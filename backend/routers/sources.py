@@ -821,21 +821,11 @@ class DeindexRequest(BaseModel):
 @router.post("/sources/{source_id}/deindex", tags=["Sources"])
 async def deindex(source_id: str, body: DeindexRequest, db: AsyncSession = Depends(get_db)) -> dict:
     """Retire de l'index (GED) les documents des dossiers donnés. Ne touche PAS aux fichiers."""
-    from sqlalchemy import or_
-    from routers.documents import _motif_like
+    from services import desindexation
     await _get(db, source_id)  # valide l'existence
-    retires = 0
-    for folder in body.chemins:
-        f = folder.rstrip("/")
-        if not f:
-            continue          # un chemin vide viserait tout ce qui commence par « / »
-        # LIKE ÉCHAPPÉ (29/11/2026) : un dossier « 100%_net » retirait aussi « 100xyz_net/… » de l'index.
-        docs = (await db.execute(
-            select(Document).where(or_(Document.chemin == f, Document.chemin.like(_motif_like(f + "/"), escape="\\")))
-        )).scalars().all()
-        for d in docs:
-            await db.delete(d)
-            retires += 1
+    # En masse (30/11/2026) : cinq DELETE par dossier au lieu de quatre requêtes par document ; même résultat
+    # (dépendances supprimées comme le faisait l'ORM, LIKE échappé). Voir services/desindexation.py.
+    retires = await desindexation.retirer_dossiers(db, body.chemins)
     await db.flush()
     log.info("Désindexation", source=source_id, dossiers=len(body.chemins), docs_retires=retires)
     return {"retires": retires}

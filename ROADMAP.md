@@ -3166,7 +3166,7 @@ dossiers différents ; cible = la colonne de droite de Rangement › Carte, gén
 - [x] *(v1.272.0 : bouton « Dossiers » à côté de « Tout afficher », `?vue=dossiers&chemin=` dans l'URL, fiche au clic sur un fichier.)* **Étape 3 — GED › vue « Dossiers »**
 - [x] *(v1.272.0 : même composant, nouveau rendu ; dossiers de tête seulement envoyés (le serveur retire déjà tout le dessous) ; LIKE de la désindexation échappé au passage.)* **Étape 4 — Sources** : l'explorateur remplace `IndexedFolders` (désindexation inchangée)
 - [x] *(v1.272.0 : aide `docs/aide/explorateur-dossiers.md`, à publier par Thomas dans Matothèque › Utilisation.)* **Étape 5 — Recette, aide, livraison**
-- [ ] **Désindexation lente** *(constat du 29/11)* : la route supprime document par document par l'ORM — ~50 s pour 42 857 documents. Piste : un `DELETE` SQL par dossier (les clés étrangères sont en `ON DELETE CASCADE`), en tâche de fond pour un très gros dossier.
+- [x] *(v1.272.1, 30/11 : `services/desindexation.py`, cinq DELETE par dossier ; PostgreSQL jetable : 42 857 documents (+ métadonnées, embeddings, jobs) en 1,7 s au lieu de ~50 s, aucun job orphelin.)* **Désindexation lente** *(constat du 29/11)* : la route supprime document par document par l'ORM — ~50 s pour 42 857 documents. Piste : un `DELETE` SQL par dossier (les clés étrangères sont en `ON DELETE CASCADE`), en tâche de fond pour un très gros dossier.
 - [ ] **Pour plus tard** (décision D3) : maquette B (Créer › Parcourir), maquette C (fenêtre « Choisir un dossier »), Doublons › Copies sur disque dans l'explorateur.
 
 ## 📝 Backlog — idées à cadrer (besoins 4+)
