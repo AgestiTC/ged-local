@@ -6,6 +6,27 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.272.2] — 2026-11-30 — Agenda : un serveur lent n'est plus « injoignable »
+
+### Corrigé
+- **L'agenda CalDAV de PRO-MIS restait en erreur « Serveur injoignable : délai de réponse dépassé »**
+  depuis qu'il est relié (30/11, 14 h 57). Le serveur répondait, mais il lui faut plus de 15 secondes pour
+  envoyer les rendez-vous de la période relue (60 jours en arrière, 400 en avant). La relecture d'un agenda
+  CalDAV a maintenant **60 secondes** ; la connexion, elle, reste limitée à 10 secondes, pour qu'un serveur
+  vraiment injoignable soit toujours signalé vite.
+- Si un serveur dépasse encore ce délai, le message le dit : « Le serveur met trop de temps à envoyer cet
+  agenda », et non plus « injoignable ». La durée de chaque relecture est notée dans les journaux.
+
+### À savoir
+- Les jalons des dossiers étaient bien publiés dans cet agenda pendant la panne : seule la relecture
+  échouait, et la vue Agenda gardait la copie précédente.
+- Les deux liens iCal PRO-MIS (« Complet » et « Sans label ») sont **le même agenda** : chaque rendez-vous
+  s'affiche donc en double. N'en garder qu'un, dans *Paramètres › Agendas et contacts*.
+
+### Étape applicative
+- Aucune : la prochaine synchronisation (toutes les 16 minutes) se fait avec le nouveau délai, ou tout de
+  suite avec « Synchroniser ».
+
 ## [v1.272.1] — 2026-11-30 — Retirer un dossier de l'index : en une à deux secondes
 
 ### Modifié
