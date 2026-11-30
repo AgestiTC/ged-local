@@ -69,6 +69,21 @@ export interface TreeFile {
   texte_longueur?: number
 }
 
+/** Compteurs d'un dossier de la GED (explorateur de dossiers). */
+export interface CompteursDossier { documents: number; sans_texte: number; en_cours: number; erreurs: number }
+export interface EmplacementGED extends CompteursDossier { chemin: string; libelle: string }
+export interface EmplacementsGED { chemin: ''; emplacements: EmplacementGED[]; totaux: CompteursDossier }
+export interface DossierGED extends CompteursDossier { nom: string; chemin: string }
+export interface FichierGED { id: string; nom: string; chemin: string; statut: string; extension: string | null; exploitable: boolean }
+export interface NiveauGED {
+  chemin: string
+  fil: { libelle: string; chemin: string }[]
+  totaux: CompteursDossier & { dossiers: number; fichiers: number }
+  dossiers: DossierGED[]
+  fichiers: FichierGED[]
+  reste_fichiers: number
+}
+
 export const documentsApi = {
   list: (params?: ListDocumentsParams) =>
     apiClient.get<ListDocumentsResponse>('/documents', { params }).then(r => r.data),
@@ -102,6 +117,13 @@ export const documentsApi = {
     apiClient.get<{ prefixe: string; dossiers: TreeNode[]; fichiers: TreeFile[] }>(
       '/documents/tree', { params: { prefixe, texte } }
     ).then(r => r.data),
+
+  /** Explorateur de dossiers (maquette A) : '' = les emplacements ; sinon le contenu direct du dossier,
+   *  agrégé en SQL (sous-dossiers comptés, fichiers du niveau, fil d'Ariane). Copies exclues. */
+  emplacementsGed: () =>
+    apiClient.get<EmplacementsGED>('/documents/dossiers').then(r => r.data),
+  dossierGed: (chemin: string) =>
+    apiClient.get<NiveauGED>('/documents/dossiers', { params: { chemin } }).then(r => r.data),
 
   // Tous les fichiers sous un préfixe (récursif) → « cocher tout le dossier ».
   treeFlat: (prefixe: string, texte = true) =>
