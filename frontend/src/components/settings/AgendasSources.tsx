@@ -4,7 +4,8 @@
  * Les agendas de la vue unique : ceux des comptes DAV (Synology Calendar, réseau local) et les
  * abonnements iCal par adresse (agenda Gmail : « adresse secrète au format iCal »). Un abonnement
  * iCal est une SORTIE INTERNET : confirmée avant le premier appel ; l'adresse est chiffrée et n'est
- * jamais réaffichée. L'« agenda Matothèque » reçoit les rendez-vous créés dans Matothèque.
+ * jamais réaffichée. L'« agenda Matothèque » reçoit les rendez-vous créés dans Matothèque. Un agenda CalDAV trop
+ * lent à relire (PRO-MIS, 30/11/2026) peut être RELU par son lien iCal ; l'écriture reste en CalDAV.
  */
 import { useCallback, useEffect, useState } from 'react'
 import { AlertTriangle, Link2, Loader2, RefreshCw, Trash2 } from 'lucide-react'
@@ -31,6 +32,8 @@ export default function AgendasSources({ version = 0, apresChangement }: {
   const [dossiers, setDossiers] = useState<AgendaDossier[]>([])
   const [occupe, setOccupe] = useState<string | null>(null)
   const [ics, setIcs] = useState({ libelle: '', url: '', intervalle: '60' })
+  // Lien iCal de relecture saisi, par agenda CalDAV.
+  const [lecture, setLecture] = useState<Record<string, string>>({})
 
   const charger = useCallback(() => agendaApi.sources().then(r => {
     setSources(r.sources)
@@ -74,6 +77,18 @@ export default function AgendasSources({ version = 0, apresChangement }: {
     }, 'Agenda ajouté')
   }
 
+  const reglerLecture = async (s: AgendaSource, url: string) => {
+    if (url && !await confirmerTexte(
+      `Matothèque va relire « ${s.libelle} » sur Internet par ce lien iCal (${hote(url)}), maintenant puis régulièrement. `
+      + "Seule l'adresse est contactée, en lecture : les rendez-vous créés ici et les jalons continuent de s'écrire en CalDAV.",
+      'Continuer')) return
+    await agir(s.id, async () => {
+      const r = await agendaApi.lectureIcal(s.id, url)
+      if (r.erreur) toast.error(r.erreur)
+      setLecture(l => ({ ...l, [s.id]: '' }))
+    }, url ? 'Agenda relu par son lien iCal' : 'Agenda relu en CalDAV')
+  }
+
   return (
     <div className="flex flex-col gap-3 border-t border-gray-100 pt-3 mt-2">
       <h3 className="text-sm font-semibold text-gray-800">Agendas affichés dans « Agenda »</h3>
@@ -88,7 +103,7 @@ export default function AgendasSources({ version = 0, apresChangement }: {
               onChange={e => agir(s.id, () => agendaApi.modifier(s.id, { couleur: e.target.value }))}
               className="w-6 h-6 p-0 border-0 bg-transparent cursor-pointer" />
             <span className="font-medium text-gray-800">{s.libelle}</span>
-            <span className="text-[10px] uppercase text-gray-400">{s.type === 'ics' ? 'iCal · Internet' : 'Synology'}</span>
+            <span className="text-[10px] uppercase text-gray-400">{s.type === 'ics' ? 'iCal · Internet' : s.lecture_ical ? 'CalDAV · relu par iCal' : 'CalDAV'}</span>
             {s.type === 'caldav' && (
               <label className="flex items-center gap-1 text-xs text-gray-600" title="Les rendez-vous créés dans Matothèque s'y écrivent">
                 <input type="radio" name="agenda-ecriture" checked={s.ecriture}
@@ -128,6 +143,38 @@ export default function AgendasSources({ version = 0, apresChangement }: {
                 }}
                 className="p-1 text-gray-400 hover:text-red-600"><Trash2 size={13} /></button>
             </span>
+            {s.type === 'caldav' && (
+              <div className="basis-full pl-8 text-xs text-gray-600">
+                {s.lecture_ical ? (
+                  <span className="flex items-center gap-2">
+                    Relu par son lien iCal (plus rapide) ; l'écriture reste en CalDAV.
+                    <button type="button" disabled={occupe === s.id} onClick={() => reglerLecture(s, '')}
+                      className="text-blue-600 hover:underline disabled:opacity-50">Revenir à la relecture CalDAV</button>
+                  </span>
+                ) : (
+                  <details>
+                    <summary className="cursor-pointer text-gray-500">
+                      Relire par un lien iCal… <span className="text-gray-400">(si le serveur met trop de temps à envoyer l'agenda)</span>
+                    </summary>
+                    <form className="mt-1 flex flex-wrap items-center gap-2"
+                      onSubmit={e => { e.preventDefault(); const u = (lecture[s.id] ?? '').trim(); if (u) reglerLecture(s, u) }}>
+                      <input value={lecture[s.id] ?? ''} onChange={e => setLecture(l => ({ ...l, [s.id]: e.target.value }))}
+                        placeholder="https://…/ics.php?token=… (le lien « Complet » de PRO-MIS par exemple)"
+                        aria-label={`Lien iCal de relecture de ${s.libelle}`}
+                        className="flex-1 min-w-[16rem] text-xs border border-gray-200 rounded-md px-2 py-1" />
+                      <button type="submit" disabled={occupe === s.id || !(lecture[s.id] ?? '').trim()}
+                        className="text-xs px-2.5 py-1 rounded-md bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50">
+                        Utiliser ce lien
+                      </button>
+                    </form>
+                    <p className="mt-1 text-[11px] text-gray-400">
+                      Le lien est chiffré et n'est jamais réaffiché. Si un abonnement iCal du même agenda existe déjà
+                      ci-dessous, retirez-le : sinon ses rendez-vous s'affichent en double.
+                    </p>
+                  </details>
+                )}
+              </div>
+            )}
             {s.ecriture && s.type === 'caldav' && dossiers.length > 0 && (
               <div className="basis-full flex flex-col gap-1 pl-8 pt-1">
                 <p className="text-[11px] text-gray-500">

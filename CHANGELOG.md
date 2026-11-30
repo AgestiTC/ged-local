@@ -6,6 +6,31 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.273.0] — 2026-11-30 — Agenda : relire un agenda CalDAV par son lien iCal (PRO-MIS)
+
+La v1.272.2 a donné 60 secondes à la relecture CalDAV : ce n'est pas assez pour PRO-MIS (mesuré en prod :
+abandon à 60,1 s). Son module CalDAV relit tous les événements du compte à chaque demande, alors que son lien
+iCal répond aussitôt.
+
+### Ajouté
+- **« Relire par un lien iCal… »** sous chaque agenda CalDAV, dans *Paramètres › Agendas et contacts*. La
+  **relecture** passe par le lien iCal, l'**écriture** reste en CalDAV : les rendez-vous créés dans
+  Matothèque et les jalons des dossiers continuent d'arriver dans PRO-MIS, et ce que Matothèque a écrit
+  reste **modifiable et supprimable** depuis l'agenda. Les rendez-vous créés directement dans PRO-MIS
+  s'affichent en lecture seule. « Revenir à la relecture CalDAV » annule.
+- Le lien est vérifié (lu une fois) avant d'être enregistré, **chiffré**, et jamais réaffiché. C'est une
+  sortie Internet : elle est confirmée avant le premier appel.
+
+### Modifié
+- Un agenda CalDAV n'est plus étiqueté « Synology » quel que soit son serveur : il porte « CalDAV » (ou
+  « CalDAV · relu par iCal »).
+
+### Étape applicative (Thomas)
+1. *Paramètres › Agendas et contacts* › agenda **PRO-MIS** (CalDAV) › **Relire par un lien iCal…** : coller
+   le lien « Complet » de PRO-MIS, puis **Utiliser ce lien**.
+2. **Retirer les deux abonnements iCal PRO-MIS** (« Complet » et « Sans label ») de la liste : c'est le
+   même agenda, sinon chaque rendez-vous s'afficherait deux ou trois fois.
+
 ## [v1.272.2] — 2026-11-30 — Agenda : un serveur lent n'est plus « injoignable »
 
 ### Corrigé

@@ -573,3 +573,55 @@ async def test_caldav_relecture_normale_inchangee():
     async with httpx.AsyncClient(transport=httpx.MockTransport(lambda r: httpx.Response(207, content=corps))) as cl:
         assert await synchro.lire_caldav(cl, "https://dav.exemple.test/cal/", datetime(2026, 1, 1, tzinfo=timezone.utc),
                                          datetime(2026, 2, 1, tzinfo=timezone.utc)) == []
+
+
+# ─── Agenda CalDAV relu par son lien iCal (30/11/2026 : PRO-MIS) ───────────────────────────
+
+ICS_PROMIS = "https://mis.exemple.test/custom/cdav/ics.php?token=fictif"
+
+
+@pytest.mark.asyncio
+async def test_caldav_relu_par_lien_ical_ecriture_inchangee(client, db_session, faux, monkeypatch):
+    """Relu par le lien iCal : plus de REPORT ; ce que Matothèque a écrit reste modifiable et supprimable (son
+    adresse CalDAV est retrouvée par l'UID) ; un rendez-vous propre au fournisseur reste en lecture seule."""
+    monkeypatch.setattr(synchro, "fenetre", lambda maintenant=None: NOV)
+    app, c = client
+    camille = await _personne(db_session, "Camille")
+    compte = await _compte(db_session, camille)
+    _en_tant_que(app, camille)
+    async with c:
+        dav = (await c.post("/api/agenda/sources/caldav", json={"dav_compte_id": str(compte.id), "url": AGENDA})).json()
+        cree = (await c.post("/api/agenda/evenements", json={
+            "titre": "Notaire", "debut": "2026-12-03T14:00:00+01:00", "fin": "2026-12-03T15:00:00+01:00"})).json()
+        # Le lien iCal du fournisseur rend ce qu'il y a sur le serveur (dont « Notaire ») ET ses propres RDV.
+        texte_notaire = next(v for _e, v in faux.dav.values() if "Notaire" in v)
+        ev_notaire = texte_notaire.split("BEGIN:VEVENT", 1)[1].split("END:VEVENT", 1)[0]
+        faux.ics[ICS_PROMIS] = _cal("BEGIN:VEVENT" + ev_notaire + "END:VEVENT\r\n" + _ev(
+            "UID:promis-42", "DTSTART:20261204T080000Z", "DTEND:20261204T090000Z", "SUMMARY:Réunion PRO-MIS"))
+        refus = await c.put(f"/api/agenda/sources/{dav['id']}/lecture-ical", json={"url": "https://calendar.exemple.test/page.html"})
+        regle = await c.put(f"/api/agenda/sources/{dav['id']}/lecture-ical", json={"url": ICS_PROMIS})
+        avant = len(faux.requetes)
+        sy = (await c.post(f"/api/agenda/sources/{dav['id']}/synchroniser")).json()
+        reports = [m for m, _u in faux.requetes[avant:] if m == "REPORT"]
+        evs = (await c.get("/api/agenda/evenements", params=DECEMBRE)).json()["evenements"]
+        assert sy.get("erreur") is None, sy
+        notaire = next(e for e in evs if e["titre"] == "Notaire")
+        promis = next(e for e in evs if e["titre"] == "Réunion PRO-MIS")
+        modif = await c.put(f"/api/agenda/evenements/{notaire['id']}", json={
+            "titre": "Notaire (déplacé)", "debut": "2026-12-03T16:00:00+01:00", "fin": "2026-12-03T17:00:00+01:00"})
+        lecture_seule = await c.delete(f"/api/agenda/evenements/{promis['id']}")
+        source = next(s for s in (await c.get("/api/agenda/sources")).json()["sources"] if s["id"] == dav["id"])
+        retire = await c.put(f"/api/agenda/sources/{dav['id']}/lecture-ical", json={"url": ""})
+        avant = len(faux.requetes)
+        await c.post(f"/api/agenda/sources/{dav['id']}/synchroniser")
+        reports_apres = [m for m, _u in faux.requetes[avant:] if m == "REPORT"]
+    assert refus.status_code == 422                                          # pas un agenda : refusé
+    assert regle.status_code == 200 and regle.json()["lecture_ical"] is True
+    assert "url_lecture" not in regle.json() and ICS_PROMIS not in regle.text  # le lien secret n'est jamais rendu
+    assert reports == []                                                     # plus de relecture CalDAV
+    assert notaire["modifiable"] and notaire["supprimable"] and not promis["supprimable"]
+    assert modif.status_code == 200, modif.text
+    assert any("Notaire (déplacé)" in v for _e, v in faux.dav.values())       # l'écriture reste en CalDAV
+    assert lecture_seule.status_code == 409
+    assert source["lecture_ical"] is True and cree["supprimable"] is True
+    assert retire.json()["lecture_ical"] is False and reports_apres == ["REPORT"]

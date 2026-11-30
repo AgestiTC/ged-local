@@ -143,12 +143,38 @@ async def lire_caldav(cl: httpx.AsyncClient, url: str, debut: datetime, fin: dat
     return analyser_report(bytes(lu), url)
 
 
+async def hrefs_connus(db, source) -> dict[str, str]:
+    """UID → adresse CalDAV de ce que MATOTHÈQUE a écrit dans cet agenda : les rendez-vous créés ici (copie
+    locale précédente) et les jalons publiés (`jalon-<id>@matotheque`, cf. `routers.dossiers._vevent`)."""
+    from models.agenda import AgendaEvenement, AgendaPublication
+    connus: dict[str, str] = {}
+    for uid, href in (await db.execute(select(AgendaEvenement.uid, AgendaEvenement.href).where(
+            AgendaEvenement.source_id == source.id, AgendaEvenement.href.isnot(None)))).all():
+        if uid:
+            connus[uid] = href
+    for jalon_id, href in (await db.execute(select(AgendaPublication.jalon_id, AgendaPublication.href).where(
+            AgendaPublication.source_id == source.id))).all():
+        connus[f"jalon-{jalon_id}@matotheque"] = href
+    return connus
+
+
+async def _par_lien_ical(db, source, debut: datetime, fin: datetime) -> list[dict]:
+    """Agenda CalDAV RELU par son lien iCal (30/11/2026) : le CalDAV de PRO-MIS (Dolibarr) dépasse la minute en
+    relecture, son lien iCal répond aussitôt. Ce que Matothèque a écrit garde son adresse CalDAV (modification et
+    suppression possibles) ; l'etag est relu sur le serveur au moment de modifier. Le reste est en lecture seule."""
+    contenu = await telecharger_ics(crypto.decrypt(source.url_lecture_chiffree or "") or "")
+    connus = await hrefs_connus(db, source)
+    return [{**o, "href": connus.get(o["uid"] or ""), "etag": None} for o in ical.occurrences(contenu, debut, fin)]
+
+
 async def evenements_de(db, source, debut: datetime, fin: datetime) -> list[dict]:
     """Les occurrences d'une source dans [debut, fin[, avec href / etag pour le CalDAV. Lève ErreurDav."""
     try:
         if source.type == "ics":
             contenu = await telecharger_ics(crypto.decrypt(source.url_chiffree or "") or "")
             return ical.occurrences(contenu, debut, fin)
+        if source.url_lecture_chiffree:
+            return await _par_lien_ical(db, source, debut, fin)
         from models.dav import DavCompte
         compte = await db.get(DavCompte, source.dav_compte_id)
         if compte is None:

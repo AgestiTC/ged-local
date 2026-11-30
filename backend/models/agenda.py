@@ -37,6 +37,9 @@ class AgendaSource(Base):
     url: Mapped[str | None] = mapped_column(Text)                           # collection CalDAV (en clair)
     # Adresse iCal CHIFFRÉE : l'« adresse secrète » de Google donne accès à l'agenda à qui la connaît.
     url_chiffree: Mapped[str | None] = mapped_column(Text)
+    # Agenda CalDAV RELU par son lien iCal (30/11/2026, PRO-MIS) : son serveur écrit vite mais met plus d'une
+    # minute à répondre à une relecture CalDAV. L'écriture reste en CalDAV. Lien CHIFFRÉ, jamais rendu.
+    url_lecture_chiffree: Mapped[str | None] = mapped_column(Text)
     intervalle_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=30)
     derniere_synchro: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     erreur: Mapped[str | None] = mapped_column(Text)
