@@ -822,12 +822,16 @@ class DeindexRequest(BaseModel):
 async def deindex(source_id: str, body: DeindexRequest, db: AsyncSession = Depends(get_db)) -> dict:
     """Retire de l'index (GED) les documents des dossiers donnés. Ne touche PAS aux fichiers."""
     from sqlalchemy import or_
+    from routers.documents import _motif_like
     await _get(db, source_id)  # valide l'existence
     retires = 0
     for folder in body.chemins:
         f = folder.rstrip("/")
+        if not f:
+            continue          # un chemin vide viserait tout ce qui commence par « / »
+        # LIKE ÉCHAPPÉ (29/11/2026) : un dossier « 100%_net » retirait aussi « 100xyz_net/… » de l'index.
         docs = (await db.execute(
-            select(Document).where(or_(Document.chemin == f, Document.chemin.like(f + "/%")))
+            select(Document).where(or_(Document.chemin == f, Document.chemin.like(_motif_like(f + "/"), escape="\\")))
         )).scalars().all()
         for d in docs:
             await db.delete(d)

@@ -90,6 +90,19 @@ async def test_wiki_et_route(corpus, client):
     assert rep.status_code == 200 and rep.json()["totaux"]["dossiers"] == 2
 
 
+@pytest.mark.asyncio
+async def test_desindexer_echappe_le_like_et_retire_tout_le_contenu(corpus, client):
+    """Retirer « 100%_net » ne retire pas « 100xxnet » (LIKE échappé) ; « Factures » part avec ses sous-dossiers."""
+    from sqlalchemy import select
+    source = (await corpus.execute(select(Source))).scalars().first()
+    r = await client.post(f"/api/sources/{source.id}/deindex", json={"chemins": [f"{HOTE}/home/100%_net", f"{HOTE}/home/Factures"]})
+    assert r.status_code == 200 and r.json()["retires"] == 5
+    corpus.expire_all()
+    restants = set((await corpus.execute(select(Document.chemin))).scalars().all())
+    assert f"{HOTE}/home/100xxnet/b.pdf" in restants
+    assert not any(c.startswith(f"{HOTE}/home/Factures") for c in restants)
+
+
 def test_prefixe_et_fil():
     assert dossiers_ged.prefixe_de("wiki://") == "wiki://"
     assert dossiers_ged.prefixe_de(f"{HOTE}/home") == f"{HOTE}/home/"
