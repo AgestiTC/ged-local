@@ -9,10 +9,15 @@
  * page a gagné l'onglet « Aide à la déclaration » : la fonctionnalité était livrée et invisible
  * pour une raison sans rapport avec elle. La condition couvre désormais les DEUX onglets
  * (leçon v1.84.3).
+ *
+ * Menu RÉDUIT (02/12/2026, demande de Thomas) : sur ordinateur, un clic sur le logo réduit le menu à ses
+ * icônes (56 px) — elles restent cliquables, leur nom s'affiche au survol ; le bouton ⟩ en bas le rouvre.
+ * Choix mémorisé sur l'appareil. Sur téléphone (tiroir), rien ne change : toutes les classes de réduction
+ * portent le préfixe `md:`.
  */
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { BookOpen, BookText, BookUser, CalendarDays, CheckSquare, Boxes, ChevronDown, Copy, ExternalLink, Folder, HardDrive, Layers, LayoutGrid, Library, Link2, Mail, Notebook, PenSquare, FolderOpen, ScanLine, Settings, Upload, X } from 'lucide-react'
+import { BookOpen, BookText, BookUser, CalendarDays, CheckSquare, Boxes, ChevronDown, ChevronRight, Copy, ExternalLink, Folder, HardDrive, Layers, LayoutGrid, Library, Link2, Mail, Notebook, PenSquare, FolderOpen, ScanLine, Settings, Upload, X } from 'lucide-react'
 import { dossiersApi, fiscaliteApi, systemApi, type DossierResume } from '../../api'
 import { DOSSIERS_MAJ } from '../../utils/evenements'
 import Logo from './Logo'
@@ -20,6 +25,19 @@ import { MentionSidebar } from '../ia/BadgesIa'
 import { useIaDestinationStore } from '../../stores/iaDestinationStore'
 import { useAuthStore } from '../../stores/authStore'
 import { cheminReserveAdmin, estAdmin } from '../../utils/acces'
+
+/** Clé du choix « menu réduit », par appareil. */
+export const CLE_MENU_REDUIT = 'mtq_menu_reduit'
+
+/** Ordinateur (≥ 768 px, le `md:` de Tailwind) : seul cas où le menu se réduit. Sur téléphone, le logo du tiroir ne
+ *  doit pas réduire un menu qu'on retrouverait réduit sur l'ordinateur. */
+function ecranLarge(): boolean {
+  try { return window.matchMedia('(min-width: 768px)').matches } catch { return true }
+}
+
+function lireReduit(): boolean {
+  try { return localStorage.getItem(CLE_MENU_REDUIT) === 'true' } catch { return false }
+}
 
 export default function Sidebar({ drawerOpen = false, onClose }: { drawerOpen?: boolean; onClose?: () => void }) {
   const location = useLocation()
@@ -37,6 +55,12 @@ export default function Sidebar({ drawerOpen = false, onClose }: { drawerOpen?: 
   const [fiscaliteDispo, setFiscaliteDispo] = useState(false)
   // État déplié/replié du menu Wiki, mémorisé entre les visites.
   const [wikiOpen, setWikiOpen] = useState(() => localStorage.getItem('mtq_wiki_open') !== 'false')
+  // Menu réduit à ses icônes (ordinateur seulement), mémorisé sur l'appareil.
+  const [reduit, setReduit] = useState(lireReduit)
+  const changerReduit = (v: boolean) => {
+    setReduit(v)
+    try { localStorage.setItem(CLE_MENU_REDUIT, String(v)) } catch { /* navigation privée : le choix ne dure que la visite */ }
+  }
 
   // ── Arborescence des dossiers thématiques ────────────────────────────────
   // Racines chargées d'emblée ; sous-dossiers à la demande. Une barre latérale de 208 px
@@ -115,26 +139,36 @@ export default function Sidebar({ drawerOpen = false, onClose }: { drawerOpen?: 
     { to: '/admin', label: 'Administration', Icon: LayoutGrid, show: adminCount > 0 || fiscaliteDispo },
   ].filter(i => i.show && (admin || !cheminReserveAdmin(i.to)))
 
+  // Réduit : l'icône seule, centrée (ordinateur seulement — `md:`).
   const cls = (active: boolean) =>
-    `flex items-center gap-2.5 px-3 py-2 rounded-md text-sm transition-colors ${
+    `flex items-center gap-2.5 px-3 py-2 rounded-md text-sm transition-colors ${reduit ? 'md:justify-center md:px-0' : ''} ${
       active ? 'bg-blue-600 text-white' : 'text-gray-300 hover:bg-gray-800 hover:text-white'
     }`
+  // Le texte d'une entrée disparaît en mode réduit ; son nom reste en infobulle (`title`) et pour les lecteurs d'écran.
+  const texte = reduit ? 'md:sr-only' : ''
+  const titre = (label: string) => (reduit ? label : undefined)
 
   // « Dossiers » est actif sur la liste ET sur n'importe quel dossier ouvert.
   const dansDossiers = location.pathname === '/dossiers' || location.pathname.startsWith('/dossiers/')
 
   return (
-    <nav className={
-      // Desktop (≥ md) : colonne fixe. Mobile : tiroir off-canvas glissant, masqué par défaut.
+    <nav aria-label="Menu principal" className={
+      // Desktop (≥ md) : colonne fixe (208 px, ou 56 px réduite). Mobile : tiroir off-canvas glissant, masqué par défaut.
       'w-60 max-w-[80vw] bg-gray-900 text-white flex flex-col shrink-0 z-40 ' +
-      'fixed inset-y-0 left-0 transform transition-transform duration-200 md:static md:translate-x-0 md:w-52 ' +
+      'fixed inset-y-0 left-0 transform transition-[transform,width] duration-200 md:static md:translate-x-0 ' +
+      (reduit ? 'md:w-14 ' : 'md:w-52 ') +
       (drawerOpen ? 'translate-x-0' : '-translate-x-full')
     }>
-      <div className="p-4 border-b border-gray-700 flex items-center justify-between shrink-0">
+      <div className={`p-4 border-b border-gray-700 flex items-center justify-between shrink-0 ${reduit ? 'md:px-0 md:justify-center' : ''}`}>
         <div className="flex items-center gap-2.5">
-          {/* En thème sombre, on atténue le badge (feuilles blanches pleines) pour retirer la sur-brillance. */}
-          <Logo size={32} className="shrink-0 dark:brightness-75" />
-          <div>
+          {/* Clic sur le logo = réduire le menu (ordinateur). En mode réduit, il ne fait rien : on rouvre par ⟩. */}
+          <button type="button" onClick={() => { if (!reduit && ecranLarge()) changerReduit(true) }}
+            title={reduit ? 'Matothèque' : 'Réduire le menu'} aria-label={reduit ? 'Matothèque' : 'Réduire le menu'}
+            className={`shrink-0 rounded-md ${reduit ? 'cursor-default' : 'md:hover:opacity-80 md:cursor-pointer'}`}>
+            {/* En thème sombre, on atténue le badge (feuilles blanches pleines) pour retirer la sur-brillance. */}
+            <Logo size={32} className="shrink-0 dark:brightness-75" />
+          </button>
+          <div className={reduit ? 'md:hidden' : ''}>
             <h1 className="font-bold text-base tracking-tight">Matothèque</h1>
             <p className="text-xs text-gray-500 mt-0.5"><MentionSidebar version={version ?? ''} destination={destination} /></p>
           </div>
@@ -146,30 +180,30 @@ export default function Sidebar({ drawerOpen = false, onClose }: { drawerOpen?: 
       </div>
       {/* La liste défile quand le menu dépasse la hauteur de l'écran (dossiers et wiki dépliés) :
           sans `min-h-0`, un enfant flex ne rétrécit pas sous son contenu et le bas était coupé. */}
-      <ul className="flex-1 min-h-0 overflow-y-auto [scrollbar-width:thin] [scrollbar-color:#4b5563_transparent] p-2 space-y-0.5">
+      <ul className={`flex-1 min-h-0 overflow-y-auto [scrollbar-width:thin] [scrollbar-color:#4b5563_transparent] p-2 space-y-0.5 ${reduit ? 'md:px-1.5' : ''}`}>
         {items.map(({ to, label, Icon }) => to === '/dossiers' ? (
           /* Dossiers — le lien reste un lien (on clique le mot pour aller à la liste) ;
              seul le chevron déplie l'arborescence. Mélanger les deux gestes sur la même
-             zone est le défaut classique de ces menus. */
+             zone est le défaut classique de ces menus. Réduit : le lien seul. */
           <li key={to}>
             <div className={`flex items-center rounded-md ${dansDossiers ? 'bg-blue-600' : ''}`}>
-              <Link to={to} className={`flex-1 min-w-0 ${cls(dansDossiers)}`}>
-                <Icon size={15} />
-                <span className="truncate">{label}</span>
+              <Link to={to} title={titre(label)} className={`flex-1 min-w-0 ${cls(dansDossiers)}`}>
+                <Icon size={15} className="shrink-0" />
+                <span className={`truncate ${texte}`}>{label}</span>
               </Link>
               {racines.length > 0 && (
                 <button type="button"
                   onClick={() => setDossiersOpen(o => { localStorage.setItem('mtq_dossiers_open', String(!o)); return !o })}
                   aria-expanded={dossiersOpen}
                   title={dossiersOpen ? "Replier l'arborescence" : "Déplier l'arborescence"}
-                  className="px-2 py-2 text-gray-500 hover:text-white">
+                  className={`px-2 py-2 text-gray-500 hover:text-white ${reduit ? 'md:hidden' : ''}`}>
                   <ChevronDown size={14} className={`transition-transform ${dossiersOpen ? '' : '-rotate-90'}`} />
                 </button>
               )}
             </div>
 
             {dossiersOpen && racines.length > 0 && (
-              <ul className="mt-0.5 ml-4 pl-2 border-l border-gray-800 space-y-0.5">
+              <ul className={`mt-0.5 ml-4 pl-2 border-l border-gray-800 space-y-0.5 ${reduit ? 'md:hidden' : ''}`}>
                 {racines.map(d => (
                   <li key={d.id}>
                     <div className="flex items-center rounded-md">
@@ -213,17 +247,26 @@ export default function Sidebar({ drawerOpen = false, onClose }: { drawerOpen?: 
         ) : (
           <li key={to}>
             {/* Actif aussi sur les sous-routes (ex. /dossiers/devenir-parent), sauf pour « / ». */}
-            <Link to={to} className={cls(location.pathname === to || (to !== '/' && location.pathname.startsWith(to + '/')))}>
-              <Icon size={15} />
-              <span>{label}</span>
+            <Link to={to} title={titre(label)}
+              className={cls(location.pathname === to || (to !== '/' && location.pathname.startsWith(to + '/')))}>
+              <Icon size={15} className="shrink-0" />
+              <span className={texte}>{label}</span>
             </Link>
           </li>
         ))}
 
         {/* Wiki — groupe dépliable : « Publier » (page interne) + « Ouvrir WIKI » (BookStack
-            externe). Affiché seulement si BookStack est configuré. */}
+            externe). Affiché seulement si BookStack est configuré. Réduit : l'icône mène à la liste des livres. */}
+        {bookstackUrl && reduit && (
+          <li className="hidden md:block">
+            <Link to="/wiki/livres" title="Wiki" className={cls(location.pathname.startsWith('/wiki'))}>
+              <BookOpen size={15} className="shrink-0" />
+              <span className="sr-only">Wiki</span>
+            </Link>
+          </li>
+        )}
         {bookstackUrl && (
-          <li>
+          <li className={reduit ? 'md:hidden' : ''}>
             <button
               type="button"
               onClick={() => setWikiOpen(o => { localStorage.setItem('mtq_wiki_open', String(!o)); return !o })}
@@ -262,15 +305,28 @@ export default function Sidebar({ drawerOpen = false, onClose }: { drawerOpen?: 
         )}
 
         {admin && <li>
-          <Link to="/settings" className={cls(location.pathname === '/settings')}>
-            <Settings size={15} />
-            <span>Paramètres</span>
+          <Link to="/settings" title={titre('Paramètres')} className={cls(location.pathname === '/settings')}>
+            <Settings size={15} className="shrink-0" />
+            <span className={texte}>Paramètres</span>
           </Link>
         </li>}
       </ul>
-      <div className="p-3 border-t border-gray-700 text-xs text-gray-500 shrink-0">
-        Ollama · Tika · pgvector
-      </div>
+      {reduit ? (
+        <>
+          {/* Téléphone : le pied habituel. Ordinateur : le bouton ⟩ qui rouvre le menu. */}
+          <div className="p-3 border-t border-gray-700 text-xs text-gray-500 shrink-0 md:hidden">Ollama · Tika · pgvector</div>
+          <div className="hidden md:flex justify-center p-2 border-t border-gray-700 shrink-0">
+            <button type="button" onClick={() => changerReduit(false)} title="Rouvrir le menu" aria-label="Rouvrir le menu"
+              className="p-2 rounded-md text-gray-400 hover:bg-gray-800 hover:text-white">
+              <ChevronRight size={16} />
+            </button>
+          </div>
+        </>
+      ) : (
+        <div className="p-3 border-t border-gray-700 text-xs text-gray-500 shrink-0">
+          Ollama · Tika · pgvector
+        </div>
+      )}
     </nav>
   )
 }

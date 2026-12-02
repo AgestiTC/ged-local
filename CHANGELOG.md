@@ -6,6 +6,21 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.275.0] — 2026-12-02 — Menu réduit : un clic sur le logo
+
+### Ajouté
+- **Un clic sur le logo Matothèque réduit le menu de gauche à ses icônes** (56 px au lieu de 208), sur
+  ordinateur. Les icônes restent cliquables, leur nom s'affiche au survol et la page en cours reste
+  surlignée. Le bouton **⟩** en bas de la colonne le rouvre.
+- Le choix est **mémorisé sur l'appareil** : le menu reste réduit d'une page à l'autre et après un
+  rechargement.
+- En mode réduit, Dossiers et Wiki n'affichent que leur icône (Wiki mène à la liste des livres) ; on
+  rouvre le menu pour leurs sous-menus.
+- **Sur téléphone, rien ne change** : le menu reste le tiroir qui s'ouvre avec ☰.
+
+### Étape applicative
+- Aucune.
+
 ## [v1.274.0] — 2026-12-02 — Agenda : renommer un agenda
 
 ### Ajouté
