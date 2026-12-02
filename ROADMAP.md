@@ -1708,6 +1708,13 @@ démarrage. Le reste du LXC répondait : ni disque (27 %), ni mémoire (pas de c
     **1,3 Go pour les 4 workers de netbox** ; et le **runner Gitea Actions de NetSight** exécute ses
     jobs de CI (`go vet`…) **sur ce même LXC, sans plafond mémoire** — pic imprévisible à côté de la
     prod. Pistes Thomas : déplacer netbox et le runner, ou plafonner le runner ; +RAM du LXC.
+  - **Suivi du 02/12/2026 (lecture seule)** : **aucun OOM depuis le 25/11** ; gels de la vigie (journal
+    système, les journaux Docker étant effacés à chaque déploiement) : 20 le 25/11, puis 7, 4, 9, 6, 1 le 30/11,
+    **0 les 01-02/12** — contre ~240/semaine avant les plafonds. Un seul au-delà de 10 s : 27,4 s le 26/11 à
+    01 h 06 (nuit). Charge au calme 3 à 4,8 sur 2 cœurs, pression CPU 4-20 %. **Le risque restant est la
+    marge** : swap toujours plein (2 047/2 048 Mo), dont 1,3 Go pour les 4 workers de **netbox**, qui
+    n'appartient pas à Matothèque — le prochain pic n'a plus de réserve. Décision Thomas (Proxmox) : RAM du
+    LXC 102 (6 → 8 Go), et/ou 2 cœurs de plus, et/ou netbox ailleurs.
 - [x] *(audit 24/11 : livré v1.178.0 : verrou consultatif autour de create_all (database.py).)* Course au démarrage sur base VIDE (les deux process créent le schéma en même temps,
   l'un meurt puis repart) — bénin en prod, à sérialiser (verrou consultatif) un jour.
 
@@ -3280,7 +3287,7 @@ Pistes retenues, à prioriser/chiffrer avant d'en faire des phases :
     - [ ] **2 — Suppression d'une sauvegarde protégée par mot de passe** : bouton « Supprimer » par ligne
       du tableau, **garde-fou = mot de passe** (créer d'abord un **mot de passe de protection des backups**
       dédié). Empêche une suppression accidentelle/malveillante d'un dump.
-    - [ ] **3 — Sauvegarder sur le NAS / emplacement réseau** : au-delà de `BACKUP_DIR` (montage LXC),
+    - [-] *(SANS OBJET, 02/12/2026 : Proxmox Backup Server sauvegarde chaque nuit le LXC 102 ENTIER, dumps compris, sur le NAS — confirmé par Thomas.)* **3 — Sauvegarder sur le NAS / emplacement réseau** : au-delà de `BACKUP_DIR` (montage LXC),
       prévoir une **connexion réseau configurable** (SMB/NFS/…) depuis l'UI pour écrire les dumps sur le
       NAS ou un autre stockage — recoupe « Montage NAS externe » ci-dessus, mais **piloté depuis l'appli**.
       *(⚠️ 100 % local : cette connexion réseau reste sur le LAN — pas de sortie Internet.)*
