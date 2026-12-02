@@ -844,6 +844,20 @@ c'est ce qui rend `docker compose pull` suffisant côté schéma.
 - **État d'une tâche = en base, jamais en mémoire** : le backend tourne avec `uvicorn --workers 2`.
   Un dict par process n'est vu que par la moitié des requêtes (comparatif et rapport libre,
   corrigés en v1.110/v1.111). Toute génération longue passe par le worker durable.
+- **Journaux de prod : chercher dans `journalctl` du LXC, pas `docker compose logs`** *(02/12/2026)*. Le pilote
+  de journaux est `journald`, et **chaque déploiement recrée les conteneurs** : `docker compose logs` ne montre
+  que l'instance courante. Les gels de la vigie (« Boucle asyncio bloquée »), les synchros d'agenda, etc. se
+  retrouvent sur plusieurs jours avec `journalctl --since … -o cat | grep …`.
+- **Paramètres est réservé aux administrateurs** (`utils/acces.ts`, `CHEMINS_ADMIN`). Un réglage PERSONNEL
+  (boîtes mail, signature, modèles de mail) vit donc ailleurs : *Mes mails › Mes boîtes* (`/mails/boites`),
+  *Mes mails › Modèles*. Ne pas y renvoyer un utilisateur par un lien ou un message d'aide *(01/12/2026)*.
+- **Agendas CalDAV lents** *(02/12/2026, PRO-MIS/Dolibarr)* : un serveur qui ne finit pas un `calendar-query`
+  borné en dates en 60 s bascule SEUL en lecture « par liste » (`PROPFIND` puis `calendar-multiget` par paquets
+  de 50, comme DAVx⁵), mémorisée (`agenda_sources.lecture_liste`). Un lien iCal peut aussi servir à la relecture
+  (`url_lecture_chiffree`), l'écriture restant en CalDAV.
+- **Un seul explorateur de dossiers** (`components/explorateur/`, maquette A) : GED › Dossiers, Sources ›
+  Indexés, Rangement › Carte. Un nouvel écran qui parcourt des dossiers le réutilise (colonnes et sélection en
+  props) au lieu d'écrire un arbre de plus. Côté serveur : `GET /api/documents/dossiers`, agrégé en SQL.
 - **Drag & drop de dossiers** : Le drag & drop de dossiers dans un navigateur nécessite l'API `DataTransferItem.webkitGetAsEntry()`. Ce n'est pas standard mais supporté par Chrome, Edge, Firefox. Prévoir un fallback avec `<input webkitdirectory>`.
 - **Encodage** : Tika gère bien l'encodage mais vérifier les fichiers XLSX avec du contenu non-UTF8.
 - **Templates DOCX** : Utiliser `docxtpl` (basé sur Jinja2). Les champs dans le template doivent être marqués avec `{{ champ }}`. Le LLM doit retourner un JSON avec les valeurs de chaque champ.

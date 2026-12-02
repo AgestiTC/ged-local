@@ -3123,7 +3123,7 @@ par défaut.** Prérequis strict : **authentification active** (sinon le module 
 - [x] *(v1.271.1, 29/11 : écran servi dans Mes mails › Mes boîtes, `/mails/boites`, ouvert à tous ; retour OAuth Microsoft redirigé ; encart « Application Microsoft » réservé aux admins.)* **Constat du 29/11 — « Mes boîtes » inaccessible aux non-administrateurs** : le lien *Mes boîtes* de *Mes mails* mène à *Paramètres*, réservé aux admins. Un utilisateur ne peut donc ni ajouter sa boîte ni régler sa signature, alors que les boîtes sont personnelles (décision du 25/11). Les modèles ont été placés dans *Mes mails* pour cette raison. Piste : déplacer *Boîtes mail* (et la signature) au même endroit, ou ouvrir cette seule section aux utilisateurs.
 - [x] **Étape 17 — PJ vers la GED et tri automatique** (règles explicites, l'IA propose, l'humain valide) — fait le 27/11 par le plan [mails-tri-pj](docs/plan-mails-tri-pj.md) : tri M4 (v1.253.0), PJ rangées M5 (v1.260.0)
 - [x] **Étape 18 — Brouillon de réponse IA** validé par un humain, aucun envoi sans clic — fait le 27/11 (v1.262.0) : « ✨ Rédiger » avec consigne, IA locale (usage `rapport`, consigne `mail.reponse`), jamais GECO
-- [ ] **Étape 19 — Tests de bout en bout et documentation** des deux modules
+- [~] *(03/12 : documentation faite — aide `docs/aide/mails-ecrire.md` (à publier par Thomas), CLAUDE.md (pièges : journaux, Paramètres admin, CalDAV lent, explorateur). Reste : parcours e2e sur pile jetable (Rangement : carte → plan → lot rangé → annulé ; Mails : compte → lecture → réponse → PJ vers GED, avec GreenMail + Samba) et README-UTILISATEUR.)* **Étape 19 — Tests de bout en bout et documentation** des deux modules
 
 ### 📓 Épic — Menu « REMARKABLE » : notes manuscrites (plan écrit, POUR PLUS TARD)
 
