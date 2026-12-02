@@ -310,7 +310,7 @@ fiches absentes à regarder avant toute purge. Compte NAS dédié **`SVR-GED`** 
   d'après les albums, l'IA proposant l'album quand les étiquettes manquent — demande de Thomas du
   13/11 (P4).
 
-### Session 2026-11-13 — Le wiki BookStack dans les questions : le garder à jour — **note pour plus tard, PAS codé**
+### Session 2026-11-13 — Le wiki BookStack dans les questions : le garder à jour — **✅ LIVRÉ en v1.276.0** (réindexation chaque nuit)
 
 Question de Thomas : « BookStack est-il bien consulté par les questions posées dans Matothèque ? »
 **Réponse : oui.** Les pages du wiki sont indexées dans la GED (handler `index_wiki`, 1 document
@@ -322,12 +322,12 @@ BookStack reste invisible pour les questions jusqu'au clic suivant.
 
 - [ ] **Vérifier la prod** : une recherche GED filtrée sur la catégorie « livre » renvoie-t-elle
       des pages ? Sinon, lancer « Indexer le wiki » une fois.
-- [ ] **Réindexation automatique du wiki** : planifier `index_wiki` (p. ex. une fois par nuit),
+- [x] *(v1.276.0, 03/12 : `services/wiki_auto.py`, chaque nuit à 03:30 heure de Paris, verrou consultatif, pas de doublon si une indexation attend, lot soumis à la pause IA et à la plage horaire.)* **Réindexation automatique du wiki** : planifier `index_wiki` (p. ex. une fois par nuit),
       **dans la plage horaire des tâches de fond** (Paramètres › Maintenance). Prévoir un verrou d'avis
       Postgres (un seul process planifie, comme `_planifier_syncs`) et ne pas en ajouter une 2ᵉ
       si une est déjà en attente ou en cours. Coût faible : le handler saute les pages au hash
       inchangé et supprime les pages disparues.
-- [ ] **Réglage** : activer ou couper la réindexation automatique, et choisir sa périodicité
+- [x] *(v1.276.0 : sur Wiki › Liste des livres — « chaque nuit » + heure pour l'admin, dernière indexation pour tous ; une fois par nuit, pas d'autre périodicité.)* **Réglage** : activer ou couper la réindexation automatique, et choisir sa périodicité
       (Paramètres › Wiki BookStack). Afficher la date de la dernière indexation.
 
 ### Session 2026-11-12 — Listes de modèles groupées par origine (GECO / MATO)

@@ -6,6 +6,22 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.276.0] — 2026-12-03 — Wiki : réindexé automatiquement chaque nuit
+
+### Ajouté
+- **Le wiki BookStack est réindexé chaque nuit à 03:30** (heure de Paris, après le rattrapage de 02:00).
+  Une page créée ou modifiée dans BookStack est ainsi trouvée par les questions (Assistant, chat) dès le
+  lendemain, sans cliquer « Indexer le wiki ». Seules les pages changées sont relues ; les pages supprimées
+  quittent l'index.
+- Sur *Wiki › Liste des livres*, une ligne dit si la réindexation automatique est active et quand le wiki a été
+  indexé pour la dernière fois (automatiquement ou à la main, et combien de pages ont changé). L'administrateur
+  peut la couper ou changer l'heure au même endroit.
+- Pas de doublon : rien n'est lancé si une indexation du wiki attend ou tourne déjà, ni si BookStack n'est pas
+  configuré. La tâche respecte la pause IA et la plage horaire des tâches de fond.
+
+### Étape applicative
+- Aucune : la première réindexation automatique part la nuit suivante.
+
 ## [v1.275.0] — 2026-12-02 — Menu réduit : un clic sur le logo
 
 ### Ajouté
