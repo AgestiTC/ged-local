@@ -401,6 +401,8 @@ async def init_db() -> None:
     await garantir_colonnes("mail_messages", {"statut_propose": "TEXT"})   # tri proposé (mails-tri-pj, M4)
     # Agenda CalDAV relu par son lien iCal (30/11/2026, PRO-MIS) : lien chiffré.
     await garantir_colonnes("agenda_sources", {"url_lecture_chiffree": "TEXT"})
+    # Lecture « par liste » d'un agenda CalDAV lent (02/12/2026, PRO-MIS).
+    await garantir_colonnes("agenda_sources", {"lecture_liste": "BOOLEAN NOT NULL DEFAULT false"})
     # Dossier Spam relevé en lecture (M1b) : suivi par boîte.
     await garantir_colonnes("mail_comptes", {"spam_dossier": "TEXT", "spam_uidvalidity": "BIGINT",
                                              "spam_dernier_uid": "INTEGER"})

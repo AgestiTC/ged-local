@@ -135,12 +135,107 @@ async def lire_caldav(cl: httpx.AsyncClient, url: str, debut: datetime, fin: dat
                     raise ErreurDav("Agenda trop volumineux pour être relu d'un coup.")
     except httpx.ReadTimeout as e:
         log.warning("Agenda CalDAV trop lent", hote=hote, duree_s=round(time.monotonic() - depart, 1))
-        raise ErreurDav(f"Le serveur met trop de temps à envoyer cet agenda (plus de {int(DELAI_LECTURE_S)} s). "
-                        "Il répond, mais trop lentement : réessayez plus tard.") from e
+        raise ErreurLente(f"Le serveur met trop de temps à envoyer cet agenda (plus de {int(DELAI_LECTURE_S)} s). "
+                          "Il répond, mais trop lentement : réessayez plus tard.") from e
     except httpx.HTTPError as e:
         raise ErreurDav(_message_erreur(e)) from e
     log.info("Agenda CalDAV relu", hote=hote, duree_s=round(time.monotonic() - depart, 1), octets=len(lu))
     return analyser_report(bytes(lu), url)
+
+
+# ─── Lecture « par liste », comme DAVx⁵ (02/12/2026) ──────────────────────────────────────
+# Le CalDAV de PRO-MIS (Dolibarr) ne finit pas un calendar-query borné en dates en 60 s : il relit et filtre
+# chaque événement côté serveur. DAVx⁵ (le téléphone) lit autrement : la LISTE des événements (PROPFIND), puis
+# leur contenu PAR PAQUETS (calendar-multiget) — et filtre lui-même. Même chose ici ; le filtrage par dates se
+# fait dans Matothèque (`ical.occurrences`). Un agenda bascule seul dans ce mode au premier dépassement de délai.
+
+PAQUET_MULTIGET = 50
+OBJETS_MAX = 10_000
+
+_CORPS_LISTE = ('<?xml version="1.0" encoding="utf-8"?><d:propfind xmlns:d="DAV:">'
+                '<d:prop><d:getetag/><d:getcontenttype/><d:resourcetype/></d:prop></d:propfind>').encode()
+
+
+class ErreurLente(ErreurDav):
+    """Le serveur répond, mais ne termine pas une relecture bornée en dates dans le délai."""
+
+
+def analyser_liste(corps: bytes, url: str) -> list[str]:
+    """Réponse 207 d'un PROPFIND Depth 1 → les href (tels que rendus) des événements de l'agenda : ni l'agenda
+    lui-même, ni une sous-collection, ni ce qui n'est pas du iCalendar. PURE."""
+    try:
+        racine = ET.fromstring(corps)
+    except ET.ParseError as e:
+        raise ErreurDav(f"Réponse illisible du serveur (XML invalide : {e}).") from e
+    soi = urlsplit(url).path.rstrip("/")
+    hrefs = []
+    for rep in racine.iterfind("d:response", NS):
+        href = (rep.findtext("d:href", default="", namespaces=NS) or "").strip()
+        if not href or urlsplit(urljoin(url, href)).path.rstrip("/") == soi:
+            continue
+        if rep.find("d:propstat/d:prop/d:resourcetype/d:collection", NS) is not None:
+            continue
+        type_ = (rep.findtext("d:propstat/d:prop/d:getcontenttype", default="", namespaces=NS) or "").lower()
+        if "calendar" in type_ or href.lower().endswith(".ics"):
+            hrefs.append(href)
+    return hrefs
+
+
+def _corps_multiget(hrefs: list[str]) -> bytes:
+    from xml.sax.saxutils import escape
+    return ('<?xml version="1.0" encoding="utf-8"?>'
+            '<c:calendar-multiget xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav">'
+            '<d:prop><d:getetag/><c:calendar-data/></d:prop>'
+            + "".join(f"<d:href>{escape(h)}</d:href>" for h in hrefs) + "</c:calendar-multiget>").encode()
+
+
+async def _requete_dav(cl: httpx.AsyncClient, methode: str, url: str, corps: bytes, quoi: str) -> bytes:
+    try:
+        rep = await cl.request(methode, url, content=corps, timeout=DELAI_LECTURE, headers={
+            "Depth": "1", "Content-Type": "application/xml; charset=utf-8"})
+    except httpx.ReadTimeout as e:
+        raise ErreurLente(f"Le serveur met trop de temps à envoyer {quoi} (plus de {int(DELAI_LECTURE_S)} s).") from e
+    except httpx.HTTPError as e:
+        raise ErreurDav(_message_erreur(e)) from e
+    if rep.status_code in (401, 403):
+        raise ErreurDav("Identifiant ou mot de passe refusé par le serveur.")
+    if rep.status_code == 404:
+        raise ErreurDav(f"Agenda introuvable sur le serveur : {url}")
+    if rep.status_code != 207:
+        raise ErreurDav(f"Le serveur refuse la lecture de l'agenda (HTTP {rep.status_code}).")
+    return rep.content
+
+
+async def lire_par_liste(cl: httpx.AsyncClient, url: str) -> list[dict]:
+    """Tous les événements de l'agenda : la liste, puis le contenu par paquets. [{href, etag, ics}]."""
+    depart = time.monotonic()
+    hote = urlsplit(url).hostname or "?"
+    hrefs = analyser_liste(await _requete_dav(cl, "PROPFIND", url, _CORPS_LISTE, "la liste des événements"), url)
+    if len(hrefs) > OBJETS_MAX:
+        raise ErreurDav(f"Agenda trop volumineux : {len(hrefs)} événements (au plus {OBJETS_MAX}).")
+    sortie = []
+    for i in range(0, len(hrefs), PAQUET_MULTIGET):
+        paquet = hrefs[i:i + PAQUET_MULTIGET]
+        sortie.extend(analyser_report(await _requete_dav(cl, "REPORT", url, _corps_multiget(paquet),
+                                                         "les événements"), url))
+    log.info("Agenda CalDAV relu par liste", hote=hote, evenements=len(hrefs), lus=len(sortie),
+             paquets=-(-len(hrefs) // PAQUET_MULTIGET) if hrefs else 0, duree_s=round(time.monotonic() - depart, 1))
+    return sortie
+
+
+def occurrences_tolerantes(objets: list[dict], debut: datetime, fin: datetime, hote: str) -> list[dict]:
+    """Les occurrences de chaque objet ; un événement illisible est ignoré et compté, pas fatal à tout l'agenda."""
+    sortie, illisibles = [], 0
+    for r in objets:
+        try:
+            occs = ical.occurrences(r["ics"], debut, fin)
+        except ical.ErreurIcal:
+            illisibles += 1
+            continue
+        sortie.extend({**o, "href": r["href"], "etag": r["etag"]} for o in occs)
+    if illisibles:
+        log.warning("Événements illisibles ignorés", hote=hote, nombre=illisibles)
+    return sortie
 
 
 async def hrefs_connus(db, source) -> dict[str, str]:
@@ -180,11 +275,23 @@ async def evenements_de(db, source, debut: datetime, fin: datetime) -> list[dict
         if compte is None:
             raise ErreurDav("Le compte DAV de cet agenda a été retiré.")
         secret = crypto.decrypt(compte.secret_chiffre) if compte.secret_chiffre else None
-        sortie = []
+        hote = urlsplit(source.url or "").hostname or "?"
         async with carnet.client(compte.identifiant, secret, compte.tls_verifier) as cl:
-            for r in await lire_caldav(cl, source.url, debut, fin):
-                for o in ical.occurrences(r["ics"], debut, fin):
-                    sortie.append({**o, "href": r["href"], "etag": r["etag"]})
+            if source.lecture_liste:
+                return occurrences_tolerantes(await lire_par_liste(cl, source.url), debut, fin, hote)
+            try:
+                objets = await lire_caldav(cl, source.url, debut, fin)
+            except ErreurLente:
+                # Bascule MÉMORISÉE (02/12/2026) : ce serveur ne sait pas filtrer vite par dates ; on le lit par
+                # liste dès maintenant, et ensuite sans repasser par l'attente de 60 s.
+                source.lecture_liste = True
+                await db.commit()
+                log.info("Agenda CalDAV basculé en lecture par liste", source=str(source.id), hote=hote)
+                return occurrences_tolerantes(await lire_par_liste(cl, source.url), debut, fin, hote)
+        sortie = []
+        for r in objets:
+            for o in ical.occurrences(r["ics"], debut, fin):
+                sortie.append({**o, "href": r["href"], "etag": r["etag"]})
         return sortie
     except ical.ErreurIcal as e:
         raise ErreurDav(str(e)) from e

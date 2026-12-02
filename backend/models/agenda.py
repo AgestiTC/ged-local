@@ -40,6 +40,9 @@ class AgendaSource(Base):
     # Agenda CalDAV RELU par son lien iCal (30/11/2026, PRO-MIS) : son serveur écrit vite mais met plus d'une
     # minute à répondre à une relecture CalDAV. L'écriture reste en CalDAV. Lien CHIFFRÉ, jamais rendu.
     url_lecture_chiffree: Mapped[str | None] = mapped_column(Text)
+    # Lu « par liste » comme DAVx⁵ (PROPFIND puis calendar-multiget par paquets), sans filtre de dates côté
+    # serveur (02/12/2026, PRO-MIS) : posé SEUL au premier dépassement de délai d'une relecture bornée.
+    lecture_liste: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
     intervalle_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=30)
     derniere_synchro: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     erreur: Mapped[str | None] = mapped_column(Text)

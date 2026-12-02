@@ -6,6 +6,27 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.273.1] — 2026-12-02 — Agenda : PRO-MIS se relit comme sur le téléphone
+
+### Corrigé
+- **L'agenda PRO-MIS (CalDAV) ne se relisait plus dans Matothèque** : sa demande « les rendez-vous entre
+  telle et telle date » dépasse la minute sur le Dolibarr de PRO-MIS, et ses deux liens iCal plantent côté
+  serveur (HTTP 500, vérifié depuis le LXC et depuis le PC). Matothèque le lit désormais **comme DAVx⁵ sur
+  le téléphone** : la liste des événements, puis leur contenu **par paquets de 50**, le tri par date étant
+  fait dans Matothèque.
+- La bascule est **automatique** : un agenda CalDAV qui dépasse le délai est relu aussitôt de cette façon,
+  et le reste ensuite (sans attendre de nouveau la minute). Le Synology, qui répond vite, ne change pas.
+- Un **événement illisible** (date mal formée…) est ignoré et compté dans les journaux, au lieu de faire
+  échouer tout l'agenda.
+
+### Inchangé
+- L'écriture (rendez-vous créés dans Matothèque, jalons des dossiers) reste en CalDAV, modifiable et
+  supprimable comme avant.
+
+### Étape applicative
+- Aucune : la prochaine synchronisation (toutes les 16 minutes), ou « Synchroniser », bascule l'agenda.
+- À signaler à PRO-MIS : son export iCal (`custom/cdav/ics.php`) répond **HTTP 500** sur les deux liens.
+
 ## [v1.273.0] — 2026-11-30 — Agenda : relire un agenda CalDAV par son lien iCal (PRO-MIS)
 
 La v1.272.2 a donné 60 secondes à la relecture CalDAV : ce n'est pas assez pour PRO-MIS (mesuré en prod :
