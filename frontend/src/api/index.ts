@@ -3751,6 +3751,8 @@ export interface AgendaSource {
   derniere_synchro: string | null
   /** Dossiers dont les jalons datés sont publiés dans cet agenda (agenda Matothèque seulement). */
   jalons_dossiers: string[]
+  /** Agenda CalDAV relu par son lien iCal (l'écriture reste en CalDAV). Le lien, secret, n'est jamais rendu. */
+  lecture_ical?: boolean
 }
 
 export interface AgendaDisponible { dav_compte_id: string; compte: string; url: string; nom: string | null }
@@ -3813,6 +3815,10 @@ export const agendaApi = {
     'libelle' | 'couleur' | 'actif' | 'ecriture' | 'intervalle_minutes' | 'jalons_dossiers'>>) =>
     apiClient.patch<AgendaSource>(`/agenda/sources/${id}`, champs).then(r => r.data),
   retirer: (id: string) => apiClient.delete(`/agenda/sources/${id}`).then(r => r.data),
+  /** Relire un agenda CalDAV par son lien iCal ('' = revenir à la relecture CalDAV). SORTIE INTERNET : à confirmer. */
+  lectureIcal: (id: string, url: string) =>
+    apiClientLong.put<AgendaSource & { erreur: string | null }>(`/agenda/sources/${id}/lecture-ical`, { url })
+      .then(r => r.data),
   synchroniserSource: (id: string) =>
     apiClientLong.post<{ ok: boolean; erreur: string | null; source: AgendaSource }>(`/agenda/sources/${id}/synchroniser`)
       .then(r => r.data),

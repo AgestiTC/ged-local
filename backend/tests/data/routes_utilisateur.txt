@@ -298,3 +298,4 @@ POST /api/mail/modeles
 PUT /api/mail/modeles/{ident}
 DELETE /api/mail/modeles/{ident}
 GET /api/documents/dossiers
+PUT /api/agenda/sources/{sid}/lecture-ical

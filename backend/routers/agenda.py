@@ -79,6 +79,8 @@ def _source_dict(s: AgendaSource) -> dict:
             "url": s.url if s.type == "caldav" else None,   # l'adresse iCal secrète n'est jamais rendue
             "intervalle_minutes": s.intervalle_minutes, "erreur": s.erreur,
             "jalons_dossiers": list(s.jalons_dossiers or []),
+            # Relu par un lien iCal (le lien, secret, n'est jamais rendu) — 30/11/2026, PRO-MIS.
+            "lecture_ical": bool(s.url_lecture_chiffree),
             "derniere_synchro": s.derniere_synchro.isoformat() if s.derniere_synchro else None}
 
 
@@ -274,6 +276,42 @@ async def modifier_source(sid: str, body: SourcePatch, db: AsyncSession = Depend
             setattr(s, champ, v.strip() if isinstance(v, str) else v)
     await db.commit()
     return _source_dict(s)
+
+
+class LectureIcalIn(BaseModel):
+    # None ou "" = ne plus relire par un lien iCal (retour à la relecture CalDAV).
+    url: str | None = Field(default=None, max_length=2000)
+
+
+@router.put("/agenda/sources/{sid}/lecture-ical", tags=["Agenda"])
+async def regler_lecture_ical(sid: str, body: LectureIcalIn, db: AsyncSession = Depends(get_db),
+                              qui=Depends(exiger_utilisateur)) -> dict:
+    """
+    Relire un agenda CalDAV par son lien iCal (30/11/2026) : pour un serveur qui écrit vite mais met plus d'une
+    minute à répondre à une relecture CalDAV (Dolibarr de PRO-MIS). L'ÉCRITURE reste en CalDAV (rendez-vous,
+    jalons). Le lien est LU une fois avant d'être enregistré, chiffré, jamais rendu. SORTIE INTERNET : le
+    navigateur l'a fait confirmer.
+    """
+    s = await _la_mienne(db, sid, qui)
+    if s.type != "caldav":
+        raise HTTPException(422, "Seul un agenda CalDAV se relit par un lien iCal : un abonnement iCal l'est déjà.")
+    if not (body.url or "").strip():
+        s.url_lecture_chiffree = None
+    else:
+        try:
+            url = synchro.normaliser_url_ics(body.url)
+            debut, fin = synchro.fenetre()
+            ical.occurrences(await synchro.telecharger_ics(url), debut, fin)
+        except ErreurDav as e:
+            raise HTTPException(422, str(e)) from e
+        except ical.ErreurIcal as e:
+            raise HTTPException(422, f"{e} Vérifiez qu'il s'agit bien de l'adresse « au format iCal ».") from e
+        s.url_lecture_chiffree = crypto.encrypt(url)
+    await db.commit()
+    sid_ = s.id
+    erreur = await _synchro_immediate(db, s)
+    log.info("Lecture iCal d'un agenda CalDAV", source=str(sid_), active=bool(body.url))
+    return {**_source_dict(await db.get(AgendaSource, sid_)), "erreur": erreur}
 
 
 @router.delete("/agenda/sources/{sid}", tags=["Agenda"])
