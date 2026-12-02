@@ -8,7 +8,7 @@
  * lent à relire (PRO-MIS, 30/11/2026) peut être RELU par son lien iCal ; l'écriture reste en CalDAV.
  */
 import { useCallback, useEffect, useState } from 'react'
-import { AlertTriangle, Link2, Loader2, RefreshCw, Trash2 } from 'lucide-react'
+import { AlertTriangle, Check, Link2, Loader2, Pencil, RefreshCw, Trash2, X } from 'lucide-react'
 import { agendaApi, extractApiError, type AgendaDossier, type AgendaSource } from '../../api'
 import { useToast } from '../common/Toast'
 import { confirmerTexte } from '../common/Confirmation'
@@ -77,6 +77,16 @@ export default function AgendasSources({ version = 0, apresChangement }: {
     }, 'Agenda ajouté')
   }
 
+  /** Renommer un agenda DANS MATOTHÈQUE (02/12/2026) : « tclement » → « PRO-MIS ». Rien n'est renommé chez le
+   *  fournisseur ; le nom sert à la vue Agenda et aux réglages. */
+  const [renommage, setRenommage] = useState<{ id: string; valeur: string } | null>(null)
+  const renommer = async (s: AgendaSource) => {
+    const nom = (renommage?.valeur ?? '').trim()
+    if (!nom || nom === s.libelle) { setRenommage(null); return }
+    await agir(s.id, () => agendaApi.modifier(s.id, { libelle: nom }), `« ${s.libelle} » s'appelle maintenant « ${nom} »`)
+    setRenommage(null)
+  }
+
   const reglerLecture = async (s: AgendaSource, url: string) => {
     if (url && !await confirmerTexte(
       `Matothèque va relire « ${s.libelle} » sur Internet par ce lien iCal (${hote(url)}), maintenant puis régulièrement. `
@@ -102,7 +112,25 @@ export default function AgendasSources({ version = 0, apresChangement }: {
             <input type="color" value={s.couleur} aria-label={`Couleur de ${s.libelle}`}
               onChange={e => agir(s.id, () => agendaApi.modifier(s.id, { couleur: e.target.value }))}
               className="w-6 h-6 p-0 border-0 bg-transparent cursor-pointer" />
-            <span className="font-medium text-gray-800">{s.libelle}</span>
+            {renommage?.id === s.id ? (
+              <form className="flex items-center gap-1" onSubmit={e => { e.preventDefault(); void renommer(s) }}>
+                <input autoFocus value={renommage.valeur} maxLength={100} aria-label={`Nouveau nom de ${s.libelle}`}
+                  onChange={e => setRenommage({ id: s.id, valeur: e.target.value })}
+                  onKeyDown={e => { if (e.key === 'Escape') setRenommage(null) }}
+                  className="text-sm border border-gray-300 rounded px-1.5 py-0.5 w-44" />
+                <button type="submit" disabled={!renommage.valeur.trim() || occupe === s.id} aria-label="Enregistrer le nom"
+                  className="p-1 text-green-700 hover:text-green-800 disabled:opacity-40"><Check size={13} /></button>
+                <button type="button" onClick={() => setRenommage(null)} aria-label="Annuler le renommage"
+                  className="p-1 text-gray-400 hover:text-gray-700"><X size={13} /></button>
+              </form>
+            ) : (
+              <span className="flex items-center gap-1">
+                <span className="font-medium text-gray-800">{s.libelle}</span>
+                <button type="button" onClick={() => setRenommage({ id: s.id, valeur: s.libelle })}
+                  aria-label={`Renommer ${s.libelle}`} title="Renommer dans Matothèque (rien n'est renommé chez le fournisseur)"
+                  className="p-0.5 text-gray-300 hover:text-blue-600"><Pencil size={12} /></button>
+              </span>
+            )}
             <span className="text-[10px] uppercase text-gray-400">{s.type === 'ics' ? 'iCal · Internet' : s.lecture_ical ? 'CalDAV · relu par iCal' : 'CalDAV'}</span>
             {s.type === 'caldav' && (
               <label className="flex items-center gap-1 text-xs text-gray-600" title="Les rendez-vous créés dans Matothèque s'y écrivent">
