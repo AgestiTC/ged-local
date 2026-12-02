@@ -625,3 +625,94 @@ async def test_caldav_relu_par_lien_ical_ecriture_inchangee(client, db_session, 
     assert lecture_seule.status_code == 409
     assert source["lecture_ical"] is True and cree["supprimable"] is True
     assert retire.json()["lecture_ical"] is False and reports_apres == ["REPORT"]
+
+
+# ─── Lecture « par liste », comme DAVx⁵ (02/12/2026 : PRO-MIS) ─────────────────────────────
+
+class FauxLent(Faux):
+    """Un serveur qui ne finit JAMAIS un calendar-query borné en dates (Dolibarr de PRO-MIS), mais liste ses
+    événements (PROPFIND) et les rend par paquets (calendar-multiget) sans difficulté."""
+
+    def __init__(self):
+        super().__init__()
+        self.dav = {}
+        for i in range(120):
+            self.dav[AGENDA + f"ev{i}.ics"] = (f'"v{i}"', _cal(_ev(f"UID:pm{i}", "DTSTART:20261205T080000Z",
+                                                                   "DTEND:20261205T090000Z", f"SUMMARY:PRO-MIS {i}")))
+        self.dav[AGENDA + "casse.ics"] = ('"x"', "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nDTSTART:pas-une-date\r\nEND:VCALENDAR\r\n")
+        self.multigets = 0
+
+    def __call__(self, req: httpx.Request) -> httpx.Response:
+        url = str(req.url)
+        corps = req.content.decode() if req.method in ("REPORT", "PROPFIND") else ""
+        if req.method == "REPORT" and "calendar-query" in corps:
+            self.requetes.append(("REPORT-query", url))
+            raise httpx.ReadTimeout("trop long", request=req)
+        if req.method == "PROPFIND" and req.headers.get("Depth") == "1":
+            self.requetes.append(("PROPFIND", url))
+            chemin = AGENDA.replace("https://dav.exemple.test", "")
+            reps = [f"<d:response><d:href>{chemin}</d:href><d:propstat><d:prop><d:resourcetype><d:collection/>"
+                    "</d:resourcetype></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>"]
+            reps += [f"<d:response><d:href>{escape(h.replace('https://dav.exemple.test', ''))}</d:href><d:propstat>"
+                     f"<d:prop><d:getetag>{escape(e)}</d:getetag><d:getcontenttype>text/calendar; charset=utf-8"
+                     "</d:getcontenttype><d:resourcetype/></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat>"
+                     "</d:response>" for h, (e, _v) in self.dav.items()]
+            return httpx.Response(207, content=('<?xml version="1.0"?><d:multistatus xmlns:d="DAV:">'
+                                                + "".join(reps) + "</d:multistatus>").encode())
+        if req.method == "REPORT" and "calendar-multiget" in corps:
+            self.multigets += 1
+            voulus = {"https://dav.exemple.test" + h.split("</d:href>")[0]
+                      for h in corps.split("<d:href>")[1:]}
+            reps = "".join(
+                f"<d:response><d:href>{escape(h.replace('https://dav.exemple.test', ''))}</d:href><d:propstat><d:prop>"
+                f"<d:getetag>{escape(e)}</d:getetag><c:calendar-data>{escape(v)}</c:calendar-data></d:prop>"
+                "<d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>"
+                for h, (e, v) in self.dav.items() if h in voulus)
+            return httpx.Response(207, content=('<?xml version="1.0"?><d:multistatus xmlns:d="DAV:" '
+                                                f'xmlns:c="urn:ietf:params:xml:ns:caldav">{reps}</d:multistatus>').encode())
+        return super().__call__(req)
+
+
+@pytest.fixture
+def faux_lent(monkeypatch):
+    f = FauxLent()
+    t = httpx.MockTransport(f)
+    monkeypatch.setattr(carnet, "TRANSPORT", t)
+    monkeypatch.setattr(synchro, "TRANSPORT", t)
+    return f
+
+
+@pytest.mark.asyncio
+async def test_caldav_lent_bascule_en_lecture_par_liste_et_s_en_souvient(client, db_session, faux_lent, monkeypatch):
+    monkeypatch.setattr(synchro, "fenetre", lambda maintenant=None: NOV)
+    app, c = client
+    camille = await _personne(db_session, "Camille")
+    compte = await _compte(db_session, camille)
+    _en_tant_que(app, camille)
+    async with c:
+        dav = (await c.post("/api/agenda/sources/caldav", json={"dav_compte_id": str(compte.id), "url": AGENDA})).json()
+        sy1 = (await c.post(f"/api/agenda/sources/{dav['id']}/synchroniser")).json()
+        evs = (await c.get("/api/agenda/evenements", params=DECEMBRE)).json()["evenements"]
+        source = next(s for s in (await c.get("/api/agenda/sources")).json()["sources"] if s["id"] == dav["id"])
+        faux_lent.requetes.clear()
+        faux_lent.multigets = 0
+        sy2 = (await c.post(f"/api/agenda/sources/{dav['id']}/synchroniser")).json()
+    assert sy1.get("erreur") is None and sy2.get("erreur") is None, (sy1, sy2)
+    assert len(evs) == 120                                               # l'événement mal formé est ignoré, pas fatal
+    assert source["lecture_liste"] is True                               # bascule mémorisée
+    assert not any(m == "REPORT-query" for m, _u in faux_lent.requetes)  # plus d'attente de 60 s ensuite
+    assert faux_lent.multigets == 3                                      # 121 événements → paquets de 50
+
+
+def test_analyser_liste_ignore_l_agenda_et_les_collections():
+    corps = ('<?xml version="1.0"?><d:multistatus xmlns:d="DAV:">'
+             '<d:response><d:href>/cal/</d:href><d:propstat><d:prop><d:resourcetype><d:collection/></d:resourcetype>'
+             '</d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>'
+             '<d:response><d:href>/cal/a.ics</d:href><d:propstat><d:prop><d:getcontenttype>text/calendar'
+             '</d:getcontenttype></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>'
+             '<d:response><d:href>/cal/sous/</d:href><d:propstat><d:prop><d:resourcetype><d:collection/></d:resourcetype>'
+             '</d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>'
+             '<d:response><d:href>/cal/b-sans-extension</d:href><d:propstat><d:prop><d:getcontenttype>text/calendar;'
+             ' component=vevent</d:getcontenttype></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>'
+             '</d:multistatus>').encode()
+    assert synchro.analyser_liste(corps, "https://dav.exemple.test/cal") == ["/cal/a.ics", "/cal/b-sans-extension"]

@@ -81,6 +81,8 @@ def _source_dict(s: AgendaSource) -> dict:
             "jalons_dossiers": list(s.jalons_dossiers or []),
             # Relu par un lien iCal (le lien, secret, n'est jamais rendu) — 30/11/2026, PRO-MIS.
             "lecture_ical": bool(s.url_lecture_chiffree),
+            # Lu par liste (DAVx⁵), posé seul après un dépassement de délai — 02/12/2026.
+            "lecture_liste": bool(s.lecture_liste),
             "derniere_synchro": s.derniere_synchro.isoformat() if s.derniere_synchro else None}
 
 
