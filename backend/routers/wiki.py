@@ -281,6 +281,13 @@ async def deplacer_livre(book_id: int, body: DeplacerInput) -> dict:
     return {"ok": True, "book_id": book_id, "to_shelf_id": body.to_shelf_id, "from_shelf_id": body.from_shelf_id}
 
 
+@router.get("/wiki/index/etat", tags=["Wiki"])
+async def wiki_index_etat(db: AsyncSession = Depends(get_db)) -> dict:
+    """Réindexation automatique (réglage, heure) et dernière indexation du wiki — 03/12/2026."""
+    from services import wiki_auto
+    return await wiki_auto.etat(db)
+
+
 @router.post("/wiki/index", tags=["Wiki"])
 async def wiki_index(db: AsyncSession = Depends(get_db)) -> dict:
     """Lance l'indexation du wiki (job durable) : 1 document par page, catégorie « livre »."""

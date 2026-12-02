@@ -1169,6 +1169,7 @@ export interface ConfigUpdate {
   rag_fiches?: string  // « 0 » : ne plus proposer les réponses validées (B5 ; allumé par défaut)
   concurrence_gpu?: string; concurrence_io?: string   // concurrence worker (GPU / I/O)
   rattrapage_nuit_heure?: string; rattrapage_nuit_plafond?: string   // rattrapage de nuit (plafond 0 = coupé)
+  wiki_reindex_actif?: string; wiki_reindex_heure?: string          // réindexation automatique du wiki (03/12/2026)
   lots_ia_plage_debut?: string; lots_ia_plage_fin?: string   // plage des lots IA, « HH:MM » (vides = toujours)
   prewarm_enabled?: string   // "1"/"0" — garder le modèle de rapport chaud en VRAM
   parents_date_terme?: string   // AAAA-MM-JJ — ancre du rétroplanning « Devenir parent »
@@ -2038,6 +2039,13 @@ export interface WikiPropositionDetail {
 }
 export interface WikiShelf { id: number; name: string; book_ids: number[] }
 
+/** État de la réindexation du wiki (03/12/2026). */
+export interface WikiIndexEtat {
+  actif: boolean
+  heure: string
+  dernier: { date: string | null; statut: string; auto: boolean; resultat: { total?: number; indexes?: number; inchanges?: number } | null } | null
+}
+
 export const wikiApi = {
   books: () => apiClient.get<{ configured: boolean; base_url: string; books: WikiBook[]; shelves: WikiShelf[] }>('/wiki/books').then(r => r.data),
   book: (id: number) => apiClient.get<WikiBookDetail>(`/wiki/books/${id}`).then(r => r.data),
@@ -2057,6 +2065,8 @@ export const wikiApi = {
   propositionReportee: (id: string, motif: string) =>
     apiClient.post<WikiPropositionDetail>(`/wiki/propositions/${id}/reportee`, { motif }).then(r => r.data),
   index: () => apiClient.post<{ job_id: string; statut: string }>('/wiki/index').then(r => r.data),
+  /** Réindexation automatique du wiki (réglage, heure) et dernière indexation — 03/12/2026. */
+  indexEtat: () => apiClient.get<WikiIndexEtat>('/wiki/index/etat').then(r => r.data),
   // Gestion depuis Matothèque (répercuté direct dans BookStack, sans étape de synchro)
   renommerLivre: (id: number, name: string) =>
     apiClient.patch<{ id: number; name: string }>(`/wiki/books/${id}`, { name }).then(r => r.data),

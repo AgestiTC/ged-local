@@ -150,6 +150,9 @@ class ConfigUpdate(BaseModel):
     # Rattrapage de nuit (remplace n8n « réindexation ») : heure « HH:MM » et plafond par volet (0 = coupé).
     rattrapage_nuit_heure: str | None = None
     rattrapage_nuit_plafond: str | None = None
+    # Réindexation automatique du wiki (03/12/2026) : « true »/« false » et heure « HH:MM » (Paris).
+    wiki_reindex_actif: str | None = None
+    wiki_reindex_heure: str | None = None
     # Prewarm : garder le modèle de rapport chaud en VRAM ("1"/"0"). Sur GPU partagé, on peut couper.
     prewarm_enabled: str | None = None
 
@@ -233,6 +236,12 @@ def _valider_rattrapage(envoye: dict) -> None:
     heure = (envoye.get("rattrapage_nuit_heure") or "").strip()
     if heure and runtime_config.lire_heure(heure) is None:
         raise HTTPException(status_code=422, detail="rattrapage_nuit_heure : heure attendue au format HH:MM (ex. 02:00)")
+    heure_wiki = (envoye.get("wiki_reindex_heure") or "").strip()
+    if heure_wiki and runtime_config.lire_heure(heure_wiki) is None:
+        raise HTTPException(status_code=422, detail="wiki_reindex_heure : heure attendue au format HH:MM (ex. 03:30)")
+    actif_wiki = (envoye.get("wiki_reindex_actif") or "").strip().lower()
+    if actif_wiki and actif_wiki not in ("true", "false"):
+        raise HTTPException(status_code=422, detail="wiki_reindex_actif : « true » ou « false »")
     plafond = (envoye.get("rattrapage_nuit_plafond") or "").strip()
     if plafond and not (plafond.isdigit() and int(plafond) <= PLAFOND_MAX):
         raise HTTPException(status_code=422,

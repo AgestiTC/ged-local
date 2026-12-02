@@ -203,6 +203,9 @@ _DEFAULTS = {
     # vide = coupé ; plafond = documents remis en file PAR VOLET et par nuit.
     "rattrapage_nuit_heure": lambda: "02:00",
     "rattrapage_nuit_plafond": lambda: "100",
+    # Réindexation automatique du wiki BookStack (03/12/2026) : chaque nuit à l'heure dite (Paris), si active.
+    "wiki_reindex_actif": lambda: "true",
+    "wiki_reindex_heure": lambda: "03:30",
     "lots_ia_plage_debut": lambda: "",
     "lots_ia_plage_fin": lambda: "",
     # INVENTAIRE (module Rangement, étape 4 du plan rangement + mails) — bornes et lecture dans

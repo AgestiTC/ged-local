@@ -15,6 +15,7 @@ import { BookOpen, Check, ChevronDown, ChevronRight, Library, Loader2, Lock, Pen
 import { wikiApi, type WikiBook, type WikiShelf } from '../api'
 import { useWikiPrefsStore } from '../stores/wikiPrefsStore'
 import { useToast } from '../components/common/Toast'
+import ReindexWikiAuto from '../components/wiki/ReindexWikiAuto'
 
 const SANS_ETAGERE = '__sans_etagere__'
 const REFRESH_MS = 45000
@@ -195,6 +196,7 @@ export default function WikiBooksPage() {
         </div>
       </div>
       {indexMsg && <div className="px-4 py-2 text-xs bg-blue-50 text-blue-700 border-b border-blue-100">{indexMsg}</div>}
+      {configured && <ReindexWikiAuto />}
       {editMode && (
         <div className="px-4 py-1.5 text-[11px] text-amber-700 bg-amber-50 border-b border-amber-100">
           ✏️ Mode édition : glissez un livre d'une étagère à l'autre, cliquez ✏️ pour renommer un livre/une étagère. Tout est appliqué direct dans BookStack. Cliquez « Terminer » pour verrouiller.

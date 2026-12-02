@@ -1321,6 +1321,12 @@ async def _rattrapage_scheduler() -> None:
             await rattrapage_nuit.planifier()
         except Exception as e:  # noqa: BLE001
             log.error("Planification du rattrapage de nuit échouée", erreur=str(e))
+        try:
+            # Réindexation automatique du wiki (03/12/2026) : même rythme, même règle « une fois par nuit ».
+            from services import wiki_auto
+            await wiki_auto.planifier()
+        except Exception as e:  # noqa: BLE001
+            log.error("Planification de la réindexation du wiki échouée", erreur=str(e))
         await asyncio.sleep(TICK_RATTRAPAGE_S)
 
 
