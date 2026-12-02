@@ -6,6 +6,16 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.274.0] — 2026-12-02 — Agenda : renommer un agenda
+
+### Ajouté
+- **Crayon ✎ à côté du nom de chaque agenda**, dans *Paramètres › Agendas et contacts › Agendas affichés* :
+  « tclement » peut s'appeler « PRO-MIS ». Entrée enregistre, Échap annule. Le nom sert partout dans
+  Matothèque (vue Agenda, réglages) ; **rien n'est renommé chez le fournisseur** (PRO-MIS, Synology, Google).
+
+### Étape applicative
+- Aucune.
+
 ## [v1.273.1] — 2026-12-02 — Agenda : PRO-MIS se relit comme sur le téléphone
 
 ### Corrigé

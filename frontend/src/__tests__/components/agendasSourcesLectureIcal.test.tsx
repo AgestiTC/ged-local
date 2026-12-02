@@ -67,3 +67,30 @@ describe('AgendasSources — relecture par lien iCal', () => {
     expect(api.lectureIcal).toHaveBeenCalledWith('s1', '')
   })
 })
+
+describe('AgendasSources — renommer un agenda (02/12/2026)', () => {
+  const saisir = async (el: HTMLInputElement, v: string) => act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(el, v)
+    el.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+
+  it('renomme dans Matothèque, et Échap annule sans rien envoyer', async () => {
+    api.sources.mockResolvedValue({ sources: [{ ...source(false), libelle: 'tclement' }], disponibles: [], dossiers: [] })
+    api.modifier.mockResolvedValue({})
+    await act(async () => { racine.render(<AgendasSources />) })
+    const crayon = () => hote.querySelector('[aria-label="Renommer tclement"]') as HTMLButtonElement
+    // Échap : rien n'est envoyé.
+    await act(async () => { crayon().click() })
+    const champ = () => hote.querySelector('[aria-label="Nouveau nom de tclement"]') as HTMLInputElement
+    await saisir(champ(), 'Autre')
+    await act(async () => { champ().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })) })
+    expect(champ()).toBeNull()
+    expect(api.modifier).not.toHaveBeenCalled()
+    // Renommer pour de bon.
+    await act(async () => { crayon().click() })
+    await saisir(champ(), '  PRO-MIS ')
+    await act(async () => { (hote.querySelector('[aria-label="Enregistrer le nom"]') as HTMLButtonElement).click() })
+    expect(api.modifier).toHaveBeenCalledWith('s1', { libelle: 'PRO-MIS' })
+    expect(toast.success).toHaveBeenCalledWith('« tclement » s\'appelle maintenant « PRO-MIS »')
+  })
+})
