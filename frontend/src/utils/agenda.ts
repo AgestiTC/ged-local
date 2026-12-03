@@ -148,6 +148,21 @@ export function valeursRdv(jour: string, ev?: RdvExistant | null): ValeursRdv {
   return { ...commun, journee: false, jour: cleJour(a), jourFin: cleJour(b), heure: hhmm(a), heureFin: hhmm(b) }
 }
 
+/** D5c : le formulaire pré-rempli par la proposition de l'IA (valeurs LOCALES). Une date absente → aujourd'hui,
+ *  9 h – 10 h : la personne choisit (le motif affiché le lui dit). */
+export function valeursDepuisMail(p: {
+  titre: string; journee: boolean; jour: string | null; jour_fin: string | null
+  heure: string | null; heure_fin: string | null; lieu: string | null; note: string | null
+}, aujourdhui: string): ValeursRdv {
+  const jour = p.jour ?? aujourdhui
+  const jourFin = p.jour_fin && p.jour_fin >= jour ? p.jour_fin : jour
+  return {
+    titre: p.titre, journee: Boolean(p.jour) && p.journee, jour, jourFin,
+    heure: p.heure ?? '09:00', heureFin: p.heure_fin ?? (p.heure ? p.heure : '10:00'),
+    lieu: p.lieu ?? '', description: p.note ?? '',
+  }
+}
+
 /** Changer le jour de début emporte la fin : un RDV d'un jour reste d'un jour, la fin ne précède jamais. */
 export function changerJour(v: ValeursRdv, jour: string): ValeursRdv {
   const jourFin = v.jourFin === v.jour || v.jourFin < jour ? jour : v.jourFin

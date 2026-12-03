@@ -3503,6 +3503,11 @@ export const mailApi = {
     apiClient.get<{ total: number; messages: MailResume[] }>('/mail/messages', { params: f }).then(r => r.data),
   /** Lecture sécurisée : corps relu sur la boîte (marque lu), HTML isolé, pièces jointes listées. */
   lire: (id: string) => apiClientLong.get<MailLecture>(`/mail/messages/${id}`).then(r => r.data),
+  /** D5c / D6c : ce que l'IA locale propose depuis ce mail. Rien n'est créé. */
+  proposerRdv: (id: string) =>
+    apiClientLong.post<ReponseProposition<PropositionRdv>>(`/mail/messages/${id}/proposer`, { quoi: 'rdv' }).then(r => r.data),
+  proposerTache: (id: string) =>
+    apiClientLong.post<ReponseProposition<PropositionTache>>(`/mail/messages/${id}/proposer`, { quoi: 'tache' }).then(r => r.data),
   poserStatut: (id: string, statut: MailStatut | null) =>
     apiClient.patch<MailResume>(`/mail/messages/${id}`, { statut }).then(r => r.data),
   statutLot: (ids: string[], statut: MailStatut | null) =>
@@ -3610,8 +3615,50 @@ export interface MailAbonnement {
 
 export type MailStatut = 'a_traiter' | 'a_repondre' | 'traite'
 
+/** Le mail d'où vient un RDV ou une tâche (D5c / D6c). `mail_id` nul : le mail a quitté le cache des mails. */
+export interface LienMail {
+  mail_id: string | null
+  objet: string | null
+  expediteur: string | null
+  expediteur_nom: string | null
+}
+
+/** Ce que l'IA locale propose depuis un mail (D5c / D6c) : valeurs LOCALES, prêtes pour le formulaire. */
+export interface PropositionRdv {
+  titre: string
+  journee: boolean
+  jour: string | null
+  jour_fin: string | null
+  heure: string | null
+  heure_fin: string | null
+  lieu: string | null
+  /** Finit toujours par la ligne « Depuis le mail … ». */
+  note: string
+  trouve: boolean
+}
+
+export interface PropositionTache {
+  titre: string
+  echeance: string | null
+  /** 0 aucune, 1 haute, 5 normale, 9 basse (iCalendar). */
+  priorite: number
+  note: string
+  trouve: boolean
+}
+
+export interface ReponseProposition<P> {
+  proposition: P
+  /** Faux : l'IA n'a rien pu proposer (muette, GECO refusé) ; `motif` dit pourquoi. */
+  ia: boolean
+  motif: string | null
+  modele: string | null
+  mail: { id: string; objet: string | null; expediteur: string | null; expediteur_nom: string | null }
+}
+
 export interface MailResume {
   id: string
+  /** RDV / tâches déjà créés depuis ce mail (D5c / D6c). */
+  liens?: ('rdv' | 'tache')[]
   compte_id: string
   expediteur: string | null
   expediteur_nom: string | null
@@ -3792,6 +3839,8 @@ export interface AgendaEvenement {
   jalon?: boolean
   /** Organisateur + invités, reliés à MES contacts par e-mail (`contact_id`), `moi` = une de mes adresses. */
   participants?: AgendaParticipant[]
+  /** D5c : le mail d'où vient ce RDV. */
+  mail?: LienMail | null
 }
 
 export interface AgendaParticipant {
@@ -3813,6 +3862,8 @@ export interface AgendaEvenementIn {
   fin: string
   lieu?: string | null
   description?: string | null
+  /** D5c : RDV créé depuis ce mail (le lien est gardé). */
+  mail_id?: string | null
 }
 
 export const agendaApi = {
@@ -3892,6 +3943,8 @@ export interface Tache {
   recurrent: boolean
   /** Faux pour une tâche répétée : elle se modifie depuis l'appli de tâches. */
   modifiable: boolean
+  /** D6c : le mail d'où vient cette tâche. */
+  mail?: LienMail | null
 }
 export interface TacheIn {
   titre: string
@@ -3900,6 +3953,8 @@ export interface TacheIn {
   echeance?: string | null
   priorite?: number
   description?: string | null
+  /** D6c : tâche créée depuis ce mail (le lien est gardé). */
+  mail_id?: string | null
 }
 
 export const tachesApi = {

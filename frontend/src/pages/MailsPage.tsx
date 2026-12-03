@@ -17,13 +17,14 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties }
 import { Link, useSearchParams } from 'react-router-dom'
 import { clsx } from 'clsx'
 import {
-  AlertTriangle, CheckCheck, FileText, Forward, Inbox, Loader2, Mail, MailOpen, Newspaper, Paperclip, PenSquare, RefreshCw, Reply,
-  ReplyAll, Search, Settings, ShieldCheck,
+  AlertTriangle, CalendarPlus, CheckCheck, FileText, Forward, Inbox, ListPlus, Loader2, Mail, MailOpen, Newspaper, Paperclip,
+  PenSquare, RefreshCw, Reply, ReplyAll, Search, Settings, ShieldCheck,
 } from 'lucide-react'
 import AbonnementsMails from '../components/mails/AbonnementsMails'
 import MesModelesMail from '../components/mails/MesModelesMail'
 import BandeauIndesirable from '../components/mails/BandeauIndesirable'
 import FenetreRepondre from '../components/mails/FenetreRepondre'
+import DepuisMail, { type QuoiDepuisMail } from '../components/mails/DepuisMail'
 import PiecesARanger, { PiecesDuMail } from '../components/mails/PiecesMail'
 import PucesCategories from '../components/mails/PucesCategories'
 import TriMail from '../components/mails/TriMail'
@@ -181,6 +182,18 @@ export default function MailsPage() {
       setLectureEnCours(false)
     }
   }
+
+  // `?mail=<id>` : ouvert depuis un RDV ou une tâche créé à partir de ce mail (D5c / D6c). Le mail doit être
+  // dans la liste chargée (les plus récents) ; sinon on le dit, plutôt que d'ouvrir autre chose.
+  const mailDemande = parametres.get('mail')
+  useEffect(() => {
+    if (!mailDemande || chargement) return
+    const m = messages.find(x => x.id === mailDemande)
+    if (m) void ouvrir(m)
+    else toast.info('Ce mail n’est pas dans la liste affichée : cherchez-le par son objet.')
+    setParametres({}, { replace: true })
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- une fois, quand la liste est là
+  }, [mailDemande, chargement])
 
   const poserStatut = async (id: string, statut: MailStatut | null) => {
     try {
@@ -423,6 +436,12 @@ export default function MailsPage() {
                         {libelleCategorie(m.categorie)}
                       </span>
                     )}
+                    {m.liens?.includes('rdv') && (
+                      <span className="text-sky-700" title="Un rendez-vous a été créé depuis ce mail"><CalendarPlus size={12} /></span>
+                    )}
+                    {m.liens?.includes('tache') && (
+                      <span className="text-emerald-700" title="Une tâche a été créée depuis ce mail"><ListPlus size={12} /></span>
+                    )}
                     <StatutLigne m={m} />
                   </div>
                 </button>
@@ -470,6 +489,8 @@ function VoletLecture({ m, l, boite, enCours, erreur, onStatut, onJugement, onTr
   const c = l?.contenu ?? null
   // Fenêtre « Répondre » (étapes 16/18) : rédaction par l'IA locale, brouillon dans la boîte, envoi.
   const [rediger, setRediger] = useState<'repondre' | 'tous' | 'transferer' | null>(null)
+  // D5c / D6c : RDV ou tâche depuis ce mail (pré-rempli par l'IA locale, enregistré sur clic).
+  const [depuis, setDepuis] = useState<QuoiDepuisMail | null>(null)
   const de = c?.de || (m.expediteur_nom ? `${m.expediteur_nom} <${m.expediteur ?? ''}>` : m.expediteur ?? '')
   const objet = c?.objet ?? m.objet
   return (
@@ -509,11 +530,22 @@ function VoletLecture({ m, l, boite, enCours, erreur, onStatut, onJugement, onTr
             className="flex items-center gap-1 text-xs px-2 py-1 rounded-md border border-gray-200 text-gray-700 hover:bg-gray-50">
             <Forward size={12} /> Transférer
           </button>
+          <button type="button" onClick={() => setDepuis('rdv')}
+            title="Ajouter à l'agenda le rendez-vous dont parle ce mail (proposé par l'IA locale, à relire)"
+            className="flex items-center gap-1 text-xs px-2 py-1 rounded-md border border-gray-200 text-gray-700 hover:bg-gray-50">
+            <CalendarPlus size={12} /> Rendez-vous
+          </button>
+          <button type="button" onClick={() => setDepuis('tache')}
+            title="Ajouter une tâche d'après ce mail (proposée par l'IA locale, à relire)"
+            className="flex items-center gap-1 text-xs px-2 py-1 rounded-md border border-gray-200 text-gray-700 hover:bg-gray-50">
+            <ListPlus size={12} /> Tâche
+          </button>
         </div>
       </div>
       {rediger && (
         <FenetreRepondre cible={{ mode: rediger, mail: m }} onFermer={() => setRediger(null)} onEnvoye={onTri} />
       )}
+      {depuis && <DepuisMail quoi={depuis} mail={m} onFermer={() => setDepuis(null)} onCree={onJugement} />}
       <BandeauIndesirable m={m} onChange={onJugement} />
       <TriMail m={m} onStatut={onStatut} onChange={onTri} />
       {(m.nb_pj ?? (m.a_pj ? 1 : 0)) > 0 && <PiecesDuMail key={m.id} mailId={m.id} onChange={onJugement} />}

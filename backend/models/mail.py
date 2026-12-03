@@ -209,3 +209,27 @@ class MailModele(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(),
                                                  onupdate=func.now())
+
+
+class MailLien(Base):
+    """Un rendez-vous ou une tâche créé DEPUIS un mail (plan mails/agenda, D5c / D6c).
+
+    Relié par l'UID iCalendar de l'objet créé, qui survit aux synchronisations (la copie locale de
+    l'agenda et des tâches est réécrite à chaque synchro, pas l'UID). L'objet et l'expéditeur du mail
+    sont gardés ici : le cache des mails oublie un mail sorti de la fenêtre de relève, le lien reste
+    lisible (`mail_id` passe alors à NULL)."""
+
+    __tablename__ = "mail_liens"
+    __table_args__ = (UniqueConstraint("utilisateur_id", "quoi", "uid", name="uq_mail_lien"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    utilisateur_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("utilisateurs.id", ondelete="CASCADE"), nullable=False, index=True)
+    mail_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("mail_messages.id", ondelete="SET NULL"), index=True)
+    quoi: Mapped[str] = mapped_column(Text, nullable=False)          # « rdv » | « tache »
+    uid: Mapped[str] = mapped_column(Text, nullable=False)           # UID iCalendar du RDV / de la tâche
+    objet: Mapped[str | None] = mapped_column(Text)
+    expediteur: Mapped[str | None] = mapped_column(Text)
+    expediteur_nom: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

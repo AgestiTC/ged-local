@@ -184,6 +184,14 @@ confirmée) ; **dédoublonnage** (même e-mail, même téléphone ; l'IA propose
 - **Acceptation** : un contact créé dans Matothèque apparaît sur Android (DAVx⁵) et inversement ; un expéditeur connu n'est plus « inconnu » dans le volet de lecture ; deux fiches de la même personne sont proposées à la fusion, jamais fusionnées seules.
 
 ### Étape D5 — Agenda unique
+> ✅ **D5c fait le 03/12/2026 (v1.279.0)** : « Rendez-vous » dans le volet d'un mail
+> (`services/mail/depuis_mail.py`, `routers/mail_depuis.py`, `components/mails/DepuisMail.tsx`). Usage
+> **`rapport`** (ministral-3:14b) et non un usage `mail_extraction` : mesuré sur le vrai Ollama, llama3.1
+> abîme les accents (séquences `\u00XX` fausses), et une demande interactive ne porte pas un usage de fond.
+> Lien gardé dans `mail_liens` (par UID iCalendar : survit aux synchros et au cache des mails) + ligne
+> « Depuis le mail … » dans la note. Le « lien vers le contact » passe par l'expéditeur affiché, pas par un
+> participant ajouté au RDV : un ATTENDEE écrit sur le Synology pourrait déclencher une invitation.
+
 **Sources** externes en lecture (CalDAV, ICS, Google, Microsoft ; sortie confirmée, intervalle
 réglable) fusionnées avec l'agenda **Matothèque** (écriture, Radicale) ; vue **Agenda** (jour /
 semaine / mois, filtre par source, couleur par source) ; **RDV depuis un mail** (usage
@@ -193,6 +201,9 @@ contacts** ; anniversaires des contacts ; **jalons des dossiers** publiés dans 
 - **Acceptation** : un RDV de chaque source apparaît une seule fois dans la vue unique et dans Business Calendar ; un RDV créé depuis un mail garde le lien vers le mail et le contact ; supprimer une source retire ses événements de la vue sans toucher à l'agenda Matothèque.
 
 ### Étape D6 — Tâches
+> ✅ **D6c fait le 03/12/2026 (v1.279.0)** : « Tâche » dans le volet d'un mail, même mécanique que D5c
+> (consigne `mail.tache` : titre à l'infinitif, échéance, priorité haute / moyenne / basse, note).
+
 Listes **VTODO** (personnelles, « Maison » partagée) ; écran **Tâches** (échéance, priorité, liste,
 lien mail / contact / dossier) ; **tâche depuis un mail** (extraction IA, validée d'un clic) ;
 échéances dans la **cloche** (`notifier.py`) ; **reprise unique de la liste de courses HA** ; HA

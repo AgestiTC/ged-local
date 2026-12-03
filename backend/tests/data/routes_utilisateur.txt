@@ -265,6 +265,7 @@ GET /api/mail/messages/{mid}/reponse
 POST /api/mail/messages/{mid}/reponse/rediger
 POST /api/mail/messages/{mid}/reponse/brouillon
 POST /api/mail/messages/{mid}/reponse/envoyer
+POST /api/mail/messages/{mid}/proposer
 PUT /api/agenda/evenements/{eid}
 GET /api/agenda/contact/{cid}
 GET /api/taches/listes

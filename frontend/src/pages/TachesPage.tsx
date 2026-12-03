@@ -9,11 +9,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { clsx } from 'clsx'
 import {
-  AlertTriangle, Check, CheckSquare, Flag, ListPlus, Loader2, Plus, RefreshCw, Repeat, Settings2, Trash2, X,
+  AlertTriangle, Check, CheckSquare, Flag, ListPlus, Loader2, Mail, Plus, RefreshCw, Repeat, Settings2, Trash2, X,
 } from 'lucide-react'
 import { extractApiError, tachesApi, type Tache, type TacheListe, type TacheListeDisponible } from '../api'
 import { useToast } from '../components/common/Toast'
 import { confirmerTexte } from '../components/common/Confirmation'
+import LienVersMail from '../components/mails/LienVersMail'
 import { GuideBranchementHA, RepriseHomeAssistant } from '../components/taches/HomeAssistantTaches'
 import {
   echeanceVersApi, echeanceVersFormulaire, grouper, jourIso, libelleEcheance, niveauPriorite,
@@ -225,6 +226,7 @@ function LigneTache({ t, aujourdhui, retard, plusieursListes, ouverte, ouvrir, c
           )}
           {t.recurrent && <Repeat size={11} className="text-gray-400" aria-label="Tâche répétée" />}
           {niveau && !t.fait && <Flag size={11} className={COULEUR_PRIORITE[niveau]} aria-label={`Priorité ${niveau}`} />}
+          {t.mail && <Mail size={11} className="text-gray-400" aria-label="Créée depuis un mail" />}
           {t.description && <span className="text-[11px] text-gray-400 truncate max-w-[16rem]">{t.description}</span>}
         </button>
         {plusieursListes && (
@@ -282,6 +284,7 @@ function EditionTache({ t, remplacer, retirer }: { t: Tache; remplacer: (t: Tach
 
   return (
     <form className="flex flex-col gap-2 px-9 pb-3" onSubmit={e => { e.preventDefault(); enregistrer() }}>
+      {t.mail && <LienVersMail lien={t.mail} compact />}
       <input value={f.titre} onChange={e => setF(x => ({ ...x, titre: e.target.value }))} aria-label="Titre" maxLength={300}
         className="text-sm border border-gray-200 rounded px-2 py-1" />
       <textarea value={f.description} onChange={e => setF(x => ({ ...x, description: e.target.value }))}
