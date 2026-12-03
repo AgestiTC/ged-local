@@ -1,0 +1,75 @@
+# Comment Matothèque range vos disques
+
+> **À publier dans le wiki** : livre *Matothèque › Utilisation*, sous ce titre exact (la page
+> « Rangement » retrouve l'aide par son titre). Texte rédigé le 03/12/2026 pour la v1.277.0.
+
+Le menu **Rangement** (réservé aux administrateurs) montre ce qu'il y a sur les disques de la
+maison, propose où chaque chose devrait aller, puis range **par lots, que l'on peut annuler**.
+**Vous gardez la main** :
+
+- regarder la carte ou calculer un plan ne déplace rien ;
+- seul ce que vous avez **validé** part dans un lot, et un lot ne part que sur votre clic ;
+- un lot rangé **s'annule d'un clic** : chaque fichier revient à son ancienne place ;
+- l'IA est **locale** et ne fait que proposer.
+
+## 1. La carte : où est la place
+
+Onglet **Carte**. Chaque *emplacement* (un partage du NAS, ou un dossier) est lu en entier par un
+scan de fond, de préférence la nuit, ou à la demande. La carte montre, dossier par dossier :
+
+- la place prise, en barre et en pourcentage, et le nombre de fichiers ;
+- ce qui a **grossi** depuis le scan précédent ;
+- les **types** de fichiers (vidéos, documents, logiciels…) et les plus **gros** fichiers.
+
+Cliquez un dossier pour y descendre ; le fil d'Ariane en haut permet de remonter.
+Les dossiers techniques du NAS (`@eaDir`, `#recycle`, `#snapshot`…) sont toujours ignorés.
+
+## 2. Le plan de classement : où irait chaque chose
+
+Onglet **Plan de classement**.
+
+1. **Charger le modèle de départ** : les dossiers de premier niveau de l'emplacement deviennent le
+   plan, plus un dossier `00-A-TRIER`, et trois règles de départ (épisodes de série → *Series*,
+   livres numériques → *Ebook*, logiciels → *00-A-TRIER*).
+2. Ajoutez vos **règles** au besoin : par famille de fichiers, par extension, par motif de nom ou
+   de chemin, chacune vers un dossier du plan, avec une priorité.
+3. **Calculer (règles + IA)** : chaque fichier ou dossier mal placé reçoit une *proposition* — une
+   destination et la raison (la règle appliquée, ou l'avis de l'IA locale). Ce qui est déjà au bon
+   endroit est marqué « en place » ; ce qui n'a pas de place évidente, « sans place ».
+   Quand l'IA est en pause, les règles travaillent seules.
+4. Décidez : **Valider** ou refuser chaque proposition, ou en bloc avec **Valider ses
+   propositions** sur une règle. Le menu de destination permet aussi de choisir un autre dossier,
+   de **laisser ici**, ou de **supprimer** (corbeille du NAS).
+
+À ce stade, rien n'a encore bougé sur le disque.
+
+## 3. Ranger par lots
+
+Sous le plan, **Ranger ce qui est validé** :
+
+1. l'aperçu liste chaque déplacement (d'où, vers où, nouveau nom éventuel) ; décochez ce qui ne
+   doit pas partir dans ce lot ;
+2. confirmez : le lot est rangé en tâche de fond, puis l'emplacement est relu ;
+3. le lot apparaît dans **Lots** avec son état : *rangé*, *partiel* (certaines lignes n'ont pas pu
+   partir, la raison est donnée), ou *refusé* (par exemple un partage en lecture seule).
+
+Précautions prises à chaque ligne : jamais d'écrasement (un nom déjà pris reçoit un suffixe
+`_(2)`), un fichier identique déjà présent n'est pas déplacé, les raccourcis (liens) ne bougent
+jamais, et rien ne sort de l'emplacement.
+
+**Supprimer** envoie à la **corbeille du NAS** (`#recycle`) : le fichier reste restaurable depuis
+DSM, et le lot s'annule tant que DSM n'a pas vidé sa corbeille.
+
+## 4. Annuler un lot
+
+Dans **Lots**, **Annuler ce lot** remet chaque fichier à son ancienne place et les propositions
+redeviennent *validées*. Si entre-temps quelque chose occupe l'ancienne place d'un fichier, ce
+fichier-là reste où il est (le lot passe *partiellement annulé*) : rien n'est jamais écrasé.
+
+## Questions fréquentes
+
+- **Le scan est-il lourd pour le NAS ?** Il peut être ralenti exprès (une pause réglable entre
+  deux lectures) et tourne de préférence la nuit.
+- **Un nouveau fichier arrive dans un dossier rangé ?** Au scan suivant, il reçoit sa proposition
+  comme les autres ; rien ne part sans validation.
+- **Où voir les copies d'un même fichier ?** Dans *Doublons › Copies sur disque*.

@@ -4,16 +4,22 @@
  *  - « Plan de classement » : où devrait aller chaque grand dossier (étape 9) ;
  *  - « Postes » : les PC qui envoient leur inventaire (agent) ou un export WizTree.
  * Les copies sur disque sont dans « Doublons » (une seule logique, étape 6) : lien ci-dessous.
- * Rien ici ne déplace de fichier : ranger viendra avec le plan de classement (étapes 8 à 10).
+ * Rien ne bouge sans validation : le plan propose, on valide, on range par lots, et chaque lot s'annule.
+ * Aide : docs/aide/rangement.md, retrouvée dans le wiki par son titre.
  */
 import { Link, useSearchParams } from 'react-router-dom'
 import { HardDrive } from 'lucide-react'
 import { clsx } from 'clsx'
+import { useAuthStore } from '../stores/authStore'
+import { lienAideWiki } from '../utils/aideWiki'
 import CarteInventaire from '../components/rangement/CarteInventaire'
 import PostesInventaire from '../components/rangement/PostesInventaire'
 import PlanClassement from '../components/rangement/PlanClassement'
 
 type Onglet = 'carte' | 'plan' | 'postes'
+
+// Titre EXACT de la page d'aide du wiki (texte source : docs/aide/rangement.md).
+export const PAGE_AIDE_RANGEMENT = 'Comment Matothèque range vos disques'
 
 export default function RangementPage() {
   // L'onglet est dans l'adresse : un lien de la cloche (« /rangement?onglet=plan ») ouvre le bon.
@@ -21,11 +27,20 @@ export default function RangementPage() {
   const demande = params.get('onglet')
   const onglet: Onglet = demande === 'plan' || demande === 'postes' ? demande : 'carte'
   const setOnglet = (k: Onglet) => setParams(k === 'carte' ? {} : { onglet: k }, { replace: true })
+  const aide = lienAideWiki(useAuthStore(s => s.wikiUrl), PAGE_AIDE_RANGEMENT)
   return (
     <div className="max-w-7xl mx-auto px-3 sm:px-6 py-6">
-      <h1 className="text-2xl font-bold flex items-center gap-2"><HardDrive size={22} className="text-blue-600" /> Rangement</h1>
+      <div className="flex items-center gap-3 flex-wrap">
+        <h1 className="text-2xl font-bold flex items-center gap-2"><HardDrive size={22} className="text-blue-600" /> Rangement</h1>
+        {aide && (
+          <a href={aide} target="_blank" rel="noopener noreferrer" className="text-xs text-blue-600 underline">
+            Comment ça marche ?
+          </a>
+        )}
+      </div>
       <p className="text-sm text-gray-500 mb-4">
-        Inventaire des disques : ce qu'il y a, où, et ce qui grossit. Lu sans jamais rien modifier.
+        Inventaire des disques : ce qu'il y a, où, et ce qui grossit. Rien ne bouge sans votre validation,
+        on range par lots, et chaque lot s'annule.
         Les fichiers en plusieurs exemplaires sont dans <Link to="/doublons" className="text-blue-600 hover:underline">Doublons › Copies sur disque</Link>.
       </p>
       <div className="flex gap-1 mb-4 border-b border-gray-200" role="tablist">
