@@ -520,7 +520,7 @@ class Hybride:
 async def recherche_hybride(q: str, db: AsyncSession, *, type: str = "hybrid", limit: int = 20,
                             categorie: str | None = None, extension: str | None = None,
                             charger_texte: bool = True, fusion: str | None = None,
-                            mesurer_cosinus: bool = True) -> Hybride:
+                            mesurer_cosinus: bool = True, exclure: set | None = None) -> Hybride:
     """
     LA recherche de Matothèque (plan RAG, B1) — la GED, l'assistant et le mode Question passent
     tous par ici, au lieu de trois copies de la même fusion.
@@ -547,6 +547,10 @@ async def recherche_hybride(q: str, db: AsyncSession, *, type: str = "hybrid", l
         appoint = min(limit, LIMITE_APPOINT)
         nom = await _recherche_nom(q, db, limit=appoint, **filtres)
         meta_ou = await _recherche_meta_ou(q, db, limit=appoint, **filtres)
+    if exclure:
+        # Questions IA (plan doc-applis, étape 3) : un doc déjà servi par le wiki n'est pas cité deux fois.
+        texte, sens, nom, meta_ou = ([t for t in liste if t[0].id not in exclure]
+                                     for liste in (texte, sens, nom, meta_ou))
 
     # Le moteur sémantique a-t-il VRAIMENT tourné ? Sans cette réponse, un Ollama occupé ou
     # arrêté rendait « 0 résultat » — lu « ce document n'existe pas », alors que la recherche
@@ -604,6 +608,8 @@ async def search(
     ),
     question: str | None = Query(default=None, include_in_schema=False,
                                  description="Question d'origine (chat) pour l'apprentissage B4 ; défaut = q"),
+    sans_docs_wiki: bool = Query(default=False, include_in_schema=False,
+                                 description="Chat : écarter les docs d'applis déjà publiés dans le wiki"),
     db: AsyncSession = Depends(get_db),
 ):
     """
@@ -612,8 +618,12 @@ async def search(
     if type not in ("hybrid", "text", "semantic"):
         raise HTTPException(status_code=400, detail="type doit être : hybrid, text ou semantic")
 
+    exclure = None
+    if sans_docs_wiki is True:     # appel direct (chat) : la valeur par défaut serait l'objet Query
+        from routers.doc_applications import ids_publies_dans_wiki
+        exclure = await ids_publies_dans_wiki(db)
     h = await recherche_hybride(q, db, type=type, limit=min(limit + offset + 50, 200),
-                                categorie=categorie, extension=extension, charger_texte=False)
+                                categorie=categorie, extension=extension, charger_texte=False, exclure=exclure)
     resultats_candidats, cos_abs, ids_texte = h.candidats, h.cos_abs, h.ids_texte
     moteur_semantique, repli_texte = h.moteur_semantique, h.repli_texte
 

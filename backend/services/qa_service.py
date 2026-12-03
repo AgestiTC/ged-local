@@ -119,10 +119,13 @@ async def recuperer(intent: dict, db) -> list[dict]:
     scores: dict[str, float] = {}
     cos_abs: dict[str, float] = {}     # cosinus ABSOLU (0-1) → % de pertinence affichable, non relatif
     infos: dict[str, dict] = {}
+    # Plan doc-applis, étape 3 : un doc d'appli déjà publié dans le wiki n'est pas cité une 2ᵉ fois.
+    from routers.doc_applications import ids_publies_dans_wiki
+    exclure = await ids_publies_dans_wiki(db)
     for req in requetes_recherche(intent):
         # La recherche de la GED (plan RAG, B1). Pas de mesure de cosinus en plus : le mode
         # Question ne passe pas par le gate, son tri suit le score combiné.
-        h = await recherche_hybride(req, db, limit=8, mesurer_cosinus=False)
+        h = await recherche_hybride(req, db, limit=8, mesurer_cosinus=False, exclure=exclure)
         sem = h.sens
         for doc, meta, s in h.candidats:
             did = str(doc.id)
