@@ -21,7 +21,8 @@ NOM_MAX = 200
 TYPES_ECARTES = frozenset({"application/pgp-signature", "application/pkcs7-signature",
                            "application/x-pkcs7-signature", "application/pgp-keys"})
 
-_UID_STRUCTURE = re.compile(rb"UID (\d+) BODYSTRUCTURE ", re.I)
+# Début d'une réponse FETCH : « <numéro de séquence> ( ». Les attributs suivent, dans n'importe quel ordre.
+_DEBUT_FETCH = re.compile(rb"(\d+) \(")
 _LITTERAL = re.compile(rb"\{(\d+)\}$")
 
 
@@ -72,10 +73,11 @@ def _jetons(flux: bytes, i: int):
             i = j
 
 
-def _lire_liste(flux: bytes, debut: int) -> list | None:
-    """L'expression parenthésée qui commence à `debut` → liste imbriquée (None si mal formée)."""
+def _lire_liste_et_fin(flux: bytes, debut: int) -> tuple[list | None, int]:
+    """L'expression parenthésée qui commence à `debut` → (liste imbriquée, position après la ')' fermante).
+    (None, debut) si elle est mal formée ou tronquée."""
     pile: list[list] = []
-    for jeton, _pos in _jetons(flux, debut):
+    for jeton, pos in _jetons(flux, debut):
         if jeton == b"(":
             nouvelle: list = []
             if pile:
@@ -83,25 +85,42 @@ def _lire_liste(flux: bytes, debut: int) -> list | None:
             pile.append(nouvelle)
         elif jeton == b")":
             if not pile:
-                return None
+                return None, debut
             fermee = pile.pop()
             if not pile:
-                return fermee
+                return fermee, pos
         else:
             if not pile:
-                return None
+                return None, debut
             pile[-1].append(jeton)
-    return None
+    return None, debut
+
+
+def _lire_liste(flux: bytes, debut: int) -> list | None:
+    """L'expression parenthésée qui commence à `debut` → liste imbriquée (None si mal formée)."""
+    return _lire_liste_et_fin(flux, debut)[0]
 
 
 def structures_par_uid(reponse: list) -> dict[int, list]:
-    """Réponse de `UID FETCH (UID BODYSTRUCTURE)` → {uid: structure brute (listes imbriquées)}."""
+    """Réponse de `UID FETCH (UID BODYSTRUCTURE)` → {uid: structure brute (listes imbriquées)}.
+
+    Chaque réponse `n (attribut valeur …)` est lue comme une liste d'attributs : la RFC 3501 n'impose
+    AUCUN ordre (Gmail et Dovecot donnent l'UID d'abord, GreenMail après la structure).
+    """
     flux = aplatir(reponse)
     resultat: dict[int, list] = {}
-    for m in _UID_STRUCTURE.finditer(flux):
-        structure = _lire_liste(flux, m.end())
-        if isinstance(structure, list):
-            resultat[int(m.group(1))] = structure
+    i = 0
+    while (m := _DEBUT_FETCH.search(flux, i)) is not None:
+        attributs, fin = _lire_liste_et_fin(flux, m.end() - 1)
+        if attributs is None:           # réponse tronquée : on cherche la suivante, sans erreur
+            i = m.end()
+            continue
+        i = fin
+        valeurs = {attributs[k].upper(): attributs[k + 1] for k in range(0, len(attributs) - 1, 2)
+                   if isinstance(attributs[k], str)}
+        uid, structure = valeurs.get("UID"), valeurs.get("BODYSTRUCTURE")
+        if isinstance(uid, str) and uid.isdigit() and isinstance(structure, list):
+            resultat[int(uid)] = structure
     return resultat
 
 

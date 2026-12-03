@@ -66,6 +66,22 @@ def test_plusieurs_mails_dans_une_reponse_et_structure_illisible():
     assert st.pieces_jointes(None) is None and st.pieces_jointes([]) is None
 
 
+def test_uid_apres_la_structure_greenmail():
+    # Réponse RÉELLE de GreenMail 2.1 (banc e2e du 03/12/2026) : l'UID vient APRÈS la structure. La RFC 3501
+    # (§7.4.2) n'impose aucun ordre aux attributs d'un FETCH ; la regex « UID n BODYSTRUCTURE » ne voyait
+    # rien, le mail était relevé sans structure, donc sa facture jamais proposée au rangement.
+    greenmail = (b'1 (BODYSTRUCTURE (("text" "plain" ("charset" "utf-8") NIL NIL "7bit" 44 3 NIL NIL NIL)'
+                 b'("APPLICATION" "PDF" NIL NIL NIL "base64" 5524 NIL ("attachment" ("filename" '
+                 b'"facture-novembre.pdf")) NIL) "mixed" ("boundary" "===============60==") NIL NIL) UID 1)')
+    assert _pieces(greenmail) == [{"partie": "2", "type": "application/pdf", "nom": "facture-novembre.pdf",
+                                   "taille": 5524}]
+    # Les deux ordres dans la même réponse, avec FLAGS en plus : chaque mail garde SA structure.
+    melange = st.structures_par_uid([greenmail.replace(b"UID 1)", b"UID 7 FLAGS (\\Seen))"), MIXTE])
+    assert set(melange) == {7, 41}
+    assert st.pieces_jointes(melange[7])[0]["nom"] == "facture-novembre.pdf"
+    assert st.pieces_jointes(melange[41])[0]["nom"] == "facture-octobre.pdf"
+
+
 def test_nombre_de_pieces_borne():
     parties = b"".join(b'("APPLICATION" "PDF" ("NAME" "p%d.pdf") NIL NIL "BASE64" 1 NIL NIL NIL)' % i for i in range(80))
     ligne = b'5 (UID 5 BODYSTRUCTURE (' + parties + b' "MIXED" NIL NIL NIL))'
