@@ -124,7 +124,9 @@ export default function Sidebar({ drawerOpen = false, onClose }: { drawerOpen?: 
   const items = [
     { to: '/', label: 'Créer', Icon: PenSquare, show: true },
     { to: '/ged', label: 'GED', Icon: FolderOpen, show: true },
-    { to: '/doc-applications', label: 'Doc des applis', Icon: BookText, show: true },
+    // Doc des applis → Wiki › Réception des docs (plan doc-applis, étape 2) ; ici seulement sans BookStack,
+    // où le menu Wiki n'existe pas.
+    { to: '/doc-applications', label: 'Doc des applis', Icon: BookText, show: !bookstackUrl },
     { to: '/mails', label: 'Mails', Icon: Mail, show: true },
     { to: '/agenda', label: 'Agenda', Icon: CalendarDays, show: true },
     { to: '/taches', label: 'Tâches', Icon: CheckSquare, show: true },
@@ -289,6 +291,13 @@ export default function Sidebar({ drawerOpen = false, onClose }: { drawerOpen?: 
                   <Link to="/wiki" className={cls(location.pathname === '/wiki')}>
                     <Upload size={15} />
                     <span>Publier</span>
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/doc-applications" title="Docs déposées par les applications : publication dans le wiki, versions"
+                    className={cls(location.pathname === '/doc-applications')}>
+                    <BookText size={15} />
+                    <span>Réception des docs</span>
                   </Link>
                 </li>
                 <li>

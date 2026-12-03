@@ -98,4 +98,27 @@ async def doc_applications(db: AsyncSession = Depends(get_db)) -> dict:
             .group_by(Version.document_id)
         )).all())
         applications.extend(regrouper(regle, docs, compte, maintenant))
+    await publications_et_etats(db, applications)
     return {"applications": applications, "jours_sans_depot": JOURS_SANS_DEPOT}
+
+
+async def publications_et_etats(db: AsyncSession, applications: list[dict]) -> None:
+    """Plan doc-applis, étape 2 (supervision) : chaque `.md` porte le lien de SA page BookStack et la date
+    de publication ; chaque appli, l'état de son dernier relevé (publié, ou en attente avec le motif).
+    Une seule requête par table, aucun accès au NAS."""
+    from models.publication import DepotDocEtat, Publication
+    from services.docs_cockpit import EXT_MD, PREFIXE_CLE_MD
+
+    pubs = {(p.projet, p.cle): p for p in (await db.execute(
+        select(Publication).where(Publication.cle.like(_like(PREFIXE_CLE_MD), escape="\\")))).scalars().all()}
+    etats = {e.appli: e for e in (await db.execute(select(DepotDocEtat))).scalars().all()}
+    for a in applications:
+        e = etats.get(a["appli"])
+        a["publication"] = ({"statut": e.statut, "code": e.code, "message": e.message, "depuis": _iso(_aware(e.depuis))}
+                            if e else None)
+        for d in a["documents"]:
+            p = None
+            if d["nom"].casefold().endswith(EXT_MD):
+                p = pubs.get((a["appli"], PREFIXE_CLE_MD + d["nom"].rsplit(".", 1)[0].casefold()))
+            d["bookstack_url"] = p.url if p else None
+            d["publie_le"] = _iso(_aware(p.published_at)) if p else None

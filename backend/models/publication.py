@@ -30,3 +30,17 @@ class Publication(Base):
     contenu_hash: Mapped[str] = mapped_column(Text, nullable=False, comment="sha256(markdown) → déduplication")
     genere_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), comment="horodatage de génération fourni par le projet")
     published_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class DepotDocEtat(Base):
+    """État du dernier relevé d'un dépôt SIMPLE (`<appli>/*.md`, plan doc-applis, étapes 1-2) : publié, ou en
+    attente avec son motif (appli non déclarée, BookStack injoignable…). Écrit par `docs_cockpit.relever`
+    SEULEMENT quand l'état change ; lu par la page de supervision sans aller sur le NAS."""
+
+    __tablename__ = "depots_docs_etat"
+
+    appli: Mapped[str] = mapped_column(Text, primary_key=True)
+    statut: Mapped[str] = mapped_column(Text, nullable=False)          # publie | en_attente
+    code: Mapped[str | None] = mapped_column(Text)
+    message: Mapped[str | None] = mapped_column(Text)
+    depuis: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
