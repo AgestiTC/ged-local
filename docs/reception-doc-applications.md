@@ -71,9 +71,29 @@ titre: Guide du Composeur Yealink T54W
 ## 5. Vérifier
 
 1. Déposer le fichier, attendre la synchro (ou « Synchroniser » sur la Source).
-2. Menu **Doc des applis** : l'application apparaît avec son titre, sa version et la date du dépôt.
+2. Menu **Wiki › Réception des docs** (sans BookStack : **Doc des applis**) : l'application apparaît avec son titre, sa version, la date du dépôt et l'état de sa publication dans le wiki.
 3. Redéposer une version modifiée (même nom) : « 2 versions », l'ancienne est relisible depuis
    **historique**.
+
+## 5 bis. Un `.md` déposé est publié dans BookStack (v1.281.0, 03/12/2026)
+
+**Déposer = publié dans le wiki** (plan `docs/plan-doc-applis-vers-bookstack.md`, décisions du 27/11) :
+la doc d'une application se **lit dans BookStack**, un seul lieu. Rien ne change pour l'application :
+elle dépose son `.md` comme au § 1-3.
+
+- Au relevé (15 min), chaque `<appli>/*.md` d'un dossier **sans** `manifeste.json` devient une page
+  BookStack : titre = `titre` de l'en-tête (sinon le premier `# Titre`, sinon le nom du fichier) ; l'en-tête
+  est retiré ; livre = le **premier livre autorisé** de l'application dans la passerelle.
+- **Même nom de fichier = même page** (mise à jour) ; même contenu = rien n'est republié.
+- Le `.md` n'est **jamais retiré** du NAS : la GED garde ses versions (historique, § 5).
+- **Prérequis** : l'application est **déclarée** dans *Paramètres › Passerelle de publication*, sous le
+  **nom de son dossier**, avec au moins un livre autorisé. Sinon : `erreur.json` (`statut: en_attente`,
+  `code: projet_inconnu`), et nouvel essai à chaque relevé — le `.md` reste en place.
+- `erreur.json` n'est réécrit que si le motif change ; `resultat.json` seulement quand une page a été créée
+  ou mise à jour.
+- Les **PDF** ne vont pas dans le wiki (BookStack lit du Markdown) : ils restent dans la GED.
+- Supervision : **Wiki › Réception des docs** (état de publication, lien vers la page, versions, alerte
+  à 90 jours).
 
 ## 6. Publier dans BookStack : le dépôt `manifeste.json` du cockpit (16/11/2026)
 

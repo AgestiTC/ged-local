@@ -164,12 +164,13 @@ async def test_depot_publie_puis_retire_avec_resultat(db_session, wiki, publier,
     nas = FauxNas()
     nas.deposer("gestion-projet-appli", manifeste())
     nas.deposer("gestion-projet-appli", b"{en cours", nom="manifeste.json.part")   # écriture en cours : ignorée
-    nas.deposer("sans-depot", b"x", nom="guide.md")                               # doc GED : pas un dépôt
+    nas.deposer("sans-depot", b"x", nom="guide.md")   # dépôt simple d'une appli non déclarée (étape 1 doc-applis)
 
     r = await dc.relever(db_session, nas=nas, publier=publier, archives=tmp_path)
 
-    assert r["depots"] == [{"projet": "gestion-projet-appli", "statut": "publie", "creees": 2, "mises_a_jour": 0,
-                            "inchangees": 0, "erreurs": 0}]
+    assert r["depots"][0] == {"projet": "gestion-projet-appli", "statut": "publie", "creees": 2, "mises_a_jour": 0,
+                              "inchangees": 0, "erreurs": 0}
+    assert r["depots"][1]["statut"] == "en_attente" and r["depots"][1]["code"] == "projet_inconnu"
     assert "gestion-projet-appli/manifeste.json" not in nas.fichiers          # retiré : « pris en charge »
     assert "gestion-projet-appli/manifeste.json.part" in nas.fichiers         # jamais touché
     assert "sans-depot/guide.md" in nas.fichiers
@@ -386,3 +387,119 @@ def test_une_decision_doit_dire_appliquee_ou_refusee():
         dc.lire_decision({"format": "cockpit-docs-decision/1", "proposition": "a.json", "decision": "peut-etre"})
     assert dc.lire_decision({"format": "cockpit-docs-decision/1", "proposition": "a.json",
                              "decision": "refusee"})["par"] is None
+
+
+# --------------------------------------------------------------------------- #
+# Dépôt simple : un `.md` = une page BookStack (plan doc-applis, étape 1)      #
+# --------------------------------------------------------------------------- #
+GUIDE = ("---\nappli: composeur-yealink\nversion: 1.5.22\ntitre: Guide du Composeur Yealink\n---\n"
+         "# Composeur\nComposer un numéro depuis le poste.\n").encode("utf-8")
+
+
+def test_manifeste_implicite_pur():
+    pages = dc.manifeste_implicite([("Guide.md", GUIDE.decode()), ("faq.md", "# Questions\nRéponses"),
+                                    ("notes.md", "sans titre")], ["Composeur Yealink", "Autre"])
+    assert [(p["cle"], p["titre"], p["livre"]) for p in pages] == [
+        ("depot:faq", "Questions", "Composeur Yealink"),
+        ("depot:guide", "Guide du Composeur Yealink", "Composeur Yealink"),
+        ("depot:notes", "notes", "Composeur Yealink")]
+    assert "appli:" not in pages[1]["markdown"] and pages[1]["markdown"].startswith("# Composeur")
+    with pytest.raises(dc.Refus) as exc:
+        dc.manifeste_implicite([("a.md", "x")], [])
+    assert exc.value.code == "aucun_livre"
+
+
+async def test_depot_md_publie_sans_jamais_retirer_le_fichier(db_session, wiki, publier, tmp_path):
+    await declarer(db_session, nom="composeur-yealink", livres=("Composeur Yealink",))
+    nas = FauxNas()
+    nas.deposer("composeur-yealink", GUIDE, nom="guide-composeur.md")
+    nas.deposer("composeur-yealink", b"%PDF", nom="ancien.pdf")          # un PDF reste à la GED
+
+    r = await dc.relever(db_session, nas=nas, publier=publier, archives=tmp_path)
+    assert r["depots"] == [{"projet": "composeur-yealink", "statut": "publie", "creees": 1, "mises_a_jour": 0,
+                            "inchangees": 0, "erreurs": 0}]
+    assert len(wiki.pages) == 1 and wiki.pages[1]["titre"] == "Guide du Composeur Yealink"
+    assert "version: 1.5.22" not in wiki.pages[1]["markdown"], "l'en-tête ne s'affiche pas dans le wiki"
+    assert "composeur-yealink/guide-composeur.md" in nas.fichiers, "le .md n'est jamais retiré"
+    assert nas.json("composeur-yealink/resultat.json")["pages"]["creees"] == 1
+
+    # Même empreinte au relevé suivant : rien dans BookStack, rien sur le NAS, rien dans le bilan.
+    nas.fichiers.pop("composeur-yealink/resultat.json")
+    r = await dc.relever(db_session, nas=nas, publier=publier, archives=tmp_path)
+    assert r["depots"] == [] and "composeur-yealink/resultat.json" not in nas.fichiers
+
+    # Nouvelle version déposée au MÊME nom : la MÊME page est mise à jour.
+    nas.deposer("composeur-yealink", GUIDE.replace(b"poste.", b"poste ou du mobile."), nom="guide-composeur.md")
+    r = await dc.relever(db_session, nas=nas, publier=publier, archives=tmp_path)
+    assert r["depots"][0]["mises_a_jour"] == 1 and len(wiki.pages) == 1
+    assert "mobile" in wiki.pages[1]["markdown"]
+    pubs = (await db_session.execute(select(Publication))).scalars().all()
+    assert [p.cle for p in pubs] == ["depot:guide-composeur"]
+
+
+async def test_depot_md_appli_non_declaree_puis_declaree(db_session, wiki, publier, tmp_path):
+    nas = FauxNas()
+    nas.deposer("composeur-yealink", GUIDE, nom="guide.md")
+
+    r = await dc.relever(db_session, nas=nas, publier=publier, archives=tmp_path)
+    assert r["depots"][0]["code"] == "projet_inconnu"
+    err = nas.json("composeur-yealink/erreur.json")
+    assert err["statut"] == "en_attente" and err["manifeste_retire"] is False
+    assert "composeur-yealink/guide.md" in nas.fichiers and wiki.pages == {}
+
+    # Même refus au relevé suivant : erreur.json n'est PAS réécrit (pas une écriture NAS toutes les 15 min).
+    avant = nas.fichiers["composeur-yealink/erreur.json"]
+    nas.ecrire_compteur = 0
+    ecrire = nas.ecrire
+
+    async def compter(relatif, contenu):
+        nas.ecrire_compteur += 1
+        await ecrire(relatif, contenu)
+    nas.ecrire = compter
+    await dc.relever(db_session, nas=nas, publier=publier, archives=tmp_path)
+    assert nas.ecrire_compteur == 0 and nas.fichiers["composeur-yealink/erreur.json"] == avant
+
+    # Thomas déclare l'appli dans la passerelle : publiée au relevé suivant, erreur.json retiré.
+    await declarer(db_session, nom="composeur-yealink", livres=("Composeur Yealink",))
+    r = await dc.relever(db_session, nas=nas, publier=publier, archives=tmp_path)
+    assert r["depots"][0]["statut"] == "publie" and len(wiki.pages) == 1
+    assert "composeur-yealink/erreur.json" not in nas.fichiers
+
+
+async def test_depot_md_bookstack_indisponible(db_session, wiki, publier, tmp_path):
+    await declarer(db_session, nom="composeur-yealink", livres=("Composeur Yealink",))
+    wiki.configured = False
+    nas = FauxNas()
+    nas.deposer("composeur-yealink", GUIDE, nom="guide.md")
+    r = await dc.relever(db_session, nas=nas, publier=publier, archives=tmp_path)
+    assert r["depots"][0]["code"] == "bookstack_indisponible" and "composeur-yealink/guide.md" in nas.fichiers
+
+
+async def test_supervision_etat_et_lien_bookstack(db_session, wiki, publier, tmp_path):
+    """Étape 2 : le relevé note l'état (seulement s'il change) ; la page lit lien et état sans le NAS."""
+    from models.publication import DepotDocEtat
+    from routers.doc_applications import publications_et_etats
+
+    nas = FauxNas()
+    nas.deposer("composeur-yealink", GUIDE, nom="Guide-Composeur.md")
+    await dc.relever(db_session, nas=nas, publier=publier, archives=tmp_path)
+    e = await db_session.get(DepotDocEtat, "composeur-yealink")
+    assert (e.statut, e.code) == ("en_attente", "projet_inconnu")
+    depuis = e.depuis
+    await dc.relever(db_session, nas=nas, publier=publier, archives=tmp_path)
+    await db_session.refresh(e)
+    assert e.depuis == depuis, "même état : pas de réécriture"
+
+    await declarer(db_session, nom="composeur-yealink", livres=("Composeur Yealink",))
+    await dc.relever(db_session, nas=nas, publier=publier, archives=tmp_path)
+    await db_session.refresh(e)
+    assert (e.statut, e.code, e.message) == ("publie", None, None)
+
+    applis = [{"appli": "composeur-yealink", "documents": [{"nom": "Guide-Composeur.md"}, {"nom": "fiche.pdf"}]},
+              {"appli": "jamais-relevee", "documents": [{"nom": "a.md"}]}]
+    await publications_et_etats(db_session, applis)
+    guide, pdf = applis[0]["documents"]
+    assert applis[0]["publication"]["statut"] == "publie"
+    assert guide["bookstack_url"] == "http://wiki.local/books/b/page/p1" and guide["publie_le"]
+    assert pdf["bookstack_url"] is None, "un PDF reste à la GED"
+    assert applis[1]["publication"] is None and applis[1]["documents"][0]["bookstack_url"] is None

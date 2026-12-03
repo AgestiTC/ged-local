@@ -29,6 +29,16 @@ export interface DocAppli {
   date_depot: string | null
   nb_versions: number
   statut: string
+  /** Page BookStack de ce `.md` (plan doc-applis, étapes 1-2) ; null : PDF, ou pas encore publié. */
+  bookstack_url?: string | null
+  publie_le?: string | null
+}
+/** État du dernier relevé du dépôt : publié, ou en attente avec le motif (appli non déclarée…). */
+export interface EtatPublication {
+  statut: 'publie' | 'en_attente'
+  code: string | null
+  message: string | null
+  depuis: string | null
 }
 export interface Application {
   appli: string
@@ -36,6 +46,8 @@ export interface Application {
   documents: DocAppli[]
   dernier_depot: string | null
   en_retard: boolean
+  /** null : jamais relevé (aucun `.md`, ou relevé pas encore passé). */
+  publication?: EtatPublication | null
 }
 
 export interface VersionDoc {

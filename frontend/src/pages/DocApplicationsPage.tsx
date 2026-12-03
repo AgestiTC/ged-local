@@ -1,16 +1,18 @@
 /**
- * Page « Documentation des applications » (plan docs/plan-reception-doc-applications.md, étape 4).
+ * Wiki › « Réception des docs » — supervision des dépôts de documentation des applications
+ * (plan docs/plan-doc-applis-vers-bookstack.md, étape 2 ; d'abord docs/plan-reception-doc-applications.md).
  *
- * Les applications DÉPOSENT leur doc dans une zone du NAS (un sous-dossier par application) ; la
- * Matothèque la ramasse, la classe et la versionne. Cette page montre, par application, les
- * documents reçus, la version annoncée, la date du dernier dépôt, et l'historique des versions
- * (texte des 5 dernières relisible).
+ * Les applications DÉPOSENT leur doc dans une zone du NAS (un sous-dossier par application). Un `.md`
+ * déposé est publié dans BookStack par la Matothèque : c'est LÀ qu'on la lit (décision D1, 27/11/2026).
+ * Cette page ne sert plus à lire, mais à SURVEILLER : état de la publication (publiée, ou en attente avec
+ * le motif), lien vers la page du wiki, version, date du dernier dépôt (alerte au-delà de 90 jours) et
+ * historique des versions. Un PDF n'a pas de page de wiki : il s'ouvre dans la GED.
  */
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { AlertTriangle, BookText, ChevronDown, Eye, History, RefreshCw } from 'lucide-react'
+import { AlertTriangle, BookText, CheckCircle2, ChevronDown, Clock, ExternalLink, Eye, History, RefreshCw } from 'lucide-react'
 import { extractApiError } from '../api'
-import { docApplicationsApi, type Application, type VersionDoc } from '../api/docApplications'
+import { docApplicationsApi, type Application, type EtatPublication, type VersionDoc } from '../api/docApplications'
 import { ageDepot } from '../utils/docApplications'
 
 function HistoriqueVersions({ documentId }: { documentId: string }) {
@@ -60,6 +62,20 @@ function HistoriqueVersions({ documentId }: { documentId: string }) {
   )
 }
 
+/** L'état de la publication d'une application, en une pastille (le motif complet au survol). */
+export function EtatDepot({ etat }: { etat: EtatPublication | null | undefined }) {
+  if (!etat) return null
+  return etat.statut === 'publie' ? (
+    <span className="flex items-center gap-1 text-xs text-emerald-700" title="Les .md déposés sont publiés dans le wiki">
+      <CheckCircle2 size={13} /> publiée dans le wiki
+    </span>
+  ) : (
+    <span className="flex items-center gap-1 text-xs text-amber-700 max-w-md truncate" title={etat.message ?? undefined}>
+      <Clock size={13} className="shrink-0" /> en attente : {etat.message ?? etat.code}
+    </span>
+  )
+}
+
 export default function DocApplicationsPage() {
   const [applications, setApplications] = useState<Application[] | null>(null)
   const [jours, setJours] = useState(90)
@@ -78,14 +94,15 @@ export default function DocApplicationsPage() {
     <div className="p-6 max-w-5xl">
       <div className="flex items-center gap-2 mb-1">
         <BookText size={20} className="text-blue-600" />
-        <h1 className="text-xl font-semibold">Documentation des applications</h1>
+        <h1 className="text-xl font-semibold">Réception des docs des applications</h1>
         <button type="button" onClick={charger} title="Actualiser" className="ml-auto text-gray-500 hover:text-gray-800">
           <RefreshCw size={16} />
         </button>
       </div>
       <p className="text-sm text-gray-500 mb-4">
-        Chaque application dépose sa documentation dans sa zone du NAS ; la Matothèque la range et garde ses
-        versions. Une application sans dépôt depuis {jours} jours est signalée.
+        Chaque application dépose sa documentation dans sa zone du NAS ; la Matothèque la publie dans le wiki,
+        où on la lit. Ici, on surveille les dépôts : publication, version, historique. Une application sans
+        dépôt depuis {jours} jours est signalée.
       </p>
 
       {erreur && <p className="text-sm text-red-600 mb-3">{erreur}</p>}
@@ -100,9 +117,10 @@ export default function DocApplicationsPage() {
       <div className="space-y-3">
         {applications?.map(a => (
           <div key={`${a.regle}/${a.appli}`} className="border rounded-lg bg-white">
-            <div className="flex items-center gap-2 px-4 py-2 border-b">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 border-b">
               <span className="font-medium">{a.appli}</span>
               <span className="text-xs text-gray-500">dernier dépôt : {ageDepot(a.dernier_depot)}</span>
+              <EtatDepot etat={a.publication} />
               {a.en_retard && (
                 <span className="ml-auto flex items-center gap-1 text-xs text-amber-700">
                   <AlertTriangle size={13} /> pas de dépôt depuis plus de {jours} jours
@@ -122,9 +140,18 @@ export default function DocApplicationsPage() {
                       <History size={13} /> historique
                       <ChevronDown size={12} className={ouvert === d.id ? '' : '-rotate-90'} />
                     </button>
-                    <Link to={`/ged?doc=${d.id}`} className="text-xs text-blue-600 hover:underline flex items-center gap-1">
-                      <Eye size={12} /> ouvrir
-                    </Link>
+                    {d.bookstack_url ? (
+                      <a href={d.bookstack_url} target="_blank" rel="noopener noreferrer"
+                        title={d.publie_le ? `Publiée le ${new Date(d.publie_le).toLocaleString('fr-FR')}` : undefined}
+                        className="text-xs text-blue-600 hover:underline flex items-center gap-1">
+                        <ExternalLink size={12} /> lire dans le wiki
+                      </a>
+                    ) : (
+                      <Link to={`/ged?doc=${d.id}`} title="Pas de page de wiki (PDF, ou publication en attente) : ouvrir dans la GED"
+                        className="text-xs text-blue-600 hover:underline flex items-center gap-1">
+                        <Eye size={12} /> ouvrir
+                      </Link>
+                    )}
                   </div>
                   {ouvert === d.id && <HistoriqueVersions documentId={d.id} />}
                 </li>

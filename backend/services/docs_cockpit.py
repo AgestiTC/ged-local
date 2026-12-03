@@ -313,6 +313,114 @@ async def traiter_projet(db, nas: Any, projet_dossier: str, *, publier=None, arc
             "mises_a_jour": len(r["mises_a_jour"]), "inchangees": len(r["inchangees"]), "erreurs": len(r["erreurs"])}
 
 
+# --------------------------------------------------------------------------- #
+# Dépôt simple : un `.md` déposé = une page BookStack (plan doc-applis, étape 1) #
+# --------------------------------------------------------------------------- #
+# Décision D2 b du 27/11/2026 : une petite appli (le Composeur Yealink) dépose seulement `<appli>/<nom>.md`,
+# sans manifeste. La Matothèque en fabrique le manifeste implicite : une page par `.md`, dans le livre que
+# la passerelle autorise pour `<appli>`. Le `.md` n'est JAMAIS retiré (l'appli redépose au même nom, et la
+# GED l'indexe encore) ; `publier_manifeste` ne touche BookStack que si l'empreinte du texte a changé.
+EXT_MD = (".md", ".markdown")
+PREFIXE_CLE_MD = "depot:"        # espace de clés à part : jamais confondu avec les pages d'un manifeste
+
+
+def manifeste_implicite(fichiers: list[tuple[str, str]], livres_autorises: list[str] | None) -> list[dict]:
+    """`[(nom du fichier, texte)]` → pages prêtes pour `publier_manifeste`. PURE.
+    Titre : celui de l'en-tête, sinon le premier `# Titre`, sinon le nom du fichier. L'en-tête est retiré."""
+    from services import front_matter
+
+    livres = [x for x in (livres_autorises or []) if x]
+    if not livres:
+        raise Refus("aucun_livre", "Aucun livre autorisé pour cette application dans la passerelle "
+                                   "(Paramètres › Passerelle BookStack) : où publier ?")
+    pages = []
+    for nom, texte in sorted(fichiers, key=lambda f: f[0].casefold()):
+        en_tete, corps = front_matter.lire(texte)
+        base = nom.rsplit(".", 1)[0]
+        h1 = next((ligne[2:].strip() for ligne in corps.splitlines() if ligne.startswith("# ") and ligne[2:].strip()), None)
+        pages.append({"cle": PREFIXE_CLE_MD + base.casefold(), "livre": livres[0], "chapitre": None,
+                      "titre": ((en_tete or {}).get("titre") or h1 or base)[:255], "markdown": corps.strip() + "\n",
+                      "genere_le": None})
+    return pages
+
+
+async def traiter_depot_md(db, nas: Any, projet_dossier: str, contenu: list[dict], *, publier=None) -> dict:
+    """Publie les `.md` d'un dossier SANS manifeste. Jamais destructif : en cas d'échec, `erreur.json`
+    (réécrit seulement s'il change) et nouvel essai au relevé suivant ; le `.md` reste en place."""
+    from sqlalchemy import select
+
+    from models.publieur import ProjetPublieur
+    from services import publication_service, publieur_auth
+
+    publier = publier or publication_service.publier_manifeste
+    noms = {e["nom"] for e in contenu if not e["dossier"]}
+
+    async def signaler(code: str, message: str) -> dict:
+        cr = erreur_json(projet_dossier, code, message, definitif=False)
+        if ERREUR in noms:
+            try:
+                ancien = json.loads((await nas.lire(posixpath.join(projet_dossier, ERREUR))).decode("utf-8"))
+            except Exception:  # noqa: BLE001 — illisible : on le remplace
+                ancien = {}
+            if (ancien.get("code"), ancien.get("message")) == (code, message):
+                return {"projet": projet_dossier, "statut": "en_attente", "code": code, "message": message}
+        await nas.ecrire(posixpath.join(projet_dossier, ERREUR), json.dumps(cr, ensure_ascii=False, indent=2))
+        log.warning("Docs déposées : publication en attente", projet=projet_dossier, code=code, message=message)
+        return {"projet": projet_dossier, "statut": "en_attente", "code": code, "message": message}
+
+    if publieur_auth.est_projet_exclu(projet_dossier):
+        return await signaler("projet_exclu", f"« {projet_dossier} » relève de MIS/Geco : jamais publié dans BookStack.")
+    projet = (await db.execute(select(ProjetPublieur).where(
+        ProjetPublieur.nom == projet_dossier))).scalar_one_or_none()
+    if projet is None or not projet.actif:
+        return await signaler("projet_inconnu",
+                              f"L'application « {projet_dossier} » n'est pas déclarée (ou est désactivée) dans la "
+                              "passerelle de la Matothèque : Paramètres › Passerelle BookStack, avec son livre.")
+    fichiers, avertissements = [], []
+    for e in contenu:
+        if e["dossier"] or not e["nom"].casefold().endswith(EXT_MD):
+            continue
+        if (e.get("taille") or 0) > MAX_OCTETS_PAGE:
+            avertissements.append(f"« {e['nom']} » dépasse 1 Mo : non publié.")
+            continue
+        brut = await nas.lire(posixpath.join(projet_dossier, e["nom"]))
+        fichiers.append((e["nom"], brut.decode("utf-8", errors="replace")))
+    try:
+        pages = manifeste_implicite(fichiers, projet.livres_autorises)
+        r = await publier(db, projet, pages, None)
+    except Refus as exc:
+        return await signaler(exc.code, exc.message)
+    except publication_service.PublicationRefusee as exc:
+        return await signaler("livre_non_autorise" if exc.statut == 403 else "bookstack_indisponible", exc.message)
+    if r["creees"] or r["mises_a_jour"] or r["erreurs"]:
+        m = {"projet": projet_dossier, "version": None, "depose_le": None, "pages": pages}
+        cr = resultat_json(m, {**r, "avertissements": [*r["avertissements"], *avertissements]})
+        await nas.ecrire(posixpath.join(projet_dossier, RESULTAT), json.dumps(cr, ensure_ascii=False, indent=2))
+        log.info("Docs déposées : publiées dans BookStack", projet=projet_dossier,
+                 creees=len(r["creees"]), mises_a_jour=len(r["mises_a_jour"]), erreurs=len(r["erreurs"]))
+    if ERREUR in noms:
+        await nas.supprimer(posixpath.join(projet_dossier, ERREUR))
+    statut = "publie" if r["creees"] or r["mises_a_jour"] else "inchange"
+    return {"projet": projet_dossier, "statut": statut, "creees": len(r["creees"]),
+            "mises_a_jour": len(r["mises_a_jour"]), "inchangees": len(r["inchangees"]), "erreurs": len(r["erreurs"])}
+
+
+async def noter_etat(db, appli: str, bilan: dict) -> None:
+    """L'état du dépôt simple pour la page de supervision — écrit seulement s'il a changé."""
+    from models.publication import DepotDocEtat
+
+    statut = "en_attente" if bilan["statut"] == "en_attente" else "publie"
+    code, message = bilan.get("code"), bilan.get("message")
+    e = await db.get(DepotDocEtat, appli)
+    if e is not None and (e.statut, e.code, e.message) == (statut, code, message):
+        return
+    if e is None:
+        db.add(DepotDocEtat(appli=appli, statut=statut, code=code, message=message))
+    else:
+        e.statut, e.code, e.message, e.depuis = statut, code, message, datetime.now(timezone.utc)
+    await db.commit()
+
+
 async def relever(db, *, nas: Any = None, publier=None, archives: Path | None = None) -> dict:
     """Le relevé : chaque sous-dossier de projet qui contient un `manifeste.json` est traité."""
     if nas is None:
@@ -330,9 +438,13 @@ async def relever(db, *, nas: Any = None, publier=None, archives: Path | None = 
             contenu = await nas.lister(d)
             if any(e["nom"] == PROPOSITIONS and e["dossier"] for e in contenu):
                 bilans.extend(await relever_decisions(db, nas, d))
-            if not any(e["nom"] == MANIFESTE and not e["dossier"] for e in contenu):
-                continue
-            bilans.append(await traiter_projet(db, nas, d, publier=publier, archives=archives))
+            if any(e["nom"] == MANIFESTE and not e["dossier"] for e in contenu):
+                bilans.append(await traiter_projet(db, nas, d, publier=publier, archives=archives))
+            elif any(not e["dossier"] and e["nom"].casefold().endswith(EXT_MD) for e in contenu):
+                bilan = await traiter_depot_md(db, nas, d, contenu, publier=publier)
+                await noter_etat(db, d, bilan)
+                if bilan["statut"] != "inchange":      # rien de neuf : rien à dire toutes les 15 min
+                    bilans.append(bilan)
         except Exception as exc:  # noqa: BLE001 — un projet en panne n'arrête pas les autres
             log.error("Docs cockpit : traitement échoué", projet=d, erreur=str(exc) or type(exc).__name__)
             bilans.append({"projet": d, "statut": "echec", "message": str(exc) or type(exc).__name__})
