@@ -858,6 +858,15 @@ c'est ce qui rend `docker compose pull` suffisant côté schéma.
 - **Un seul explorateur de dossiers** (`components/explorateur/`, maquette A) : GED › Dossiers, Sources ›
   Indexés, Rangement › Carte. Un nouvel écran qui parcourt des dossiers le réutilise (colonnes et sélection en
   props) au lieu d'écrire un arbre de plus. Côté serveur : `GET /api/documents/dossiers`, agrégé en SQL.
+- **Bancs de bout en bout Rangement + Mails** *(03/12/2026)* : `bash scripts/e2e-modules/lancer.sh`
+  (Git Bash) monte une pile JETABLE (Postgres, GreenMail, API 2 processus + `worker.py`, bac à sable en volume)
+  et joue carte → plan → lot rangé → annulé, puis boîte → relève → lecture → brouillon → envoi → PJ vers GED.
+  À relancer après toute modification de ces modules. Seul `worker.py` traite `mail_releve` (l'API avec
+  `RUN_WORKER=true` ne l'importe pas) ; les routes mail exigent une session (409 sinon).
+- **IMAP : l'ordre des attributs d'un FETCH est libre** (RFC 3501) : GreenMail rend
+  `1 (BODYSTRUCTURE (…) UID 1)`. Ne jamais chercher « UID n BODYSTRUCTURE » par regex : lire la liste
+  d'attributs (`services/mail/structure.structures_par_uid`). Défaut trouvé par le banc e2e : PJ jamais
+  inventoriées sur un tel serveur.
 - **Drag & drop de dossiers** : Le drag & drop de dossiers dans un navigateur nécessite l'API `DataTransferItem.webkitGetAsEntry()`. Ce n'est pas standard mais supporté par Chrome, Edge, Firefox. Prévoir un fallback avec `<input webkitdirectory>`.
 - **Encodage** : Tika gère bien l'encodage mais vérifier les fichiers XLSX avec du contenu non-UTF8.
 - **Templates DOCX** : Utiliser `docxtpl` (basé sur Jinja2). Les champs dans le template doivent être marqués avec `{{ champ }}`. Le LLM doit retourner un JSON avec les valeurs de chaque champ.

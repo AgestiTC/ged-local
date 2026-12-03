@@ -459,3 +459,10 @@ Parcours e2e (carte → plan → lot rangé → annulé ; compte mail → lectur
 `CHANGELOG`, `README-UTILISATEUR`, aide dans l'appli + BookStack (doc **mixte** décidée au cadrage
 mails), mise à jour de `CLAUDE.md` (structure, nouveaux pièges).
 - **Acceptation** : e2e verts sur la pile jetable (`/verify`) ; doc utilisateur des deux modules publiée ; CLAUDE.md à jour.
+
+> ✅ **Fait le 03/12/2026 (v1.277.0)**. Banc `scripts/e2e-modules/lancer.sh` (pile jetable : Postgres,
+> GreenMail en TLS, API 2 processus + worker séparé, bac à sable en volume) : Rangement et Mails verts, chaque
+> effet contrôlé à la source (fichiers sur le disque, mails sur le serveur IMAP). Défaut réel trouvé et corrigé :
+> BODYSTRUCTURE ignorée quand le serveur donne l'UID après la structure (PJ jamais inventoriées). Aides
+> `docs/aide/rangement.md` et `docs/aide/mails-ecrire.md` rédigées, liens « Comment ça marche ? » en place ;
+> **reste à Thomas : les publier dans le wiki** (*Matothèque › Utilisation*, titres exacts). **Le plan est terminé.**
