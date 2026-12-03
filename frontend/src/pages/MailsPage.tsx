@@ -25,6 +25,7 @@ import MesModelesMail from '../components/mails/MesModelesMail'
 import BandeauIndesirable from '../components/mails/BandeauIndesirable'
 import FenetreRepondre from '../components/mails/FenetreRepondre'
 import DepuisMail, { type QuoiDepuisMail } from '../components/mails/DepuisMail'
+import ExpediteurContact from '../components/mails/ExpediteurContact'
 import PiecesARanger, { PiecesDuMail } from '../components/mails/PiecesMail'
 import PucesCategories from '../components/mails/PucesCategories'
 import TriMail from '../components/mails/TriMail'
@@ -497,7 +498,8 @@ function VoletLecture({ m, l, boite, enCours, erreur, onStatut, onJugement, onTr
     <div className="flex-1 min-h-0 flex flex-col">
       <div className="px-4 py-3 border-b border-gray-100 flex flex-col gap-1">
         <h2 className="text-base font-semibold text-gray-900 break-words">{objet || '(sans objet)'}</h2>
-        <div className="text-xs text-gray-600 break-words"><span className="text-gray-400">De :</span> {de}</div>
+        <div className="text-xs text-gray-600 break-words"><span className="text-gray-400">De :</span> {de}
+          <ExpediteurContact email={m.expediteur} nom={m.expediteur_nom} /></div>
         {c?.a && <div className="text-xs text-gray-600 break-words"><span className="text-gray-400">À :</span> {c.a}</div>}
         {c?.cc && <div className="text-xs text-gray-600 break-words"><span className="text-gray-400">Cc :</span> {c.cc}</div>}
         <div className="text-xs text-gray-400">
