@@ -89,6 +89,17 @@ cd frontend && npm test
 npm run test:e2e          # (si configuré)
 ```
 
+### Bancs de bout en bout (pile jetable, Docker)
+
+```bash
+bash scripts/e2e-modules/lancer.sh       # Rangement (carte → plan → lot → annulation) + Mails (GreenMail)
+SEUL=mails bash scripts/e2e-modules/lancer.sh   # ou SEUL=rangement ; GARDER=1 pour inspecter la pile
+bash scripts/e2e-auth/lancer.sh          # authentification (SSO simulé, deux routes)
+```
+
+Ils montent le code de la branche dans l'image backend publiée : ni la base de dev ni la prod ne
+sont touchées. Préfixe `verif-e19-*` : si le réseau existe déjà, c'est la pile d'une autre session.
+
 La CI (`.github/workflows/ci.yml`) rejoue ces commandes : un test vert en local
 doit l'être en CI (pas de dépendance cachée à un service externe).
 
