@@ -110,6 +110,13 @@ qui justifiait la page (un jeton par appli). Le Composeur Yealink est resté sur
 - Prévenir la session du Composeur : rien ne change de son côté. Le livre BookStack 186, archivé à la
   main le 16/11, peut être supprimé : il fera doublon avec le nouveau.
 
+> ⏳ **03/12/2026, nuit** : la déclaration du Composeur dans la passerelle depuis un script en prod a été
+> REFUSÉE par le garde-fou de la session (écriture de configuration en prod) — à faire dans l'écran.
+> Recommandation : *Paramètres › Passerelle de publication* → projet **`composeur-yealink`**, livre
+> **« Composeur Yealink »** (un livre NEUF : l'ancien 186 « Composeur Yealink T54W » a deux chapitres, dont un
+> « Guide administrateur » peut-être absent du `.md` actuel → comparer avant de le supprimer). Le relevé
+> suivant (≤ 15 min) publie le guide ; « Réception des docs » passe à « publiée dans le wiki ».
+>
 > ⏳ **En partie (03/12/2026)** : convention à jour (`reception-doc-applications.md` § 5 bis). Restent, à
 > Thomas : déclarer `composeur-yealink` dans la passerelle (sans quoi rien n'est publié) ; puis la recette
 > en prod (le guide apparaît dans le wiki, « publiée » dans la supervision) ; supprimer ou non le livre 186
