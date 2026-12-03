@@ -19,6 +19,8 @@ import { clsx } from 'clsx'
 import { notificationsApi, type NotificationItem } from '../../api'
 import { lienInterne } from '../../utils/lienInterne'
 import { useAuthStore } from '../../stores/authStore'
+import { useMailsEnteteStore } from '../../stores/mailsEnteteStore'
+import { lettresMasquees } from '../../utils/mails'
 import { estAdmin } from '../../utils/acces'
 import PreferencesNotificationsSection from '../settings/PreferencesNotificationsSection'
 import { aAnnoncer, envActuel, etatSysteme, memoriser, texteBrut, titreBrut, type EtatSysteme } from '../../utils/notificationsSysteme'
@@ -32,6 +34,8 @@ export default function NotificationsBell() {
   const [detail, setDetail] = useState<NotificationItem | null>(null)
   const [reglages, setReglages] = useState(false)
   const admin = useAuthStore(s => estAdmin(s))
+  const poserMails = useMailsEnteteStore(s => s.poser)
+  const brancherMails = useMailsEnteteStore(s => s.brancher)
   const zone = useRef<HTMLDivElement>(null)
   const naviguer = useNavigate()
   const [systeme, setSysteme] = useState<EtatSysteme>(() => etatSysteme(envActuel()))
@@ -56,10 +60,17 @@ export default function NotificationsBell() {
   }, [])
 
   const charger = useCallback(() => {
-    notificationsApi.list()
-      .then(r => { setItems(r.notifications); setNonLues(r.non_lues); annoncer(r.notifications) })
+    notificationsApi.list(lettresMasquees())
+      .then(r => {
+        setItems(r.notifications); setNonLues(r.non_lues); annoncer(r.notifications)
+        // D9 : le ✉ de l'en-tête suit la cloche (mêmes relectures, pas d'interrogation de plus).
+        poserMails(r.mails ?? null)
+      })
       .catch(() => { /* API injoignable : la cloche reste muette, sans erreur */ })
-  }, [annoncer])
+  }, [annoncer, poserMails])
+
+  // « Mes mails » et le ✉ demandent une relecture après un changement : c'est celle-ci.
+  useEffect(() => { brancherMails(charger) }, [brancherMails, charger])
 
   useEffect(() => {
     charger()

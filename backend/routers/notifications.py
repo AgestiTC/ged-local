@@ -61,13 +61,24 @@ def _visibles(request: Request):
 
 
 @router.get("/notifications")
-async def lister(request: Request, limite: int = Query(default=30, ge=1, le=200), db: AsyncSession = Depends(get_db)):
+async def lister(request: Request, limite: int = Query(default=30, ge=1, le=200), sans_lettres: bool = False,
+                 db: AsyncSession = Depends(get_db)):
     visibles = _visibles(request)
     rows = (await db.execute(
         select(Notification).where(visibles).order_by(Notification.created_at.desc()).limit(limite))).scalars().all()
     non_lues = (await db.execute(
         select(func.count()).select_from(Notification).where(visibles, Notification.lu.is_(False)))).scalar() or 0
-    return {"notifications": [_to_dict(n) for n in rows], "non_lues": non_lues}
+    # D9 : le ✉ de l'en-tête suit la cloche (pas d'interrogation de plus). Null sans personne connectée :
+    # une boîte mail est personnelle. `sans_lettres` = la préférence « lettres d'info masquées » de Mes mails.
+    qui = _qui(request)
+    mails = None
+    if qui is not None:
+        from routers.mail import compteurs_entete
+        try:
+            mails = await compteurs_entete(db, qui.id, sans_lettres)
+        except Exception as exc:  # noqa: BLE001 — le compteur des mails ne doit jamais faire taire la cloche
+            log.warning("Compteurs mails de l'en-tête indisponibles", erreur=str(exc))
+    return {"notifications": [_to_dict(n) for n in rows], "non_lues": non_lues, "mails": mails}
 
 
 @router.post("/notifications/lu-tout")

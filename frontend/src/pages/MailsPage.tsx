@@ -14,7 +14,7 @@
  * rangées (M5) : tuile « PJ à ranger » (panneau), et les cartes de rangement dans le volet de lecture.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { clsx } from 'clsx'
 import {
   AlertTriangle, CheckCheck, FileText, Forward, Inbox, Loader2, Mail, MailOpen, Newspaper, Paperclip, PenSquare, RefreshCw, Reply,
@@ -39,6 +39,7 @@ import {
 import type { BornesVolet } from '../utils/volets'
 import { lienAideWiki } from '../utils/aideWiki'
 import { useAuthStore } from '../stores/authStore'
+import { useMailsEnteteStore } from '../stores/mailsEnteteStore'
 
 // Page d'aide du wiki (livre Matothèque › Utilisation), trouvée par son titre exact (M7).
 // Texte source : docs/aide/mails-tri-pj.md.
@@ -110,8 +111,23 @@ export default function MailsPage() {
   const nbAffiches = useRef(0)
   nbAffiches.current = messages.length
 
-  const chargerTableau = useCallback(() =>
-    mailApi.tableau(compteId || undefined, sansLettres).then(setTableau).catch(() => {}), [compteId, sansLettres])
+  // Après chaque changement (lu, traité, trié…), le ✉ de l'en-tête est relu aussi : son compteur suit (D9).
+  const relireEntete = useMailsEnteteStore(s => s.relire)
+  const chargerTableau = useCallback(() => {
+    relireEntete()
+    return mailApi.tableau(compteId || undefined, sansLettres).then(setTableau).catch(() => {})
+  }, [compteId, sansLettres, relireEntete])
+
+  // Le ✉ de l'en-tête ouvre « Mes mails » filtré (`?categorie=prioritaire`, D9) ; le paramètre est retiré
+  // une fois appliqué, pour qu'un nouveau clic sur ✉ s'applique encore si l'on a changé de filtre depuis.
+  const [parametres, setParametres] = useSearchParams()
+  const categorieDemandee = parametres.get('categorie')
+  useEffect(() => {
+    if (!categorieDemandee) return
+    setFiltre('tous')
+    setCategorie(categorieDemandee)
+    setParametres({}, { replace: true })
+  }, [categorieDemandee, setParametres])
 
   const chargerListe = useCallback(async (ajouter = false) => {
     const f = filtresDe(filtre, compteId, recherche, categorie, sansLettres)
