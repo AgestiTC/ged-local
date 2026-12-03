@@ -6,6 +6,15 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.280.0] — 2026-12-03 — Qui vous écrit : l'expéditeur relié à vos contacts
+
+### Ajouté
+- **Dans un mail ouvert, à côté de « De : »** : si l'expéditeur est dans vos contacts, son nom mène à sa
+  fiche ; sinon **Créer le contact** ouvre une fiche nouvelle, nom et adresse déjà remplis (écrite dans
+  votre carnet, donc aussi sur le téléphone). Rien ne s'affiche si vos carnets sont injoignables.
+
+---
+
 ## [v1.279.0] — 2026-12-03 — Un rendez-vous ou une tâche depuis un mail
 
 ### Ajouté
