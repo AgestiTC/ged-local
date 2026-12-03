@@ -219,7 +219,8 @@ async def _recherche_mots_cles(question: str, nb: int) -> list[dict]:
     try:
         async with AsyncSessionLocal() as db:
             rep = await search(q=requete, type="hybrid", limit=nb, offset=0, categorie=None,
-                               extension=None, inclure_non_pertinents=False, question=question, db=db)
+                               extension=None, inclure_non_pertinents=False, question=question,
+                               sans_docs_wiki=True, db=db)
             pertinents = [r for r in rep.get("resultats", []) if r.get("pertinent")][:nb]
             if not pertinents:
                 return []

@@ -3146,7 +3146,7 @@ une proposition de dossier par l'IA. Réglage dans Paramètres › **Intégratio
 - [ ] **Étape 8 — (option) Envoyer un document vers la tablette** (action confirmée)
 - [ ] **Étape 9 — Recette, aide utilisateur, livraison**
 
-### 📚 Épic — « Doc des applis » → BookStack, un seul lieu de lecture — **étapes 1-2 en v1.281.0** ; étape 3 suspendue (à retrancher)
+### 📚 Épic — « Doc des applis » → BookStack, un seul lieu de lecture — **étapes 1-2 en v1.281.0, étape 3 en v1.282.0**
 
 - [~] **Chantier complet** (étapes 0 à 4). Question de Thomas le 27/11/2026 : « pourquoi une section
       Doc des applis alors que nous avons BookStack ? ».
@@ -3159,7 +3159,7 @@ en GED et montré par la page (le Composeur Yealink), et un `manifeste.json` pub
 - [x] **Étape 0 — Cadrage** *(27/11, recommandations validées)* : D1 BookStack seul pour lire · D2 dépôt `.md` gardé et publié · D3 page → supervision sous Wiki · D4 plus d'index GED une fois le wiki réindexé
 - [x] *(v1.281.0, 03/12 : `docs_cockpit.traiter_depot_md`, clés `depot:`, le `.md` jamais retiré ; ⚠️ `composeur-yealink` pas encore déclaré dans la passerelle → « en attente » tant que Thomas ne le déclare pas.)* **Étape 1 — Un `.md` déposé est publié dans BookStack** (manifeste implicite, republié si l'empreinte change)
 - [x] *(v1.281.0, 03/12 : table `depots_docs_etat`, « lire dans le wiki », menu Wiki › Réception des docs.)* **Étape 2 — Écran de supervision** sous Wiki › Réception des docs (état, lien BookStack, alerte à 90 j)
-- [ ] *(SUSPENDUE 03/12 : telle qu'écrite, elle couperait la Source du relevé, vidait la supervision et perdait les PDF ; recommandation = garder la GED et exclure des questions IA les `.md` publiés — à valider par Thomas, voir le plan.)* **Étape 3 — Arrêter le double index GED**, une fois le wiki réindexé dans les questions
+- [x] *(v1.282.0, 03/12 : recommandation validée par Thomas — la GED garde ces docs, les questions IA (mode Question et chat) écartent les `.md` déjà publiés dans le wiki ; PDF et `.md` en attente restent interrogeables.)* **Étape 3 — Arrêter le double index GED**, une fois le wiki réindexé dans les questions
 - [~] *(03/12 : convention à jour ; reste à Thomas : déclarer le Composeur, recette en prod, livre 186.)* **Étape 4 — Convention, recette, livraison** (+ suppression du livre BookStack 186, en doublon)
 
 ### 🗂️ Épic — Un seul explorateur de dossiers (maquette A) — **✅ LIVRÉ en v1.272.0** (B, C et Doublons pour plus tard)

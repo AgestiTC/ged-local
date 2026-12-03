@@ -6,6 +6,15 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.282.0] — 2026-12-03 — Une doc d'appli citée une seule fois dans les réponses
+
+### Modifié
+- **Questions IA (mode Question et « Discuter avec l'IA »)** : un guide d'application déjà publié dans le
+  wiki n'est plus cité deux fois — la page du wiki répond, la copie de la GED est écartée. La GED garde ces
+  documents (versions, recherche à l'écran), et un PDF ou un guide pas encore publié reste interrogeable.
+
+---
+
 ## [v1.281.0] — 2026-12-03 — La doc des applications se lit dans le wiki
 
 ### Ajouté

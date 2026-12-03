@@ -1,7 +1,7 @@
 # Plan — « Doc des applis » : un seul lieu de lecture, BookStack
 
-> **Statut (03/12/2026) : étapes 1 et 2 faites (v1.281.0) ; étape 3 SUSPENDUE, à retrancher (voir son encadré) ;
-> étape 4 : convention à jour, reste la recette en prod une fois le Composeur déclaré dans la passerelle.**
+> **Statut (03/12/2026) : étapes 1 et 2 faites (v1.281.0), étape 3 faite selon la recommandation validée par
+> Thomas (v1.282.0), étape 4 : voir son encadré.**
 > Décisions D1 à D4 prises le 27/11 (question de Thomas le 27/11/2026 :
 > « pourquoi une section Doc des applis alors que nous avons BookStack ? »).
 > Format pensé pour `/ecc:plan-orchestrate docs/plan-doc-applis-vers-bookstack.md` : une étape = un
@@ -94,10 +94,15 @@ qui justifiait la page (un jeton par appli). Le Composeur Yealink est resté sur
 >    fiches GED de ce dossier ;
 > 3. les **PDF** déposés n'ont pas de page de wiki : ils disparaîtraient de partout.
 >
-> **Recommandation** (à valider par Thomas, elle modifie D4) : **garder** l'indexation GED, mais
+> **Recommandation — ✅ validée par Thomas le 03/12/2026, faite en v1.282.0** (elle modifie D4) : **garder** l'indexation GED, mais
 > **exclure des questions IA** (RAG) les seuls `.md` publiés dans le wiki (clé `depot:` présente dans
 > `publications`). Même but — « cite BookStack une seule fois » —, sans rien casser ; les PDF restent
 > interrogeables.
+>
+> ✅ **Fait (v1.282.0)** : `routers/doc_applications.ids_publies_dans_wiki` (fiches GED des `.md` dont la
+> page existe, requêtes bornées à la zone de dépôt) ; `recherche_hybride(..., exclure=)` ; utilisé par le
+> mode Question (`qa_service.recuperer`) et par « Discuter avec l'IA » (`search(sans_docs_wiki=True)`,
+> paramètre interne). La recherche affichée dans la GED et l'assistant de rapport ne changent pas.
 
 ### Étape 4 — Convention et recette
 - Mettre à jour `docs/reception-doc-applications.md` : un seul contrat, « déposer = publié dans BookStack ».
