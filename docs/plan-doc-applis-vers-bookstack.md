@@ -1,6 +1,8 @@
 # Plan — « Doc des applis » : un seul lieu de lecture, BookStack
 
-> **Statut : plan écrit, décisions D1 à D4 prises (27/11), rien n'est codé — POUR PLUS TARD** (question de Thomas le 27/11/2026 :
+> **Statut (03/12/2026) : étapes 1 et 2 faites (v1.281.0) ; étape 3 SUSPENDUE, à retrancher (voir son encadré) ;
+> étape 4 : convention à jour, reste la recette en prod une fois le Composeur déclaré dans la passerelle.**
+> Décisions D1 à D4 prises le 27/11 (question de Thomas le 27/11/2026 :
 > « pourquoi une section Doc des applis alors que nous avons BookStack ? »).
 > Format pensé pour `/ecc:plan-orchestrate docs/plan-doc-applis-vers-bookstack.md` : une étape = un
 > objectif, des fichiers, des tests, un critère de fin.
@@ -59,6 +61,13 @@ qui justifiait la page (un jeton par appli). Le Composeur Yealink est resté sur
   appli non déclarée → `erreur.json`.
 - **Fin** : le guide du Composeur apparaît dans BookStack, sans rien changer au dépôt du Composeur.
 
+> ✅ **Fait le 03/12/2026 (v1.281.0)** : `docs_cockpit.manifeste_implicite` + `traiter_depot_md` (clés
+> `depot:<fichier>`, livre = 1ᵉʳ livre autorisé, titre de l'en-tête ; `erreur.json` réécrit seulement si le
+> motif change). Relevé en prod le 03/12 (lecture seule) : seul `composeur-yealink/` contient un `.md`, le
+> dossier du cockpit n'en a pas (pas de doublon possible). ⚠️ `composeur-yealink` **n'est pas déclaré**
+> dans la passerelle (prod : foulée, gestion-projet-appli, sapyn) : son guide reste « en attente » tant
+> que Thomas ne le déclare pas (Paramètres › Passerelle, livre au choix — l'ancien livre 186 est archivé).
+
 ### Étape 2 — Écran de supervision (D3)
 - `GET /api/doc-applications` enrichi : état de publication (publié, en attente, ou erreur avec son
   motif), lien BookStack, date de publication.
@@ -67,17 +76,39 @@ qui justifiait la page (un jeton par appli). Le Composeur Yealink est resté sur
 - Tests vitest de la page : états, lien, alerte à 90 jours.
 - **Fin** : plus d'entrée « Doc des applis » dans la barre latérale, et chaque dépôt est visible avec son état.
 
+> ✅ **Fait le 03/12/2026 (v1.281.0)** : table `depots_docs_etat` (écrite par le relevé seulement si l'état
+> change) ; `GET /api/doc-applications` ajoute `publication` (par appli) et `bookstack_url` / `publie_le`
+> (par `.md`) ; page renommée « Réception des docs », sous Wiki (dans le menu principal seulement si
+> BookStack n'est pas configuré) ; « lire dans le wiki » pour un `.md` publié, « ouvrir » (GED) pour un PDF.
+
 ### Étape 3 — GED : arrêter le double index (D4, après la réindexation du wiki)
 - Prérequis : le wiki BookStack est réindexé automatiquement dans les questions.
 - Désactiver la règle de classement « Docs des applications » et la synchro GED de ce dossier.
   Les fiches existantes sont marquées archivées, pas supprimées.
 - **Fin** : une question sur le Composeur cite BookStack, une seule fois.
 
+> ⏸️ **SUSPENDUE le 03/12/2026 — telle qu'écrite, elle casserait trois choses** (relu avant de coder) :
+> 1. la **Source SMB** de ce dossier est AUSSI celle du relevé `docs_cockpit` (`trouver_source`) : la
+>    désactiver arrête la publication vers BookStack — étape 1 comprise ;
+> 2. l'écran de **supervision** (étape 2 : versions, historique, dernier dépôt, alerte à 90 j) lit les
+>    fiches GED de ce dossier ;
+> 3. les **PDF** déposés n'ont pas de page de wiki : ils disparaîtraient de partout.
+>
+> **Recommandation** (à valider par Thomas, elle modifie D4) : **garder** l'indexation GED, mais
+> **exclure des questions IA** (RAG) les seuls `.md` publiés dans le wiki (clé `depot:` présente dans
+> `publications`). Même but — « cite BookStack une seule fois » —, sans rien casser ; les PDF restent
+> interrogeables.
+
 ### Étape 4 — Convention et recette
 - Mettre à jour `docs/reception-doc-applications.md` : un seul contrat, « déposer = publié dans BookStack ».
 - Recette par la route HTTP (`http://192.168.42.83:3003`) et par HTTPS ; aide utilisateur ; livraison (`/livrer`).
 - Prévenir la session du Composeur : rien ne change de son côté. Le livre BookStack 186, archivé à la
   main le 16/11, peut être supprimé : il fera doublon avec le nouveau.
+
+> ⏳ **En partie (03/12/2026)** : convention à jour (`reception-doc-applications.md` § 5 bis). Restent, à
+> Thomas : déclarer `composeur-yealink` dans la passerelle (sans quoi rien n'est publié) ; puis la recette
+> en prod (le guide apparaît dans le wiki, « publiée » dans la supervision) ; supprimer ou non le livre 186
+> (suppression dans le wiki : pas faite à sa place).
 
 ## Hors champ
 

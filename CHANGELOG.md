@@ -6,6 +6,29 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.281.0] — 2026-12-03 — La doc des applications se lit dans le wiki
+
+### Ajouté
+- **Un `.md` déposé par une application est publié dans BookStack** (dossier `Docs-applications` du NAS).
+  Même nom de fichier = même page, mise à jour seulement si le texte change ; l'en-tête est retiré ; le
+  fichier reste sur le NAS et la GED garde ses versions. Il faut que l'application soit déclarée dans
+  *Paramètres › Passerelle de publication* (sinon : « en attente », avec le motif).
+- **Wiki › Réception des docs** remplace « Doc des applis » dans le menu : par application, l'état de la
+  publication (publiée, ou en attente et pourquoi), **lire dans le wiki**, la version, l'historique et
+  l'alerte à 90 jours. Un PDF, qui n'a pas de page de wiki, s'ouvre toujours dans la GED.
+
+### Choix assumés
+- L'étape « arrêter l'index GED de ces docs » n'est **pas** faite : telle qu'écrite, elle coupait aussi le
+  relevé du NAS, vidait l'écran de supervision et faisait disparaître les PDF. Une autre façon d'éviter les
+  réponses en double est proposée dans le plan, à valider.
+
+### Étape applicative
+- Déclarer **`composeur-yealink`** dans *Paramètres › Passerelle de publication*, avec le livre où publier
+  son guide : sans cela, il reste « en attente ». La prod n'a aujourd'hui que foulée, gestion-projet-appli
+  et sapyn.
+
+---
+
 ## [v1.280.0] — 2026-12-03 — Qui vous écrit : l'expéditeur relié à vos contacts
 
 ### Ajouté
