@@ -6,6 +6,31 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.279.0] — 2026-12-03 — Un rendez-vous ou une tâche depuis un mail
+
+### Ajouté
+- **« Rendez-vous » et « Tâche » dans un mail ouvert** (*Mes mails*). L'IA **locale** lit le mail et remplit
+  la fenêtre : titre, date, heures, lieu (rendez-vous) ; titre, échéance, priorité (tâche) ; la note garde le
+  détail utile et finit par « Depuis le mail … ». On relit, on corrige, on enregistre : le rendez-vous part
+  dans l'agenda Matothèque, la tâche dans la liste par défaut — donc sur le téléphone et dans Home Assistant.
+  Rien n'est créé avant ce clic. IA indisponible : la fenêtre s'ouvre quand même, avec l'objet du mail.
+- **Le lien est gardé** : icône sur les mails qui ont déjà servi ; « Depuis le mail … » dans le détail d'un
+  rendez-vous et d'une tâche ramène au mail d'origine.
+- **Un mail qui se contredit est signalé** : « mardi 6 janvier » alors que le 6 janvier est un mercredi
+  (vérifié par le programme, pas par l'IA, qui calcule mal les jours de la semaine).
+
+### Choix assumés
+- Le modèle est celui des **rapports** (ministral-3:14b), pas celui de l'enrichissement : essayé sur de vrais
+  mails, llama3.1 abîmait les accents une fois sur deux (« crìhe » pour « crèche »).
+- L'expéditeur n'est **pas** ajouté comme participant du rendez-vous : sur le Synology, un participant peut
+  déclencher l'envoi d'une invitation par mail.
+
+### Documentation
+- Aide « Écrire, répondre et transférer un mail » : nouvelle section « Un rendez-vous ou une tâche depuis
+  un mail » (page du wiki mise à jour).
+
+---
+
 ## [v1.278.0] — 2026-12-03 — Le ✉ signale les mails prioritaires
 
 ### Ajouté

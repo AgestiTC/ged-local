@@ -1,7 +1,7 @@
 # Écrire, répondre et transférer un mail depuis Matothèque
 
 > **À publier dans le wiki** : livre *Matothèque › Utilisation*, sous ce titre exact. Texte rédigé le
-> 03/12/2026 pour la v1.276.0.
+> 03/12/2026 pour la v1.276.0, complété pour la v1.279.0 (rendez-vous et tâche depuis un mail).
 
 Depuis **Mes mails**, vous pouvez répondre, répondre à tous, transférer un mail ou en écrire un nouveau, avec
 la boîte de votre choix. **Rien ne part sans votre clic** : une fenêtre s'ouvre, vous relisez, puis vous
@@ -75,3 +75,19 @@ texte du mail**.
 
 Le message dit pourquoi (« mot de passe refusé », « connexion refusée — vérifiez le port »…). La fenêtre reste
 ouverte avec votre texte : corrigez dans *Mes boîtes* si besoin, puis cliquez de nouveau **Envoyer maintenant**.
+
+## Un rendez-vous ou une tâche depuis un mail
+
+Une invitation, une convocation, une facture à payer : dans le mail ouvert, **Rendez-vous** ou **Tâche**.
+
+- L'IA **locale** lit le mail et remplit la fenêtre : titre, date, heures et lieu pour un rendez-vous ;
+  titre, échéance et priorité pour une tâche. La note reprend le détail utile (quoi apporter, montant,
+  référence) et finit par la ligne « Depuis le mail … » : on la retrouve sur le téléphone.
+- **Relisez, corrigez**, puis **Enregistrer** : le rendez-vous part dans votre agenda Matothèque, la tâche
+  dans votre liste par défaut — donc aussi sur le téléphone et dans Home Assistant. Rien n'est créé avant
+  ce clic.
+- Un bandeau orange vous prévient quand il faut regarder de plus près : pas de date trouvée, IA
+  indisponible (la fenêtre s'ouvre quand même, avec l'objet du mail en titre), ou un mail qui se contredit
+  (« mardi 6 janvier » alors que le 6 janvier est un mercredi).
+- Le lien est gardé : dans la liste des mails, une petite icône montre ceux qui ont déjà servi ; dans
+  l'Agenda et les Tâches, « Depuis le mail … » ramène au mail d'origine.
