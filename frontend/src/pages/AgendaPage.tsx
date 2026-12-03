@@ -7,12 +7,12 @@
  * téléphone (DAVx⁵ → Business Calendar) ; ses RDV s'y modifient et s'y suppriment aussi. Les autres
  * agendas sont en lecture seule ici, et les jalons des dossiers se modifient dans leur dossier.
  */
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { clsx } from 'clsx'
 import {
   AlertTriangle, CalendarDays, Cake, ChevronLeft, ChevronRight, Clock, Loader2, MapPin, Pencil, Plus, RefreshCw, Repeat,
-  Settings, Trash2, Users, X,
+  Settings, Trash2, Users,
   Volume2,
 } from 'lucide-react'
 import {
@@ -21,6 +21,8 @@ import {
 import { useToast } from '../components/common/Toast'
 import { confirmerTexte } from '../components/common/Confirmation'
 import RappelsVocaux from '../components/agenda/RappelsVocaux'
+import Fenetre from '../components/common/Fenetre'
+import LienVersMail from '../components/mails/LienVersMail'
 import {
   changerJour, cleJour, decaler, duJour, envoiRdv, etatParticipant, grilleMois, jourDepuisUrl, joursSemaine,
   libellePeriode, lienParticipant, nomParticipant, periode, plage, trierParticipants, valeursRdv, type ValeursRdv,
@@ -257,26 +259,6 @@ export default function AgendaPage() {
   )
 }
 
-function Fenetre({ titre, onFermer, children }: { titre: string; onFermer: () => void; children: ReactNode }) {
-  useEffect(() => {
-    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onFermer() }
-    window.addEventListener('keydown', k)
-    return () => window.removeEventListener('keydown', k)
-  }, [onFermer])
-  return (
-    <div className="fixed inset-0 z-40 bg-black/30 flex items-center justify-center p-4" onClick={onFermer}>
-      <div role="dialog" aria-modal="true" aria-label={titre} onClick={e => e.stopPropagation()}
-        className="bg-white rounded-lg shadow-xl w-full max-w-md max-h-[90vh] overflow-y-auto">
-        <div className="flex items-center gap-2 px-4 py-3 border-b border-gray-100">
-          <h2 className="text-base font-semibold text-gray-900 break-words flex-1">{titre}</h2>
-          <button type="button" onClick={onFermer} aria-label="Fermer" className="text-gray-400 hover:text-gray-600"><X size={16} /></button>
-        </div>
-        <div className="p-4">{children}</div>
-      </div>
-    </div>
-  )
-}
-
 function DetailEvenement({ e, onFermer, onSupprimer, onModifier }: {
   e: AgendaEvenement; onFermer: () => void; onSupprimer: () => void; onModifier: () => void
 }) {
@@ -292,6 +274,7 @@ function DetailEvenement({ e, onFermer, onSupprimer, onModifier }: {
           <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: e.couleur }} /> {e.source}
         </p>
         {e.description && <p className="whitespace-pre-wrap text-gray-600 border-t border-gray-100 pt-2">{e.description}</p>}
+        {e.mail && <LienVersMail lien={e.mail} />}
         {(e.participants?.length ?? 0) > 0 && <Participants e={e} />}
         {e.modifiable || e.supprimable ? (
           <div className="flex gap-2 mt-2">

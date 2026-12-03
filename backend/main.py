@@ -28,6 +28,7 @@ from routers import rappels as rappels_router
 from routers import mail as mail_router
 from routers import mail_pieces as mail_pieces_router
 from routers import mail_reponse as mail_reponse_router
+from routers import mail_depuis as mail_depuis_router
 from routers import mail_modeles as mail_modeles_router
 from routers import documents_erreurs as documents_erreurs_router
 from routers import assistant, audit, briefing, bookstack, compare, conges, connectors, corbeille, documents, dossiers, duplicates, emploi_domicile, emploi_domicile_contrats, emploi_domicile_journal, emploi_domicile_visites, export, extract, fiscalite, folders, generate, huggingface, jobs, links, maison, musique, organize, passerelle, projets, video, presentations, prompts, rapports, regroupements, scan, search, sources, system, templates, upload, wiki
@@ -366,6 +367,7 @@ app.include_router(rappels_router.router, prefix=API_PREFIX, tags=["Rappels voca
 app.include_router(mail_router.router, prefix=API_PREFIX, tags=["Mails"])
 app.include_router(mail_pieces_router.router, prefix=API_PREFIX, tags=["Mails"])
 app.include_router(mail_reponse_router.router, prefix=API_PREFIX, tags=["Mails"])
+app.include_router(mail_depuis_router.router, prefix=API_PREFIX, tags=["Mails"])  # D5c / D6c
 app.include_router(mail_modeles_router.router, prefix=API_PREFIX, tags=["Mails"])
 app.include_router(documents_erreurs_router.router, prefix=API_PREFIX, tags=["Maintenance"])
 

@@ -31,6 +31,7 @@ from services import crypto
 from services.agenda import anniversaires, ical, synchro
 from services.dav import carnet
 from services.dav.client import ErreurDav
+from services.mail import depuis_mail
 
 log = get_logger(__name__)
 router = APIRouter()
@@ -71,6 +72,8 @@ class EvenementIn(BaseModel):
     fin: str = Field(min_length=10, max_length=40)
     lieu: str | None = Field(default=None, max_length=300)
     description: str | None = Field(default=None, max_length=5000)
+    # D5c : RDV créé DEPUIS un mail (un de mes mails) — le lien est gardé ; ignoré à la modification.
+    mail_id: str | None = None
 
 
 def _source_dict(s: AgendaSource) -> dict:
@@ -123,14 +126,17 @@ async def _annuaire(db: AsyncSession, qui) -> Annuaire:
     return Annuaire(contacts, moi)
 
 
-def _evenement_dict(e: AgendaEvenement, s: AgendaSource, annuaire: Annuaire | None = None) -> dict:
+def _evenement_dict(e: AgendaEvenement, s: AgendaSource, annuaire: Annuaire | None = None,
+                    mail: dict | None = None) -> dict:
     jalon = _est_jalon(e)
     editable = bool(s.ecriture and s.type == "caldav" and e.href and not e.recurrent and not jalon)
     return {"id": str(e.id), "source_id": str(e.source_id), "source": s.libelle, "couleur": s.couleur,
             "titre": e.titre, "debut": e.debut.isoformat(), "fin": e.fin.isoformat(), "journee": e.journee,
             "recurrent": e.recurrent, "lieu": e.lieu, "description": e.description, "jalon": jalon,
             "supprimable": editable, "modifiable": editable,
-            "participants": (annuaire or Annuaire({}, set())).participants(e.participants)}
+            "participants": (annuaire or Annuaire({}, set())).participants(e.participants),
+            # D5c : le mail d'où vient ce RDV (objet, expéditeur ; `mail_id` nul si le mail a quitté le cache).
+            "mail": mail}
 
 
 async def _mes_sources(db: AsyncSession, qui) -> list[AgendaSource]:
@@ -374,7 +380,8 @@ async def lister_evenements(debut: str, fin: str, db: AsyncSession = Depends(get
             (AgendaEvenement.fin > a) | ((AgendaEvenement.fin == AgendaEvenement.debut) & (AgendaEvenement.debut >= a)),
         ).order_by(AgendaEvenement.debut))).scalars().all()
         annuaire = await _annuaire(db, qui)
-        sortie = [_evenement_dict(e, sources[e.source_id], annuaire) for e in rows]
+        liens = await depuis_mail.liens_par_uid(db, qui.id, "rdv", (e.uid for e in rows))
+        sortie = [_evenement_dict(e, sources[e.source_id], annuaire, liens.get(e.uid)) for e in rows]
     contacts = (await db.execute(select(ContactCache.id, ContactCache.nom_affiche, ContactCache.anniversaire).where(
         ContactCache.utilisateur_id == qui.id, ContactCache.anniversaire.isnot(None)))).all()
     fetes = anniversaires.occurrences(contacts, a, b)
@@ -479,6 +486,7 @@ async def creer_evenement(body: EvenementIn, db: AsyncSession = Depends(get_db),
     if cible is None:
         raise HTTPException(409, "Choisissez d'abord l'agenda où écrire (Paramètres › Agendas : « Agenda Matothèque »).")
     debut, fin = _bornes(body)
+    mail = await depuis_mail.mail_a_moi(db, body.mail_id, qui.id)   # vérifié AVANT d'écrire sur le serveur
     texte, uid = ical.creer_evenement(titre=body.titre.strip(), debut=debut, fin=fin,
                                       lieu=_ou_rien(body.lieu), description=_ou_rien(body.description))
     compte = await db.get(DavCompte, cible.dav_compte_id)
@@ -496,9 +504,12 @@ async def creer_evenement(body: EvenementIn, db: AsyncSession = Depends(get_db),
                         titre=o["titre"], debut=o["debut"], fin=o["fin"], journee=o["journee"], recurrent=False,
                         lieu=o["lieu"], description=o["description"])
     db.add(e)
+    if mail is not None:
+        depuis_mail.lier(db, qui.id, mail, "rdv", uid)
     await db.commit()
-    log.info("Rendez-vous créé", source=str(cible.id))
-    return _evenement_dict(e, cible)
+    log.info("Rendez-vous créé", source=str(cible.id), depuis_mail=mail is not None)
+    lien = depuis_mail.lien_du_mail(mail) if mail is not None else None
+    return _evenement_dict(e, cible, mail=lien)
 
 
 @router.put("/agenda/evenements/{eid}", tags=["Agenda"])

@@ -29,6 +29,7 @@ from services import crypto
 from services.agenda import ical
 from services.dav import carnet
 from services.dav.client import ErreurDav
+from services.mail import depuis_mail
 from services.taches import home_assistant, synchro, vtodo
 
 log = get_logger(__name__)
@@ -61,6 +62,8 @@ class TacheIn(BaseModel):
     echeance: str | None = Field(default=None, max_length=40)
     priorite: int = Field(default=0, ge=0, le=9)
     description: str | None = Field(default=None, max_length=5000)
+    # D6c : tâche créée DEPUIS un mail (un de mes mails) — le lien est gardé.
+    mail_id: str | None = None
 
 
 class TachePatch(BaseModel):
@@ -86,11 +89,12 @@ def _iso(d: datetime | None) -> str | None:
     return (d if d.tzinfo else d.replace(tzinfo=timezone.utc)).isoformat()
 
 
-def _tache_dict(t: Tache, li: TacheListe) -> dict:
+def _tache_dict(t: Tache, li: TacheListe, mail: dict | None = None) -> dict:
     return {"id": str(t.id), "liste_id": str(t.liste_id), "liste": li.libelle, "couleur": li.couleur,
             "titre": t.titre, "description": t.description, "echeance": _iso(t.echeance),
             "echeance_journee": t.echeance_journee, "priorite": t.priorite, "statut": t.statut, "fait": t.fait,
-            "termine_le": _iso(t.termine_le), "recurrent": t.recurrent, "modifiable": not t.recurrent}
+            "termine_le": _iso(t.termine_le), "recurrent": t.recurrent, "modifiable": not t.recurrent,
+            "mail": mail}   # D6c : le mail d'où vient cette tâche
 
 
 def _listes_dav(compte: DavCompte) -> list[dict]:
@@ -277,7 +281,8 @@ async def lister_taches(liste: str | None = None, db: AsyncSession = Depends(get
     def cle(t: Tache):
         e = t.echeance if t.echeance is None or t.echeance.tzinfo else t.echeance.replace(tzinfo=timezone.utc)
         return (t.fait, e or loin, t.priorite or 10, t.titre.lower())
-    return {"taches": [_tache_dict(t, listes[t.liste_id]) for t in sorted(rows, key=cle)]}
+    liens = await depuis_mail.liens_par_uid(db, qui.id, "tache", (t.uid for t in rows))
+    return {"taches": [_tache_dict(t, listes[t.liste_id], liens.get(t.uid)) for t in sorted(rows, key=cle)]}
 
 
 @router.post("/taches", status_code=201, tags=["Tâches"])
@@ -290,6 +295,7 @@ async def creer_tache(body: TacheIn, db: AsyncSession = Depends(get_db), qui=Dep
         if li is None:
             raise HTTPException(409, "Ajoutez d'abord une liste de tâches (Paramètres › Agendas et contacts).")
     compte = await _compte(db, li)
+    mail = await depuis_mail.mail_a_moi(db, body.mail_id, qui.id)   # vérifié AVANT d'écrire sur le serveur
     texte, uid = vtodo.creer_tache(titre=body.titre.strip(), echeance=lire_echeance(body.echeance),
                                    priorite=body.priorite, description=(body.description or "").strip() or None)
     href = li.url.rstrip("/") + "/" + quote(re.sub(r"[^A-Za-z0-9._-]", "-", uid)) + ".ics"
@@ -302,9 +308,12 @@ async def creer_tache(body: TacheIn, db: AsyncSession = Depends(get_db), qui=Dep
     t = Tache(liste_id=li.id, utilisateur_id=qui.id, uid=uid, href=href, titre=o["titre"])
     _appliquer(t, o, etag)
     db.add(t)
+    if mail is not None:
+        depuis_mail.lier(db, qui.id, mail, "tache", uid)
     await db.commit()
-    log.info("Tâche créée", liste=str(li.id))
-    return _tache_dict(t, li)
+    log.info("Tâche créée", liste=str(li.id), depuis_mail=mail is not None)
+    lien = depuis_mail.lien_du_mail(mail) if mail is not None else None
+    return _tache_dict(t, li, lien)
 
 
 async def _tache_modifiable(db: AsyncSession, tid: str, qui) -> tuple[Tache, TacheListe, DavCompte]:

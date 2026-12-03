@@ -375,7 +375,10 @@ async def lister_messages(compte_id: str | None = None, statut: str | None = Non
     rows = (await db.execute(req.order_by(MailMessage.date.desc().nullslast(), MailMessage.uid.desc())
                              .offset(max(0, decalage)).limit(limite))).scalars().all()
     noms = await _noms(db, {m.statut_par for m in rows})
-    return {"total": total, "messages": [_message_dict(m, noms) for m in rows]}
+    # D5c / D6c : les RDV et tâches déjà créés depuis ces mails (puce dans la liste).
+    from services.mail import depuis_mail
+    liens = await depuis_mail.liens_par_mail(db, [m.id for m in rows])
+    return {"total": total, "messages": [{**_message_dict(m, noms), "liens": liens.get(str(m.id), [])} for m in rows]}
 
 
 def prioritaire_non_traite(MailMessage):

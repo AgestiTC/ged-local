@@ -864,6 +864,55 @@ _enregistrer(Prompt(
 ))
 
 _enregistrer(Prompt(
+    cle="mail.rdv",
+    usage="rapport",
+    sortie="json",
+    description="Mails : le RENDEZ-VOUS qu'un mail annonce ou demande (titre, date, heures, lieu, note), proposé pour "
+                "l'agenda et corrigé avant d'enregistrer. IA locale seulement (services/mail/depuis_mail.py ; D5c).",
+    texte="Tu lis un mail reçu et tu proposes le RENDEZ-VOUS qu'il annonce ou demande, pour l'agenda de la "
+    "personne. Elle relira et corrigera avant d'enregistrer.\n\n"
+    "Aujourd'hui : {aujourdhui}.\n\n"
+    "Le mail :\n\"\"\"\n{mail}\n\"\"\"\n\n"
+    "Règles :\n"
+    "- \"date\" au format AAAA-MM-JJ ; une date relative (« demain », « mardi prochain ») se compte depuis la "
+    "date du mail, sinon depuis aujourd'hui ; null si le mail ne donne aucune date ;\n"
+    "- \"heure\" et \"heure_fin\" au format HH:MM sur 24 h ; \"heure\" null si le mail ne donne pas d'heure ; "
+    "si le mail dit la durée (« une heure et demie », « 2 h »), calcule \"heure_fin\", sinon null ;\n"
+    "- \"titre\" : court (moins de 80 caractères), en français, dit quoi et avec qui ;\n"
+    "- \"lieu\" : l'adresse ou la salle citée, ou « visio » suivi du lien s'il y en a un ; null sinon ;\n"
+    "- \"note\" : une ou deux phrases utiles (quoi apporter, préparer, le numéro à appeler) ; null sinon ;\n"
+    "- N'INVENTE RIEN : une information absente du mail vaut null.\n\n"
+    "Réponds UNIQUEMENT par un objet JSON, sans texte autour :\n"
+    '{{"titre": str, "date": "AAAA-MM-JJ"|null, "heure": "HH:MM"|null, "heure_fin": "HH:MM"|null, '
+    '"lieu": str|null, "note": str|null}}',
+    variables=("aujourdhui", "mail"),
+))
+
+_enregistrer(Prompt(
+    cle="mail.tache",
+    usage="rapport",
+    sortie="json",
+    description="Mails : la TÂCHE qu'un mail demande (titre à l'infinitif, échéance, priorité, note), proposée pour la "
+                "liste de tâches et corrigée avant d'enregistrer. IA locale seulement (services/mail/depuis_mail.py ; D6c).",
+    texte="Tu lis un mail reçu et tu proposes la TÂCHE qu'il demande à la personne (répondre, payer, envoyer un "
+    "document, rappeler, prendre rendez-vous…). Elle relira et corrigera avant d'enregistrer.\n\n"
+    "Aujourd'hui : {aujourdhui}.\n\n"
+    "Le mail :\n\"\"\"\n{mail}\n\"\"\"\n\n"
+    "Règles :\n"
+    "- \"titre\" : à l'infinitif, court (moins de 80 caractères), avec les mots du mail, par exemple « Rappeler "
+    "le cabinet médical » ;\n"
+    "- \"echeance\" au format AAAA-MM-JJ : la date limite citée (« avant le 15 », « sous 8 jours » compté depuis "
+    "la date du mail) ; null si le mail n'en donne pas ;\n"
+    "- \"priorite\" : \"haute\" si le mail parle d'urgence, de relance, de pénalité, ou d'une échéance à moins de "
+    "3 jours ; \"basse\" si rien ne presse ; \"normale\" sinon ;\n"
+    "- \"note\" : le détail utile (montant, référence, adresse où envoyer) ; null sinon ;\n"
+    "- N'INVENTE RIEN : une information absente du mail vaut null.\n\n"
+    "Réponds UNIQUEMENT par un objet JSON, sans texte autour :\n"
+    '{{"titre": str, "echeance": "AAAA-MM-JJ"|null, "priorite": "haute"|"normale"|"basse", "note": str|null}}',
+    variables=("aujourdhui", "mail"),
+))
+
+_enregistrer(Prompt(
     cle="regroupement.defaut",
     usage="rapport",
     sortie="texte",
