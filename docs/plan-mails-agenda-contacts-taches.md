@@ -215,6 +215,11 @@ exemple au premier mouvement du matin si Thomas est à la maison (blueprint four
 - **Acceptation** : le briefing ne cite que des éléments réels (test : base vide → « rien de prévu », jamais d'invention) ; HA récupère le texte avec un jeton `lecture` ; IA indisponible → briefing **sans IA** (liste brute), pas d'écran vide.
 
 ### Étape D9 — Icône boîte aux lettres dans l'en-tête
+> ✅ **Fait le 03/12/2026 (v1.278.0)** : le ✉ de l'en-tête (non-lus depuis le 25/11) porte une pastille
+> rouge des prioritaires non traités et ouvre *Mes mails* sur `?categorie=prioritaire`. Compteurs
+> (`routers/mail.compteurs_entete`) servis dans la réponse de `/notifications` (clé `mails`) : le ✉ ne
+> s'interroge plus seul (`stores/mailsEnteteStore.ts`). Les boîtes partagées comptent dès que la
+> boîte commune (D2) existera — le filtre est « mes boîtes » aujourd'hui.
 Icône avec le nombre de mails **prioritaires non traités** (toutes boîtes accessibles), lien vers
 *Mes mails* filtré ; rafraîchie par la cloche existante (pas d'interrogation supplémentaire).
 - **Acceptation** : le compteur baisse quand un mail est traité, sans recharger ; il ne compte que les boîtes de l'utilisateur et les boîtes partagées dont il est membre.
