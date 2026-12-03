@@ -6,6 +6,29 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.277.0] — 2026-12-03 — Rangement et Mails vérifiés de bout en bout
+
+### Corrigé
+- **Les pièces jointes de certains serveurs mail n'étaient jamais proposées au rangement.** La relève lit
+  la structure de chaque mail pour y trouver les pièces jointes ; elle ne la reconnaissait que si le serveur
+  donnait le numéro du mail AVANT la structure. Les serveurs qui le donnent après (permis par la norme
+  IMAP) voyaient leurs mails marqués « avec pièce jointe » mais sans aucune pièce à ranger. Les mails déjà
+  relevés de ces boîtes ne sont pas relus : seuls les nouveaux en profitent.
+
+### Ajouté
+- **Aide « Comment Matothèque range vos disques »**, avec un lien « Comment ça marche ? » en haut de
+  *Rangement*. L'en-tête de l'écran ne dit plus « lu sans jamais rien modifier » : il dit que rien ne bouge
+  sans validation, qu'on range par lots et que chaque lot s'annule.
+- **Bancs de bout en bout** (`scripts/e2e-modules/lancer.sh`, pour le développement) : Rangement (carte →
+  plan → lot rangé → annulé, vérifié sur le disque) et Mails (boîte → relève → lecture → brouillon → envoi →
+  pièce jointe vers la GED, sur un vrai serveur de mail jetable). C'est ce banc qui a trouvé le défaut
+  ci-dessus. Clôt l'étape 19 et le plan d'intégration Rangement + Mails.
+
+### Étape applicative
+- **Thomas : publier deux pages dans le wiki**, livre *Matothèque › Utilisation*, sous leur titre exact :
+  `docs/aide/rangement.md` (« Comment Matothèque range vos disques ») et `docs/aide/mails-ecrire.md` (« Écrire, répondre et transférer un mail depuis Matothèque »).
+  Tant qu'elles n'y sont pas, le lien « Comment ça marche ? » ne trouve rien.
+
 ## [v1.276.0] — 2026-12-03 — Wiki : réindexé automatiquement chaque nuit
 
 ### Ajouté
