@@ -3160,7 +3160,7 @@ en GED et montré par la page (le Composeur Yealink), et un `manifeste.json` pub
 - [x] *(v1.281.0, 03/12 : `docs_cockpit.traiter_depot_md`, clés `depot:`, le `.md` jamais retiré ; ⚠️ `composeur-yealink` pas encore déclaré dans la passerelle → « en attente » tant que Thomas ne le déclare pas.)* **Étape 1 — Un `.md` déposé est publié dans BookStack** (manifeste implicite, republié si l'empreinte change)
 - [x] *(v1.281.0, 03/12 : table `depots_docs_etat`, « lire dans le wiki », menu Wiki › Réception des docs.)* **Étape 2 — Écran de supervision** sous Wiki › Réception des docs (état, lien BookStack, alerte à 90 j)
 - [x] *(v1.282.0, 03/12 : recommandation validée par Thomas — la GED garde ces docs, les questions IA (mode Question et chat) écartent les `.md` déjà publiés dans le wiki ; PDF et `.md` en attente restent interrogeables.)* **Étape 3 — Arrêter le double index GED**, une fois le wiki réindexé dans les questions
-- [~] *(03/12 : convention à jour ; reste à Thomas : déclarer le Composeur, recette en prod, livre 186.)* **Étape 4 — Convention, recette, livraison** (+ suppression du livre BookStack 186, en doublon)
+- [ ] *(⏸️ SUSPENDUE 03/12 par Thomas : le Composeur n'est plus utilisé ; non déclaré dans la passerelle (vérifié en prod), rien publié, livre 186 gardé. Convention à jour. Reprise = déclarer `composeur-yealink`, la recette suit.)* **Étape 4 — Convention, recette, livraison** (+ suppression du livre BookStack 186, en doublon)
 
 ### 🗂️ Épic — Un seul explorateur de dossiers (maquette A) — **✅ LIVRÉ en v1.272.0** (B, C et Doublons pour plus tard)
 

@@ -1,7 +1,7 @@
 # Plan — « Doc des applis » : un seul lieu de lecture, BookStack
 
 > **Statut (03/12/2026) : étapes 1 et 2 faites (v1.281.0), étape 3 faite selon la recommandation validée par
-> Thomas (v1.282.0), étape 4 : voir son encadré.**
+> Thomas (v1.282.0), étape 4 SUSPENDUE (Composeur plus utilisé), voir son encadré.**
 > Décisions D1 à D4 prises le 27/11 (question de Thomas le 27/11/2026 :
 > « pourquoi une section Doc des applis alors que nous avons BookStack ? »).
 > Format pensé pour `/ecc:plan-orchestrate docs/plan-doc-applis-vers-bookstack.md` : une étape = un
@@ -110,6 +110,13 @@ qui justifiait la page (un jeton par appli). Le Composeur Yealink est resté sur
 - Prévenir la session du Composeur : rien ne change de son côté. Le livre BookStack 186, archivé à la
   main le 16/11, peut être supprimé : il fera doublon avec le nouveau.
 
+> ⏸️ **SUSPENDU le 03/12/2026 (Thomas) : le Composeur Yealink n'est plus utilisé pour le moment.**
+> Vérifié en prod le 03/12 à 21:37 : `composeur-yealink` n'est PAS dans la passerelle (sapyn, foulée,
+> gestion-projet-appli seulement) → rien n'est publié, la supervision affiche « en attente : non déclarée »
+> (sans gêne : `erreur.json` écrit une fois, pas toutes les 15 min). On ne déclare rien, on ne supprime pas
+> le livre 186. À la reprise du Composeur : le déclarer (ci-dessous), et la recette se fait d'elle-même.
+> Le mécanisme (étapes 1-3) reste en place pour toute autre appli qui déposerait un `.md`.
+>
 > ⏳ **03/12/2026, nuit** : la déclaration du Composeur dans la passerelle depuis un script en prod a été
 > REFUSÉE par le garde-fou de la session (écriture de configuration en prod) — à faire dans l'écran.
 > Recommandation : *Paramètres › Passerelle de publication* → projet **`composeur-yealink`**, livre
