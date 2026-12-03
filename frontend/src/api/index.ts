@@ -6,6 +6,7 @@
 
 import { apiClient, apiClientLong } from './client'
 import type { AuthUtilisateur } from '../utils/acces'
+import type { CompteursMailsEntete } from '../stores/mailsEnteteStore'
 import type {
   Document,
   DocumentVersion,
@@ -860,8 +861,10 @@ export const notificationsApi = {
     apiClient.get<PreferencesNotifications>('/notifications/preferences').then(r => r.data),
   enregistrerPreferences: (p: PreferencesNotificationsMaj) =>
     apiClient.put<PreferencesNotifications>('/notifications/preferences', p).then(r => r.data),
-  list: () =>
-    apiClient.get<{ notifications: NotificationItem[]; non_lues: number }>('/notifications').then(r => r.data),
+  /** `sansLettres` : préférence « lettres d'info masquées » de Mes mails, pour les non-lus du ✉ (D9). */
+  list: (sansLettres = false) =>
+    apiClient.get<{ notifications: NotificationItem[]; non_lues: number; mails: CompteursMailsEntete | null }>(
+      '/notifications', { params: sansLettres ? { sans_lettres: true } : undefined }).then(r => r.data),
   lire: (id: string) =>
     apiClient.post<NotificationItem>(`/notifications/${id}/lu`).then(r => r.data),
   toutLire: () => apiClient.post('/notifications/lu-tout').then(r => r.data),

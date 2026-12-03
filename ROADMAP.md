@@ -678,7 +678,7 @@ mieux que le texte libre sans le perdre.
   fragile, une mise en page change sans prévenir. Saisie à la main, pendant ou après l'appel :
   la grille se remplit en une minute.
 
-### Session 2026-11-25 — Mails, agenda unique, contacts, tâches, assistant vocal — **en cours (v1.231.0 → v1.271.0)** ; reste D2, D5c, D6c, D9, Mailjet
+### Session 2026-11-25 — Mails, agenda unique, contacts, tâches, assistant vocal — **en cours (v1.231.0 → v1.271.0)** ; reste D2, D5c, D6c, Mailjet
 
 Plan : [docs/plan-mails-agenda-contacts-taches.md](docs/plan-mails-agenda-contacts-taches.md) — COMPLÈTE la
 phase C (étapes 13-19) de `plan-integration-rangement-mails.md`. Ordre : D0 → D1 → 13 → 14 → 15+D2 → D3 →
@@ -711,7 +711,7 @@ D4 → D5 → D6 → D7 → D8 → D9 → 16 → 17 → 18 → 19.
   - [x] *(v1.267.0, 29/11/2026, demande de la session HA)* Personne de chaque élément : jalons du foyer = « personne non précisée », jamais tutoyés (réponse IA refusée sinon) ; météo inventée refusée ; `elements` [{concerne, personne, date, source}] dans `/briefing/voix`.
   - [x] **Personne d'un jalon** *(v1.268.0, 29/11/2026)* : champ « Concerne » sur chaque jalon (vide = tout le foyer) ; le briefing dit « Pour Mlb : … » et refuse un tutoiement pour l'élément d'une autre personne. Le titulaire est reconnu par le nom de son COMPTE (`tclement`), pas par son prénom.
   - [ ] **Compte de Mlb** (briefing séparé) : Thomas ajoute son compte NAS au groupe DSM `matotheque-utilisateurs` ; Mlb se connecte une fois par le SSO (`https://ged.tclement.fr`), puis ☕ › créer son jeton pour HA.
-- [ ] D9 — Icône boîte aux lettres dans l'en-tête (prioritaires non traités).
+- [x] *(v1.278.0, 03/12 : le ✉ existant porte une pastille ROUGE des mails prioritaires non traités (catégorie « Prioritaire », statut affiché ≠ traité, vue principale) et ouvre Mes mails filtré ; sans prioritaire, pastille bleue des non-lus comme avant. Compteurs servis AVEC la cloche (`/notifications`, clé `mails`) : le ✉ n'interroge plus rien seul ; Mes mails relit l'en-tête après chaque changement. Vérifié sur pile jetable. Boîtes partagées : quand la boîte commune de D2 existera.)* D9 — Icône boîte aux lettres dans l'en-tête (prioritaires non traités).
 
 ### Session 2026-11-25 — Créer : tuile « Courrier / mail » — **✅ LIVRÉ en v1.227.0**
 
@@ -830,7 +830,7 @@ eSCL par NAPS2).
       eSCL → même client que la phase 2. Plus de PC allumé.
 - [~] **Phase 4 — Confort** *(25/11 : nommage IA fait (phase 5) ; doublon de re-scan fait en v1.240.0)* : reste séparation de liasse,
       contrôle croisé OCR+vision.
-- [~] *(25/11 : 5.1, 5.1b et 5.2 codées — contrat, par utilisateur, nom par l'IA, proposition locale automatique (arrivée + ouverture de la boîte), seuil réglable côté serveur ; 5.3 second avis GECO (admin, avertissement + consentement journalisé) ; 5.4 écran /scans + seuil dans Paramètres + profils « à moi » ; v1.236.0 EN PROD ; 5.5 apprendre des corrections + « Créer ce profil », 5.6 guide setup-scanners.md ; aide rédigée (docs/aide/scans-proposition-ia.md) + lien dans Scans ; reste : publication de la page dans Matothèque › Utilisation, par Thomas)* **Phase 5 — Proposition de rangement par l'IA** *(demandée le 25/11/2026, plan §6 phase 5)* :
+- [~] *(25/11 : 5.1, 5.1b et 5.2 codées — contrat, par utilisateur, nom par l'IA, proposition locale automatique (arrivée + ouverture de la boîte), seuil réglable côté serveur ; 5.3 second avis GECO (admin, avertissement + consentement journalisé) ; 5.4 écran /scans + seuil dans Paramètres + profils « à moi » ; v1.236.0 EN PROD ; 5.5 apprendre des corrections + « Créer ce profil », 5.6 guide setup-scanners.md ; aide rédigée (docs/aide/scans-proposition-ia.md) + lien dans Scans ; page publiée dans Matothèque › Utilisation le 03/12/2026, page 291)* **Phase 5 — Proposition de rangement par l'IA** *(demandée le 25/11/2026, plan §6 phase 5)* :
       reconnaissance du scan (type, émetteur, date, objet) → profil + sous-dossier (liste fermée) +
       nom + tags + confiance ; IA **locale** automatique, **GECO** en second avis sur clic
       (administrateur ; scan sensible = consentement explicite) ; modèles inchangés (`classement_plan`), consigne

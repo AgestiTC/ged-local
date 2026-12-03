@@ -6,6 +6,24 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.278.0] — 2026-12-03 — Le ✉ signale les mails prioritaires
+
+### Ajouté
+- **Pastille rouge sur le ✉ de l'en-tête** : le nombre de mails *prioritaires* pas encore traités, toutes
+  mes boîtes. Un clic ouvre *Mes mails* filtré sur « Prioritaire ». Le compteur baisse dès qu'un mail est
+  traité, sans recharger la page. Sans prioritaire en attente, le ✉ garde sa pastille bleue des non-lus.
+
+### Modifié
+- Le ✉ n'interroge plus le serveur de son côté : ses compteurs arrivent avec la cloche, déjà relue chaque
+  minute (une requête de moins par minute et par onglet ouvert).
+
+### Documentation
+- Aides publiées dans le wiki (*Matothèque › Utilisation*) : « Comment Matothèque range vos disques »,
+  « Écrire, répondre et transférer un mail depuis Matothèque », « Parcourir vos documents dossier par
+  dossier », « Comment l'IA propose où ranger un scan ».
+
+---
+
 ## [v1.277.0] — 2026-12-03 — Rangement et Mails vérifiés de bout en bout
 
 ### Corrigé

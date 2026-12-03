@@ -1,5 +1,5 @@
 /**
- * Tests — Mes mails : volets réglables (liste | lecture) et icône ✉ avec pastille des non-lus.
+ * Tests — Mes mails : volets réglables (liste | lecture) et icône ✉ (non-lus ; prioritaires non traités, D9).
  * Rendu réel (createRoot + act), API simulée, données fictives.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
@@ -17,6 +17,7 @@ import BoutonMails from '../../components/layout/BoutonMails'
 import SeparateurVolets, { useLargeurVolet } from '../../components/common/SeparateurVolets'
 import { bornerPourcent, lirePourcent, pourcentDepuisPointeur, type BornesVolet } from '../../utils/volets'
 import { libellePastille } from '../../utils/mails'
+import { useMailsEnteteStore, type CompteursMailsEntete } from '../../stores/mailsEnteteStore'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -98,23 +99,48 @@ describe('séparateur', () => {
 })
 
 describe('icône ✉ Mes mails', () => {
-  const rendre = async () => {
+  // Les compteurs arrivent avec la cloche (D9) : le test les pose dans le store, comme elle.
+  const relire = vi.fn()
+  const rendre = async (compteurs: CompteursMailsEntete | null) => {
+    useMailsEnteteStore.setState({ compteurs, relire })
     await act(async () => { racine.render(<MemoryRouter><BoutonMails /></MemoryRouter>) })
-    await attendre(); await attendre()
+    await attendre()
   }
 
-  it('pastille du nombre de non-lus, lien vers Mes mails', async () => {
-    api.tableau.mockResolvedValue({ boites: [{ id: 'b1' }], compteurs: { non_lus: 7 } })
-    await rendre()
+  it('pastille bleue des non-lus, lien vers Mes mails', async () => {
+    await rendre({ boites: 1, non_lus: 7, prioritaires: 0 })
     const lien = hote.querySelector('a') as HTMLAnchorElement
     expect(lien.getAttribute('href')).toBe('/mails')
     expect(lien.textContent).toBe('7')
+    expect(lien.querySelector('span')?.className).toContain('bg-blue-600')
     expect(lien.getAttribute('aria-label')).toBe('Mes mails — 7 non lus')
+    expect(relire).toHaveBeenCalled()   // relu à l'affichage (et à chaque changement de page)
+    expect(api.tableau).not.toHaveBeenCalled()   // plus d'interrogation propre au ✉
+  })
+
+  it('D9 : pastille ROUGE des prioritaires non traités, lien filtré sur « Prioritaire »', async () => {
+    await rendre({ boites: 2, non_lus: 7, prioritaires: 2 })
+    const lien = hote.querySelector('a') as HTMLAnchorElement
+    expect(lien.getAttribute('href')).toBe('/mails?categorie=prioritaire')
+    expect(lien.textContent).toBe('2')
+    expect(lien.querySelector('span')?.className).toContain('bg-red-600')
+    expect(lien.getAttribute('aria-label')).toBe('Mes mails — 2 prioritaires non traités · 7 non lus')
+  })
+
+  it('le compteur baisse quand un mail est traité, sans recharger', async () => {
+    await rendre({ boites: 1, non_lus: 0, prioritaires: 1 })
+    expect(hote.querySelector('a')?.textContent).toBe('1')
+    // La cloche relue pose les nouveaux compteurs. (setup.ts lit zustand par instantané, sans abonnement :
+    // on redessine à la main ; dans l'appli, zustand redessine seul.)
+    useMailsEnteteStore.getState().poser({ boites: 1, non_lus: 0, prioritaires: 0 })
+    await act(async () => { racine.render(<MemoryRouter><BoutonMails /></MemoryRouter>) })
+    const lien = hote.querySelector('a') as HTMLAnchorElement
+    expect(lien.textContent).toBe('')
+    expect(lien.getAttribute('href')).toBe('/mails')
   })
 
   it('pas de pastille à 0, « 99+ » au-delà de 99', async () => {
-    api.tableau.mockResolvedValue({ boites: [{ id: 'b1' }], compteurs: { non_lus: 0 } })
-    await rendre()
+    await rendre({ boites: 1, non_lus: 0, prioritaires: 0 })
     expect(hote.querySelector('a')?.textContent).toBe('')
     expect(libellePastille(150)).toBe('99+')
     expect(libellePastille(1)).toBe('1')
@@ -122,13 +148,10 @@ describe('icône ✉ Mes mails', () => {
     expect(libellePastille(undefined)).toBe('')
   })
 
-  it('invisible sans boîte connectée, ou si la lecture échoue (sans session)', async () => {
-    api.tableau.mockResolvedValue({ boites: [], compteurs: { non_lus: 0 } })
-    await rendre()
+  it('invisible sans boîte connectée, ou sans session (compteurs absents)', async () => {
+    await rendre({ boites: 0, non_lus: 0, prioritaires: 0 })
     expect(hote.querySelector('a')).toBeNull()
-    act(() => racine.unmount()); racine = createRoot(hote)
-    api.tableau.mockRejectedValue(new Error('401'))
-    await rendre()
+    await rendre(null)
     expect(hote.querySelector('a')).toBeNull()
   })
 })

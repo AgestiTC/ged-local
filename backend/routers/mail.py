@@ -378,6 +378,33 @@ async def lister_messages(compte_id: str | None = None, statut: str | None = Non
     return {"total": total, "messages": [_message_dict(m, noms) for m in rows]}
 
 
+def prioritaire_non_traite(MailMessage):
+    """D9 : un mail de la catégorie « Prioritaire » dont le statut affiché (posé, sinon proposé) n'est pas « traité »."""
+    effectif = statut_effectif(MailMessage)
+    return (MailMessage.categorie == "prioritaire") & (effectif.is_(None) | (effectif != "traite"))
+
+
+async def compteurs_entete(db: AsyncSession, utilisateur_id, sans_lettres: bool = False) -> dict:
+    """Le ✉ de l'en-tête (D9), servi avec la cloche : mes boîtes, mes non-lus, mes prioritaires non traités.
+
+    Deux requêtes légères, pour ne pas ajouter d'interrogation à l'en-tête : la cloche est déjà relue
+    chaque minute. Mêmes règles que les tuiles de « Mes mails » (vue principale, lettres d'info au choix)."""
+    from sqlalchemy import case, func as _func
+    from models.mail import MailMessage
+    mes = select(MailCompte.id).where(MailCompte.utilisateur_id == utilisateur_id)
+    boites = int((await db.execute(select(_func.count()).select_from(mes.subquery()))).scalar() or 0)
+    if not boites:
+        return {"boites": 0, "non_lus": 0, "prioritaires": 0}
+    vue = vue_principale(MailMessage)
+    if sans_lettres:
+        vue = vue & sans_lettres_info(MailMessage)
+    non_lus, prioritaires = (await db.execute(select(
+        _func.sum(case((MailMessage.lu.is_(False), 1), else_=0)),
+        _func.sum(case((prioritaire_non_traite(MailMessage), 1), else_=0)),
+    ).where(MailMessage.compte_id.in_(mes), vue))).one()
+    return {"boites": boites, "non_lus": int(non_lus or 0), "prioritaires": int(prioritaires or 0)}
+
+
 @router.get("/mail/tableau", tags=["Mails"])
 async def tableau(compte_id: str | None = None, sans_lettres: bool = False, db: AsyncSession = Depends(get_db),
                   qui=Depends(exiger_utilisateur)) -> dict:
