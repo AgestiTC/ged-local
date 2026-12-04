@@ -1133,6 +1133,9 @@ async def _planifier_syncs() -> int:
             return 0
         # Un partage indexé depuis le dernier démarrage devient suivi ici (insertion seule, idempotente).
         await sources_partages.remplir_depuis_index(db)
+        # Une copie dont l'original vient de quitter l'index reprend sa place (sinon : invisible).
+        from services.desindexation import promouvoir_copies_orphelines
+        await promouvoir_copies_orphelines(db)
         sources = (await db.execute(select(Source).where(Source.actif.is_(True), Source.usage == USAGE_GED))).scalars().all()
 
         for src in sources:

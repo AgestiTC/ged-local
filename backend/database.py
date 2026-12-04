@@ -456,6 +456,9 @@ async def init_db() -> None:
     # Une colonne GÉNÉRÉE ne peut pas aplatir le JSONB des entités (conversion jsonb→text non
     # immutable → PG refuse). On maintient donc `tsv` par un TRIGGER (aucune contrainte
     # d'immutabilité), qui inclut les VALEURS des entités (personnes/organisations/lieux/dates).
+    # Des entités qui ne sont pas un objet (JSON `null`, tableau : 12 fiches anciennes en prod)
+    # comptent pour vides : sinon `jsonb_each` refusait TOUTE mise à jour de ces fiches (relevé
+    # par la fusion home → homes sur copie de prod, 04/12/2026).
     _FN_TSV = """
         CREATE OR REPLACE FUNCTION metadonnees_ia_maj_tsv() RETURNS trigger AS $$
         BEGIN
@@ -466,7 +469,8 @@ async def init_db() -> None:
             coalesce(NEW.categorie,'') || ' ' || coalesce(NEW.sous_categorie,'') || ' ' ||
             coalesce((
               SELECT string_agg(elem, ' ')
-              FROM jsonb_each(coalesce(NEW.entites,'{}'::jsonb)) AS kv(k, val)
+              FROM jsonb_each(CASE WHEN jsonb_typeof(NEW.entites)='object'
+                                   THEN NEW.entites ELSE '{}'::jsonb END) AS kv(k, val)
               CROSS JOIN LATERAL jsonb_array_elements_text(
                 CASE WHEN jsonb_typeof(val)='array' THEN val ELSE '[]'::jsonb END) AS elem
             ), ''));
@@ -552,6 +556,17 @@ async def init_db() -> None:
             await db.commit()
     except Exception as e:  # noqa: BLE001
         log.warning("Partages suivis non remplis depuis l'index", erreur=str(e) or type(e).__name__)
+
+    # Copies dont l'original a quitté l'index : la plus ancienne prend sa place (aussi à chaque tick du worker).
+    try:
+        from services.desindexation import promouvoir_copies_orphelines
+        async with AsyncSessionLocal() as db:
+            n = await promouvoir_copies_orphelines(db)
+            await db.commit()
+        if n:
+            log.info("Copies orphelines rattachées", copies=n)
+    except Exception as e:  # noqa: BLE001
+        log.warning("Copies orphelines non rattachées", erreur=str(e) or type(e).__name__)
 
     # Dernier geste du démarrage : dire tout de suite ce qui manquera plus tard.
     await _verifier_colonnes()
