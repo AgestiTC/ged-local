@@ -6,6 +6,18 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.288.0] — 2026-12-04 — Les partages du NAS, un par un, dans Paramètres › Sources
+
+### Ajouté
+- **Sous chaque source réseau, ses partages** : une ligne dit combien sont suivis et nomme ceux en panne
+  (en rouge). Dépliée, un tableau : fiches, volume, dernière synchro et son bilan, fréquence propre ou
+  « comme la source », et un bouton pour synchroniser **ce partage seul**.
+- **Suivre / ne plus suivre un partage** d'une case. Ne plus suivre arrête ses synchros ; ses fiches restent
+  dans l'index, aucun fichier n'est touché. Un partage déjà suivi par une autre source du même NAS est
+  signalé (« par … ») et ne peut pas être suivi deux fois.
+
+---
+
 ## [v1.287.0] — 2026-12-04 — Outil de fusion `home` → `homes/Tom`, éprouvé sur une copie de la prod
 
 ### Ajouté

@@ -461,6 +461,18 @@ se voit d'un coup d'œil.
   un partage arrête ses synchros sans retirer ses fiches ; l'écran marche par les deux routes
   d'accès (https et http).
 
+> **Fait (v1.288.0, 04/12/2026).** Sous chaque source SMB de la GED, une ligne repliée : « N partage(s)
+> suivi(s) sur M », en rouge avec les noms des partages en panne (ou « NAS injoignable »). Dépliée : un
+> tableau, une ligne par partage connu — réglé, vu sur le NAS ou présent dans l'index —, avec suivi (case),
+> fiches, volume, disparues, dernière synchro et son bilan (échecs d'abord), synchros en cours, fréquence
+> (« Comme la source » ou la sienne) et « Synchroniser » ce partage seul. Un partage suivi par une AUTRE
+> source du NAS affiche « par <source> » sans case (une seule source lectrice, décision 2) ; le régler ici
+> est refusé (409). « Ne plus suivre » demande confirmation et ne retire aucune fiche.
+> API : `GET /sources/{id}/partages` (NAS interrogé 10 s au plus ; injoignable, la liste vient des réglages
+> et de l'index), `PATCH /sources/{id}/partages` `{partage, suivi?, intervalle_minutes?}`,
+> `POST /sources/{id}/partages/sync` `{partage}`. Aucune API de contexte sécurisé : marche en http comme en
+> https. Vérifié dans l'appli (pile jetable, NAS injoignable simulé).
+
 ### Étape 7 — Profil de traitement par partage
 
 Après P4 et P5 : un profil par partage (tout traiter, cataloguer seulement, sans IA). Le pipeline

@@ -310,7 +310,7 @@ fiches absentes à regarder avant toute purge. Compte NAS dédié **`SVR-GED`** 
   *(v1.287.0, 04/12 : outil `python -m outils.fusion_partages` codé, testé sur une COPIE de la prod
   (69 899 paires fusionnées, aucune fiche IA ni vecteur perdu). **Reste : l'appliquer en prod — GO
   explicite de Thomas**, après sauvegarde de la base.)*
-- [ ] **Étape 6 — Paramètres › Sources : un bloc par partage.**
+- [x] **Étape 6 — Paramètres › Sources : un bloc par partage.** *(v1.288.0, 04/12 : tableau par partage sous chaque source, suivi / fréquence / synchroniser un partage, pannes en rouge.)*
 - [ ] **Étape 7 — Profil de traitement par partage** (tout traiter, catalogue seul, sans IA).
 - [ ] **Étape 8 — Vérification sur copie de prod, bascule, documentation.**
 - [x] **Purger 193 fiches absentes de `Partage-Nas-Mato`** *(accord de Thomas, faite le 04/12 : 193 retirées de l'index, aucun fichier touché)* :

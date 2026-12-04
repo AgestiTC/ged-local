@@ -13,11 +13,11 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import select, text
+from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from logger import get_logger
-from models.source import USAGE_GED, Source, SourcePartage
+from models.source import ETAT_OK, USAGE_GED, Source, SourcePartage
 from services import smb_chemins
 
 log = get_logger(__name__)
@@ -241,11 +241,13 @@ def _retabli(sp: SourcePartage) -> None:
     sp.etat, sp.erreur, sp.erreur_depuis = "ok", None, None
 
 
-async def perimetres_source(db: AsyncSession, src, maintenant: datetime | None = None) -> list[dict]:
+async def perimetres_source(db: AsyncSession, src, maintenant: datetime | None = None,
+                            seulement: str | None = None) -> list[dict]:
     """
     Les périmètres à synchroniser pour une source SMB : ses partages SUIVIS, leur racine lue sur le NAS,
     réunie à l'index. Met à jour l'état de chaque partage (panne signalée une fois, retour constaté). Chaque
-    périmètre porte `intervalle` (celui du partage, vide = celui de la source). Le COMMIT est à l'appelant.
+    périmètre porte `intervalle` (celui du partage, vide = celui de la source). `seulement` : un seul partage
+    (bouton « Synchroniser » de son bloc, étape 6). Le COMMIT est à l'appelant.
     """
     from datetime import timezone
 
@@ -253,6 +255,8 @@ async def perimetres_source(db: AsyncSession, src, maintenant: datetime | None =
 
     maintenant = maintenant or datetime.now(timezone.utc)
     lignes = await partages_suivis(db, src)
+    if seulement is not None:
+        lignes = [sp for sp in lignes if sp.partage.casefold() == seulement.casefold()]
     if not lignes:
         return []
     secret = crypto.decrypt(src.secret_chiffre) if src.secret_chiffre else None
@@ -317,3 +321,179 @@ def identifiants(src) -> tuple[str | None, str | None, str | None] | None:
         return None
     from services import crypto
     return src.identifiant, (crypto.decrypt(src.secret_chiffre) if src.secret_chiffre else None), src.domaine
+
+
+# ─── Étape 6 : Paramètres › Sources, un bloc par partage (04/12/2026) ───────────────────────────────────
+
+#: Champs du compte rendu de synchro additionnés sur les périmètres d'un partage.
+CHAMPS_RECAP = ("nouveaux", "modifies", "deplaces", "absents", "revenus", "echecs", "nb_dossiers_illisibles")
+
+
+def resume_recap(recap: dict | None) -> dict | None:
+    """Les comptes rendus d'un partage (un par périmètre) additionnés, avec la date du plus récent. Fonction pure."""
+    if not recap:
+        return None
+    out = {c: 0 for c in CHAMPS_RECAP}
+    dates = []
+    for r in recap.values():
+        if not isinstance(r, dict):
+            continue
+        for c in CHAMPS_RECAP:
+            out[c] += int(r.get(c) or 0)
+        if r.get("date"):
+            dates.append(str(r["date"]))
+    out["date"] = max(dates) if dates else None
+    out["perimetres"] = len(recap)
+    return out
+
+
+def assembler(lignes: list[dict], nas: list[str] | None, index: dict[str, dict], autres: dict[str, str],
+              en_cours: dict[str, int]) -> list[dict]:
+    """
+    Fonction PURE : une entrée par partage, que le partage vienne des réglages (`lignes`), du NAS (`nas`,
+    None = NAS injoignable) ou de l'index (`index` : partage → compteurs). Noms comparés sans la casse (SMB) ;
+    le nom affiché est celui des réglages, sinon de l'index, sinon du NAS. `autres` : partage (casefold) →
+    libellé de l'AUTRE source de l'hôte qui le suit. Tri : suivis d'abord, puis par nombre de fiches.
+    """
+    noms: dict[str, str] = {}
+    for n in (nas or []):
+        noms[n.casefold()] = n
+    for n in index:
+        noms[n.casefold()] = n
+    reglages = {lg["partage"].casefold(): lg for lg in lignes}
+    for k, lg in reglages.items():
+        noms[k] = lg["partage"]
+    vus_nas = {n.casefold() for n in nas} if nas is not None else None
+    idx = {n.casefold(): c for n, c in index.items()}
+    out = []
+    for k, nom in noms.items():
+        lg = reglages.get(k, {})
+        c = idx.get(k, {})
+        out.append({
+            "partage": nom,
+            "suivi": bool(lg.get("suivi")),
+            "suivi_par": autres.get(k),
+            "sur_nas": None if vus_nas is None else k in vus_nas,
+            "fiches": c.get("fiches", 0), "volume": c.get("volume", 0),
+            "absentes": c.get("absentes", 0), "erreurs": c.get("erreurs", 0),
+            "intervalle_minutes": lg.get("intervalle_minutes"),
+            "profil": lg.get("profil") or "complet",
+            "etat": lg.get("etat") or "ok", "erreur": lg.get("erreur"),
+            "erreur_depuis": lg.get("erreur_depuis"), "dernier_sync": lg.get("dernier_sync"),
+            "recap": resume_recap(lg.get("dernier_recap")),
+            "en_cours": en_cours.get(k, 0),
+        })
+    out.sort(key=lambda p: (not p["suivi"], -p["fiches"], p["partage"].casefold()))
+    return out
+
+
+async def _compteurs_index(db: AsyncSession, hote: str) -> dict[str, dict]:
+    """Par partage de l'hôte : fiches, volume (octets), absentes, en erreur."""
+    from services.sync_service import _like_prefixe
+    if _postgres(db):
+        rows = (await db.execute(text(
+            "SELECT split_part(chemin, '/', 4), count(*), coalesce(sum(taille_octets), 0), "
+            "count(*) FILTER (WHERE statut = 'absent'), count(*) FILTER (WHERE statut = 'error') "
+            "FROM documents WHERE chemin LIKE :p ESCAPE '\\' GROUP BY 1"), {"p": _like_prefixe(f"smb://{hote}/")})).all()
+    else:
+        from models.document import Document
+        agg: dict[str, list] = {}
+        for chemin, taille, statut in (await db.execute(select(Document.chemin, Document.taille_octets, Document.statut)
+                                                        .where(Document.chemin.like(f"smb://{hote}/%")))).all():
+            c = smb_chemins.decouper(chemin)
+            if not c:
+                continue
+            a = agg.setdefault(c[1], [c[1], 0, 0, 0, 0])
+            a[1] += 1
+            a[2] += taille or 0
+            a[3] += statut == "absent"
+            a[4] += statut == "error"
+        rows = list(agg.values())
+    return {p: {"fiches": n, "volume": int(v), "absentes": a, "erreurs": e} for p, n, v, a, e in rows if p}
+
+
+async def _syncs_en_cours(db: AsyncSession, source_id) -> dict[str, int]:
+    """Synchros en file ou en cours, par partage (casefold), pour CETTE source."""
+    from models.job import Job
+    out: dict[str, int] = {}
+    for (params,) in (await db.execute(select(Job.parametres).where(
+            Job.type == "sync_source", Job.statut.in_(("pending", "running"))))).all():
+        params = params or {}
+        if str(params.get("source_id")) == str(source_id) and params.get("partage"):
+            k = str(params["partage"]).casefold()
+            out[k] = out.get(k, 0) + 1
+    return out
+
+
+async def tableau_partages(db: AsyncSession, src, lire_nas: bool = True) -> dict:
+    """
+    Le bloc « partages » d'une source SMB (Paramètres › Sources) : chaque partage connu — réglé, visible sur
+    le NAS ou présent dans l'index —, son suivi, ses compteurs, sa dernière synchro, sa panne éventuelle.
+    Le NAS est interrogé une fois, borné à 10 s : injoignable, l'écran s'affiche quand même (`nas_joignable`).
+    """
+    import asyncio
+
+    from services import crypto, smb_service
+
+    lignes = [{"partage": sp.partage, "suivi": sp.suivi, "intervalle_minutes": sp.intervalle_minutes,
+               "profil": sp.profil, "etat": sp.etat, "erreur": sp.erreur,
+               "erreur_depuis": sp.erreur_depuis.isoformat() if sp.erreur_depuis else None,
+               "dernier_sync": sp.dernier_sync.isoformat() if sp.dernier_sync else None,
+               "dernier_recap": sp.dernier_recap}
+              for sp in (await db.execute(select(SourcePartage).where(SourcePartage.source_id == src.id))).scalars()]
+    autres: dict[str, str] = {}
+    for libelle, partage in (await db.execute(
+            select(Source.libelle, SourcePartage.partage).join(SourcePartage, SourcePartage.source_id == Source.id)
+            .where(Source.hote == src.hote, Source.id != src.id, SourcePartage.suivi.is_(True)))).all():
+        autres[partage.casefold()] = libelle
+    nas, erreur_nas = None, None
+    if lire_nas:
+        secret = crypto.decrypt(src.secret_chiffre) if src.secret_chiffre else None
+        try:
+            nas = await asyncio.wait_for(smb_service.list_shares(src.hote, src.identifiant, secret, src.domaine), 10)
+        except Exception as e:  # noqa: BLE001 — NAS éteint, délai : on affiche ce que l'index sait
+            erreur_nas = f"NAS injoignable ({type(e).__name__})."
+    partages = assembler(lignes, nas, await _compteurs_index(db, src.hote), autres,
+                         await _syncs_en_cours(db, src.id))
+    return {"nas_joignable": nas is not None, "erreur_nas": erreur_nas,
+            "intervalle_source": src.sync_intervalle_minutes, "partages": partages}
+
+
+class ReglageRefuse(ValueError):
+    """Réglage d'un partage impossible (message affichable)."""
+
+
+async def regler_partage(db: AsyncSession, src, partage: str, *, suivi: bool | None = None,
+                         intervalle_minutes: int | None = None, intervalle_fourni: bool = False) -> SourcePartage:
+    """
+    Suivre / ne plus suivre un partage, régler sa fréquence. Ne plus suivre arrête ses synchros SANS retirer
+    ses fiches. Un partage n'a qu'UNE source lectrice par hôte (décision 2 de l'étape 2) : le suivre ici alors
+    qu'une autre source de l'hôte le suit est refusé. Le COMMIT est à l'appelant.
+    """
+    nom = (partage or "").strip().strip("/")
+    if not nom or "/" in nom or "\\" in nom:
+        raise ReglageRefuse("Nom de partage invalide.")
+    if intervalle_fourni and intervalle_minutes is not None and not (0 <= intervalle_minutes <= 7 * 24 * 60):
+        raise ReglageRefuse("Fréquence invalide.")
+    sp = (await db.execute(select(SourcePartage).where(
+        SourcePartage.source_id == src.id, func.lower(SourcePartage.partage) == nom.lower()))).scalar_one_or_none()
+    if suivi:
+        autre = (await db.execute(
+            select(Source.libelle).join(SourcePartage, SourcePartage.source_id == Source.id)
+            .where(Source.hote == src.hote, Source.id != src.id, SourcePartage.suivi.is_(True),
+                   func.lower(SourcePartage.partage) == nom.lower()))).scalar()
+        if autre:
+            raise ReglageRefuse(f"« {nom} » est déjà suivi par la source « {autre} » : un partage n'est lu "
+                                "que par une source. Arrête de le suivre là-bas d'abord.")
+    if sp is None:
+        sp = SourcePartage(source_id=src.id, partage=nom, suivi=False,
+                           decouverte=decouverte_par_defaut(nom), etat=ETAT_OK)
+        db.add(sp)
+    if suivi is not None:
+        sp.suivi = suivi
+    if intervalle_fourni:
+        sp.intervalle_minutes = intervalle_minutes
+    await db.flush()
+    log.info("Partage réglé", source=src.libelle, partage=sp.partage, suivi=sp.suivi,
+             intervalle=sp.intervalle_minutes)
+    return sp
