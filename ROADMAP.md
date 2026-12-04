@@ -310,7 +310,7 @@ fiches absentes à regarder avant toute purge. Compte NAS dédié **`SVR-GED`** 
   0 texte / fiche IA / vecteur perdu sur 132 656 fichiers, 0 copie orpheline ; 298 632 → 229 118 fiches ;
   `home` n'est plus suivi. Outil v1.287.0.)*
 - [x] **Étape 6 — Paramètres › Sources : un bloc par partage.** *(v1.288.0, 04/12 : tableau par partage sous chaque source, suivi / fréquence / synchroniser un partage, pannes en rouge.)*
-- [ ] **Étape 7 — Profil de traitement par partage** (tout traiter, catalogue seul, sans IA).
+- [x] **Étape 7 — Profil de traitement par partage** (tout traiter, catalogue seul, sans IA) *(05/12/2026, v1.289.0)* : colonne « Traitement » du tableau des partages ; lu par la synchro, le pipeline et les rattrapages d'IA (« Relancer l'IA », nuit) ; changer de profil ne retraite rien. `music` en « Texte sans IA » (P4).
 - [ ] **Étape 8 — Vérification sur copie de prod, bascule, documentation.**
 - [x] **Purger 193 fiches absentes de `Partage-Nas-Mato`** *(accord de Thomas, faite le 04/12 : 193 retirées de l'index, aucun fichier touché)* :
   tranché sur les chiffres le 04/12, les 191 de `[MaTo]/Dossier mariage` sont des doublons périmés (les

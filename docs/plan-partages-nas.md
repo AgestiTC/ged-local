@@ -488,6 +488,25 @@ le lit avant de mettre en file les tâches d'IA.
 - **Acceptation** : un nouveau fichier d'un partage « catalogue seul » ne crée aucune tâche d'IA ;
   changer le profil ne retraite rien de ce qui est déjà indexé.
 
+> **Fait (v1.289.0, 05/12/2026).** Trois profils, réglés dans le tableau des partages (colonne « Traitement ») :
+> - `complet` (défaut, comme avant) ;
+> - `sans_ia` : Tika lit le texte et les **étiquettes** (titre, artiste, album… — ce que P4 demande au
+>   catalogue de la musique), aucune IA : ni transcription, ni `ia_enrich`, ni `ia_embed` ;
+> - `catalogue` : nom, taille, date, sans transfert ni Tika (`catalogue_media`, comme un média).
+>
+> Où le profil est lu : la synchro (`sync_service._profil_partage`, une fois par périmètre → `catalogue`) et
+> le pipeline (`ExtractionService.process_file`, par `sources_partages.profil_du_chemin` → `sans_ia`) ;
+> **et** les rattrapages automatiques (« Relancer l'IA », vecteurs manquants, rattrapage de nuit :
+> `sources_partages.ia_coupee` dans `_a_reenrichir` / `_a_vectoriser`) — sans quoi la nuit rendrait l'IA à
+> ce que le profil lui retire. Un scan finalisé à la main (`differer_ia=False`) garde son IA immédiate ;
+> « Forcer l'analyse » sur une fiche aussi (à la demande). Changer de profil ne met rien en file et ne
+> retire aucune fiche IA ; un fichier MODIFIÉ dans un partage `sans_ia` perd sa fiche périmée (comme
+> avant) sans en recevoir de nouvelle.
+>
+> **P5 (images à la demande)** était déjà tenue : images et vidéos sont catalogués sans lecture
+> (`media_a_cataloguer`), la vision ne tourne que sur « Forcer l'analyse ». **P4** : `music` passe en
+> `sans_ia` (les 23 222 morceaux déjà enrichis gardent leur fiche).
+
 ### Étape 8 — Vérification sur copie de prod, bascule et documentation
 
 Rejouer les étapes 3 à 7 sur une copie de la base de prod, comparer les compteurs par partage avant

@@ -54,6 +54,16 @@ Sous chaque source réseau, une ligne résume ses partages : combien sont **suiv
 - **Fiches**, **Volume** : ce que l'index connaît de ce partage.
 - **Dernière synchro** : quand, et ce qu'elle a trouvé ; « ⚠ en échec » en rouge, les fichiers seront retentés.
 - **Fréquence** : « Comme la source » ou une fréquence propre à ce partage.
+- **Traitement** : ce que Matothèque fait d'un fichier qui **arrive** dans ce partage.
+  - **Tout traiter** : texte, fiche IA (catégorie, résumé, tags) et recherche par le sens.
+  - **Texte sans IA** : le texte et les étiquettes (titre, artiste, album d'un morceau…) sont lus, la
+    recherche par les mots marche ; pas de fiche IA, pas de transcription. Pour la musique, par exemple.
+  - **Catalogue seul** : nom, taille et date ; le fichier n'est même pas ouvert. Pour un partage énorme
+    dont on veut seulement savoir ce qu'il contient.
+
+  Changer de traitement **ne refait rien** sur ce qui est déjà indexé : les fiches IA déjà faites restent.
+  Une photo ou une vidéo n'est jamais passée à l'IA d'office, quel que soit le réglage : « Forcer l'analyse »
+  sur sa fiche la décrit à la demande.
 - La flèche ↻ synchronise **ce partage seul**, tout de suite.
 
 Un partage **en panne** (le NAS ne le montre plus, ou le compte ne peut plus le lire) n'est plus synchronisé

@@ -104,4 +104,18 @@ describe('bloc des partages', () => {
     expect(sources.syncPartage).toHaveBeenCalledWith('s1', 'homes')
     expect(toast.success).toHaveBeenCalledWith('Synchronisation de « homes » lancée')
   })
+
+  it('le profil de traitement se règle sans confirmation et ne vaut que pour ce qui arrive', async () => {
+    await rendreOuvert()
+    const choix = parLabel<HTMLSelectElement>('Traitement de homes')!
+    expect(choix.value).toBe('complet')
+    expect(parLabel('Traitement de docker')).toBeNull()
+    await act(async () => {
+      choix.value = 'sans_ia'
+      choix.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    expect(confirmer).not.toHaveBeenCalled()
+    expect(sources.reglerPartage).toHaveBeenCalledWith('s1', 'homes', { profil: 'sans_ia' })
+    expect(toast.success.mock.calls[0][0]).toContain("rien de déjà indexé n'est retraité")
+  })
 })

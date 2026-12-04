@@ -6,6 +6,28 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.289.0] — 2026-12-05 — Un traitement par partage : tout, texte sans IA, ou catalogue seul
+
+### Ajouté
+- **Colonne « Traitement »** dans le tableau des partages (Paramètres › Sources) : ce que Matothèque fait
+  d'un fichier qui **arrive** dans ce partage.
+  - **Tout traiter** : comme avant.
+  - **Texte sans IA** : texte et étiquettes lus, recherche par les mots ; ni fiche IA, ni transcription,
+    ni vecteurs.
+  - **Catalogue seul** : nom, taille et date, sans même ouvrir le fichier.
+- « Relancer l'IA », les vecteurs manquants et le rattrapage de nuit **respectent ce réglage** : ils ne
+  rendent pas l'IA à un partage qui en est privé.
+
+### Refus assumés
+- Changer de traitement **ne retraite rien** : les fiches IA déjà faites restent, rien n'est mis en file.
+- Un scan finalisé à la main et « Forcer l'analyse » sur une fiche gardent leur IA : ils sont demandés.
+
+### Étape applicative
+- Faite au déploiement : le partage `music` passe en « Texte sans IA » (décision P4). Les 23 222 morceaux
+  déjà enrichis gardent leur fiche.
+
+---
+
 ## [v1.288.0] — 2026-12-04 — Les partages du NAS, un par un, dans Paramètres › Sources
 
 ### Ajouté

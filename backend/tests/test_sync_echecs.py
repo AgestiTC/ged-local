@@ -23,7 +23,7 @@ async def _synchro(distants, echouent):
     """Synchro d'une source locale : `distants` détectés, ceux de `echouent` lèvent."""
     src = SimpleNamespace(type="local", chemin_base="/data", libelle="Test")
 
-    async def traiter(service, src, partage, secret, entree, taille_max):
+    async def traiter(service, src, partage, secret, entree, taille_max, catalogue_seul=False):
         if entree["chemin"] in echouent:
             raise OSError("coupure réseau")
 

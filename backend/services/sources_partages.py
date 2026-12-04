@@ -13,11 +13,11 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import func, select, text
+from sqlalchemy import func, literal, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from logger import get_logger
-from models.source import ETAT_OK, USAGE_GED, Source, SourcePartage
+from models.source import ETAT_OK, PROFIL_COMPLET, PROFILS, USAGE_GED, Source, SourcePartage
 from services import smb_chemins
 
 log = get_logger(__name__)
@@ -315,6 +315,47 @@ async def source_lectrice(db: AsyncSession, hote: str, partage: str | None = Non
     return next((s for s in sources if s.secret_chiffre), sources[0])
 
 
+def choisir_profil(lignes) -> str:
+    """
+    Fonction PURE. `lignes` : (profil, suivi) des réglages de ce partage sur l'hôte (une par source qui le
+    connaît). Le réglage de la source qui le SUIT l'emporte ; sinon le premier ; rien de réglé → `complet`.
+    """
+    lignes = list(lignes)
+    suivie = next((p for p, suivi in lignes if suivi), None)
+    profil = suivie or (lignes[0][0] if lignes else None)
+    return profil if profil in PROFILS else PROFIL_COMPLET
+
+
+async def profil_du_chemin(db: AsyncSession, chemin: str | None) -> str:
+    """
+    Profil de traitement (plan partages, étape 7) du partage qui porte `smb://hôte/partage/…` : `complet`
+    (tout), `sans_ia` (texte et étiquettes par Tika, aucune IA) ou `catalogue` (nom, taille, date, sans même
+    lire le fichier). Hors SMB, ou partage jamais réglé : `complet`, comme avant.
+    """
+    c = smb_chemins.decouper(chemin)
+    if c is None:
+        return PROFIL_COMPLET
+    lignes = (await db.execute(
+        select(SourcePartage.profil, SourcePartage.suivi).join(Source, Source.id == SourcePartage.source_id)
+        .where(Source.hote == c.hote, Source.usage == USAGE_GED,
+               func.lower(SourcePartage.partage) == c.partage.lower())
+        .order_by(Source.created_at, Source.id))).all()
+    return choisir_profil(lignes)
+
+
+def ia_coupee(colonne_chemin):
+    """
+    Condition SQL : le document (`colonne_chemin` = `Document.chemin`) est dans un partage dont le profil
+    coupe l'IA. Les rattrapages automatiques (« Relancer l'IA », vecteurs manquants, rattrapage de nuit)
+    l'écartent : sinon ils rendraient l'IA, chaque nuit, à ce que le profil lui a retiré.
+    """
+    motif = literal("smb://") + Source.hote + literal("/") + SourcePartage.partage + literal("/%")
+    return (select(SourcePartage.id).join(Source, Source.id == SourcePartage.source_id)
+            .where(SourcePartage.profil != PROFIL_COMPLET, Source.usage == USAGE_GED,
+                   colonne_chemin.like(motif))
+            .exists())
+
+
 def identifiants(src) -> tuple[str | None, str | None, str | None] | None:
     """(identifiant, secret déchiffré, domaine) d'une source ; None sans source."""
     if src is None:
@@ -464,7 +505,8 @@ class ReglageRefuse(ValueError):
 
 
 async def regler_partage(db: AsyncSession, src, partage: str, *, suivi: bool | None = None,
-                         intervalle_minutes: int | None = None, intervalle_fourni: bool = False) -> SourcePartage:
+                         intervalle_minutes: int | None = None, intervalle_fourni: bool = False,
+                         profil: str | None = None) -> SourcePartage:
     """
     Suivre / ne plus suivre un partage, régler sa fréquence. Ne plus suivre arrête ses synchros SANS retirer
     ses fiches. Un partage n'a qu'UNE source lectrice par hôte (décision 2 de l'étape 2) : le suivre ici alors
@@ -475,6 +517,8 @@ async def regler_partage(db: AsyncSession, src, partage: str, *, suivi: bool | N
         raise ReglageRefuse("Nom de partage invalide.")
     if intervalle_fourni and intervalle_minutes is not None and not (0 <= intervalle_minutes <= 7 * 24 * 60):
         raise ReglageRefuse("Fréquence invalide.")
+    if profil is not None and profil not in PROFILS:
+        raise ReglageRefuse("Profil de traitement inconnu.")
     sp = (await db.execute(select(SourcePartage).where(
         SourcePartage.source_id == src.id, func.lower(SourcePartage.partage) == nom.lower()))).scalar_one_or_none()
     if suivi:
@@ -493,7 +537,10 @@ async def regler_partage(db: AsyncSession, src, partage: str, *, suivi: bool | N
         sp.suivi = suivi
     if intervalle_fourni:
         sp.intervalle_minutes = intervalle_minutes
+    if profil is not None:
+        # Vaut pour ce qui ARRIVE : rien de déjà indexé n'est retraité, ni dépouillé de sa fiche IA.
+        sp.profil = profil
     await db.flush()
     log.info("Partage réglé", source=src.libelle, partage=sp.partage, suivi=sp.suivi,
-             intervalle=sp.intervalle_minutes)
+             intervalle=sp.intervalle_minutes, profil=sp.profil)
     return sp

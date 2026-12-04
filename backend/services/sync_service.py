@@ -29,6 +29,7 @@ from sqlalchemy import select
 from database import AsyncSessionLocal
 from logger import get_logger
 from models.document import Document
+from models.source import PROFIL_CATALOGUE, PROFIL_COMPLET
 from services import smb_service
 
 log = get_logger(__name__)
@@ -330,9 +331,20 @@ async def _est_copie(doc_id: str | None) -> bool:
         )).scalar() is not None
 
 
-async def _traiter_fichier(service, src, partage, secret, entree: dict, taille_max: int) -> bool:
+async def _profil_partage(src, partage: str | None) -> str:
+    """Profil de traitement du partage synchronisé (plan partages, étape 7) ; `complet` hors SMB."""
+    if src.type != "smb" or not partage:
+        return PROFIL_COMPLET
+    from services import sources_partages
+    async with AsyncSessionLocal() as db:
+        return await sources_partages.profil_du_chemin(db, f"smb://{src.hote}/{partage}/")
+
+
+async def _traiter_fichier(service, src, partage, secret, entree: dict, taille_max: int,
+                           catalogue_seul: bool = False) -> bool:
     """
-    Indexe (ou ré-indexe) un fichier : catalogue léger si média/volumineux, pipeline sinon.
+    Indexe (ou ré-indexe) un fichier : catalogue léger si média/volumineux — ou si le partage est en profil
+    « catalogue » (`catalogue_seul`) —, pipeline sinon (qui lit lui-même le profil « sans IA »).
     Renvoie True si le fichier a été reconnu comme la COPIE d'un contenu déjà indexé.
     """
     from services.folder_watcher import media_a_cataloguer
@@ -343,7 +355,7 @@ async def _traiter_fichier(service, src, partage, secret, entree: dict, taille_m
     taille = int(entree["taille"])
     mtime = _dt(entree.get("mtime"))
 
-    if media_a_cataloguer(ext) or taille > taille_max:
+    if catalogue_seul or media_a_cataloguer(ext) or taille > taille_max:
         # Ni transfert ni IA : on ne fait que référencer (et rafraîchir taille/date).
         async with AsyncSessionLocal() as db:
             existant = (await db.execute(
@@ -548,6 +560,7 @@ async def synchroniser(src, partage: str | None, chemin: str, secret: str | None
 
     from routers.sources import _extraction_service
     service = _extraction_service()
+    catalogue_seul = bool(a_traiter) and await _profil_partage(src, partage) == PROFIL_CATALOGUE
 
     # Un fichier en échec n'arrête pas la synchro — mais il se COMPTE et se NOMME. Avant (audit
     # du 28/09/2026, H5), il n'était que journalisé : l'écran affichait « +50 nouveau(x) » alors
@@ -560,7 +573,7 @@ async def synchroniser(src, partage: str | None, chemin: str, secret: str | None
             annule = True
             break
         try:
-            if await _traiter_fichier(service, src, partage, secret, entree, taille_max):
+            if await _traiter_fichier(service, src, partage, secret, entree, taille_max, catalogue_seul):
                 copies += 1
             traites += 1
         except Exception as e:  # noqa: BLE001 — un fichier en erreur ne doit pas arrêter la synchro

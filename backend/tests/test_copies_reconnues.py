@@ -151,7 +151,7 @@ async def test_le_recap_de_synchro_distingue_copies_et_nouveautes():
     distants = {f"/d{i}.pdf": {"chemin": f"/d{i}.pdf", "rel": f"/d{i}.pdf", "taille": 1, "mtime": None}
                 for i in range(10)}
 
-    async def traiter(service, src, partage, secret, entree, taille_max):
+    async def traiter(service, src, partage, secret, entree, taille_max, catalogue_seul=False):
         return entree["chemin"] not in ("/d0.pdf", "/d1.pdf")        # 8 copies, 2 vraies nouveautés
 
     with patch.object(sync_service, "_lister_local", AsyncMock(return_value=distants)), \

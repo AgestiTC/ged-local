@@ -1238,6 +1238,8 @@ export interface IndexedNode { chemin: string; nom: string; nb: number; enfants:
 export interface IndexedTree { racine: string; nb_documents: number; arbre: IndexedNode[] }
 
 /** Un partage d'une source SMB, tel que Paramètres › Sources l'affiche (plan partages NAS, étape 6). */
+export type ProfilPartage = 'complet' | 'sans_ia' | 'catalogue'
+
 export interface PartageSource {
   partage: string
   suivi: boolean
@@ -1248,7 +1250,8 @@ export interface PartageSource {
   fiches: number; volume: number; absentes: number; erreurs: number
   /** null = la fréquence de la source. */
   intervalle_minutes: number | null
-  profil: string
+  /** Profil de traitement (plan partages, étape 7) — vaut pour les fichiers qui ARRIVENT. */
+  profil: ProfilPartage
   etat: 'ok' | 'injoignable'
   erreur: string | null; erreur_depuis: string | null
   dernier_sync: string | null
@@ -1305,8 +1308,9 @@ export const sourcesApi = {
     apiClient.get<{ total: number; documents: Array<{ id: string; nom: string; chemin: string; date: string | null }> }>(`/sources/${id}/absents`).then(r => r.data),
   // Plan partages NAS, étape 6 : un bloc par partage.
   partages: (id: string) => apiClient.get<TableauPartages>(`/sources/${id}/partages`).then(r => r.data),
-  reglerPartage: (id: string, partage: string, reglage: { suivi?: boolean; intervalle_minutes?: number | null }) =>
-    apiClient.patch<{ partage: string; suivi: boolean; intervalle_minutes: number | null }>(
+  reglerPartage: (id: string, partage: string,
+                  reglage: { suivi?: boolean; intervalle_minutes?: number | null; profil?: ProfilPartage }) =>
+    apiClient.patch<{ partage: string; suivi: boolean; intervalle_minutes: number | null; profil: ProfilPartage }>(
       `/sources/${id}/partages`, { partage, ...reglage }).then(r => r.data),
   syncPartage: (id: string, partage: string) =>
     apiClient.post<{ job_ids: string[]; nb: number; message: string }>(`/sources/${id}/partages/sync`, { partage }).then(r => r.data),

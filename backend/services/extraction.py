@@ -763,9 +763,14 @@ class ExtractionService:
             doc.date_derniere_extraction = datetime.now(tz=timezone.utc)
             await db.flush()
 
+            # Profil du partage (plan partages, étape 7) : « sans IA » ou « catalogue » → Tika seul (texte
+            # et étiquettes), ni transcription, ni enrichissement, ni vecteurs. Seul le chemin automatique
+            # (`differer_ia`) le lit : un scan finalisé à la main garde son IA immédiate.
+            ia_permise = not differer_ia or await self._ia_permise(db, chemin_absolu)
+
             # Transcription audio : Tika ne rend pas la parole → on transcrit (parole → texte)
             # via le serveur configuré, pour rendre l'audio recherchable comme un document texte.
-            if not texte.strip() and (doc.extension or "").lower() in transcription_service.AUDIO_EXTENSIONS \
+            if ia_permise and not texte.strip() and (doc.extension or "").lower() in transcription_service.AUDIO_EXTENSIONS \
                     and transcription_service.is_enabled():
                 try:
                     texte = _sans_nul(await transcription_service.transcribe(file_path))
@@ -776,7 +781,10 @@ class ExtractionService:
                     await db.flush()
                     log.info("Audio transcrit", doc_id=doc_id, fichier=file_path.name, nb_chars=len(texte))
 
-            if texte.strip() and differer_ia:
+            if texte.strip() and not ia_permise:
+                doc.statut = "extracted"
+                log.info("IA coupée par le profil du partage", doc_id=doc_id, fichier=nom_fichier)
+            elif texte.strip() and differer_ia:
                 # 5-7. L'IA est repoussée dans des jobs d'étape (un modèle chacun). La fiche IA
                 # obsolète d'une version précédente vient d'être retirée : on garde son résumé
                 # dans la ligne de version (cf. MARQUE_ANCIEN_RESUME) pour `ia_enrich`.
@@ -837,6 +845,13 @@ class ExtractionService:
                 await db.flush()
                 params["version_id"] = str(version_archivee.id)
             await self._mettre_ia_en_file(db, doc_id, params)
+
+    @staticmethod
+    async def _ia_permise(db: AsyncSession, chemin: str) -> bool:
+        """Le profil du partage de `chemin` laisse-t-il passer l'IA ? (`complet` hors SMB.)"""
+        from models.source import PROFIL_COMPLET
+        from services import sources_partages
+        return await sources_partages.profil_du_chemin(db, chemin) == PROFIL_COMPLET
 
     @staticmethod
     async def _mettre_ia_en_file(db: AsyncSession, doc_id: str, params: dict, type_job: str = "ia_enrich") -> None:
