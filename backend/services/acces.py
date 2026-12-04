@@ -56,8 +56,9 @@ LISTE_BLANCHE = frozenset({
     "/api/auth/login", "/api/auth/callback", "/api/auth/logout", "/api/auth/me",
     "/api/passerelle/publish",
     # Briefing lu par Home Assistant (D8) : SON jeton personnel (dépendance `personne_du_jeton`), ni
-    # session ni jeton d'automate ; il n'ouvre que le briefing de sa personne.
-    "/api/briefing/voix",
+    # session ni jeton d'automate ; il n'ouvre que le briefing de sa personne — et, pour tous, les
+    # échéances communes du foyer (`/foyer`, sans agenda, tâche ni mail).
+    "/api/briefing/voix", "/api/briefing/foyer",
 })
 SANS_CSRF = frozenset({"/api/passerelle/publish"})
 

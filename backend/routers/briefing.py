@@ -10,8 +10,10 @@ Le résumé du jour de la personne connectée (services/briefing.py) :
   DELETE /assistant/briefing/acces           → révoquer
   GET    /assistant/briefing/home-assistant  → les morceaux à coller dans HA (secret, commande REST, automatisation)
   GET    /briefing/voix                     → le texte, pour HA — authentifié par SON jeton personnel
+  GET    /briefing/foyer                    → les échéances des dossiers du FOYER (compte HA « famille »),
+                                              avec le jeton personnel de n'importe quel membre
 
-`/voix` est sur la liste blanche du contrôle d'accès (comme la publication de la passerelle wiki) : il
+`/voix` et `/foyer` sont sur la liste blanche du contrôle d'accès (comme la publication de la passerelle wiki) : il
 n'accepte NI session NI jeton d'automate, seulement le jeton du briefing, qui n'ouvre que le briefing de
 sa personne. Les jetons d'automates, eux, n'atteignent rien d'autre ici (données personnelles).
 """
@@ -123,3 +125,18 @@ async def voix(a: BriefingAcces = Depends(personne_du_jeton), db: AsyncSession =
     await db.commit()
     return {"jour": b["jour"], "texte": b["texte"], "par": b["par"],
             "elements": [briefing.element_voix(s) for s in b.get("sources") or []]}
+
+
+@router.get("/briefing/foyer", tags=["Briefing"])
+async def foyer(a: BriefingAcces = Depends(personne_du_jeton), db: AsyncSession = Depends(get_db)) -> dict:
+    """
+    Le briefing du FOYER (Home Assistant, compte « famille ») : SEULEMENT les échéances des dossiers des
+    7 prochains jours — le planning commun que la cloche montre à tous. Jamais d'agenda, de tâche ni de
+    mail : ce sont les données de chacun, et le jeton d'un membre ne les ouvre pas ici. Pas d'IA, pas de
+    tutoiement. Même format que `/voix` (`elements` : `concerne` = autre + `personne` pour une échéance
+    nommée, inconnue + null pour celle de la famille).
+    """
+    r = await briefing.foyer(db)
+    a.utilise_le = datetime.now(timezone.utc)
+    await db.commit()
+    return r

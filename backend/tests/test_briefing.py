@@ -96,6 +96,16 @@ class TestListeEtGardeFous:
         assert br.verifier_ia("Bonjour ! Dans 2 jours, pense à ta déclaration CAF.", liste, f)[0]
         assert br.verifier_ia("Bonjour ! Dans 3 jours, Mlb a son 5e examen prénatal.", liste, f)[0]
 
+    def test_briefing_du_foyer(self):
+        """Compte HA « famille » : les seules échéances des dossiers, sans tutoyer, la famille ou la personne nommée."""
+        jalons = [(0, "Déclaration CAF", "Devenir parent", None), (3, "5e examen prénatal", "Devenir parent", "Mlb")]
+        texte = br.liste_foyer(AUJ, jalons)
+        assert texte.startswith("Bonjour la famille ! Nous sommes vendredi 27 novembre.")
+        assert "Pour la famille : aujourd'hui, Déclaration CAF (dossier Devenir parent)." in texte
+        assert "Pour Mlb : dans 3 jours, 5e examen prénatal (dossier Devenir parent)." in texte
+        assert " tu " not in f" {texte.lower()} " and "Dossiers :" not in texte
+        assert br.liste_foyer(AUJ, []).endswith(br.RIEN_FOYER)
+
     def test_le_titulaire_se_reconnait_prudemment(self):
         assert br.est_titulaire("Thomas", "Thomas Clément") and br.est_titulaire("thomas clément", "Thomas Clément")
         assert not br.est_titulaire("Mlb", "Thomas Clément") and not br.est_titulaire(None, "Thomas")
@@ -362,6 +372,35 @@ class TestRoutes:
         assert (await c.delete("/api/assistant/briefing/acces")).json() == {"actif": False}
         assert (await c.get("/api/briefing/voix",
                             headers={"Authorization": f"Bearer {nouveau}"})).status_code == 401
+
+    @pytest.mark.asyncio
+    async def test_briefing_du_foyer_avec_le_jeton_d_un_membre(self, client, db_session, monkeypatch):
+        """`/briefing/foyer` : n'importe quel jeton de membre, et RIEN de ses données (ni tâche, ni mail)."""
+        app, c = client
+        aujourdhui = datetime.now(br.FUSEAU).date()
+        camille = await _personne(db_session, "Camille")
+        await _journee(db_session, camille, jour=aujourdhui)          # tâches + mail de Camille : à ne pas lire
+        _en_tant_que(app, camille)
+        assert (await c.get("/api/briefing/foyer")).status_code == 401
+        assert (await c.get("/api/briefing/foyer", headers={"Authorization": "Bearer brf_faux"})).status_code == 401
+        jeton = (await c.post("/api/assistant/briefing/acces")).json()["jeton"]
+
+        async def jalons(db, jour):
+            return [(2, "Choisir la crèche", "Devenir parent", None), (4, "Visite PMI", "Devenir parent", "Camille")]
+        monkeypatch.setattr(br, "jalons_semaine", jalons)
+        r = await c.get("/api/briefing/foyer", headers={"Authorization": f"Bearer {jeton}"})
+        assert r.status_code == 200
+        b = r.json()
+        assert b["par"] == "liste" and b["jour"] == aujourdhui.isoformat()
+        assert "Pour la famille : dans 2 jours, Choisir la crèche" in b["texte"]
+        assert "Pour Camille : dans 4 jours, Visite PMI" in b["texte"]
+        assert "Pain" not in b["texte"] and "mail" not in b["texte"].lower()
+        assert {e["type"] for e in b["elements"]} == {"jalon"}
+        e = {x["titre"]: x for x in b["elements"]}
+        assert (e["Choisir la crèche"]["concerne"], e["Choisir la crèche"]["personne"]) == ("inconnue", None)
+        assert (e["Visite PMI"]["concerne"], e["Visite PMI"]["personne"]) == ("autre", "Camille")
+        assert e["Visite PMI"]["date"] == (aujourdhui + timedelta(days=4)).isoformat()
+        assert (await c.get("/api/assistant/briefing/acces")).json()["utilise_le"]
 
     @pytest.mark.asyncio
     async def test_configuration_home_assistant(self, client, db_session):

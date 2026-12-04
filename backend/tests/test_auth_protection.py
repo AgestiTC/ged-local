@@ -137,7 +137,8 @@ class TestDemarrageAFroid:
 
 ATTENDUE = {"/api/version", "/healthz", "/api/auth/login", "/api/auth/callback",
             "/api/auth/logout", "/api/auth/me", "/api/passerelle/publish",
-            "/api/briefing/voix"}   # jeton PERSONNEL du briefing (D8), vérifié par la route
+            "/api/briefing/voix",    # jeton PERSONNEL du briefing (D8), vérifié par la route
+            "/api/briefing/foyer"}   # même jeton : échéances communes du foyer seulement
 
 
 class TestListeBlanche:

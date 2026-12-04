@@ -6,6 +6,30 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.284.0] — 2026-12-04 — Briefing du foyer pour Home Assistant
+
+### Ajouté
+- **Briefing du foyer** (`GET /api/briefing/foyer`) : pour le compte Home Assistant « famille », les
+  échéances des dossiers des 7 prochains jours, dites à la famille (« Bonjour la famille ! … Pour la
+  famille : dans 2 jours, Choisir la crèche (dossier Devenir parent). Pour Mlb : … »). Même format que
+  `/api/briefing/voix` (`jour`, `texte`, `par`, `elements` avec `concerne` / `personne` / `date`).
+  HA l'appelle avec le jeton personnel de n'importe quel membre du foyer.
+
+### Choix assumés
+- **Rien de personnel** dans le briefing du foyer : ni agenda, ni tâche, ni mail, même si le jeton
+  utilisé est celui de Thomas ou de Marie-Laure. Seul le planning commun des dossiers (celui que la cloche
+  montre à tous) en sort.
+- **Pas d'IA, pas de tutoiement** : le texte s'adresse à la famille, calculé à l'appel.
+- **L'agenda « famille » n'y est pas** : Home Assistant le lit lui-même et l'ajoute. Matothèque ne connaît
+  pas encore d'événement « famille » (idée notée dans la ROADMAP : un événement marqué « famille » visible
+  dans l'agenda de chacun).
+
+### Étapes applicatives
+- Aucune côté Matothèque. Côté HA : brancher la branche « famille » du script sur
+  `/api/briefing/foyer`, avec un jeton existant (aucun jeton « foyer » à créer).
+
+---
+
 ## [v1.283.0] — 2026-12-04 — Contacts, Nounou et mails reliés
 
 ### Ajouté
