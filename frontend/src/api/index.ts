@@ -3773,12 +3773,28 @@ export interface ContactsListe {
              synchro_le: string | null; erreur: string | null }[]
 }
 
+/** Ce qui est relié à une fiche par son e-mail ou son téléphone (fin de D4) — calculé, rien de stocké. */
+export interface ContactLiens {
+  intervenants: { id: string; nom: string; prenom: string | null; profil: string; statut: string; raisons: string[]
+                  dossier: { slug: string; titre: string } }[]
+  dossiers: { slug: string; titre: string }[]
+  mails: { id: string; objet: string | null; date: string | null; statut: string | null }[]
+  nb_mails: number
+}
+
 export const contactsApi = {
   lister: (q?: string) =>
     apiClient.get<ContactsListe>('/contacts', { params: q ? { q, limite: 1000 } : { limite: 1000 } }).then(r => r.data),
   /** « Qui est cet expéditeur ? » — null = expéditeur inconnu. */
   parEmail: (adresse: string) =>
     apiClient.get<{ contact: Contact | null }>('/contacts/par-email', { params: { adresse } }).then(r => r.data.contact),
+  /** Intervenants Nounou (et leur dossier), derniers mails reçus : ce qui porte l'e-mail ou le téléphone de la fiche. */
+  liens: (id: string) => apiClient.get<ContactLiens>(`/contacts/${id}/liens`).then(r => r.data),
+  /** « Cette personne est-elle dans mes contacts ? » — par e-mail ou téléphone. */
+  correspondance: (p: { email?: string | null; telephone?: string | null }) =>
+    apiClient.get<{ contacts: (Contact & { raisons: string[] })[] }>('/contacts/correspondance', {
+      params: { ...(p.email ? { email: p.email } : {}), ...(p.telephone ? { telephone: p.telephone } : {}) },
+    }).then(r => r.data.contacts),
   doublons: () =>
     apiClient.get<{ groupes: { raisons: string[]; contacts: Contact[] }[] }>('/contacts/doublons').then(r => r.data.groupes),
   synchroniser: () =>

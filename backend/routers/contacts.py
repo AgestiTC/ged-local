@@ -23,7 +23,7 @@ from models.contacts import ContactCache
 from models.dav import DavCompte
 from routers.dav import exiger_utilisateur
 from services import crypto
-from services.contacts import doublons, synchro
+from services.contacts import doublons, liens, synchro
 from services.dav import carnet, vcard
 from services.dav.client import ErreurDav
 
@@ -133,6 +133,59 @@ async def par_email(adresse: str, db: AsyncSession = Depends(get_db), qui=Depend
         ContactCache.utilisateur_id == qui.id, ContactCache.recherche.like(f"%{a}%")))).scalars().all()
     trouve = next((c for c in rows if a in [e.lower() for e in c.emails or []]), None)
     return {"contact": _dict(trouve) if trouve else None}
+
+
+@router.get("/contacts/correspondance", tags=["Contacts"])
+async def correspondance(email: str | None = None, telephone: str | None = None, db: AsyncSession = Depends(get_db),
+                         qui=Depends(exiger_utilisateur)) -> dict:
+    """« Cette personne est-elle dans mes contacts ? » — par e-mail OU téléphone (fin de D4 : la fiche d'un
+    intervenant Nounou mène à son contact, ou propose de le créer). Mes contacts seulement."""
+    if not liens.cle_email(email) and not liens.cle_telephone(telephone):
+        return {"contacts": []}
+    rows = (await db.execute(select(ContactCache).where(ContactCache.utilisateur_id == qui.id))).scalars().all()
+    trouves = []
+    for c in rows:
+        r = liens.raisons(liens.cles(c.emails, c.telephones), email, telephone)
+        if r:
+            trouves.append({**_dict(c), "raisons": r})
+    return {"contacts": sorted(trouves, key=lambda x: x["nom_affiche"].lower())}
+
+
+@router.get("/contacts/{cid}/liens", tags=["Contacts"])
+async def liens_du_contact(cid: str, db: AsyncSession = Depends(get_db), qui=Depends(exiger_utilisateur)) -> dict:
+    """Ce qui est relié à une fiche par son e-mail ou son téléphone : intervenants du module Nounou (et leur
+    dossier), derniers mails reçus dans MES boîtes. Calculé à chaque lecture, rien n'est stocké."""
+    from models.dossier import DossierThematique
+    from models.emploi_domicile import Intervenant
+    from models.mail import MailCompte, MailMessage
+    from routers.mail import vue_principale
+
+    c, _compte = await _le_mien(db, cid, qui)
+    cle = liens.cles(c.emails, c.telephones)
+    intervenants, dossiers = [], {}
+    if cle[0] or cle[1]:
+        rows = (await db.execute(select(Intervenant, DossierThematique)
+                                 .join(DossierThematique, DossierThematique.id == Intervenant.dossier_id)
+                                 .where((Intervenant.email.is_not(None)) | (Intervenant.telephone.is_not(None)))
+                                 .order_by(Intervenant.created_at))).all()
+        for i, d in rows:
+            r = liens.raisons(cle, i.email, i.telephone)
+            if not r:
+                continue
+            dossiers.setdefault(d.id, {"slug": d.slug, "titre": d.titre})
+            intervenants.append({"id": str(i.id), "nom": i.nom, "prenom": i.prenom, "profil": i.profil,
+                                 "statut": i.statut, "raisons": r, "dossier": {"slug": d.slug, "titre": d.titre}})
+    mails, nb_mails = [], 0
+    if cle[0]:
+        boites = select(MailCompte.id).where(MailCompte.utilisateur_id == qui.id)
+        filtre = (MailMessage.compte_id.in_(boites), func.lower(MailMessage.expediteur).in_(sorted(cle[0])),
+                  vue_principale(MailMessage))
+        nb_mails = int((await db.execute(select(func.count()).select_from(MailMessage).where(*filtre))).scalar() or 0)
+        for m in (await db.execute(select(MailMessage).where(*filtre)
+                                   .order_by(MailMessage.date.desc().nulls_last()).limit(5))).scalars().all():
+            mails.append({"id": str(m.id), "objet": m.objet, "date": m.date.isoformat() if m.date else None,
+                          "statut": m.statut})
+    return {"intervenants": intervenants, "dossiers": list(dossiers.values()), "mails": mails, "nb_mails": nb_mails}
 
 
 @router.get("/contacts/doublons", tags=["Contacts"])

@@ -176,6 +176,13 @@ main mémorisée comme exemple (mécanisme B7) ; tri en **lot de fond** (plage h
 - **Acceptation** : sur un jeu de mails fictifs, chaque mail reçoit une catégorie de la liste ; un mail couvert par une règle n'appelle pas l'IA ; une correction manuelle n'est jamais réécrite par l'IA.
 
 ### Étape D4 — Contacts : la base commune
+> ✅ **Liens faits le 04/12/2026 (v1.283.0)** : sans table de liaison — une fiche est reliée à ce qui porte
+> le même e-mail ou le même téléphone (`services/contacts/liens.py`, numéros de moins de 8 chiffres ignorés).
+> `GET /contacts/{id}/liens` : intervenants Nounou (et leur dossier, lien `?onglet=visites&personne=`),
+> 5 derniers mails de MES boîtes (vue principale). `GET /contacts/correspondance` : l'inverse, pour la fiche
+> d'un intervenant (« Dans vos contacts » / « Ajouter aux contacts » pré-rempli). Les « dossiers » au-delà de
+> l'emploi à domicile : sans objet (aucun autre objet de dossier ne porte une personne). **Reste** : sources
+> Google / Microsoft (sortie Internet confirmée, comptes) — attend Thomas.
 Carnet **commun** (foyer) + carnets **personnels** dans Radicale ; cache `contacts_cache` pour la
 recherche ; **sources** importées (CardDAV du domaine, Google, Microsoft — lecture, sortie
 confirmée) ; **dédoublonnage** (même e-mail, même téléphone ; l'IA propose les cas flous) ; liens :

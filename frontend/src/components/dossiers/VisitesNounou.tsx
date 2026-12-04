@@ -33,6 +33,7 @@ import {
 import ChecklistEntretien from './ChecklistEntretien'
 import PhotoIntervenant from './PhotoIntervenant'
 import ContratNounou from './ContratNounou'
+import ContactIntervenant from './ContactIntervenant'
 import DisponibilitesNounou from './DisponibilitesNounou'
 import LoadingSpinner from '../common/LoadingSpinner'
 import { useToast } from '../common/Toast'
@@ -187,6 +188,8 @@ function Fiche({ id, checklist, onRetour, onMaj }: {
               </button>
             )
           )}
+          <ContactIntervenant nom={[data.prenom, data.nom].filter(Boolean).join(' ')}
+            email={data.email} telephone={data.telephone} />
         </div>
 
         {data.agrement_perime && (
@@ -468,7 +471,11 @@ export default function VisitesNounou({ slug, checklist }: {
 }) {
   const toast = useToast()
   const [liste, setListe] = useState<Intervenant[] | null>(null)
-  const [selection, setSelection] = useState<string | null>(null)
+  // « ?onglet=visites&personne=<id> » (lien depuis une fiche contact) ouvre directement SA fiche.
+  const [selection, setSelection] = useState<string | null>(() => {
+    const q = new URLSearchParams(window.location.search)
+    return q.get('onglet') === 'visites' ? q.get('personne') : null
+  })
   // Sélection MULTIPLE, pour comparer. Distincte de `selection` (ouvrir une fiche) : ce sont
   // deux gestes différents, et les mêler ferait ouvrir une fiche quand on veut cocher.
   const [aComparer, setAComparer] = useState<string[]>([])

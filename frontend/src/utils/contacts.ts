@@ -42,9 +42,9 @@ export function sousTitre(c: { organisation: string | null; emails: string[]; te
   return c.organisation || c.emails[0] || c.telephones[0] || ''
 }
 
-/** Fiche pré-remplie depuis un participant : « Alix Martin » → prénom Alix, nom Martin. */
-export function champsDepuisInvitation(nom: string | null, email: string | null): {
-  prenom: string; nom: string; emails: string
+/** Fiche pré-remplie depuis un participant (ou un intervenant Nounou) : « Alix Martin » → prénom Alix, nom Martin. */
+export function champsDepuisInvitation(nom: string | null, email: string | null, telephone: string | null = null): {
+  prenom: string; nom: string; emails: string; telephones: string
 } {
   const n = (nom || '').trim().replace(/\s+/g, ' ')
   const espace = n.indexOf(' ')
@@ -52,5 +52,15 @@ export function champsDepuisInvitation(nom: string | null, email: string | null)
     prenom: espace > 0 ? n.slice(0, espace) : n,
     nom: espace > 0 ? n.slice(espace + 1) : '',
     emails: (email || '').trim(),
+    telephones: (telephone || '').trim(),
   }
+}
+
+/** Lien « Ajouter aux contacts » : une fiche NOUVELLE pré-remplie (nom, e-mail, téléphone) dans l'écran Contacts. */
+export function lienNouveauContact(p: { nom: string | null; email?: string | null; telephone?: string | null }): string {
+  const q = new URLSearchParams({ nouveau: '1' })
+  if (p.nom?.trim()) q.set('nom', p.nom.trim())
+  if (p.email?.trim()) q.set('email', p.email.trim())
+  if (p.telephone?.trim()) q.set('telephone', p.telephone.trim())
+  return `/contacts?${q}`
 }

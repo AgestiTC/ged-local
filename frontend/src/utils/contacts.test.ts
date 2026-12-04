@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { champsDepuisInvitation, couleurAvatar, initiales, lienTel, lignes, sousTitre } from './contacts'
+import { champsDepuisInvitation, couleurAvatar, initiales, lienNouveauContact, lienTel, lignes, sousTitre } from './contacts'
 
 describe('écran Contacts', () => {
   it('fait des initiales', () => {
@@ -34,8 +34,15 @@ describe('écran Contacts', () => {
 describe('fiche depuis une invitation', () => {
   it('coupe prénom / nom au premier espace', () => {
     expect(champsDepuisInvitation('  Alix   de la Tour ', 'a@exemple.test'))
-      .toEqual({ prenom: 'Alix', nom: 'de la Tour', emails: 'a@exemple.test' })
-    expect(champsDepuisInvitation(null, 'a@exemple.test')).toEqual({ prenom: '', nom: '', emails: 'a@exemple.test' })
-    expect(champsDepuisInvitation('Dominique', null)).toEqual({ prenom: 'Dominique', nom: '', emails: '' })
+      .toEqual({ prenom: 'Alix', nom: 'de la Tour', emails: 'a@exemple.test', telephones: '' })
+    expect(champsDepuisInvitation(null, 'a@exemple.test')).toEqual({ prenom: '', nom: '', emails: 'a@exemple.test', telephones: '' })
+    expect(champsDepuisInvitation('Dominique', null, ' 06 00 00 00 01 '))
+      .toEqual({ prenom: 'Dominique', nom: '', emails: '', telephones: '06 00 00 00 01' })
+  })
+
+  it("prépare la fiche d'une personne pas encore dans les contacts", () => {
+    expect(lienNouveauContact({ nom: 'Alix Martin', email: null, telephone: '06 00 00 00 01' }))
+      .toBe('/contacts?nouveau=1&nom=Alix+Martin&telephone=06+00+00+00+01')
+    expect(lienNouveauContact({ nom: ' ', email: 'a@exemple.test' })).toBe('/contacts?nouveau=1&email=a%40exemple.test')
   })
 })

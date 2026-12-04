@@ -168,6 +168,12 @@ function BlocContenu({ texte }: { texte: string }) {
   )
 }
 
+// `?onglet=fiches|visites|contrat` (une sous-vue de l'emploi à domicile : lien d'une fiche contact, de l'aide
+// à la déclaration) ouvre l'onglet emploi — sans quoi le lien retombait sur les ressources.
+function ongletDemande(v: string | null): 'ressources' | 'planning' | 'emploi' {
+  return v === 'planning' ? 'planning' : v === 'fiches' || v === 'visites' || v === 'contrat' ? 'emploi' : 'ressources'
+}
+
 const ONGLET_EMPLOI: Record<string, string> = {
   assmat: 'Nounou',
   garde_domicile: 'Garde à domicile',
@@ -184,10 +190,12 @@ export default function DossierDetailPage() {
   // différentes : deux onglets plutôt qu'une page qui empile les deux.
   // `?onglet=planning` : le lien d'une alerte d'échéance (cloche) ouvre directement le planning.
   const [params] = useSearchParams()
-  const [onglet, setOnglet] = useState<'ressources' | 'planning' | 'emploi'>(
-    () => (params.get('onglet') === 'planning' ? 'planning' : 'ressources'))
+  const [onglet, setOnglet] = useState<'ressources' | 'planning' | 'emploi'>(() => ongletDemande(params.get('onglet')))
   // Déjà sur la page quand on clique l'alerte : l'état initial ne rejoue pas, l'adresse si.
-  useEffect(() => { if (params.get('onglet') === 'planning') setOnglet('planning') }, [params])
+  useEffect(() => {
+    const o = ongletDemande(params.get('onglet'))
+    if (o !== 'ressources') setOnglet(o)
+  }, [params])
 
   // Filtres (client)
   const [recherche, setRecherche] = useState('')
