@@ -369,6 +369,14 @@ la liste du NAS, marqués non suivis.
 - **Acceptation** : sur une copie de la base de prod, la table contient les neuf partages avec les
   compteurs du § 1 ; un second démarrage ne change rien ; aucune fiche n'est modifiée.
 
+> ✅ **Faite le 04/12/2026 (v1.283.1)** : modèle `SourcePartage` (`models/source.py`), créé par `create_all` ;
+> rempli au démarrage par `services/sources_partages.remplir_depuis_index` — insertion seule (`ON CONFLICT DO
+> NOTHING`), jamais de mise à jour, aucune fiche touchée. Vérifié : aperçu à blanc sur la prod (transaction
+> `READ ONLY`) = les **9 partages**, tous lus par NAS-MATO (`Tom`), `Scans_Epson` sans synchro réussie ;
+> PostgreSQL jetable : deux démarrages simultanés sans erreur ni doublon, empreinte des fiches identique.
+> Les compteurs ne sont pas stockés (calculés à l'écran, étape 6) ; les partages jamais indexés viendront de
+> la liste du NAS à l'étape 6. **Rien ne lit encore cette table** : le comportement ne change qu'à l'étape 4.
+
 ### Étape 4 — Synchronisation par partage
 
 Le planificateur part de la table des partages et de la racine de chaque partage, plus de

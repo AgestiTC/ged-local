@@ -534,6 +534,16 @@ async def init_db() -> None:
 
     await _schema_inventaire()
 
+    # Plan partages NAS, étape 3 : une ligne par partage déjà indexé (jamais de mise à jour, aucune fiche
+    # touchée). Non bloquant : sans elle, rien ne change encore (l'étape 4 la lira).
+    try:
+        from services.sources_partages import remplir_depuis_index
+        async with AsyncSessionLocal() as db:
+            await remplir_depuis_index(db)
+            await db.commit()
+    except Exception as e:  # noqa: BLE001
+        log.warning("Partages suivis non remplis depuis l'index", erreur=str(e) or type(e).__name__)
+
     # Dernier geste du démarrage : dire tout de suite ce qui manquera plus tard.
     await _verifier_colonnes()
 

@@ -300,7 +300,7 @@ fiches absentes à regarder avant toute purge. Compte NAS dédié **`SVR-GED`** 
 - [x] **Étape 2 — Conception du partage suivi** (04/12, plan § 6 étape 2) : table `source_partages`,
   une source lectrice par partage (`source_lectrice`, remplace 7 recherches par hôte), découverte depuis la
   racine sans casse, panne signalée une fois, déplacement en deux temps fusionné, Rangement indépendant.
-- [ ] **Étape 3 — Schéma et rétro-remplissage depuis l'index** (aucune fiche modifiée).
+- [x] **Étape 3 — Schéma et rétro-remplissage depuis l'index** (aucune fiche modifiée). *(v1.283.1, 04/12 : table `source_partages`, remplie au démarrage, 9 partages en prod ; rien ne la lit avant l'étape 4.)*
 - [ ] **Étape 4 — Synchronisation par partage** : découverte depuis la racine, fichiers de racine,
   compte rendu par partage, partage en panne signalé une fois.
 - [ ] **Étape 5 — Fusion de `home` dans `homes/Tom`** (simulation, puis lots annulables ; l'index
