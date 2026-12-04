@@ -6,6 +6,27 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.285.0] — 2026-12-04 — Synchro du NAS partage par partage
+
+### Ajouté
+- **Les nouveaux dossiers d'un partage sont découverts** : la synchro lit la racine de chaque partage suivi
+  au lieu de se limiter aux dossiers déjà indexés (3 dossiers de `Partage-Nas-Mato`, 3 de `music`, et ceux
+  de `Scan` n'étaient jamais vus). Dans `homes` et `home` (un dossier par compte), un nouveau dossier est
+  seulement signalé, pas indexé d'office.
+- **Les fichiers posés à la racine d'un partage sont synchronisés** (les PDF à la racine de `Scan`) ; ils ne
+  font plus échouer la synchro (`photo` : 175 échecs en 3 jours).
+- **Un partage qui ne répond plus est signalé une fois** dans la cloche (`Scans_Epson`, disparu du NAS) : ses
+  synchros sont suspendues, aucune fiche n'est marquée absente, elles reprennent seules à son retour.
+
+### Corrigé
+- Une seconde source sur le même NAS (*Docs-application*) ne re-parcourt plus tout l'index de l'hôte avec son
+  propre compte quand on clique « Synchroniser ».
+
+### Étape applicative
+- Aucune : la colonne `decouverte` s'ajoute seule au démarrage (coupée pour `homes` et `home`).
+
+---
+
 ## [v1.284.1] — 2026-12-04 — Les partages du NAS connus un par un (préparation)
 
 ### Ajouté

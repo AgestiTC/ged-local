@@ -67,6 +67,21 @@ async def _lister_smb(src, partage: str, chemin: str, secret: str | None, extens
     return distants
 
 
+async def _lister_racine_smb(src, partage: str, secret: str | None, extensions) -> dict[str, dict]:
+    """Les FICHIERS posés à la racine d'un partage (non récursif) — plan partages, étape 4a. Avant, chacun
+    était pris pour un dossier (« Unable to open directory », 175 échecs en 3 jours sur `photo`)."""
+    from services.sources_partages import _fichier_retenu
+    entrees = await smb_service.browse(src.hote, partage, "/", src.identifiant, secret, src.domaine)
+    distants = {}
+    for e in entrees:
+        if e["dossier"] or not _fichier_retenu(e["nom"], extensions):
+            continue
+        chemin_doc = f"smb://{src.hote}/{partage}/{e['nom']}"
+        distants[chemin_doc] = {"chemin": chemin_doc, "rel": "/" + e["nom"], "taille": int(e["taille"]),
+                                "mtime": e.get("mtime")}
+    return distants
+
+
 async def _lister_local(src, chemin: str, extensions) -> dict[str, dict]:
     """Idem pour une source locale (volume monté). Le `stat` est déporté en thread."""
     from services.folder_watcher import _est_cache
@@ -101,14 +116,16 @@ def _like_prefixe(prefixe: str) -> str:
     return prefixe.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
 
 
-async def _lister_index(prefixe: str) -> dict[str, dict]:
-    """Photo de l'index sous ce préfixe : {chemin -> {id, taille, mtime, import, statut}}."""
+async def _lister_index(prefixe: str, directs: bool = False) -> dict[str, dict]:
+    """Photo de l'index sous ce préfixe : {chemin -> {id, taille, mtime, import, statut}}.
+    `directs` : seulement les fiches posées DIRECTEMENT sous le préfixe (racine d'un partage)."""
     async with AsyncSessionLocal() as db:
-        rows = (await db.execute(
-            select(Document.id, Document.chemin, Document.taille_octets,
-                   Document.date_modification_fichier, Document.date_import, Document.statut)
-            .where(Document.chemin.like(_like_prefixe(prefixe), escape="\\"))
-        )).all()
+        req = (select(Document.id, Document.chemin, Document.taille_octets,
+                      Document.date_modification_fichier, Document.date_import, Document.statut)
+               .where(Document.chemin.like(_like_prefixe(prefixe), escape="\\")))
+        if directs:
+            req = req.where(~Document.chemin.like(_like_prefixe(prefixe) + "/%", escape="\\"))
+        rows = (await db.execute(req)).all()
     return {
         r.chemin: {"id": r.id, "chemin": r.chemin, "taille": r.taille_octets or 0,
                    "mtime": r.date_modification_fichier, "import": r.date_import, "statut": r.statut}
@@ -331,7 +348,7 @@ async def _reactiver(revenus: list[dict]) -> int:
 # ─── Point d'entrée ──────────────────────────────────────────────────────────
 
 async def synchroniser(src, partage: str | None, chemin: str, secret: str | None,
-                       ctx=None) -> dict:
+                       ctx=None, recursif: bool = True) -> dict:
     """
     Synchronise un périmètre (source + partage + sous-dossier) et renvoie le récapitulatif
     `{nouveaux, modifies, absents, deplaces, inchanges}`.
@@ -350,17 +367,22 @@ async def synchroniser(src, partage: str | None, chemin: str, secret: str | None
         await ctx.report(progress=0, message="Énumération de la source…")
 
     illisibles: list[str] = []
+    racine_seule = src.type == "smb" and not recursif
     if src.type == "smb":
         if not partage:
             raise ValueError("partage requis pour une source SMB")
-        distants = await _lister_smb(src, partage, chemin, secret, extensions, illisibles)
-        prefixe = f"smb://{src.hote}/{partage}{chemin.rstrip('/')}".rstrip("/") + "/"
+        if racine_seule:
+            distants = await _lister_racine_smb(src, partage, secret, extensions)
+            prefixe = f"smb://{src.hote}/{partage}/"
+        else:
+            distants = await _lister_smb(src, partage, chemin, secret, extensions, illisibles)
+            prefixe = f"smb://{src.hote}/{partage}{chemin.rstrip('/')}".rstrip("/") + "/"
     else:
         distants = await _lister_local(src, chemin, extensions)
         from utils.file_utils import sous_chemin
         prefixe = str(sous_chemin(src.chemin_base, chemin)).rstrip("/") + "/"
 
-    indexes = await _lister_index(prefixe)
+    indexes = await _lister_index(prefixe, directs=racine_seule)
     # Un dossier que le NAS a refusé d'ouvrir n'a pas été LU : ses documents déjà indexés ne sont pas
     # « absents », on ne sait rien d'eux. On les écarte de la comparaison (ni absent, ni revenu).
     if illisibles:
@@ -374,7 +396,9 @@ async def synchroniser(src, partage: str | None, chemin: str, secret: str | None
     # 🔴 GARDE-FOU : un walk qui ne renvoie RIEN alors que l'index contient des documents
     # signifie presque toujours un incident (partage démonté, droits perdus, dossier renommé),
     # pas une suppression massive. On refuse alors de toucher au statut de quoi que ce soit.
-    if not distants and indexes:
+    # La racine d'un partage (non récursif) n'est pas concernée : si le partage ne répondait pas, sa lecture
+    # aurait LEVÉ ; une racine lue et vide veut vraiment dire « plus de fichier à la racine ».
+    if not distants and indexes and not racine_seule:
         log.error("Synchro ABANDONNÉE — la source ne renvoie aucun fichier alors que l'index en "
                   "contient : partage injoignable ou dossier renommé ?",
                   source=src.libelle, chemin=chemin, en_index=len(indexes))

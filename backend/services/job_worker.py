@@ -1087,7 +1087,10 @@ def dossiers_dus(scopes: list[dict], defaut: int | None, reglages: dict | None,
     for sc in scopes:
         cle = cle_dossier(sc.get("partage"), sc.get("chemin"))
         dernier, occupe = etats.get(cle, (None, False))
-        if not occupe and synchro_due(dernier, intervalle_dossier(cle, defaut, reglages), maintenant):
+        # Un partage peut porter son propre intervalle (`source_partages.intervalle_minutes`) : il remplace
+        # celui de la source ; le réglage d'un dossier reste prioritaire.
+        propre = sc.get("intervalle") or defaut
+        if not occupe and synchro_due(dernier, intervalle_dossier(cle, propre, reglages), maintenant):
             dus.append(sc)
     return dus
 
@@ -1116,6 +1119,7 @@ async def _planifier_syncs() -> int:
     """
     from models.source import USAGE_GED, Source
     from routers.sources import _scopes_indexes
+    from services import sources_partages
 
     declenchees = 0
     async with AsyncSessionLocal() as db:
@@ -1127,6 +1131,8 @@ async def _planifier_syncs() -> int:
         got = (await db.execute(text("SELECT pg_try_advisory_xact_lock(:k)"), {"k": _SYNC_LOCK})).scalar()
         if not got:
             return 0
+        # Un partage indexé depuis le dernier démarrage devient suivi ici (insertion seule, idempotente).
+        await sources_partages.remplir_depuis_index(db)
         sources = (await db.execute(select(Source).where(Source.actif.is_(True), Source.usage == USAGE_GED))).scalars().all()
 
         for src in sources:
@@ -1144,7 +1150,9 @@ async def _planifier_syncs() -> int:
                 log.info("Synchro auto reportée — une indexation de la source est en cours", source=src.libelle)
                 continue
 
-            scopes = await _scopes_indexes(db, src)
+            # SMB : les partages SUIVIS de cette source, racine lue sur le NAS (plan partages, étape 4a).
+            scopes = (await sources_partages.perimetres_source(db, src) if src.type == "smb"
+                      else await _scopes_indexes(db, src))
             if not scopes:
                 continue   # rien d'indexé : rien à comparer
 
@@ -1155,7 +1163,7 @@ async def _planifier_syncs() -> int:
             for sc in dus:
                 await enqueue(db, "sync_source", {"source_id": str(src.id),
                                                   "chemin": sc["chemin"], "partage": sc["partage"],
-                                                  "auto": True})
+                                                  "recursif": sc.get("recursive", True), "auto": True})
             src.dernier_sync = _now()
             declenchees += 1
             log.info("Synchro auto planifiée", source=src.libelle, nb_dossiers=len(dus),

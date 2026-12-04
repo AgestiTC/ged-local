@@ -546,22 +546,10 @@ async def _scopes_indexes(db: AsyncSession, src: Source) -> list[dict]:
     """
     if src.type == "local":
         return [{"chemin": "/", "partage": None, "recursive": True}]
-
-    prefix = f"smb://{src.hote}/"
-    chemins = (await db.execute(
-        select(Document.chemin).where(Document.chemin.like(prefix.replace("%", "") + "%"))
-    )).scalars().all()
-    scopes, vus = [], set()
-    for ch in chemins:
-        parts = ch[len(prefix):].split("/")          # [partage, dossier1, dossier2, …, fichier]
-        if len(parts) < 2:
-            continue
-        partage, dossier = parts[0], "/" + parts[1]
-        if (partage, dossier) in vus:
-            continue
-        vus.add((partage, dossier))
-        scopes.append({"chemin": dossier, "partage": partage, "recursive": True})
-    return scopes
+    # Plan partages, étape 4a : les dossiers indexés des partages SUIVIS par CETTE source (avant : tout
+    # l'index de l'hôte — une seconde source du même NAS aurait tout re-parcouru avec son propre compte).
+    from services import sources_partages
+    return await sources_partages.scopes_indexes(db, src)
 
 
 @router.post("/sources/{source_id}/sync", tags=["Sources"])
@@ -577,14 +565,22 @@ async def sync_source(source_id: str, db: AsyncSession = Depends(get_db)) -> dic
 
     from services import job_worker
 
-    scopes = await _scopes_indexes(db, src)
+    if src.type == "smb":
+        # Racine de chaque partage suivi lue sur le NAS : nouveaux dossiers, fichiers de racine, panne.
+        from services import sources_partages
+        scopes = await sources_partages.perimetres_source(db, src)
+        await db.commit()
+    else:
+        scopes = await _scopes_indexes(db, src)
     if not scopes:
         return {"job_ids": [], "nb": 0,
-                "message": "Rien d'indexé à synchroniser — indexe d'abord un dossier."}
+                "message": "Rien à synchroniser : aucun partage suivi par cette source ne répond, "
+                           "ou rien n'est encore indexé."}
 
     job_ids = [
         await job_worker.enqueue(db, "sync_source",
-                                 {"source_id": str(src.id), "chemin": sc["chemin"], "partage": sc["partage"]})
+                                 {"source_id": str(src.id), "chemin": sc["chemin"], "partage": sc["partage"],
+                                  "recursif": sc.get("recursive", True)})
         for sc in scopes
     ]
     await db.commit()

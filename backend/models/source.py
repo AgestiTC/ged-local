@@ -83,6 +83,10 @@ class SourcePartage(Base):
         UUID(as_uuid=True), ForeignKey("sources.id", ondelete="CASCADE"), nullable=False, index=True)
     partage: Mapped[str] = mapped_column(Text, nullable=False)
     suivi: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
+    # Découverte : un dossier NOUVEAU à la racine est-il synchronisé (donc indexé) d'office ? Non pour les
+    # partages « un dossier par compte » (`homes`, `home`) : on y choisit les comptes — sinon `geco-depot`,
+    # `netsight` ou `.Maildir` seraient indexés (relevé du 04/12/2026). Là, un nouveau dossier est signalé.
+    decouverte: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="true")
     # Vide = l'intervalle de la source (`sources.sync_intervalle_minutes`).
     intervalle_minutes: Mapped[int | None] = mapped_column(Integer)
     profil: Mapped[str] = mapped_column(Text, nullable=False, default=PROFIL_COMPLET, server_default=PROFIL_COMPLET)

@@ -69,3 +69,118 @@ async def test_rempli_depuis_l_index_sans_rien_ecraser(db_session):
         "dernière synchro RÉUSSIE"
     assert lignes["homes"].dernier_sync is None and lignes["music"].profil == "complet"
     assert lignes["music"].etat == "ok"
+    assert not lignes["homes"].decouverte and lignes["music"].decouverte,         "homes = un dossier par compte : pas de découverte d'office"
+
+
+# ─── Étape 4a : périmètres par partage, racine, panne ───────────────────────────────────────────────────
+
+from unittest.mock import AsyncMock, patch  # noqa: E402
+
+from services import sources_partages, sync_service  # noqa: E402
+from services.sources_partages import perimetres, perimetres_source  # noqa: E402
+
+EXT = {"pdf", "jpg"}
+
+
+def _d(nom):
+    return {"nom": nom, "dossier": True, "taille": 0}
+
+
+def _f(nom, taille=10):
+    return {"nom": nom, "dossier": False, "taille": taille, "mtime": 1_700_000_000.0}
+
+
+class TestPerimetres:
+    def test_sans_decouverte_un_nouveau_dossier_est_signale_pas_synchronise(self):
+        r = perimetres("homes", [_d("Tom"), _d("geco-depot"), _d("svc-ged"), _d(".Maildir")], {"Tom"},
+                       False, EXT, decouverte=False)
+        assert [s["chemin"] for s in r["scopes"]] == ["/Tom"]
+        assert r["nouveaux"] == ["geco-depot", "svc-ged"], "signalés ; les dossiers cachés sont ignorés"
+
+    def test_racine_du_nas_reunie_a_l_index_sans_la_casse(self):
+        r = perimetres("Scan", [_d("FACTURE"), _d("Contrats"), _d("#recycle"), _d(".TemporaryItems"), _f("a.pdf")],
+                       {"facture", "Ancien"}, idx_racine=False, extensions=EXT)
+        assert [(s["chemin"], s["recursive"]) for s in r["scopes"]] == [
+            ("/Contrats", True), ("/facture", True), ("/", False)], \
+            "nom de l'INDEX gardé (même adresse), dossier nouveau découvert, système ignoré, racine non récursive"
+        assert r["nouveaux"] == ["Contrats"] and r["disparus"] == ["Ancien"], "un dossier disparu n'est pas synchronisé"
+
+    def test_pas_de_perimetre_racine_sans_fichier_retenu(self):
+        r = perimetres("homes", [_d("Tom"), _f("Thumbs.db"), _f("note.xyz")], {"Tom"}, False, EXT)
+        assert [s["chemin"] for s in r["scopes"]] == ["/Tom"]
+        r = perimetres("photo", [_d("MaTo")], {"MaTo"}, idx_racine=True, extensions=EXT)
+        assert r["scopes"][-1] == {"chemin": "/", "partage": "photo", "recursive": False}, \
+            "des fiches à la racine : la racine est relue (pour les voir disparaître)"
+
+
+@pytest.mark.asyncio
+async def test_panne_signalee_une_fois_puis_retour(db_session):
+    tom = await _source(db_session, "Tom", age=20)
+    autre = await _source(db_session, "svc-ged", age=1)
+    db_session.add(Document(chemin="smb://192.168.42.200/photo/MaTo/a.jpg", nom="a.jpg", extension="jpg",
+                            hash_sha256="a" * 64))
+    db_session.add_all([SourcePartage(source_id=tom.id, partage="photo", suivi=True, intervalle_minutes=120),
+                        SourcePartage(source_id=tom.id, partage="Scans_Epson", suivi=True),
+                        SourcePartage(source_id=tom.id, partage="docker", suivi=False)])
+    await db_session.flush()
+    notifier = AsyncMock(return_value=1)
+    with patch("services.smb_service.list_shares", AsyncMock(return_value=["photo", "docker"])), \
+         patch("services.smb_service.browse", AsyncMock(return_value=[_d("MaTo"), _d("Nouveau"), _f("IMG.jpg")])), \
+         patch("services.notifier.notifier", notifier), \
+         patch("services.runtime_config.effective_extensions", return_value=EXT):
+        scopes = await perimetres_source(db_session, tom)
+        await perimetres_source(db_session, tom)
+        assert await perimetres_source(db_session, autre) == [], "une source sans partage suivi ne voit rien"
+    assert [(s["partage"], s["chemin"], s["recursive"], s["intervalle"]) for s in scopes] == [
+        ("photo", "/MaTo", True, 120), ("photo", "/Nouveau", True, 120), ("photo", "/", False, 120)]
+    epson = (await db_session.execute(select(SourcePartage).where(SourcePartage.partage == "Scans_Epson"))).scalar_one()
+    assert epson.etat == "injoignable" and "n'existe plus" in epson.erreur
+    assert notifier.await_count == 1, "signalé UNE fois, pas à chaque passage"
+    with patch("services.smb_service.list_shares", AsyncMock(return_value=["photo", "Scans_Epson"])), \
+         patch("services.smb_service.browse", AsyncMock(return_value=[_d("Non classé")])), \
+         patch("services.runtime_config.effective_extensions", return_value=EXT):
+        await perimetres_source(db_session, tom)
+    assert epson.etat == "ok" and epson.erreur is None and epson.erreur_depuis is None
+
+
+@pytest.mark.asyncio
+async def test_nas_injoignable_aucun_perimetre(db_session):
+    tom = await _source(db_session, "Tom")
+    db_session.add(SourcePartage(source_id=tom.id, partage="photo", suivi=True))
+    await db_session.flush()
+    with patch("services.smb_service.list_shares", AsyncMock(side_effect=ConnectionError("refusée"))), \
+         patch("services.notifier.notifier", AsyncMock(return_value=1)):
+        assert await perimetres_source(db_session, tom) == []
+    sp = (await db_session.execute(select(SourcePartage))).scalar_one()
+    assert sp.etat == "injoignable" and "NAS injoignable" in sp.erreur
+
+
+@pytest.mark.asyncio
+async def test_source_sans_ligne_prend_les_partages_de_l_index_si_elle_lit_l_hote(db_session):
+    tom = await _source(db_session, "Tom", age=20)
+    autre = await _source(db_session, "svc-ged", age=1)
+    db_session.add(Document(chemin="smb://192.168.42.200/homes/Tom/a.pdf", nom="a.pdf", extension="pdf",
+                            hash_sha256="b" * 64))
+    await db_session.flush()
+    assert [sp.partage for sp in await sources_partages.partages_suivis(db_session, tom)] == ["homes"]
+    assert await sources_partages.partages_suivis(db_session, autre) == []
+    assert (await db_session.execute(select(SourcePartage))).first() is None, "rien n'est écrit"
+
+
+@pytest.mark.asyncio
+async def test_synchro_de_la_racine_ne_lit_que_les_fichiers_de_racine():
+    src = type("S", (), {"type": "smb", "hote": "nas", "identifiant": "Tom", "domaine": None, "libelle": "NAS"})()
+    lister_index = AsyncMock(return_value={})
+    with patch("services.smb_service.browse", AsyncMock(return_value=[_d("MaTo"), _f("IMG.jpg"), _f("x.tmp")])), \
+         patch("services.runtime_config.effective_extensions", return_value=EXT), \
+         patch.object(sync_service, "_lister_index", lister_index), \
+         patch.object(sync_service, "_lister_smb", AsyncMock(side_effect=AssertionError("pas de parcours récursif"))), \
+         patch.object(sync_service, "_traiter_fichier", AsyncMock(return_value=False)) as traiter, \
+         patch.object(sync_service, "_appliquer_deplacements", AsyncMock(return_value=0)), \
+         patch.object(sync_service, "_marquer_absents", AsyncMock(return_value=0)), \
+         patch.object(sync_service, "_reactiver", AsyncMock(return_value=0)), \
+         patch("routers.sources._extraction_service", return_value=object()):
+        recap = await sync_service.synchroniser(src, "photo", "/", None, recursif=False)
+    lister_index.assert_awaited_once_with("smb://nas/photo/", directs=True)
+    assert [c.args[4]["chemin"] for c in traiter.await_args_list] == ["smb://nas/photo/IMG.jpg"]
+    assert recap["nouveaux"] == 1 and recap["echecs"] == 0
