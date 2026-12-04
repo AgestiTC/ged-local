@@ -208,3 +208,68 @@ async def test_la_source_qui_suit_le_partage_le_lit(db_session):
     assert (await file_access._source_smb(db_session, h, "Partage-Nas-Mato")).id == svc.id
     assert await scan_service.creds_smb(db_session, h, "Partage-Nas-Mato") == ("svc-ged", "mdp-svc", None)
     assert await scan_service.creds_smb(db_session, h, "Scan") == ("Tom", "mdp-tom", None)
+
+
+# ─── Étape 4c : déplacement en deux temps ───────────────────────────────────────────────────────────────
+
+from sqlalchemy.ext.asyncio import async_sessionmaker  # noqa: E402
+
+from models.metadata import MetadonneeIA  # noqa: E402
+from services.sync_service import _rattacher_differes, recente_remplacable  # noqa: E402
+
+R = "smb://nas/Partage-Nas-Mato/"
+
+
+def test_la_recente_ne_cede_que_si_elle_n_a_rien_d_irremplacable():
+    assert recente_remplacable({"statut": "catalogued"}, {"statut": "catalogued"})
+    assert recente_remplacable({"statut": "enriched"}, {"statut": "extracted"})
+    assert not recente_remplacable({"statut": "catalogued"}, {"statut": "enriched"}), "plus avancée : gardée"
+    assert not recente_remplacable({"statut": "enriched"}, {"statut": "catalogued", "manuel": True})
+    assert not recente_remplacable({"statut": "enriched"}, {"statut": "catalogued", "versions": True})
+
+
+async def _fiche(db, rel, statut, taille=100, texte=None):
+    d = Document(chemin=R + rel, nom=rel.rsplit("/", 1)[1], extension="jpg", hash_sha256=rel.ljust(64, "0")[:64],
+                 taille_octets=taille, statut=statut, texte_extrait=texte)
+    db.add(d)
+    await db.flush()
+    return d
+
+
+@pytest.mark.asyncio
+async def test_nouveau_recolle_sur_une_fiche_deja_absente(db_session, monkeypatch):
+    monkeypatch.setattr(sync_service, "AsyncSessionLocal", async_sessionmaker(db_session.bind, expire_on_commit=False))
+    ancienne = await _fiche(db_session, "[MaTo]/Dossier mariage/MAT_0878.jpg", "absent", texte="légende")
+    db_session.add(MetadonneeIA(document_id=ancienne.id, categorie="Photos", tags=[], mots_cles=[], entites={}))
+    homonyme = await _fiche(db_session, "[MaTo]/Autre/MAT_0001.jpg", "absent")
+    await db_session.commit()
+    nouveau = {"chemin": R + "[MaTo]/Dossier mariage/Photos-Mathilde/MAT_0878.jpg", "taille": 100, "mtime": None}
+    autre = {"chemin": R + "[MaTo]/Dossier mariage/Photos-Mathilde/MAT_9999.jpg", "taille": 100, "mtime": None}
+    ecarts = {"nouveaux": [nouveau, autre], "absents": []}
+    assert await _rattacher_differes(ecarts, R, R + "[MaTo]/Dossier mariage/Photos-Mathilde/") == 1
+    assert ecarts["nouveaux"] == [autre], "le recollé n'est plus traité comme nouveau"
+    await db_session.refresh(ancienne)
+    assert ancienne.chemin == nouveau["chemin"] and ancienne.statut == "enriched", "fiche IA gardée : enriched"
+    await db_session.refresh(homonyme)
+    assert homonyme.statut == "absent"
+
+
+@pytest.mark.asyncio
+async def test_disparu_reprend_l_adresse_d_une_copie_recente_sans_valeur(db_session, monkeypatch):
+    monkeypatch.setattr(sync_service, "AsyncSessionLocal", async_sessionmaker(db_session.bind, expire_on_commit=False))
+    ancienne = await _fiche(db_session, "[MaTo]/Dossier mariage/A.jpg", "enriched")
+    recente = await _fiche(db_session, "[Famille-CLEMENT]/A.jpg", "catalogued")
+    protegee_anc = await _fiche(db_session, "[MaTo]/Dossier mariage/B.jpg", "catalogued", taille=7)
+    protegee = await _fiche(db_session, "[Famille-CLEMENT]/B.jpg", "enriched", taille=7)
+    await db_session.commit()
+    absents = [{"id": d.id, "chemin": d.chemin, "taille": d.taille_octets, "statut": d.statut}
+               for d in (ancienne, protegee_anc)]
+    ecarts = {"nouveaux": [], "absents": list(absents)}
+    assert await _rattacher_differes(ecarts, R, R + "[MaTo]/") == 1
+    assert [a["chemin"] for a in ecarts["absents"]] == [protegee_anc.chemin], \
+        "la copie récente plus avancée est gardée : l'ancienne passera absente comme avant"
+    await db_session.refresh(ancienne)
+    assert ancienne.chemin == R + "[Famille-CLEMENT]/A.jpg" and ancienne.statut == "enriched"
+    restants = set((await db_session.execute(select(Document.id))).scalars().all())
+    assert recente.id not in restants, "la récente, sans valeur propre, est retirée"
+    assert protegee.id in restants

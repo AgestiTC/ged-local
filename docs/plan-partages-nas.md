@@ -401,6 +401,18 @@ conservé par dossier et ajouté au niveau du partage.
 > Attendu au 1er passage : +3 dossiers dans `Partage-Nas-Mato` et `music` (indexés : c'est la découverte),
 > `Scan` : 3 dossiers et 13 PDF de racine ; `photo` sans échec ; `Scans_Epson` signalé une fois.
 > **Reste** : 4b (`source_lectrice`, les 7 recherches par hôte), 4c (déplacement en deux temps).
+>
+> ✅ **4b et 4c faites le 04/12/2026 (v1.286.0)** — **4b** : `sources_partages.source_lectrice(hôte, partage)`
+> (la source qui SUIT le partage, sinon la plus ancienne source GED de l'hôte avec mot de passe) remplace les
+> recherches par hôte de `file_access`, `corbeille` (×3), `job_handlers`, `scan_service.creds_smb` (+ ses
+> appelants, `scan_proposition`) et `routers/sources` (dossier de l'arbre) ; `_smb_creds`, sans appelant,
+> retiré. **4c** : `sync_service._rattacher_differes`, sur 30 jours et dans le même partage, même nom (sans
+> casse) et même taille, unique des deux côtés : (1) un fichier nouveau ↔ une fiche déjà absente → la fiche
+> est recollée (UPDATE, statut retrouvé d'après son texte et sa fiche IA) ; (2) une fiche qui disparaît ↔ une
+> fiche récente ailleurs dans le partage → l'ancienne reprend l'adresse et la récente est retirée de l'index,
+> **seulement** si la récente n'a ni saisie manuelle, ni version, ni statut plus avancé. Vérifié sur
+> PostgreSQL jetable. Pas pour la racine d'un partage (rien à chercher ailleurs).
+> **Étape 4 terminée.** Suite : étape 5 (fusion de `home` dans `homes/Tom`, simulation d'abord).
 
 ### Étape 5 — Reprise de `home` vers `homes`
 

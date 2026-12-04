@@ -174,6 +174,118 @@ def _apparier_deplaces(nouveaux: list[dict], absents: list[dict]) -> list[tuple[
     ]
 
 
+# ─── Déplacement en deux temps (plan partages, étape 4c — 04/12/2026) ─────────────────────────────────
+# `_apparier_deplaces` ne voit qu'UNE passe, et un seul dossier. Une copie puis une suppression vues à deux
+# passes, ou d'un dossier de 1er niveau à un autre (deux jobs), donnaient « une fiche absente + une fiche
+# nouvelle » : la nouvelle repartait de zéro (cas du mariage, 191 photos, 12/11/2026). On rapproche donc,
+# DANS LE MÊME PARTAGE et sur 30 jours, ce que la passe n'a pas su apparier :
+#   (1) un fichier NOUVEAU ↔ une fiche déjà ABSENTE → la fiche absente est recollée à la nouvelle adresse
+#       (simple UPDATE, comme un déplacement : ni transfert, ni ré-extraction) ;
+#   (2) une fiche qui DISPARAÎT ↔ une fiche présente créée depuis peu ailleurs dans le partage → l'ancienne
+#       (son historique, ses liens, ses réglages) reprend l'adresse, la récente est retirée de l'index —
+#       SEULEMENT si la récente n'a rien d'irremplaçable (aucune saisie à la main, aucune version) et n'est
+#       pas plus avancée qu'elle ; sinon on ne touche à rien et l'ancienne passe « absente » comme avant.
+# Même règle d'appariement qu'avant : même nom (sans casse) et même taille, unique des deux côtés.
+
+FENETRE_DIFFERE_JOURS = 30
+RANG_STATUT = {"enriched": 3, "extracted": 2, "catalogued": 1}
+
+
+def recente_remplacable(ancienne: dict, recente: dict) -> bool:
+    """Fonction PURE. La fiche récente peut-elle céder la place à l'ancienne sans rien perdre d'irremplaçable ?"""
+    if recente.get("manuel") or recente.get("versions"):
+        return False
+    return RANG_STATUT.get(recente.get("statut"), 0) <= RANG_STATUT.get(ancienne.get("statut"), 0)
+
+
+async def _candidats_partage(racine_partage: str, hors: str, cles: set[tuple[str, int]], statut_absent: bool,
+                             depuis: datetime) -> list[dict]:
+    """Fiches du partage (hors du périmètre en cours) portant un des couples (nom, taille) cherchés."""
+    if not cles:
+        return []
+    from sqlalchemy import func
+    noms = sorted({n for n, _t in cles})
+    async with AsyncSessionLocal() as db:
+        req = (select(Document.id, Document.chemin, Document.nom, Document.taille_octets, Document.statut)
+               .where(Document.chemin.like(_like_prefixe(racine_partage), escape="\\"),
+                      ~Document.chemin.like(_like_prefixe(hors), escape="\\"),
+                      func.lower(Document.nom).in_(noms)))
+        if statut_absent:
+            req = req.where(Document.statut == "absent", Document.updated_at >= depuis)
+        else:
+            req = req.where(Document.statut != "absent", Document.date_import >= depuis,
+                            Document.doublon_de.is_(None))
+        rows = (await db.execute(req)).all()
+    return [{"id": r.id, "chemin": r.chemin, "taille": r.taille_octets or 0, "statut": r.statut}
+            for r in rows if ((r.nom or "").lower(), int(r.taille_octets or 0)) in cles]
+
+
+async def _rattacher_differes(ecarts: dict, racine_partage: str, prefixe: str) -> int:
+    """Applique (1) et (2) sur les écarts d'une passe ; les retire de `nouveaux` / `absents`. Rend le nombre
+    de fiches recollées (comptées comme déplacements)."""
+    from datetime import timedelta
+
+    from sqlalchemy import delete
+
+    from models.metadata import MetadonneeIA
+    from models.version import Version
+    from services.desindexation import DEPENDANCES
+
+    depuis = datetime.now(timezone.utc) - timedelta(days=FENETRE_DIFFERE_JOURS)
+    cle = lambda d: (Path(d["chemin"]).name.lower(), int(d["taille"] or 0))  # noqa: E731
+    recolles = 0
+
+    # (1) nouveau ↔ déjà absent
+    if ecarts["nouveaux"]:
+        absents = await _candidats_partage(racine_partage, prefixe, {cle(n) for n in ecarts["nouveaux"]},
+                                           True, depuis)
+        paires = _apparier_deplaces(ecarts["nouveaux"], absents)
+        if paires:
+            async with AsyncSessionLocal() as db:
+                for ancien, nouveau in paires:
+                    doc = await db.get(Document, ancien["id"])
+                    if not doc:
+                        continue
+                    fiche = (await db.execute(select(MetadonneeIA.id).where(MetadonneeIA.document_id == doc.id))).first()
+                    log.info("Déplacement en deux temps — fiche absente recollée", ancien=doc.chemin, nouveau=nouveau["chemin"])
+                    doc.chemin, doc.nom = nouveau["chemin"], Path(nouveau["chemin"]).name
+                    doc.date_modification_fichier = _dt(nouveau.get("mtime")) or doc.date_modification_fichier
+                    doc.statut = statut_au_retour(bool(doc.texte_extrait), fiche is not None)
+                await db.commit()
+            vus = {id(n) for _a, n in paires}
+            ecarts["nouveaux"] = [n for n in ecarts["nouveaux"] if id(n) not in vus]
+            recolles += len(paires)
+
+    # (2) disparu ↔ présent récent ailleurs dans le partage
+    if ecarts["absents"]:
+        recents = await _candidats_partage(racine_partage, prefixe, {cle(a) for a in ecarts["absents"]},
+                                           False, depuis)
+        paires = _apparier_deplaces(recents, ecarts["absents"])     # (ancien, récent)
+        faits = set()
+        if paires:
+            async with AsyncSessionLocal() as db:
+                for ancien, recent in paires:
+                    manuel = (await db.execute(select(MetadonneeIA.categorie_manuelle, MetadonneeIA.champs_manuels)
+                                               .where(MetadonneeIA.document_id == recent["id"]))).first()
+                    versions = (await db.execute(select(Version.id).where(Version.document_id == recent["id"]).limit(1))).first()
+                    info = {"statut": recent["statut"], "versions": versions is not None,
+                            "manuel": bool(manuel and (manuel[0] or manuel[1]))}
+                    if not recente_remplacable({"statut": ancien.get("statut")}, info):
+                        continue
+                    for modele in DEPENDANCES:
+                        await db.execute(delete(modele).where(modele.document_id == recent["id"]))
+                    await db.execute(delete(Document).where(Document.id == recent["id"]))
+                    doc = await db.get(Document, ancien["id"])
+                    log.info("Déplacement en deux temps — l'ancienne fiche reprend l'adresse", ancien=doc.chemin,
+                             nouveau=recent["chemin"])
+                    doc.chemin, doc.nom = recent["chemin"], Path(recent["chemin"]).name
+                    faits.add(id(ancien))
+                await db.commit()
+        ecarts["absents"] = [a for a in ecarts["absents"] if id(a) not in faits]
+        recolles += len(faits)
+    return recolles
+
+
 def diff(distants: dict[str, dict], indexes: dict[str, dict]) -> dict:
     """Classe les écarts. Fonction PURE (aucune I/O) — c'est elle que testent les tests."""
     nouveaux, modifies, revenus, inchanges = [], [], [], 0
@@ -409,6 +521,10 @@ async def synchroniser(src, partage: str | None, chemin: str, secret: str | None
         )
 
     ecarts = diff(distants, indexes)
+    # Plan partages, 4c : ce que la passe n'a pas apparié, rapproché dans tout le partage, sur 30 jours.
+    nb_differes = 0
+    if src.type == "smb" and partage and not racine_seule and (ecarts["nouveaux"] or ecarts["absents"]):
+        nb_differes = await _rattacher_differes(ecarts, f"smb://{src.hote}/{partage}/", prefixe)
 
     a_traiter = ecarts["nouveaux"] + ecarts["modifies"]
     log.info("Synchro — écarts détectés", source=src.libelle, chemin=chemin,
@@ -417,7 +533,7 @@ async def synchroniser(src, partage: str | None, chemin: str, secret: str | None
              revenus=len(ecarts["revenus"]), inchanges=ecarts["inchanges"])
 
     # Écarts « gratuits » d'abord : ils n'impliquent aucun transfert.
-    nb_deplaces = await _appliquer_deplacements(ecarts["deplaces"])
+    nb_deplaces = await _appliquer_deplacements(ecarts["deplaces"]) + nb_differes
     nb_absents = await _marquer_absents(ecarts["absents"])
     nb_revenus = await _reactiver(ecarts["revenus"])
 

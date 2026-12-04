@@ -6,6 +6,22 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.286.0] — 2026-12-04 — Un fichier déplacé sur le NAS garde sa fiche
+
+### Ajouté
+- **Déplacement en deux temps reconnu** : un fichier copié puis supprimé à deux synchros d'écart, ou
+  déplacé d'un dossier de 1er niveau à un autre, n'est plus « une fiche absente + une fiche nouvelle à
+  retraiter ». Dans le même partage et sur 30 jours (même nom, même taille, sans ambiguïté), l'ancienne fiche
+  — texte, fiche IA, historique, liens — reprend la nouvelle adresse. Une copie récente qui a déjà sa propre
+  valeur (saisie à la main, versions, traitement plus avancé) n'est jamais retirée.
+
+### Modifié
+- **Chaque partage est lu avec le compte de la source qui le suit** (ouverture d'un document, corbeille,
+  scans, traitements) — plus « la plus ancienne source du NAS ». Rien ne change tant qu'une seule source suit
+  les partages, ce qui est le cas aujourd'hui.
+
+---
+
 ## [v1.285.0] — 2026-12-04 — Synchro du NAS partage par partage
 
 ### Ajouté
