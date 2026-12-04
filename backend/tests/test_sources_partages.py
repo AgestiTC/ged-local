@@ -184,3 +184,27 @@ async def test_synchro_de_la_racine_ne_lit_que_les_fichiers_de_racine():
     lister_index.assert_awaited_once_with("smb://nas/photo/", directs=True)
     assert [c.args[4]["chemin"] for c in traiter.await_args_list] == ["smb://nas/photo/IMG.jpg"]
     assert recap["nouveaux"] == 1 and recap["echecs"] == 0
+
+
+# ─── Étape 4b : une source lectrice par partage ─────────────────────────────────────────────────────────
+
+@pytest.mark.asyncio
+async def test_la_source_qui_suit_le_partage_le_lit(db_session):
+    from services import crypto, file_access, scan_service
+    from services.sources_partages import source_lectrice
+    tom = await _source(db_session, "Tom", age=20)
+    svc = await _source(db_session, "svc-ged", age=1)
+    tom.secret_chiffre, svc.secret_chiffre = crypto.encrypt("mdp-tom"), crypto.encrypt("mdp-svc")
+    db_session.add_all([SourcePartage(source_id=tom.id, partage="homes", suivi=True),
+                        SourcePartage(source_id=svc.id, partage="Partage-Nas-Mato", suivi=True),
+                        SourcePartage(source_id=svc.id, partage="music", suivi=False)])
+    await db_session.flush()
+    h = "192.168.42.200"
+    assert (await source_lectrice(db_session, h, "partage-nas-mato")).id == svc.id, "suivie, sans la casse"
+    assert (await source_lectrice(db_session, h, "homes")).id == tom.id
+    assert (await source_lectrice(db_session, h, "music")).id == tom.id, "non suivi : la plus ancienne de l'hôte"
+    assert (await source_lectrice(db_session, h)).id == tom.id
+    assert await source_lectrice(db_session, "autre-nas", "homes") is None
+    assert (await file_access._source_smb(db_session, h, "Partage-Nas-Mato")).id == svc.id
+    assert await scan_service.creds_smb(db_session, h, "Partage-Nas-Mato") == ("svc-ged", "mdp-svc", None)
+    assert await scan_service.creds_smb(db_session, h, "Scan") == ("Tom", "mdp-tom", None)

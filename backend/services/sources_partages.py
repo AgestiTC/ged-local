@@ -284,3 +284,36 @@ async def perimetres_source(db: AsyncSession, src, maintenant: datetime | None =
             sc["intervalle"] = sp.intervalle_minutes
         scopes += r["scopes"]
     return scopes
+
+
+# ─── Étape 4b : UNE source lectrice par partage (04/12/2026) ─────────────────────────────────────────────
+
+async def source_lectrice(db: AsyncSession, hote: str, partage: str | None = None):
+    """
+    La source de la GED qui lit `smb://hote/partage/…` : celle qui SUIT ce partage ; à défaut (partage non
+    suivi, ou inconnu), la règle d'avant — la plus ancienne source GED de l'hôte, de préférence une qui porte
+    un mot de passe. Remplace les sept recherches « par hôte » (corbeille, accès aux fichiers, jobs, scans,
+    dossiers de l'arbre) : deux sources sur un même NAS, avec deux comptes, ne se confondent plus.
+    """
+    sources = (await db.execute(select(Source).where(
+        Source.type == "smb", Source.hote == hote, Source.usage == USAGE_GED)
+        .order_by(Source.created_at, Source.id))).scalars().all()
+    if not sources:
+        return None
+    if partage:
+        from sqlalchemy import func
+        suivies = set((await db.execute(select(SourcePartage.source_id).where(
+            SourcePartage.source_id.in_([s.id for s in sources]), SourcePartage.suivi.is_(True),
+            func.lower(SourcePartage.partage) == partage.lower()))).scalars().all())
+        lectrice = next((s for s in sources if s.id in suivies), None)
+        if lectrice is not None:
+            return lectrice
+    return next((s for s in sources if s.secret_chiffre), sources[0])
+
+
+def identifiants(src) -> tuple[str | None, str | None, str | None] | None:
+    """(identifiant, secret déchiffré, domaine) d'une source ; None sans source."""
+    if src is None:
+        return None
+    from services import crypto
+    return src.identifiant, (crypto.decrypt(src.secret_chiffre) if src.secret_chiffre else None), src.domaine

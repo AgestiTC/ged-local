@@ -15,12 +15,11 @@ Un document a un `chemin` qui est soit :
 import tempfile
 from pathlib import Path
 
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from logger import get_logger
 from models.document import Document
-from models.source import USAGE_GED, Source
+from models.source import Source
 from services import crypto, smb_chemins, smb_service
 
 log = get_logger(__name__)
@@ -32,18 +31,16 @@ def _parse_smb(chemin: str) -> tuple[str, str, str]:
     return smb_chemins.ancien_acces(chemin)
 
 
-async def _source_smb(db: AsyncSession, hote: str) -> Source | None:
-    """Retrouve une source SMB configurée pour cet hôte (pour les identifiants).
+async def _source_smb(db: AsyncSession, hote: str, partage: str | None = None) -> Source | None:
+    """Retrouve la source SMB qui lit ce partage (pour les identifiants) — `sources_partages.source_lectrice`.
 
     Plusieurs sources peuvent viser le même hôte (14/11/2026 : la source du Rangement, compte
     `svc-rangement`, à côté de celle de la GED). Sans ordre, la base pouvait rendre l'une ou l'autre et
     la GED lire avec le mauvais compte (le partage `home` n'est pas le même pour deux comptes). Ordre
-    fixe : la plus ANCIENNE d'abord — celle avec laquelle les documents ont été indexés."""
-    rows = (await db.execute(
-        select(Source).where(Source.type == "smb", Source.hote == hote, Source.usage == USAGE_GED).order_by(Source.created_at, Source.id)
-    )).scalars().all()
-    # Priorité à une source qui porte un secret (sinon la première trouvée)
-    return next((s for s in rows if s.secret_chiffre), rows[0] if rows else None)
+    fixe : la plus ANCIENNE d'abord — celle avec laquelle les documents ont été indexés. Depuis le
+    04/12/2026 (plan partages, 4b), la source qui SUIT le partage passe avant cette règle."""
+    from services.sources_partages import source_lectrice
+    return await source_lectrice(db, hote, partage)
 
 
 async def resolve_to_local(doc: Document, db: AsyncSession) -> tuple[str, bool]:
@@ -55,7 +52,7 @@ async def resolve_to_local(doc: Document, db: AsyncSession) -> tuple[str, bool]:
 
     if chemin.startswith("smb://"):
         hote, partage, rel = _parse_smb(chemin)
-        src = await _source_smb(db, hote)
+        src = await _source_smb(db, hote, partage)
         ident = src.identifiant if src else None
         secret = crypto.decrypt(src.secret_chiffre) if src and src.secret_chiffre else None
         domaine = src.domaine if src else None
