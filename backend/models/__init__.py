@@ -10,7 +10,7 @@ from models.prompt import PromptPreset
 from models.prompt_preset_version import PromptPresetVersion
 from models.folder import DossierSurveille
 from models.config import Config
-from models.source import Source
+from models.source import Source, SourcePartage
 from models.rapport import Rapport
 from models.projet import Projet, ProjetResultat
 from models.audit import AuditEvent
@@ -69,6 +69,7 @@ __all__ = [
     "DossierSurveille",
     "Config",
     "Source",
+    "SourcePartage",
     "Rapport",
     "AuditEvent",
     "IAEchec",

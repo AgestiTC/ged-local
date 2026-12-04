@@ -6,6 +6,16 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.284.1] — 2026-12-04 — Les partages du NAS connus un par un (préparation)
+
+### Ajouté
+- **Table des partages suivis** (`source_partages`) : au démarrage, une ligne par partage du NAS déjà
+  indexé (9 en prod), rattachée à la source qui le lit, avec la date de sa dernière synchro réussie. Rien
+  ne change encore à l'usage : c'est la base des synchros par partage (fichiers de racine, nouveaux dossiers
+  découverts, partage en panne signalé une fois) et du bloc par partage dans *Paramètres › Sources*.
+
+### Choix assumés
+- Aucune fiche n'est modifiée, aucun réglage n'est écrasé : la table ne fait que se compléter.
 ## [v1.284.0] — 2026-12-04 — Briefing du foyer pour Home Assistant
 
 ### Ajouté
