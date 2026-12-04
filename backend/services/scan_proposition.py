@@ -277,7 +277,7 @@ async def lister_reel(db) -> Lister:
         smb = scan_service.parse_smb(chemin)
         if smb:
             hote, partage, rel = smb
-            creds = await scan_service.creds_smb(db, hote)
+            creds = await scan_service.creds_smb(db, hote, partage)
             if creds is None:
                 return []
             entrees = await smb_service.browse(hote, partage, rel, *creds)

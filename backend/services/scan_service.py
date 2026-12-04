@@ -206,14 +206,11 @@ def assembler_pdf(pages: list[tuple[str, bytes]], sortie: Path) -> int:
 
 # ─── Déplacement (local ↔ SMB), jamais destructif avant écriture ───────────────────────
 
-async def creds_smb(db: AsyncSession, hote: str) -> tuple[str | None, str | None, str | None] | None:
-    """Identifiants déchiffrés de la source SMB déclarée pour cet hôte (None = aucune source)."""
-    from models.source import USAGE_GED, Source
-    from services import crypto
-    src = (await db.execute(select(Source).where(Source.type == "smb", Source.hote == hote, Source.usage == USAGE_GED).order_by(Source.created_at, Source.id))).scalars().first()
-    if not src:
-        return None
-    return src.identifiant, (crypto.decrypt(src.secret_chiffre) if src.secret_chiffre else None), src.domaine
+async def creds_smb(db: AsyncSession, hote: str, partage: str | None = None) -> tuple[str | None, str | None, str | None] | None:
+    """Identifiants déchiffrés de la source qui lit ce partage (plan partages, 4b : la source qui le SUIT,
+    sinon la plus ancienne de l'hôte). None = aucune source."""
+    from services.sources_partages import identifiants, source_lectrice
+    return identifiants(await source_lectrice(db, hote, partage))
 
 
 async def _nom_libre_smb(hote, partage, dossier, nom, creds) -> str:
@@ -254,7 +251,7 @@ async def deplacer(db: AsyncSession, chemin_source: str, dossier_dest: str, nom:
 
     if dst_smb:
         hote, partage, rel_dir = dst_smb
-        creds = await creds_smb(db, hote)
+        creds = await creds_smb(db, hote, partage)
         if not creds:
             raise RuntimeError(f"Aucune source SMB déclarée pour {hote} (Paramètres → Sources de fichiers)")
         ident, secret, dom = creds
@@ -269,7 +266,7 @@ async def deplacer(db: AsyncSession, chemin_source: str, dossier_dest: str, nom:
             local_path = chemin_source
             tmp = None
             if src_smb:
-                c2 = await creds_smb(db, src_smb[0])
+                c2 = await creds_smb(db, src_smb[0], src_smb[1])
                 if not c2:
                     raise RuntimeError(f"Aucune source SMB déclarée pour {src_smb[0]}")
                 tmp = await smb_service.fetch_to_temp(src_smb[0], src_smb[1], src_smb[2], *c2)
@@ -294,7 +291,7 @@ async def deplacer(db: AsyncSession, chemin_source: str, dossier_dest: str, nom:
     final = _nom_libre_local(dossier, nom)
     cible = dossier / final
     if src_smb:
-        c2 = await creds_smb(db, src_smb[0])
+        c2 = await creds_smb(db, src_smb[0], src_smb[1])
         if not c2:
             raise RuntimeError(f"Aucune source SMB déclarée pour {src_smb[0]}")
         tmp = await smb_service.fetch_to_temp(src_smb[0], src_smb[1], src_smb[2], *c2)

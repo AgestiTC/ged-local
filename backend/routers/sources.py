@@ -609,10 +609,12 @@ async def _resoudre_perimetre(db: AsyncSession, chemin: str) -> tuple[Source, st
 
     if chemin.startswith("smb://"):
         hote, _, reste = chemin[len("smb://"):].partition("/")
-        src = next((s for s in sources if s.type == "smb" and s.hote == hote), None)
+        partage, _, dossier = reste.partition("/")
+        # La source qui SUIT ce partage, sinon la plus ancienne de l'hôte (plan partages, 4b).
+        from services.sources_partages import source_lectrice
+        src = await source_lectrice(db, hote, partage or None)
         if not src:
             raise HTTPException(status_code=422, detail=f"Aucune source réseau ne correspond à {hote}.")
-        partage, _, dossier = reste.partition("/")
         if not partage:
             raise HTTPException(status_code=422, detail="Choisis un partage ou un dossier : ici, c'est "
                                 "toute la source (utilise Paramètres › Sources pour la traiter en entier).")

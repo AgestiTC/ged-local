@@ -23,7 +23,7 @@ from database import AsyncSessionLocal, get_db
 from logger import get_logger
 from models.corbeille import Corbeille
 from models.document import Document
-from models.source import USAGE_GED, Source
+from models.source import Source
 from services import crypto, smb_service
 from services.file_access import _parse_smb
 
@@ -42,9 +42,10 @@ def _extraction_service():
     return ExtractionService(TikaService(), ollama, EmbeddingService(ollama))
 
 
-async def _source_smb(db: AsyncSession, hote: str) -> Source | None:
-    rows = (await db.execute(select(Source).where(Source.type == "smb", Source.hote == hote, Source.usage == USAGE_GED).order_by(Source.created_at, Source.id))).scalars().all()
-    return next((s for s in rows if s.secret_chiffre), rows[0] if rows else None)
+async def _source_smb(db: AsyncSession, hote: str, partage: str | None = None) -> Source | None:
+    """La source qui lit ce partage (plan partages, 4b) — voir `sources_partages.source_lectrice`."""
+    from services.sources_partages import source_lectrice
+    return await source_lectrice(db, hote, partage)
 
 
 def _creds(src: Source | None):
@@ -69,7 +70,7 @@ async def envoyer_corbeille(document_id: str, db: AsyncSession = Depends(get_db)
 
     if chemin.startswith("smb://"):
         hote, partage, rel = _parse_smb(chemin)
-        src = await _source_smb(db, hote)
+        src = await _source_smb(db, hote, partage)
         source_id = src.id if src else None
         ident, secret, dom = _creds(src)
         base = f"/{CORBEILLE_DIR}"
@@ -122,7 +123,7 @@ async def _reindexer(chemin_origine: str, source_id, db: AsyncSession) -> None:
 
     if chemin_origine.startswith("smb://"):
         hote, partage, rel = _parse_smb(chemin_origine)
-        src = await db.get(Source, source_id) if source_id else await _source_smb(db, hote)
+        src = await db.get(Source, source_id) if source_id else await _source_smb(db, hote, partage)
         ident, secret, dom = _creds(src)
         if media_a_cataloguer(ext):
             # taille via attributs SMB (sinon 0)
@@ -159,7 +160,7 @@ async def restaurer(corbeille_id: str, db: AsyncSession = Depends(get_db)) -> di
     if entry.chemin_corbeille.startswith("smb://"):
         hote, partage, rel_cb = _parse_smb(entry.chemin_corbeille)
         _, _, rel_orig = _parse_smb(entry.chemin_origine)
-        src = await db.get(Source, entry.source_id) if entry.source_id else await _source_smb(db, hote)
+        src = await db.get(Source, entry.source_id) if entry.source_id else await _source_smb(db, hote, partage)
         ident, secret, dom = _creds(src)
         try:
             await smb_service.move_file(hote, partage, rel_cb, rel_orig, ident, secret, dom)

@@ -83,7 +83,7 @@ async def test_la_synchro_ne_marque_pas_absents_les_documents_d_un_dossier_non_l
     marquer = AsyncMock(side_effect=lambda absents: len(absents))
     with patch.object(smb_service, "walk_files", AsyncMock(return_value=distants)), \
          patch.object(sync_service, "_lister_index", AsyncMock(return_value=indexes)), \
-         patch.object(sync_service, "_appliquer_deplacements", AsyncMock(return_value=0)), \
+         patch.object(sync_service, "_appliquer_deplacements", AsyncMock(return_value=0)),          patch.object(sync_service, "_rattacher_differes", AsyncMock(return_value=0)), \
          patch.object(sync_service, "_marquer_absents", marquer), \
          patch.object(sync_service, "_reactiver", AsyncMock(return_value=0)):
         r = await sync_service.synchroniser(src, "homes", "/Tom", "p")
@@ -98,7 +98,7 @@ async def test_sans_dossier_non_lu_le_recapitulatif_ne_change_pas():
     distants = smb_service.FichiersSMB([{"rel": "/Tom/a.pdf", "taille": 10, "mtime": None}])
     with patch.object(smb_service, "walk_files", AsyncMock(return_value=distants)), \
          patch.object(sync_service, "_lister_index", AsyncMock(return_value={})), \
-         patch.object(sync_service, "_appliquer_deplacements", AsyncMock(return_value=0)), \
+         patch.object(sync_service, "_appliquer_deplacements", AsyncMock(return_value=0)),          patch.object(sync_service, "_rattacher_differes", AsyncMock(return_value=0)), \
          patch.object(sync_service, "_marquer_absents", AsyncMock(return_value=0)), \
          patch.object(sync_service, "_reactiver", AsyncMock(return_value=0)), \
          patch.object(sync_service, "_traiter_fichier", AsyncMock(return_value=False)), \
