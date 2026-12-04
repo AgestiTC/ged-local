@@ -273,3 +273,81 @@ async def test_disparu_reprend_l_adresse_d_une_copie_recente_sans_valeur(db_sess
     restants = set((await db_session.execute(select(Document.id))).scalars().all())
     assert recente.id not in restants, "la récente, sans valeur propre, est retirée"
     assert protegee.id in restants
+
+
+# ─── Étape 6 : un bloc par partage dans Paramètres › Sources ─────────────────────────────────────────────
+
+from services.sources_partages import (  # noqa: E402
+    ReglageRefuse, assembler, regler_partage, resume_recap, tableau_partages,
+)
+
+
+def test_compte_rendu_additionne_les_perimetres():
+    r = resume_recap({"/a": {"nouveaux": 2, "echecs": 1, "date": "2026-12-04T10:00"},
+                      "/b": {"nouveaux": 1, "absents": 3, "date": "2026-12-04T11:00"}})
+    assert (r["nouveaux"], r["absents"], r["echecs"], r["date"], r["perimetres"]) == (3, 3, 1, "2026-12-04T11:00", 2)
+    assert resume_recap(None) is None
+
+
+def test_un_partage_par_nom_sans_la_casse_suivis_d_abord():
+    out = assembler(
+        [{"partage": "homes", "suivi": True}, {"partage": "home", "suivi": False}],
+        ["homes", "music", "docker", "HOME"],
+        {"homes": {"fiches": 10}, "Music": {"fiches": 50}, "Scans_Epson": {"fiches": 4}},
+        {"music": "Docs-application"}, {"homes": 2})
+    assert [p["partage"] for p in out] == ["homes", "Music", "Scans_Epson", "docker", "home"]
+    par = {p["partage"]: p for p in out}
+    assert par["homes"]["en_cours"] == 2 and par["homes"]["sur_nas"] is True
+    assert par["Music"]["suivi_par"] == "Docs-application" and par["Music"]["suivi"] is False
+    assert par["Scans_Epson"]["sur_nas"] is False, "indexé mais disparu du NAS"
+    assert par["docker"]["fiches"] == 0
+    assert assembler([], None, {"x": {"fiches": 1}}, {}, {})[0]["sur_nas"] is None, "NAS injoignable : inconnu"
+
+
+@pytest.mark.asyncio
+async def test_tableau_et_reglages_d_une_source(db_session, monkeypatch):
+    from services import smb_service
+    tom = await _source(db_session, "Tom", age=20)
+    autre = await _source(db_session, "svc-ged", age=1)
+    db_session.add_all([SourcePartage(source_id=tom.id, partage="homes", suivi=True),
+                        SourcePartage(source_id=autre.id, partage="Formation", suivi=True)])
+    for i, ch in enumerate(["homes/Tom/a.pdf", "homes/MLB/b.pdf", "music/x.mp3"]):
+        db_session.add(Document(chemin=f"smb://192.168.42.200/{ch}", nom="f", extension="pdf",
+                                hash_sha256=str(i) * 64, taille_octets=100, statut="absent" if i == 2 else "enriched"))
+    await db_session.flush()
+
+    async def partages(*a, **k):
+        return ["homes", "music", "Formation", "docker"]
+    monkeypatch.setattr(smb_service, "list_shares", partages)
+    t = await tableau_partages(db_session, tom)
+    par = {p["partage"]: p for p in t["partages"]}
+    assert t["nas_joignable"] is True
+    assert (par["homes"]["fiches"], par["homes"]["volume"], par["homes"]["suivi"]) == (2, 200, True)
+    assert (par["music"]["absentes"], par["music"]["suivi"]) == (1, False)
+    assert par["Formation"]["suivi_par"] == "svc-ged"
+
+    with pytest.raises(ReglageRefuse, match="déjà suivi par la source « svc-ged »"):
+        await regler_partage(db_session, tom, "formation", suivi=True)
+    sp = await regler_partage(db_session, tom, "music", suivi=True, intervalle_minutes=1440, intervalle_fourni=True)
+    assert (sp.partage, sp.suivi, sp.intervalle_minutes, sp.decouverte) == ("music", True, 1440, True)
+    sp = await regler_partage(db_session, tom, "homes", suivi=False)
+    assert sp.suivi is False
+    assert (await db_session.execute(select(Document).where(Document.chemin.like("%/homes/%")))).scalars().all(), \
+        "ne plus suivre ne retire aucune fiche"
+    with pytest.raises(ReglageRefuse):
+        await regler_partage(db_session, tom, "a/b", suivi=True)
+
+
+@pytest.mark.asyncio
+async def test_nas_injoignable_le_tableau_s_affiche_quand_meme(db_session, monkeypatch):
+    from services import smb_service
+    tom = await _source(db_session, "Tom")
+    db_session.add(Document(chemin="smb://192.168.42.200/photo/a.jpg", nom="a.jpg", extension="jpg", hash_sha256="a" * 64))
+    await db_session.flush()
+
+    async def panne(*a, **k):
+        raise OSError("down")
+    monkeypatch.setattr(smb_service, "list_shares", panne)
+    t = await tableau_partages(db_session, tom)
+    assert t["nas_joignable"] is False and "injoignable" in t["erreur_nas"]
+    assert [(p["partage"], p["fiches"], p["sur_nas"]) for p in t["partages"]] == [("photo", 1, None)]

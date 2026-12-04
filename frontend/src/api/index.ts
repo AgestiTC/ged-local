@@ -1237,6 +1237,33 @@ export interface SyncDossier {
 export interface IndexedNode { chemin: string; nom: string; nb: number; enfants: IndexedNode[] }
 export interface IndexedTree { racine: string; nb_documents: number; arbre: IndexedNode[] }
 
+/** Un partage d'une source SMB, tel que Paramètres › Sources l'affiche (plan partages NAS, étape 6). */
+export interface PartageSource {
+  partage: string
+  suivi: boolean
+  /** Libellé de l'AUTRE source du même NAS qui suit ce partage (un partage n'a qu'une source lectrice). */
+  suivi_par: string | null
+  /** null = NAS injoignable, on ne sait pas. */
+  sur_nas: boolean | null
+  fiches: number; volume: number; absentes: number; erreurs: number
+  /** null = la fréquence de la source. */
+  intervalle_minutes: number | null
+  profil: string
+  etat: 'ok' | 'injoignable'
+  erreur: string | null; erreur_depuis: string | null
+  dernier_sync: string | null
+  recap: { nouveaux: number; modifies: number; deplaces: number; absents: number; revenus: number
+           echecs: number; nb_dossiers_illisibles: number; date: string | null; perimetres: number } | null
+  en_cours: number
+}
+
+export interface TableauPartages {
+  nas_joignable: boolean
+  erreur_nas: string | null
+  intervalle_source: number | null
+  partages: PartageSource[]
+}
+
 export const sourcesApi = {
   list: () => apiClient.get<{ sources: Source[] }>('/sources').then(r => r.data.sources),
   create: (s: SourceInput) => apiClient.post<Source>('/sources', s).then(r => r.data),
@@ -1276,6 +1303,13 @@ export const sourcesApi = {
   // Documents 'absent' (disparus du NAS) d'une source, et purge de l'index (ne touche aux fichiers).
   absents: (id: string) =>
     apiClient.get<{ total: number; documents: Array<{ id: string; nom: string; chemin: string; date: string | null }> }>(`/sources/${id}/absents`).then(r => r.data),
+  // Plan partages NAS, étape 6 : un bloc par partage.
+  partages: (id: string) => apiClient.get<TableauPartages>(`/sources/${id}/partages`).then(r => r.data),
+  reglerPartage: (id: string, partage: string, reglage: { suivi?: boolean; intervalle_minutes?: number | null }) =>
+    apiClient.patch<{ partage: string; suivi: boolean; intervalle_minutes: number | null }>(
+      `/sources/${id}/partages`, { partage, ...reglage }).then(r => r.data),
+  syncPartage: (id: string, partage: string) =>
+    apiClient.post<{ job_ids: string[]; nb: number; message: string }>(`/sources/${id}/partages/sync`, { partage }).then(r => r.data),
   purgeAbsents: (id: string, ids: string[], tout = false) =>
     apiClient.post<{ retires: number }>(`/sources/${id}/purge-absents`, { ids, tout }).then(r => r.data),
   indexed: (id: string) =>

@@ -425,7 +425,15 @@ des compteurs, ensuite pour de bon, par lots annulables.
   voir le relevé complémentaire du § 5).
 - **Hors périmètre** : aucun déplacement ni suppression de fichier sur le NAS.
 
-> **Outil codé et éprouvé sur une copie de la prod (v1.287.0, 04/12/2026) — PAS encore appliqué en prod.**
+> ✅ **APPLIQUÉE EN PROD le 04/12/2026** (GO de Thomas). Suivi de `home` coupé avant ; sauvegarde
+> `/opt/docflow/backups/avant-fusion-2026-12-04.dump` (5,5 Go, relue) ; simulation 69 900 paires, 0 collision ;
+> essai `--limite 400` contrôlé ; passage complet 69 500 en ≈ 50 min, l'appli en service. Contrôle final par
+> chemin relatif sur 132 656 fichiers : **0 texte, 0 fiche IA, 0 vecteur perdu**, 0 fiche sous `home`, 0 en
+> double, 0 copie orpheline ; 298 632 → 229 118 fiches ; journal `fusion_fiches` = 69 900 lignes ; 2 lignes
+> d'audit. Reportés sur `homes/Tom` : texte 9 119, fiche IA 9 118, vecteurs 96 050 lignes (17 082 fiches),
+> versions 257 ; 9 133 statuts relevés.
+>
+> **Outil codé et éprouvé sur une copie de la prod (v1.287.0, 04/12/2026).**
 > `python -m outils.fusion_partages --hote 192.168.42.200` (simulation, défaut) puis
 > `--appliquer --attendu <paires>` (refusé si la base a bougé depuis la simulation ; `--limite N` pour un essai).
 > Par lots de 200, une transaction par lot ; interrompue, elle reprend là où elle en était ; une ligne de
@@ -460,6 +468,18 @@ se voit d'un coup d'œil.
 - **Acceptation** : les neuf partages apparaissent avec les compteurs du relevé ; cesser de suivre
   un partage arrête ses synchros sans retirer ses fiches ; l'écran marche par les deux routes
   d'accès (https et http).
+
+> **Fait (v1.288.0, 04/12/2026).** Sous chaque source SMB de la GED, une ligne repliée : « N partage(s)
+> suivi(s) sur M », en rouge avec les noms des partages en panne (ou « NAS injoignable »). Dépliée : un
+> tableau, une ligne par partage connu — réglé, vu sur le NAS ou présent dans l'index —, avec suivi (case),
+> fiches, volume, disparues, dernière synchro et son bilan (échecs d'abord), synchros en cours, fréquence
+> (« Comme la source » ou la sienne) et « Synchroniser » ce partage seul. Un partage suivi par une AUTRE
+> source du NAS affiche « par <source> » sans case (une seule source lectrice, décision 2) ; le régler ici
+> est refusé (409). « Ne plus suivre » demande confirmation et ne retire aucune fiche.
+> API : `GET /sources/{id}/partages` (NAS interrogé 10 s au plus ; injoignable, la liste vient des réglages
+> et de l'index), `PATCH /sources/{id}/partages` `{partage, suivi?, intervalle_minutes?}`,
+> `POST /sources/{id}/partages/sync` `{partage}`. Aucune API de contexte sécurisé : marche en http comme en
+> https. Vérifié dans l'appli (pile jetable, NAS injoignable simulé).
 
 ### Étape 7 — Profil de traitement par partage
 

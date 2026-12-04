@@ -305,12 +305,11 @@ fiches absentes à regarder avant toute purge. Compte NAS dédié **`SVR-GED`** 
   compte rendu par partage, partage en panne signalé une fois. *(4a v1.285.0, 04/12 : tout cela, plus la
   découverte coupée pour `homes`/`home` ; 4b + 4c v1.286.0 : une source lectrice par partage, déplacement
   en deux temps recollé au lieu d'« absente + nouvelle ».)*
-- [~] **Étape 5 — Fusion de `home` dans `homes/Tom`** (simulation, puis lots annulables ; l'index
-  perd environ 69 900 fiches, aucun document). **À faire avant** de passer la source sur `SVR-GED`.
-  *(v1.287.0, 04/12 : outil `python -m outils.fusion_partages` codé, testé sur une COPIE de la prod
-  (69 899 paires fusionnées, aucune fiche IA ni vecteur perdu). **Reste : l'appliquer en prod — GO
-  explicite de Thomas**, après sauvegarde de la base.)*
-- [ ] **Étape 6 — Paramètres › Sources : un bloc par partage.**
+- [x] **Étape 5 — Fusion de `home` dans `homes/Tom`** *(faite en prod le 04/12/2026, GO de Thomas : sauvegarde
+  `/opt/docflow/backups/avant-fusion-2026-12-04.dump`, essai 400 puis 69 500 ; 69 900 fiches retirées,
+  0 texte / fiche IA / vecteur perdu sur 132 656 fichiers, 0 copie orpheline ; 298 632 → 229 118 fiches ;
+  `home` n'est plus suivi. Outil v1.287.0.)*
+- [x] **Étape 6 — Paramètres › Sources : un bloc par partage.** *(v1.288.0, 04/12 : tableau par partage sous chaque source, suivi / fréquence / synchroniser un partage, pannes en rouge.)*
 - [ ] **Étape 7 — Profil de traitement par partage** (tout traiter, catalogue seul, sans IA).
 - [ ] **Étape 8 — Vérification sur copie de prod, bascule, documentation.**
 - [x] **Purger 193 fiches absentes de `Partage-Nas-Mato`** *(accord de Thomas, faite le 04/12 : 193 retirées de l'index, aucun fichier touché)* :

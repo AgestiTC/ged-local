@@ -42,3 +42,20 @@ nouveau plus tard. Un gros dossier peut prendre une minute.
 
 La colonne **Surveillance** reste disponible : « Surveiller » fait comparer ce dossier au NAS tout seul, à la
 fréquence choisie.
+
+## Dans les Sources : les partages du NAS
+
+Sous chaque source réseau, une ligne résume ses partages : combien sont **suivis**, et ceux **en panne**
+(en rouge). Cliquez-la pour voir le tableau :
+
+- **Suivi** : cochez pour que Matothèque compare ce partage au NAS à chaque synchro ; décochez pour l'arrêter.
+  Ne plus suivre **ne retire rien** de l'index et ne touche à aucun fichier. « par … » : un autre compte du
+  NAS lit déjà ce partage.
+- **Fiches**, **Volume** : ce que l'index connaît de ce partage.
+- **Dernière synchro** : quand, et ce qu'elle a trouvé ; « ⚠ en échec » en rouge, les fichiers seront retentés.
+- **Fréquence** : « Comme la source » ou une fréquence propre à ce partage.
+- La flèche ↻ synchronise **ce partage seul**, tout de suite.
+
+Un partage **en panne** (le NAS ne le montre plus, ou le compte ne peut plus le lire) n'est plus synchronisé
+et **aucune de ses fiches n'est marquée disparue** : il repart seul quand il répond de nouveau.
+
