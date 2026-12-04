@@ -7,13 +7,23 @@
  */
 import { useEffect, useState } from 'react'
 import { AlertTriangle, ChevronDown, ChevronRight, RefreshCw } from 'lucide-react'
-import { sourcesApi, extractApiError, type PartageSource, type Source, type TableauPartages } from '../../api'
+import {
+  sourcesApi, extractApiError, type PartageSource, type ProfilPartage, type Source, type TableauPartages,
+} from '../../api'
 import { useToast } from '../common/Toast'
 import { confirmerTexte } from '../common/Confirmation'
 import { tailleLisible } from '../../utils/formatInventaire'
 import { INTERVALLES, depuis } from './sourcesFormat'
 
 const nombre = (n: number) => n.toLocaleString('fr-FR')
+
+/** Les profils de traitement (étape 7) : ce que la synchro fait d'un fichier qui arrive dans le partage. */
+export const PROFILS: { valeur: ProfilPartage; label: string; aide: string }[] = [
+  { valeur: 'complet', label: 'Tout traiter', aide: 'Texte, fiche IA (catégorie, résumé, tags) et recherche par le sens.' },
+  { valeur: 'sans_ia', label: 'Texte sans IA',
+    aide: 'Texte et étiquettes lus (recherche par les mots), aucune IA : ni fiche, ni transcription, ni vecteurs.' },
+  { valeur: 'catalogue', label: 'Catalogue seul', aide: "Nom, taille et date seulement : le fichier n'est même pas lu." },
+]
 
 /** Le bilan de la dernière synchro d'un partage, en une ligne ; les échecs d'abord. */
 export function bilanPartage(p: PartageSource): string | null {
@@ -52,13 +62,18 @@ export default function PartagesSource({ source }: { source: Source }) {
 
   useEffect(() => { charger() }, [source.id])  // eslint-disable-line react-hooks/exhaustive-deps
 
-  const regler = async (p: PartageSource, reglage: { suivi?: boolean; intervalle_minutes?: number | null }) => {
+  const regler = async (p: PartageSource,
+                        reglage: { suivi?: boolean; intervalle_minutes?: number | null; profil?: ProfilPartage }) => {
     if (reglage.suivi === false && !await confirmerTexte(
       `Ne plus suivre « ${p.partage} » ?\nSes synchros s'arrêtent. Ses ${nombre(p.fiches)} fiche(s) restent dans l'index : `
       + 'rien n\'est retiré, aucun fichier n\'est touché.', 'Ne plus suivre')) return
     setOccupe(p.partage)
     try {
       await sourcesApi.reglerPartage(source.id, p.partage, reglage)
+      if (reglage.profil) {
+        toast.success(`« ${p.partage} » : ${PROFILS.find(x => x.valeur === reglage.profil)?.label}. Vaut pour les `
+          + "fichiers qui arrivent : rien de déjà indexé n'est retraité.")
+      }
       await charger()
     } catch (e) {
       toast.error(extractApiError(e))
@@ -103,6 +118,7 @@ export default function PartagesSource({ source }: { source: Source }) {
                 <th className="font-normal py-1 pr-2 text-right">Volume</th>
                 <th className="font-normal py-1 pr-2">Dernière synchro</th>
                 <th className="font-normal py-1 pr-2">Fréquence</th>
+                <th className="font-normal py-1 pr-2">Traitement</th>
                 <th className="font-normal py-1" />
               </tr>
             </thead>
@@ -150,6 +166,18 @@ export default function PartagesSource({ source }: { source: Source }) {
                           className="text-xs border border-gray-200 rounded px-1 py-0.5 bg-white text-gray-700">
                           <option value="">Comme la source ({defaut})</option>
                           {INTERVALLES.map(i => <option key={i.min} value={i.min}>{i.label}</option>)}
+                        </select>
+                      )}
+                    </td>
+                    <td className="py-1 pr-2">
+                      {p.suivi && (
+                        <select value={p.profil} disabled={occupe === p.partage}
+                          aria-label={`Traitement de ${p.partage}`}
+                          title={PROFILS.find(x => x.valeur === p.profil)?.aide}
+                          onChange={e => regler(p, { profil: e.target.value as ProfilPartage })}
+                          className={`text-xs border border-gray-200 rounded px-1 py-0.5 bg-white ${
+                            p.profil === 'complet' ? 'text-gray-700' : 'text-amber-700'}`}>
+                          {PROFILS.map(x => <option key={x.valeur} value={x.valeur} title={x.aide}>{x.label}</option>)}
                         </select>
                       )}
                     </td>

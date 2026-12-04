@@ -610,22 +610,24 @@ class PartageReglage(BaseModel):
     partage: str = Field(min_length=1, max_length=255)
     suivi: bool | None = None
     intervalle_minutes: int | None = Field(default=None, description="vide = la fréquence de la source ; 0 = jamais")
+    profil: str | None = Field(default=None, description="complet | sans_ia | catalogue — vaut pour ce qui arrive")
 
 
 @router.patch("/sources/{source_id}/partages", tags=["Sources"])
 async def regler_partage(source_id: str, body: PartageReglage, db: AsyncSession = Depends(get_db)) -> dict:
-    """Suivre / ne plus suivre un partage, ou régler sa fréquence. Ne plus suivre arrête ses synchros sans
-    retirer ses fiches de l'index."""
+    """Suivre / ne plus suivre un partage, régler sa fréquence ou son profil de traitement. Ne plus suivre
+    arrête ses synchros sans retirer ses fiches ; changer de profil ne retraite rien de déjà indexé."""
     from services import sources_partages
     src = _smb_ged(_pour_la_ged(await _get(db, source_id)))
     try:
         sp = await sources_partages.regler_partage(
             db, src, body.partage, suivi=body.suivi, intervalle_minutes=body.intervalle_minutes,
-            intervalle_fourni="intervalle_minutes" in body.model_fields_set)
+            intervalle_fourni="intervalle_minutes" in body.model_fields_set, profil=body.profil)
     except sources_partages.ReglageRefuse as e:
         raise HTTPException(status_code=409, detail=str(e))
     await db.commit()
-    return {"partage": sp.partage, "suivi": sp.suivi, "intervalle_minutes": sp.intervalle_minutes}
+    return {"partage": sp.partage, "suivi": sp.suivi, "intervalle_minutes": sp.intervalle_minutes,
+            "profil": sp.profil}
 
 
 class PartageSync(BaseModel):

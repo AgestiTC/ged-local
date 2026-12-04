@@ -40,7 +40,7 @@ from models.metadata import MetadonneeIA
 from models.source import Source
 from models.version import Version
 from models.embedding import Embedding
-from services import corrections
+from services import corrections, sources_partages
 from services.extraction import MARQUE_ANCIEN_RESUME
 from services.job_handlers import ECHECS_ENRICH_MAX, TYPES_ENRICH
 
@@ -721,6 +721,7 @@ def _a_reenrichir():
         .where(Document.statut != "catalogued")
         .where(Document.doublon_de.is_(None))      # une copie suit son original : pas de 2ᵉ analyse
         .where(MetadonneeIA.categorie.is_(None))   # pas de méta OU méta vide (sans catégorie)
+        .where(~sources_partages.ia_coupee(Document.chemin))  # partage « sans IA » / « catalogue »
     )
 
 
@@ -789,6 +790,7 @@ def _a_vectoriser():
         .where(Document.doublon_de.is_(None))
         .where(sans_vecteurs)
         .where(~Document.id.in_(en_file))
+        .where(~sources_partages.ia_coupee(Document.chemin))  # partage « sans IA » / « catalogue »
     )
 
 

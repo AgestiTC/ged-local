@@ -176,6 +176,7 @@ async def test_synchro_de_la_racine_ne_lit_que_les_fichiers_de_racine():
          patch.object(sync_service, "_lister_index", lister_index), \
          patch.object(sync_service, "_lister_smb", AsyncMock(side_effect=AssertionError("pas de parcours récursif"))), \
          patch.object(sync_service, "_traiter_fichier", AsyncMock(return_value=False)) as traiter, \
+         patch.object(sync_service, "_profil_partage", AsyncMock(return_value="complet")), \
          patch.object(sync_service, "_appliquer_deplacements", AsyncMock(return_value=0)), \
          patch.object(sync_service, "_marquer_absents", AsyncMock(return_value=0)), \
          patch.object(sync_service, "_reactiver", AsyncMock(return_value=0)), \
