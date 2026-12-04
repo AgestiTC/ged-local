@@ -1,6 +1,8 @@
 # Plan — Gestion des partages NAS dans la GED
 
-> **État au 18/11/2026** : **en pause**, rien n'est codé. Entre-temps, le Rangement est passé par SMB avec son propre compte `svc-rangement` ([plan-rangement-sources-smb.md](plan-rangement-sources-smb.md)) : à relire avant de reprendre.
+> **État au 04/12/2026** : étape 1 ✅ (relevé contradictoire, § 5 bis), étape 2 ✅ (conception arrêtée, § 6). Rien n'est encore codé.
+>
+> *18/11/2026* : **en pause**, rien n'est codé. Entre-temps, le Rangement est passé par SMB avec son propre compte `svc-rangement` ([plan-rangement-sources-smb.md](plan-rangement-sources-smb.md)) : à relire avant de reprendre.
 
 > **Statut** : réflexion, rien n'est codé (13/11/2026). Demande de Thomas : (1) voir ce qui est
 > indexé aujourd'hui et le résumer ; (2) prévoir comment récupérer ces informations dans une
@@ -214,6 +216,70 @@ renommé, déplacé hors des partages suivis, ou supprimé. **Ne rien purger** t
 dit ce qu'il est advenu de ce dossier le 12/11 : s'il a été renommé, ses fiches (texte, fiche IA)
 sont à rattacher à la nouvelle adresse, pas à effacer.
 
+## 5 bis. Relevé contradictoire du 04/12/2026 (étape 1 — ✅ faite)
+
+Prod v1.283.0, en lecture seule : transaction SQL `READ ONLY`, listage SMB des partages et de leur racine,
+et, pour P6, comparaison **nom + taille** (aucun fichier ouvert). **284 238 fiches, 1 101 Go.**
+
+### Les sources ont changé depuis le 13/11
+
+| Source | Compte | Usage | Synchro |
+|---|---|---|---|
+| NAS-MATO | `Tom` | GED | 60 min |
+| NAS-MATO | `svc-rangement` | Rangement | — |
+| **Docs-application** | **`svc-ged`** | GED | aucune |
+| Google Drive | (compte Google) | GED | aucune |
+
+**Le compte dédié à la GED existe : il s'appelle `svc-ged`** (et non `SVR-GED` comme écrit en P8). Il sert
+aujourd'hui une seule source, « Docs-application » (relevé de la doc des applis). Ce qu'il voit :
+
+| Lisible par `svc-ged` | Illisible par `svc-ged` |
+|---|---|
+| `Associations`, `Partage-Nas-Mato`, **`docker`**, `home` (= SON dossier, **vide**) | `homes`, `music`, `photo`, `Scan`, `Formation`, et tout le reste |
+
+Deux conséquences, qui confirment P8 : (1) passer NAS-MATO sur `svc-ged` aujourd'hui rendrait illisibles
+`homes`, `music`, `photo` et `Scan`, et ferait voir un `home` vide (69 892 fiches « absentes ») ; (2)
+`svc-ged` lit `docker`, qui contient les données de 32 applications (coffre de mots de passe, Gitea…) :
+c'est un droit à **retirer** — la GED n'en a aucun besoin.
+
+### Index face au NAS, partage par partage
+
+| Partage | Fiches (hors absentes) | Erreurs | Racine du NAS | Écart |
+|---|---:|---:|---|---|
+| `homes` | 185 661 | 20 | 24 dossiers | 19 dossiers de comptes jamais indexés (comptes techniques : `svc-ged`, `srvplex`, `scan`…) — normal |
+| `home` | 69 892 | 271 | 24 dossiers, 9 fichiers | = `homes/Tom` (relevé du 13/11) ; 315 synchros en 3 jours pour rien |
+| `music` | 23 668 | 9 | 7 dossiers | **3 dossiers jamais découverts** (`Musiques`, 2 albums récents) |
+| `photo` | 2 592 | 1 | 4 dossiers, 5 fichiers | les 5 fichiers de racine font **175 échecs en 3 jours** |
+| `Partage-Nas-Mato` | 1 733 | 85 | 8 dossiers | **3 dossiers jamais découverts** (`[CHNITO]`, `[Famille-Berthommé]`, `[Famille-CLEMENT]`) ; 193 absentes |
+| `Scan` | 25 | 0 | 5 dossiers, 13 fichiers | **13 PDF de racine et 3 dossiers jamais indexés** (`Brother`, `Contrats`, `FACTURE`*) |
+| `Scans_Epson` | 4 | 0 | — | **le partage n'existe plus** sur le NAS ; 35 échecs en 3 jours |
+| `Associations` | 2 | 0 | 1 dossier | — |
+| `Formation` | 1 | 0 | 1 dossier | — |
+
+\* L'index écrit `Scan/facture`, le NAS montre `FACTURE` : SMB ne distingue pas la casse. **Toute
+comparaison de noms de dossiers doit ignorer la casse**, sinon un dossier passe pour « nouveau » et « disparu ».
+
+**Toutes les synchros en échec (210 en 3 jours) viennent de deux causes seulement** : les fichiers de racine
+de `photo` et le partage `Scans_Epson` disparu. Le reste (1 043 synchros) réussit.
+
+Partages visibles et **jamais indexés** : `Applications` (54 dossiers d'installateurs et d'outils),
+`Partage-Geco`, `Rapport-PDF` (les exports PDF de Matothèque elle-même), `docker`, `media`, `surveillance`,
+`TimeMachine`. Illisibles même pour `Tom` : `ActiveBackupforBusiness`, `Bkp`, `HA-Data`, `MailPlus`,
+`PlexMediaServer`, `ha-backups`, `script`.
+
+### P6 tranché sur les chiffres : les 191 fiches « absentes » sont des doublons périmés
+
+Les 191 fichiers de `[MaTo]/Dossier mariage` n'ont pas disparu : le 12/11, ils ont été **déplacés** dans
+`[MaTo]/Dossier mariage/Photos-Mathilde/qualité Google/…` (191 sur 191 retrouvés, même nom et même taille).
+La synchro les y a **déjà indexés** : 188 fiches cataloguées et 3 enrichies (avec leur fiche IA). Les
+anciennes fiches n'ont rien de plus (aucune fiche IA sauf ces 3, dont les nouvelles ont aussi la leur).
+**Les purger ne perd rien.** Restent 2 fiches de `[MaTo]/MLB` (un xlsx, un pdf), absentes depuis le 12/10 et
+retrouvées nulle part.
+
+Ce cas montre un vrai manque : **un déplacement sur le NAS devient « 1 absente + 1 nouvelle »**, et la
+nouvelle repart de zéro (texte, fiche IA, vecteurs perdus pour elle). Ici sans dommage (des photos
+cataloguées) ; sur des documents enrichis, ce serait du travail d'IA à refaire. Voir l'étape 4.
+
 ## 6. Étapes
 
 ### Étape 1 — Relevé contradictoire : l'index face au NAS réel
@@ -225,6 +291,9 @@ Lecture seule, comptages et noms de dossiers seulement, aucun document ouvert.
 - **Acceptation** : un tableau par partage (indexé / présent / écart) ajouté à ce plan ; le compte
   de `home` est identifié ; P2, P3 et P6 peuvent être tranchées sur des chiffres.
 
+> ✅ **Faite le 04/12/2026** : § 5 bis (tableau par partage, compte `svc-ged` et ses droits, P6 tranché :
+> les 191 absentes sont des doublons périmés d'un déplacement).
+
 ### Étape 2 — Conception du partage suivi
 
 Arrêter le modèle : table des partages sous la source, ses réglages (suivi, fréquence, profil de
@@ -233,6 +302,64 @@ fonctions qui raisonnent par hôte à corriger. Dire comment l'inventaire du Ran
 (`inv_emplacements`, étape 4 de son plan) partage la même liste de partages.
 - **Acceptation** : une décision d'architecture écrite dans ce plan, avec ce qu'elle écarte ;
   chaque réglage actuel a une place dans le nouveau modèle ; P1 tranchée.
+
+> ✅ **Conception arrêtée le 04/12/2026** (sur les chiffres du § 5 bis ; Thomas a délégué les choix
+> recommandés). Ce qu'elle décide, et ce qu'elle écarte :
+>
+> **1. Une table `source_partages`** (une ligne par partage d'une source SMB) : `source_id` (FK, `ON DELETE
+> CASCADE`), `partage`, `suivi` (bool), `intervalle_minutes` (vide = celui de la source), `profil`
+> (`complet` | `catalogue` | `sans_ia`, lu à l'étape 7), `etat` (`ok` | `injoignable`) + `erreur` +
+> `erreur_depuis`, `dernier_sync`, `dernier_recap` (JSONB, par dossier). Unique `(source_id, partage)`.
+> Écarté : une source par partage (§ 3) ; une colonne `source_id` sur `documents` (l'adresse `smb://hôte/
+> partage/…` porte déjà le partage — rien à réécrire sur 284 000 fiches).
+>
+> **2. Un partage suivi n'a qu'UNE source lectrice par hôte** (vérifié à l'écriture). Les sept recherches
+> « la source de cet hôte » (`corbeille.py`, `file_access.py`, `job_handlers.py` ×2, `scan_service.py`,
+> `sources.py` ×2) passent par une seule fonction `source_lectrice(hôte, partage)` : la source qui suit ce
+> partage, sinon — partage non suivi — la règle d'aujourd'hui (la plus ancienne source GED de l'hôte). Cela
+> règle un risque relevé le 04/12 : « Synchroniser » sur la source *Docs-application* (`svc-ged`) parcourrait
+> aujourd'hui TOUT l'index de l'hôte avec un compte qui ne lit ni `homes` ni `music` (`_scopes_indexes`
+> filtre par hôte, pas par source).
+>
+> **3. Ce qui devient des réglages actuels.** `sync_dossiers` reste tel quel (ses clés sont déjà
+> « partage/dossier »). `dernier_sync_recap` (clés « /dossier » sans le partage : `/Tom` de `home` et de
+> `homes` s'écrasent) est remplacé par `source_partages.dernier_recap` ; l'ancienne colonne reste lue pour
+> l'affichage jusqu'à l'étape 8. `sync_intervalle_minutes` de la source reste le défaut.
+>
+> **4. Découverte depuis la racine du partage**, plus depuis l'index : périmètres = dossiers de la racine du
+> NAS ∪ dossiers déjà indexés (pour voir encore disparaître un dossier) ; les **fichiers de racine** forment
+> un périmètre « racine, non récursif » ; noms comparés **sans la casse** (`Scan/FACTURE` = `facture`).
+> Effets attendus sur le relevé : +3 dossiers dans `Partage-Nas-Mato`, +3 dans `music`, +3 et 13 PDF dans
+> `Scan` ; plus aucun échec sur `photo`.
+>
+> **5. Panne d'un partage** (absent de la liste du NAS, ou racine illisible) : `etat = injoignable`, signalé
+> **une fois** (cloche) au passage à l'état, aucune synchro mise en file, **aucune fiche marquée absente**.
+> Il redevient `ok` seul quand il répond. C'est le cas de `Scans_Epson` aujourd'hui.
+>
+> **6. Déplacement en deux temps** (cas du mariage, § 5 bis) : l'appariement existant (`_apparier_deplaces`,
+> même nom et taille, unique des deux côtés) ne voit qu'une passe ; une copie puis une suppression vues à
+> deux passes donnent « absente + nouvelle ». Ajout à l'étape 4 : avant de marquer une fiche absente,
+> chercher dans le MÊME partage une fiche présente unique de même nom et taille, apparue depuis moins de
+> 30 jours ; si elle existe, **fusionner** (la routine de fusion de paires de l'étape 5 : on garde la fiche
+> présente, on y reporte texte, fiche IA, vecteurs, versions, liens) au lieu de laisser un doublon absent.
+>
+> **7. Partages suivis (P3, sur les chiffres)** : `homes`, `music`, `photo`, `Partage-Nas-Mato`, `Scan`,
+> `Associations`, `Formation`. **Plus suivis** : `home` (étape 5), `Scans_Epson` (disparu du NAS ; ses
+> 4 fiches restent jusqu'à décision). **Jamais suivis par défaut** (visibles, « non suivi » à l'écran) :
+> `docker` (données d'applications, dont un coffre de mots de passe), `surveillance` (caméras),
+> `TimeMachine`, `media` (P3), `Rapport-PDF` (les exports de Matothèque : l'indexer ferait une boucle),
+> `Applications` (installateurs), `Partage-Geco` (données d'une autre activité : à Thomas d'en décider).
+>
+> **8. Le compte `svc-ged` (P8)** : la bascule de NAS-MATO de `Tom` vers `svc-ged` exige, dans DSM, la
+> **lecture** sur les 7 partages suivis, `homes` compris **avec** ses sous-dossiers `Tom`, `tclement`, `MLB`,
+> `admin`, `julie` ; le **retrait** de la lecture sur `docker` ; l'**écriture** limitée à `Scan` (classement des
+> scans) et au dossier de la corbeille. Et **après** l'étape 5 (sinon `home` vide = 69 892 absentes).
+>
+> **9. Le Rangement reste indépendant.** Ses emplacements (`inv_emplacements.source_id` + `partage`) passent
+> par SA source (`svc-rangement`, usage `rangement`), que `source_lectrice` n'utilise jamais. Le seul contrat
+> commun est l'adresse `smb://hôte/partage/chemin` (`chemins.py`) : un rangement dans un partage suivi est vu
+> par la synchro comme un déplacement (point 6). Écarté : partager la table entre les deux usages — un même
+> partage peut être suivi par la GED et rangé par le Rangement, avec deux comptes différents.
 
 ### Étape 3 — Schéma et rétro-remplissage depuis l'index
 

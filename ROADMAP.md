@@ -289,13 +289,17 @@ fiches en double). Décisions P1 à P6 tranchées par Thomas le 13/11/2026 : lis
 la source, `home` fusionné dans `homes`, musique en catalogue seul, images décrites à la demande,
 fiches absentes à regarder avant toute purge. Compte NAS dédié **`SVR-GED`** en lecture (P8).
 
-- [~] **Étape 1 — Relevé contradictoire, index face au NAS réel** *(lecture seule)*. Fait le
-  13/11 : compteurs par partage, compte derrière `home` (Tom), détail des 193 absents. Reste : les
-  partages et dossiers que le NAS expose et que l'index ignore, le sort de `Scans_Epson`.
-- [ ] **Compte `SVR-GED`** *(Thomas, sur le NAS)* : créer le compte, lecture seule sur les
-  partages suivis, puis l'essayer sur une source de test avant de toucher à « NAS-MATO ».
-- [ ] **Étape 2 — Conception du partage suivi** (table sous la source ; articulation avec
-  l'inventaire du Rangement).
+- [x] **Étape 1 — Relevé contradictoire, index face au NAS réel** *(lecture seule)*. Fait le
+  13/11 puis **complété le 04/12** (plan § 5 bis) : 7 dossiers et 13 PDF de racine jamais découverts
+  (`Partage-Nas-Mato`, `music`, `Scan`), `Scans_Epson` disparu du NAS, toutes les synchros en échec
+  dues à 2 causes (racine de `photo`, `Scans_Epson`), compte `svc-ged` trouvé et ses droits relevés.
+- [ ] **Droits du compte `svc-ged`** *(Thomas, dans DSM — le compte existe déjà, nommé `svc-ged` et non
+  `SVR-GED`)* : lecture sur `homes` (avec `Tom`, `tclement`, `MLB`, `admin`, `julie`), `music`, `photo`,
+  `Scan`, `Formation` ; **retirer** la lecture sur `docker` ; écriture limitée à `Scan` et à la corbeille.
+  Ne basculer NAS-MATO dessus qu'**après** l'étape 5.
+- [x] **Étape 2 — Conception du partage suivi** (04/12, plan § 6 étape 2) : table `source_partages`,
+  une source lectrice par partage (`source_lectrice`, remplace 7 recherches par hôte), découverte depuis la
+  racine sans casse, panne signalée une fois, déplacement en deux temps fusionné, Rangement indépendant.
 - [ ] **Étape 3 — Schéma et rétro-remplissage depuis l'index** (aucune fiche modifiée).
 - [ ] **Étape 4 — Synchronisation par partage** : découverte depuis la racine, fichiers de racine,
   compte rendu par partage, partage en panne signalé une fois.
@@ -304,8 +308,10 @@ fiches absentes à regarder avant toute purge. Compte NAS dédié **`SVR-GED`** 
 - [ ] **Étape 6 — Paramètres › Sources : un bloc par partage.**
 - [ ] **Étape 7 — Profil de traitement par partage** (tout traiter, catalogue seul, sans IA).
 - [ ] **Étape 8 — Vérification sur copie de prod, bascule, documentation.**
-- [ ] **À trancher avec Thomas** : qu'est devenu `[MaTo]/Dossier mariage` le 12/11 (191 fiches
-  marquées absentes ce jour-là) — rattacher ou purger.
+- [ ] **Purger 193 fiches absentes de `Partage-Nas-Mato`** *(accord de Thomas — écriture en prod)* :
+  tranché sur les chiffres le 04/12, les 191 de `[MaTo]/Dossier mariage` sont des doublons périmés (les
+  photos ont été déplacées dans `Photos-Mathilde/qualité Google/` et y sont déjà indexées, rien n'est
+  perdu) ; 2 de `[MaTo]/MLB` introuvables depuis le 12/10.
 - [ ] **Pour le Rangement** *(étape 8 de son plan)* : renommer fichiers et dossiers de musique
   d'après les albums, l'IA proposant l'album quand les étiquettes manquent — demande de Thomas du
   13/11 (P4).
