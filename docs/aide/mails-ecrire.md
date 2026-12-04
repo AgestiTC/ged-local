@@ -91,3 +91,19 @@ Une invitation, une convocation, une facture à payer : dans le mail ouvert, **R
   (« mardi 6 janvier » alors que le 6 janvier est un mercredi).
 - Le lien est gardé : dans la liste des mails, une petite icône montre ceux qui ont déjà servi ; dans
   l'Agenda et les Tâches, « Depuis le mail … » ramène au mail d'origine.
+
+## Qui est cette personne ? Contacts, Nounou et mails reliés
+
+Une fiche contact, un intervenant du module Nounou et un expéditeur de mail sont reliés **dès qu'ils
+partagent un e-mail ou un numéro de téléphone** : rien à faire, le lien se recalcule à chaque ouverture
+(corriger un numéro d'un côté suffit).
+
+- Dans **Contacts**, la fiche montre, quand il y en a, l'**intervenant Nounou** correspondant (un clic ouvre
+  sa fiche dans le dossier, avec ses entretiens) et les **derniers mails reçus** de cette personne.
+- Sur la fiche d'un **intervenant Nounou**, **Dans vos contacts** ouvre sa fiche contact ; sinon **Ajouter
+  aux contacts** prépare une fiche avec son nom, son téléphone et son e-mail. Rien n'est créé avant
+  « Enregistrer », et la fiche part sur le serveur de contacts, donc sur votre téléphone.
+- Dans un mail ouvert, l'expéditeur connu mène à sa fiche ; inconnu, **Créer le contact** la prépare.
+
+Un numéro trop court (« 15 », « 3949 ») ne relie personne. Vos contacts restent les vôtres : les autres
+personnes de la maison ne les voient pas.

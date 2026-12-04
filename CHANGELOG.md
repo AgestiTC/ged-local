@@ -6,6 +6,27 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.283.0] — 2026-12-04 — Contacts, Nounou et mails reliés
+
+### Ajouté
+- **Fiche contact** : l'intervenant du module Nounou qui a le même e-mail ou le même téléphone (un clic ouvre
+  sa fiche dans le dossier) et les derniers mails reçus de cette personne. Rien n'est stocké : le lien se
+  recalcule à chaque ouverture, il ne se périme pas quand on corrige un numéro.
+- **Fiche d'un intervenant Nounou** : « Dans vos contacts » mène à sa fiche contact ; sinon « Ajouter aux
+  contacts » la prépare (nom, téléphone, e-mail), rien n'est créé avant « Enregistrer ».
+
+### Corrigé
+- Un lien vers une sous-partie de l'emploi à domicile (`?onglet=contrat`, par exemple celui de l'aide à la
+  déclaration) ouvrait l'onglet Ressources du dossier au lieu de l'emploi à domicile.
+
+### Choix assumés
+- Pas de lien aux dossiers en dehors de l'emploi à domicile : un dossier ne porte pas de personnes par
+  ailleurs (les jalons visent un compte du foyer, pas un contact).
+- Sources Google / Microsoft des contacts : toujours pas faites — elles demandent une sortie Internet
+  confirmée et des comptes à brancher.
+
+---
+
 ## [v1.282.0] — 2026-12-03 — Une doc d'appli citée une seule fois dans les réponses
 
 ### Modifié

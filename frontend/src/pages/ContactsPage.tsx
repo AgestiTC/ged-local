@@ -21,19 +21,21 @@ import { useToast } from '../components/common/Toast'
 import { confirmerTexte } from '../components/common/Confirmation'
 import { champsDepuisInvitation, couleurAvatar, initiales, lienTel, lignes, sousTitre } from '../utils/contacts'
 import { plage } from '../utils/agenda'
+import LiensDuContact from '../components/contacts/LiensDuContact'
 
 type Groupe = { raisons: string[]; contacts: Contact[] }
 
 export default function ContactsPage() {
   const toast = useToast()
-  // Liens depuis l'agenda : « ?id=…&q=… » ouvre une fiche, « ?nouveau=1&email=…&nom=… » en prépare une.
+  // Liens depuis l'agenda, un mail ou un intervenant Nounou : « ?id=…&q=… » ouvre une fiche,
+  // « ?nouveau=1&nom=…&email=…&telephone=… » en prépare une.
   const [params] = useSearchParams()
   const [liste, setListe] = useState<ContactsListe | null>(null)
   const [recherche, setRecherche] = useState(() => params.get('q') ?? '')
   const [choisi, setChoisi] = useState<string | null>(() => params.get('id'))
   const [edition, setEdition] = useState<'nouveau' | 'modifier' | null>(() => (params.get('nouveau') ? 'nouveau' : null))
   const [preRempli] = useState(() => (params.get('nouveau')
-    ? champsDepuisInvitation(params.get('nom'), params.get('email')) : undefined))
+    ? champsDepuisInvitation(params.get('nom'), params.get('email'), params.get('telephone')) : undefined))
   const [groupes, setGroupes] = useState<Groupe[]>([])
   const [voirDoublons, setVoirDoublons] = useState(false)
   const [synchro, setSynchro] = useState(false)
@@ -254,6 +256,7 @@ function FicheContact({ c, onModifier, onSupprimer }: { c: Contact; onModifier: 
       </dl>
       {c.note && <p className="text-sm text-gray-600 whitespace-pre-wrap border-t border-gray-100 pt-3">{c.note}</p>}
       {c.emails.length > 0 && <RendezVousDuContact key={c.id} contactId={c.id} />}
+      {(c.emails.length > 0 || c.telephones.length > 0) && <LiensDuContact key={`l-${c.id}`} contactId={c.id} />}
     </div>
   )
 }
@@ -298,7 +301,7 @@ function RendezVousDuContact({ contactId }: { contactId: string }) {
 
 function FormulaireContact({ contact, carnets, initial, onAnnuler, onEnregistre }: {
   contact?: Contact; carnets: { url: string; nom: string | null; compte: string }[]
-  initial?: { prenom: string; nom: string; emails: string }
+  initial?: { prenom: string; nom: string; emails: string; telephones?: string }
   onAnnuler: () => void; onEnregistre: (c: Contact) => void
 }) {
   const toast = useToast()
@@ -306,7 +309,7 @@ function FormulaireContact({ contact, carnets, initial, onAnnuler, onEnregistre 
   const [v, setV] = useState({
     prenom: contact?.prenom ?? initial?.prenom ?? '', nom: contact?.nom ?? initial?.nom ?? '',
     organisation: contact?.organisation ?? '',
-    emails: contact ? contact.emails.join('\n') : initial?.emails ?? '', telephones: (contact?.telephones ?? []).join('\n'),
+    emails: contact ? contact.emails.join('\n') : initial?.emails ?? '', telephones: contact ? contact.telephones.join('\n') : initial?.telephones ?? '',
     adresses: (contact?.adresses ?? []).join('\n'), anniversaire: contact?.anniversaire ?? '', note: contact?.note ?? '',
   })
   const [envoi, setEnvoi] = useState(false)

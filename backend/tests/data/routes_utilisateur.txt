@@ -35,8 +35,10 @@ POST /api/agenda/sources/{sid}/synchroniser
 POST /api/agenda/synchroniser
 POST /api/consignes/{cle}/rendu
 GET /api/contacts
+GET /api/contacts/correspondance
 GET /api/contacts/doublons
 GET /api/contacts/par-email
+GET /api/contacts/{cid}/liens
 GET /api/corbeille
 GET /api/dav/comptes
 GET /api/doc-applications
