@@ -136,6 +136,29 @@ def liste_brute(f: Faits) -> str:
     return "\n".join(lignes)
 
 
+RIEN_FOYER = f"Aucune échéance des dossiers dans les {JOURS_JALONS} prochains jours."
+
+
+def liste_foyer(jour: date, jalons: list[tuple]) -> str:
+    """
+    Le briefing du FOYER (Home Assistant, compte « famille ») : les seules échéances des dossiers, SANS IA,
+    et sans tutoyer personne — il s'adresse à la famille. Une échéance sans personne est « pour la famille »,
+    une échéance nommée le dit (« Pour Mlb : … »). Jamais d'agenda, de tâche ni de mail (données de
+    chacun) : l'agenda « famille », HA le lit lui-même. PURE.
+    """
+    lignes = [f"Bonjour la famille ! Nous sommes {date_parlee(jour)}."]
+    if not jalons:
+        return lignes[0] + " " + RIEN_FOYER
+    groupes: dict[str, list[str]] = {}
+    for jl in jalons:
+        qui = personne_jalon(jl)
+        cle = "Pour la famille :" if qui is None else f"Pour {qui} :"
+        groupes.setdefault(cle, []).append(f"{_quand(jl[0])}, {jl[1]} (dossier {jl[2]})")
+    for cle, morceaux in groupes.items():
+        lignes.append(f"{cle} " + " ; ".join(morceaux) + ".")
+    return "\n".join(lignes)
+
+
 def personne_jalon(jl: tuple) -> str | None:
     """La personne concernée par un jalon de `Faits.jalons`, ou None (le foyer). PURE."""
     return (str(jl[3]).strip() or None) if len(jl) > 3 and jl[3] else None
@@ -337,17 +360,25 @@ async def collecter(db: AsyncSession, utilisateur_id: uuid.UUID, jour: date) -> 
 
     # Échéances du planning des dossiers (foyer) dans la semaine — les jalons qu'annonce la cloche.
     try:
-        from services.alertes_jalons import _jalons_ouverts
-        for j in await _jalons_ouverts(db):
-            if j.date_prevue is None or j.fait or not (j.precise or j.obligatoire):
-                continue
-            n = (j.date_prevue - jour).days
-            if 0 <= n <= JOURS_JALONS:
-                f.jalons.append((n, j.titre, j.dossier_titre, j.concerne))
-        f.jalons.sort(key=lambda x: (x[0], x[1]))      # la personne (None ou texte) ne se compare pas
+        f.jalons = await jalons_semaine(db, jour)
     except Exception as e:  # noqa: BLE001 — sans planning lisible, le reste du briefing tient
         log.warning("Briefing : planning des dossiers illisible", erreur=str(e))
     return f
+
+
+async def jalons_semaine(db: AsyncSession, jour: date) -> list[tuple]:
+    """Les échéances des dossiers (planning du FOYER, commun à tous) des JOURS_JALONS prochains jours :
+    (dans N jours, titre, dossier, personne concernée | None), triées. Lecture seule."""
+    from services.alertes_jalons import _jalons_ouverts
+    jalons = []
+    for j in await _jalons_ouverts(db):
+        if j.date_prevue is None or j.fait or not (j.precise or j.obligatoire):
+            continue
+        n = (j.date_prevue - jour).days
+        if 0 <= n <= JOURS_JALONS:
+            jalons.append((n, j.titre, j.dossier_titre, j.concerne))
+    jalons.sort(key=lambda x: (x[0], x[1]))      # la personne (None ou texte) ne se compare pas
+    return jalons
 
 
 # ─── Génération ───────────────────────────────────────────────────────────────────────
@@ -425,6 +456,15 @@ async def du_jour(db: AsyncSession, utilisateur_id: uuid.UUID, jour: date | None
     liste = liste_brute(f)
     return {"jour": jour.isoformat(), "texte": liste, "liste": liste, "sources": sources(f), "par": "liste",
             "modele": None, "repli": "pas encore préparé aujourd'hui", "cree_le": None}
+
+
+async def foyer(db: AsyncSession, jour: date | None = None) -> dict:
+    """Le briefing du foyer, calculé à l'instant (pas d'IA, rien de rangé) : texte + éléments pour HA."""
+    jour = jour or datetime.now(FUSEAU).date()
+    jalons = await jalons_semaine(db, jour)
+    # `sources` sans titulaire : une échéance nommée → « autre » + la personne, sans nom → « inconnue ».
+    elements = [element_voix(s) for s in sources(Faits(jour=jour, jalons=jalons))]
+    return {"jour": jour.isoformat(), "texte": liste_foyer(jour, jalons), "par": "liste", "elements": elements}
 
 
 # ─── Worker : job + préparation du matin ──────────────────────────────────────────────
