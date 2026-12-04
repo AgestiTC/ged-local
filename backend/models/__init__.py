@@ -46,6 +46,7 @@ from models.plan_classement import PlanLot, PlanNoeud, PlanProposition, PlanRegl
 from models.rag_question import RagQuestion  # noqa: E402 — journal des questions (plan RAG, B2)
 from models.rag_retour import RagRetour  # noqa: E402 — retours 👍/👎 sur les réponses (plan RAG, B3)
 from models.fait_document import FaitDocument  # noqa: E402 — faits extraits par document, persistés (plan RAG, B6)
+from models.fusion import FusionFiche  # noqa: E402 — journal de la fusion home → homes (plan partages, étape 5)
 
 __all__ = [
     "Utilisateur",
@@ -98,4 +99,5 @@ __all__ = [
     "RagQuestion",
     "RagRetour",
     "FaitDocument",
+    "FusionFiche",
 ]

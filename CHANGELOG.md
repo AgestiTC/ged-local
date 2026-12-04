@@ -6,6 +6,28 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.287.0] — 2026-12-04 — Outil de fusion `home` → `homes/Tom`, éprouvé sur une copie de la prod
+
+### Ajouté
+- **`python -m outils.fusion_partages`** (en ligne de commande sur le serveur, aucune route) : fusionne les
+  fiches du partage `home` dans celles de `homes/Tom`, le même dossier du NAS indexé deux fois. Simulation
+  par défaut ; application par lots, reprise possible, refusée si le nombre de paires a changé depuis la
+  simulation ; journal `fusion_fiches`. Rien n'est perdu : la fiche gardée reçoit le texte, la fiche IA, les
+  vecteurs et l'historique qui lui manquent. **Pas encore appliqué en prod** (attend le feu vert).
+
+### Corrigé
+- **12 fiches IA impossibles à modifier** (entités enregistrées comme JSON `null` ou tableau) : le
+  déclencheur de la recherche les refusait ; elles comptent désormais pour « sans entités ».
+- **Copies devenues invisibles** quand leur original quitte l'index (corbeille, désindexation, purge) :
+  la plus ancienne copie restante devient l'original, au démarrage puis toutes les 5 minutes. Rattrape
+  3 archives du dossier mariage depuis la purge du 04/12.
+
+### Étapes applicatives
+- Aucune au déploiement (table et déclencheur se mettent à jour seuls). La fusion elle-même est une action
+  explicite, après sauvegarde de la base : voir `docs/plan-partages-nas.md`, étape 5.
+
+---
+
 ## [v1.286.0] — 2026-12-04 — Un fichier déplacé sur le NAS garde sa fiche
 
 ### Ajouté

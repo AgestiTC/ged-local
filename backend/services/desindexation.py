@@ -17,7 +17,7 @@ Ne touche jamais aux fichiers du NAS : seule la GED oublie.
 """
 from __future__ import annotations
 
-from sqlalchemy import delete, or_, select
+from sqlalchemy import delete, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.document import Document
@@ -53,3 +53,30 @@ async def retirer_dossiers(db: AsyncSession, chemins: list[str]) -> int:
         r = await db.execute(delete(Document).where(filtre).execution_options(synchronize_session=False))
         retires += r.rowcount or 0
     return retires
+
+
+# Une copie (`doublon_de`) dont l'original a été retiré de l'index — corbeille, désindexation, purge des
+# absentes, fusion, déplacement en deux temps — disparaît de la recherche (les copies en sont exclues).
+# Plutôt que de réparer chacun de ces chemins, un rattrapage unique : la plus ancienne copie restante
+# devient l'original, les autres la désignent. Constaté le 04/12/2026 : 3 zip du dossier mariage
+# orphelins après la purge des 193 absentes.
+_PROMOUVOIR = """
+    WITH o AS (
+        SELECT d.id,
+               row_number() OVER w AS rang,
+               first_value(d.id) OVER w AS premier
+        FROM documents d
+        WHERE d.doublon_de IS NOT NULL
+          AND NOT EXISTS (SELECT 1 FROM documents x WHERE x.id = d.doublon_de)
+        WINDOW w AS (PARTITION BY d.doublon_de ORDER BY d.date_import, d.id)
+    )
+    UPDATE documents AS t SET doublon_de = CASE WHEN o.rang = 1 THEN NULL ELSE o.premier END
+    FROM o WHERE t.id = o.id
+"""
+
+
+async def promouvoir_copies_orphelines(db: AsyncSession) -> int:
+    """Rend le nombre de copies rattachées (0 sous SQLite, qui ne le compte pas avec un CTE). Ne valide pas
+    la transaction. Idempotent ; PostgreSQL et SQLite."""
+    r = await db.execute(text(_PROMOUVOIR))
+    return max(r.rowcount or 0, 0)
