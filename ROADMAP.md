@@ -305,8 +305,11 @@ fiches absentes à regarder avant toute purge. Compte NAS dédié **`SVR-GED`** 
   compte rendu par partage, partage en panne signalé une fois. *(4a v1.285.0, 04/12 : tout cela, plus la
   découverte coupée pour `homes`/`home` ; 4b + 4c v1.286.0 : une source lectrice par partage, déplacement
   en deux temps recollé au lieu d'« absente + nouvelle ».)*
-- [ ] **Étape 5 — Fusion de `home` dans `homes/Tom`** (simulation, puis lots annulables ; l'index
+- [~] **Étape 5 — Fusion de `home` dans `homes/Tom`** (simulation, puis lots annulables ; l'index
   perd environ 69 900 fiches, aucun document). **À faire avant** de passer la source sur `SVR-GED`.
+  *(v1.287.0, 04/12 : outil `python -m outils.fusion_partages` codé, testé sur une COPIE de la prod
+  (69 899 paires fusionnées, aucune fiche IA ni vecteur perdu). **Reste : l'appliquer en prod — GO
+  explicite de Thomas**, après sauvegarde de la base.)*
 - [ ] **Étape 6 — Paramètres › Sources : un bloc par partage.**
 - [ ] **Étape 7 — Profil de traitement par partage** (tout traiter, catalogue seul, sans IA).
 - [ ] **Étape 8 — Vérification sur copie de prod, bascule, documentation.**

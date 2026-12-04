@@ -425,6 +425,33 @@ des compteurs, ensuite pour de bon, par lots annulables.
   voir le relevé complémentaire du § 5).
 - **Hors périmètre** : aucun déplacement ni suppression de fichier sur le NAS.
 
+> **Outil codé et éprouvé sur une copie de la prod (v1.287.0, 04/12/2026) — PAS encore appliqué en prod.**
+> `python -m outils.fusion_partages --hote 192.168.42.200` (simulation, défaut) puis
+> `--appliquer --attendu <paires>` (refusé si la base a bougé depuis la simulation ; `--limite N` pour un essai).
+> Par lots de 200, une transaction par lot ; interrompue, elle reprend là où elle en était ; une ligne de
+> `fusion_fiches` par fiche retirée, une ligne d'audit par passage. Règles : la fiche de `homes/Tom` est
+> gardée et ne perd jamais ce qu'elle a ; elle reçoit texte, fiche IA (ou celle corrigée à la main), vecteurs,
+> versions qui lui manquent ; copies, liens, jobs, pièces de mail, scans, regroupements la désignent ensuite ;
+> une fiche « absente » ne change pas de statut. À la fin, `home` n'est plus suivi.
+>
+> **Copie de la prod (pg_dump du 04/12, pile jetable)** : simulation identique à celle de la prod
+> (69 899 paires, 1 seule, 0 collision ; texte 9 163, IA 9 162, vecteurs 17 360 fiches / 97 316 lignes ;
+> 22 918 copies rattachées). Après application : **0 texte, 0 fiche IA, 0 vecteur perdu** sur les
+> 132 619 fichiers de `home` + `homes/Tom` (contrôle par chemin relatif, avant/après), plus aucune fiche sous
+> `home` ni en double, 297 950 → 228 051 fiches, 0 copie orpheline. ≈ 15 min.
+>
+> **Ce que l'essai a révélé (corrigé dans la même version)** : (1) le déclencheur de recherche de
+> `metadonnees_ia` refusait TOUTE mise à jour des 12 fiches dont les entités sont un JSON `null` ou un tableau
+> (déjà vrai en prod : corriger une de ces fiches échouait) — il les compte désormais pour vides ; le lot
+> fautif a été annulé entier, la reprise a terminé le travail ; (2) une copie dont l'original quitte l'index
+> (corbeille, désindexation, purge, fusion) devenait orpheline, donc invisible — 3 zip du dossier mariage
+> après la purge des 193 absentes. Rattrapage unique au démarrage et à chaque tick du planificateur : la plus
+> ancienne copie devient l'original.
+>
+> **Pour appliquer (GO explicite de Thomas)** : déployer v1.287.0 (crée `fusion_fiches`, corrige le
+> déclencheur), sauvegarder la base (`pg_dump -Fc`), simuler, essayer `--limite 400`, contrôler dans l'appli,
+> puis le passage complet. Retour arrière complet = la sauvegarde.
+
 ### Étape 6 — Paramètres › Sources : un bloc par partage
 
 Afficher sous chaque source la liste de ses partages : suivi ou non, fiches, volume, dernière
