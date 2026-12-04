@@ -425,7 +425,15 @@ des compteurs, ensuite pour de bon, par lots annulables.
   voir le relevé complémentaire du § 5).
 - **Hors périmètre** : aucun déplacement ni suppression de fichier sur le NAS.
 
-> **Outil codé et éprouvé sur une copie de la prod (v1.287.0, 04/12/2026) — PAS encore appliqué en prod.**
+> ✅ **APPLIQUÉE EN PROD le 04/12/2026** (GO de Thomas). Suivi de `home` coupé avant ; sauvegarde
+> `/opt/docflow/backups/avant-fusion-2026-12-04.dump` (5,5 Go, relue) ; simulation 69 900 paires, 0 collision ;
+> essai `--limite 400` contrôlé ; passage complet 69 500 en ≈ 50 min, l'appli en service. Contrôle final par
+> chemin relatif sur 132 656 fichiers : **0 texte, 0 fiche IA, 0 vecteur perdu**, 0 fiche sous `home`, 0 en
+> double, 0 copie orpheline ; 298 632 → 229 118 fiches ; journal `fusion_fiches` = 69 900 lignes ; 2 lignes
+> d'audit. Reportés sur `homes/Tom` : texte 9 119, fiche IA 9 118, vecteurs 96 050 lignes (17 082 fiches),
+> versions 257 ; 9 133 statuts relevés.
+>
+> **Outil codé et éprouvé sur une copie de la prod (v1.287.0, 04/12/2026).**
 > `python -m outils.fusion_partages --hote 192.168.42.200` (simulation, défaut) puis
 > `--appliquer --attendu <paires>` (refusé si la base a bougé depuis la simulation ; `--limite N` pour un essai).
 > Par lots de 200, une transaction par lot ; interrompue, elle reprend là où elle en était ; une ligne de
