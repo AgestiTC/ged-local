@@ -507,7 +507,8 @@ async def handler_sync_source(ctx: JobContext) -> dict:
                              "modifie la source et re-saisis le mot de passe.")
         db.expunge(src)
 
-    recap = await sync_service.synchroniser(src, p.get("partage"), p.get("chemin", "/"), secret, ctx)
+    recap = await sync_service.synchroniser(src, p.get("partage"), p.get("chemin", "/"), secret, ctx,
+                                            recursif=p.get("recursif", True))
 
     # Récap consigné sur la source, **clé par périmètre** : l'UI affiche le dernier état connu
     # même sans avoir suivi les jobs. Écriture en un seul UPDATE (`||` sur le JSONB) car deux
@@ -523,6 +524,16 @@ async def handler_sync_source(ctx: JobContext) -> dict:
             "                     || jsonb_build_object(cast(:cle AS text), cast(:val AS jsonb)) "
             "WHERE id = cast(:sid AS uuid)"
         ), {"cle": p.get("chemin", "/"), "val": json.dumps({**recap, "date": _iso_now()}), "sid": sid})
+        # Plan partages, étape 4a : le même récap rangé PAR PARTAGE (les clés « /dossier » de la source
+        # s'écrasaient d'un partage à l'autre : `/Tom` de `home` et de `homes`).
+        if p.get("partage"):
+            await db.execute(_sql(
+                "UPDATE source_partages SET dernier_sync = now(), "
+                "dernier_recap = coalesce(dernier_recap, '{}'::jsonb) "
+                "                || jsonb_build_object(cast(:cle AS text), cast(:val AS jsonb)) "
+                "WHERE source_id = cast(:sid AS uuid) AND partage = :partage"
+            ), {"cle": p.get("chemin", "/"), "val": json.dumps({**recap, "date": _iso_now()}), "sid": sid,
+                "partage": p["partage"]})
         await db.commit()
 
     log.info("Job sync_source terminé", source_id=sid, chemin=p.get("chemin"), **recap)

@@ -47,6 +47,8 @@ TYPES: dict[str, dict] = {
                         "admin": False, "defaut": True},
     # Tâches (services/taches/alertes.py) : une notification par jour, les siennes seulement.
     "taches_echeance": {"libelle": "Échéances de mes tâches (du jour et en retard)", "admin": False, "defaut": True},
+    # Plan partages NAS, étape 4a : un partage suivi qui ne répond plus (signalé une fois par panne).
+    "sources_partage_panne": {"libelle": "Partage du NAS qui ne répond plus", "admin": True, "defaut": True},
 }
 
 _HEURE = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)$")

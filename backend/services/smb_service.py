@@ -66,6 +66,8 @@ def _browse_sync(hote, partage, chemin, identifiant, secret, domaine) -> list[di
                 "nom": f.filename,
                 "dossier": bool(f.isDirectory),
                 "taille": int(f.file_size),
+                # Date de modif (epoch) : la synchro des fichiers de racine s'en sert (plan partages, 4a).
+                "mtime": float(getattr(f, "last_write_time", 0) or 0) or None,
             })
         entries.sort(key=lambda e: (not e["dossier"], e["nom"].lower()))
         return entries

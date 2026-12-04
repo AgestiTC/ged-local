@@ -534,6 +534,15 @@ async def init_db() -> None:
 
     await _schema_inventaire()
 
+    # Plan partages NAS, étape 4a : colonne `decouverte`, ajoutée à la table créée en v1.284.1, puis coupée
+    # UNE fois pour `homes` / `home` (un dossier par compte). Seulement si la colonne manque : un choix fait
+    # ensuite à l'écran n'est jamais réécrit au démarrage.
+    if colonnes_presentes and ("source_partages", "decouverte") not in colonnes_presentes             and any(t == "source_partages" for t, _c in colonnes_presentes):
+        await _migration([
+            "ALTER TABLE source_partages ADD COLUMN IF NOT EXISTS decouverte BOOLEAN NOT NULL DEFAULT true",
+            "UPDATE source_partages SET decouverte = false WHERE lower(partage) IN ('home', 'homes')",
+        ])
+
     # Plan partages NAS, étape 3 : une ligne par partage déjà indexé (jamais de mise à jour, aucune fiche
     # touchée). Non bloquant : sans elle, rien ne change encore (l'étape 4 la lira).
     try:

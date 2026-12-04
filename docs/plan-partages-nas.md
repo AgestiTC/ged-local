@@ -388,6 +388,20 @@ conservé par dossier et ajouté au niveau du partage.
   zéro absent inexpliqués ; un dossier créé à la racine est découvert ; les cinq fichiers de
   racine de `photo` ne font plus échouer de job ; un partage éteint ne marque aucune fiche absente.
 
+> ✅ **4a faite le 04/12/2026 (v1.285.0)** — `services/sources_partages.py` : `perimetres` (pure) et
+> `perimetres_source` (racine lue sur le NAS, réunie à l'index, noms comparés sans la casse, nom de l'index
+> gardé) ; périmètre « racine, non récursif » (`sync_service._lister_racine_smb`, `_lister_index(directs=)`,
+> garde-fou « scan vide » levé pour la racine seule) ; partage absent de la liste du NAS ou racine illisible →
+> `etat = injoignable`, notification `sources_partage_panne` **une fois**, aucune synchro ; retour constaté
+> seul ; récap aussi rangé par partage (`source_partages.dernier_recap`) ; intervalle propre au partage ;
+> `_scopes_indexes` limité aux partages suivis de LA source (la source *Docs-application* ne voit plus tout
+> l'hôte). **Ajout imposé par l'aperçu sur la prod** : colonne `decouverte` — coupée pour `homes` / `home`
+> (sinon 18 dossiers de comptes techniques, dont `geco-depot` et `netsight`, et `.Maildir` auraient été
+> indexés d'office) ; là, un nouveau dossier est seulement signalé. Dossiers cachés (« . ») ignorés.
+> Attendu au 1er passage : +3 dossiers dans `Partage-Nas-Mato` et `music` (indexés : c'est la découverte),
+> `Scan` : 3 dossiers et 13 PDF de racine ; `photo` sans échec ; `Scans_Epson` signalé une fois.
+> **Reste** : 4b (`source_lectrice`, les 7 recherches par hôte), 4c (déplacement en deux temps).
+
 ### Étape 5 — Reprise de `home` vers `homes`
 
 Après P2 : réécrire les adresses de `home` sous `homes/<compte>`, fusionner les doublons exacts,

@@ -301,14 +301,15 @@ fiches absentes à regarder avant toute purge. Compte NAS dédié **`SVR-GED`** 
   une source lectrice par partage (`source_lectrice`, remplace 7 recherches par hôte), découverte depuis la
   racine sans casse, panne signalée une fois, déplacement en deux temps fusionné, Rangement indépendant.
 - [x] **Étape 3 — Schéma et rétro-remplissage depuis l'index** (aucune fiche modifiée). *(v1.284.1, 04/12 : table `source_partages`, remplie au démarrage, 9 partages en prod ; rien ne la lit avant l'étape 4.)*
-- [ ] **Étape 4 — Synchronisation par partage** : découverte depuis la racine, fichiers de racine,
-  compte rendu par partage, partage en panne signalé une fois.
+- [~] **Étape 4 — Synchronisation par partage** : découverte depuis la racine, fichiers de racine,
+  compte rendu par partage, partage en panne signalé une fois. *(4a v1.285.0, 04/12 : tout cela, plus la
+  découverte coupée pour `homes`/`home` ; reste 4b `source_lectrice` et 4c déplacement en deux temps.)*
 - [ ] **Étape 5 — Fusion de `home` dans `homes/Tom`** (simulation, puis lots annulables ; l'index
   perd environ 69 900 fiches, aucun document). **À faire avant** de passer la source sur `SVR-GED`.
 - [ ] **Étape 6 — Paramètres › Sources : un bloc par partage.**
 - [ ] **Étape 7 — Profil de traitement par partage** (tout traiter, catalogue seul, sans IA).
 - [ ] **Étape 8 — Vérification sur copie de prod, bascule, documentation.**
-- [ ] **Purger 193 fiches absentes de `Partage-Nas-Mato`** *(accord de Thomas — écriture en prod)* :
+- [x] **Purger 193 fiches absentes de `Partage-Nas-Mato`** *(accord de Thomas, faite le 04/12 : 193 retirées de l'index, aucun fichier touché)* :
   tranché sur les chiffres le 04/12, les 191 de `[MaTo]/Dossier mariage` sont des doublons périmés (les
   photos ont été déplacées dans `Photos-Mathilde/qualité Google/` et y sont déjà indexées, rien n'est
   perdu) ; 2 de `[MaTo]/MLB` introuvables depuis le 12/10.
