@@ -12,6 +12,7 @@
  * utilisateur non administrateur n'a pas la page Paramètres, et reçoit pourtant les alertes du planning.
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { usePolling } from '../../hooks/usePolling'
 import { Link, useNavigate } from 'react-router-dom'
 import ReactMarkdown from 'react-markdown'
 import { ArrowRight, Bell, CheckCheck, Settings, X } from 'lucide-react'
@@ -60,7 +61,7 @@ export default function NotificationsBell() {
   }, [])
 
   const charger = useCallback(() => {
-    notificationsApi.list(lettresMasquees())
+    return notificationsApi.list(lettresMasquees())
       .then(r => {
         setItems(r.notifications); setNonLues(r.non_lues); annoncer(r.notifications)
         // D9 : le ✉ de l'en-tête suit la cloche (mêmes relectures, pas d'interrogation de plus).
@@ -72,11 +73,8 @@ export default function NotificationsBell() {
   // « Mes mails » et le ✉ demandent une relecture après un changement : c'est celle-ci.
   useEffect(() => { brancherMails(charger) }, [brancherMails, charger])
 
-  useEffect(() => {
-    charger()
-    const id = setInterval(charger, RAFRAICHIR_MS)
-    return () => clearInterval(id)
-  }, [charger])
+  // Se tait onglet caché ; relit tout de suite au retour.
+  usePolling(charger, { intervalle: RAFRAICHIR_MS })
 
   // Fermer la liste au clic en dehors.
   useEffect(() => {

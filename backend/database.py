@@ -361,6 +361,8 @@ async def init_db() -> None:
         # ouvert) : aucun index ne servait ce tri → parcours complet à chaque sondage, d'autant
         # plus lourd que l'historique n'est purgé qu'à la main (audit du 28/09/2026, M5).
         "CREATE INDEX IF NOT EXISTS idx_jobs_created ON jobs (created_at DESC)",
+        # Échecs récents du badge « Tâches » (GET /api/jobs/summary) : index partiel, minuscule.
+        "CREATE INDEX IF NOT EXISTS idx_jobs_failed_completed ON jobs (completed_at) WHERE statut = 'failed'",
     ):
         await _migration([ddl])
 

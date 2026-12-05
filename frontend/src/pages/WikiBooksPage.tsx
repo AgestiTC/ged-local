@@ -14,6 +14,7 @@ import { Link } from 'react-router-dom'
 import { BookOpen, Check, ChevronDown, ChevronRight, Library, Loader2, Lock, Pencil, RefreshCw, Search, Unlock, X } from 'lucide-react'
 import { wikiApi, type WikiBook, type WikiShelf } from '../api'
 import { useWikiPrefsStore } from '../stores/wikiPrefsStore'
+import { usePolling } from '../hooks/usePolling'
 import { useToast } from '../components/common/Toast'
 import ReindexWikiAuto from '../components/wiki/ReindexWikiAuto'
 
@@ -73,12 +74,9 @@ export default function WikiBooksPage() {
   const enEdition = editMode || busy || !!editLivre || !!editShelf || !!drag
   const enEditionRef = useRef(enEdition)
   enEditionRef.current = enEdition
-  useEffect(() => {
-    const tick = () => { if (!enEditionRef.current && document.visibilityState === 'visible') recharger() }
-    const id = setInterval(tick, REFRESH_MS)
-    window.addEventListener('focus', tick)
-    return () => { clearInterval(id); window.removeEventListener('focus', tick) }
-  }, [recharger])
+  // `usePolling` relit aussi au retour sur l'onglet (visibilitychange) : plus d'écouteur focus.
+  const tick = () => { if (!enEditionRef.current) return recharger() }
+  usePolling(tick, { intervalle: REFRESH_MS, immediat: false })
 
   const filtres = books.filter(b =>
     b.name.toLowerCase().includes(q.toLowerCase()) ||

@@ -17,7 +17,8 @@ export const INTERVALLE_SUIVI_IA_MS = 45_000
 export function demarrerSuiviIaDestination(): () => void {
   const store = () => useIaDestinationStore.getState()
   void store().charger()
-  const minuterie = setInterval(() => { void store().charger() }, INTERVALLE_SUIVI_IA_MS)
+  // Onglet caché : on ne sonde pas ; `auRetour` relit dès qu'il redevient visible.
+  const minuterie = setInterval(() => { if (!document.hidden) void store().charger() }, INTERVALLE_SUIVI_IA_MS)
   const auFocus = () => { void store().chargerSiPerime() }
   const auRetour = () => { if (document.visibilityState !== 'hidden') void store().chargerSiPerime() }
   window.addEventListener('focus', auFocus)

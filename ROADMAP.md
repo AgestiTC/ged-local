@@ -619,7 +619,8 @@ Déploiement, sauvegardes, journaux, performance, paramètres, cohérence du cod
 - [x] 15. Requêtes : plus de `length(texte_extrait)`, lots sans texte, index `date_import`/jobs/embeddings, `LIKE` échappés, `ef_search` — **v1.298.0**
   - [ ] 15 bis (reste) : 🧑‍⚖️ activer le remplissage de `texte_len` (`texte_len_remplissage`=1) quand le disque le permet, puis `VACUUM (ANALYZE) documents` ; réclamation des jobs par type (index adapté) ; index GIN `idx_documents_fts` redondant avec `idx_documents_tsv` à retirer ; afficher « ≈ » sur le total estimé
 - [ ] 16. Infra : PostgreSQL réglé + `mem_limit` 🧑‍⚖️ RAM du LXC, healthcheck du worker, session en cache, httpx partagé, nginx gzip
-- [ ] 17. Frontend : `usePolling` (pause onglet caché), `/api/jobs/summary`, `SettingsPage` < 500 lignes
+- [x] 17. Frontend : `usePolling` (pause onglet caché), `/api/jobs/summary`, `SettingsPage` < 500 lignes — **v1.297.0**
+  - [ ] 17 bis (préexistant, vu à la recette) : Paramètres › Vos coordonnées et Barème enregistrés mais non relus au chargement (`useParametres.ts` ne reprend pas `profil_*` / `bareme_*`) ; afficher « ≈ » quand `total_approx` est vrai ; menu du badge : 10 derniers renvoyés, 5 affichés
 
 ### Idées
 

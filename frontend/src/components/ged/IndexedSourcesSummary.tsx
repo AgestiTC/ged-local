@@ -10,6 +10,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Database, FolderOpen, Settings2, Loader2, RefreshCw, Cloud, HardDrive } from 'lucide-react'
 import { sourcesApi, type ProgressionSource, type Source } from '../../api'
 import IndexedFolders from './IndexedFolders'
+import { usePolling } from '../../hooks/usePolling'
 
 interface Summary { racine: string; nb: number }
 
@@ -54,33 +55,34 @@ export default function IndexedSourcesSummary() {
 
   useEffect(() => { chargerTout() }, [chargerTout])
 
-  // Polling de la progression d'indexation (barre + compteur X/Y)
-  useEffect(() => {
+  // Relevé de la progression d'indexation (barre + compteur X/Y)
+  const poll = async () => {
     if (sources.length === 0) return
-    let actif = true
-    const poll = async () => {
-      const entries = await Promise.all(sources.map(async s => {
-        try { return [s.id, await sourcesApi.progression(s.id)] as const } catch { return [s.id, null] as const }
-      }))
-      if (!actif) return
-      setProg(prev => {
-        const next = { ...prev }
-        for (const [id, p] of entries) {
-          if (!p) continue
-          // Indexation qui vient de se terminer → rafraîchir le compteur de docs
-          if (prev[id]?.en_cours && !p.en_cours) {
-            const s = sources.find(x => x.id === id)
-            if (s) chargerSource(s).then(r => setSumm(pp => ({ ...pp, [id]: r })))
-          }
-          next[id] = p
+    const entries = await Promise.all(sources.map(async s => {
+      try { return [s.id, await sourcesApi.progression(s.id)] as const } catch { return [s.id, null] as const }
+    }))
+    setProg(prev => {
+      const next = { ...prev }
+      for (const [id, p] of entries) {
+        if (!p) continue
+        // Indexation qui vient de se terminer → rafraîchir le compteur de docs
+        if (prev[id]?.en_cours && !p.en_cours) {
+          const s = sources.find(x => x.id === id)
+          if (s) chargerSource(s).then(r => setSumm(pp => ({ ...pp, [id]: r })))
         }
-        return next
-      })
-    }
-    poll()
-    const t = setInterval(poll, 2500)
-    return () => { actif = false; clearInterval(t) }
-  }, [sources, chargerSource])
+        next[id] = p
+      }
+      return next
+    })
+  }
+  // Relevé immédiat quand la liste des sources change ; ensuite le rythme normal (2,5 s) tant qu'une
+  // indexation tourne, ×4 au repos, et rien onglet caché.
+  useEffect(() => { void poll() }, [sources]) // eslint-disable-line react-hooks/exhaustive-deps
+  usePolling(poll, {
+    intervalle: 2500, immediat: false,
+    actif: Object.values(prog).some(p => p?.en_cours),
+    desactive: sources.length === 0,
+  })
 
   const fermerGestion = async () => {
     const s = manage

@@ -5,6 +5,7 @@ Suivi des tâches durables (file `jobs` consommée par le worker) : lister les j
 cours / récents, consulter un job (statut + progression + résultat), annuler.
 
   GET  /api/jobs?statut=&type=&limit=   → liste (plus récents d'abord)
+  GET  /api/jobs/summary                → compteurs + 5 derniers (badge de l'en-tête)
   GET  /api/jobs/{id}                   → détail (statut, progression, résultat)
   POST /api/jobs/{id}/cancel            → demande d'annulation
   POST /api/jobs/demo                   → (dev) met un job de démo en file
@@ -15,7 +16,7 @@ from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
-from sqlalchemy import delete, func, select
+from sqlalchemy import and_, delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from database import get_db
@@ -42,6 +43,23 @@ def _job_dict(job: Job) -> dict:
         "started_at": job.started_at.isoformat() if job.started_at else None,
         "completed_at": job.completed_at.isoformat() if job.completed_at else None,
     }
+
+
+# Clés de `parametres` utiles au libellé du badge (dossier / partage visé) ; tout le reste reste côté serveur.
+_CLES_LIBELLE = ("cible", "chemin", "partage")
+
+
+def _job_resume(job: Job, avec_resultat: bool = False) -> dict:
+    """
+    Job allégé pour le badge : `parametres` réduits à de quoi nommer la tâche ; `resultat` seulement si demandé
+    (jobs en cours : il porte le compteur fait/total d'où se déduit le temps restant).
+    """
+    d = _job_dict(job)
+    if not avec_resultat:
+        d.pop("resultat", None)
+    p = d.pop("parametres", None) or {}
+    d["parametres"] = {k: p[k] for k in _CLES_LIBELLE if isinstance(p.get(k), str)} or None
+    return d
 
 
 def _refus_pilotage(request: Request, job: Job) -> str | None:
@@ -97,6 +115,47 @@ async def jobs_stats(db: AsyncSession = Depends(get_db)) -> dict:
     running = await _count(Job.statut == "running")
     pending = await _count(Job.statut == "pending")
     return {"running": running, "pending": pending, "actifs": running + pending}
+
+
+FENETRE_ECHECS = timedelta(hours=24)   # « échecs récents » = les dernières 24 h
+NB_DERNIERS = 10
+NB_ACTIFS_MAX = 8
+
+
+@router.get("/jobs/summary")
+async def jobs_summary(db: AsyncSession = Depends(get_db)) -> dict:
+    """
+    Résumé pour le badge « Tâches » de l'en-tête, en UN appel (remplace list + list + stats) :
+    compteurs RÉELS (COUNT groupé par statut, non plafonné), `derniers` = les 10 jobs les plus
+    récents, `actifs` = jobs qui tournent (plus anciens que les derniers sur un gros lot : la
+    mini-barre suit un job réel). Même règle d'accès que `GET /api/jobs`.
+    """
+    depuis = datetime.now(tz=timezone.utc) - FENETRE_ECHECS
+    # Compte groupé : seulement les jobs actifs (running / pending).
+    lignes = (await db.execute(
+        select(Job.statut, func.count()).where(Job.statut.in_(("running", "pending"))).group_by(Job.statut)
+    )).all()
+    par_statut = {statut: n for statut, n in lignes}
+    # Échecs récents : requête à part, bornée par la date de fin (ou de création si jamais renseignée).
+    echecs = (await db.execute(
+        select(func.count()).select_from(Job).where(
+            Job.statut == "failed",
+            or_(Job.completed_at >= depuis, and_(Job.completed_at.is_(None), Job.created_at >= depuis)),
+        )
+    )).scalar() or 0
+    derniers = (await db.execute(
+        select(Job).order_by(Job.created_at.desc()).limit(NB_DERNIERS)
+    )).scalars().all()
+    actifs = (await db.execute(
+        select(Job).where(Job.statut == "running").order_by(Job.created_at.desc()).limit(NB_ACTIFS_MAX)
+    )).scalars().all()
+    return {
+        "en_cours": par_statut.get("running", 0),
+        "en_attente": par_statut.get("pending", 0),
+        "echecs_recents": int(echecs),
+        "derniers": [_job_resume(j) for j in derniers],
+        "actifs": [_job_resume(j, avec_resultat=True) for j in actifs],
+    }
 
 
 @router.get("/jobs/{job_id}")

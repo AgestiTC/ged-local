@@ -61,6 +61,20 @@ describe('demarrerSuiviIaDestination', () => {
     arret()
   })
 
+  it('onglet caché : la minuterie ne relit rien', async () => {
+    const arret = demarrerSuiviIaDestination()
+    await vi.advanceTimersByTimeAsync(0)
+    iaDestination.mockClear()
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true })
+    try {
+      await vi.advanceTimersByTimeAsync(INTERVALLE_SUIVI_IA_MS * 3)
+      expect(iaDestination).not.toHaveBeenCalled()
+    } finally {
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => false })
+      arret()
+    }
+  })
+
   it('nettoyage au démontage : plus de minuterie ni d\'écouteur', async () => {
     const arret = demarrerSuiviIaDestination()
     await vi.advanceTimersByTimeAsync(0)

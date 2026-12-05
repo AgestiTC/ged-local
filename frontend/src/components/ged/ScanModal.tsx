@@ -176,7 +176,7 @@ export default function ScanModal({ open, onClose, onDone }: Props) {
             <p className="text-sm text-gray-700"><strong>{pages}</strong> page{pages > 1 ? 's' : ''} capturée{pages > 1 ? 's' : ''}.</p>
             <div className="flex gap-2 overflow-x-auto">
               {Array.from({ length: pages }, (_, i) => i + 1).map(n => (
-                <img key={n} src={scanApi.pageUrl(scanId, n)} alt={`page ${n}`} className="h-28 border border-gray-200 rounded shadow-sm bg-white object-contain" />
+                <img key={n} loading="lazy" src={scanApi.pageUrl(scanId, n)} alt={`page ${n}`} className="h-28 border border-gray-200 rounded shadow-sm bg-white object-contain" />
               ))}
             </div>
             <div className="flex gap-2">

@@ -11,6 +11,7 @@
  * `PiecesARanger` = le panneau de la tuile « PJ à ranger » ; `PiecesDuMail` = les cartes dans le volet de lecture.
  */
 import { useCallback, useEffect, useState } from 'react'
+import { usePolling } from '../../hooks/usePolling'
 import { Link } from 'react-router-dom'
 import { clsx } from 'clsx'
 import {
@@ -267,7 +268,7 @@ export default function PiecesARanger({ compteId, onChange, onFermer }: PanneauP
   const [busy, setBusy] = useState(false)
 
   const charger = useCallback(() => {
-    mailApi.pieces({ compte_id: compteId || undefined, etat })
+    return mailApi.pieces({ compte_id: compteId || undefined, etat })
       .then(r => { setListe(r.pieces); setSures(r.sures) })
       .catch(e => { setListe([]); toast.error(extractApiError(e, 'Pièces jointes illisibles')) })
   }, [compteId, etat, toast])
@@ -275,11 +276,7 @@ export default function PiecesARanger({ compteId, onChange, onFermer }: PanneauP
 
   // Une proposition ou un rangement en route : on repasse toutes les 10 s, sans recharger la page.
   const attendre = liste ? enAttente(liste) : false
-  useEffect(() => {
-    if (!attendre) return
-    const t = window.setInterval(() => { charger(); onChange() }, 10_000)
-    return () => window.clearInterval(t)
-  }, [attendre, charger, onChange])
+  usePolling(async () => { await charger(); onChange() }, { intervalle: 10_000, desactive: !attendre, immediat: false })
 
   const apres = () => { charger(); onChange() }
 
@@ -345,15 +342,11 @@ export default function PiecesARanger({ compteId, onChange, onFermer }: PanneauP
 export function PiecesDuMail({ mailId, onChange }: { mailId: string; onChange: () => void }) {
   const [liste, setListe] = useState<MailPiece[]>([])
   const charger = useCallback(() => {
-    mailApi.pieces({ mail_id: mailId }).then(r => setListe(r.pieces)).catch(() => setListe([]))
+    return mailApi.pieces({ mail_id: mailId }).then(r => setListe(r.pieces)).catch(() => setListe([]))
   }, [mailId])
   useEffect(() => { charger() }, [charger])
   const attendre = enAttente(liste)
-  useEffect(() => {
-    if (!attendre) return
-    const t = window.setInterval(charger, 10_000)
-    return () => window.clearInterval(t)
-  }, [attendre, charger])
+  usePolling(charger, { intervalle: 10_000, desactive: !attendre, immediat: false })
   if (!liste.length) return null
   return (
     <div className="px-4 py-2 border-b border-gray-100 flex flex-col gap-1.5 bg-gray-50/60">

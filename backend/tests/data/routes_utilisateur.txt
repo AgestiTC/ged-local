@@ -92,6 +92,7 @@ GET /api/journal-questions
 GET /api/journal-questions/{qid}
 GET /api/jobs
 GET /api/jobs/stats
+GET /api/jobs/summary
 GET /api/jobs/{job_id}
 GET /api/jobs/{job_id}/file
 POST /api/contacts

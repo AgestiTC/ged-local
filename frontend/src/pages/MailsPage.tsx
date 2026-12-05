@@ -14,6 +14,7 @@
  * rangées (M5) : tuile « PJ à ranger » (panneau), et les cartes de rangement dans le volet de lecture.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { usePolling } from '../hooks/usePolling'
 import { Link, useSearchParams } from 'react-router-dom'
 import { clsx } from 'clsx'
 import {
@@ -145,7 +146,7 @@ export default function MailsPage() {
     }
   }, [filtre, compteId, recherche, categorie, sansLettres, toast])
 
-  const tout = useCallback(() => { chargerTableau(); chargerListe() }, [chargerTableau, chargerListe])
+  const tout = useCallback(async () => { await Promise.all([chargerTableau(), chargerListe()]) }, [chargerTableau, chargerListe])
 
   // Recherche : petite attente pour ne pas interroger à chaque touche.
   useEffect(() => {
@@ -154,10 +155,7 @@ export default function MailsPage() {
   }, [tout, recherche])
 
   // La relève du worker tourne toutes les 5 min : on rafraîchit la liste toutes les minutes.
-  useEffect(() => {
-    const t = window.setInterval(tout, 60_000)
-    return () => window.clearInterval(t)
-  }, [tout])
+  usePolling(tout, { intervalle: 60_000, immediat: false })
 
   useEffect(() => () => minuteurs.current.forEach(window.clearTimeout), [])
 
