@@ -6,6 +6,29 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.296.0] — 2026-12-05 — Des écrans qui se taisent quand rien ne bouge, Paramètres allégé
+
+### Changé
+- **Moins d'appels au serveur** : tous les rafraîchissements périodiques de l'interface (badge des tâches,
+  sources indexées, en-tête, file IA, mails, pièces jointes, scans, wiki, notifications, mise à jour)
+  se **mettent en pause quand l'onglet est caché**, reprennent aussitôt au retour, et ralentissent par quatre
+  quand rien ne tourne. Le badge des tâches ne fait plus qu'un appel par relevé (`/api/jobs/summary`) au lieu
+  de trois, et se réveille immédiatement quand on lance une tâche depuis l'écran.
+- **Badge des tâches** : les dix dernières tâches, les tâches en cours avec leur estimation, et une ligne
+  « N échec(s) ces 24 h » qui mène aux Journaux.
+- **Compteurs de maintenance** (Paramètres) relus toutes les 60 s pendant un lot IA et dès la fin du lot,
+  au lieu de toutes les 15 s : cette requête parcourait toute la table.
+- **Paramètres** : la page de 3 300 lignes est découpée en 16 sections indépendantes
+  (`components/settings/`), sans changement d'écran ni de comportement.
+
+### Pour les développeurs
+- `hooks/usePolling.ts` (pause onglet caché, intervalle au repos, réveil, pas de recouvrement) ; `GET
+  /api/jobs/summary` (rôle utilisateur, index partiel sur les échecs) ; `jobsStore.signalerNouveauJob`
+  appelé par la couche API quand une route crée un job. Plan : `docs/plan-coherence-structure-2026-12.md`,
+  étape 17.
+
+---
+
 ## [v1.295.0] — 2026-12-05 — En-têtes web, clé de chiffrement, dépendances à jour
 
 ### Sécurité
