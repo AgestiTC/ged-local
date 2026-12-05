@@ -594,7 +594,8 @@ Déploiement, sauvegardes, journaux, performance, paramètres, cohérence du cod
 - [x] 1. Contenus non fiables : export PDF (WeasyPrint `url_fetcher`, HTML assaini), ZIP passé à ClamAV, cadre « donnée non fiable » dans les prompts — **v1.292.0**
 - [x] 2. Sorties réseau sous garde (iCal, testeurs IMAP/SMTP/DAV), limite de tentatives de login, alerte si `auth_active` est faux — **v1.294.0**
   - [ ] 2 bis (reste, relecture sécurité) : liste blanche `hôte:port` ; épingler l'IP validée (rebinding DNS) ; NAT64 `64:ff9b::/96` ; garde sur le vérificateur de liens et le connecteur WebDAV ; ne plus publier `backend:8008` sur le LAN
-- [ ] 3. En-têtes web (CSP, frame-ancestors…), `SECRET_KEY` hors du volume sauvegardé, dépendances montées + `pip-audit` en CI
+- [x] 3. En-têtes web (CSP en observation, frame-ancestors…), `SECRET_KEY_FILE`, dépendances montées + `pip-audit` en CI — **v1.295.0**
+  - [ ] 3 bis (reste) : 🧑‍⚖️ CSP en mode bloquant après contrôle des consoles (http://192.168.42.83:3003 et https://ged.tclement.fr : aperçu PDF, diaporama, wiki, mails, caméra, dictée, SSE) ; secret Docker `secret_key` en prod (procédure en tête de docker-compose.proxmox.yml) ; HSTS côté NPMplus ; restreindre `img-src` aux hôtes BookStack ; exception `CleChangee` explicite
 
 **Lot B — Vérité documentaire**
 - [x] 4. Plans : bandeau d'état sur les 49 plans, 7 en-têtes faux corrigés, doublons fusionnés (HF, Logs, BookStack), README réécrit — **v1.291.0**

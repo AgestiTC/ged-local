@@ -6,6 +6,41 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.295.0] — 2026-12-05 — En-têtes web, clé de chiffrement, dépendances à jour
+
+### Sécurité
+- **En-têtes de sécurité** servis par le frontend : `Referrer-Policy`, `Permissions-Policy` (caméra et micro
+  pour l'application seule, pas de géolocalisation), `X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options`.
+  Une **politique de contenu (CSP)** est posée en **mode observation** (`Content-Security-Policy-Report-Only`) :
+  le navigateur signale dans sa console ce qu'elle bloquerait, sans rien bloquer. Elle passera en mode bloquant
+  après vérification des consoles sur les deux routes (aperçu PDF, diaporama, wiki, mails, caméra, dictée).
+- **Clé de chiffrement des identifiants** : peut venir d'un secret Docker (`SECRET_KEY_FILE`), sinon de
+  `SECRET_KEY`, sinon du fichier `storage/.secret.key`, désormais écrit et relu en `0600`. Si une source est
+  configurée mais vide ou illisible, le backend **refuse de démarrer** plutôt que de générer une clé neuve qui
+  rendrait tous les identifiants illisibles. Un déchiffrement impossible est journalisé en erreur.
+- **Dépendances montées** : FastAPI 0.136, Starlette 1.10, python-multipart 0.0.34, pydantic 2.14,
+  cryptography 51, WeasyPrint 70, PyMuPDF 1.26, Markdown 3.8 ; `pip-audit` ne signale plus rien sur l'image.
+  Les outils de développement (pytest, ruff, mypy) sortent de l'image de production (`requirements-dev.txt`).
+  En développement, PostgreSQL et Tika n'écoutent plus que sur `127.0.0.1`.
+
+### Refus assumés
+- **FastAPI reste sous 0.137** : au-delà, les routes ne sont plus aplaties et le contrôle d'accès par route
+  (`services/acces.py`) serait faussé. Un test (`test_routes_aplaties.py`) échoue si cette hypothèse tombe.
+- `frame-ancestors 'self'` et non `'none'` : l'aperçu PDF de la GED est une iframe de la même origine.
+- HSTS reste à poser côté proxy TLS (NPMplus).
+
+### Étapes applicatives (à faire par l'admin, rien ne casse sans elles)
+- **Secret Docker de la clé** : procédure en tête de `docker-compose.proxmox.yml` (copier la clé actuelle,
+  jamais en générer une autre ; `diff` sans sortie avant de décommenter ; fichier lisible par l'uid 10001).
+- **CSP en bloquant** : après contrôle des consoles, remplacer `Content-Security-Policy-Report-Only` par
+  `Content-Security-Policy` dans `frontend/security-csp.conf`.
+
+### Pour les développeurs
+- Tests en conteneur : `docker build --target test …` (l'image de production n'a plus pytest), voir
+  DEVELOPMENT.md. Plan : `docs/plan-coherence-structure-2026-12.md`, étape 3.
+
+---
+
 ## [v1.294.0] — 2026-12-05 — Sorties réseau sous garde, connexion limitée, alerte si l'authentification est éteinte
 
 ### Sécurité

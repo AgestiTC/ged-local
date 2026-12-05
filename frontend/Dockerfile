@@ -31,6 +31,8 @@ FROM nginx:alpine AS production
 
 # Config Nginx (SPA : toutes les routes → index.html)
 COPY nginx.conf /etc/nginx/conf.d/default.conf
+# En-têtes de sécurité, inclus par nginx.conf (server + locations)
+COPY security-headers.conf security-csp.conf /etc/nginx/
 
 # Assets buildés
 COPY --from=builder /app/dist /usr/share/nginx/html

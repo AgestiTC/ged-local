@@ -24,7 +24,7 @@ RUN python -m venv /opt/venv
 ENV PATH="/opt/venv/bin:$PATH"
 
 COPY requirements.txt .
-RUN pip install --upgrade pip && \
+RUN pip install --upgrade pip "setuptools>=84.1.0" && \
     pip install --no-cache-dir -r requirements.txt
 
 
@@ -110,3 +110,18 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
 # (défaut), une simple saturation du LXC (2 cœurs) a abattu les deux process puis leurs
 # remplaçants en plein démarrage : ~70 s de panne totale le 01/10/2026.
 CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "2", "--timeout-worker-healthcheck", "30"]
+
+# ----------------------------------------------------------
+# Stage 3 — test : runtime + outils de test/dev (pytest, ruff, mypy…), JAMAIS publié.
+#   docker build --target test -t docflow-backend-test backend
+#   docker run --rm -e DATABASE_URL=sqlite+aiosqlite:///:memory: docflow-backend-test python -m pytest -q tests
+# ----------------------------------------------------------
+FROM runtime AS test
+USER root
+RUN pip install --no-cache-dir -r /app/requirements-dev.txt
+USER appuser
+
+# ----------------------------------------------------------
+# Stage 4 — production : stage FINAL (cible par défaut), sans outils de dev.
+# ----------------------------------------------------------
+FROM runtime AS production

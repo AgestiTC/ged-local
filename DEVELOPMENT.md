@@ -84,6 +84,10 @@ docker compose -f docker-compose.dev.yml up
 # Backend — pytest + SQLite in-memory (pas de Postgres requis)
 cd backend && pytest -q
 
+# Backend dans un conteneur : l'image publiée n'embarque plus pytest (stage `test`)
+docker build --target test -t docflow-backend-test backend
+docker run --rm -e DATABASE_URL=sqlite+aiosqlite:///:memory: --tmpfs /app/storage:uid=10001 docflow-backend-test python -m pytest -q
+
 # Frontend — vitest + e2e Playwright
 cd frontend && npm test
 npm run test:e2e          # (si configuré)
