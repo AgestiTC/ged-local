@@ -612,7 +612,7 @@ Déploiement, sauvegardes, journaux, performance, paramètres, cohérence du cod
 **Lot D — Backend : architecture en couches**
 - [ ] 11. Le métier sort des routeurs (29 imports `services → routers`, 12 `routers → routers`), test d'architecture
 - [ ] 12. L'extraction passe par le worker durable ; verrou Tika partagé entre processus ; une seule liste de handlers
-- [ ] 13. Une seule source de configuration (`settings.ollama_*`, `os.environ`, `whisper-1` en dur, champs morts)
+- [x] 13. Une seule source de configuration (`settings.ollama_*`, `os.environ`, `whisper-1` en dur, champs morts) — **v1.296.0** (bug du barème corrigé ; reste : constante `_OCR_MODEL` en dur dans extraction.py, garde « modèle de vision absent du parc » dans le diagnostic)
 - [ ] 14. Monolithes découpés : `init_db` 459 l. → migrations numérotées 🧑‍⚖️, `job_worker` → `scheduler/`, `system.py`, `documents.py`
 
 **Lot E — Performance**

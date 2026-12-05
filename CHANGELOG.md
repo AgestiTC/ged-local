@@ -6,6 +6,39 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.296.0] — 2026-12-05 — Une seule source de configuration
+
+### Corrigé
+- **Barème emploi à domicile** (SMIC horaire, minimum garanti, date de vérification) : saisi dans Paramètres,
+  il n'était **jamais enregistré** (clés inconnues du registre de configuration, écriture ignorée en
+  silence). Il est à **ressaisir une fois** ; les contrôles de contrat s'activent ensuite.
+
+### Changé
+- **« Base > env » partout** : le modèle par défaut, le modèle d'embeddings, `num_ctx`, `keep_alive`, le
+  modèle épinglé, le délai Ollama et le préchauffage se lisent au moment de l'appel via le registre de
+  configuration. Changer `default_model` dans Paramètres agit sans redémarrage, y compris pour les
+  générations qui ne précisent pas de modèle.
+- **Préchauffage (prewarm) coupé par défaut**, conformément à la décision du 29/09 (il causait les évictions
+  nocturnes) ; la base peut le rallumer. Le modèle de vision prend `OLLAMA_MODEL_OCR` pour défaut ; la
+  dictée vidéo utilise une clé `voxtral_modele` (défaut `whisper-1`) au lieu d'un nom en dur.
+- **Journal de démarrage « Configuration effective »** : Tika, Ollama, AIGUILLEUR, modèles, chacun avec sa
+  source (base ou défaut), URL sans identifiant ni paramètre.
+- Variables d'environnement lues directement (`CORS_ORIGINS`, `SYNOLOGY_TLS_NON_VERIFIE`, `AI_PROJECT`, `TZ`)
+  passent par la configuration typée ; `OLLAMA_MODEL_FAST` et `OLLAMA_PREWARM_ENABLED` disparaissent (sans
+  effet : ignorées si encore présentes) ; les exemples remplacent `mixtral` par `llama3.1`.
+
+### Étapes applicatives
+- Ressaisir le barème dans Paramètres › Emploi à domicile.
+- Vérifier dans Paramètres › Services & modèles IA que `vision_model` vaut bien `qwen2.5vl:7b` et que
+  `default_model` est le modèle voulu (il est désormais suivi partout).
+
+### Pour les développeurs
+- `tests/test_config_unique.py` échoue si un champ de `Settings` n'a plus de lecteur, si `settings.ollama_*`
+  ou `os.environ` réapparaît hors de `config.py`/`runtime_config.py`. `utils/fuseau.py` est le seul
+  helper de fuseau. Plan : `docs/plan-coherence-structure-2026-12.md`, étape 13.
+
+---
+
 ## [v1.295.0] — 2026-12-05 — En-têtes web, clé de chiffrement, dépendances à jour
 
 ### Sécurité
