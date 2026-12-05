@@ -121,7 +121,7 @@ async def test_conservation_du_journal_d_audit(db_session, test_engine, monkeypa
     from sqlalchemy.ext.asyncio import async_sessionmaker
 
     from models.audit import AuditEvent
-    from services import job_worker, runtime_config
+    from services import purges, runtime_config
 
     maintenant = datetime.now(timezone.utc)
     for age in (1, 29, 45):
@@ -130,9 +130,9 @@ async def test_conservation_du_journal_d_audit(db_session, test_engine, monkeypa
     await db_session.commit()
 
     monkeypatch.setitem(runtime_config._overrides, "audit_retention_jours", jours)
-    with patch("services.job_worker.AsyncSessionLocal",
+    with patch("services.purges.AsyncSessionLocal",
                async_sessionmaker(test_engine, expire_on_commit=False)):
-        supprimes = await job_worker._purger_audit_ancien()
+        supprimes = await purges.purger_audit_ancien()
 
     reste = (await db_session.execute(select(func.count()).select_from(AuditEvent))).scalar_one()
     assert reste == restants and supprimes == 3 - restants

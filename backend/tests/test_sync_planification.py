@@ -10,7 +10,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from services.job_worker import synchro_due
+from services.scheduler.synchro import synchro_due
 
 MAINTENANT = datetime(2026, 7, 21, 12, 0, tzinfo=timezone.utc)
 

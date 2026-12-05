@@ -405,7 +405,7 @@ def test_reglages_texte_len_par_defaut():
 async def test_preparer_requetes_s_abstient_sans_le_verrou(monkeypatch):
     from types import SimpleNamespace
     import database
-    from services import job_worker
+    from services.scheduler import requetes
 
     class _Res:
         def scalar(self):
@@ -425,11 +425,11 @@ async def test_preparer_requetes_s_abstient_sans_le_verrou(monkeypatch):
     async def _interdit(*a, **k):
         raise AssertionError("travail lancé sans le verrou")
 
-    monkeypatch.setattr(job_worker, "engine", SimpleNamespace(dialect=SimpleNamespace(name="postgresql")))
-    monkeypatch.setattr(job_worker, "AsyncSessionLocal", lambda: _Session())
+    monkeypatch.setattr(requetes, "engine", SimpleNamespace(dialect=SimpleNamespace(name="postgresql")))
+    monkeypatch.setattr(requetes, "AsyncSessionLocal", lambda: _Session())
     monkeypatch.setattr(database, "creer_index_lourds", _interdit)
     monkeypatch.setattr(database, "remplir_texte_len", _interdit)
-    await job_worker._preparer_requetes()
+    await requetes._preparer_requetes()
 
 
 async def test_texte_len_inconnu_compte_quand_meme_comme_avec_texte(client, db_session):

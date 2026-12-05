@@ -8,7 +8,7 @@ jours ; au-delà, la tâche reste visible dans l'écran Tâches (« En retard »
 
 Tant que la notification du jour n'est pas lue, elle est mise à jour à chaque passe (une tâche
 ajoutée pour aujourd'hui s'y ajoute) ; lue, elle ne revient pas avant le lendemain.
-Appelé chaque heure par le worker (`job_worker._jalons_scheduler`).
+Appelé chaque heure par le worker (`scheduler.echeances._jalons_scheduler`).
 """
 from __future__ import annotations
 

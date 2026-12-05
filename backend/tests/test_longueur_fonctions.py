@@ -20,8 +20,7 @@ TOLERES_FICHIERS: dict[str, int] = {
     "routers/inventaire.py": 908,
     "services/extraction.py": 1257,
     "services/grille_analyse.py": 943,
-    "services/job_handlers.py": 891,
-    "services/job_worker.py": 1536,
+    "services/job_handlers.py": 920,
     "services/ollama_service.py": 1094,
 }
 

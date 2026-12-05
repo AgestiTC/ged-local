@@ -166,7 +166,7 @@ async def init_db() -> None:
 # ── Index lourds et remplissage, HORS du démarrage (étape 15) ────────────────────────────────────────
 # Sur ~550 000 fiches, un `CREATE INDEX` ordinaire verrouille les écritures le temps de la construction et ne
 # tient pas sous le `lock_timeout` des migrations de démarrage. `CONCURRENTLY` est interdit dans une
-# transaction : on procède comme l'index HNSW de `job_worker._matryoshka_scheduler` — connexion AUTOCOMMIT,
+# transaction : on procède comme l'index HNSW de `scheduler.matryoshka._matryoshka_scheduler` — connexion AUTOCOMMIT,
 # lancée par le WORKER en tâche de fond (jamais par le démarrage du backend). Idempotent (`IF NOT EXISTS`).
 INDEX_LOURDS: tuple[tuple[str, str], ...] = (
     # Tri par défaut de la liste GED (`ORDER BY date_import DESC LIMIT n`).

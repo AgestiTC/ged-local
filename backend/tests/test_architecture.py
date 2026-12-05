@@ -111,7 +111,7 @@ MODULES_SANS_ROUTEURS = [
     "services.mail.vues", "services.mail.proprietaire", "services.mail.originaux",
     "services.emploi_domicile.contrat_calcul", "services.job_worker", "services.job_handlers",
     "services.compare_jobs", "services.rapport_jobs", "migrations", "migrations.permanentes",
-    "services.reglages_systeme",
+    "services.reglages_systeme", "services.scheduler", "services.job_politique", "services.purges",
 ]
 
 
@@ -149,6 +149,11 @@ FICHIERS_TOUCHES = [
     "migrations/0011_metadonnees_ia_tsv.py", "migrations/0008_colonnes_garanties.py",
     "services/reglages_systeme.py", "routers/system.py", "routers/system_ia.py", "routers/system_modeles.py",
     "routers/system_services.py", "routers/system_internet.py", "routers/system_logs.py",
+    "services/scheduler/__init__.py", "services/scheduler/sauvegarde.py", "services/scheduler/synchro.py",
+    "services/scheduler/prewarm.py", "services/scheduler/notifications.py", "services/scheduler/echeances.py",
+    "services/scheduler/matryoshka.py", "services/scheduler/requetes.py", "services/scheduler/inventaire.py",
+    "services/scheduler/docs_cockpit.py", "services/scheduler/rattrapage.py", "services/job_worker.py",
+    "services/job_politique.py", "services/purges.py",
     "routers/documents_explorateur.py", "routers/documents_maintenance.py", "routers/dossiers_veille.py",
     "routers/dossiers_planning.py",
 ]
