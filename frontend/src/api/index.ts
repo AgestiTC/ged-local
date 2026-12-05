@@ -53,6 +53,8 @@ export interface DocumentGroup { valeur: string | null; nb: number }
 
 export interface ListDocumentsResponse {
   total: number
+  /** true = estimation (liste sans filtre sur un gros index) : afficher « ≈ » */
+  total_approx?: boolean
   page: number
   page_size: number
   pages: number

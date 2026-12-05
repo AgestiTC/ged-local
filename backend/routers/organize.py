@@ -30,6 +30,7 @@ from services.ollama_service import OllamaService
 from services import smb_chemins
 from services.smb_service import DOSSIERS_SYSTEME
 from utils.json_ia import lire_objet
+from utils.sql_like import commence_par
 
 settings = get_settings()
 
@@ -121,7 +122,7 @@ async def propose(body: ProposeRequest, db: AsyncSession = Depends(get_db)) -> d
     )
     # ── Périmètre (étape ①) ──
     if body.chemin_prefixe and body.chemin_prefixe.strip():
-        stmt = stmt.where(Document.chemin.like(body.chemin_prefixe.strip().rstrip("/") + "%"))
+        stmt = stmt.where(commence_par(Document.chemin, body.chemin_prefixe.strip().rstrip("/")))
     elif body.source_id:
         try:
             src = await db.get(Source, uuid.UUID(body.source_id))
@@ -130,9 +131,9 @@ async def propose(body: ProposeRequest, db: AsyncSession = Depends(get_db)) -> d
         if src is None:
             raise HTTPException(status_code=404, detail="Source introuvable")
         if src.type == "smb" and src.hote:
-            stmt = stmt.where(Document.chemin.like(f"smb://{src.hote}/%"))
+            stmt = stmt.where(commence_par(Document.chemin, f"smb://{src.hote}/"))
         elif src.chemin_base:
-            stmt = stmt.where(Document.chemin.like(src.chemin_base.rstrip("/") + "%"))
+            stmt = stmt.where(commence_par(Document.chemin, src.chemin_base.rstrip("/")))
 
     docs = (await db.execute(stmt)).scalars().all()
     # Garde-fou : ne jamais réorganiser la quarantaine / les dossiers système.

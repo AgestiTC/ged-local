@@ -376,11 +376,12 @@ async def _attribuer_et_proposer(db: AsyncSession, uid: uuid.UUID | None) -> int
 
 @router.get("/scan/inbox", tags=["Scan"])
 async def boite(request: Request, tout: bool = False, db: AsyncSession = Depends(get_db)) -> dict:
-    nouveaux = await scan_service.rattacher_nouveaux(db)
+    # Le rattachement des nouveaux documents n'est plus fait ici (étape 15) : cette route est sondée toutes les
+    # 4 s. Il tourne dans le worker, à la fin d'une synchro de source et d'une capture.
     uid = _utilisateur_id(request)
     en_file = await _attribuer_et_proposer(db, uid)
     items = await scan_service.lister_boite(db, tout=tout, utilisateur_id=uid)
-    return {"scans": items, "nouveaux": nouveaux, "boite_chemin": scan_service.boite_prefixe(),
+    return {"scans": items, "nouveaux": 0, "boite_chemin": scan_service.boite_prefixe(),
             "propositions_en_file": en_file, "seuil_sure": scan_proposition.seuil_sure()}
 
 

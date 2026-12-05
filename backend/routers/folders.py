@@ -225,11 +225,11 @@ async def remove_folder(
 
     if supprimer_documents:
         # Supprimer les documents indexés depuis ce dossier
-        result_docs = await db.execute(select(Document).where(Document.chemin.like(f"{chemin}%")))
-        docs = result_docs.scalars().all()
-        for doc in docs:
-            await db.delete(doc)
-        nb_supprimes = len(docs)
+        # En SQL, sans charger les documents (ni leur texte) : le dossier lui-même ou ce qu'il contient,
+        # `_` et `%` du chemin pris littéralement (l'ancien `LIKE 'chemin%'` débordait sur les voisins).
+        from services import desindexation
+        filtre = desindexation.selection(chemin)
+        nb_supprimes = await desindexation.retirer_selection(db, filtre) if filtre is not None else 0
 
     await db.delete(dossier)
     await db.flush()
