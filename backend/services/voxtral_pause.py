@@ -18,6 +18,7 @@ import time
 import httpx
 
 from logger import get_logger
+from services import http_partage
 
 log = get_logger(__name__)
 
@@ -45,7 +46,7 @@ async def _lire_etat() -> dict | None:
         url = proxy_url()
         if not url:
             return None
-        async with httpx.AsyncClient(timeout=httpx.Timeout(2.0, connect=2.0)) as c:
+        async with http_partage.vue("voxtral_etat", timeout=httpx.Timeout(2.0, connect=2.0)) as c:
             r = await c.get(f"{url}/voxtral/state")
         r.raise_for_status()
         return r.json()

@@ -194,6 +194,11 @@ async def lifespan(app: FastAPI):
             await job_worker.stop()
         except Exception:
             pass
+    try:
+        from services import http_partage
+        await http_partage.fermer_tout()   # pools de connexions httpx partagés (étape 16)
+    except Exception as e:  # noqa: BLE001 — l'arrêt ne doit pas échouer ici
+        log.warning("Fermeture des clients HTTP impossible", erreur=str(e))
     await close_db()
 
 

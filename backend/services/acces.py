@@ -10,8 +10,8 @@ Ordre des contrôles quand `auth_active` est vrai :
   1. CSRF — écriture (POST/PUT/PATCH/DELETE) portant le cookie de session : l'origine doit être
      la nôtre (sinon 403) ;
   2. liste blanche stricte (correspondance EXACTE du chemin, jamais par préfixe) ;
-  3. identité lue EN BASE à chaque requête (rôle et `bloque` ne sont jamais mis en cache) : la
-     session du cookie, ou — en-tête `Authorization: Bearer` — un jeton d'automate (étape 4 :
+  3. identité lue EN BASE (rôle et `bloque` relus au plus toutes les `TTL_SESSION_S` = 5 s, voir
+     « Cache de session » plus bas) : la session du cookie, ou — en-tête `Authorization: Bearer` — un jeton d'automate (étape 4 :
      inconnu/révoqué/expiré = 401, `lecture` qui écrit = 403, jamais sur /api/auth/*) ;
   4. rôle : les routes classées « admin » exigent le rôle admin (sinon 403), pour un jeton comme
      pour une personne.
@@ -30,9 +30,12 @@ Accès de secours : `python -m outils.auth --suspendre 2h` (sur le LXC, jamais p
 """
 
 import re
+import time
 from contextlib import asynccontextmanager
+from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from urllib.parse import urlsplit
+from uuid import UUID
 
 from fastapi import Request
 from fastapi.responses import JSONResponse
@@ -412,6 +415,101 @@ async def signaler_auth_eteinte(db) -> bool:
     return True
 
 
+# ─── Cache de session ─────────────────────────────────────────────────────────
+#
+# Amortisseur de LECTURE, pas une source de vérité : sans lui, chaque requête de l'API refaisait la
+# jointure sessions_auth + utilisateurs (un écran en lance des dizaines). L'état reste EN BASE ; ce cache
+# ne garde, PAR PROCESSUS, que le résultat d'une session reconnue valide, `TTL_SESSION_S` secondes.
+#   - clé = empreinte SHA-256 du cookie (jamais le cookie lui-même) ; seules les sessions VALIDES sont
+#     gardées (un refus est toujours relu, il ne coûte rien de plus) ;
+#   - déconnexion et blocage invalident le process qui les traite (`invalider_session`,
+#     `invalider_utilisateur`, appelés par routes/auth.py) : effet immédiat sur CE process ;
+#   - l'AUTRE process API (uvicorn --workers 2) ne le sait pas : il peut servir la session jusqu'à
+#     `TTL_SESSION_S` secondes de plus (5 s) — délai accepté, la base redevient la vérité ensuite. Le
+#     rôle, relu « à chaque requête » à l'étape 2, l'est donc « au plus toutes les 5 s ».
+# `TTL_SESSION_S = 0` désactive le cache (les tests de la suite le coupent par défaut, conftest).
+TTL_SESSION_S = 5.0
+CACHE_SESSIONS_MAX = 512
+
+
+@dataclass(frozen=True)
+class SessionEnCache:
+    """Ce que le contrôle d'accès lit d'un utilisateur (`role`, `identifiant`…), sans lien à une session SQL."""
+    id: UUID
+    identifiant: str | None
+    nom: str | None
+    email: str | None
+    role: str
+    bloque: bool
+    groupes: list[str] | None
+
+
+_cache_sessions: dict[str, tuple[float, object]] = {}   # empreinte → (échéance, utilisateur)
+
+
+def _horloge() -> float:
+    return time.monotonic()
+
+
+def vider_cache_sessions() -> None:
+    _cache_sessions.clear()
+
+
+def _lire_session_cache(empreinte: str):
+    """L'utilisateur gardé pour cette empreinte, ou None (absent, périmé, cache coupé)."""
+    if TTL_SESSION_S <= 0:
+        return None
+    gardee = _cache_sessions.get(empreinte)
+    if gardee is None:
+        return None
+    if _horloge() >= gardee[0]:
+        _cache_sessions.pop(empreinte, None)
+        return None
+    return gardee[1]
+
+
+def _memoriser_session(empreinte: str, user) -> None:
+    if TTL_SESSION_S <= 0:
+        return
+    maintenant = _horloge()
+    if len(_cache_sessions) >= CACHE_SESSIONS_MAX:
+        for cle in [k for k, (fin, _) in _cache_sessions.items() if fin <= maintenant]:
+            _cache_sessions.pop(cle, None)
+        while len(_cache_sessions) >= CACHE_SESSIONS_MAX:   # toujours plein : on retire la moins récemment posée
+            _cache_sessions.pop(next(iter(_cache_sessions)))
+    _cache_sessions.pop(empreinte, None)   # LRU : une clé reposée repasse en fin de dict (la plus récente)
+    _cache_sessions[empreinte] = (maintenant + TTL_SESSION_S, user)
+
+
+def invalider_session(empreinte: str) -> None:
+    """Déconnexion : la requête suivante, sur ce process, relit la base (donc refuse)."""
+    _cache_sessions.pop(empreinte, None)
+
+
+def invalider_utilisateur(utilisateur_id) -> None:
+    """Blocage, sessions coupées : toutes les sessions gardées de cette personne."""
+    cible = str(utilisateur_id)
+    for cle in [k for k, (_, u) in _cache_sessions.items() if str(getattr(u, "id", None)) == cible]:
+        _cache_sessions.pop(cle, None)
+
+
+async def _utilisateur_de_session(request: Request, db):
+    """L'utilisateur de la session du cookie (cache puis base), ou None."""
+    from routers import auth as auth_router
+    jeton = request.cookies.get(auth_router.COOKIE)
+    empreinte = oidc_service.hacher_jeton(jeton) if jeton else None
+    if empreinte is not None and (user := _lire_session_cache(empreinte)) is not None:
+        return user
+    courante = await auth_router._session_valide(request, db)
+    user = courante[1] if courante else None
+    if user is not None and empreinte is not None:
+        # Copie détachée : l'objet SQLAlchemy appartient à la session de CETTE requête (qui se ferme).
+        _memoriser_session(empreinte, SessionEnCache(
+            id=user.id, identifiant=user.identifiant, nom=user.nom, email=user.email,
+            role=user.role, bloque=user.bloque, groupes=user.groupes))
+    return user
+
+
 # ─── Le contrôle ──────────────────────────────────────────────────────────────
 
 def role_appelant(request: Request) -> tuple[str, str]:
@@ -472,14 +570,12 @@ async def controle_acces(request: Request, call_next):
     bearer = jetons_api.lire_bearer(request)
     jeton = user = None
     try:
-        from routers import auth as auth_router
         async with _session_base(request) as db:
             fin_suspension = await suspension_jusqua(db)
             if bearer is not None:
                 jeton = await jetons_api.authentifier(db, bearer)
             else:
-                courante = await auth_router._session_valide(request, db)
-                user = courante[1] if courante else None
+                user = await _utilisateur_de_session(request, db)
     except Exception as e:  # noqa: BLE001 — jamais « ouvert » sur une erreur
         log.error("Contrôle d'accès impossible — requête refusée", chemin=chemin, erreur=type(e).__name__)
         return _refus(503, "Authentification momentanément indisponible")

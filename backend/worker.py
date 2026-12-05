@@ -68,6 +68,8 @@ async def main() -> None:
         await asyncio.Event().wait()  # tourne indéfiniment
     finally:
         await job_worker.stop()
+        from services import http_partage
+        await http_partage.fermer_tout()   # pools de connexions httpx partagés (étape 16)
 
 
 if __name__ == "__main__":

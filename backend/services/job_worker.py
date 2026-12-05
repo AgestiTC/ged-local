@@ -776,8 +776,12 @@ async def _worker_loop() -> None:
     en_cours: dict[asyncio.Task, str] = {}
     prochaine_relecture = 0.0
     tika_absent_avant = False   # pour ne journaliser que les CHANGEMENTS d'état du Tika principal
+    from services import battement_worker
     while True:
         try:
+            # Battement du healthcheck Docker : écrit PAR cette boucle (au plus toutes les 30 s), donc
+            # une boucle bloquée par un handler le laisse vieillir → conteneur « unhealthy ».
+            await battement_worker.tick()
             await _relire_annulations()   # propage les annulations demandées via la base
             # Relit la config toutes les ~10 s (pas à chaque tick : lecture DB) → un changement de
             # budget dans les Paramètres s'applique à chaud, sans redéploiement du worker.
@@ -1321,10 +1325,17 @@ async def _matryoshka_scheduler() -> None:
                 "WHERE attrelid = 'embeddings'::regclass AND attname = 'embedding_small'"
             ))).scalar() or ""
             ops = "halfvec_cosine_ops" if type_col.startswith("halfvec") else "vector_cosine_ops"
-            await conn.execute(text(
-                "CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_embeddings_small_hnsw "
-                f"ON embeddings USING hnsw (embedding_small {ops})"
-            ))
+            # Construction HNSW (~550 000 lignes de 1024 d ≈ 2,2 Go) : sous 256 Mo (réglage global voulu) elle
+            # sortirait du cache mémoire et durerait des heures. Réglage de SESSION, rendu juste après (la
+            # connexion retourne au pool) ; AUTOCOMMIT l'autorise. À ajuster à la RAM du conteneur.
+            await conn.execute(text("SET maintenance_work_mem = '2GB'"))
+            try:
+                await conn.execute(text(
+                    "CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_embeddings_small_hnsw "
+                    f"ON embeddings USING hnsw (embedding_small {ops})"
+                ))
+            finally:
+                await conn.execute(text("RESET maintenance_work_mem"))
         log.info("Index HNSW embedding_small prêt (recherche sémantique accélérée)")
     except Exception as e:  # noqa: BLE001 — ne jamais laisser ce préparatif tuer le worker
         log.warning("Préparation recherche accélérée (Matryoshka) — échec non bloquant",
