@@ -1,4 +1,5 @@
 # Plan d'optimisation des performances — Matothèque v1.123.0 (29/09/2026)
+> **État :** en cours (reste : étapes 1 à 8 du relevé du 29/09/2026 ; repris en lot E de plan-coherence-structure-2026-12, étapes 15 à 17).
 
 Établi à partir de **mesures** (relevés du 29/09/2026, en lecture seule sur la prod), pas
 d'intuitions. Chaque étape donne : le fait mesuré, l'objectif, la vérification, les agents.

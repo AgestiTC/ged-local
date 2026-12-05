@@ -1,4 +1,5 @@
 # PLAN — Intégration BookStack (« Créer un tuto dans le wiki »)
+> **État :** terminé — MVP livré le 29/06/2026 ; ce plan est le socle de plan-passerelle-wiki-multiprojets et de plan-doc-applis-vers-bookstack.
 
 > Roadmap de la fonctionnalité de publication de tutos sur le wiki **BookStack**
 > depuis Matothèque. Document de pilotage — l'étude détaillée (architecture, fichiers,

@@ -1,12 +1,14 @@
 # Plan — Mails, agenda unique, contacts, tâches et assistant vocal
+> **État :** en cours (reste : D2 boîte commune, Mailjet, sources Google et Microsoft). Voir l'index des trois plans mails en tête de fichier.
 
-> **Statut : D0 tranchée (25/11/2026), rien n'est codé.** Demande de Thomas, capture « Mes mails » de
-> son outil professionnel à l'appui.
->
-> **Ce plan COMPLÈTE la phase C** de [plan-integration-rangement-mails.md](plan-integration-rangement-mails.md)
-> (étapes 13 à 19 : comptes, relève IMAP, lecture sécurisée, rédaction, PJ vers la GED, brouillon IA)
-> et le [cahier des charges mails](cahier-des-charges-mails.md). Il ne les remplace pas : les
-> étapes 13 à 19 gardent leur numéro, ce plan ajoute les étapes **D0 à D9** et dit où elles s'insèrent.
+## Les trois plans mails (index)
+
+Le chantier mails est découpé en trois plans, numérotés chacun de son côté. Celui-ci garde la vision d'ensemble (agenda, contacts, tâches, assistant vocal) et ses étapes D0 à D9. Les deux autres détaillent le reste :
+
+- [plan-integration-rangement-mails.md](plan-integration-rangement-mails.md) : étapes 13 à 19 (relève des boîtes, réponses, pièces jointes, aide), intégrées à Matothèque.
+- [plan-mails-tri-pj.md](plan-mails-tri-pj.md) : étapes M1 à M7 (indésirables, abonnements, pièces jointes rangées, vue remplie). Terminé en v1.261.0.
+
+Les numéros ne se recouvrent pas : D pour ce plan, étapes 13 à 19 pour l'intégration, M pour le tri des PJ.
 
 ## 1. La demande, reformulée
 

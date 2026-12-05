@@ -1,4 +1,5 @@
 # Plan — Dossiers : importer dans un sous-dossier thématique + analyse d'import ouverte à l'IA GECO
+> **État :** terminé (v1.242.0) — sous-dossiers thématiques et analyse d'import ouverte à l'IA GECO.
 
 > 25/11/2026 · demande de Thomas (page `/dossiers/mon-bebe-0-1-an`).
 > Branche à créer depuis `main` dans un worktree (jamais dans le dépôt partagé).

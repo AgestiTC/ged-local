@@ -1,8 +1,7 @@
 # Plan — Assistant « Questions → Réponse ancrée » (Q&R sur la GED)
+> **État :** dormant depuis le 20/11/2026 — phase 1 (mode Question, v1.51.0) et garde des faits (v1.208.0) livrées ; reste : les phases suivantes (index `faits_emploi`, frise), non commencées.
 
-> **État au 20/11/2026** : **Phase 1 MVP livrée** (E8, sous-mode « Poser une question », v1.51.0) ; les faits du mode Question sont gardés en base depuis v1.208.0 (B6 du plan prompts + RAG). Phases suivantes ouvertes (cf. ROADMAP « Session 2026-08-04 »). Le statut « à coder » ci-dessous est historique.
-
-> **Statut : à coder** (plan validé à confirmer). Demande utilisateur 2026-08-04.
+> *Origine (04/08/2026) :* demande utilisateur, plan validé à confirmer ; la phase 1 a été livrée depuis.
 > 100 % local (Ollama). Épic proposé : **E8 — Recherche conversationnelle / Q&R**.
 
 **✅ Décisions verrouillées (2026-08-04)**

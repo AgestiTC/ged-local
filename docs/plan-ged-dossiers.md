@@ -1,8 +1,5 @@
 # Plan — rendre les Dossiers trouvables depuis la GED
-
-> **État : plan, rien n'est codé.** Demandé le 06/09/2026.
-> Objectif formulé par l'utilisateur : *« intègre dossier et les éléments présents pour indexer
-> dans la GED et permettre la proposition de podcasts présents dans ces dossiers »*.
+> **État :** dormant depuis le 06/09/2026 — ce plan n'a pas été mis en œuvre : indexer les Dossiers dans la GED et proposer leurs podcasts restent à faire (l'explorateur v1.272.0 ne le couvre pas).
 
 ---
 

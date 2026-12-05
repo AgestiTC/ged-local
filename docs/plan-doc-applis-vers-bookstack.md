@@ -1,11 +1,5 @@
 # Plan — « Doc des applis » : un seul lieu de lecture, BookStack
-
-> **Statut (03/12/2026) : étapes 1 et 2 faites (v1.281.0), étape 3 faite selon la recommandation validée par
-> Thomas (v1.282.0), étape 4 SUSPENDUE (Composeur plus utilisé), voir son encadré.**
-> Décisions D1 à D4 prises le 27/11 (question de Thomas le 27/11/2026 :
-> « pourquoi une section Doc des applis alors que nous avons BookStack ? »).
-> Format pensé pour `/ecc:plan-orchestrate docs/plan-doc-applis-vers-bookstack.md` : une étape = un
-> objectif, des fichiers, des tests, un critère de fin.
+> **État :** suspendu (étape 4, décision de Thomas du 03/12/2026 : le Composeur Yealink n'est plus utilisé) — étapes 1 à 3 faites (v1.281.0, v1.282.0).
 
 ## Pourquoi cette page existe (relevé du 27/11/2026)
 

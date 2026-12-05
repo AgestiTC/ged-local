@@ -1,6 +1,5 @@
 # Plan détaillé — « Forcer l'analyse » d'un média / doc sans texte (fetch SMB, **sans doublon**)
-
-> **État au 18/11/2026** : **livré** : « Forcer l'analyse » (fetch SMB sans doublon), phases 1 (Tika) et 2 (OCR / vision) validées de bout en bout.
+> **État :** terminé — « Forcer l'analyse » en place au plus tard en v1.204.0 ; phases 1 (Tika) et 2 (OCR, vision) validées.
 
 > Statut : **planifié** (01/07/2026). Fait suite au retour utilisateur : « Forcer l'analyse »
 > sur un média SMB renvoie « fichier distant ou introuvable localement ».

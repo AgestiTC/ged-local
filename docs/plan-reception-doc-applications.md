@@ -1,6 +1,5 @@
 # Plan — Recevoir la documentation des autres applications
-
-> **État au 18/11/2026** : **livré** v1.191.0 → v1.195.0, réglages faits (16/11) ; propositions de correction (v1.193/v1.194) et compte rendu du cockpit (v1.195.0, cockpit 0.8.40). Reste : l'essai de bout en bout par Thomas.
+> **État :** terminé (v1.195.0) — reste l'essai de bout en bout par Thomas ; la suite est dans plan-doc-applis-vers-bookstack.
 
 > Décidé le 2026-11-16 avec Thomas : « on arrête de multiplier les interconnexions entre applications ».
 > **Principe : une application ne parle à personne pour publier sa doc. Elle DÉPOSE un fichier dans
@@ -8,7 +7,7 @@
 > aucun appel réseau côté application. Premier client : le Composeur Yealink (dépôt `yearlink composer`,
 > guide `doc/livre-composeur-yealink.md`), qui cesse de publier vers BookStack.
 
-> **État au 2026-11-16 (v1.191.0)** : étapes 1 à 4 **livrées** (code + tests) ; étape 0 = réglages à
+> *Point d'étape (16/11/2026, v1.191.0) :* étapes 1 à 4 **livrées** (code + tests) ; étape 0 = réglages à
 > saisir dans la DSM et la Matothèque (voir [reception-doc-applications.md](reception-doc-applications.md)) ;
 > étape 5 faite côté composeur (dépôt `yearlink composer`).
 

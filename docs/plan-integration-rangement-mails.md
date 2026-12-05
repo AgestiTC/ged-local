@@ -1,8 +1,7 @@
 # Plan — Intégrer « Gestion des dossiers » (rangement) et « Gestion des mails » à Matothèque
+> **État :** en cours (reste : étape 12, bascule et archivage de `AgestiTC/rangement`). Étapes 3 à 8 et 11 faites (v1.167.0 → v1.194.1).
 
-> **État au 20/11/2026** : **Rangement en usage réel** : étapes 3 à 8 et 11 faites (v1.167.0 → v1.194.1), correctifs v1.198.0, v1.207.1, v1.211.1. Rangés : séries (685 éléments, 65 dossiers vidés retirés) puis Quantum Leap S01-S05 le 20/11 (97 épisodes). Droit DSM de `svc-rangement` sur `homes/Tom` vérifié le 18/11. Reste : 1er lot `homes/Tom`, étape 12 (bascule), doublon Outlander à supprimer par Thomas. **Mails (étapes 13 à 19) : rien n'est codé.** Le statut ci-dessous date du 10/11.
-
-> **Statut : cadrage fait (étape 1), rien n'est codé** (10/11/2026). Sources : `Gestion-des-dossiers/` (dépôt
+> *Origine (10/11/2026) :* cadrage fait (étape 1), avant le chantier décrit ci-dessous. Sources : `Gestion-des-dossiers/` (dépôt
 > `AgestiTC/rangement`, socle SEVE, v0.1.0 en prod + phase 2 finie côté code) et
 > `Gestion-des-mails/` (cadrage seul, copié dans [cahier-des-charges-mails.md](cahier-des-charges-mails.md)).
 > Les deux dossiers sont **ignorés par git** : leur code est **porté** dans `backend/` et `frontend/`,

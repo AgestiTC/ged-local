@@ -1,209 +1,77 @@
-# DocFlow AI
+# Matothèque
 
-Plateforme locale de gestion documentaire intelligente — **100% local, aucun cloud**.
+Matothèque est une plateforme **locale** de gestion documentaire. Elle indexe vos documents (dossiers,
+partages du NAS, scans), en extrait le texte, les classe avec une IA qui tourne sur votre machine et les
+rend cherchables, par les mots et par le sens. **Rien ne part vers un service en ligne** : toute sortie
+vers Internet est confirmée par l'utilisateur.
 
-Deux modules intégrés :
-- **DocFlow Reports** — génération automatique de rapports à partir de documents via IA locale
-- **DocFlow GED** — gestion électronique de documents avec recherche sémantique
+Les identifiants techniques (base, images `docflow-*`) gardent leur nom d'origine : voir CLAUDE.md.
 
----
+## Modules
 
-## Fonctionnalités
+| Thème | Ce qu'on y trouve |
+|---|---|
+| Créer | rapports libres, tableau comparatif d'offres, remplissage de modèles, présentations, projets, musique, vidéo, tutos wiki |
+| Documents & GED | recherche hybride (texte et sens), GED, scans, doublons, partages NAS, explorateur de dossiers |
+| Intelligence artificielle | modèles et leurs usages, file de traitement, prompts, réponses ancrées dans les documents |
+| Rangement | inventaire des disques, plan de classement, séries, rangement annulable |
+| Communication | mails, agenda (CalDAV), contacts, tâches, assistant vocal |
+| Personnel & foyer | dossiers, Nounou, aide à la déclaration d'impôts, podcasts, briefing du foyer |
+| Intégrations | wiki BookStack, documentation reçue des autres applications, reMarkable, connecteurs cloud, passerelle IA AIGUILLEUR |
+| Sécurité | connexion par personne (SSO OpenID Connect du NAS), antivirus ClamAV à l'indexation |
+| Système | paramètres par thème, journaux, état des services, sauvegardes, mise à jour |
 
-### DocFlow Reports
-- Glisser-déposer de fichiers, dossiers entiers ou archives ZIP
-- Éditeur de prompt avec presets pré-enregistrés
-- Choix du modèle Ollama (Mixtral, Mistral, LLaMA…)
-- 3 modes de sortie : rapport libre, remplissage de template DOCX/PDF, classement/tri
-- Streaming SSE — le rapport s'affiche mot par mot
-- Export PDF et DOCX
+## Stack
 
-### DocFlow GED
-- Indexation automatique des dossiers surveillés
-- Recherche hybride : full-text (PostgreSQL) + sémantique (pgvector)
-- Classification automatique par IA (catégorie, tags, résumé, entités)
-- Détection de doublons par hash SHA256
-- Historique des versions avec diff résumé par IA
-- Pagination avec chargement progressif
-
-### Formats supportés
-PDF · DOCX · PPTX · PPSX · XLSX · ZIP · ODT · ODS · ODP
-
----
-
-## Stack technique
-
-| Couche | Technologie |
-|--------|-------------|
-| Backend | FastAPI (Python 3.11+, async) |
-| Base de données | PostgreSQL 16 + pgvector |
-| Frontend | React 18 + TypeScript + Vite + TailwindCSS |
-| État global | Zustand |
-| Extraction documentaire | Apache Tika |
-| LLM & embeddings | Ollama (Mixtral, qwen3-embedding:8b…) |
-| Migrations | Alembic |
-| Conteneurisation | Docker Compose |
-
----
+- **Backend** : FastAPI (Python 3.11+), SQLAlchemy 2 et Alembic ; un worker durable (`backend/worker.py`)
+  exécute les tâches longues et de fond.
+- **Frontend** : React 18, TypeScript, Vite, TailwindCSS, Zustand, TanStack Query.
+- **Base** : PostgreSQL 16 avec pgvector (recherche sémantique) et index plein texte.
+- **Extraction** : Apache Tika (OCR Tesseract), antivirus ClamAV à l'indexation.
+- **IA** : Ollama, joint par la passerelle AIGUILLEUR (adresse `ollama_url`, intention `usage`).
+  Les modèles en place et leurs mesures sont décrits dans `docs/ia-locale-pc-game.md`.
+- **Conteneurs** : Docker Compose.
 
 ## Prérequis
 
-Sur la machine hôte (à installer avant) :
+- Docker avec Compose v2.
+- Une passerelle ou un Ollama joignable depuis les conteneurs (`host.docker.internal` sous Windows).
+- Pour la prod : le Tika et le NAS du foyer, et le fichier `.env` de la cible (`.env.proxmox.example`).
 
-- [Docker Desktop](https://www.docker.com/products/docker-desktop/) 24+
-- [Ollama](https://ollama.com/) avec les modèles requis
-- [Apache Tika](https://tika.apache.org/) (serveur sur le port 9998)
-
-```bash
-# Modèles Ollama requis
-ollama pull mixtral:latest
-ollama pull mistral:latest
-ollama pull qwen3-embedding:8b
-ollama pull nomic-embed-text:latest
-```
-
----
-
-## Démarrage rapide
+## Démarrage en développement
 
 ```bash
-# 1. Cloner
-git clone https://git.agesti.fr/tclement/docflow.git
-cd docflow
-
-# 2. Initialiser (crée .env + dossiers de stockage)
-make setup
-
-# 3. Configurer — éditer .env
-#    Obligatoire : DB_PASSWORD, DOCUMENTS_ROOT
-nano .env
-
-# 4. Démarrer
-make up
-
-# 5. Appliquer les migrations
-make migrate
-
-# 6. Vérifier
-make health
+cp .env.example .env                 # puis renseigner DB_PASSWORD, DOCUMENTS_ROOT, l'adresse Ollama
+docker compose -f docker-compose.dev.yml up -d --build
 ```
 
-L'application est disponible sur :
-- **Frontend** → http://localhost:3001
-- **API** → http://localhost:8000
-- **Swagger** → http://localhost:8000/docs
+Le compose de dev démarre PostgreSQL, Tika, ClamAV, le backend, le worker et le frontend, avec rechargement
+à chaud. Adresses : API sur `http://localhost:8000`, interface sur `http://localhost:5174`.
+Détail des règles de développement (pas de rebuild à chaque changement, tests) : [DEVELOPMENT.md](DEVELOPMENT.md).
 
----
+## Déploiement en production
 
-## Commandes principales
+La production tourne dans un LXC « docker » sur Proxmox, sous `/opt/docflow`, avec les images du registre
+Gitea `git.agesti.fr/agestitc/docflow-{backend,frontend}`.
 
-```bash
-make help              # Liste toutes les commandes disponibles
-
-# Cycle de vie
-make up                # Démarrer les services
-make down              # Arrêter
-make logs              # Logs en temps réel
-make health            # État de tous les services
-
-# Tests
-make test              # Backend (pytest) + Frontend (vitest)
-make test-e2e-mocked   # Tests E2E sans backend
-
-# Base de données
-make migrate           # Appliquer les migrations
-make shell-db          # Console PostgreSQL
-
-# Développement local (sans Docker)
-make dev-backend       # FastAPI avec hot reload
-make dev-frontend      # Vite dev server
-
-# Qualité
-make lint              # Ruff + ESLint
-make typecheck         # TypeScript
+```powershell
+.\scripts\deployer.ps1                    # construit, publie, déploie par SSH, puis vérifie
+.\scripts\deployer.ps1 -SansCache         # si un build échoue sur des caractères « invalides »
+.\scripts\deployer.ps1 -SansDeploiement   # publier sans toucher à la prod
+.\scripts\verifier-deploiement.ps1        # le seul verdict : la prod sert-elle la version attendue ?
 ```
 
----
-
-## Architecture
-
-```
-┌─────────────────────────────────────────┐
-│         Frontend React (port 3001)      │
-│  Reports · GED · Settings               │
-└──────────────────┬──────────────────────┘
-                   │ REST API / SSE
-         ┌─────────▼─────────┐
-         │   FastAPI Backend  │
-         │   (port 8000)      │
-         └──┬──────┬──────┬──┘
-            │      │      │
-       ┌────▼─┐ ┌──▼──┐ ┌─▼──────────┐
-       │ Tika │ │Olla-│ │ PostgreSQL  │
-       │ 9998 │ │ ma  │ │ + pgvector  │
-       │      │ │11434│ │             │
-       └──────┘ └─────┘ └────────────┘
-```
-
----
-
-## Structure du projet
-
-```
-docflow/
-├── backend/            API FastAPI
-│   ├── routers/        Endpoints REST
-│   ├── services/       Logique métier (Tika, Ollama, extraction…)
-│   ├── models/         Modèles SQLAlchemy
-│   ├── alembic/        Migrations de base de données
-│   └── tests/          Tests pytest (100+ tests)
-├── frontend/           Interface React
-│   ├── src/
-│   │   ├── components/ Composants UI
-│   │   ├── pages/      Pages principales
-│   │   ├── stores/     État global Zustand
-│   │   ├── hooks/      Hooks React
-│   │   └── __tests__/  Tests Vitest (80+ tests)
-│   └── e2e/            Tests Playwright
-├── scripts/            Init SQL + seed prompts
-├── storage/            Fichiers runtime (uploads, exports, templates)
-├── docs/               Documentation (déploiement, Gitea)
-├── docker-compose.yml
-├── Makefile
-└── .env.example
-```
-
----
-
-## Tests
-
-```bash
-# Backend — pytest + SQLite in-memory
-make test-backend
-
-# Frontend — Vitest
-make test-frontend
-
-# E2E — Playwright (mockés, sans backend)
-make test-e2e-mocked
-```
-
-Couverture :
-- **Backend** : 14 fichiers de tests, 100+ tests — tous les routers et services
-- **Frontend** : stores, hooks, utilitaires — 80+ tests
-- **E2E** : navigation, rapports, GED, upload — 7 suites
-
----
+Ports de production : interface sur `:3003`, API sur `:8008` (variables `FRONTEND_PORT` et `BACKEND_PORT`).
+Une livraison n'est terminée que lorsque la prod sert la version : voir la règle de déploiement de
+[CLAUDE.md](CLAUDE.md).
 
 ## Documentation
 
-- [Guide de déploiement](docs/deployment.md) — installation complète, dépannage
-- [Configuration Gitea](docs/gitea-push.md) — push, tokens, workflow git
-- [CHANGELOG](CHANGELOG.md) — historique des versions
-- [CLAUDE.md](CLAUDE.md) — architecture détaillée et spécifications
+- [README-UTILISATEUR.md](README-UTILISATEUR.md) : utiliser l'application.
+- [DEVELOPMENT.md](DEVELOPMENT.md) : développer, tester (pytest, vitest), déboguer.
+- [ROADMAP.md](ROADMAP.md) : ce qui est fait et ce qui reste, par thème.
+- [CHANGELOG.md](CHANGELOG.md) : historique des versions.
+- [docs/README.md](docs/README.md) : index des plans de chantier par thème, avec leur état.
+- [CLAUDE.md](CLAUDE.md) : architecture et règles du projet.
 
----
-
-## Licence
-
-Usage interne — © 2026 Agesti
+Version courante : fichier [VERSION](VERSION). Usage interne, © 2026 Agesti.

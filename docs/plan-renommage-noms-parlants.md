@@ -1,4 +1,5 @@
 # Plan — Renommer les médias avec des noms parlants
+> **État :** jamais commencé — pour plus tard (demande du 24/11/2026).
 
 > Demande de Thomas (24/11/2026), **pour plus tard** : plus de mots durs (« MULTI », « TRUEFRENCH »,
 > « FullBlu-Ray », « x264 », « DTS-HD », les points…) dans les noms de fichiers. **Seulement le nom** de

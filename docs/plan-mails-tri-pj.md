@@ -1,4 +1,5 @@
 # Plan — Mails : indésirables, abonnements, pièces jointes rangées, vue remplie
+> **État :** terminé (v1.261.0) — plan M1 à M7.
 
 > **Demandé le 25/11/2026** par Thomas (capture de « Mes mails » : 85 mails, 78 non lus, **0 à
 > traiter, 0 à répondre, 0 traités**). Ce plan **détaille l'étape D3** (tri IA et règles) et
