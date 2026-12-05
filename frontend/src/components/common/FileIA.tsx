@@ -10,10 +10,11 @@
  *   - Annuler          → arrête la tâche (confirmation en ligne).
  * Rafraîchi toutes les 5 s tant que la tâche attend ; disparaît à son démarrage.
  */
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useState } from 'react'
 import { BookOpen, Clock, FastForward, Hourglass, Loader, Moon, PauseCircle, X } from 'lucide-react'
 import { extractApiError, jobsApi, type FileIAEtat, type TacheFileIA } from '../../api'
 import { useAuthStore } from '../../stores/authStore'
+import { usePolling } from '../../hooks/usePolling'
 import { lienAideWiki } from '../../utils/aideWiki'
 import { useToast } from './Toast'
 
@@ -55,14 +56,11 @@ export default function FileIA({ jobId }: { jobId: string }) {
   const [action, setAction] = useState<'prioriser' | 'annuler' | null>(null)
 
   const lire = useCallback(() => {
-    jobsApi.file(jobId).then(setEtat).catch(() => { /* silencieux : la progression reste affichée */ })
+    return jobsApi.file(jobId).then(setEtat).catch(() => { /* silencieux : la progression reste affichée */ })
   }, [jobId])
 
-  useEffect(() => {
-    lire()
-    const id = setInterval(lire, RAFRAICHISSEMENT_MS)
-    return () => clearInterval(id)
-  }, [lire])
+  // Se tait onglet caché ; ralentit (×4) une fois la tâche partie (plus « en attente »).
+  usePolling(lire, { intervalle: RAFRAICHISSEMENT_MS, actif: !etat || etat.statut === 'pending' })
 
   if (!etat || etat.statut !== 'pending') return null
 

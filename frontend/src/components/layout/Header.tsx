@@ -1,8 +1,9 @@
 /**
  * Header — Barre du haut avec indicateurs d'état des services
  */
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { usePolling } from '../../hooks/usePolling'
 import { ChevronLeft, ChevronRight, Menu, Moon, Pause, RefreshCw, Sun } from 'lucide-react'
 import { systemApi } from '../../api'
 import { useThemeStore } from '../../stores/themeStore'
@@ -56,42 +57,34 @@ export default function Header({ onBurger }: { onBurger?: () => void }) {
   const voirServices = useAuthStore(s => estAdmin(s))
   const [status, setStatus] = useState<ServiceStatus>({ tika: null, ollama: null, ollamaLibelle: null, clamav: null, transcription: null })
 
-  useEffect(() => {
-    if (!voirServices) return
-    const check = async () => {
-      try {
-        const s = await systemApi.services()
-        setStatus({
-          tika: s.tika.ok,
-          ollama: s.ollama.etat ?? (s.ollama.ok ? 'ok' : 'down'),
-          ollamaLibelle: s.ollama.libelle ?? null,
-          clamav: s.clamav?.ok ?? false,
-          // Non configurée → `null` : le badge ne s'affiche pas (feature optionnelle).
-          transcription: s.transcription?.configure ? !!s.transcription.ok : null,
-        })
-      } catch {
-        setStatus({ tika: false, ollama: 'down', ollamaLibelle: null, clamav: false, transcription: null })
-      }
+  const check = async () => {
+    try {
+      const s = await systemApi.services()
+      setStatus({
+        tika: s.tika.ok,
+        ollama: s.ollama.etat ?? (s.ollama.ok ? 'ok' : 'down'),
+        ollamaLibelle: s.ollama.libelle ?? null,
+        clamav: s.clamav?.ok ?? false,
+        // Non configurée → `null` : le badge ne s'affiche pas (feature optionnelle).
+        transcription: s.transcription?.configure ? !!s.transcription.ok : null,
+      })
+    } catch {
+      setStatus({ tika: false, ollama: 'down', ollamaLibelle: null, clamav: false, transcription: null })
     }
-    check()
-    const interval = setInterval(check, 30_000)
-    return () => clearInterval(interval)
-  }, [voirServices])
+  }
+  // Se tait onglet caché ; rien du tout pour le rôle utilisateur.
+  usePolling(check, { intervalle: 30_000, desactive: !voirServices })
 
   // Pause IA : voyant pour TOUS les rôles. Le 02/11/2026, une pause oubliée a retenu les
   // comparatifs deux jours sans que rien ne la signale hors de la page Paramètres.
   const [iaPause, setIaPause] = useState(false)
   // Même leçon pour la plage horaire des lots : hors plage, les tâches de fond attendent — on le dit.
   const [plageLots, setPlageLots] = useState<{ debut: string; fin: string } | null>(null)
-  useEffect(() => {
-    const lire = () => systemApi.iaStatus().then(s => {
-      setIaPause(s.pause)
-      setPlageLots(s.hors_plage && s.plage ? s.plage : null)
-    }).catch(() => {})
-    lire()
-    const interval = setInterval(lire, 30_000)
-    return () => clearInterval(interval)
-  }, [])
+  const lireIaStatus = () => systemApi.iaStatus().then(s => {
+    setIaPause(s.pause)
+    setPlageLots(s.hors_plage && s.plage ? s.plage : null)
+  }).catch(() => {})
+  usePolling(lireIaStatus, { intervalle: 30_000 })
 
   return (
     <header className="h-11 bg-white border-b border-gray-200 flex items-center justify-between px-2 sm:px-4 shrink-0">

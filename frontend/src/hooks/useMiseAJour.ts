@@ -20,6 +20,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { systemApi } from '../api'
+import { usePolling } from './usePolling'
 
 /** Extrait `/assets/index-<hash>.js` d'un HTML. `null` si absent (serveur de dev Vite). */
 function bundleDe(html: string): string | null {
@@ -91,19 +92,13 @@ export function useMiseAJour(): MiseAJour {
     }
   }, [])
 
+  // Sonde toutes les minutes ; `usePolling` se tait onglet caché et sonde AUSSITÔT au retour
+  // sur l'onglet — le moment où l'on vient justement de déployer et où l'on rouvre la fenêtre.
+  usePolling(sonder, { intervalle: PERIODE_MS })
   useEffect(() => {
-    void sonder()
-    const t = setInterval(() => void sonder(), PERIODE_MS)
-    // Au retour sur l'onglet : c'est le moment où l'on vient justement de déployer et où
-    // l'on rouvre la fenêtre pour vérifier.
     const auRetour = () => { if (document.visibilityState === 'visible') void sonder() }
-    document.addEventListener('visibilitychange', auRetour)
     window.addEventListener('focus', auRetour)
-    return () => {
-      clearInterval(t)
-      document.removeEventListener('visibilitychange', auRetour)
-      window.removeEventListener('focus', auRetour)
-    }
+    return () => window.removeEventListener('focus', auRetour)
   }, [sonder])
 
   return etat

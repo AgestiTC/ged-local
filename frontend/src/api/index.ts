@@ -4,6 +4,7 @@
  * Fonctions typées pour chaque endpoint backend.
  */
 
+import { signalerNouveauJob } from '../stores/jobsStore'
 import { apiClient, apiClientLong } from './client'
 import type { AuthUtilisateur } from '../utils/acces'
 import type { CompteursMailsEntete } from '../stores/mailsEnteteStore'
@@ -134,7 +135,7 @@ export const documentsApi = {
   // Relance l'IA (tâche durable) → renvoie un job_id à suivre via jobsApi.
   // `route` indique l'aiguillage backend : 'enrich' (texte) ou 'analyze' (média/scan → OCR vision).
   enrich: (id: string) =>
-    apiClient.post<{ job_id: string; statut: string; deja?: boolean; route?: 'enrich' | 'analyze' }>(`/documents/${id}/enrich`).then(r => r.data),
+    apiClient.post<{ job_id: string; statut: string; deja?: boolean; route?: 'enrich' | 'analyze' }>(`/documents/${id}/enrich`).then(nouveauJob),
 
   getMetadata: (id: string) =>
     apiClient.get<MetadonneeIA>(`/documents/${id}/metadata`).then(r => r.data),
@@ -201,6 +202,19 @@ export interface JobInfo {
   completed_at: string | null
 }
 
+export type JobResumeInfo = Omit<JobInfo, 'resultat'>
+
+/** Réponse de `GET /api/jobs/summary` : compteurs réels, 5 plus récents, et jobs qui tournent. */
+export interface JobsResume {
+  en_cours: number
+  en_attente: number
+  echecs_recents: number
+  /** Sans `resultat` ; `parametres` réduits au libellé (cible / chemin / partage). */
+  derniers: JobResumeInfo[]
+  /** Jobs qui tournent : avec `resultat` (compteur fait/total → temps restant). */
+  actifs: JobInfo[]
+}
+
 /** Une tâche vue dans la file : type et avancement, jamais son contenu. */
 export interface TacheFileIA {
   type: string
@@ -238,6 +252,9 @@ export const jobsApi = {
   // Compteurs RÉELS (COUNT en base, non plafonné) : en cours / en file — pour le badge « Tâches ».
   stats: () =>
     apiClient.get<{ running: number; pending: number; actifs: number }>('/jobs/stats').then(r => r.data),
+  /** Compteurs + 5 derniers + jobs actifs en UN appel (badge « Tâches » : remplace list + list + stats). */
+  summary: () =>
+    apiClient.get<JobsResume>('/jobs/summary').then(r => r.data),
   get: (id: string) =>
     apiClient.get<JobInfo>(`/jobs/${id}`).then(r => r.data),
   cancel: (id: string) =>
@@ -419,6 +436,9 @@ export const linksApi = {
 
 // ─── Upload ──────────────────────────────────────────────────────────────────
 
+/** Réponse d'une route qui crée un job : réveille tout de suite le relevé du badge « Tâches ». */
+const nouveauJob = <T,>(r: { data: T }): T => { signalerNouveauJob(); return r.data }
+
 export interface UploadResponse {
   jobs: Array<{ fichier: string; job_id?: string; statut: string; raison?: string }>
 }
@@ -432,7 +452,7 @@ export const uploadApi = {
       onUploadProgress: e => {
         if (onProgress && e.total) onProgress(Math.round((e.loaded * 100) / e.total))
       },
-    }).then(r => r.data)
+    }).then(nouveauJob)
   },
 }
 
@@ -440,7 +460,7 @@ export const uploadApi = {
 
 export const extractApi = {
   relancer: (documentId: string) =>
-    apiClient.post<{ document_id: string; job_id: string; statut: string }>(`/extract/${documentId}`).then(r => r.data),
+    apiClient.post<{ document_id: string; job_id: string; statut: string }>(`/extract/${documentId}`).then(nouveauJob),
 }
 
 // ─── Génération ──────────────────────────────────────────────────────────────
@@ -455,7 +475,7 @@ export interface GenerateResponse {
 
 export const generateApi = {
   startReport: (request: GenerateReportRequest) =>
-    apiClientLong.post<GenerateResponse>('/generate/report', request).then(r => r.data),
+    apiClientLong.post<GenerateResponse>('/generate/report', request).then(nouveauJob),
 
   /** Retourne l'URL SSE pour EventSource (relative si VITE_API_URL vide → proxy nginx) */
   getStreamUrl: (jobId: string) => {
@@ -532,7 +552,7 @@ export const connectorsApi = {
   remove: (id: string) =>
     apiClient.delete(`/sources/${id}`).then(r => r.data),
   index: (id: string, chemin = '/') =>
-    apiClient.post<{ job_id: string }>(`/connectors/${id}/index`, null, { params: { chemin } }).then(r => r.data),
+    apiClient.post<{ job_id: string }>(`/connectors/${id}/index`, null, { params: { chemin } }).then(nouveauJob),
   // Teste la connexion d'un compte (auth + joignabilité) → pastille verte/rouge.
   test: (id: string) =>
     apiClientLong.post<{ ok: boolean }>(`/connectors/${id}/test`).then(r => r.data),
@@ -909,7 +929,7 @@ export const compareApi = {
     documents_marche?: string[]
     /** Grille d'analyse corrigée avant lancement — absent : la grille telle que lue. */
     grille_correction?: GrilleCorrection
-  }) => apiClientLong.post<CompareResponse>('/generate/compare', request).then(r => r.data),
+  }) => apiClientLong.post<CompareResponse>('/generate/compare', request).then(nouveauJob),
 
   /** Fait proposer par l'IA des critères de comparaison à partir de documents. */
   proposerCriteres: (request: { document_ids: string[]; instructions?: string; model?: string }) =>
@@ -921,7 +941,7 @@ export const compareApi = {
 
   /** Répare une comparaison terminée (notes, critères en échec, fiches manquantes) — tâche durable. */
   reparer: (jobId: string) =>
-    apiClient.post<{ job_id: string }>(`/generate/compare/reparer/${jobId}`).then(r => r.data),
+    apiClient.post<{ job_id: string }>(`/generate/compare/reparer/${jobId}`).then(nouveauJob),
 
   getStreamUrl: (jobId: string) => {
     const base = import.meta.env.VITE_API_URL ?? ''
@@ -1236,14 +1256,14 @@ export const sourcesApi = {
   browse: (id: string, chemin = '/', partage?: string) =>
     apiClient.get<{ entries: BrowseEntry[] }>(`/sources/${id}/browse`, { params: { chemin, partage } }).then(r => r.data.entries),
   index: (id: string, chemin: string, partage?: string) =>
-    apiClient.post<{ message: string }>(`/sources/${id}/index`, { chemin, partage, recursive: true }).then(r => r.data),
+    apiClient.post<{ message: string }>(`/sources/${id}/index`, { chemin, partage, recursive: true }).then(nouveauJob),
   // Re-scanne les dossiers déjà indexés de la source (rattrape les nouveautés, idempotent).
   reindex: (id: string) =>
-    apiClient.post<{ job_ids: string[]; nb: number; message: string }>(`/sources/${id}/reindex`).then(r => r.data),
+    apiClient.post<{ job_ids: string[]; nb: number; message: string }>(`/sources/${id}/reindex`).then(nouveauJob),
   // Synchro INCRÉMENTALE : ne traite que les écarts (nouveaux/modifiés/déplacés/disparus).
   // Sans changement, aucun fichier n'est téléchargé et l'IA n'est pas sollicitée.
   sync: (id: string) =>
-    apiClient.post<{ job_ids: string[]; nb: number; message: string }>(`/sources/${id}/sync`).then(r => r.data),
+    apiClient.post<{ job_ids: string[]; nb: number; message: string }>(`/sources/${id}/sync`).then(nouveauJob),
   // UN seul dossier, désigné par son chemin dans l'arbre des documents (clic droit de « Parcourir »).
   lancerDossier: (chemin: string, action: 'sync' | 'index') =>
     apiClient.post<{ job_id: string; deja_en_cours: boolean; message: string }>(
@@ -2026,7 +2046,7 @@ export const wikiApi = {
     apiClient.post<WikiPropositionDetail>(`/wiki/propositions/${id}/refuser`, { motif }).then(r => r.data),
   propositionReportee: (id: string, motif: string) =>
     apiClient.post<WikiPropositionDetail>(`/wiki/propositions/${id}/reportee`, { motif }).then(r => r.data),
-  index: () => apiClient.post<{ job_id: string; statut: string }>('/wiki/index').then(r => r.data),
+  index: () => apiClient.post<{ job_id: string; statut: string }>('/wiki/index').then(nouveauJob),
   /** Réindexation automatique du wiki (réglage, heure) et dernière indexation — 03/12/2026. */
   indexEtat: () => apiClient.get<WikiIndexEtat>('/wiki/index/etat').then(r => r.data),
   // Gestion depuis Matothèque (répercuté direct dans BookStack, sans étape de synchro)

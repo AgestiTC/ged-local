@@ -1,16 +1,18 @@
 /**
  * JobsIndicator — widget « Tâches en cours » (Header)
  * ===================================================
- * Poll les jobs durables (`/api/jobs`) toutes les 2,5 s, affiche un badge + une liste
+ * Poll le résumé des jobs durables (`/api/jobs/summary`, un seul appel) toutes les 2,5 s, affiche un badge + une liste
  * déroulante (progression, annulation) et émet un toast à la complétion — même si on est
  * sur une autre page. Comme les jobs vivent en base, revenir/rouvrir l'appli les retrouve.
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Loader2, ListChecks, X, CheckCircle2, AlertCircle, Ban } from 'lucide-react'
 import { clsx } from 'clsx'
+import { Link } from 'react-router-dom'
 import { jobsApi, type JobInfo } from '../../api'
 import { useJobsStore, jobActif } from '../../stores/jobsStore'
 import { useToast } from '../common/Toast'
+import { usePolling } from '../../hooks/usePolling'
 
 const LABEL: Record<string, string> = {
   enrich: 'Analyse IA',
@@ -98,7 +100,7 @@ export default function JobsIndicator() {
   const [open, setOpen] = useState(false)
   // Compteurs RÉELS (COUNT en base) : la liste ci-dessous est plafonnée à 20 → sur un gros lot
   // elle sur-comptait (« 22 » = fenêtre, pas la réalité). Le badge s'appuie sur ces vrais totaux.
-  const [stats, setStats] = useState<{ running: number; pending: number }>({ running: 0, pending: 0 })
+  const [stats, setStats] = useState<{ running: number; pending: number; echecs: number }>({ running: 0, pending: 0, echecs: 0 })
   const toast = useToast()
   const prev = useRef<Map<string, string>>(new Map())
   const monte = useRef(true)
@@ -110,17 +112,14 @@ export default function JobsIndicator() {
   // (pas seulement au prochain tick du polling) → état toujours frais quand on regarde.
   const poll = useCallback(async () => {
     try {
-      // Les 20 plus récents (dropdown/toasts) + les jobs qui TOURNENT (souvent plus anciens,
-      // hors des 20 sur un gros lot) → la mini-barre suit un job réel au lieu de rester à 0 %.
-      const [recents, running, s] = await Promise.all([
-        jobsApi.list({ limit: 20 }).then(r => r.jobs),
-        jobsApi.list({ statut: 'running', limit: 8 }).then(r => r.jobs).catch(() => [] as JobInfo[]),
-        jobsApi.stats().catch(() => ({ running: 0, pending: 0, actifs: 0 })),
-      ])
+      // UN appel : compteurs réels + 5 derniers + jobs qui tournent (souvent plus anciens que les
+      // derniers sur un gros lot → la mini-barre suit un job réel au lieu de rester à 0 %).
+      const r = await jobsApi.summary()
       if (!monte.current) return
-      setStats({ running: s.running, pending: s.pending })
+      setStats({ running: r.en_cours, pending: r.en_attente, echecs: r.echecs_recents })
       const byId = new Map<string, JobInfo>()
-      for (const j of [...running, ...recents]) byId.set(j.id, j)
+      for (const j of r.derniers) byId.set(j.id, { ...j, resultat: null })   // le résumé n'envoie pas `resultat` des derniers
+      for (const j of r.actifs) byId.set(j.id, j)
       const liste = [...byId.values()]
       // Toast de complétion : un job actif au tick précédent qui ne l'est plus.
       for (const j of liste) {
@@ -135,11 +134,10 @@ export default function JobsIndicator() {
     } catch { /* silencieux */ }
   }, [setJobs, toast])
 
-  useEffect(() => {
-    poll()
-    const t = setInterval(poll, 2500)
-    return () => clearInterval(t)
-  }, [poll])
+  // Se tait onglet caché ; ralentit (5 s) quand plus rien ne tourne ni n'attend ; relit aussitôt
+  // quand l'UI crée une tâche (`signalerNouveauJob`).
+  const signal = useJobsStore(s => s.signalNouveauJob)
+  usePolling(poll, { intervalle: 2500, intervalleAuRepos: 5000, actif: stats.running + stats.pending > 0, reveil: signal })
 
   const actifs = jobs.filter(j => jobActif(j.statut))
   const recents = jobs.filter(j => !jobActif(j.statut)).slice(0, 5)
@@ -194,6 +192,13 @@ export default function JobsIndicator() {
                 </span>
               )}
             </div>
+
+            {stats.echecs > 0 && (
+              <Link to="/logs" onClick={() => setOpen(false)}
+                className="block px-3 py-1.5 text-xs text-red-600 bg-red-50 hover:bg-red-100 border-b border-red-100">
+                {stats.echecs.toLocaleString('fr-FR')} échec{stats.echecs > 1 ? 's' : ''} ces 24 h — voir les journaux
+              </Link>
+            )}
 
             {actifs.length === 0 && recents.length === 0 && (
               <p className="px-3 py-5 text-xs text-gray-400 text-center">Aucune tâche récente</p>

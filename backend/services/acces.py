@@ -209,6 +209,7 @@ REGLES: list[tuple[str, str, str]] = [
 
     # — Tâches : lecture = utilisateur ; purge, démo, annulation = admin (prudence) —
     ("GET", "/api/jobs", UTILISATEUR), ("GET", "/api/jobs/stats", UTILISATEUR),
+    ("GET", "/api/jobs/summary", UTILISATEUR),
     ("GET", "/api/jobs/{job_id}", UTILISATEUR),
     # File IA (02/11/2026) : voir pourquoi sa tâche attend, la faire passer devant, l'annuler. Les
     # deux actions ne visent que les tâches de « Créer » : la route le vérifie (lots = admin).

@@ -11,6 +11,7 @@
  * puis « Ranger », ou « Valider les propositions sûres ».
  */
 import { useCallback, useEffect, useState } from 'react'
+import { usePolling } from '../hooks/usePolling'
 import { AlertTriangle, CheckCheck, CheckCircle2, Eye, EyeOff, Loader2, RefreshCw, ScanLine, Settings, Trash2 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { clsx } from 'clsx'
@@ -75,11 +76,8 @@ export default function ScansPage() {
   useEffect(() => { void charger() }, [charger])
 
   // Tant qu'un scan est en cours, en OCR, ou que l'IA le lit encore, on relit toutes les 4 s.
-  useEffect(() => {
-    if (!items.some(i => i.statut === 'en_cours' || i.statut === 'recu' || enAttenteIA(i))) return
-    const t = setInterval(() => void charger(true), 4000)
-    return () => clearInterval(t)
-  }, [items, charger])
+  const enTraitement = items.some(i => i.statut === 'en_cours' || i.statut === 'recu' || enAttenteIA(i))
+  usePolling(() => charger(true), { intervalle: 4000, desactive: !enTraitement, immediat: false })
 
   const enSaisie = (it: ScanItem) => !!choix[it.id] || ignores[it.id] || !it.proposition_ia?.local
   const saisie = (it: ScanItem): Choix => choix[it.id] ?? {
