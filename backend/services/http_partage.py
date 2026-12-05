@@ -20,8 +20,13 @@ Précautions :
     on ne réutilise jamais un client construit par une autre usine.
 """
 import asyncio
+from contextlib import asynccontextmanager
 
 import httpx
+
+from logger import get_logger
+
+log = get_logger(__name__)
 
 # Bornes du pool, par service et par processus. Les connexions longues (flux Ollama) en occupent chacune
 # une ; 20 laisse de la marge aux sondes courtes sans laisser un service saturer le réseau.
@@ -78,7 +83,11 @@ class VueClient:
         return url
 
     async def request(self, method: str, url: str, **kw) -> httpx.Response:
-        return await self.client_reel.request(method, self._preparer(url, kw), **kw)
+        try:
+            return await self.client_reel.request(method, self._preparer(url, kw), **kw)
+        finally:
+            # Client partagé entre appels : aucun cookie ne doit fuir d'un appel (ou d'un service) à l'autre.
+            self.client_reel.cookies.clear()
 
     async def get(self, url: str, **kw) -> httpx.Response:
         return await self.request("GET", url, **kw)
@@ -92,9 +101,20 @@ class VueClient:
     async def delete(self, url: str, **kw) -> httpx.Response:
         return await self.request("DELETE", url, **kw)
 
-    def stream(self, method: str, url: str, **kw):
+    @asynccontextmanager
+    async def stream(self, method: str, url: str, **kw):
         """Gestionnaire de contexte (comme `AsyncClient.stream`)."""
-        return self.client_reel.stream(method, self._preparer(url, kw), **kw)
+        try:
+            async with self.client_reel.stream(method, self._preparer(url, kw), **kw) as reponse:
+                yield reponse
+        finally:
+            self.client_reel.cookies.clear()
+
+    def __getattr__(self, nom: str):
+        """Tout ce que la vue ne redéfinit pas (head, send…) va au client réel."""
+        if nom == "client_reel":   # évite la récursion avant l'initialisation
+            raise AttributeError(nom)
+        return getattr(self.client_reel, nom)
 
 
 def vue(nom: str, *, base_url: str = "", headers: dict | None = None,
@@ -112,4 +132,5 @@ async def fermer_tout() -> None:
                 await client.aclose()
             except Exception:  # noqa: BLE001 — l'arrêt ne doit pas échouer sur un client récalcitrant
                 pass
+        log.debug("Client HTTP partagé fermé", service=nom)
         _registre.pop(nom, None)

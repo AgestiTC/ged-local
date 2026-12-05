@@ -14,9 +14,11 @@ l'heure du dernier essai (`_dernier`) l'est, pour ne pas écrire à chaque tick 
 La clé n'est volontairement PAS dans `runtime_config._DEFAULTS` : ni chargée dans le cache des
 réglages, ni listée par /api/system/config. Elle ne passe que par ce module et le script de contrôle.
 """
+import asyncio
 import time
 from datetime import datetime, timezone
 
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from logger import get_logger
@@ -28,7 +30,9 @@ CLE = "worker_battement"
 INTERVALLE_S = 30.0    # fréquence d'écriture
 SEUIL_S = 120.0        # au-delà, le worker est jugé bloqué (4 battements manqués)
 
-_dernier = 0.0         # horloge monotone du dernier essai (par process)
+DELAI_ECRITURE_S = 10.0   # une écriture qui pend ne retient jamais la boucle au-delà
+
+_dernier = -INTERVALLE_S  # horloge monotone du dernier essai (par process) ; premier battement immédiat
 
 
 def _maintenant() -> datetime:
@@ -36,13 +40,17 @@ def _maintenant() -> datetime:
 
 
 async def ecrire(db: AsyncSession, maintenant: datetime | None = None) -> None:
-    """Upsert du battement (une seule ligne) puis commit."""
+    """
+    Upsert du battement en UNE requête (`INSERT … ON CONFLICT`) puis commit. Sous PostgreSQL,
+    `lock_timeout` 3 s : une ligne verrouillée par une autre transaction ne bloque pas la boucle.
+    """
     valeur = (maintenant or _maintenant()).isoformat()
-    ligne = await db.get(Config, CLE)
-    if ligne is None:
-        db.add(Config(cle=CLE, valeur=valeur))
-    else:
-        ligne.valeur = valeur
+    if db.get_bind().dialect.name.startswith("postgres"):
+        await db.execute(text("SET LOCAL lock_timeout = '3s'"))
+    await db.execute(
+        text("INSERT INTO config (cle, valeur) VALUES (:c, :v) "
+             "ON CONFLICT (cle) DO UPDATE SET valeur = excluded.valeur, updated_at = CURRENT_TIMESTAMP"),
+        {"c": CLE, "v": valeur})
     await db.commit()
 
 
@@ -67,7 +75,7 @@ async def _ecrire_en_base() -> None:
 async def tick() -> None:
     """
     À appeler à chaque tour de la boucle du worker : n'écrit que si `INTERVALLE_S` est écoulé. Ne lève
-    JAMAIS (un battement raté ne doit pas arrêter le worker : le healthcheck le dira s'il persiste).
+    JAMAIS, et ne retient jamais la boucle plus de `DELAI_ECRITURE_S` (un battement raté ne doit pas arrêter le worker : le healthcheck le dira s'il persiste).
     """
     global _dernier
     maintenant = time.monotonic()
@@ -75,6 +83,8 @@ async def tick() -> None:
         return
     _dernier = maintenant   # même en cas d'échec : on ne martèle pas une base en difficulté
     try:
-        await _ecrire_en_base()
+        await asyncio.wait_for(_ecrire_en_base(), DELAI_ECRITURE_S)
+    except asyncio.TimeoutError:
+        log.warning("Battement du worker : écriture trop lente, abandonnée", delai_s=DELAI_ECRITURE_S)
     except Exception as e:  # noqa: BLE001
         log.warning("Battement du worker non écrit", erreur=type(e).__name__)

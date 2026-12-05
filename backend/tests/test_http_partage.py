@@ -181,3 +181,20 @@ async def test_transcription_sonde_reutilise_le_client(usine, monkeypatch):
     await transcription_service.check_health()
     await transcription_service.check_health()
     assert len(usine["crees"]) == 1
+
+
+@pytest.mark.asyncio
+async def test_aucun_cookie_ne_fuit_entre_appels(usine):
+    async with http_partage.vue("svc-a") as c:
+        await c.get("http://h.test/x", headers={"Cookie": "a=1"})
+        c.client_reel.cookies.set("fuite", "1")
+        await c.get("http://h.test/x")
+    assert len(c.client_reel.cookies) == 0
+
+
+@pytest.mark.asyncio
+async def test_la_vue_delegue_le_reste_au_client(usine):
+    async with http_partage.vue("svc-a") as c:
+        assert c.is_closed is False
+        r = await c.head("http://h.test/x")
+        assert r.status_code == 200

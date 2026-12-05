@@ -6,7 +6,8 @@ import pytest
 import yaml
 
 RACINE = Path(__file__).resolve().parents[2]
-COMPOSES = ["docker-compose.yml", "docker-compose.proxmox.yml"]
+COMPOSES = ["docker-compose.yml", "docker-compose.proxmox.yml", "docker-compose.nas.yml", "docker-compose.dev.yml"]
+COMPOSES_PG = COMPOSES[:2]   # ceux qui portent le bloc PostgreSQL commenté
 pytestmark = pytest.mark.skipif(not (RACINE / "docker-compose.yml").exists(), reason="dépôt complet absent")
 
 
@@ -17,7 +18,7 @@ def test_pool_par_defaut(monkeypatch):
     monkeypatch.delenv("DB_POOL_SIZE", raising=False)
     monkeypatch.delenv("DB_MAX_OVERFLOW", raising=False)
     s = Settings(database_url="postgresql+asyncpg://u:p@h/d")
-    assert (s.db_pool_size, s.db_max_overflow) == (10, 20)
+    assert (s.db_pool_size, s.db_max_overflow) == (5, 10)
 
 
 def test_pool_lu_de_l_environnement(monkeypatch):
@@ -50,6 +51,15 @@ def test_healthcheck_du_worker(nom):
 
 
 @pytest.mark.parametrize("nom", COMPOSES)
+def test_pool_transmis_au_backend_et_au_worker(nom):
+    svcs = yaml.safe_load((RACINE / nom).read_text(encoding="utf-8"))["services"]
+    for svc in ("backend", "worker"):
+        env = svcs[svc]["environment"]
+        assert env["DB_POOL_SIZE"] == "${DB_POOL_SIZE:-5}", (nom, svc)
+        assert env["DB_MAX_OVERFLOW"] == "${DB_MAX_OVERFLOW:-10}", (nom, svc)
+
+
+@pytest.mark.parametrize("nom", COMPOSES_PG)
 def test_reglages_postgres_documentes_mais_non_chiffres(nom):
     """Périmètre réduit : RAM du LXC inconnue → bloc COMMENTÉ, aucune valeur posée."""
     brut = (RACINE / nom).read_text(encoding="utf-8")
@@ -60,7 +70,8 @@ def test_reglages_postgres_documentes_mais_non_chiffres(nom):
         assert "mem_limit" not in docs[svc], f"{svc} : mem_limit ne doit pas être posé sans chiffrage"
     commentaires = "\n".join(l for l in brut.splitlines() if l.lstrip().startswith("#"))
     for mot in ("shared_buffers", "effective_cache_size", "work_mem", "maintenance_work_mem", "shm_size",
-                "mem_limit", "free -m", "max_connections"):
+                "mem_limit", "free -m", "max_connections", "random_page_cost", "wal_compression", "max_wal_size",
+                "REDÉMARRAGE", "HNSW"):
         assert mot in commentaires, mot
 
 
@@ -138,3 +149,18 @@ def test_les_en_tetes_de_securite_survivent_dans_la_location_sse():
 def test_sourcemap_cachee():
     vite = (RACINE / "frontend" / "vite.config.ts").read_text(encoding="utf-8")
     assert re.search(r"sourcemap:\s*'hidden'", vite)
+
+
+def test_autovacuum_par_table_dans_les_migrations():
+    src = (RACINE / "backend" / "database.py").read_text(encoding="utf-8")
+    assert "autovacuum_vacuum_scale_factor=0.02" in src and "autovacuum_analyze_scale_factor=0.01" in src
+    assert '("documents", "embeddings")' in src
+
+
+def test_flux_non_compresses_et_cartes_de_sources_refusees():
+    txt = _nginx()
+    m = re.search(r"location\s+~\s+(\^/api/\S+)\s*\{", txt)
+    assert re.search(r"gzip\s+off;", _bloc(txt, m.start()))
+    assert "x-ndjson" not in re.search(r"gzip_types([^;]+);", txt).group(1)
+    carte = _location(txt, r"~\s+\\.map\$")
+    assert re.search(r"return\s+404;", carte)

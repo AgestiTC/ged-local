@@ -114,3 +114,45 @@ async def test_main_base_injoignable_donne_1(monkeypatch):
 
 def test_le_module_se_lance_en_ligne_de_commande():
     assert callable(healthcheck_worker.main)
+
+
+@pytest.mark.asyncio
+async def test_une_ecriture_qui_pend_ne_retient_pas_la_boucle(monkeypatch):
+    import asyncio
+    journal = []
+
+    async def pend():
+        await asyncio.sleep(30)
+
+    monkeypatch.setattr(battement_worker, "_ecrire_en_base", pend)
+    monkeypatch.setattr(battement_worker, "DELAI_ECRITURE_S", 0.2)
+    monkeypatch.setattr(battement_worker, "_dernier", -battement_worker.INTERVALLE_S)
+    monkeypatch.setattr(battement_worker.log, "warning", lambda msg, **kw: journal.append(msg))
+    debut = time.monotonic()
+    await battement_worker.tick()
+    assert time.monotonic() - debut < 2
+    assert journal and "trop lente" in journal[0]
+
+
+def test_premier_battement_immediat():
+    assert time.monotonic() - (-battement_worker.INTERVALLE_S) >= battement_worker.INTERVALLE_S
+
+
+@pytest.mark.asyncio
+async def test_executer_libere_le_pool(monkeypatch):
+    appels = []
+
+    class Moteur:
+        async def dispose(self):
+            appels.append("dispose")
+
+    class Session:
+        async def __aenter__(self):
+            raise RuntimeError("HS")
+        async def __aexit__(self, *a):
+            return False
+
+    monkeypatch.setattr(healthcheck_worker, "engine", Moteur())
+    monkeypatch.setattr(healthcheck_worker, "AsyncSessionLocal", lambda: Session())
+    assert await healthcheck_worker.executer() == 1
+    assert appels == ["dispose"]

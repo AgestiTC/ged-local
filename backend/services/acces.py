@@ -35,6 +35,7 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from urllib.parse import urlsplit
+from uuid import UUID
 
 from fastapi import Request
 from fastapi.responses import JSONResponse
@@ -434,13 +435,13 @@ CACHE_SESSIONS_MAX = 512
 @dataclass(frozen=True)
 class SessionEnCache:
     """Ce que le contrôle d'accès lit d'un utilisateur (`role`, `identifiant`…), sans lien à une session SQL."""
-    id: object
+    id: UUID
     identifiant: str | None
     nom: str | None
     email: str | None
     role: str
     bloque: bool
-    groupes: object
+    groupes: list[str] | None
 
 
 _cache_sessions: dict[str, tuple[float, object]] = {}   # empreinte → (échéance, utilisateur)
@@ -474,8 +475,9 @@ def _memoriser_session(empreinte: str, user) -> None:
     if len(_cache_sessions) >= CACHE_SESSIONS_MAX:
         for cle in [k for k, (fin, _) in _cache_sessions.items() if fin <= maintenant]:
             _cache_sessions.pop(cle, None)
-        while len(_cache_sessions) >= CACHE_SESSIONS_MAX:   # toujours plein : on retire les plus anciennes
+        while len(_cache_sessions) >= CACHE_SESSIONS_MAX:   # toujours plein : on retire la moins récemment posée
             _cache_sessions.pop(next(iter(_cache_sessions)))
+    _cache_sessions.pop(empreinte, None)   # LRU : une clé reposée repasse en fin de dict (la plus récente)
     _cache_sessions[empreinte] = (maintenant + TTL_SESSION_S, user)
 
 

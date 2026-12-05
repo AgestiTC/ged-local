@@ -82,25 +82,38 @@ services:
     # Règles de calcul :
     #   shared_buffers       ≈ 25 % de R_pg
     #   effective_cache_size ≈ 50 à 75 % de R_pg (indication au planificateur, ne réserve rien)
-    #   work_mem             = R_pg / (4 × connexions actives) — par opération de tri/jointure, et une
-    #                          requête en lance plusieurs : prudence (3 pools × 30 connexions max = 90)
-    #   maintenance_work_mem ≈ 5 % de R_pg, plafonné à 1 Go (VACUUM, création d'index HNSW)
-    #   max_connections      ≥ 3 × (DB_POOL_SIZE + DB_MAX_OVERFLOW) + marge ; 100 convient aux défauts 10/20
+    #   work_mem             = (R_pg − shared_buffers) / (3 × max_connections effectives), ou à défaut
+    #                          16 à 32 Mo. Par opération de tri/jointure, et une requête en lance
+    #                          plusieurs : rester prudent (3 pools × 15 connexions = 45 au plus)
+    #   maintenance_work_mem = 256 Mo en global. La construction de l'index HNSW (embedding_small, 1024 d,
+    #                          ~550 000 lignes ≈ 2,2 Go) relève sa valeur à 2 Go EN SESSION seulement
+    #                          (job_worker, `SET maintenance_work_mem`) : prévoir cette marge dans mem_limit
+    #   max_connections      ≥ 3 × (DB_POOL_SIZE + DB_MAX_OVERFLOW) + marge ; 100 convient aux défauts 5/10.
+    #                          ⚠ ne s'applique qu'après un REDÉMARRAGE de la base
+    #   random_page_cost=1.1 si le stockage est SSD/NVMe (À VÉRIFIER sur Proxmox : 4 par défaut = disque
+    #                          tournant, il fait préférer à tort les scans séquentiels)
+    #   wal_compression=on, max_wal_size=4GB : moins d'écritures et de checkpoints forcés pendant les
+    #                          indexations massives. (checkpoint_completion_target vaut déjà 0,9 en PG 16)
     #   shm_size             ≥ shared_buffers + marge (le /dev/shm de 64 Mo de Docker fait planter
-    #                          PostgreSQL dès que shared_buffers le dépasse)
-    # Exemple de FORME seulement (valeurs d'illustration, à NE PAS reprendre telles quelles) :
+    #                          PostgreSQL dès que shared_buffers le dépasse). Il COMPTE dans le cgroup :
+    #                          à inclure dans mem_limit.
+    # Exemple de FORME seulement (à NE PAS reprendre tel quel) :
     # command: >
     #   postgres
     #   -c shared_buffers=??MB
     #   -c effective_cache_size=??MB
     #   -c work_mem=??MB
-    #   -c maintenance_work_mem=??MB
+    #   -c maintenance_work_mem=256MB
     #   -c max_connections=100
+    #   -c random_page_cost=1.1
+    #   -c wal_compression=on
+    #   -c max_wal_size=4GB
     # shm_size: ??mb
     # Plafond mémoire du conteneur (même source : `free -m`) : un dépassement tue CE conteneur au lieu
-    # de geler tout le LXC (cf. Tika et ClamAV plus bas). R_pg + marge pour les connexions.
+    # de geler tout le LXC (cf. Tika et ClamAV plus bas). R_pg + shm + marge pour les connexions.
     # mem_limit: ??g
-    # memswap_limit: ??g   # = mem_limit : pas de swap, un PostgreSQL qui swappe ralentit tout le LXC
+    # memswap_limit: ??g   # = mem_limit (pas de swap). Dans un LXC il peut être IGNORÉ : à tester
+    # (autovacuum par table : migration à chaud dans database.py, rien à régler ici)
     volumes:
       # Données PostgreSQL → hôte (JAMAIS dans le conteneur)
       - ./data/postgres:/var/lib/postgresql/data
@@ -188,6 +201,10 @@ services:
       # SECRET_KEY_FILE: /run/secrets/secret_key
       # Base de données
       DATABASE_URL: postgresql+asyncpg://${DB_USER:-docflow}:${DB_PASSWORD}@postgres:5432/${DB_NAME:-docflow}
+      # Pool de connexions PAR PROCESSUS (2 API + 1 worker) : 3 × (5 + 10) = 45 < max_connections (100).
+      # Relever max_connections (bloc PostgreSQL commenté) demande un REDÉMARRAGE de la base.
+      DB_POOL_SIZE: ${DB_POOL_SIZE:-5}
+      DB_MAX_OVERFLOW: ${DB_MAX_OVERFLOW:-10}
       # Services (Ollama sur l'hôte)
       TIKA_URL: http://tika:9998
       CLAMAV_HOST: ${CLAMAV_HOST:-clamav}
@@ -272,6 +289,10 @@ services:
       start_period: 120s
     environment:
       DATABASE_URL: postgresql+asyncpg://${DB_USER:-docflow}:${DB_PASSWORD}@postgres:5432/${DB_NAME:-docflow}
+      # Pool de connexions PAR PROCESSUS (2 API + 1 worker) : 3 × (5 + 10) = 45 < max_connections (100).
+      # Relever max_connections (bloc PostgreSQL commenté) demande un REDÉMARRAGE de la base.
+      DB_POOL_SIZE: ${DB_POOL_SIZE:-5}
+      DB_MAX_OVERFLOW: ${DB_MAX_OVERFLOW:-10}
       TIKA_URL: http://tika:9998
       CLAMAV_HOST: ${CLAMAV_HOST:-clamav}
       CLAMAV_PORT: ${CLAMAV_PORT:-3310}

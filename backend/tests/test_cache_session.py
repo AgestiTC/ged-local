@@ -136,3 +136,41 @@ def test_le_cache_est_borne(monkeypatch):
         acces._memoriser_session(f"h{i}", object())
     assert len(acces._cache_sessions) <= acces.CACHE_SESSIONS_MAX
     acces.vider_cache_sessions()
+
+
+@pytest.mark.asyncio
+async def test_invalidation_apres_le_commit(client, db_session, cache_actif, monkeypatch):
+    """Invalider AVANT le commit laisserait une requête concurrente remettre la session valide en cache."""
+    from sqlalchemy import select
+    admin = await creer_session(db_session, role="admin", sub="sub-admin-ordre")
+    await creer_session(db_session, role="utilisateur", sub="sub-cible-ordre")
+    fiche = (await db_session.execute(select(Utilisateur).where(Utilisateur.sub == "sub-cible-ordre"))).scalar_one()
+    ordre = []
+    vrai_commit = db_session.commit
+
+    async def commit():
+        ordre.append("commit")
+        await vrai_commit()
+
+    monkeypatch.setattr(db_session, "commit", commit)
+    vraie = acces.invalider_utilisateur
+    monkeypatch.setattr(acces, "invalider_utilisateur", lambda uid: (ordre.append("invalider"), vraie(uid)))
+    r = await client.post(f"/api/auth/utilisateurs/{fiche.id}/bloquer", json={"bloque": True},
+                          headers={**cookie(admin), **SYNC})
+    assert r.status_code == 200
+    assert "invalider" in ordre
+    assert ordre.index("invalider") > max(i for i, e in enumerate(ordre) if e == "commit" and i < ordre.index("invalider"))
+    assert ordre[ordre.index("invalider") - 1] == "commit"
+
+
+def test_eviction_lru(monkeypatch):
+    monkeypatch.setattr(acces, "TTL_SESSION_S", 5.0)
+    monkeypatch.setattr(acces, "_horloge", lambda: 1.0)
+    monkeypatch.setattr(acces, "CACHE_SESSIONS_MAX", 3)
+    acces.vider_cache_sessions()
+    for k in ("a", "b", "c"):
+        acces._memoriser_session(k, object())
+    acces._memoriser_session("a", object())   # « a » redevient la plus récente
+    acces._memoriser_session("d", object())   # évince la plus ancienne : « b »
+    assert set(acces._cache_sessions) == {"c", "a", "d"}
+    acces.vider_cache_sessions()

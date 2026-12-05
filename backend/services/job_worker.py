@@ -1280,10 +1280,17 @@ async def _matryoshka_scheduler() -> None:
                 "WHERE attrelid = 'embeddings'::regclass AND attname = 'embedding_small'"
             ))).scalar() or ""
             ops = "halfvec_cosine_ops" if type_col.startswith("halfvec") else "vector_cosine_ops"
-            await conn.execute(text(
-                "CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_embeddings_small_hnsw "
-                f"ON embeddings USING hnsw (embedding_small {ops})"
-            ))
+            # Construction HNSW (~550 000 lignes de 1024 d ≈ 2,2 Go) : sous 256 Mo (réglage global voulu) elle
+            # sortirait du cache mémoire et durerait des heures. Réglage de SESSION, rendu juste après (la
+            # connexion retourne au pool) ; AUTOCOMMIT l'autorise. À ajuster à la RAM du conteneur.
+            await conn.execute(text("SET maintenance_work_mem = '2GB'"))
+            try:
+                await conn.execute(text(
+                    "CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_embeddings_small_hnsw "
+                    f"ON embeddings USING hnsw (embedding_small {ops})"
+                ))
+            finally:
+                await conn.execute(text("RESET maintenance_work_mem"))
         log.info("Index HNSW embedding_small prêt (recherche sémantique accélérée)")
     except Exception as e:  # noqa: BLE001 — ne jamais laisser ce préparatif tuer le worker
         log.warning("Préparation recherche accélérée (Matryoshka) — échec non bloquant",

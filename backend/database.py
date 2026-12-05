@@ -32,8 +32,9 @@ def parametres_moteur(cfg) -> dict:
     """
     Paramètres du moteur. Le pool est PAR PROCESSUS : 2 process API + 1 worker = 3 pools, donc au pire
     3 × (`db_pool_size` + `db_max_overflow`) connexions ouvertes contre `max_connections` de PostgreSQL
-    (100 par défaut). 10 + 20 → 90 : sous la limite, avec une marge pour sauvegardes et psql. Si on
-    relève ces valeurs, relever `max_connections` côté PostgreSQL (docker-compose, bloc commenté).
+    (100 par défaut). 5 + 10 → 45 : large marge sous la limite (sauvegardes, psql, 2ᵉ pile de test). Si on
+    relève ces valeurs, relever `max_connections` côté PostgreSQL (docker-compose, bloc commenté) — ce réglage ne
+    s'applique qu'après un REDÉMARRAGE de la base.
     """
     kwargs: dict = {"echo": cfg.debug}
     if not cfg.database_url.startswith("sqlite"):
@@ -377,6 +378,23 @@ async def init_db() -> None:
         "CREATE INDEX IF NOT EXISTS idx_jobs_failed_completed ON jobs (completed_at) WHERE statut = 'failed'",
     ):
         await _migration([ddl])
+
+    # Autovacuum par table (étape 16) : `documents` (texte, tsv) et `embeddings` (vecteurs) sont de grosses
+    # tables réécrites en masse ; au défaut de 20 % de lignes mortes, le nettoyage arrive trop tard. 2 %
+    # (vacuum) et 1 % (analyze). PostgreSQL seulement ; on lit `reloptions` d'abord : une fois posé, plus
+    # aucun verrou aux démarrages suivants (le SET prend SHARE UPDATE EXCLUSIVE, sans bloquer les lectures).
+    if engine.dialect.name.startswith("postgres"):
+        try:
+            async with engine.connect() as conn:
+                deja = {r[0] for r in await conn.execute(text(
+                    "SELECT relname FROM pg_class WHERE relname IN ('documents', 'embeddings') "
+                    "AND reloptions @> ARRAY['autovacuum_vacuum_scale_factor=0.02']"))}
+        except Exception:  # noqa: BLE001 — catalogue illisible : on rejoue (idempotent)
+            deja = set()
+        for table in ("documents", "embeddings"):
+            if table not in deja:
+                await _migration([f"ALTER TABLE {table} SET (autovacuum_vacuum_scale_factor=0.02, "
+                                  f"autovacuum_analyze_scale_factor=0.01)"])
 
     # Colonne dont l'ABSENCE casserait TOUTES les lectures de `documents` (l'ORM la sélectionne) :
     # on ne se contente pas d'un essai « reportable ». On regarde d'abord le catalogue (sans

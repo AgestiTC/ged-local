@@ -76,9 +76,9 @@ class Settings(BaseSettings):
 
     # Pool de connexions PAR PROCESSUS (2 process API + 1 worker = 3 pools). Au pire (taille + débordement)
     # le total vaut 3 × (DB_POOL_SIZE + DB_MAX_OVERFLOW) ; il doit rester sous `max_connections` de
-    # PostgreSQL (100 par défaut), marge laissée aux sauvegardes et à psql. Défaut 10 + 20 : 3 × 30 = 90.
-    db_pool_size: int = Field(default=10, ge=1, description="Connexions permanentes du pool, par process (DB_POOL_SIZE)")
-    db_max_overflow: int = Field(default=20, ge=0, description="Connexions supplémentaires en pointe, par process (DB_MAX_OVERFLOW)")
+    # PostgreSQL (100 par défaut), marge laissée aux sauvegardes et à psql. Défaut 5 + 10 : 3 × 15 = 45 (marge large sous 100). Changer `max_connections` demande un redémarrage de la base.
+    db_pool_size: int = Field(default=5, ge=1, description="Connexions permanentes du pool, par process (DB_POOL_SIZE)")
+    db_max_overflow: int = Field(default=10, ge=0, description="Connexions supplémentaires en pointe, par process (DB_MAX_OVERFLOW)")
 
     @model_validator(mode="after")
     def _resolve_database_url(self) -> "Settings":

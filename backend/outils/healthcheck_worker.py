@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from database import AsyncSessionLocal
+from database import AsyncSessionLocal, engine
 from services import battement_worker
 
 
@@ -30,10 +30,15 @@ async def verifier(db: AsyncSession, maintenant: datetime | None = None) -> tupl
 async def executer() -> int:
     try:
         async with AsyncSessionLocal() as db:
-            code, message = await verifier(db)
+            code, message = await asyncio.wait_for(verifier(db), 10)   # jamais plus long que le timeout Docker
+    except asyncio.TimeoutError:
+        print("lecture du battement trop lente (> 10 s)")
+        return 1
     except Exception as e:  # noqa: BLE001 — base injoignable = non sain
         print(f"base injoignable : {type(e).__name__}")
         return 1
+    finally:
+        await engine.dispose()   # ferme proprement le pool avant la fin de la boucle asyncio
     print(message)
     return code
 
