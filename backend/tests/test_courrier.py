@@ -178,7 +178,7 @@ class TestJob:
              patch("routers.generate._archiver_rapport", AsyncMock()) as archiver:
             res = await rapport_jobs.handler_rapport(ctx)
         assert "certificat-fictif.pdf" not in res["rapport"]
-        assert vu["system"] == prompts.texte("courrier.systeme")
+        assert vu["system"] == prompts.texte_cadre("courrier.systeme")
         assert archiver.await_args.args[0] == "Courrier — Horaires"
         assert archiver.await_args.args[1] == "courrier"
 
@@ -190,7 +190,7 @@ class TestJob:
              patch.object(rapport_jobs, "_persister", AsyncMock()), \
              patch("routers.generate._archiver_rapport", AsyncMock()):
             await rapport_jobs.handler_rapport(_ctx(systeme_cle="qa.extraire"))
-        assert vu["system"] == prompts.texte("rapport.systeme")
+        assert vu["system"] == prompts.texte_cadre("rapport.systeme")
 
 
 class TestVosCoordonnees:

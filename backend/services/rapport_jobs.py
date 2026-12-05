@@ -65,7 +65,7 @@ async def _charger_documents(ids: list[str]) -> list[Document]:
 async def handler_rapport(ctx: JobContext) -> dict:
     """Paramètres : `prompt`, `model`, `document_ids`, `mode`, `sources` [{id, nom}]."""
     from routers.generate import (
-        _archiver_rapport, _bloc_sources, _construire_contexte, _titre_rapport,
+        _archiver_rapport, _bloc_sources, _construire_contexte_encadre, _titre_rapport,
     )
     from services import prompts
     from services.ollama_service import OllamaService, usage_ia
@@ -81,8 +81,8 @@ async def handler_rapport(ctx: JobContext) -> dict:
     docs = await _charger_documents(p.get("document_ids") or [])
     from utils.contexte_ia import budget_documents
     cle_systeme = p.get("systeme_cle") if p.get("systeme_cle") in SYSTEMES_PERMIS else "rapport.systeme"
-    systeme = prompts.texte(cle_systeme)
-    prompt_complet = _construire_contexte(docs, prompt, max_chars=budget_documents(
+    systeme = prompts.texte_cadre(cle_systeme)   # + cadre « donnée non fiable »
+    prompt_complet = _construire_contexte_encadre(docs, prompt, max_chars=budget_documents(
         80_000, tokens_reponse=TOKENS_RAPPORT_MAX, texte_fixe=prompt + systeme, modele=model))
     await ctx.report(10, f"Rédaction — modèle {model}…")
 

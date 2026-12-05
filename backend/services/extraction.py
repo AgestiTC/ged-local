@@ -38,6 +38,15 @@ from utils.hash_utils import compute_sha256
 from utils.json_ia import lire_objet
 
 log = get_logger(__name__)
+
+
+class ArchiveRefusee(Exception):
+    """Archive (ZIP) refusée avant toute lecture : infectée, ou non examinée par l'antivirus."""
+
+    def __init__(self, message: str, infecte: bool = False):
+        super().__init__(message)
+        self.infecte = infecte
+
 settings = get_settings()
 
 # Prompt de l'enrichissement : registre `services/prompts.py`, clé « enrichissement ».
@@ -982,7 +991,7 @@ class ExtractionService:
         ancien = ancien_resume or "Aucun résumé disponible pour la version précédente."
         nouveau_texte_tronque = nouveau_texte[:8000]
 
-        prompt = prompts.rendre("version.diff_resume", ancien=ancien,   # registre (prompts A3c)
+        prompt = prompts.rendre_cadre("version.diff_resume", ancien=ancien,   # registre (prompts A3c)
                                 extrait=nouveau_texte_tronque)
 
         try:
@@ -1022,10 +1031,10 @@ class ExtractionService:
         # Corrections faites à la main sur des documents proches (B7) : montrées comme exemples.
         exemples = await corrections.exemples_pour(db, doc)
         prompt = (
-            f"{prompts.texte('enrichissement')}\n\n"
+            f"{prompts.texte_cadre('enrichissement')}\n\n"
             + (f"{exemples}\n\n" if exemples else "")
             + f"Nom du fichier : {doc.nom or '(inconnu)'}\n\n"
-            f"Document à analyser :\n{texte_tronque}"
+            f"Document à analyser :\n{prompts.encadrer_donnee(texte_tronque, 'document')}"
         )
 
         # Modèles à essayer pour l'usage « enrichissement » : modèle configuré, puis fallback
@@ -1165,6 +1174,21 @@ class ExtractionService:
             Liste des IDs de documents créés
         """
         log.info("Traitement ZIP", fichier=zip_path.name)
+
+        # Antivirus AVANT Tika, comme `process_file` et `ia_contenu`. Plus strict qu'eux : une archive
+        # est un conteneur (un seul fichier piégé suffit) et aucune fiche n'existe pour porter un
+        # statut `error` — un verdict infecté OU « non examiné » refuse l'archive, rien n'est indexé.
+        # Antivirus éteint dans la configuration (`desactive`) : choix de l'administrateur, accepté.
+        clean, signature, etat_av = await clamav_service.scan_file(str(zip_path))
+        if not clean:
+            log.warning("ZIP INFECTÉ — refusé", fichier=zip_path.name, signature=signature)
+            raise ArchiveRefusee(f"Menace détectée par l'antivirus : {signature}", infecte=True)
+        if etat_av == clamav_service.NON_SCANNE:
+            log.warning("ZIP non examiné par l'antivirus — refusé", fichier=zip_path.name)
+            raise ArchiveRefusee("Archive non examinée par l'antivirus (trop grosse ou antivirus injoignable) : "
+                                 "refusée, rien n'est indexé")
+        if etat_av == clamav_service.DESACTIVE:
+            log.warning("Antivirus désactivé par la configuration : archive ZIP non examinée", fichier=zip_path.name)
 
         # Tika /rmeta retourne une liste : un dict par fichier dans le ZIP
         metadata_list = await self.tika.extract_metadata(zip_path)

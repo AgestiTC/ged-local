@@ -452,7 +452,7 @@ async def calculer(db, scan, *, appel: AppelIA | None = None, lister: Lister | N
                  "indices": texte_indices(indice), "exemples": exemples, "metadonnees": texte_metadonnees(meta)}
     fixe = prompts.rendre(CLE_PROMPT, texte="", **variables)
     budget = budget_documents(TEXTE_PLAFOND, tokens_reponse=TOKENS_REPONSE, texte_fixe=fixe, modele=modele)
-    prompt = prompts.rendre(CLE_PROMPT, texte=texte_ocr[:budget], **variables)
+    prompt = prompts.rendre_cadre(CLE_PROMPT, texte=texte_ocr[:budget], **variables)
     if par == "geco":
         from services.modeles_externes import exiger_taille
         exiger_taille(len(prompt.encode("utf-8")))   # 413 AVANT l'envoi, plafond de l'AIGUILLEUR

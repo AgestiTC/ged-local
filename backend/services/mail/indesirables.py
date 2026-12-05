@@ -325,7 +325,7 @@ async def trancher(compte_id, *, appel=None) -> dict:
             textes = {}
         bilan = {"traites": 0, "indesirables": 0, "echecs": 0}
         for m in douteux:
-            prompt = prompts.rendre(CLE_PROMPT, entetes=texte_entetes(
+            prompt = prompts.rendre_cadre(CLE_PROMPT, entetes=texte_entetes(
                 m.entetes_tri, m.expediteur, m.expediteur_nom, m.objet, m.indesirable_raison),
                 texte=textes.get(m.id) or "(texte non lu)")
             try:

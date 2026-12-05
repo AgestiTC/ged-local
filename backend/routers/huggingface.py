@@ -208,7 +208,7 @@ async def model_detail(id: str = Query(..., description="org/model")) -> dict:
             from services.ollama_service import OllamaService
 
             from services import prompts
-            prompt = prompts.rendre("modeles.resume_hf", nom=id, type_pipeline=meta.get("pipeline_tag"),
+            prompt = prompts.rendre_cadre("modeles.resume_hf", nom=id, type_pipeline=meta.get("pipeline_tag"),
                                     description=resume[:1500])   # registre (prompts A3c)
             # Usage « resume_modele » (config Paramètres) > défaut runtime.
             modele = runtime_config.model_for("resume_modele")

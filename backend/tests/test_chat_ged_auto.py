@@ -315,7 +315,7 @@ class TestConsigneAntiInvention:
             async with client as c:
                 resp = await _poster(c, "licence de Thomas", ged_mode="auto")
         sys_ = _systemes()
-        assert len(sys_) == 1 and sys_[0]["content"] == prompts.texte("chat.ged.vide")
+        assert len(sys_) == 1 and sys_[0]["content"] == prompts.texte_cadre("chat.ged.vide")
         assert "Je n'ai pas trouvé ce document dans la GED" in sys_[0]["content"]
         assert resp.headers["X-Ged-Utilise"] == "0"
 
@@ -327,7 +327,7 @@ class TestConsigneAntiInvention:
         with p1, p2, p3:
             async with client as c:
                 await _poster(c, "licence de Thomas", ged_mode="toujours")
-        assert _systemes()[0]["content"] == prompts.texte("chat.ged.vide")
+        assert _systemes()[0]["content"] == prompts.texte_cadre("chat.ged.vide")
 
     @pytest.mark.asyncio
     async def test_extraits_consigne_adaptee(self, client):
