@@ -242,6 +242,42 @@ async def main():
             "trg_meta_tsv": bool(await un(c, "SELECT 1 FROM pg_trigger WHERE tgname='trg_meta_tsv'")),
             "reorg_document_id_nullable": await un(c, "SELECT is_nullable FROM information_schema.columns WHERE table_name='reorg_moves' AND column_name='document_id'") == "YES",
         }
+    # Verrou global tenu par un autre processus : abandon après ATTENTE_VERROU_S, sans lever, rien de joué.
+    migrations.ATTENTE_VERROU_S, migrations.PAS_VERROU_S = 1.5, 0.5
+    async with moteur.begin() as c:
+        await c.execute(text("DELETE FROM schema_migrations"))
+    autre = await moteur.execution_options(isolation_level="AUTOCOMMIT").connect()
+    await autre.execute(text("SELECT pg_advisory_lock(:k)"), {"k": migrations.CLE_VERROU_MIGRATIONS})
+    try:
+        sortie["verrou_tenu"] = await migrations.appliquer_migrations(moteur, fabrique)
+    finally:
+        await autre.execute(text("SELECT pg_advisory_unlock(:k)"), {"k": migrations.CLE_VERROU_MIGRATIONS})
+        await autre.close()
+    sortie["apres_liberation"] = len(await migrations.appliquer_migrations(moteur, fabrique))
+
+    # Remplissage tsv borné : budget à 0 et lignes sans tsv → MigrationReportee, rien d'enregistré ;
+    # puis budget normal → le remplissage se termine.
+    import importlib
+    m11 = importlib.import_module("migrations.0011_metadonnees_ia_tsv")
+    async with moteur.begin() as c:
+        await c.execute(text("ALTER TABLE metadonnees_ia DISABLE TRIGGER trg_meta_tsv"))
+        await c.execute(text("INSERT INTO documents (id, chemin, nom, extension, hash_sha256, statut, source) VALUES (gen_random_uuid(), '/fictif/a', 'a', 'txt', 'h1', 'pending', 'upload')"))
+        await c.execute(text("INSERT INTO metadonnees_ia (id, document_id, resume, niveau_confidentialite) SELECT gen_random_uuid(), id, 'fictif', 'normal' FROM documents"))
+        await c.execute(text("ALTER TABLE metadonnees_ia ENABLE TRIGGER trg_meta_tsv"))
+        await c.execute(text("DELETE FROM schema_migrations WHERE nom = '0011_metadonnees_ia_tsv'"))
+    ancien_budget = m11.BUDGET_REMPLISSAGE_S
+    m11.BUDGET_REMPLISSAGE_S = 0.0
+    try:
+        sortie["budget_zero"] = await migrations.appliquer_migrations(moteur, fabrique)
+    finally:
+        m11.BUDGET_REMPLISSAGE_S = ancien_budget
+    async with moteur.connect() as c:
+        sortie["sans_tsv_apres_budget_zero"] = await un(c, "SELECT count(*) FROM metadonnees_ia WHERE tsv IS NULL")
+        sortie["enregistree_apres_budget_zero"] = bool(await un(c, "SELECT 1 FROM schema_migrations WHERE nom = '0011_metadonnees_ia_tsv'"))
+    sortie["budget_normal"] = await migrations.appliquer_migrations(moteur, fabrique)
+    async with moteur.connect() as c:
+        sortie["sans_tsv_final"] = await un(c, "SELECT count(*) FROM metadonnees_ia WHERE tsv IS NULL")
+
     print("SORTIE:" + json.dumps(sortie))
     await moteur.dispose()
 
@@ -294,6 +330,11 @@ def test_postgres_base_vide_puis_v1_302_simulee(base_postgres_jetable):
     assert s["ddl_rejoue"] == []
     # Chaque migration, rejouée, ne fait aucun DDL.
     assert s["ddl_second"] == {}
+    # Verrou tenu par un autre : on saute sans lever ; une fois libéré, les 13 passent.
+    assert s["verrou_tenu"] == [] and s["apres_liberation"] == 13
+    # Remplissage tsv borné : budget 0 → reporté (non enregistré, lignes encore sans tsv), puis terminé.
+    assert s["budget_zero"] == [] and s["sans_tsv_apres_budget_zero"] == 1 and not s["enregistree_apres_budget_zero"]
+    assert s["budget_normal"] == ["0011_metadonnees_ia_tsv"] and s["sans_tsv_final"] == 0
     # Base ancienne : tout ce qui manquait est rétabli.
     assert s["ancienne_rejouees"] == 13
     assert all(s["restaure"].values()), s["restaure"]

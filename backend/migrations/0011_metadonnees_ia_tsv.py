@@ -16,6 +16,8 @@ de son corps = une NOUVELLE migration (`CREATE OR REPLACE FUNCTION`), pas une re
 Pas de verrou d'avis interne : le verrou global du lanceur (`pg_advisory_lock(461203880)`) sérialise déjà
 les processus (l'ancien 771038 entrait en collision avec le verrou des requêtes du worker).
 """
+import time
+
 from sqlalchemy import text
 
 from logger import get_logger
@@ -28,6 +30,7 @@ DESCRIPTION = "metadonnees_ia.tsv : fonction, déclencheur, index GIN, remplissa
 POSTGRES_SEULEMENT = True
 
 LOT = 3000
+BUDGET_REMPLISSAGE_S = 30.0   # le remplissage tourne sous le verrou global : on le borne, il reprend ensuite
 
 FN_TSV = """
     CREATE OR REPLACE FUNCTION metadonnees_ia_maj_tsv() RETURNS trigger AS $$
@@ -61,6 +64,7 @@ async def appliquer(ctx) -> None:
         # et fragile — un redéploiement pendant le backfill la ROLLBACKAIT → colonne jamais créée
         # (« column m.tsv does not exist » en prod, 05/08).
         async with ctx.moteur.begin() as conn:
+            await conn.execute(text("SET LOCAL lock_timeout = '4s'"))
             existe = (await conn.execute(text(
                 "SELECT 1 FROM pg_trigger WHERE tgname='trg_meta_tsv' "
                 "AND tgrelid='metadonnees_ia'::regclass"))).scalar()
@@ -79,15 +83,23 @@ async def appliquer(ctx) -> None:
         # se marcher dessus. Le trigger recalcule `tsv` (SET tsv=NULL → BEFORE trigger le remplit).
         # Interruptible : au prochain démarrage on reprend là où on s'était arrêté.
         total = 0
+        debut = time.monotonic()
         while True:
+            if time.monotonic() - debut >= BUDGET_REMPLISSAGE_S:
+                async with ctx.moteur.connect() as conn:
+                    reste = (await conn.execute(text("SELECT 1 FROM metadonnees_ia WHERE tsv IS NULL LIMIT 1"))).scalar()
+                if reste:
+                    log.warning("Remplissage tsv incomplet, reprise au prochain démarrage", lignes_faites=total)
+                    raise MigrationReportee("remplissage tsv incomplet (budget de temps atteint)")
+                break
             async with ctx.moteur.begin() as conn:
                 res = await conn.execute(text("""
                     WITH lot AS (
                         SELECT ctid FROM metadonnees_ia WHERE tsv IS NULL
-                        LIMIT 3000 FOR UPDATE SKIP LOCKED
+                        LIMIT :lot FOR UPDATE SKIP LOCKED
                     )
                     UPDATE metadonnees_ia m SET tsv = NULL FROM lot WHERE m.ctid = lot.ctid
-                """))
+                """), {"lot": LOT})
             n = res.rowcount or 0
             total += n
             if n < LOT:
@@ -99,5 +111,7 @@ async def appliquer(ctx) -> None:
             async with ctx.moteur.begin() as conn:
                 await conn.execute(text("SET LOCAL lock_timeout = '4s'"))
                 await conn.execute(text("ANALYZE metadonnees_ia"))
+    except MigrationReportee:
+        raise
     except Exception as e:  # noqa: BLE001 — reprise au prochain démarrage (le remplissage est résumable)
         raise MigrationReportee(f"full-text métadonnées (meta.tsv, trigger) : {str(e) or type(e).__name__}") from e

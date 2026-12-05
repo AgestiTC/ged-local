@@ -5,10 +5,6 @@ tables réécrites en masse ; au défaut de 20 % de lignes mortes, le nettoyage 
 SHARE UPDATE EXCLUSIVE, sans bloquer les lectures).
 """
 
-NOM = "0007_autovacuum"
-DESCRIPTION = "Autovacuum plus fréquent sur documents et embeddings"
-POSTGRES_SEULEMENT = True
-
 from sqlalchemy import text
 
 NOM = "0007_autovacuum"

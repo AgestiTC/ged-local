@@ -1,3 +1,4 @@
+-- Amorce des bases neuves (extensions + tables de base) ; le schéma courant est tenu par backend/migrations/.
 -- ============================================================
 -- DocFlow AI — Initialisation PostgreSQL + pgvector
 -- Exécuté une seule fois à la création du conteneur
