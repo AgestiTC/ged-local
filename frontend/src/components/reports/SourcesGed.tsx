@@ -12,8 +12,9 @@ import type { GedSource } from '../../api'
 import type { Document } from '../../types'
 import { copierTexte } from '../../utils/clipboard'
 import { useToast } from '../common/Toast'
-import DocumentCard from '../ged/DocumentCard'
+import FicheDocument from '../ged/FicheDocument'
 import DocumentPreview from '../ged/DocumentPreview'
+import Modale from '../common/Modale'
 
 function extensionDe(nom: string): string {
   const i = nom.lastIndexOf('.')
@@ -83,12 +84,11 @@ export default function SourcesGed({ sources }: { sources: GedSource[] }) {
 
       {/* Fiche : panneau latéral par-dessus la page, comme dans la GED. */}
       {ficheId && (
-        <div className="fixed inset-0 z-40 flex justify-end bg-black/20" onClick={() => setFicheId(null)}>
-          <div className="w-80 max-w-full h-full bg-white shadow-xl overflow-hidden text-sm text-gray-800"
-            onClick={e => e.stopPropagation()}>
-            <DocumentCard documentId={ficheId} onClose={() => setFicheId(null)} onOpenDocument={setFicheId} />
-          </div>
-        </div>
+        <Modale titre="Fiche du document" etiquette="Fiche du document" onFermer={() => setFicheId(null)}
+          disposition="tiroir-droite" z={40} enTete={false} classeFond="bg-black/20"
+          classePanneau="w-80 max-w-full text-sm text-gray-800">
+          <FicheDocument documentId={ficheId} onClose={() => setFicheId(null)} onOpenDocument={setFicheId} />
+        </Modale>
       )}
     </div>
   )

@@ -5,7 +5,8 @@
 import { Database, FileText, HardDrive } from 'lucide-react'
 import LoadingSpinner from '../common/LoadingSpinner'
 import CollapsibleSection from '../common/CollapsibleSection'
-import { formatBytes, STATUT_LABELS } from './parametresUtils'
+import { STATUT_LABELS } from './parametresUtils'
+import { formatOctets } from '../../utils/format'
 import type { ParametresCtx, ParametresNav } from './useParametres'
 
 export default function StatistiquesSection({ ctx, nav }: { ctx: ParametresCtx; nav: ParametresNav }) {
@@ -32,7 +33,7 @@ export default function StatistiquesSection({ ctx, nav }: { ctx: ParametresCtx; 
           <div className="bg-white border border-gray-200 rounded-lg p-4 flex items-center gap-3">
             <HardDrive size={20} className="text-purple-500 shrink-0" />
             <div>
-              <p className="text-2xl font-bold text-gray-800">{formatBytes(stats.taille_totale_octets)}</p>
+              <p className="text-2xl font-bold text-gray-800">{formatOctets(stats.taille_totale_octets)}</p>
               <p className="text-xs text-gray-500">Volume indexé</p>
             </div>
           </div>

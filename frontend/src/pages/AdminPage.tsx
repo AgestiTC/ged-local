@@ -37,6 +37,10 @@ import LoadingSpinner from '../components/common/LoadingSpinner'
 import AideDeclaration from '../components/admin/AideDeclaration'
 import { systemApi, type AdminLink } from '../api'
 import { useToast } from '../components/common/Toast'
+import { useGlisserDeposer, deplacerElement } from '../hooks/useGlisserDeposer'
+
+/** Ce qu'on glisse : une carte (par son index dans `links`) ou une section entière (par son nom). */
+type Glisse = { nature: 'carte'; index: number } | { nature: 'section'; nom: string }
 
 function iconePour(section: string) {
   const s = section.toLowerCase()
@@ -52,12 +56,9 @@ export default function AdminPage() {
   const [links, setLinks] = useState<AdminLink[]>([])
   const [loading, setLoading] = useState(true)
   // Deux natures d'objets se déplacent : une CARTE (index dans `links`) et une SECTION
-  // entière (son nom). Un seul état pour les deux : ils ne peuvent pas bouger en même temps,
-  // et deux états séparés laisseraient un survol fantôme quand on change de nature.
-  const [pris, setPris] = useState<number | null>(null)
-  const [cible, setCible] = useState<number | null>(null)
-  const [sectionPrise, setSectionPrise] = useState<string | null>(null)
-  const [sectionCible, setSectionCible] = useState<string | null>(null)
+  // entière (son nom). Un seul état pour les deux (dans le hook) : ils ne peuvent pas bouger
+  // en même temps, et deux états séparés laisseraient un survol fantôme quand on change de nature.
+  const g = useGlisserDeposer<Glisse>()
   // L'onglet ouvert survit à la navigation : on revient souvent sur la déclaration.
   // L'URL prime sur l'onglet mémorisé : on arrive ici depuis un lien qui dit où aller
   // (le journal d'un contrat renvoie vers la déclaration). Sinon le lien ouvre la page et
@@ -100,11 +101,8 @@ export default function AdminPage() {
 
   /** Retire la carte `de` et la réinsère en `vers`, en reprenant la section de destination. */
   const deplacer = (de: number, vers: number, section?: string) => {
-    if (de === vers) return
-    const suivant = [...links]
-    const [carte] = suivant.splice(de, 1)
-    suivant.splice(vers, 0, section === undefined ? carte : { ...carte, section })
-    enregistrer(suivant)
+    const suivant = deplacerElement(links, de, vers, carte => (section === undefined ? carte : { ...carte, section }))
+    if (suivant !== links) enregistrer(suivant)
   }
 
   /**
@@ -188,28 +186,13 @@ export default function AdminPage() {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-start">
         {sections.map(sec => (
           <div key={sec}
-            draggable
-            onDragStart={e => {
-              // Ne prend la SECTION que si le glissement ne vient pas d'une carte : la carte
-              // est elle-même draggable et arrête la propagation, mais on se protège aussi ici.
-              if (pris !== null) return
-              e.stopPropagation()
-              setSectionPrise(sec)
-            }}
-            onDragEnd={() => { setSectionPrise(null); setSectionCible(null) }}
-            onDragOver={e => {
-              if (!sectionPrise) return
-              e.preventDefault(); setSectionCible(sec)
-            }}
-            onDrop={e => {
-              if (!sectionPrise) return
-              e.preventDefault(); e.stopPropagation()
-              deplacerSection(sectionPrise, sec)
-              setSectionPrise(null); setSectionCible(null)
-            }}
+            // La section se prend par son bloc ; la carte, elle-même déplaçable, arrête la propagation.
+            {...g.source({ nature: 'section', nom: sec })}
+            {...g.cible('section:' + sec, it => { if (it.nature === 'section') deplacerSection(it.nom, sec) },
+              { accepte: it => it?.nature === 'section', arreterPropagation: true })}
             className={clsx('rounded-lg transition-all',
-              sectionPrise === sec ? 'opacity-40'
-                : sectionCible === sec ? 'ring-2 ring-blue-300' : '')}>
+              g.pris?.nature === 'section' && g.pris.nom === sec ? 'opacity-40'
+                : g.survol === 'section:' + sec ? 'ring-2 ring-blue-300' : '')}>
           <CollapsibleSection id={`admin-${sec}`} defaultOpen icon={iconePour(sec)}
             title={<span className="flex items-center gap-1.5">
               <GripVertical size={13} className="text-gray-300 cursor-grab active:cursor-grabbing" />
@@ -221,30 +204,21 @@ export default function AdminPage() {
               className="grid grid-cols-1 gap-2 pt-1"
               // Déposer dans le vide d'une section = ranger la carte à la fin de CETTE
               // section. Sans ça, viser une section presque vide serait impossible.
-              onDragOver={e => e.preventDefault()}
-              onDrop={() => {
-                if (pris === null) return
+              {...g.cible('fin:' + sec, it => {
+                if (it.nature !== 'carte') return
                 const dernier = links.map((l, i) => (l.section === sec ? i : -1))
                   .filter(i => i >= 0).pop()
-                deplacer(pris, dernier ?? links.length - 1, sec)
-                setPris(null); setCible(null)
-              }}>
+                deplacer(it.index, dernier ?? links.length - 1, sec)
+              }, { accepte: it => it?.nature === 'carte', marquer: false })}>
               {links.map((l, i) => ({ l, i })).filter(({ l }) => l.section === sec).map(({ l, i }, rang, tous) => (
                 <div key={`${l.url}-${i}`}
-                  draggable
-                  onDragStart={() => setPris(i)}
-                  onDragEnd={() => { setPris(null); setCible(null) }}
-                  onDragOver={e => { e.preventDefault(); setCible(i) }}
-                  onDragLeave={() => setCible(c => (c === i ? null : c))}
-                  onDrop={e => {
-                    e.stopPropagation()   // sinon la zone de section reprend la main
-                    if (pris !== null) deplacer(pris, i, l.section)
-                    setPris(null); setCible(null)
-                  }}
+                  {...g.source({ nature: 'carte', index: i }, { arreterPropagation: true })}
+                  {...g.cible('carte:' + i, it => { if (it.nature === 'carte') deplacer(it.index, i, l.section) },
+                    { accepte: it => it?.nature === 'carte', arreterPropagation: true })}
                   className={clsx(
                     'group flex items-center gap-1 px-2 py-2 bg-white border rounded-lg transition-all',
-                    pris === i ? 'opacity-40 border-blue-400'
-                      : cible === i ? 'border-blue-400 ring-2 ring-blue-100'
+                    g.pris?.nature === 'carte' && g.pris.index === i ? 'opacity-40 border-blue-400'
+                      : g.survol === 'carte:' + i ? 'border-blue-400 ring-2 ring-blue-100'
                       : 'border-gray-200 hover:border-blue-300 hover:shadow-sm')}>
 
                   <GripVertical size={14}

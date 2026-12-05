@@ -75,13 +75,6 @@ export function pucesCategories(compte: Record<string, number> | undefined): { c
     .sort((a, b) => rang(a.code) - rang(b.code) || b.n - a.n || a.label.localeCompare(b.label, 'fr'))
 }
 
-export function tailleLisible(octets: number | null): string {
-  if (!octets) return ''
-  if (octets < 1024) return `${octets} o`
-  if (octets < 1024 * 1024) return `${Math.round(octets / 1024)} Ko`
-  return `${(octets / (1024 * 1024)).toFixed(1).replace('.', ',')} Mo`
-}
-
 /** Libellés des catégories de tri (liste fermée D-10 ; plan mails-tri-pj, M3+). */
 const CATEGORIES_MAIL: Record<string, string> = {
   lettres_info: "Lettre d'info", information: 'Information', indesirable: 'Indésirable',

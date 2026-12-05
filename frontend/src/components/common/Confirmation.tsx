@@ -9,6 +9,7 @@
  */
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { X } from 'lucide-react'
+import { useDessus } from './Modale'
 
 export interface OptionsConfirmation {
   titre: string
@@ -77,15 +78,18 @@ export const useConfirmation = () => useContext(ConfirmationContext)
 
 function Fenetre({ demande }: { demande: Demande }) {
   const ok = useRef<HTMLButtonElement>(null)
+  // Rangée dans la pile d'Échap des modales : un Échap ne ferme que la confirmation, pas la modale dessous.
+  const estDessus = useDessus()
   useEffect(() => {
     if (!demande.focusContenu) ok.current?.focus()
     const surTouche = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') demande.repondre(false)
+      if (e.key === 'Escape') { if (estDessus()) demande.repondre(false) }
       // Entrée dans le champ de saisie = Valider (comme la boîte du navigateur)
       else if (e.key === 'Enter' && demande.focusContenu && e.target instanceof HTMLInputElement) demande.repondre(true)
     }
     window.addEventListener('keydown', surTouche)
     return () => window.removeEventListener('keydown', surTouche)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [demande])
 
   return (

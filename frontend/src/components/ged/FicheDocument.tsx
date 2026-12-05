@@ -1,5 +1,5 @@
 /**
- * DocumentCard — Fiche complète d'un document dans la GED
+ * FicheDocument — Fiche complète d'un document dans la GED
  * Affiche métadonnées, résumé éditable, tags, entités, versions.
  * Onglets : Métadonnées | Texte extrait
  */
@@ -20,6 +20,8 @@ import DocumentLinks from './DocumentLinks'
 import LoadingSpinner from '../common/LoadingSpinner'
 import { useToast } from '../common/Toast'
 import { useDocumentStore } from '../../stores/documentStore'
+import { formatOctets } from '../../utils/format'
+import Modale from '../common/Modale'
 
 interface Props {
   documentId: string
@@ -29,12 +31,6 @@ interface Props {
 }
 
 type Tab = 'meta' | 'texte'
-
-function formatBytes(n?: number) {
-  if (!n) return '—'
-  if (n < 1024 * 1024) return `${(n / 1024).toFixed(0)} Ko`
-  return `${(n / 1024 / 1024).toFixed(1)} Mo`
-}
 
 /** Formate une date ISO en jj/mm/aaaa (renvoie la chaîne brute si non parsable, null si vide). */
 function formatDate(s?: string): string | null {
@@ -66,7 +62,7 @@ const STATUT: Record<string, { label: string; color: string }> = {
   error: { label: 'Erreur', color: 'red' },
 }
 
-export default function DocumentCard({ documentId, onClose, onUseInReport, onOpenDocument }: Props) {
+export default function FicheDocument({ documentId, onClose, onUseInReport, onOpenDocument }: Props) {
   const [doc, setDoc] = useState<Document | null>(null)
   const [meta, setMeta] = useState<MetadonneeIA | null>(null)
   const [loading, setLoading] = useState(true)
@@ -247,7 +243,7 @@ export default function DocumentCard({ documentId, onClose, onUseInReport, onOpe
               <div className="flex items-center gap-2 mt-1 flex-wrap">
                 {statut && <Badge color={statut.color}>{statut.label}</Badge>}
                 <span className="text-xs text-gray-400">{doc?.extension?.toUpperCase()}</span>
-                <span className="text-xs text-gray-400">{formatBytes(doc?.taille_octets)}</span>
+                <span className="text-xs text-gray-400">{formatOctets(doc?.taille_octets)}</span>
               </div>
             </>
           )}
@@ -600,21 +596,15 @@ export default function DocumentCard({ documentId, onClose, onUseInReport, onOpe
 
       {/* Popup « déjà lancé » — une analyse est déjà en attente/cours pour ce document. */}
       {dejaLance && (
-        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4" onClick={() => setDejaLance(false)}>
-          <div className="bg-white rounded-lg shadow-xl max-w-sm w-full p-5" onClick={e => e.stopPropagation()}>
-            <h2 className="text-base font-bold mb-2 flex items-center gap-2">
-              <Loader2 size={16} className="animate-spin text-violet-500" /> Analyse déjà lancée
-            </h2>
-            <p className="text-sm text-gray-600 mb-4">
-              Une analyse est <strong>déjà en cours</strong> pour ce document — inutile de la relancer.
-              Le résultat s'affichera automatiquement (suis-la dans « Tâches »).
-            </p>
-            <div className="flex justify-end">
-              <button type="button" onClick={() => setDejaLance(false)}
-                className="px-4 py-2 bg-violet-600 text-white text-sm rounded-lg hover:bg-violet-700">Compris</button>
-            </div>
-          </div>
-        </div>
+        <Modale titre="Analyse déjà lancée" onFermer={() => setDejaLance(false)} largeur="sm" z={50}
+          icone={<Loader2 size={16} className="animate-spin text-violet-500" />}
+          actions={<button type="button" onClick={() => setDejaLance(false)}
+            className="px-4 py-2 bg-violet-600 text-white text-sm rounded-lg hover:bg-violet-700">Compris</button>}>
+          <p className="text-sm text-gray-600">
+            Une analyse est <strong>déjà en cours</strong> pour ce document — inutile de la relancer.
+            Le résultat s'affichera automatiquement (suis-la dans « Tâches »).
+          </p>
+        </Modale>
       )}
     </div>
   )

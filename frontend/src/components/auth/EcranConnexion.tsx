@@ -7,7 +7,7 @@
  * si l'adresse de connexion (issue de /api/auth/me) est en https, le lien y renvoie.
  */
 import { BookOpen, LogIn } from 'lucide-react'
-import { apiClient } from '../../api/client'
+import { authApi } from '../../api'
 import { useAuthStore } from '../../stores/authStore'
 import { messageErreurAuth, urlConnexion } from '../../utils/acces'
 import { lienAideWiki } from '../../utils/aideWiki'
@@ -22,7 +22,7 @@ export default function EcranConnexion() {
   const sessionExpiree = useAuthStore(s => s.sessionExpiree)
   const { pathname, search, protocol } = window.location
   const { url, versRouteTls } = urlConnexion({
-    baseApi: apiClient.defaults.baseURL ?? '/api', adresseConnexion, protocole: protocol, pathname, search,
+    baseApi: authApi.urlBase(), adresseConnexion, protocole: protocol, pathname, search,
   })
   const erreur = messageErreurAuth(new URLSearchParams(search).get('auth_erreur'))
   const aide = lienAideWiki(wikiUrl, PAGE_AIDE)

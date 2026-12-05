@@ -1,7 +1,7 @@
 /**
  * DocumentLinks — liens validés d'un document (BC ↔ facture…)
  * ===========================================================
- * Affiché dans la fiche document (DocumentCard). Liste les documents **liés** (liens
+ * Affiché dans la fiche document (FicheDocument). Liste les documents **liés** (liens
  * validés partageant une référence), avec la référence et la nature du lien. Un clic
  * ouvre la fiche du document lié (si le parent fournit `onOpen`). Alimenté par
  * `GET /links/document/{id}` — géré dans la page « Liens ».

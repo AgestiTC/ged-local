@@ -30,6 +30,26 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.301.0] — 2026-12-05 — Une carte, une fenêtre, un format de taille
+
+### Changé
+- **Une seule carte de document** dans la GED (résultats de recherche, grille, liste) : mêmes champs, mêmes
+  actions (aperçu, fiche IA, télécharger l'original, copier le chemin, corbeille), même pastille de pertinence.
+  Les cartes de résultat s'ouvrent aussi au clavier.
+- **Une seule fenêtre modale** (Échap, clic sur le fond, focus déplacé puis rendu, lecteur d'écran) pour les
+  confirmations de la GED et de la corbeille, le nouveau regroupement, les filtres sur mobile, les alertes, la
+  fiche en tiroir, les fenêtres d'agenda et de mails. Une confirmation ouverte par-dessus une fenêtre se
+  ferme seule à Échap.
+- **Les tailles s'écrivent partout de la même façon** : « 1,5 Ko », « 5 Mo », « 1,2 Go » (virgule, une décimale,
+  base 1024 ; base 1000 pour les tailles de modèles IA, « Go » au lieu de « GB »). Un fichier vide affiche
+  « 0 o » au lieu de rien.
+- **Glisser-déposer** (cartes et sections d'Administration, étagères du wiki, sections d'un dossier) : un seul
+  mécanisme ; dans Administration, prendre une carte ne prend plus la section avec elle et Firefox est réparé.
+
+### Pour les développeurs
+- `components/ged/CarteDocument.tsx`, `components/common/Modale.tsx` (+ `useDessus` pour les confirmations),
+  `utils/format.ts` (`formatOctets`), `hooks/useGlisserDeposer.ts` ; `DocumentCard` renommé `FicheDocument` ;
+  plus d'`apiClient` hors `src/api/`. Test d'architecture `architectureEtape9.test.ts`. Plan : étape 9.
 ## [v1.300.0] — 2026-12-05 — Un seul explorateur de dossiers, partout
 
 ### Changé

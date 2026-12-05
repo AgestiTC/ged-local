@@ -13,6 +13,7 @@ import LoadingSpinner from '../common/LoadingSpinner'
 import CollapsibleSection from '../common/CollapsibleSection'
 import { extractApiError, recommanderModeles } from './parametresUtils'
 import type { ParametresCtx, ParametresNav } from './useParametres'
+import { formatOctets } from '../../utils/format'
 
 export default function ServicesModelesIA({ ctx, nav }: { ctx: ParametresCtx; nav: ParametresNav }) {
   const { statuts, ollamaInconnu, config, setConfig, savingConfig, testing, setTesting, models, externes, externesEtat, loadingModels, verifMaj, evalueeLe, setEvalueeLe, recos, setRecos, vramTableau, pulls, chargerModeles, marquerTest, badgeTest, testerService, urlGecoEnregistree, rechargeGeco, sauvegarderConfig } = ctx
@@ -213,7 +214,7 @@ export default function ServicesModelesIA({ ctx, nav }: { ctx: ParametresCtx; na
             )}
             {/* Pas d'`externes` : le modèle par défaut ne sort jamais vers GECO. */}
             <OptionsModeles modeles={models}
-              libelle={m => `${m.name}${m.classe === 'uncensored' ? ' 😈' : ''} (${(m.size / 1e9).toFixed(1)} GB)`} />
+              libelle={m => `${m.name}${m.classe === 'uncensored' ? ' 😈' : ''} (${formatOctets(m.size, { base: 1000 })})`} />
           </select>
           <button
             type="button"
@@ -342,7 +343,7 @@ export default function ServicesModelesIA({ ctx, nav }: { ctx: ParametresCtx; na
                         className="ml-1.5 text-[10px] px-1 py-0.5 rounded bg-blue-50 text-blue-600 align-middle">officiel</span>
                     )}
                   </span>
-                  <span className="text-xs text-gray-400 shrink-0">{(m.size / 1e9).toFixed(1)} GB</span>
+                  <span className="text-xs text-gray-400 shrink-0">{formatOctets(m.size, { base: 1000 })}</span>
                   {/* État de vérification de version (clair, plus de « ? » ambigu) */}
                   {m.update_statut === 'maj_dispo' && (
                     <span className="flex items-center gap-1 text-xs text-amber-600 shrink-0" title="Mise à jour disponible dans le registre Ollama">
