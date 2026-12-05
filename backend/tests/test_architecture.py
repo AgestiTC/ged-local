@@ -16,7 +16,7 @@ import pytest
 
 RACINE = Path(__file__).resolve().parent.parent
 
-DOSSIERS_METIER = ("services", "utils", "models", "connectors")
+DOSSIERS_METIER = ("services", "utils", "models", "connectors", "migrations")
 
 # (fichier relatif, module routeur importé) tolérés : VIDES depuis le lot F. Ne rien ajouter ici —
 # extraire la logique partagée dans un service.
@@ -110,7 +110,7 @@ MODULES_SANS_ROUTEURS = [
     "services.jalons_planning", "services.agenda.vevent", "services.dossiers_thematiques",
     "services.mail.vues", "services.mail.proprietaire", "services.mail.originaux",
     "services.emploi_domicile.contrat_calcul", "services.job_worker", "services.job_handlers",
-    "services.compare_jobs", "services.rapport_jobs",
+    "services.compare_jobs", "services.rapport_jobs", "migrations", "migrations.permanentes",
 ]
 
 
@@ -144,8 +144,9 @@ FICHIERS_TOUCHES = [
     "routers/sources.py", "routers/documents.py", "routers/dossiers.py", "routers/mail.py",
     "routers/mail_reponse.py", "routers/mail_depuis.py", "routers/auth.py", "routers/dav.py",
     "routers/doc_applications.py", "routers/export.py", "routers/emploi_domicile_contrats.py",
+    "database.py", "migrations/__init__.py", "migrations/_contexte.py", "migrations/permanentes.py",
+    "migrations/0011_metadonnees_ia_tsv.py", "migrations/0008_colonnes_garanties.py",
 ]
-# Exclusions assumées (étape 14) : job_worker.py, job_handlers.py, sync_service.py, extraction.py.
 
 
 def _longueur(n: ast.AST) -> int:

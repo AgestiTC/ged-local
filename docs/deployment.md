@@ -89,7 +89,7 @@ make migrate
 ```
 
 > La base de données est initialisée par `scripts/init-db.sql` au premier démarrage,
-> puis les migrations Alembic prennent le relais pour les évolutions de schéma.
+> puis les migrations numérotées (`backend/migrations/`, jouées au démarrage du backend) prennent le relais pour les évolutions de schéma.
 
 ### 6 — Vérifier l'état des services
 
@@ -216,7 +216,7 @@ curl -X POST http://localhost:11434/api/embeddings \
 
 Si la dimension retournée est différente de 4096, mettre à jour :
 - `EMBEDDING_DIMENSION` dans `.env`
-- La colonne `embedding vector(XXXX)` dans la migration Alembic
+- La colonne `embedding vector(XXXX)` dans le modèle `models/embedding.py` et les migrations (`backend/migrations/`)
 - L'init SQL `scripts/init-db.sql`
 
 ---

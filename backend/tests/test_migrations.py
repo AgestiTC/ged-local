@@ -1,0 +1,299 @@
+"""
+Migrations de schéma numérotées (`backend/migrations/`, plan cohérence-structure, étape 14, lot A).
+
+- SQLite (toujours joué) : conventions de nommage, lanceur (une seule exécution, report, ordre), `init_db`.
+- PostgreSQL (variable `MIGRATIONS_TEST_DATABASE_URL`, ex. `postgresql+asyncpg://u:p@hote:5432/postgres`,
+  rôle superutilisateur, image pgvector) : une base JETABLE est créée puis supprimée ; le scénario tourne dans
+  un sous-processus SANS les adaptations de types de `conftest.py` (qui transforment UUID/JSONB/vector).
+"""
+import ast
+import asyncio
+import inspect
+import json
+import os
+import re
+import subprocess
+import sys
+import types
+import uuid
+from pathlib import Path
+
+import pytest
+import pytest_asyncio
+from sqlalchemy import text
+from sqlalchemy.engine import make_url
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+
+import migrations
+
+RACINE = Path(__file__).resolve().parent.parent
+URL_PG = os.environ.get("MIGRATIONS_TEST_DATABASE_URL", "")
+
+
+# ─── Conventions ──────────────────────────────────────────────────────────────────────────
+
+def _modules():
+    return migrations.lister()
+
+
+def test_les_migrations_existent_et_portent_le_nom_de_leur_fichier():
+    fichiers = sorted(p.stem for p in (RACINE / "migrations").glob("[0-9]*.py"))
+    assert len(fichiers) >= 13
+    assert [m.NOM for m in _modules()] == fichiers
+    for m in _modules():
+        assert re.fullmatch(r"\d{4}_[a-z0-9_]+", m.NOM), m.NOM
+        assert isinstance(m.DESCRIPTION, str) and m.DESCRIPTION
+        assert isinstance(m.POSTGRES_SEULEMENT, bool)
+
+
+def test_numeros_uniques_et_croissants():
+    numeros = [int(m.NOM[:4]) for m in _modules()]
+    assert numeros == sorted(set(numeros))
+    assert numeros[0] == 1
+
+
+def test_appliquer_est_une_coroutine():
+    for m in _modules():
+        assert inspect.iscoroutinefunction(m.appliquer), m.NOM
+
+
+def test_seule_l_amorcage_tourne_sous_sqlite():
+    assert [m.NOM for m in _modules() if not m.POSTGRES_SEULEMENT] == ["0013_amorcage_liste_blanche"]
+
+
+def test_init_db_reste_courte():
+    import database
+    arbre = ast.parse(inspect.getsource(database.init_db))
+    fonction = arbre.body[0]
+    assert fonction.end_lineno - fonction.lineno + 1 < 60
+
+
+def test_aucune_trace_d_alembic():
+    import database
+    assert "alembic" not in inspect.getsource(database).lower()
+    assert not (RACINE / "alembic").exists() and not (RACINE / "alembic.ini").exists()
+
+
+# ─── Lanceur (SQLite, fausses migrations) ─────────────────────────────────────────────────
+
+@pytest_asyncio.fixture
+async def banc(test_engine):
+    fabrique = async_sessionmaker(bind=test_engine, class_=AsyncSession, expire_on_commit=False)
+    return test_engine, fabrique
+
+
+def _fausse(nom: str, journal: list, *, echoue=None, postgres_seulement=False):
+    async def appliquer(ctx):
+        journal.append(nom)
+        if echoue is not None:
+            raise echoue
+
+    return types.SimpleNamespace(NOM=nom, DESCRIPTION=nom, POSTGRES_SEULEMENT=postgres_seulement,
+                                 appliquer=appliquer)
+
+
+async def _enregistrees(fabrique) -> list[str]:
+    async with fabrique() as db:
+        return sorted(n for (n,) in await db.execute(text("SELECT nom FROM schema_migrations")))
+
+
+async def test_deux_passages_un_seul_appel(banc, monkeypatch):
+    moteur, fabrique = banc
+    journal: list[str] = []
+    monkeypatch.setattr(migrations, "lister", lambda: [_fausse("0001_a", journal), _fausse("0002_b", journal)])
+    assert await migrations.appliquer_migrations(moteur, fabrique) == ["0001_a", "0002_b"]
+    assert await migrations.appliquer_migrations(moteur, fabrique) == []
+    assert journal == ["0001_a", "0002_b"]
+    assert await _enregistrees(fabrique) == ["0001_a", "0002_b"]
+
+
+async def test_migration_reportee_n_est_pas_enregistree_et_les_suivantes_passent(banc, monkeypatch):
+    moteur, fabrique = banc
+    journal: list[str] = []
+    reportee = _fausse("0002_b", journal, echoue=migrations.MigrationReportee("verrou"))
+    monkeypatch.setattr(migrations, "lister", lambda: [_fausse("0001_a", journal), reportee, _fausse("0003_c", journal)])
+    assert await migrations.appliquer_migrations(moteur, fabrique) == ["0001_a", "0003_c"]
+    assert await _enregistrees(fabrique) == ["0001_a", "0003_c"]
+    # au démarrage suivant : seule la reportée est retentée
+    journal.clear()
+    assert await migrations.appliquer_migrations(moteur, fabrique) == []
+    assert journal == ["0002_b"]
+
+
+async def test_toute_exception_reporte_aussi(banc, monkeypatch):
+    moteur, fabrique = banc
+    journal: list[str] = []
+    monkeypatch.setattr(migrations, "lister",
+                        lambda: [_fausse("0001_a", journal, echoue=RuntimeError("boum")), _fausse("0002_b", journal)])
+    assert await migrations.appliquer_migrations(moteur, fabrique) == ["0002_b"]
+    assert await _enregistrees(fabrique) == ["0002_b"]
+
+
+async def test_ordre_lexicographique_du_lanceur_reel():
+    noms = [m.NOM for m in migrations.lister()]
+    assert noms == sorted(noms)
+
+
+async def test_postgres_seulement_ignoree_et_non_enregistree_sous_sqlite(banc, monkeypatch):
+    moteur, fabrique = banc
+    journal: list[str] = []
+    monkeypatch.setattr(migrations, "lister", lambda: [_fausse("0001_pg", journal, postgres_seulement=True),
+                                                       _fausse("0002_tous", journal)])
+    assert await migrations.appliquer_migrations(moteur, fabrique) == ["0002_tous"]
+    assert journal == ["0002_tous"]
+    assert await _enregistrees(fabrique) == ["0002_tous"]
+
+
+async def test_init_db_sqlite_neuve(monkeypatch):
+    import database
+    moteur = create_async_engine("sqlite+aiosqlite:///:memory:", connect_args={"check_same_thread": False})
+    fabrique = async_sessionmaker(bind=moteur, class_=AsyncSession, expire_on_commit=False)
+    monkeypatch.setattr(database, "engine", moteur)
+    monkeypatch.setattr(database, "AsyncSessionLocal", fabrique)
+    try:
+        await database.init_db()
+        enregistrees = await _enregistrees(fabrique)
+        assert enregistrees == ["0013_amorcage_liste_blanche"]      # aucune migration PostgreSQL enregistrée
+        await database.init_db()                                     # idempotent
+        assert await _enregistrees(fabrique) == enregistrees
+    finally:
+        await moteur.dispose()
+
+
+# ─── PostgreSQL réel (sous-processus) ─────────────────────────────────────────────────────
+
+SCENARIO = r'''
+import asyncio, json, re
+from sqlalchemy import event, text
+import database
+import migrations
+from migrations._contexte import Contexte
+from models import Base
+
+DDL = re.compile(r"^\s*(ALTER\s|CREATE\s+(UNIQUE\s+)?INDEX|DROP\s)", re.I)
+
+async def un(conn, sql):
+    return (await conn.execute(text(sql))).scalar()
+
+async def main():
+    sortie = {}
+    await database.init_db()
+    moteur, fabrique = database.engine, database.AsyncSessionLocal
+    async with moteur.connect() as c:
+        sortie["registrees"] = [n for (n,) in await c.execute(text("SELECT nom FROM schema_migrations ORDER BY nom"))]
+        reelles = {}
+        for t, col in await c.execute(text("SELECT table_name, column_name FROM information_schema.columns WHERE table_schema = current_schema()")):
+            reelles.setdefault(t, set()).add(col)
+        sortie["manquantes"] = [f"{t.name}.{col.name}" for t in Base.metadata.sorted_tables if t.name in reelles
+                                for col in t.columns if col.name not in reelles[t.name]]
+        sortie["tsv_documents"] = bool(await un(c, "SELECT 1 FROM information_schema.columns WHERE table_name='documents' AND column_name='tsv'"))
+        sortie["tsv_meta"] = bool(await un(c, "SELECT 1 FROM information_schema.columns WHERE table_name='metadonnees_ia' AND column_name='tsv'"))
+        sortie["trigger"] = bool(await un(c, "SELECT 1 FROM pg_trigger WHERE tgname='trg_meta_tsv'"))
+        sortie["index"] = sorted(r[0] for r in await c.execute(text("SELECT indexname FROM pg_indexes WHERE schemaname = current_schema() AND indexname IN ('idx_documents_tsv','idx_meta_tsv','idx_documents_chemin_motif','idx_jobs_created')")))
+        sortie["checks"] = sorted(r[0] for r in await c.execute(text("SELECT conname FROM pg_constraint WHERE conname IN ('documents_statut_check','documents_source_check','templates_type_check','jobs_statut_check')")))
+        sortie["tables_inv"] = bool(await un(c, "SELECT 1 FROM information_schema.tables WHERE table_name = 'inv_postes'"))
+    sortie["second_passage"] = await migrations.appliquer_migrations(moteur, fabrique)
+    await database.init_db()
+    async with moteur.connect() as c:
+        sortie["nb_apres_second_init"] = await un(c, "SELECT count(*) FROM schema_migrations")
+
+    # Base « v1.302.0 » simulée : schéma complet, registre vide → les 13 migrations rejouent sans toucher au schéma.
+    async with moteur.begin() as c:
+        await c.execute(text("DELETE FROM schema_migrations"))
+    vus = []
+    @event.listens_for(moteur.sync_engine, "before_cursor_execute")
+    def _capture(conn, cursor, statement, parameters, context, executemany):
+        vus.append(statement)
+    sortie["rejouees"] = await migrations.appliquer_migrations(moteur, fabrique)
+    sortie["ddl_rejoue"] = [s[:120] for s in vus if DDL.match(s)]
+    sortie["fonction_remplacee"] = any(re.match(r"\s*CREATE OR REPLACE FUNCTION", s, re.I) for s in vus)
+
+    # Chaque migration jouée deux fois : zéro DDL au second passage.
+    sortie["ddl_second"] = {}
+    for m in migrations.lister():
+        if m.POSTGRES_SEULEMENT is False:
+            continue
+        ctx = Contexte(moteur, fabrique, True)
+        await ctx.catalogue(); await m.appliquer(ctx)
+        vus.clear()
+        await ctx.catalogue(); await m.appliquer(ctx)
+        ddl = [s[:120] for s in vus if DDL.match(s)]
+        if ddl:
+            sortie["ddl_second"][m.NOM] = ddl
+    # Base ANCIENNE : on retire ce que les migrations ajoutent, elles doivent le rétablir.
+    async with moteur.begin() as c:
+        for sql in ("ALTER TABLE jobs DROP COLUMN progress", "DROP INDEX idx_jobs_created",
+                    "ALTER TABLE documents DROP CONSTRAINT documents_statut_check",
+                    "DROP TRIGGER trg_meta_tsv ON metadonnees_ia", "ALTER TABLE metadonnees_ia DROP COLUMN tsv",
+                    "ALTER TABLE documents DROP COLUMN tsv", "ALTER TABLE documents DROP COLUMN texte_len",
+                    "ALTER TABLE reorg_moves ALTER COLUMN document_id SET NOT NULL",
+                    "DELETE FROM schema_migrations"):
+            await c.execute(text(sql))
+    sortie["ancienne_rejouees"] = len(await migrations.appliquer_migrations(moteur, fabrique))
+    async with moteur.connect() as c:
+        sortie["restaure"] = {
+            "jobs.progress": bool(await un(c, "SELECT 1 FROM information_schema.columns WHERE table_name='jobs' AND column_name='progress'")),
+            "documents.texte_len": bool(await un(c, "SELECT 1 FROM information_schema.columns WHERE table_name='documents' AND column_name='texte_len'")),
+            "documents.tsv": bool(await un(c, "SELECT 1 FROM information_schema.columns WHERE table_name='documents' AND column_name='tsv'")),
+            "metadonnees_ia.tsv": bool(await un(c, "SELECT 1 FROM information_schema.columns WHERE table_name='metadonnees_ia' AND column_name='tsv'")),
+            "idx_jobs_created": bool(await un(c, "SELECT 1 FROM pg_indexes WHERE indexname='idx_jobs_created'")),
+            "idx_documents_tsv": bool(await un(c, "SELECT 1 FROM pg_indexes WHERE indexname='idx_documents_tsv'")),
+            "documents_statut_check": bool(await un(c, "SELECT 1 FROM pg_constraint WHERE conname='documents_statut_check'")),
+            "trg_meta_tsv": bool(await un(c, "SELECT 1 FROM pg_trigger WHERE tgname='trg_meta_tsv'")),
+            "reorg_document_id_nullable": await un(c, "SELECT is_nullable FROM information_schema.columns WHERE table_name='reorg_moves' AND column_name='document_id'") == "YES",
+        }
+    print("SORTIE:" + json.dumps(sortie))
+    await moteur.dispose()
+
+asyncio.run(main())
+'''
+
+
+@pytest.fixture
+def base_postgres_jetable():
+    if not URL_PG:
+        pytest.skip("MIGRATIONS_TEST_DATABASE_URL non définie")
+    nom = f"test_mig_{uuid.uuid4().hex[:10]}"
+    url = make_url(URL_PG).set(database=nom)
+
+    async def _admin(sql: str):
+        admin = create_async_engine(URL_PG, isolation_level="AUTOCOMMIT")
+        try:
+            async with admin.connect() as conn:
+                await conn.execute(text(sql))
+        finally:
+            await admin.dispose()
+
+    asyncio.run(_admin(f'CREATE DATABASE "{nom}"'))
+    try:
+        yield url.render_as_string(hide_password=False)
+    finally:
+        asyncio.run(_admin(f'DROP DATABASE IF EXISTS "{nom}" WITH (FORCE)'))
+
+
+def test_postgres_base_vide_puis_v1_302_simulee(base_postgres_jetable):
+    env = {**os.environ, "DATABASE_URL": base_postgres_jetable, "PYTHONPATH": str(RACINE)}
+    r = subprocess.run([sys.executable, "-c", SCENARIO], cwd=RACINE, env=env, capture_output=True, text=True,
+                       timeout=300)
+    assert r.returncode == 0, (r.stdout + r.stderr)[-4000:]
+    s = json.loads([l for l in r.stdout.splitlines() if l.startswith("SORTIE:")][-1][len("SORTIE:"):])
+    noms = [m.NOM for m in migrations.lister()]
+
+    # Base vide → create_all + 13 migrations = schéma complet.
+    assert s["registrees"] == sorted(noms) and len(noms) == 13
+    assert s["manquantes"] == []
+    assert s["tsv_documents"] and s["tsv_meta"] and s["trigger"] and s["tables_inv"]
+    assert s["index"] == ["idx_documents_chemin_motif", "idx_documents_tsv", "idx_jobs_created", "idx_meta_tsv"]
+    assert s["checks"] == ["documents_source_check", "documents_statut_check", "jobs_statut_check",
+                           "templates_type_check"]
+    # Second démarrage : rien à rejouer.
+    assert s["second_passage"] == [] and s["nb_apres_second_init"] == 13
+
+    # « v1.302.0 simulée » : les 13 rejouent, sans AUCUN ALTER / CREATE INDEX / DROP.
+    assert s["rejouees"] == sorted(noms)
+    assert s["ddl_rejoue"] == []
+    # Chaque migration, rejouée, ne fait aucun DDL.
+    assert s["ddl_second"] == {}
+    # Base ancienne : tout ce qui manquait est rétabli.
+    assert s["ancienne_rejouees"] == 13
+    assert all(s["restaure"].values()), s["restaure"]

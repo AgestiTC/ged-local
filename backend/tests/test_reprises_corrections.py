@@ -74,6 +74,12 @@ class _Moteur:
         return self._ctx()
 
 
+def _source_migration(nom: str) -> str:
+    """Texte d'une migration numérotée (backend/migrations/NNNN_*.py)."""
+    from pathlib import Path
+    return (Path(database.__file__).parent / "migrations" / f"{nom}.py").read_text(encoding="utf-8")
+
+
 class TestColonnesGaranties:
     @pytest.mark.asyncio
     async def test_un_seul_alter_pour_les_deux_colonnes(self, monkeypatch):
@@ -116,8 +122,8 @@ class TestColonnesGaranties:
         assert len([s for s in moteur.sql if s.startswith("ALTER")]) == 3
 
     def test_init_db_garantit_les_deux_colonnes_et_ne_les_laisse_plus_a_migration(self):
-        source = inspect.getsource(database.init_db)
-        assert re.search(r'_colonnes?_garanties?\(\s*"jobs"', source) or "garantir_colonnes(" in source
+        source = _source_migration("0008_colonnes_garanties")
+        assert re.search(r'garantir\(\s*"jobs"', source)
         assert "jobs" in source and "pas_avant" in source and "essais" in source
         # plus de « ALTER TABLE jobs ADD COLUMN … essais » dans la liste des migrations reportables
         assert "ALTER TABLE jobs ADD COLUMN IF NOT EXISTS essais" not in source
@@ -127,7 +133,7 @@ class TestColonnesGaranties:
         from models.job import Job as JobModele
         assert JobModele.__table__.c.essais.nullable is False
         assert JobModele.__table__.c.pas_avant.nullable is True
-        source = inspect.getsource(database.init_db)
+        source = _source_migration("0008_colonnes_garanties")
         assert "essais" in source and "NOT NULL DEFAULT 0" in source
 
 

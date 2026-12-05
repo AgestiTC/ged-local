@@ -23,7 +23,7 @@ Les identifiants techniques (base, images `docflow-*`) gardent leur nom d'origin
 
 ## Stack
 
-- **Backend** : FastAPI (Python 3.11+), SQLAlchemy 2 et Alembic ; un worker durable (`backend/worker.py`)
+- **Backend** : FastAPI (Python 3.11+), SQLAlchemy 2 (migrations numérotées dans `backend/migrations/`) ; un worker durable (`backend/worker.py`)
   exécute les tâches longues et de fond.
 - **Frontend** : React 18, TypeScript, Vite, TailwindCSS, Zustand, TanStack Query.
 - **Base** : PostgreSQL 16 avec pgvector (recherche sémantique) et index plein texte.

@@ -75,7 +75,7 @@ Gestion Électronique de Documents locale.
 | Templates DOCX | docxtpl (Jinja2) | Syntaxe simple {{ champ }}, bien maintenu |
 | Export PDF | weasyprint | Conversion markdown/HTML → PDF |
 | Export DOCX | python-docx | Génération DOCX programmatique |
-| Migrations DB | Alembic | Standard avec SQLAlchemy |
+| Migrations DB | Fichiers numérotés `backend/migrations/` (Alembic retiré, étape 14) | Registre `schema_migrations`, verrou court |
 | Drag & drop | react-dropzone + webkitGetAsEntry API | Supporte fichiers, dossiers, ZIP |
 | Logging | structlog (JSON) | Structuré, facile à filtrer |
 | Conteneurisation | Docker Compose | Ollama et n8n restent sur l'hôte |
@@ -104,7 +104,7 @@ Tables principales (détails complets dans CLAUDE.md) :
 - Modèles SQLAlchemy, TikaService, OllamaService, EmbeddingService, ExtractionService
 - Tous les routers : upload, extract, documents (+ /stats avant /{id}), generate (SSE + proxy /models), search, export, folders, prompts, templates
 - main.py : startup init DB + seed prompts + health checks
-- Migrations Alembic async : alembic.ini, env.py (asyncio.run), migration initiale complète avec pgvector
+- Migrations Alembic async (historique — remplacées depuis par `backend/migrations/`)
 
 **Frontend (React / TypeScript) — 100% :**
 - Stores Zustand (documentStore, reportStore, gedStore) + hooks (useDocuments, useReport, useSearch, useDropZone)
@@ -210,6 +210,6 @@ make help          # Liste toutes les cibles Makefile
 make up            # Démarre tous les services
 make test          # Lance backend + frontend tests
 make test-e2e-mocked  # Tests E2E sans backend réel
-make migrate       # Applique les migrations Alembic
+make migrate       # Joue les migrations numérotées (backend/migrations/)
 make health        # Vérifie l'état des services
 ```

@@ -197,7 +197,7 @@ matothèque/   (repo AgestiTC/ged-local · marque « Matothèque » · images do
 │   │   └── agenda/ conges/ connectors/ contacts/ dav/ emploi_domicile/ fiscalite/ mail/ rangement/ taches/
 │   ├── routers/                  # 60 routeurs, préfixe /api (liste exacte : ce dossier et /api/docs)
 │   ├── utils/                    # chunker, hash_utils, vectors, json_ia… · outils/ (CLI : auth, fusion_partages, rangement_smb)
-│   ├── alembic/                  # 8 révisions, non jouées en prod (cf. Schéma) · tests/ (pytest)
+│   ├── migrations/               # migrations de schéma numérotées NNNN_*.py (cf. Schéma) · tests/ (pytest)
 │
 └── frontend/src/                 # React 18 + TypeScript + Vite + Tailwind
     ├── App.tsx (routes) · components/layout/menuDefinition.ts (menu par thèmes)
@@ -213,9 +213,10 @@ matothèque/   (repo AgestiTC/ged-local · marque « Matothèque » · images do
 ## 🗄️ Schéma de base de données
 
 **Source de vérité** : `backend/models/` (SQLAlchemy) et `scripts/init-db.sql` (8 tables de départ). Il n'y a pas
-de DDL à recopier ici. Au démarrage, `database.py` crée les tables manquantes (`create_all`) et ajoute les colonnes
-à chaud (`ALTER TABLE … ADD COLUMN IF NOT EXISTS`, verrou court). **Alembic** (`backend/alembic/`, 8 révisions, la
-dernière du 07/09/2026) n'est pas joué par la prod : aucun compose de prod ne lance `alembic upgrade head`.
+de DDL à recopier ici. Au démarrage, `database.init_db` crée les tables manquantes (`create_all`) puis joue, une
+fois chacune, les **migrations numérotées** de `backend/migrations/` (`NNNN_description.py`, registre = table
+`schema_migrations`, verrou d'avis global, verrou court et report plutôt que blocage). Pour changer le schéma :
+**ajouter un fichier**, ne jamais modifier une migration déjà jouée. Alembic a été retiré.
 
 Décompte : **85 tables** = 76 modèles ORM + 9 tables `inv_*` créées en SQL brut (`models/inventaire.py`).
 
@@ -343,7 +344,7 @@ secret et ClamAV désactivé par défaut (profil `antivirus`).
 
 - Python 3.11+ avec type hints partout
 - FastAPI avec Pydantic v2 pour la validation
-- SQLAlchemy 2.0 (style async). Schéma à chaud par `database.py` ; Alembic existe mais n'est pas joué en prod (cf. Schéma)
+- SQLAlchemy 2.0 (style async). Schéma par migrations numérotées (`backend/migrations/`, cf. Schéma)
 - Gestion d'erreurs centralisée avec des exceptions custom
 - Logging structuré (JSON) avec `structlog`
 - Tous les appels à Tika et Ollama doivent être async (httpx)
@@ -469,7 +470,7 @@ déploiement « réussirait » sans rien changer.
 Un déploiement réussi ne suffit pas si la fonctionnalité demande une action dans l'UI :
 migration à jouer, seed à réinstaller, réglage à saisir. **Les lister explicitement** dans le
 compte rendu — livrer sans elles donne une fonctionnalité déployée mais vide. Les colonnes de
-base, elles, s'ajoutent seules au démarrage du backend (`database.py`, migrations à chaud) :
+base, elles, s'ajoutent seules au démarrage du backend (`backend/migrations/`, jouées au démarrage) :
 c'est ce qui rend `docker compose pull` suffisant côté schéma.
 
 ---

@@ -152,7 +152,7 @@ def test_sourcemap_cachee():
 
 
 def test_autovacuum_par_table_dans_les_migrations():
-    src = (RACINE / "backend" / "database.py").read_text(encoding="utf-8")
+    src = (RACINE / "backend" / "migrations" / "0007_autovacuum.py").read_text(encoding="utf-8")
     assert "autovacuum_vacuum_scale_factor=0.02" in src and "autovacuum_analyze_scale_factor=0.01" in src
     assert '("documents", "embeddings")' in src
 
