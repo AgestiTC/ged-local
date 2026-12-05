@@ -30,7 +30,9 @@ export default defineConfig({
   },
   build: {
     outDir: 'dist',
-    sourcemap: true,
+    // 'hidden' : cartes générées (pour un éventuel suivi d'erreurs) mais SANS le commentaire sourceMappingURL
+    // dans les bundles ; le navigateur ne les réclame plus. (plan cohérence-structure, étape 16)
+    sourcemap: 'hidden',
     rollupOptions: {
       output: {
         // Bibliothèques isolées du code de l'appli : elles ne changent presque jamais, alors

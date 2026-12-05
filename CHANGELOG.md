@@ -6,6 +6,37 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.299.0] — 2026-12-05 — Un worker surveillé, des connexions économisées
+
+### Changé
+- **Le worker a un battement** : il écrit l'heure toutes les 30 s ; Docker le déclare `unhealthy` si le battement
+  a plus de deux minutes (un handler qui bloque la boucle se voit enfin). L'écriture ne peut pas elle-même
+  bloquer le worker (délai de 10 s, verrou de 3 s).
+- **Contrôle d'accès** : la session est relue en base au plus toutes les 5 s par processus au lieu d'à chaque
+  requête (un onglet ouvert en interroge plusieurs par seconde). Déconnexion et blocage restent immédiats sur le
+  processus qui les traite ; l'autre peut servir jusqu'à 5 s de plus.
+- **Un client HTTP par service** (Ollama, Tika, Home Assistant, transcription, Voxtral) au lieu d'une connexion
+  neuve par appel ; fermé proprement à l'arrêt.
+- **Pool de base** réglable (`DB_POOL_SIZE` 5, `DB_MAX_OVERFLOW` 10 par défaut : 3 processus × 15 = 45 pour
+  100 connexions) ; autovacuum plus fréquent sur `documents` et `embeddings` (réglage par table posé au démarrage).
+- **nginx** : compression complète (vary, seuil, niveau, svg/json/polices), mise en tampon activée partout sauf
+  sur les quatre routes en flux (génération, comparatif, chat, pull de modèle), cartes de source non servies.
+
+### Étapes applicatives (Thomas)
+- **Réglages mémoire PostgreSQL et limites par conteneur** : laissés en blocs **commentés** dans les deux compose
+  avec la règle de calcul (shared_buffers ≈ 25 % de la RAM allouée à Postgres, effective_cache_size 50-75 %,
+  work_mem, maintenance_work_mem, shm_size, mem_limit, wal_compression, max_wal_size, random_page_cost si SSD).
+  Relever `free -m` sur le LXC 102, chiffrer, décommenter dans `/opt/docflow`, puis `docker compose up -d postgres`
+  (coupure de quelques dizaines de secondes, à planifier) et `docker compose restart backend worker frontend`.
+- Contrôler ensuite `docker compose ps` : le worker doit être `healthy` après la première minute.
+
+### Pour les développeurs
+- `services/battement_worker.py`, `outils/healthcheck_worker.py`, `services/http_partage.py` (client partagé,
+  `vue()` par appel), cache de session dans `services/acces.py` (TTL 5 s, coupé dans les tests par le conftest).
+  Plan : `docs/plan-coherence-structure-2026-12.md`, étape 16.
+
+---
+
 ## [v1.298.0] — 2026-12-05 — Des requêtes qui ne décompressent plus 550 000 textes
 
 ### Changé

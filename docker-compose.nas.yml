@@ -88,6 +88,10 @@ services:
       - "${BACKEND_PORT:-8000}:8000"
     environment:
       DATABASE_URL: postgresql+asyncpg://${DB_USER:-docflow}:${DB_PASSWORD}@postgres:5432/${DB_NAME:-docflow}
+      # Pool de connexions PAR PROCESSUS (2 API + 1 worker) : 3 × (5 + 10) = 45 < max_connections (100).
+      # Relever max_connections (bloc PostgreSQL commenté) demande un REDÉMARRAGE de la base.
+      DB_POOL_SIZE: ${DB_POOL_SIZE:-5}
+      DB_MAX_OVERFLOW: ${DB_MAX_OVERFLOW:-10}
       TIKA_URL: http://tika:9998
       CLAMAV_HOST: ${CLAMAV_HOST:-clamav}
       CLAMAV_PORT: ${CLAMAV_PORT:-3310}
@@ -123,8 +127,20 @@ services:
     restart: unless-stopped
     env_file: .env
     command: python worker.py
+    # Healthcheck du worker (étape 16) : sa boucle écrit un battement en base (`config.worker_battement`,
+    # toutes les 30 s) ; le script sort en erreur s'il a plus de 120 s ou s'il manque.
+    healthcheck:
+      test: ["CMD", "python", "-m", "outils.healthcheck_worker"]
+      interval: 60s
+      timeout: 15s
+      retries: 3
+      start_period: 120s
     environment:
       DATABASE_URL: postgresql+asyncpg://${DB_USER:-docflow}:${DB_PASSWORD}@postgres:5432/${DB_NAME:-docflow}
+      # Pool de connexions PAR PROCESSUS (2 API + 1 worker) : 3 × (5 + 10) = 45 < max_connections (100).
+      # Relever max_connections (bloc PostgreSQL commenté) demande un REDÉMARRAGE de la base.
+      DB_POOL_SIZE: ${DB_POOL_SIZE:-5}
+      DB_MAX_OVERFLOW: ${DB_MAX_OVERFLOW:-10}
       TIKA_URL: http://tika:9998
       CLAMAV_HOST: ${CLAMAV_HOST:-clamav}
       CLAMAV_PORT: ${CLAMAV_PORT:-3310}
