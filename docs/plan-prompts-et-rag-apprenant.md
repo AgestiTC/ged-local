@@ -1,6 +1,6 @@
 # Plan — Gestion des prompts et RAG qui apprend
+> **État :** terminé pour les pistes A et B (v1.211.0 ; B8 sur preuve) — piste C (ouvrir le RAG aux autres applications) non commencée.
 
-> **État au 20/11/2026** : **les deux pistes sont faites.** Piste A terminée (A1 → A6 + garde-fous, v1.175.x → v1.203.0 : registre, liste fermée de catégories, écran *Paramètres › Prompts système*). Piste B faite jusqu'à B7 (v1.205.0 → v1.211.0 : recherche RRF + passages, journal des questions, retours 👍/👎, faits gardés, corrections réutilisées, réponses validées ; B4 livré **éteint** par défaut). Reste : B8, seulement sur preuve. Détail par étape dans le corps du plan.
 plus aucun texte de prompt dans `frontend/src` hors exemples à copier d'AideDossiersPage — consignes « documents
 de référence » au registre (`reference.analyse`, `reference.corrigee` ; leurs versions restent dans
 `consignes_versions`, modal de la page Créer, et l'écran Paramètres › Prompts ne les montre pas), prompt final
@@ -13,7 +13,7 @@ ne rien inventer, en français) — une version modifiée doit garder celles de 
 (`tests/test_prompts_garde_fous.py`). **Piste A terminée.** **B0 point zéro mesuré et B1 fait le 19/11
 (v1.205.0)** — voir l'état de B0/B1 au § 3.2. **B2 fait le 19/11 (v1.206.0)**, **B3 le 20/11 (v1.207.0)**, **B6, B7, B4 et B5 le 20/11 (v1.208.0 à v1.211.0)** — § 3.2. Piste B faite jusqu'à B7 ; B8 seulement sur preuve.
 
-> **Statut** : plan validé, rien n'est codé (13/11/2026) — décisions Q1 à Q7 tranchées (§ 5). Demande de Thomas relayée par la session
+> *Origine (13/11/2026)* : plan validé, décisions Q1 à Q7 tranchées (§ 5). Demande de Thomas relayée par la session
 > AIGUILLEUR : instruire deux pistes, (A) la gestion des prompts, (B) un RAG « qui apprend ».
 >
 > **Pourquoi dans Matothèque et pas dans l'AIGUILLEUR** : la passerelle relaie les corps de requête

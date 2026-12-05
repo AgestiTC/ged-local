@@ -1,9 +1,5 @@
 # Plan — Rangement : regrouper les sagas de films
-
-> **Statut : plan écrit, décisions prises le 28/11/2026 (« ok recommandations »), rien n'est codé.**
-> Demande de Thomas : « Rangement doit pouvoir me proposer de regrouper les films comportant des
-> suites dans un même répertoire, aide de l'IA et de PLEX. Exemple DUNE, Astérix, Avatar, James Bond 007… ».
-> Format pensé pour `/ecc:plan-orchestrate docs/plan-sagas-films.md`.
+> **État :** en cours (reste : recette de la saga Dune par Thomas). Livré en v1.269.0.
 
 ## Cible
 

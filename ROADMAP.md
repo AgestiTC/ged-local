@@ -2304,7 +2304,7 @@ démarrage. Le reste du LXC répondait : ni disque (27 %), ni mémoire (pas de c
       Internet. **Audit code** : seul appel web public = `registry.ollama.ai` avec le **nom du
       modèle** uniquement ; `ollama pull` = téléchargement entrant ; ClamAV = base virale (auto,
       hors UI). **Aucune donnée utilisateur ne sort.** (`SettingsPage.tsx`)
-- [~] *(audit 24/11 : identifiants, catalogue et installation livrés ; reste : pull des modèles gated.)* **Connecteur HuggingFace** *(plan : [docs/plan-connecteur-huggingface.md](docs/plan-connecteur-huggingface.md))* :
+- [~] *(audit 24/11 : identifiants, catalogue et installation livrés ; reste : pull des modèles gated.)* **Connecteur HuggingFace** *(plan : [docs/plan-catalogue-huggingface.md](docs/plan-catalogue-huggingface.md))* :
   - [x] **Stockage des identifiants (livré)** : section « HuggingFace 🤗 » dans Paramètres —
         **token API** + **identifiant** + **mot de passe**, secrets **chiffrés (Fernet)** et
         **masqués** en lecture (pattern BookStack). **Stockage local**, aucune requête réseau.
@@ -2355,7 +2355,7 @@ démarrage. Le reste du LXC répondait : ni disque (27 %), ni mémoire (pas de c
       (persistée, sinon fallback nom). Badge liste + sélecteur basés sur `classe` (plus d'heuristique
       client). *« On a déjà l'info » — validé : Qwen3.6-35B → uncensored persisté.*
 - [x] *(audit 24/11 : livré : purge des tâches (/jobs/purge, 365 j), page Journaux (Activité, Traçabilité, Debug).)* **Historique des tâches + purge + page « Logs »** *(NOTE utilisateur 01/07 ; plan :
-      [docs/plan-logs-historique.md](docs/plan-logs-historique.md))* : conserver l'historique des
+      [docs/plan-observabilite-logs.md](docs/plan-observabilite-logs.md))* : conserver l'historique des
       tâches (`jobs`) ; **purge sur demande** via **fenêtre de confirmation** (tout / **> 365 jours**,
       jamais les pending/running). **Section « Logs » dans Paramètres** → **page `/logs`** avec
       **sections pliables** : **Activité** (qui fait quoi — jobs), **Journal** (que s'est-il passé),
@@ -2550,7 +2550,7 @@ démarrage. Le reste du LXC répondait : ni disque (27 %), ni mémoire (pas de c
       stepper produisant plusieurs sorties (rapport / modèle / classement / comparatif) → le nom est trop
       étroit et le **Wiki n'est pas une page à part** mais une **5ᵉ destination**. La `WikiPage` standalone
       (livrée en Lot 1a) doit **fusionner** dans cet atelier (composition dans l'atelier ; vue arbre du wiki
-      conservée en consultation). **Spéc détaillée + maquette : [PLAN-bookstak.md](PLAN-bookstak.md) → Lot 1c.**
+      conservée en consultation). **Spéc détaillée + maquette : [docs/plan-bookstack-socle.md](docs/plan-bookstack-socle.md) → Lot 1c.**
   - [x] renommé « Rapports » → **« Créer »** (nav `Sidebar`, icône `PenSquare` ; `/` reste l'index ;
         MAJ CLAUDE.md/README reportée) ;
   - [x] étape ① en **barre horizontale pleine largeur** + destination **`wiki`** (📖 « Tuto wiki ») ;

@@ -1,4 +1,5 @@
 # Plan — Routage dynamique du LLM par usage
+> **État :** terminé (01/07/2026).
 
 > Livré le 01/07/2026. Répond à : « le choix du LLM peut-il être choisi automatiquement selon
 > l'usage ? » + « avec modification par l'utilisateur » + « que le LLM défini dans les paramètres

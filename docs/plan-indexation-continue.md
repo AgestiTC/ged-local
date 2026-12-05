@@ -1,6 +1,5 @@
 # Plan — Réindexation & indexation continue
-
-> **État au 20/11/2026** : **livré** : bouton « Réindexer » par source, synchronisation incrémentale, synchro planifiée (phases 1 à 4, jusqu'à v1.28.0), surveillance par dossier (v1.133.0) ; un dossier fermé sur le NAS n'arrête plus l'indexation (v1.212.0).
+> **État :** terminé (v1.133.0) — phases 1 à 4 jusqu'à v1.28.0 ; surveillance par dossier en v1.133.0.
 
 > **Origine** : retour user 17/07 — « les nouveaux dossiers / fichiers, ou ceux modifiés,
 > n'apparaissent pas dans les arborescences de Matothèque ».

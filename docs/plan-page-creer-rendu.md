@@ -1,4 +1,5 @@
 # Plan — Page « Créer » : panneau de résultat (Aperçu / Rendu / Source / Éditer)
+> **État :** terminé (v1.25.0).
 
 > **Origine** : retour user 23/07 — « je le vois où ? à quoi sert *Votre rapport* ? ».
 > La check-list de préparation (« VOTRE RAPPORT : Documents ✅ / Mode / Instruction ✅ ») est

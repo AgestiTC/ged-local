@@ -1,9 +1,5 @@
 # Plan — Menu « REMARKABLE » : notes manuscrites dans Matothèque
-
-> **Statut : plan écrit, rien n'est codé — POUR PLUS TARD** (demandé le 27/11/2026).
-> Remplace la note « Connecteur reMarkable » du 01/07 (ROADMAP, retours d'usage 2026-07-01).
-> Format pensé pour `/ecc:plan-orchestrate docs/plan-remarkable.md` : une étape = un objectif,
-> des fichiers, des tests, un critère de fin.
+> **État :** jamais commencé — le menu « REMARKABLE » (notes manuscrites) n'est pas codé ; le connecteur de lecture existe depuis v1.39.0.
 
 ## Besoin (mots de l'utilisateur, reformulés)
 

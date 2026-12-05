@@ -1,4 +1,5 @@
 # Plan — Observabilité : une vraie page Logs (debug réel et rapide)
+> **État :** terminé (v1.27.0) — traçabilité, phase 2 ; le chantier « Historique & page Logs », fusionné ici, est clos (v1.165.0).
 
 > **Origine** : retours user 17/07.
 > **(3)** « Au clic sur *Ré-analyser* j'ai un message d'erreur, mais **rien n'est mis dans les logs** ».
@@ -131,3 +132,17 @@ résultats) · vérif liens Admin. Chaque `Job` du worker écrit `demarre` → `
 
 > **Dépendance** : le champ `acteur` préfigure l'authentification (ROADMAP « log/audit qui a fait quoi »).
 > Tant qu'il n'y a pas d'auth, `acteur` = origine technique (`ui`/`worker`/`n8n`).
+
+## Archive — « Historique des tâches, purge & page Logs » (fusionné depuis plan-logs-historique)
+
+*Consigné le 01/07/2026. Chantier clos (v1.165.0) ; son texte d'origine est résumé ici pour garder ses choix.*
+
+Objectifs d'origine :
+1. Purger la table `jobs` tout en gardant un historique consultable.
+2. Purge à la demande, derrière une fenêtre de confirmation : plus de 365 jours, ou tout. Les tâches en attente ou en cours ne sont jamais purgées.
+3. Une page Logs à trois sections pliables : activité (qui fait quoi), journal (ce qui s'est passé), debug (fin des logs du backend, `GET /api/logs/tail`).
+
+Choix retenus à l'époque :
+- les tâches terminées restent en base : c'est l'historique ;
+- le journal métier se dérive d'abord des tâches, et une table `events` n'est ajoutée que si le besoin l'impose ;
+- la purge reste destructive : toujours confirmée, et l'index sur la date de fin sert la purge par ancienneté.
