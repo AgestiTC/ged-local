@@ -16,7 +16,7 @@ from config import get_settings
 from logger import get_logger
 from models.document import Document
 from models.embedding import Embedding
-from services import classement_echecs
+from services import classement_echecs, runtime_config
 from services.ollama_service import EmbedLotNonSupporte
 from utils.chunker import chunk_text
 from utils.vectors import matryoshka_prefix
@@ -70,11 +70,11 @@ class EmbeddingService:
                 classement_echecs.decrire_echec(erreur), "les embeddings") from erreur
         if nature == classement_echecs.MODELE_ABSENT:
             log.warning("Modèle d'embedding absent — pas de repli", modele=modele,
-                        repli_ignore=settings.ollama_model_embedding_fallback)
+                        repli_ignore=runtime_config.modele_embeddings_repli())
             raise classement_echecs.ModeleAbsent(
                 modele,
                 f"Modèle d'embedding « {modele} » absent d'Ollama : aucun repli possible (le modèle de repli "
-                f"« {settings.ollama_model_embedding_fallback} » ne produit pas les vecteurs de "
+                f"« {runtime_config.modele_embeddings_repli()} » ne produit pas les vecteurs de "
                 f"{settings.embedding_dimension} dimensions que la base stocke, et la recherche ne saurait "
                 f"pas les comparer). Installer « {modele} » dans Ollama.") from erreur
         raise (classement_echecs.cause_reelle(erreur) or erreur)
@@ -135,8 +135,7 @@ class EmbeddingService:
 
         # Usage « embeddings » (config Paramètres) > modèle d'embedding par défaut. UN SEUL modèle pour
         # tout le document : pas de bascule en cours de route (voir `_lever_echec`).
-        from services import runtime_config
-        modele = runtime_config.usage_model("embeddings") or settings.ollama_model_embedding
+        modele = runtime_config.modele_embeddings()
         lot_possible = True
         lignes: list[tuple[int, str, list, list | None, str]] = []
         for debut in range(0, len(chunks), TAILLE_PAQUET):

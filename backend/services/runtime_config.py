@@ -60,6 +60,13 @@ _DEFAULTS = {
     "musique_vram_min_go": lambda: "8",
     # Proxy Voxtral de PC-GAME (dictée du scénario vidéo, mise en sommeil de Voxtral). Vide = sans dictée.
     "voxtral_proxy_url": lambda: "",
+    # Identifiant de modèle envoyé au proxy Voxtral (protocole compatible OpenAI : « whisper-1 »).
+    # Le proxy l'ignore mais le protocole l'exige ; clé dédiée pour ne plus l'écrire en dur.
+    "voxtral_modele": lambda: "whisper-1",
+    # Barème de l'emploi à domicile (Paramètres). Vide = contrôles désactivés.
+    "bareme_smic_horaire": lambda: "",
+    "bareme_minimum_garanti": lambda: "",
+    "bareme_verifie_le": lambda: "",
     "ollama_url": lambda: settings.ollama_url,
     # Ollama DIRECT, sans passerelle — uniquement pour le téléchargement de modèles.
     #
@@ -90,7 +97,7 @@ _DEFAULTS = {
     "default_model": lambda: settings.ollama_model_default,
     # Modèle vision (fallback OCR / description d'image quand Tesseract/Tika ne rend rien).
     # Défaut glm-ocr (installé) ; recommandé : qwen2.5vl:7b après `ollama pull qwen2.5vl:7b`.
-    "vision_model": lambda: "glm-ocr:latest",
+    "vision_model": lambda: settings.ollama_model_ocr,
     "extensions": _default_extensions,
     # BookStack (wiki). Le secret est stocké chiffré (enc::…) ; le service le déchiffre.
     "bookstack_url": lambda: settings.bookstack_url,
@@ -242,11 +249,11 @@ _DEFAULTS = {
     # Règles de nommage (Rangement, 16/11/2026) : JSON {catégorie: {actif, format}} ; vide = défauts
     # (services/rangement/nommage.py). Ne sert qu'aux statistiques des noms : rien n'est renommé.
     "rangement_nommage": lambda: "",
-    # PREWARM : le worker garde-t-il le modèle de RAPPORT résident en VRAM ? Défaut = env
-    # (`OLLAMA_PREWARM_ENABLED`). Réglable à chaud : sur un GPU PARTAGÉ (JARVIS/FOULEE), garder un modèle
+    # PREWARM : le worker garde-t-il le modèle de RAPPORT résident en VRAM ? Défaut = activé
+    # (plus de variable d'environnement : la base porte le choix). Réglable à chaud : sur un GPU PARTAGÉ (JARVIS/FOULEE), garder un modèle
     # épinglé prive les autres de VRAM ; si le modèle de rapport est petit (rechargement à froid rapide),
     # mieux vaut souvent le désactiver. Voir la note VRAM PC-GAME.
-    "prewarm_enabled": lambda: "1" if settings.ollama_prewarm_enabled else "0",
+    "prewarm_enabled": lambda: "1",
     # Liens de la page Administration : JSON [{section, label, url}]. Gérés dans Paramètres.
     "admin_links": lambda: json.dumps([
         {"section": "Médical", "label": "Doctolib", "url": "https://www.doctolib.fr"},
@@ -408,6 +415,43 @@ def prewarm_actif() -> bool:
     return effective("prewarm_enabled").strip().lower() in ("1", "true", "on", "yes")
 
 
+def modele_embeddings() -> str:
+    """Modèle d'embeddings : usage « embeddings » (base) > défaut d'environnement."""
+    return usage_model("embeddings") or settings.ollama_model_embedding
+
+
+# Accesseurs des réglages d'environnement d'Ollama. Chacun lit `settings` À L'APPEL (jamais capturé
+# à l'import) : un test ou un changement de config est vu tout de suite. Un SEUL point d'entrée.
+def modele_embeddings_repli() -> str:
+    """Modèle d'embeddings de repli."""
+    return settings.ollama_model_embedding_fallback
+
+
+def num_ctx() -> int:
+    """Contexte (num_ctx) envoyé à chaque génération ; 0 = défaut du serveur."""
+    return settings.ollama_num_ctx
+
+
+def keep_alive_defaut() -> str:
+    """keep_alive Ollama par défaut (ex. « 30m »)."""
+    return str(settings.ollama_keep_alive or "")
+
+
+def modele_epingle() -> str:
+    """Modèle épinglé partagé (keep_alive = -1) ; vide = aucun."""
+    return settings.ollama_pinned_model or ""
+
+
+def delai_ollama_s() -> float:
+    """Délai de silence maximal d'Ollama, en secondes."""
+    return settings.ollama_timeout
+
+
+def prewarm_minutes() -> float:
+    """Période du pré-chargement en minutes (jamais sous 1)."""
+    return max(settings.ollama_prewarm_minutes, 1.0)
+
+
 def effective_extensions() -> set[str]:
     """Ensemble des extensions indexées (config base > défaut), normalisées."""
     raw = effective("extensions")
@@ -429,6 +473,48 @@ def default_value(cle: str) -> str:
     """Valeur par défaut d'une clé (celle qu'on retrouve quand la surcharge est retirée)."""
     default = _DEFAULTS.get(cle)
     return default() if default else ""
+
+
+# Clés résumées au démarrage (liste BLANCHE : jamais de secret, jamais de réglage sensible).
+_CLES_JOURNAL = ("tika_url", "tika_url_repli", "ollama_url", "ollama_direct_url", "aiguilleur_url",
+                 "default_model", "vision_model")
+
+
+def _sans_identifiants(valeur: str) -> str:
+    """Retire le « utilisateur:mot-de-passe@ » d'une URL, pour qu'elle puisse être journalisée."""
+    if "@" not in valeur or "://" not in valeur:
+        return valeur
+    from urllib.parse import urlsplit, urlunsplit
+    try:
+        p = urlsplit(valeur)
+        hote = p.hostname or ""
+        if p.port:
+            hote = f"{hote}:{p.port}"
+        return urlunsplit((p.scheme, hote, p.path, p.query, p.fragment))
+    except ValueError:
+        return "(url illisible)"
+
+
+def resume_effectif() -> dict[str, dict[str, str]]:
+    """Valeurs EFFECTIVES des réglages d'infrastructure et leur origine (« base » ou « défaut »).
+
+    Liste blanche : aucune clé de `SECRET_KEYS`, et les URL sont débarrassées de leurs identifiants.
+    """
+    resume: dict[str, dict[str, str]] = {}
+    for cle in _CLES_JOURNAL:
+        if cle in SECRET_KEYS:
+            continue
+        valeur = effective(cle)
+        resume[cle] = {"valeur": _sans_identifiants(valeur) if valeur.startswith(("http://", "https://")) else valeur,
+                       "source": "base" if _overrides.get(cle) else "défaut"}
+    resume["modele_embeddings"] = {"valeur": modele_embeddings(),
+                                   "source": "base" if usage_model("embeddings") else "défaut"}
+    return resume
+
+
+def journaliser_effectif(logger) -> None:
+    """Journalise une fois (démarrage de l'API ou du worker) ce que l'application utilisera VRAIMENT."""
+    logger.info("Configuration effective", **{c: f"{v['valeur']} ({v['source']})" for c, v in resume_effectif().items()})
 
 
 def usage_model(usage: str) -> str | None:
@@ -489,7 +575,7 @@ async def model_candidates(usage: str) -> list[str]:
     if fam == "vision":
         primaires = [usage_model("vision"), effective("vision_model")]
     elif fam == "embeddings":
-        primaires = [usage_model("embeddings"), settings.ollama_model_embedding]
+        primaires = [modele_embeddings()]
     else:
         primaires = [model_for(usage)]
 

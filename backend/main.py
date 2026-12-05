@@ -89,8 +89,6 @@ async def lifespan(app: FastAPI):
         "DocFlow AI démarrage",
         version=settings.app_version,
         debug=settings.debug,
-        tika_url=settings.tika_url,
-        ollama_url=settings.ollama_url,
     )
 
     # Initialiser la base de données (crée les tables si besoin en dev)
@@ -113,6 +111,8 @@ async def lifespan(app: FastAPI):
         from services import runtime_config
         async with AsyncSessionLocal() as db:
             await runtime_config.load(db)
+        # Ce que l'application utilisera VRAIMENT (base > environnement), une fois chargée.
+        runtime_config.journaliser_effectif(log)
     except Exception as e:
         log.warning("Impossible de charger la config runtime", erreur=str(e))
 
@@ -141,18 +141,18 @@ async def lifespan(app: FastAPI):
     ollama_ok = await ollama.check_health()
 
     if tika_ok:
-        log.info("Tika disponible", url=settings.tika_url)
+        log.info("Tika disponible", url=tika.base_url, repli=tika.repli or None)
     else:
-        log.warning("Tika NON disponible — extraction documentaire indisponible", url=settings.tika_url)
+        log.warning("Tika NON disponible — extraction documentaire indisponible", url=tika.base_url)
 
     if ollama_ok:
         try:
             modeles = await ollama.list_models()
-            log.info("Ollama disponible", url=settings.ollama_url, nb_modeles=len(modeles))
+            log.info("Ollama disponible", url=ollama.base_url, nb_modeles=len(modeles))
         except Exception:
-            log.info("Ollama disponible", url=settings.ollama_url)
+            log.info("Ollama disponible", url=ollama.base_url)
     else:
-        log.warning("Ollama NON disponible — génération et embeddings indisponibles", url=settings.ollama_url)
+        log.warning("Ollama NON disponible — génération et embeddings indisponibles", url=ollama.base_url)
 
     # Worker de tâches durables : par défaut dans l'API (mono-conteneur / tests). En déploiement,
     # RUN_WORKER=false → un conteneur `worker` DÉDIÉ l'exécute, ce qui isole l'API des traitements

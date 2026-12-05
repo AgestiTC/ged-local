@@ -25,7 +25,6 @@ rattrapage en pleine journée. Le dernier job `rattrapage_nuit` sert de repère 
 """
 from __future__ import annotations
 
-import os
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import select
@@ -34,6 +33,7 @@ from logger import get_logger
 from models.document import Document
 from models.job import Job
 from services import job_worker, runtime_config
+from utils.fuseau import maintenant_local  # noqa: F401 — ré-export : les appelants importent d'ici
 
 log = get_logger(__name__)
 
@@ -49,15 +49,6 @@ VOLETS: dict[str, tuple[str, tuple[str, ...]]] = {
     "analyse_ia": ("ia_enrich", ("ia_enrich", "enrich")),
     "vecteurs": ("ia_embed", ("ia_embed",)),
 }
-
-
-def maintenant_local() -> datetime:
-    """Heure du foyer (la nuit se lit en heure de Paris, pas en UTC du conteneur)."""
-    try:
-        from zoneinfo import ZoneInfo
-        return datetime.now(ZoneInfo(os.environ.get("TZ") or "Europe/Paris"))
-    except Exception:  # noqa: BLE001 — fuseau absent de l'image
-        return datetime.now().astimezone()
 
 
 def lire_plafond(valeur: str | None) -> int:

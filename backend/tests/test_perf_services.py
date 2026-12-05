@@ -10,6 +10,7 @@ import time
 from unittest.mock import patch
 
 import pytest
+from config import get_settings
 from httpx import ASGITransport, AsyncClient
 
 LENTEUR = 0.3
@@ -145,7 +146,7 @@ async def test_la_sonde_ollama_se_nomme_aupres_de_la_passerelle(monkeypatch):
     from routers.system import _etat_service
     from services.ollama_service import entetes_projet
 
-    monkeypatch.delenv("AI_PROJECT", raising=False)
+    monkeypatch.setattr(get_settings(), "ai_project", "ged-local")
     recues: list[httpx.Request] = []
 
     def repondre(requete: httpx.Request) -> httpx.Response:

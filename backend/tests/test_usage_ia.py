@@ -7,6 +7,7 @@ import contextvars
 
 import httpx
 import pytest
+from config import get_settings
 
 from services.ollama_service import OllamaService, entetes_projet, usage_ia
 
@@ -208,9 +209,9 @@ async def test_deux_taches_concurrentes_gardent_chacune_leur_usage():
 
 
 def test_ai_project_nomme_le_projet(monkeypatch):
-    monkeypatch.setenv("AI_PROJECT", "ged-local-verif")
+    monkeypatch.setattr(get_settings(), "ai_project", "ged-local-verif")
     assert entetes_projet()["X-AI-Project"] == "ged-local-verif"
-    monkeypatch.delenv("AI_PROJECT")
+    monkeypatch.setattr(get_settings(), "ai_project", "")
     assert entetes_projet()["X-AI-Project"] == "ged-local"
 
 
