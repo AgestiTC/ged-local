@@ -130,6 +130,20 @@ def config_runtime_vierge():
 
 
 @pytest.fixture(autouse=True)
+def cache_session_coupe(monkeypatch):
+    """
+    Cache de session du contrôle d'accès (étape 16) COUPÉ par défaut : les tests modifient la base
+    (blocage, rôle, session supprimée) et attendent l'effet à la requête suivante. Les tests du cache
+    (test_cache_session.py) le rallument en posant `acces.TTL_SESSION_S`.
+    """
+    from services import acces
+    monkeypatch.setattr(acces, "TTL_SESSION_S", 0.0)
+    acces.vider_cache_sessions()
+    yield
+    acces.vider_cache_sessions()
+
+
+@pytest.fixture(autouse=True)
 def dns_public_simule(monkeypatch):
     """
     Aucune résolution DNS réelle dans les tests (100 % local) : tout NOM d'hôte « résout » vers une

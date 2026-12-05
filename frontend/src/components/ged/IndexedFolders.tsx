@@ -15,8 +15,7 @@ import { useToast } from '../common/Toast'
 import {
   RepereSurveille, libelleFrequence, phraseFrequence, rafraichirDossiersSurveilles, useDossiersSurveilles,
 } from '../../hooks/useDossiersSurveilles'
-import FilAriane from '../explorateur/FilAriane'
-import TableauDossiers from '../explorateur/TableauDossiers'
+import ExplorateurDossiers from '../explorateur/ExplorateurDossiers'
 import type { Colonne, LigneDossier } from '../explorateur/types'
 
 // Fréquences proposées pour un dossier (la source peut en avoir une autre : elle reste affichée).
@@ -204,16 +203,14 @@ export default function IndexedFolders({ source, onClose }: { source: Source; on
       {loading && !tree && <p className="text-xs text-gray-400 px-2 py-3 flex items-center gap-1"><Loader2 size={12} className="animate-spin" /> Chargement…</p>}
       {tree && tree.arbre.length === 0 && <p className="text-xs text-gray-400 px-2 py-3">Aucun document indexé pour cette source.</p>}
       {tree && tree.arbre.length > 0 && (
-        <>
-          <FilAriane fil={fil} onAller={setCourant} />
-          <div className="max-h-96 overflow-auto bg-white rounded-lg">
-            <TableauDossiers<LigneIndexee>
-              lignes={lignes} colonnes={colonnes} onOuvrir={l => setCourant(l.chemin)} sousNom={sousNom}
-              mode="multiple" selection={{ choisis: selected, onChanger: setSelected }}
-              selectionnable={l => !ancetreCoche(l.chemin, parents, selected)}
-              titrePart="Part des documents" texteVide="Pas de sous-dossier indexé." />
-          </div>
-        </>
+        <ExplorateurDossiers<LigneIndexee>
+          fil={fil} onAller={setCourant} classeDefilement="max-h-96 overflow-auto bg-white rounded-lg"
+          tableau={{
+            lignes, colonnes, sousNom,
+            mode: 'multiple', selection: { choisis: selected, onChanger: setSelected },
+            selectionnable: l => !ancetreCoche(l.chemin, parents, selected),
+            titrePart: 'Part des documents', texteVide: 'Pas de sous-dossier indexé.',
+          }} />
       )}
 
       {aRetirer.length > 0 && (

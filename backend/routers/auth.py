@@ -292,6 +292,7 @@ async def _callback(request: Request, code: str, state: str, error: str, db: Asy
             await db.execute(delete(SessionAuth).where(SessionAuth.utilisateur_id == connu.id)
                              .execution_options(synchronize_session=False))
             await db.commit()
+            acces.invalider_utilisateur(connu.id)   # cache de session
             log.warning("Sessions supprimées : accès retiré", identifiant=connu.identifiant)
         return _erreur("acces_refuse")
 
@@ -323,6 +324,7 @@ async def _callback(request: Request, code: str, state: str, error: str, db: Asy
     db.add(SessionAuth(id=oidc_service.hacher_jeton(jeton), utilisateur_id=user.id, creee=now,
                        derniere_activite=now, expire_max=now + timedelta(seconds=oidc_service.duree_max_s())))
     await db.commit()
+    acces.invalider_utilisateur(user.id)   # APRÈS le commit : rôle/groupes relus du SSO, le cache repart de la base
     log.info("Connexion SSO réussie", identifiant=user.identifiant, role=role)
 
     rep = RedirectResponse(oidc_service.retour_sur(retour), status_code=302)
@@ -336,9 +338,11 @@ async def logout(request: Request, db: AsyncSession = Depends(get_db)) -> JSONRe
     """Supprime la session, efface le cookie, indique où clore la session côté SSO."""
     jeton = request.cookies.get(COOKIE)
     if jeton:
-        await db.execute(delete(SessionAuth).where(SessionAuth.id == oidc_service.hacher_jeton(jeton))
+        empreinte = oidc_service.hacher_jeton(jeton)
+        await db.execute(delete(SessionAuth).where(SessionAuth.id == empreinte)
                          .execution_options(synchronize_session=False))
         await db.commit()
+        acces.invalider_session(empreinte)   # cache de session : refus dès la requête suivante (ce process)
     fin = None
     if oidc_service.configure():
         try:
@@ -430,6 +434,8 @@ async def _revoquer_jetons_de(db: AsyncSession, utilisateur_id: UUID, par: str) 
 async def _couper_sessions(db: AsyncSession, utilisateur_id: UUID) -> int:
     res = await db.execute(delete(SessionAuth).where(SessionAuth.utilisateur_id == utilisateur_id)
                            .execution_options(synchronize_session=False))
+    # L'invalidation du cache de session se fait par l'APPELANT, APRÈS le commit : avant, une requête
+    # concurrente du même process relirait la session encore valide en base et la remettrait en cache.
     return max(res.rowcount or 0, 0)
 
 
@@ -463,6 +469,7 @@ async def deconnecter_utilisateur(utilisateur_id: UUID, response: Response,
     cible = await _fiche(db, utilisateur_id)
     n = await _couper_sessions(db, cible.id)
     await db.commit()
+    acces.invalider_utilisateur(cible.id)   # après le commit (voir `_couper_sessions`)
     log.warning("Sessions coupées par un administrateur", acteur=_nom_affiche(acteur), cible=_nom_affiche(cible), sessions=n)
     await audit.emit("auth_deconnexion_forcee", "info", acteur=_nom_affiche(acteur), cible=_nom_affiche(cible),
                      message=f"Sessions de {_nom_affiche(cible)} coupées ({n})", detail={"sessions": n})
@@ -492,6 +499,7 @@ async def bloquer_utilisateur(utilisateur_id: UUID, corps: BlocageIn, response: 
         # Bloquer confine VRAIMENT : les jetons d'automates qu'elle a créés tombent aussi (définitif).
         nj = await _revoquer_jetons_de(db, cible.id, qui) if corps.bloque else 0
         await db.commit()
+        acces.invalider_utilisateur(cible.id)   # après le commit (voir `_couper_sessions`)
     except DBAPIError:
         # Interblocage ou conflit de sérialisation avec une autre demande simultanée : rien n'est appliqué.
         await db.rollback()

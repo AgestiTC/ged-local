@@ -23,7 +23,7 @@ from pathlib import Path
 import httpx
 
 from logger import get_logger
-from services import crypto, runtime_config
+from services import crypto, http_partage, runtime_config
 from utils.erreurs import motif
 
 log = get_logger(__name__)
@@ -123,7 +123,7 @@ async def transcribe(file_path: str | Path) -> str:
         async with _verrou_transcription():
             with p.open("rb") as fh:
                 files = {"file": (p.name, fh, _content_type(ext))}
-                async with httpx.AsyncClient(timeout=_TIMEOUT, headers=_headers()) as client:
+                async with http_partage.vue("transcription", timeout=_TIMEOUT, headers=_headers()) as client:
                     r = await client.post(f"{base}/v1/audio/transcriptions", data=data, files=files)
     except httpx.HTTPError as exc:
         raise TranscriptionError(f"Serveur de transcription injoignable : {motif(exc)}") from exc
@@ -152,7 +152,7 @@ async def check_health() -> bool:
     # (20/11/2026). Un autre serveur (faster-whisper, Speaches…) répond 404 ici : on retombe sur les
     # chemins génériques.
     try:
-        async with httpx.AsyncClient(timeout=_TIMEOUT_SONDE, headers=_headers()) as client:
+        async with http_partage.vue("transcription", timeout=_TIMEOUT_SONDE, headers=_headers()) as client:
             r = await client.get(f"{base}/voxtral/state")
         if r.status_code == 200:
             try:
@@ -165,7 +165,7 @@ async def check_health() -> bool:
         pass
     for chemin in ("/v1/models", "/health", "/"):
         try:
-            async with httpx.AsyncClient(timeout=_TIMEOUT_SONDE, headers=_headers()) as client:
+            async with http_partage.vue("transcription", timeout=_TIMEOUT_SONDE, headers=_headers()) as client:
                 r = await client.get(f"{base}{chemin}")
             if r.status_code < 500:
                 return True

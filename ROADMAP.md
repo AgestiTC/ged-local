@@ -604,7 +604,8 @@ Déploiement, sauvegardes, journaux, performance, paramètres, cohérence du cod
 
 **Lot C — Frontend : navigation et modèles de vue**
 - [x] 7. Menu principal par thèmes (comme Paramètres), Journaux visibles, un seul nom par page — **v1.290.0** (menu cible du plan appliqué ; Administration reste ouverte aux utilisateurs)
-- [ ] 8. Un seul explorateur de dossiers (SmbFolderPicker, IndexedDocsTree, PartagesSource, IndexedFolders → maquette A)
+- [x] 8. Un seul explorateur de dossiers (SmbFolderPicker, IndexedDocsTree, PartagesSource, IndexedFolders, ExplorerSource → maquette A) — **v1.300.0**
+  - [ ] 8 bis : `/api/documents/tree` agrège encore tout en Python (passer Créer › Parcourir sur `/documents/dossiers` quand il portera taille et longueur de texte) ; cases de sélection d'un autre niveau conservées mais non indexées (Explorer)
 - [ ] 9. Une carte document, une confirmation, une fonction de taille, un helper glisser-déposer
 - [x] 10. Code mort (7 composants, 4 hooks, chaîne d'upload, `organizeApi` + 14 méthodes), `models/__init__` complet, 2 endpoints sans client — **v1.293.0**
   - [ ] 10 bis (reste, signalé par la relecture) : `documentStore.fetchDocuments/documents/total/page/loading/error` sans appelant ; 11 exports superflus et 8 types jamais importés (`scripts/exports_inutilises.py --types`) ; `try/catch` sur « Relancer l'extraction » ; commentaires e2e périmés (DropZone, FileExplorer, mixtral) ; routes backend sans client UI à documenter dans docs/api.md (upload/zip, jobs/demo, links POST, generate/status, extract/jobs, extract/status, folders POST)
@@ -618,7 +619,8 @@ Déploiement, sauvegardes, journaux, performance, paramètres, cohérence du cod
 **Lot E — Performance**
 - [x] 15. Requêtes : plus de `length(texte_extrait)`, lots sans texte, index `date_import`/jobs/embeddings, `LIKE` échappés, `ef_search` — **v1.298.0**
   - [ ] 15 bis (reste) : 🧑‍⚖️ activer le remplissage de `texte_len` (`texte_len_remplissage`=1) quand le disque le permet, puis `VACUUM (ANALYZE) documents` ; réclamation des jobs par type (index adapté) ; index GIN `idx_documents_fts` redondant avec `idx_documents_tsv` à retirer ; afficher « ≈ » sur le total estimé
-- [ ] 16. Infra : PostgreSQL réglé + `mem_limit` 🧑‍⚖️ RAM du LXC, healthcheck du worker, session en cache, httpx partagé, nginx gzip
+- [x] 16. Infra : healthcheck du worker, session en cache, httpx partagé, pool réglable, nginx gzip/buffering, autovacuum par table — **v1.299.0**
+  - [ ] 16 bis 🧑‍⚖️ : chiffrer shared_buffers/work_mem/shm_size/mem_limit d'après `free -m` du LXC 102 (blocs commentés dans les compose, règle de calcul incluse), reporter dans /opt/docflow, redémarrer Postgres hors heures d'usage ; vérifier random_page_cost (type de disque) et memswap_limit (LXC) ; migrer les ~35 autres httpx.AsyncClient vers http_partage
 - [x] 17. Frontend : `usePolling` (pause onglet caché), `/api/jobs/summary`, `SettingsPage` < 500 lignes — **v1.297.0**
   - [ ] 17 bis (préexistant, vu à la recette) : Paramètres › Vos coordonnées et Barème enregistrés mais non relus au chargement (`useParametres.ts` ne reprend pas `profil_*` / `bareme_*`) ; afficher « ≈ » quand `total_approx` est vrai ; menu du badge : 10 derniers renvoyés, 5 affichés
 

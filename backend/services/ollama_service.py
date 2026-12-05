@@ -29,7 +29,7 @@ from tenacity import retry, stop_after_attempt, wait_exponential
 from config import get_settings
 from database import AsyncSessionLocal
 from logger import get_logger
-from services import ia_echecs, runtime_config
+from services import http_partage, ia_echecs, runtime_config
 
 log = get_logger(__name__)
 
@@ -387,7 +387,7 @@ class OllamaService:
                     action="Aligner OLLAMA_NUM_CTX (Matothèque) et OLLAMA_CONTEXT_LENGTH (machine Ollama)")
         return True
 
-    def _get_client(self) -> httpx.AsyncClient:
+    def _get_client(self) -> "http_partage.VueClient":
         """
         Client HTTP vers Ollama, avec des délais **dissociés** :
 
@@ -399,7 +399,10 @@ class OllamaService:
           les tokens partis, chaque morceau réarme le compteur : ce délai ne borne pas la durée
           totale de génération.
         """
-        return httpx.AsyncClient(
+        # Pool partagé (étape 16) : un client par processus ; URL, délai et en-têtes (identité AIGUILLEUR,
+        # usage et priorité lus ICI, à l'appel) restent propres à chaque vue.
+        return http_partage.vue(
+            "ollama",
             base_url=self.base_url,
             timeout=httpx.Timeout(self.timeout, connect=10.0),
             headers=entetes_projet(),   # identité auprès de la passerelle AIGUILLEUR

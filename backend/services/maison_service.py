@@ -18,7 +18,7 @@ stocké chiffré (Fernet), comme les autres secrets.
 import httpx
 
 from logger import get_logger
-from services import runtime_config
+from services import http_partage, runtime_config
 from services.crypto import decrypt
 
 log = get_logger(__name__)
@@ -49,7 +49,7 @@ async def enceintes() -> list[dict]:
     On liste ce qui EXISTE plutôt que de faire saisir un identifiant à la main — une faute de
     frappe dans `media_player.cuisine` donnerait un échec sans explication.
     """
-    async with httpx.AsyncClient(timeout=_TIMEOUT) as client:
+    async with http_partage.vue("maison", timeout=_TIMEOUT) as client:
         resp = await client.get(f"{_base()}/api/states", headers=_entetes())
         resp.raise_for_status()
         etats = resp.json()
@@ -85,7 +85,7 @@ async def diffuser(entity_id: str, audio_url: str, titre: str | None = None) -> 
         # ignorent sans broncher.
         charge["extra"] = {"title": titre}
 
-    async with httpx.AsyncClient(timeout=_TIMEOUT) as client:
+    async with http_partage.vue("maison", timeout=_TIMEOUT) as client:
         resp = await client.post(
             f"{_base()}/api/services/media_player/play_media",
             headers=_entetes(), json=charge,
@@ -99,7 +99,7 @@ async def check_health() -> bool:
     if not configure():
         return False
     try:
-        async with httpx.AsyncClient(timeout=_TIMEOUT) as client:
+        async with http_partage.vue("maison", timeout=_TIMEOUT) as client:
             resp = await client.get(f"{_base()}/api/", headers=_entetes())
         return resp.status_code == 200
     except Exception:  # noqa: BLE001 — un voyant ne doit jamais faire tomber l'appelant

@@ -10,7 +10,7 @@ export default function FilAriane({ fil, onAller }: { fil: EtapeFil[]; onAller: 
           {i > 0 && <ChevronRight size={14} className="text-gray-400 shrink-0" />}
           {i < fil.length - 1
             ? <button type="button" onClick={() => onAller(etape.chemin)} className="text-blue-600 hover:underline truncate">{etape.libelle}</button>
-            : <span className="font-semibold truncate" aria-current="page">{etape.libelle}</span>}
+            : <span tabIndex={-1} className="font-semibold truncate focus:outline-none" aria-current="page">{etape.libelle}</span>}
         </span>
       ))}
     </nav>
