@@ -623,37 +623,76 @@ class ExtractionService:
         chemin_absolu = chemin_logique or str(file_path.resolve())
         nom_fichier = Path(chemin_logique).name if chemin_logique else file_path.name
 
+        deja = await self._fiche_existante(file_path, source, db, hash_sha256, chemin_absolu, nom_fichier,
+                                           mtime_fichier, folder_tag)
+        if deja is not None:
+            return deja
+
+        # 2-3. Version d'une fiche au même chemin, ou nouvelle fiche.
+        deja, doc, version_archivee, ancien_resume = await self._fiche_a_traiter(
+            file_path, source, db, hash_sha256, chemin_absolu, nom_fichier, mtime_fichier)
+        if deja is not None:
+            return deja
+        doc_id = str(doc.id)
+        await self._preparer_fiche(doc, doc_id, folder_tag, chemin_absolu, db)
+
+        try:
+            if await self._extraire_et_orienter(doc, doc_id, file_path, chemin_absolu, nom_fichier, db,
+                                                differer_ia, version_archivee, ancien_resume):
+                return doc_id   # infecté / fichier nul : ni flush final ni journal « Traitement terminé »
+        except Exception as e:
+            doc.statut = "error"
+            doc.erreur = str(e)
+            log.error("Erreur pipeline extraction", doc_id=doc_id, erreur=str(e), exc_info=True)
+
+        await db.flush()
+        log.info("Traitement terminé", doc_id=doc_id, statut=doc.statut)
+        return doc_id
+
+    async def _fiche_existante(self, file_path: Path, source: str, db: AsyncSession, hash_sha256: str,
+                               chemin_absolu: str, nom_fichier: str, mtime_fichier: datetime | None,
+                               folder_tag: str | None) -> str | None:
+        """Le CONTENU existe-t-il déjà ? Rend l'id de la fiche à renvoyer, ou None s'il faut traiter ce fichier."""
         # Un même contenu peut exister en PLUSIEURS fiches (copies, page Doublons) : on les lit
         # toutes. `scalar_one_or_none` plantait dès la 2ᵉ (53 échecs par synchro, 09/10/2026).
         memes = (await db.execute(
             select(Document).options(selectinload(Document.metadonnees_ia))
             .where(Document.hash_sha256 == hash_sha256).order_by(Document.date_import)
         )).scalars().all()
-        if memes:
-            ici = next((d for d in memes if d.chemin == chemin_absolu), None)
-            if ici is not None:
-                # Même emplacement, même contenu : rien à refaire, on rafraîchit seulement la date.
-                if mtime_fichier and ici.date_modification_fichier != mtime_fichier:
-                    ici.date_modification_fichier = mtime_fichier
-                    await db.flush()
-                log.info("Fichier inchangé (hash identique) — ré-extraction évitée",
-                         fichier=file_path.name, hash=hash_sha256[:8])
-                return str(ici.id)
-            original = _original_utilisable(memes)
-            if source == "watch" and original is not None:
-                # Source surveillée : on ENREGISTRE l'emplacement de la copie. Avant, on la sautait
-                # sans rien noter → redécouverte, retéléchargée et recomptée « nouvelle » à chaque
-                # synchro (6 692 fichiers toutes les heures). Ni Tika, ni IA, ni embeddings.
-                copie = await self._enregistrer_copie(
-                    original, chemin_absolu, nom_fichier, file_path, mtime_fichier, source, folder_tag, db)
-                return str(copie.id)
-            if original is not None or source != "watch":
-                # Dépôt manuel (upload, glisser-déposer) : dédoublonnage inchangé, pas de 2ᵉ fiche.
-                log.info("Document déjà indexé (doublon)", hash=hash_sha256[:8], doc_id=str(memes[0].id))
-                return str((original or memes[0]).id)
-            # Sinon : seules des fiches en erreur / en attente portent ce contenu → on traite ce
-            # fichier normalement, il n'y a rien d'abouti à reprendre.
+        if not memes:
+            return None
+        ici = next((d for d in memes if d.chemin == chemin_absolu), None)
+        if ici is not None:
+            # Même emplacement, même contenu : rien à refaire, on rafraîchit seulement la date.
+            if mtime_fichier and ici.date_modification_fichier != mtime_fichier:
+                ici.date_modification_fichier = mtime_fichier
+                await db.flush()
+            log.info("Fichier inchangé (hash identique) — ré-extraction évitée",
+                     fichier=file_path.name, hash=hash_sha256[:8])
+            return str(ici.id)
+        original = _original_utilisable(memes)
+        if source == "watch" and original is not None:
+            # Source surveillée : on ENREGISTRE l'emplacement de la copie. Avant, on la sautait
+            # sans rien noter → redécouverte, retéléchargée et recomptée « nouvelle » à chaque
+            # synchro (6 692 fichiers toutes les heures). Ni Tika, ni IA, ni embeddings.
+            copie = await self._enregistrer_copie(
+                original, chemin_absolu, nom_fichier, file_path, mtime_fichier, source, folder_tag, db)
+            return str(copie.id)
+        if original is not None or source != "watch":
+            # Dépôt manuel (upload, glisser-déposer) : dédoublonnage inchangé, pas de 2ᵉ fiche.
+            log.info("Document déjà indexé (doublon)", hash=hash_sha256[:8], doc_id=str(memes[0].id))
+            return str((original or memes[0]).id)
+        # Sinon : seules des fiches en erreur / en attente portent ce contenu → on traite ce
+        # fichier normalement, il n'y a rien d'abouti à reprendre.
+        return None
 
+    async def _fiche_a_traiter(self, file_path: Path, source: str, db: AsyncSession, hash_sha256: str,
+                               chemin_absolu: str, nom_fichier: str, mtime_fichier: datetime | None):
+        """
+        Fiche à traiter : nouvelle version d'une fiche au MÊME chemin, ou nouvelle fiche (statut `pending`).
+        Rend `(id_deja_traite, doc, version_archivee, ancien_resume)` ; `id_deja_traite` est non nul quand le
+        contenu du fichier au même chemin est IDENTIQUE (rien à refaire).
+        """
         # 2. Détection version — même chemin, contenu différent
         result = await db.execute(
             select(Document)
@@ -675,7 +714,7 @@ class ExtractionService:
                 await db.flush()
             log.info("Fichier inchangé (hash identique) — ré-extraction évitée",
                      fichier=file_path.name, hash=hash_sha256[:8], date_maj=maj_date)
-            return str(existing_same_path.id)
+            return str(existing_same_path.id), existing_same_path, None, None
 
         version_archivee: Version | None = None
         ancien_resume: str | None = None
@@ -693,7 +732,6 @@ class ExtractionService:
             doc, version_archivee = await self._update_version(
                 existing_same_path, hash_sha256, file_path, db, mtime_fichier=mtime_fichier
             )
-            doc_id = str(doc.id)
         else:
             # 3. Nouveau document — insertion en DB (statut=pending)
             stat = file_path.stat()
@@ -709,9 +747,12 @@ class ExtractionService:
             )
             db.add(doc)
             await db.flush()
-            doc_id = str(doc.id)
-            log.info("Document créé", doc_id=doc_id, fichier=file_path.name)
+            log.info("Document créé", doc_id=str(doc.id), fichier=file_path.name)
+        return None, doc, version_archivee, ancien_resume
 
+    async def _preparer_fiche(self, doc: Document, doc_id: str, folder_tag: str | None, chemin_absolu: str,
+                              db: AsyncSession) -> None:
+        """Étiquette du dossier et règle de classement par emplacement, posées AVANT l'IA."""
         # Pré-créer metadonnees_ia avec le folder_tag dès l'upload (avant l'IA)
         if folder_tag:
             existing_meta = (await db.execute(
@@ -732,94 +773,107 @@ class ExtractionService:
         if regle is not None:
             await regles_classement.appliquer(db, doc, regle)
 
-        try:
-            # 3bis. Antivirus — refuse les fichiers infectés AVANT toute extraction/indexation
-            clean, signature, etat_av = await clamav_service.scan_file(str(file_path))
-            doc.antivirus = etat_av
-            if not clean:
-                doc.statut = "error"
-                doc.erreur = f"Menace détectée par l'antivirus : {signature}"
-                await db.flush()
-                log.warning("Fichier INFECTÉ — non indexé", doc_id=doc_id, fichier=file_path.name, signature=signature)
-                return doc_id
+    async def _extraire_et_orienter(self, doc: Document, doc_id: str, file_path: Path, chemin_absolu: str,
+                                    nom_fichier: str, db: AsyncSession, differer_ia: bool, version_archivee,
+                                    ancien_resume) -> bool:
+        """Antivirus, extraction, transcription puis aiguillage de l'IA. Rend True si le traitement s'arrête
+        là (fichier infecté ou nul : l'appelant renvoie l'id sans flush final ni journal de fin)."""
+        if await self._antivirus_ou_nul(doc, doc_id, file_path, db):
+            return True
+        texte = await self._extraire_tika(doc, file_path, db)
+        # Profil du partage (plan partages, étape 7) : « sans IA » ou « catalogue » → Tika seul (texte
+        # et étiquettes), ni transcription, ni enrichissement, ni vecteurs. Seul le chemin automatique
+        # (`differer_ia`) le lit : un scan finalisé à la main garde son IA immédiate.
+        ia_permise = not differer_ia or await self._ia_permise(db, chemin_absolu)
+        texte = await self._transcrire_audio(doc, doc_id, file_path, texte, ia_permise, db)
+        await self._orienter_ia(doc, doc_id, nom_fichier, texte, ia_permise, differer_ia, version_archivee,
+                                ancien_resume, db)
+        return False
 
-            # 3ter. Fichier fait uniquement de zéros : contenu perdu, inutile d'appeler Tika.
-            if await _signaler_si_nul(doc, file_path):
-                await db.flush()
-                return doc_id
-
-            # 4. Extraction Tika
-            metadata_list = await self.tika.extract_metadata(file_path)
-            metadata = metadata_list[0] if metadata_list else {}
-
-            texte = _contenu_tika(metadata)
-            type_mime = (metadata.get("Content-Type") or "").split(";")[0].strip()
-
-            # En-tête des Markdown déposés par les applications (appli / version / titre) : lu sur
-            # le fichier brut, retiré du texte indexé, rangé dans `tika_metadata.front_matter`.
-            en_tete = await self._lire_en_tete(file_path, doc.extension)
-            if en_tete is not None:
-                fm, corps = en_tete
-                texte = _sans_nul(corps)
-                metadata = {**metadata, "front_matter": fm}
-                if fm.get("appli"):
-                    await self._ajouter_tags(db, doc, [regles_classement.en_tag(fm["appli"])])
-
-            doc.texte_extrait = texte
-            doc.tika_metadata = metadata
-            doc.type_mime = type_mime or None
-            doc.statut = "extracted"
-            doc.date_derniere_extraction = datetime.now(tz=timezone.utc)
-            await db.flush()
-
-            # Profil du partage (plan partages, étape 7) : « sans IA » ou « catalogue » → Tika seul (texte
-            # et étiquettes), ni transcription, ni enrichissement, ni vecteurs. Seul le chemin automatique
-            # (`differer_ia`) le lit : un scan finalisé à la main garde son IA immédiate.
-            ia_permise = not differer_ia or await self._ia_permise(db, chemin_absolu)
-
-            # Transcription audio : Tika ne rend pas la parole → on transcrit (parole → texte)
-            # via le serveur configuré, pour rendre l'audio recherchable comme un document texte.
-            if ia_permise and not texte.strip() and (doc.extension or "").lower() in transcription_service.AUDIO_EXTENSIONS \
-                    and transcription_service.is_enabled():
-                try:
-                    texte = _sans_nul(await transcription_service.transcribe(file_path))
-                except transcription_service.TranscriptionError as exc:
-                    log.warning("Transcription audio échouée", doc_id=doc_id, fichier=file_path.name, erreur=str(exc))
-                if texte.strip():
-                    doc.texte_extrait = texte
-                    await db.flush()
-                    log.info("Audio transcrit", doc_id=doc_id, fichier=file_path.name, nb_chars=len(texte))
-
-            if texte.strip() and not ia_permise:
-                doc.statut = "extracted"
-                log.info("IA coupée par le profil du partage", doc_id=doc_id, fichier=nom_fichier)
-            elif texte.strip() and differer_ia:
-                # 5-7. L'IA est repoussée dans des jobs d'étape (un modèle chacun). La fiche IA
-                # obsolète d'une version précédente vient d'être retirée : on garde son résumé
-                # dans la ligne de version (cf. MARQUE_ANCIEN_RESUME) pour `ia_enrich`.
-                doc.statut = "extracted"
-                params = {"document_id": doc_id, "embed": True, "cible": doc.nom}
-                if version_archivee is not None:
-                    if ancien_resume:
-                        version_archivee.diff_resume = MARQUE_ANCIEN_RESUME + ancien_resume
-                    await db.flush()
-                    params["version_id"] = str(version_archivee.id)
-                await self._mettre_ia_en_file(db, doc_id, params)
-            elif texte.strip():
-                # 5-7. IA immédiate (finalisation d'un scan) : enrichissement, diff résumé, embeddings.
-                # Un incident passager ne met pas le document en erreur : voir `_ia_immediate`.
-                await self._ia_immediate(doc, texte, db, doc_id, version_archivee, ancien_resume)
-            else:
-                doc.statut = "extracted"  # aucun texte → rien à enrichir
-
-        except Exception as e:
+    async def _antivirus_ou_nul(self, doc: Document, doc_id: str, file_path: Path, db: AsyncSession) -> bool:
+        """Vrai si le fichier est refusé : infecté (statut `error`) ou fait uniquement de zéros."""
+        # 3bis. Antivirus — refuse les fichiers infectés AVANT toute extraction/indexation
+        clean, signature, etat_av = await clamav_service.scan_file(str(file_path))
+        doc.antivirus = etat_av
+        if not clean:
             doc.statut = "error"
-            doc.erreur = str(e)
-            log.error("Erreur pipeline extraction", doc_id=doc_id, erreur=str(e), exc_info=True)
+            doc.erreur = f"Menace détectée par l'antivirus : {signature}"
+            await db.flush()
+            log.warning("Fichier INFECTÉ — non indexé", doc_id=doc_id, fichier=file_path.name, signature=signature)
+            return True
 
+        # 3ter. Fichier fait uniquement de zéros : contenu perdu, inutile d'appeler Tika.
+        if await _signaler_si_nul(doc, file_path):
+            await db.flush()
+            return True
+        return False
+
+    async def _extraire_tika(self, doc: Document, file_path: Path, db: AsyncSession) -> str:
+        """4. Extraction Tika : texte, métadonnées, type MIME et en-tête des Markdown d'applications."""
+        metadata_list = await self.tika.extract_metadata(file_path)
+        metadata = metadata_list[0] if metadata_list else {}
+
+        texte = _contenu_tika(metadata)
+        type_mime = (metadata.get("Content-Type") or "").split(";")[0].strip()
+
+        # En-tête des Markdown déposés par les applications (appli / version / titre) : lu sur
+        # le fichier brut, retiré du texte indexé, rangé dans `tika_metadata.front_matter`.
+        en_tete = await self._lire_en_tete(file_path, doc.extension)
+        if en_tete is not None:
+            fm, corps = en_tete
+            texte = _sans_nul(corps)
+            metadata = {**metadata, "front_matter": fm}
+            if fm.get("appli"):
+                await self._ajouter_tags(db, doc, [regles_classement.en_tag(fm["appli"])])
+
+        doc.texte_extrait = texte
+        doc.tika_metadata = metadata
+        doc.type_mime = type_mime or None
+        doc.statut = "extracted"
+        doc.date_derniere_extraction = datetime.now(tz=timezone.utc)
         await db.flush()
-        log.info("Traitement terminé", doc_id=doc_id, statut=doc.statut)
-        return doc_id
+        return texte
+
+    async def _transcrire_audio(self, doc: Document, doc_id: str, file_path: Path, texte: str, ia_permise: bool,
+                                db: AsyncSession) -> str:
+        """Transcription audio : Tika ne rend pas la parole → on transcrit (parole → texte) via le serveur
+        configuré, pour rendre l'audio recherchable comme un document texte. Rend le texte à utiliser."""
+        if ia_permise and not texte.strip() and (doc.extension or "").lower() in transcription_service.AUDIO_EXTENSIONS \
+                and transcription_service.is_enabled():
+            try:
+                texte = _sans_nul(await transcription_service.transcribe(file_path))
+            except transcription_service.TranscriptionError as exc:
+                log.warning("Transcription audio échouée", doc_id=doc_id, fichier=file_path.name, erreur=str(exc))
+            if texte.strip():
+                doc.texte_extrait = texte
+                await db.flush()
+                log.info("Audio transcrit", doc_id=doc_id, fichier=file_path.name, nb_chars=len(texte))
+        return texte
+
+    async def _orienter_ia(self, doc: Document, doc_id: str, nom_fichier: str, texte: str, ia_permise: bool,
+                           differer_ia: bool, version_archivee, ancien_resume, db: AsyncSession) -> None:
+        """5-7. Aiguille l'IA : coupée par le profil du partage, repoussée en jobs d'étape, ou immédiate."""
+        if texte.strip() and not ia_permise:
+            doc.statut = "extracted"
+            log.info("IA coupée par le profil du partage", doc_id=doc_id, fichier=nom_fichier)
+        elif texte.strip() and differer_ia:
+            # 5-7. L'IA est repoussée dans des jobs d'étape (un modèle chacun). La fiche IA
+            # obsolète d'une version précédente vient d'être retirée : on garde son résumé
+            # dans la ligne de version (cf. MARQUE_ANCIEN_RESUME) pour `ia_enrich`.
+            doc.statut = "extracted"
+            params = {"document_id": doc_id, "embed": True, "cible": doc.nom}
+            if version_archivee is not None:
+                if ancien_resume:
+                    version_archivee.diff_resume = MARQUE_ANCIEN_RESUME + ancien_resume
+                await db.flush()
+                params["version_id"] = str(version_archivee.id)
+            await self._mettre_ia_en_file(db, doc_id, params)
+        elif texte.strip():
+            # 5-7. IA immédiate (finalisation d'un scan) : enrichissement, diff résumé, embeddings.
+            # Un incident passager ne met pas le document en erreur : voir `_ia_immediate`.
+            await self._ia_immediate(doc, texte, db, doc_id, version_archivee, ancien_resume)
+        else:
+            doc.statut = "extracted"  # aucun texte → rien à enrichir
 
     async def _ia_immediate(self, doc: Document, texte: str, db: AsyncSession, doc_id: str,
                             version_archivee, ancien_resume, cible: str | None = None) -> None:
@@ -1022,6 +1076,37 @@ class ExtractionService:
         `ia_enrich`) lève alors `EchecPassager`, que le worker reporte ; sinon (process_file,
         process_zip) l'enrichissement est abandonné et rend False, comme avant.
         """
+        prompt = await self._prompt_enrichissement(doc, texte, db)
+
+        # Modèles à essayer pour l'usage « enrichissement » : modèle configuré, puis fallback
+        # sur les autres modèles texte INSTALLÉS (même famille). Évite l'échec si le modèle
+        # configuré est absent/en erreur.
+        from services import runtime_config
+        candidats = await runtime_config.model_candidates("enrichissement")
+        if not candidats:
+            candidats = [runtime_config.model_for("enrichissement")]
+
+        data, modele = await self._interroger_candidats(doc, prompt, candidats, lever_passager)
+        if data is None:
+            log.warning("Enrichissement abandonné — aucun modèle n'a produit de JSON exploitable",
+                        doc_id=str(doc.id), candidats=candidats)
+            return False
+
+        try:
+            # Vérifier si une metadonnee_ia existe déjà (pré-créée par folder_tag)
+            existing_meta = (await db.execute(
+                select(MetadonneeIA).where(MetadonneeIA.document_id == doc.id)
+            )).scalar_one_or_none()
+            classement = await self._classement_final(doc, data, existing_meta, db)
+            meta = await self._ecrire_metadonnees(doc, data, modele, classement, existing_meta, db)
+            log.info("Enrichissement IA OK", doc_id=str(doc.id), categorie=meta.categorie)
+            return True
+        except Exception as e:
+            log.warning("Stockage métadonnées IA échoué", doc_id=str(doc.id), erreur=str(e))
+            return False
+
+    async def _prompt_enrichissement(self, doc: Document, texte: str, db: AsyncSession) -> str:
+        """Prompt d'enrichissement : consignes, exemples corrigés à la main, nom du fichier et texte tronqué."""
         # Tronquer à ~16k chars (≈ 4-5k tokens) : tient largement dans `ollama_num_ctx` (16384),
         # consignes comprises — au-delà, Ollama couperait le DÉBUT du prompt.
         texte_tronque = texte[:16000]
@@ -1036,15 +1121,12 @@ class ExtractionService:
             + f"Nom du fichier : {doc.nom or '(inconnu)'}\n\n"
             f"Document à analyser :\n{prompts.encadrer_donnee(texte_tronque, 'document')}"
         )
+        return prompt
 
-        # Modèles à essayer pour l'usage « enrichissement » : modèle configuré, puis fallback
-        # sur les autres modèles texte INSTALLÉS (même famille). Évite l'échec si le modèle
-        # configuré est absent/en erreur.
-        from services import runtime_config
-        candidats = await runtime_config.model_candidates("enrichissement")
-        if not candidats:
-            candidats = [runtime_config.model_for("enrichissement")]
-
+    async def _interroger_candidats(self, doc: Document, prompt: str, candidats: list[str],
+                                    lever_passager: bool) -> tuple[dict | None, str]:
+        """Interroge les modèles candidats dans l'ordre. Rend `(données, modèle)` ; données None si aucun n'a
+        produit de JSON exploitable. Lève `EchecPassager` sur un incident passager si `lever_passager`."""
         # Pour chaque modèle : format="json" → Ollama garantit un JSON valide ; 1 retry si le
         # parse échoue OU si le JSON est vide (sans catégorie). Appel LLM en erreur (modèle
         # absent, Ollama KO) → on bascule au suivant.
@@ -1091,78 +1173,73 @@ class ExtractionService:
                 if cand != candidats[0]:
                     log.info("Enrichissement via modèle de secours", doc_id=str(doc.id), modele=cand)
                 break
-        if data is None:
-            log.warning("Enrichissement abandonné — aucun modèle n'a produit de JSON exploitable",
-                        doc_id=str(doc.id), candidats=candidats)
-            return False
+        return data, modele
 
-        try:
-            # Vérifier si une metadonnee_ia existe déjà (pré-créée par folder_tag)
-            existing_meta = (await db.execute(
-                select(MetadonneeIA).where(MetadonneeIA.document_id == doc.id)
-            )).scalar_one_or_none()
+    async def _classement_final(self, doc: Document, data: dict, existing_meta, db: AsyncSession) -> dict:
+        """Tags finaux, catégorie (liste fermée, règle `fixe` comprise) et sous-catégorie à écrire."""
+        tags_existants = existing_meta.tags or [] if existing_meta else []
+        tags_ia = data.get("tags") or []
+        # Tag d'extension (pdf, xlsx, docx…) — pour filtrer par type de fichier.
+        ext_tag = (doc.extension or "").strip().lower()
+        # Tags dossier + IA sans doublons, puis le tag extension (en tête, dédupliqué).
+        tags_finaux = tags_existants + [t for t in tags_ia if t not in tags_existants]
+        if ext_tag and ext_tag not in tags_finaux:
+            tags_finaux = [ext_tag] + tags_finaux
 
-            tags_existants = existing_meta.tags or [] if existing_meta else []
-            tags_ia = data.get("tags") or []
-            # Tag d'extension (pdf, xlsx, docx…) — pour filtrer par type de fichier.
-            ext_tag = (doc.extension or "").strip().lower()
-            # Tags dossier + IA sans doublons, puis le tag extension (en tête, dédupliqué).
-            tags_finaux = tags_existants + [t for t in tags_ia if t not in tags_existants]
-            if ext_tag and ext_tag not in tags_finaux:
-                tags_finaux = [ext_tag] + tags_finaux
+        # Liste fermée (prompts A3) : la catégorie de l'IA est ramenée à la liste ; l'originale, si elle
+        # diffère, est gardée dans `categorie_origine` (comme pour le regroupement des fiches existantes).
+        categorie_ia = data.get("categorie")
+        categorie = categories.ramener(categorie_ia, await categories.valides_en_plus(db))
+        origine = categorie_ia.strip() if isinstance(categorie_ia, str) and categorie_ia.strip() != categorie else None
+        sous_categorie = data.get("sous_categorie")
+        # Règle de classement `fixe` (ex. doc des applications) : l'IA ne touche ni à la catégorie
+        # ni aux tags — résumé, entités, mots-clés restent les siens.
+        regle = await regles_classement.regle_pour(db, doc.chemin)
+        if regle is not None and regle.classement == "fixe":
+            fm = (doc.tika_metadata or {}).get("front_matter") or {}
+            appli = regles_classement.en_tag(fm["appli"]) if isinstance(fm, dict) and fm.get("appli") else ""
+            impose = regles_classement.classement_fixe(regle, doc.chemin, {**data, "categorie": categorie},
+                                                       ext_tag, [appli])
+            if impose["categorie"] != categorie:
+                origine = None      # catégorie choisie par la règle, pas une correspondance
+            categorie, sous_categorie, tags_finaux = impose["categorie"], impose["sous_categorie"], impose["tags"]
+        return {"categorie": categorie, "origine": origine, "sous_categorie": sous_categorie, "tags": tags_finaux}
 
-            # Liste fermée (prompts A3) : la catégorie de l'IA est ramenée à la liste ; l'originale, si elle
-            # diffère, est gardée dans `categorie_origine` (comme pour le regroupement des fiches existantes).
-            categorie_ia = data.get("categorie")
-            categorie = categories.ramener(categorie_ia, await categories.valides_en_plus(db))
-            origine = categorie_ia.strip() if isinstance(categorie_ia, str) and categorie_ia.strip() != categorie else None
-            sous_categorie = data.get("sous_categorie")
-            # Règle de classement `fixe` (ex. doc des applications) : l'IA ne touche ni à la catégorie
-            # ni aux tags — résumé, entités, mots-clés restent les siens.
-            regle = await regles_classement.regle_pour(db, doc.chemin)
-            if regle is not None and regle.classement == "fixe":
-                fm = (doc.tika_metadata or {}).get("front_matter") or {}
-                appli = regles_classement.en_tag(fm["appli"]) if isinstance(fm, dict) and fm.get("appli") else ""
-                impose = regles_classement.classement_fixe(regle, doc.chemin, {**data, "categorie": categorie},
-                                                           ext_tag, [appli])
-                if impose["categorie"] != categorie:
-                    origine = None      # catégorie choisie par la règle, pas une correspondance
-                categorie, sous_categorie, tags_finaux = impose["categorie"], impose["sous_categorie"], impose["tags"]
-
-            if existing_meta:
-                # Champs corrigés à la main (B7 ; la catégorie depuis A3a) : un nouvel enrichissement ne
-                # les écrase plus — la valeur de l'utilisateur reste, l'IA remplit le reste.
-                valeurs = corrections.valeurs_a_ecrire(existing_meta, {
-                    "categorie": categorie, "categorie_origine": origine, "sous_categorie": sous_categorie,
-                    "tags": tags_finaux, "resume": data.get("resume"), "langue": data.get("langue"),
-                    "entites": _entites(data), "mots_cles": data.get("mots_cles") or [],
-                    "niveau_confidentialite": _niveau_conf(data.get("niveau_confidentialite")),
-                    "modele_utilise": modele,
-                })
-                for champ, valeur in valeurs.items():
-                    setattr(existing_meta, champ, valeur)
-                meta = existing_meta
-            else:
-                meta = MetadonneeIA(
-                    document_id=doc.id,
-                    categorie=categorie,
-                    categorie_origine=origine,
-                    sous_categorie=sous_categorie,
-                    tags=tags_finaux,
-                    resume=data.get("resume"),
-                    langue=data.get("langue"),
-                    entites=_entites(data),
-                    mots_cles=data.get("mots_cles") or [],
-                    niveau_confidentialite=_niveau_conf(data.get("niveau_confidentialite")),
-                    modele_utilise=modele,
-                )
-                db.add(meta)
-            await db.flush()
-            log.info("Enrichissement IA OK", doc_id=str(doc.id), categorie=meta.categorie)
-            return True
-        except Exception as e:
-            log.warning("Stockage métadonnées IA échoué", doc_id=str(doc.id), erreur=str(e))
-            return False
+    async def _ecrire_metadonnees(self, doc: Document, data: dict, modele: str, classement: dict, existing_meta,
+                                  db: AsyncSession) -> MetadonneeIA:
+        """Écrit (ou met à jour) la fiche IA, sans écraser les champs corrigés à la main."""
+        categorie, origine = classement["categorie"], classement["origine"]
+        sous_categorie, tags_finaux = classement["sous_categorie"], classement["tags"]
+        if existing_meta:
+            # Champs corrigés à la main (B7 ; la catégorie depuis A3a) : un nouvel enrichissement ne
+            # les écrase plus — la valeur de l'utilisateur reste, l'IA remplit le reste.
+            valeurs = corrections.valeurs_a_ecrire(existing_meta, {
+                "categorie": categorie, "categorie_origine": origine, "sous_categorie": sous_categorie,
+                "tags": tags_finaux, "resume": data.get("resume"), "langue": data.get("langue"),
+                "entites": _entites(data), "mots_cles": data.get("mots_cles") or [],
+                "niveau_confidentialite": _niveau_conf(data.get("niveau_confidentialite")),
+                "modele_utilise": modele,
+            })
+            for champ, valeur in valeurs.items():
+                setattr(existing_meta, champ, valeur)
+            meta = existing_meta
+        else:
+            meta = MetadonneeIA(
+                document_id=doc.id,
+                categorie=categorie,
+                categorie_origine=origine,
+                sous_categorie=sous_categorie,
+                tags=tags_finaux,
+                resume=data.get("resume"),
+                langue=data.get("langue"),
+                entites=_entites(data),
+                mots_cles=data.get("mots_cles") or [],
+                niveau_confidentialite=_niveau_conf(data.get("niveau_confidentialite")),
+                modele_utilise=modele,
+            )
+            db.add(meta)
+        await db.flush()
+        return meta
 
     async def process_zip(self, zip_path: Path, source: str = "upload", db: AsyncSession = None,
                           folder_tag: str | None = None, differer_ia: bool = True) -> list[str]:

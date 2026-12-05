@@ -138,35 +138,26 @@ def _jolie_date(valeur: str | date | None) -> str:
     return d.strftime("%d/%m/%Y")
 
 
-def generer(
-    *,
-    profil: Profil,
-    employeur: Partie,
-    salariee: Partie,
-    champs: dict,
-    mensualisation: Mensualisation | None,
-    frais: Frais | None,
-) -> str:
-    """
-    Le contrat complet, en Markdown. `champs` porte tout ce qui a été saisi à l'écran.
+class _Redaction:
+    """Accumulateur du contrat : les lignes, et le compteur d'articles (numérotation AUTOMATIQUE)."""
 
-    Les articles sont **numérotés automatiquement**. Le gabarit varie selon le profil
-    (agrément et autorisations n'existent que chez l'assistante maternelle) et selon le
-    régime (la régularisation annuelle ne concerne que l'année incomplète) : une
-    numérotation écrite à la main se décale au premier article ajouté, et produit un contrat
-    qui renvoie à « l'article 7 » alors que ce n'est plus le bon.
-    """
-    assmat = profil.cle == "assmat"
-    lignes: list[str] = []
-    a = lignes.append
-    compteur = {"n": 0}
+    def __init__(self) -> None:
+        self.lignes: list[str] = []
+        self.n = 0
 
-    def article(titre: str) -> None:
-        compteur["n"] += 1
-        a("")
-        a(f"## Article {compteur['n']} — {titre}")
-        a("")
+    def a(self, ligne: str) -> None:
+        self.lignes.append(ligne)
 
+    def article(self, titre: str) -> None:
+        self.n += 1
+        self.a("")
+        self.a(f"## Article {self.n} — {titre}")
+        self.a("")
+
+
+def _entete(r: _Redaction, profil, assmat) -> None:
+    """Titre et préambule."""
+    a = r.a
     entete = ("Contrat de travail à durée indéterminée — assistant(e) maternel(le) agréé(e)"
               if assmat else
               f"Contrat de travail à durée indéterminée — {profil.libelle.lower()}")
@@ -177,6 +168,10 @@ def generer(
       f"dispositions légales en vigueur. Déclaration auprès de **{profil.guichet}**.*")
     a("")
 
+
+def _parties(r: _Redaction, employeur, salariee, champs, assmat) -> None:
+    """Les parties (et l'agrément, chez l'assistante maternelle)."""
+    a = r.a
     # ── Les parties ───────────────────────────────────────────────────────────────────
     a("## Entre les soussignés")
     a("")
@@ -196,6 +191,11 @@ def generer(
         a("Le ou la salarié(e) s'engage à informer l'employeur **sans délai** de toute "
           "modification, suspension ou retrait de son agrément.")
 
+
+def _objet(r: _Redaction, employeur, salariee, champs, assmat) -> None:
+    """Objet : enfant accueilli ou tâches, et lieu."""
+    a = r.a
+    article = r.article
     # ── Objet ─────────────────────────────────────────────────────────────────────────
     if assmat:
         article("Enfant accueilli et lieu d'accueil")
@@ -207,6 +207,11 @@ def generer(
         a(f"Nature des tâches : {_v(champs.get('taches'))}  ")
         a(f"Lieu d'exécution : {_v(champs.get('lieu_accueil') or employeur.adresse)}")
 
+
+def _effet(r: _Redaction, champs, assmat) -> None:
+    """Date d'effet, adaptation et période d'essai."""
+    a = r.a
+    article = r.article
     # ── Effet, adaptation, essai ──────────────────────────────────────────────────────
     article("Date d'effet, adaptation et période d'essai")
     a(f"Le contrat prend effet le **{_jolie_date(champs.get('date_debut'))}**, pour une durée "
@@ -221,6 +226,11 @@ def generer(
       "peut rompre le contrat sans avoir à motiver sa décision, en respectant le délai de "
       "prévenance prévu par la convention collective. La rupture est notifiée par écrit.")
 
+
+def _horaires(r: _Redaction, champs, mensualisation) -> None:
+    """Jours, horaires et durée du travail."""
+    a = r.a
+    article = r.article
     # ── Horaires ──────────────────────────────────────────────────────────────────────
     article("Jours, horaires et durée du travail")
     a(f"Jours d'accueil : {_v(champs.get('jours'))}  ")
@@ -235,6 +245,11 @@ def generer(
       "par semaine, les heures sont majorées au taux prévu à l'article suivant. Toute "
       "modification durable des horaires fait l'objet d'un **avenant écrit**.")
 
+
+def _remuneration(r: _Redaction, profil, champs, mensualisation) -> None:
+    """Rémunération (mensualisée si le calcul est fourni)."""
+    a = r.a
+    article = r.article
     # ── Rémunération ──────────────────────────────────────────────────────────────────
     article("Rémunération")
     if mensualisation is not None:
@@ -263,6 +278,11 @@ def generer(
       f"déclare l'emploi auprès de **{profil.guichet}**, qui édite le **bulletin de salaire** "
       "remis au ou à la salarié(e) à chaque échéance.")
 
+
+def _regularisation(r: _Redaction, mensualisation) -> None:
+    """Régularisation annuelle (année incomplète seulement)."""
+    a = r.a
+    article = r.article
     # ── Régularisation (année incomplète seulement) ───────────────────────────────────
     if mensualisation is not None and mensualisation.regime == "incomplete":
         article("Régularisation annuelle")
@@ -273,6 +293,11 @@ def generer(
         a("Cette comparaison n'est pas facultative : sans elle, un écart minime se répète "
           "chaque mois et devient significatif au bout d'une année.")
 
+
+def _indemnites(r: _Redaction, champs, frais, assmat) -> None:
+    """Indemnités et frais."""
+    a = r.a
+    article = r.article
     # ── Indemnités ────────────────────────────────────────────────────────────────────
     article("Indemnités et frais")
     a("Ces sommes ne constituent **pas** du salaire : elles ne sont pas soumises à cotisations "
@@ -291,6 +316,11 @@ def generer(
         for ligne in frais.detail:
             a(f"> {ligne}")
 
+
+def _conges(r: _Redaction, champs, mensualisation) -> None:
+    """Congés payés, absences et jours fériés."""
+    a = r.a
+    article = r.article
     # ── Congés et absences ────────────────────────────────────────────────────────────
     article("Congés payés, absences et jours fériés")
     a(f"Dates de congés : {_v(champs.get('conges'))}. Elles sont arrêtées d'un commun accord "
@@ -311,6 +341,11 @@ def generer(
     a("En cas d'absence pour maladie, le ou la salarié(e) prévient l'employeur sans délai et "
       "transmet son arrêt de travail.")
 
+
+def _autorisations(r: _Redaction, champs, assmat) -> None:
+    """Autorisations, santé et sécurité (assistante maternelle)."""
+    a = r.a
+    article = r.article
     # ── Autorisations (assmat) ────────────────────────────────────────────────────────
     if assmat:
         article("Autorisations, santé et sécurité")
@@ -325,6 +360,11 @@ def generer(
         a("Le ou la salarié(e) informe l'employeur de tout incident survenu pendant l'accueil, "
           "même bénin, ainsi que de tout élément susceptible d'affecter la sécurité de l'enfant.")
 
+
+def _assurances(r: _Redaction, champs) -> None:
+    """Assurances."""
+    a = r.a
+    article = r.article
     # ── Assurances ────────────────────────────────────────────────────────────────────
     article("Assurances")
     a(f"Responsabilité civile professionnelle : {_v(champs.get('assurance_rc'))}.  ")
@@ -333,6 +373,11 @@ def generer(
     a("Une copie des attestations en cours de validité est annexée au présent contrat, et "
       "renouvelée à chaque échéance.")
 
+
+def _suivi_medical(r: _Redaction) -> None:
+    """Suivi médical du ou de la salarié(e)."""
+    a = r.a
+    article = r.article
     # ── Suivi médical ─────────────────────────────────────────────────────────────────
     article("Suivi médical du ou de la salarié(e)")
     a("L'employeur procède à l'affiliation du ou de la salarié(e) au service de santé au "
@@ -342,12 +387,22 @@ def generer(
     a("*Cette obligation est régulièrement absente des contrats de particulier employeur ; "
       "elle n'en est pas facultative pour autant.*")
 
+
+def _discretion(r: _Redaction) -> None:
+    """Discrétion."""
+    a = r.a
+    article = r.article
     # ── Discrétion ────────────────────────────────────────────────────────────────────
     article("Discrétion")
     a("Chaque partie s'engage à la plus grande discrétion sur ce qu'elle apprend de la vie "
       "privée de l'autre à l'occasion de l'exécution du contrat. Cet engagement survit à la "
       "fin du contrat.")
 
+
+def _modification(r: _Redaction) -> None:
+    """Modification du contrat."""
+    a = r.a
+    article = r.article
     # ── Modification ──────────────────────────────────────────────────────────────────
     article("Modification du contrat")
     a("Toute modification d'un élément essentiel du présent contrat — horaires, durée "
@@ -355,6 +410,11 @@ def generer(
       "parties**. Un accord verbal ne modifie pas le contrat et laisse chacun sans preuve le "
       "jour où les souvenirs divergent.")
 
+
+def _rupture(r: _Redaction, assmat) -> None:
+    """Rupture du contrat."""
+    a = r.a
+    article = r.article
     # ── Rupture ───────────────────────────────────────────────────────────────────────
     article("Rupture du contrat")
     if assmat:
@@ -371,6 +431,11 @@ def generer(
       "de tout compte**, le **certificat de travail** et l'**attestation destinée à France "
       "Travail** — ces trois documents sont dus systématiquement.")
 
+
+def _signatures(r: _Redaction, champs) -> None:
+    """Signatures, pied de page et date du barème."""
+    a = r.a
+    article = r.article
     # ── Signatures ────────────────────────────────────────────────────────────────────
     article("Signatures")
     a(f"Fait à {_v(champs.get('fait_a'))}, le {_jolie_date(champs.get('fait_le'))}, en deux "
@@ -390,4 +455,41 @@ def generer(
         a(f"*Barème utilisé pour les contrôles : vérifié le "
           f"{_jolie_date(champs.get('bareme_verifie_le'))}.*")
 
-    return "\n".join(lignes)
+
+def generer(
+    *,
+    profil: Profil,
+    employeur: Partie,
+    salariee: Partie,
+    champs: dict,
+    mensualisation: Mensualisation | None,
+    frais: Frais | None,
+) -> str:
+    """
+    Le contrat complet, en Markdown. `champs` porte tout ce qui a été saisi à l'écran.
+
+    Les articles sont **numérotés automatiquement**. Le gabarit varie selon le profil
+    (agrément et autorisations n'existent que chez l'assistante maternelle) et selon le
+    régime (la régularisation annuelle ne concerne que l'année incomplète) : une
+    numérotation écrite à la main se décale au premier article ajouté, et produit un contrat
+    qui renvoie à « l'article 7 » alors que ce n'est plus le bon.
+    """
+    r = _Redaction()
+    assmat = profil.cle == "assmat"
+    _entete(r, profil, assmat)
+    _parties(r, employeur, salariee, champs, assmat)
+    _objet(r, employeur, salariee, champs, assmat)
+    _effet(r, champs, assmat)
+    _horaires(r, champs, mensualisation)
+    _remuneration(r, profil, champs, mensualisation)
+    _regularisation(r, mensualisation)
+    _indemnites(r, champs, frais, assmat)
+    _conges(r, champs, mensualisation)
+    _autorisations(r, champs, assmat)
+    _assurances(r, champs)
+    _suivi_medical(r)
+    _discretion(r)
+    _modification(r)
+    _rupture(r, assmat)
+    _signatures(r, champs)
+    return "\n".join(r.lignes)

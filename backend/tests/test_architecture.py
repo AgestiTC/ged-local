@@ -155,7 +155,8 @@ FICHIERS_TOUCHES = [
     "services/scheduler/docs_cockpit.py", "services/scheduler/rattrapage.py", "services/job_worker.py",
     "services/job_politique.py", "services/purges.py",
     "routers/documents_explorateur.py", "routers/documents_maintenance.py", "routers/dossiers_veille.py",
-    "routers/dossiers_planning.py",
+    "routers/dossiers_planning.py", "services/extraction.py", "services/diagnostic_ia.py",
+    "services/emploi_domicile/contrat.py",
 ]
 
 

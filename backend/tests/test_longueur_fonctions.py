@@ -18,7 +18,7 @@ EXCLUS = {"services/prompts.py", "services/dossier_seed.py"}
 TOLERES_FICHIERS: dict[str, int] = {
     "routers/emploi_domicile_visites.py": 805,
     "routers/inventaire.py": 908,
-    "services/extraction.py": 1257,
+    "services/extraction.py": 1334,
     "services/grille_analyse.py": 943,
     "services/job_handlers.py": 920,
     "services/ollama_service.py": 1094,
@@ -26,10 +26,6 @@ TOLERES_FICHIERS: dict[str, int] = {
 
 # "fichier::fonction" -> nombre de lignes actuel
 TOLERES_FONCTIONS: dict[str, int] = {
-    "services/diagnostic_ia.py::analyser": 159,
-    "services/emploi_domicile/contrat.py::generer": 253,
-    "services/extraction.py::_enrich_sans_usage": 154,
-    "services/extraction.py::process_file": 240,
 }
 
 
