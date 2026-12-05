@@ -616,7 +616,8 @@ Déploiement, sauvegardes, journaux, performance, paramètres, cohérence du cod
 - [ ] 14. Monolithes découpés : `init_db` 459 l. → migrations numérotées 🧑‍⚖️, `job_worker` → `scheduler/`, `system.py`, `documents.py`
 
 **Lot E — Performance**
-- [ ] 15. Requêtes : plus de `length(texte_extrait)`, lots sans texte, index `date_import`/jobs/embeddings, `LIKE` échappés, `ef_search`
+- [x] 15. Requêtes : plus de `length(texte_extrait)`, lots sans texte, index `date_import`/jobs/embeddings, `LIKE` échappés, `ef_search` — **v1.298.0**
+  - [ ] 15 bis (reste) : 🧑‍⚖️ activer le remplissage de `texte_len` (`texte_len_remplissage`=1) quand le disque le permet, puis `VACUUM (ANALYZE) documents` ; réclamation des jobs par type (index adapté) ; index GIN `idx_documents_fts` redondant avec `idx_documents_tsv` à retirer ; afficher « ≈ » sur le total estimé
 - [ ] 16. Infra : PostgreSQL réglé + `mem_limit` 🧑‍⚖️ RAM du LXC, healthcheck du worker, session en cache, httpx partagé, nginx gzip
 - [ ] 17. Frontend : `usePolling` (pause onglet caché), `/api/jobs/summary`, `SettingsPage` < 500 lignes
 
