@@ -583,7 +583,7 @@ Déploiement, sauvegardes, journaux, performance, paramètres, cohérence du cod
 
 ### À faire
 
-#### 🧭 Épic — Cohérence, structure, sécurité et performance (audit du 05/12/2026) — **plan écrit, rien codé**
+#### 🧭 Épic — Cohérence, structure, sécurité et performance (audit du 05/12/2026) — **17 étapes livrées (v1.290.0 → v1.304.0), restent les « bis »**
 
 > Plan : [docs/plan-coherence-structure-2026-12.md](docs/plan-coherence-structure-2026-12.md) — cinq relectures
 > en lecture seule de v1.289.0 (frontend/menus, backend/modules, sécurité, plans/ROADMAP, performance),
@@ -616,7 +616,8 @@ Déploiement, sauvegardes, journaux, performance, paramètres, cohérence du cod
   - [ ] 11 bis : `HTTPException` levées depuis des services (proprietaire, originaux, dossiers_thematiques, acces) → exceptions métier ; `_progression` lu par job_handlers → `lire_progression()` ; `_marquer_job_echoue` avale sans journal ; reste de métier dans documents.py (`_calcul_purge`), sources.py (`_resoudre_perimetre`), auth.py (`_login`, `_callback`), dossiers.py (sérialiseurs) → étape 14
 - [x] 12. L'extraction passe par le worker durable ; verrou Tika partagé entre processus ; une seule liste de handlers — **v1.303.0** (limite écrite : un seul processus worker pour la reprise des orphelins)
 - [x] 13. Une seule source de configuration (`settings.ollama_*`, `os.environ`, `whisper-1` en dur, champs morts) — **v1.296.0** (bug du barème corrigé ; reste : constante `_OCR_MODEL` en dur dans extraction.py, garde « modèle de vision absent du parc » dans le diagnostic)
-- [ ] 14. Monolithes découpés : `init_db` 459 l. → migrations numérotées 🧑‍⚖️, `job_worker` → `scheduler/`, `system.py`, `documents.py`
+- [x] 14. Monolithes découpés : `init_db` → migrations numérotées (`backend/migrations/`, Alembic retiré), `job_worker` → `scheduler/` + `job_politique` + `purges`, `system.py` ×6, `documents.py` ×3, `dossiers.py` ×3, 4 fonctions longues — **v1.304.0**
+  - [ ] 14 bis : 6 fichiers encore > 800 l. sous cliquet (`services/extraction.py` 1 336 → mixin `extraction_ia.py` proposé, `ollama_service.py`, `grille_analyse.py`, `job_handlers.py`, `routers/inventaire.py`, `routers/emploi_domicile_visites.py`) ; `scripts/init-db.sql` à réduire aux extensions quand un test « base vide sans init-db » sera vert ; reprise des orphelins = un seul worker (documenté)
 
 **Lot E — Performance**
 - [x] 15. Requêtes : plus de `length(texte_extrait)`, lots sans texte, index `date_import`/jobs/embeddings, `LIKE` échappés, `ef_search` — **v1.298.0**
