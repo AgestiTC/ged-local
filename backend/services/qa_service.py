@@ -4,7 +4,7 @@ Q&R — Service « Poser une question » (E8, Phase 1 MVP « emploi »)
 Répond à une question en langage naturel sur la GED, avec raisonnement entités + dates :
   ① COMPRENDRE  (LLM json) : question → {intent, personnes, organisations, période, type_piece}
   ② RÉCUPÉRER   : recherche par SIGNAUX (pas la phrase brute) — c'est ce qui fait échouer
-                  l'Hybride sur une question (gate de pertinence). Réutilise routers/search.
+                  l'Hybride sur une question (gate de pertinence). Réutilise services/search_service.
   ③ EXTRAIRE    (LLM json, mis en cache) : pour chaque candidat → {employeur, salarié, période}
   ④ AGRÉGER     (fonctions pures) : employeur-à-une-date · durée = min/max des paies
   ⑤ RÉPONDRE    : **gabarit déterministe** (aucune invention) — la réponse ne cite QUE des faits

@@ -4,8 +4,8 @@ Règles (vérifiées par AST, sans rien importer) :
 - services/, utils/, models/, connectors/ et worker.py n'importent jamais `routers` ;
 - un routeur n'importe pas un autre routeur (la logique partagée vit dans un service).
 
-Les EXCEPTIONS_* listent les paires (fichier, module) encore tolérées : elles ne font que
-diminuer. Le cliquet `test_exceptions_a_jour` échoue dès qu'une exception n'est plus utile.
+Les EXCEPTIONS_* listent les paires (fichier, module) tolérées : vides depuis le lot F. Le cliquet
+`test_exceptions_a_jour` échoue dès qu'une exception n'est plus utile.
 """
 import ast
 import subprocess
@@ -18,11 +18,10 @@ RACINE = Path(__file__).resolve().parent.parent
 
 DOSSIERS_METIER = ("services", "utils", "models", "connectors")
 
-# (fichier relatif, module routeur importé) encore tolérés — à vider d'ici le lot F.
-EXCEPTIONS_SERVICES: frozenset = frozenset({
-})
-EXCEPTIONS_ROUTEURS: frozenset = frozenset({
-})
+# (fichier relatif, module routeur importé) tolérés : VIDES depuis le lot F. Ne rien ajouter ici —
+# extraire la logique partagée dans un service.
+EXCEPTIONS_SERVICES: frozenset = frozenset()
+EXCEPTIONS_ROUTEURS: frozenset = frozenset()
 
 
 def _fichiers_metier() -> list[Path]:
@@ -100,8 +99,7 @@ def test_exceptions_a_jour():
 
 
 def test_exceptions_vides():
-    if EXCEPTIONS_SERVICES or EXCEPTIONS_ROUTEURS:
-        pytest.skip("migration en cours : actif au lot F")
+    assert not EXCEPTIONS_SERVICES and not EXCEPTIONS_ROUTEURS
     assert not _paires_services() and not _paires_routeurs()
 
 

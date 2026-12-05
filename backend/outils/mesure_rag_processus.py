@@ -61,7 +61,7 @@ async def mesurer_jeu(jeu: dict, fusion: str | None = None, limite: int = 20,
 def main() -> None:
     p = argparse.ArgumentParser(description="Mesure B0 en processus (lecture seule)")
     p.add_argument("jeu", help="fichier du jeu de questions de référence")
-    p.add_argument("--fusion", help="ponderee | rrf (défaut : celle de routers/search.py)")
+    p.add_argument("--fusion", help="ponderee | rrf (défaut : celle de services/search_service.py)")
     p.add_argument("--limite", type=int, default=20)
     g = p.add_mutually_exclusive_group()
     g.add_argument("--apprentissage", dest="apprentissage", action="store_const", const=True,

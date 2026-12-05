@@ -128,7 +128,7 @@ async def partages_suivis(db: AsyncSession, src) -> list[SourcePartage]:
 
 
 # ─── Étape 4a : les périmètres de synchro, partage par partage (04/12/2026) ─────────────────────────────
-# Avant : déduits de l'index seul (`routers.sources._scopes_indexes`) — un dossier créé à la racine n'était
+# Avant : déduits de l'index seul (l'ancien `_scopes_indexes` du routeur sources, aujourd'hui `scopes_source`) — un dossier créé à la racine n'était
 # jamais découvert, un fichier de racine était pris pour un dossier (175 échecs en 3 jours sur `photo`), un
 # partage disparu échouait à chaque passage (`Scans_Epson`), et une source voyait TOUT l'index de l'hôte.
 # Maintenant : les partages SUIVIS de CETTE source, leur racine lue sur le NAS, réunie à l'index.
