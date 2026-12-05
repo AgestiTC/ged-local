@@ -181,6 +181,7 @@ class Settings(BaseSettings):
 
     # --- Sécurité ---
     secret_key: str | None = Field(default=None, description="Clé maître Fernet (chiffrement des identifiants). Auto-générée si absente.")
+    secret_key_file: str | None = Field(default=None, description="Chemin d'un fichier (secret Docker, ex. /run/secrets/secret_key) portant la clé maître Fernet. Prioritaire sur SECRET_KEY.")
     # Origines CORS autorisées, séparées par des virgules (CSV : c'est la forme du compose).
     cors_origins: str = Field(default="", description="Origines CORS autorisées (CSV)")
     # Texte (pas bool) : « oui » est accepté en plus de 1/true/on. Vide = certificat vérifié.
