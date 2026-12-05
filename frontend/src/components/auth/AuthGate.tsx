@@ -1,7 +1,7 @@
 /**
  * AuthGate — enveloppe de toute l'application (étape 3 du plan d'authentification).
  *  - charge `/api/auth/me` une fois au démarrage (le seul appel ajouté quand l'authentification est éteinte) ;
- *  - authentification éteinte : rend l'application TELLE QUELLE (aucun écran, aucun bandeau) ;
+ *  - authentification éteinte : rend l'application telle quelle, avec un bandeau ROUGE pour tous (l'API est ouverte) ;
  *  - active sans session (ou après un 401) : écran « Se connecter » plein écran ;
  *  - accès de secours en cours : bandeau, application visible ;
  *  - 403 « réservé aux administrateurs » : un avis, une seule fois.
@@ -24,7 +24,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
   // Sélecteurs ciblés : un changement sans rapport du store ne refait pas le rendu de toute l'application.
   const s = useAuthStore(useShallow(st => ({
     charge: st.charge, authActive: st.authActive, utilisateur: st.utilisateur, nonConnecte: st.nonConnecte,
-    suspensionJusqua: st.suspensionJusqua, refus403: st.refus403,
+    suspensionJusqua: st.suspensionJusqua, refus403: st.refus403, alerte: st.alerte,
   })))
   const fermerRefus = useAuthStore(st => st.fermerRefus)
 
@@ -37,6 +37,11 @@ export default function AuthGate({ children }: { children: ReactNode }) {
 
   return (
     <>
+      {s.alerte && (
+        <div role="alert" className="bg-red-600 text-white text-xs font-medium px-3 py-1.5 text-center">
+          Authentification éteinte : toute l'API est ouverte sur le réseau. Paramètres › Authentification.
+        </div>
+      )}
       {s.authActive && suspensionActive(s.suspensionJusqua) && s.suspensionJusqua && (
         <div role="status" className="bg-amber-100 text-amber-900 text-xs px-3 py-1.5 text-center border-b border-amber-300">
           Accès de secours en cours : l'authentification est suspendue jusqu'au {heure(s.suspensionJusqua)}.

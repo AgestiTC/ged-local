@@ -130,6 +130,21 @@ def config_runtime_vierge():
 
 
 @pytest.fixture(autouse=True)
+def dns_public_simule(monkeypatch):
+    """
+    Aucune résolution DNS réelle dans les tests (100 % local) : tout NOM d'hôte « résout » vers une
+    adresse publique de documentation. Un test du garde SSRF remplace `_resoudre` lui-même.
+    """
+    from services import destination_publique
+
+    async def faux(hote, port):
+        return {"93.184.216.34"}
+
+    monkeypatch.setattr(destination_publique, "_resoudre", faux)
+    monkeypatch.setattr(destination_publique, "_resoudre_sync", lambda hote, port: {"93.184.216.34"})
+
+
+@pytest.fixture(autouse=True)
 def prompts_systeme_d_origine():
     """
     Le cache des prompts modifiés (Paramètres › Prompts, A5) vit au niveau du MODULE : un test qui

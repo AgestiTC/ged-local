@@ -2,7 +2,7 @@
 Router Connecteurs — /api/connectors
 =====================================
 Sources externes (cloud / NAS DSM) en LECTURE. Un **compte connecté = une `Source`**
-(multi-comptes natif). P0 : créer / tester / parcourir. L'indexation réutilise le
+(multi-comptes natif). P0 : créer / tester / indexer (la navigation distante passe par /sources/{id}/browse). L'indexation réutilise le
 pipeline durable existant (via le connecteur `walk_files`/`fetch_to_temp`).
 """
 import base64
@@ -263,17 +263,6 @@ async def tester(source_id: str, db: AsyncSession = Depends(get_db)) -> dict:
         return {"ok": ok}
     except Exception as exc:  # noqa: BLE001
         raise HTTPException(status_code=502, detail=f"Connexion impossible : {exc}")
-
-
-@router.get("/connectors/{source_id}/browse", tags=["Connecteurs"])
-async def parcourir(source_id: str, chemin: str = Query(default="/"),
-                    db: AsyncSession = Depends(get_db)) -> dict:
-    """Liste un dossier distant (racine = partages)."""
-    src, conn = await _get_src_conn(source_id, db)
-    try:
-        return {"chemin": chemin, "entrees": await conn.browse(src, chemin)}
-    except Exception as exc:  # noqa: BLE001
-        raise HTTPException(status_code=502, detail=f"Navigation impossible : {exc}")
 
 
 @router.post("/connectors/{source_id}/index", tags=["Connecteurs"])

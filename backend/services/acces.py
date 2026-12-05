@@ -219,7 +219,7 @@ REGLES: list[tuple[str, str, str]] = [
 
     # — Rapports, prompts, templates, consignes : lecture = utilisateur ; modification = admin —
     ("GET", "/api/rapports", UTILISATEUR), ("GET", "/api/rapports/{rapport_id}", UTILISATEUR),
-    ("*", "/api/rapports/*", ADMIN),                       # purge / suppression de l'historique — prudence
+    ("*", "/api/rapports/*", ADMIN),                       # suppression de l'historique — prudence
     ("GET", "/api/prompts", UTILISATEUR), ("POST", "/api/prompts/relire", UTILISATEUR),
     ("*", "/api/prompts", ADMIN), ("*", "/api/prompts/*", ADMIN),   # gestion des presets (Paramètres) — prudence
     ("GET", "/api/templates", UTILISATEUR), ("GET", "/api/templates/*", UTILISATEUR),
@@ -385,6 +385,30 @@ async def suspension_jusqua(db) -> datetime | None:
     """Fin de la suspension de secours si elle est active, sinon None (lue EN BASE, jamais en cache)."""
     valeur = (await db.execute(select(Config.valeur).where(Config.cle == CLE_SUSPENSION))).scalar_one_or_none()
     return lire_echeance(valeur)
+
+
+# ─── Authentification éteinte : jamais en silence ─────────────────────────────
+
+ALERTE_AUTH_ETEINTE = "authentification éteinte"
+
+
+async def signaler_auth_eteinte(db) -> bool:
+    """
+    Au démarrage : si `auth_active` est faux, journalise un AVERTISSEMENT et notifie les administrateurs
+    (une notification non lue par clé : deux workers qui démarrent n'en font qu'une). Rend vrai si
+    l'authentification est éteinte. N'écrit rien et ne modifie rien d'autre : le défaut reste inchangé.
+    """
+    if oidc_service.auth_active():
+        return False
+    log.warning("Authentification ÉTEINTE (auth_active faux) : toute l'API est ouverte à qui joint le serveur")
+    from services.notifier import Evenement, notifier
+    await notifier(db, Evenement(
+        type="auth_eteinte", cle="auth-eteinte", titre="Authentification éteinte",
+        contenu=("L'authentification est éteinte : toute l'API est ouverte à quiconque joint le serveur. "
+                 "Activez-la dans Paramètres › Authentification."),
+        lien="/settings?section=set-authentification"))
+    await db.commit()
+    return True
 
 
 # ─── Le contrôle ──────────────────────────────────────────────────────────────

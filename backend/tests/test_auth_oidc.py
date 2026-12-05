@@ -24,7 +24,7 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy import select
 
 from models.auth import OidcTentative, SessionAuth, Utilisateur
-from services import oidc_service, runtime_config
+from services import acces, oidc_service, runtime_config
 
 # Vraies fonctions réseau, capturées AVANT que la fixture `idp` ne les remplace par des simulacres.
 _VRAI_DISCOVER = oidc_service.discover
@@ -233,7 +233,8 @@ class TestParcours:
     @pytest.mark.asyncio
     async def test_me_sans_session(self, client):
         r = await client.get("/api/auth/me")
-        assert r.json() == {"auth_active": False, "adresse_connexion": "https://ged.tclement.fr", "wiki_url": "https://wiki.agesti.fr", "utilisateur": None}
+        assert r.json() == {"auth_active": False, "adresse_connexion": "https://ged.tclement.fr", "wiki_url": "https://wiki.agesti.fr", "utilisateur": None,
+                           "alerte": acces.ALERTE_AUTH_ETEINTE}
 
 
 def _erreur_ou_none(r):

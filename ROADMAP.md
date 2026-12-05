@@ -592,7 +592,8 @@ Déploiement, sauvegardes, journaux, performance, paramètres, cohérence du cod
 
 **Lot A — Sécurité**
 - [x] 1. Contenus non fiables : export PDF (WeasyPrint `url_fetcher`, HTML assaini), ZIP passé à ClamAV, cadre « donnée non fiable » dans les prompts — **v1.292.0**
-- [ ] 2. Sorties réseau sous garde (iCal, testeurs IMAP/SMTP/DAV), limite de tentatives de login, alerte si `auth_active` est faux
+- [x] 2. Sorties réseau sous garde (iCal, testeurs IMAP/SMTP/DAV), limite de tentatives de login, alerte si `auth_active` est faux — **v1.294.0**
+  - [ ] 2 bis (reste, relecture sécurité) : liste blanche `hôte:port` ; épingler l'IP validée (rebinding DNS) ; NAT64 `64:ff9b::/96` ; garde sur le vérificateur de liens et le connecteur WebDAV ; ne plus publier `backend:8008` sur le LAN
 - [ ] 3. En-têtes web (CSP, frame-ancestors…), `SECRET_KEY` hors du volume sauvegardé, dépendances montées + `pip-audit` en CI
 
 **Lot B — Vérité documentaire**
@@ -604,7 +605,8 @@ Déploiement, sauvegardes, journaux, performance, paramètres, cohérence du cod
 - [x] 7. Menu principal par thèmes (comme Paramètres), Journaux visibles, un seul nom par page — **v1.290.0** (menu cible du plan appliqué ; Administration reste ouverte aux utilisateurs)
 - [ ] 8. Un seul explorateur de dossiers (SmbFolderPicker, IndexedDocsTree, PartagesSource, IndexedFolders → maquette A)
 - [ ] 9. Une carte document, une confirmation, une fonction de taille, un helper glisser-déposer
-- [ ] 10. Code mort (7 composants, 4 hooks, chaîne d'upload, `organizeApi` + 15 méthodes), `models/__init__` complet, 2 endpoints sans client
+- [x] 10. Code mort (7 composants, 4 hooks, chaîne d'upload, `organizeApi` + 14 méthodes), `models/__init__` complet, 2 endpoints sans client — **v1.293.0**
+  - [ ] 10 bis (reste, signalé par la relecture) : `documentStore.fetchDocuments/documents/total/page/loading/error` sans appelant ; 11 exports superflus et 8 types jamais importés (`scripts/exports_inutilises.py --types`) ; `try/catch` sur « Relancer l'extraction » ; commentaires e2e périmés (DropZone, FileExplorer, mixtral) ; routes backend sans client UI à documenter dans docs/api.md (upload/zip, jobs/demo, links POST, generate/status, extract/jobs, extract/status, folders POST)
 
 **Lot D — Backend : architecture en couches**
 - [ ] 11. Le métier sort des routeurs (29 imports `services → routers`, 12 `routers → routers`), test d'architecture
