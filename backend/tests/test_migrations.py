@@ -300,11 +300,20 @@ def base_postgres_jetable():
         finally:
             await admin.dispose()
 
-    asyncio.run(_admin(f'CREATE DATABASE "{nom}"'))
+    def _executer(coro):
+        # Boucle dédiée : asyncio.run() fermerait la boucle courante et laisserait les tests
+        # async suivants du fichier sans boucle (« no current event loop »).
+        boucle = asyncio.new_event_loop()
+        try:
+            return boucle.run_until_complete(coro)
+        finally:
+            boucle.close()
+
+    _executer(_admin(f'CREATE DATABASE "{nom}"'))
     try:
         yield url.render_as_string(hide_password=False)
     finally:
-        asyncio.run(_admin(f'DROP DATABASE IF EXISTS "{nom}" WITH (FORCE)'))
+        _executer(_admin(f'DROP DATABASE IF EXISTS "{nom}" WITH (FORCE)'))
 
 
 def test_postgres_base_vide_puis_v1_302_simulee(base_postgres_jetable):
