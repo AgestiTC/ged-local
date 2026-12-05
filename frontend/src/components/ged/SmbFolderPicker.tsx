@@ -7,7 +7,7 @@
  */
 import { useMemo } from 'react'
 import { FolderOpen, RefreshCw, X, Check } from 'lucide-react'
-import type { Source } from '../../api'
+import { extractApiError, type Source } from '../../api'
 import { useToast } from '../common/Toast'
 import ExplorateurDossiers from '../explorateur/ExplorateurDossiers'
 import { useNiveaux } from '../explorateur/useNiveaux'
@@ -25,7 +25,7 @@ export default function SmbFolderPicker({ source, onPick, onClose, libelleBouton
   // Source mémorisée : un nouvel objet à chaque rendu relancerait le chargement de la racine.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const src = useMemo(() => sourceSmb(source), [source.id])
-  const { courant, fil, lignes, chargement, ouvrir, aller } = useNiveaux(src, {
+  const { courant, fil, lignes, chargement, erreur, ouvrir, aller } = useNiveaux(src, {
     onErreur: (_e, _chemin, premier) => toast.error(premier ? 'Exploration impossible' : 'Dossier illisible'),
   })
 
@@ -38,7 +38,7 @@ export default function SmbFolderPicker({ source, onPick, onClose, libelleBouton
         <span className="text-sm font-medium flex items-center gap-1.5">
           <FolderOpen size={15} className="text-blue-600" /> Choisir un dossier — {source.libelle}
         </span>
-        <button type="button" onClick={onClose} className="p-1 text-gray-400 hover:text-gray-700"><X size={15} /></button>
+        <button type="button" onClick={onClose} aria-label="Fermer" className="p-1 text-gray-400 hover:text-gray-700"><X size={15} /></button>
       </div>
 
       <ExplorateurDossiers
@@ -57,7 +57,9 @@ export default function SmbFolderPicker({ source, onPick, onClose, libelleBouton
           compact: true,
           afficherPart: false,
           onOuvrir: ouvrir,
-          texteVide: racineSmb
+          // La cause d'un échec prime sur « aucun partage » : l'utilisateur doit savoir pourquoi la liste est vide.
+          texteVide: erreur ? extractApiError(erreur, racineSmb ? 'Exploration impossible' : 'Dossier illisible')
+            : racineSmb
             ? 'Aucun partage (ou identifiants requis).'
             : `Aucun sous-dossier — clique « ${libelleBouton} » pour prendre celui-ci.`,
         }}

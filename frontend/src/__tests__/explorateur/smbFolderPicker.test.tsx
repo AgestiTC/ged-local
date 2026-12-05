@@ -9,7 +9,10 @@ vi.unmock('react')
 const browse = vi.fn()
 const shares = vi.fn()
 const toast = { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() }
-vi.mock('../../api', () => ({ sourcesApi: { browse: (...a: unknown[]) => browse(...a), shares: (...a: unknown[]) => shares(...a) } }))
+vi.mock('../../api', () => ({
+  sourcesApi: { browse: (...a: unknown[]) => browse(...a), shares: (...a: unknown[]) => shares(...a) },
+  extractApiError: (e: unknown, d: string) => (e as Error)?.message || d,
+}))
 vi.mock('../../components/common/Toast', () => ({ useToast: () => toast }))
 
 import { createRoot, type Root } from 'react-dom/client'
@@ -111,5 +114,15 @@ describe('SmbFolderPicker', () => {
     shares.mockRejectedValue(new Error('non'))
     await monter(smb)
     expect(toast.error).toHaveBeenCalledWith('Exploration impossible')
+  })
+})
+
+describe('SmbFolderPicker — cause de l’échec', () => {
+  it('la racine SMB en échec affiche la cause, pas « Aucun partage »', async () => {
+    shares.mockRejectedValue(new Error('Mot de passe à re-saisir'))
+    await monter(smb)
+    expect(hote.textContent).toContain('Mot de passe à re-saisir')
+    expect(hote.textContent).not.toContain('Aucun partage')
+    expect(hote.querySelector('button[aria-label="Fermer"]')).not.toBeNull()
   })
 })

@@ -69,6 +69,7 @@ export default function ExplorerSource({ source, onClose, onModifier }: {
         await sourcesApi.index(source.id, chemin, partage)
       }
       toast.success(`Indexation lancée — ${aIndexer.length} dossier(s)`)
+      setCoches(new Set())
     } catch (e) { toast.error(extractApiError(e, 'Indexation impossible')) } finally { setIndexing(false) }
   }
 

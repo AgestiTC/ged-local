@@ -8,7 +8,7 @@
  * Quand `source` change, on revient à la racine. L'appelant doit donc MÉMORISER la source
  * (`useMemo(() => maSource(x), [x.id, …])`), sinon chaque rendu relancerait un chargement.
  */
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { EtapeFil, LigneDossier, SourceExplorateur } from './types'
 
 /** Ajoute la part de chaque ligne dans son niveau, en % entier (le poids total nul compte pour 1). PURE. */
@@ -42,11 +42,12 @@ export interface EtatNiveaux<L extends LigneDossier> {
 export function useNiveaux<L extends LigneDossier>(source: SourceExplorateur<L>, options: OptionsNiveaux = {}): EtatNiveaux<L> {
   const [pile, setPile] = useState<EtapeFil[]>([source.racine])
   const [lignes, setLignes] = useState<L[]>([])
-  const [chargement, setChargement] = useState(false)
+  // Vrai dès le premier rendu : la racine est en cours de lecture (pas de faux « vide »).
+  const [chargement, setChargement] = useState(true)
   const [erreur, setErreur] = useState<unknown>(null)
   const compteur = useRef(0)
   const pileRef = useRef(pile)
-  pileRef.current = pile
+  useLayoutEffect(() => { pileRef.current = pile }, [pile])
   const onErreurRef = useRef(options.onErreur)
   onErreurRef.current = options.onErreur
 
@@ -86,6 +87,7 @@ export function useNiveaux<L extends LigneDossier>(source: SourceExplorateur<L>,
   const aller = useCallback((chemin: string) => {
     const p = pileRef.current
     const i = p.findIndex(e => e.chemin === chemin)
+    if (i < 0 && import.meta.env.DEV) console.warn(`useNiveaux.aller : chemin absent du fil, empilé tel quel : ${chemin}`)
     void charger(i >= 0 ? p.slice(0, i + 1) : [...p, { libelle: chemin, chemin }], false)
   }, [charger])
 

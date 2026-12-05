@@ -14,6 +14,7 @@ vi.mock('../../api', () => ({
   sourcesApi: { lancerDossier: api.lancerDossier },
   suivreJob: api.suivreJob,
   extractApi: {},
+  extractApiError: (e: unknown, d: string) => (e as Error)?.message || d,
 }))
 vi.mock('../../hooks/useDossiersSurveilles', () => ({
   useDossiersSurveilles: () => ({ surveillance: () => null }),
@@ -125,5 +126,37 @@ describe('IndexedDocsTree', () => {
     await act(async () => { hote.querySelector<HTMLInputElement>('label input[type="checkbox"]')!.click() })
     await flush()
     expect(api.tree).toHaveBeenLastCalledWith('', true)
+  })
+})
+
+describe('IndexedDocsTree — états de chargement', () => {
+  it('pas de faux « Aucun document indexé » pendant la première lecture', async () => {
+    let fin: (v: unknown) => void = () => undefined
+    api.tree.mockImplementation(() => new Promise(res => { fin = res }))
+    await act(async () => { racine.render(<IndexedDocsTree />) })
+    expect(hote.textContent).not.toContain('Aucun document indexé')
+    await act(async () => { fin(niveauRacine) })
+    expect(hote.textContent).toContain('f1.pdf')
+  })
+
+  it('une lecture en échec montre la cause, pas « Aucun document indexé »', async () => {
+    api.tree.mockRejectedValue(new Error('Serveur injoignable'))
+    await monter()
+    expect(hote.textContent).toContain('Serveur injoignable')
+    expect(hote.textContent).not.toContain('Aucun document indexé')
+    expect(toast.error).toHaveBeenCalled()
+  })
+
+  it('un fichier sans texte n’a pas de bouton cliquable', async () => {
+    await monter()
+    expect(bouton('f2.pdf')).toBeUndefined()
+    expect(bouton('f1.pdf')).toBeDefined()
+  })
+
+  it('le focus va sur la dernière étape du fil après une descente', async () => {
+    await monter()
+    await act(async () => { bouton('homes')!.click() })
+    await flush()
+    expect(document.activeElement?.getAttribute('aria-current')).toBe('page')
   })
 })

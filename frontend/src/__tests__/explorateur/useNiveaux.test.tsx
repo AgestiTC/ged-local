@@ -90,3 +90,20 @@ describe('useNiveaux', () => {
     expect(etat.lignes.map(l => l.chemin)).toEqual(['/b/enfant'])
   })
 })
+
+describe('useNiveaux — état initial', () => {
+  it('chargement vaut true dès le premier rendu', async () => {
+    let fin: (l: Brute[]) => void = () => undefined
+    const vus: boolean[] = []
+    function Espion({ source }: { source: SourceExplorateur<LigneDossier> }) {
+      vus.push(useNiveaux(source).chargement)
+      return null
+    }
+    await act(async () => {
+      racine.render(<Espion source={{ racine: racineSource, enfants: () => new Promise<Brute[]>(res => { fin = res }) }} />)
+    })
+    expect(vus[0]).toBe(true)
+    await act(async () => { fin([]) })
+    expect(vus[vus.length - 1]).toBe(false)
+  })
+})

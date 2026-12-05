@@ -44,7 +44,7 @@ function CaseLigne({ coche, partiel, onChange, libelle }: { coche: boolean; part
 export default function TableauDossiers<L extends LigneDossier>({
   lignes, colonnes, onOuvrir, onFichier, sousNom, mode = 'aucune', selection, selectionnable,
   dossiersDabord = false, reste = 0, texteVide = 'Dossier vide.', titrePart = 'Part',
-  afficherPart = true, compact = false, classeLigne, caseEnTete = true,
+  afficherPart = true, compact = false, classeLigne, caseEnTete = true, fichierCliquable,
 }: {
   lignes: readonly L[]
   colonnes: Colonne<L>[]
@@ -71,6 +71,8 @@ export default function TableauDossiers<L extends LigneDossier>({
   classeLigne?: (ligne: L) => string | undefined
   /** Case d'en-tête « Tout cocher » (vraie par défaut en sélection multiple). */
   caseEnTete?: boolean
+  /** Ligne par ligne : le nom du fichier est-il cliquable ? (faux = texte simple, pas de bouton mort). Vrai par défaut. */
+  fichierCliquable?: (ligne: L) => boolean
 }) {
   const cellule = compact ? 'px-3 py-1' : 'px-3 py-1.5'
   const triees = useMemo(() => trierParPoids(lignes, dossiersDabord), [lignes, dossiersDabord])
@@ -100,7 +102,9 @@ export default function TableauDossiers<L extends LigneDossier>({
         <thead className="bg-gray-50 text-xs text-gray-500">
           <tr>
             {multiple && <th className="px-3 py-2 w-8">
-              {caseEnTete && <CaseEnTete etat={enTete} onChange={basculerTout} desactivee={cochables.length === 0} />}</th>}
+              {caseEnTete
+                ? <CaseEnTete etat={enTete} onChange={basculerTout} desactivee={cochables.length === 0} />
+                : <span className="sr-only">Sélection</span>}</th>}
             <th className="text-left font-medium px-3 py-2">Nom</th>
             {afficherPart && <th className={clsx('text-left font-medium px-3 py-2', compact ? 'w-24' : 'w-48')}>{titrePart}</th>}
             {colonnes.map(c => (
@@ -125,7 +129,7 @@ export default function TableauDossiers<L extends LigneDossier>({
                     ? <span className="flex items-center gap-1.5 min-w-0"><Folder size={14} className="text-gray-400 shrink-0" /><span className="truncate">{l.nom}</span></span>
                     : <button type="button" onClick={() => onOuvrir(l)} className="flex items-center gap-1.5 text-blue-700 hover:underline min-w-0">
                         <Folder size={14} className="shrink-0" /><span className="truncate">{l.nom}</span></button>
-                  : onFichier
+                  : onFichier && (!fichierCliquable || fichierCliquable(l))
                     ? <button type="button" onClick={() => onFichier(l)} className="flex items-center gap-1.5 text-gray-800 hover:underline min-w-0">
                         <FileText size={14} className="text-gray-400 shrink-0" /><span className="truncate">{l.nom}</span></button>
                     : <span className="flex items-center gap-1.5 min-w-0"><FileText size={14} className="text-gray-400 shrink-0" /><span className="truncate">{l.nom}</span></span>}

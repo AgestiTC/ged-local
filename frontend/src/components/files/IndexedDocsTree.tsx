@@ -8,7 +8,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { FileText, Loader2, RefreshCw, Search } from 'lucide-react'
 import { clsx } from 'clsx'
-import { documentsApi, sourcesApi, suivreJob, type TreeFile } from '../../api'
+import { documentsApi, sourcesApi, suivreJob, extractApiError, type TreeFile } from '../../api'
 import { useDocumentStore } from '../../stores/documentStore'
 import { useToast } from '../common/Toast'
 import { RepereSurveille, useDossiersSurveilles } from '../../hooks/useDossiersSurveilles'
@@ -63,7 +63,6 @@ export default function IndexedDocsTree({ onDossierCoche }: Props = {}) {
 
   // Adaptateur de l'explorateur : un niveau de l'arbre des documents. Mémorisé sur le seul filtre « texte » :
   // en changer renvoie à la racine (nouvelle source) et relit tout, compteurs compris.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   const source = useMemo<SourceExplorateur<LigneDocs>>(() => ({
     racine: { libelle: 'Dossiers indexés', chemin: '' },
     enfants: async (prefixe: string) => {
@@ -77,8 +76,8 @@ export default function IndexedDocsTree({ onDossierCoche }: Props = {}) {
         ...d.fichiers.map(f => ({ chemin: f.id, nom: f.nom, est_dossier: false, poids: 0, nb: 0, fichier: f })),
       ]
     },
-  }), [masquerSansTexte])
-  const { courant, fil, lignes, chargement, ouvrir, aller, recharger } = useNiveaux(source, {
+  }), [masquerSansTexte]) // eslint-disable-line react-hooks/exhaustive-deps -- memoriserMeta (Zustand) et toast sont stables
+  const { courant, fil, lignes, chargement, erreur, ouvrir, aller, recharger } = useNiveaux(source, {
     onErreur: () => toast.error('Chargement de l\'arborescence impossible'),
   })
 
@@ -153,15 +152,16 @@ export default function IndexedDocsTree({ onDossierCoche }: Props = {}) {
 
   // Filtre → recherche PLATE transverse (sur TOUS les indexés porteurs de texte). Débounce.
   useEffect(() => {
-    if (!filter.trim()) { setFlatDocs([]); return }
+    if (!filter.trim()) { setFlatDocs([]); setFlatLoading(false); return }
+    let annule = false   // une réponse tardive d'une frappe précédente ne doit pas écraser la dernière
     const t = setTimeout(async () => {
       setFlatLoading(true)
       try {
         const r = await documentsApi.list({ texte: true, q: filter.trim(), page: 1, page_size: 100 })
-        setFlatDocs(r.documents)
-      } catch { /* silencieux */ } finally { setFlatLoading(false) }
+        if (!annule) setFlatDocs(r.documents)
+      } catch { /* silencieux */ } finally { if (!annule) setFlatLoading(false) }
     }, 300)
-    return () => clearTimeout(t)
+    return () => { annule = true; clearTimeout(t) }
   }, [filter])
 
   // Récupère (et mémorise) les ids de tous les fichiers sous un dossier (récursif).
@@ -200,7 +200,7 @@ export default function IndexedDocsTree({ onDossierCoche }: Props = {}) {
   }
 
   // Cases : les fichiers cochés du store + les dossiers entièrement cochés ; les dossiers à moitié cochés
-  // sont « indéterminés ».
+  // sont « indéterminés ». Dépendances : tout ce que lit `etatDossier` (flatCache, selection) y figure.
   const { choisis, partiels } = useMemo(() => {
     const pleins = new Set<string>(selectedIds)
     const demi = new Set<string>()
@@ -211,8 +211,7 @@ export default function IndexedDocsTree({ onDossierCoche }: Props = {}) {
       else if (e === 'partiel') demi.add(l.chemin)
     }
     return { choisis: pleins, partiels: demi }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lignes, selectedIds, flatCache])
+  }, [lignes, selectedIds, flatCache]) // eslint-disable-line react-hooks/exhaustive-deps -- etatDossier ne lit que flatCache et selectedIds, déjà listés
 
   // Une case change : on répartit par écart (fichier → sélection du store, dossier → cascade).
   const surChangement = (suivant: Set<string>) => {
@@ -258,7 +257,7 @@ export default function IndexedDocsTree({ onDossierCoche }: Props = {}) {
     )
   }
 
-  const racineVide = !chargement && lignes.length === 0 && fil.length === 1
+  const racineVide = !chargement && !erreur && lignes.length === 0 && fil.length === 1
 
   return (
     <div className="flex flex-col h-full gap-2">
@@ -325,13 +324,15 @@ export default function IndexedDocsTree({ onDossierCoche }: Props = {}) {
               lignes, colonnes, sousNom,
               compact: true, titrePart: 'Part des documents', caseEnTete: false, dossiersDabord: true,
               onOuvrir: ouvrir,
-              onFichier: l => { if (l.fichier?.exploitable !== false) toggleSelect(l.chemin) },
+              onFichier: l => toggleSelect(l.chemin),
+              fichierCliquable: l => l.fichier?.exploitable !== false,
               mode: 'multiple', selection: { choisis, partiels, onChanger: surChangement },
               // `exploitable === false` : document indexé mais SANS texte extrait (média catalogué,
               // scan non océrisé…). On l'affiche — sinon l'arbre mentirait par omission — mais il
               // n'est pas cochable : il n'apporterait aucune matière à un rapport.
               selectionnable: l => (l.fichier ? l.fichier.exploitable !== false : etatDossier(l.chemin) !== 'inutilisable'),
-              texteVide: courant ? 'Dossier vide.' : 'Aucun document indexé.',
+              texteVide: erreur ? extractApiError(erreur, "Chargement de l'arborescence impossible")
+                : courant ? 'Dossier vide.' : 'Aucun document indexé.',
             }} />
         )}
       </div>

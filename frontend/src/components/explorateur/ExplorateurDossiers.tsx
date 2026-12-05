@@ -6,7 +6,7 @@
  * colonnes, son mode de sélection et ses actions ; les emplacements libres (`teteGauche`, `avantTableau`,
  * `apresTableau`…) portent ce qui lui est propre (déclarer un emplacement, encarts du Rangement…).
  */
-import type { ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import CartesEmplacements from './CartesEmplacements'
 import FilAriane from './FilAriane'
 import TableauDossiers from './TableauDossiers'
@@ -16,6 +16,7 @@ export interface ProprietesTableau<L extends LigneDossier> {
   lignes: readonly L[]
   colonnes: Colonne<L>[]
   onFichier?: (ligne: L) => void
+  fichierCliquable?: (ligne: L) => boolean
   sousNom?: (ligne: L) => ReactNode
   mode?: ModeSelection
   selection?: Selection
@@ -60,8 +61,20 @@ export default function ExplorateurDossiers<L extends LigneDossier>({
   /** Classes d'un conteneur autour du tableau (hauteur max + défilement des petits panneaux). */
   classeDefilement?: string
 }) {
+  const sectionRef = useRef<HTMLElement>(null)
+  // Après une descente ou une remontée, le focus va sur la dernière étape du fil (pas de focus perdu sur un bouton disparu).
+  const cleFil = fil ? fil.map(e => e.chemin).join('|') : null
+  const precedente = useRef(cleFil)
+  useEffect(() => {
+    if (precedente.current === cleFil) return
+    precedente.current = cleFil
+    sectionRef.current?.querySelector<HTMLElement>('[aria-current="page"]')?.focus()
+  }, [cleFil])
+  const tableauRendu = tableau && (
+    <TableauDossiers {...tableau} onOuvrir={tableau.onOuvrir ?? (l => onAller(l.chemin))} />
+  )
   const section = (
-      <section className="min-w-0 space-y-4">
+      <section ref={sectionRef} className="min-w-0 space-y-4">
         {fil && (
           <div className="flex flex-wrap items-center justify-between gap-2">
             <FilAriane fil={fil} onAller={onAller} />
@@ -74,10 +87,7 @@ export default function ExplorateurDossiers<L extends LigneDossier>({
             {totaux && (
               <div className="flex flex-wrap gap-x-6 gap-y-1 text-sm bg-gray-50 border border-gray-200 rounded-lg p-3">{totaux}</div>
             )}
-            {(() => {
-              const t = <TableauDossiers {...tableau} onOuvrir={tableau.onOuvrir ?? (l => onAller(l.chemin))} />
-              return classeDefilement ? <div className={classeDefilement}>{t}</div> : t
-            })()}
+            {classeDefilement ? <div className={classeDefilement}>{tableauRendu}</div> : tableauRendu}
             {apresTableau}
           </>
         )}
