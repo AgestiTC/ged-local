@@ -1,7 +1,11 @@
 /**
  * Sidebar — Navigation principale Matothèque
- * Menus DYNAMIQUES : un item n'apparaît que si le service correspondant est configuré
- * (BookStack → Publier + WIKI ; token HuggingFace → HuggingFace).
+ * Menu rangé par THÈMES (plan cohérence, étape 7) : Créer · Documents · Communication · Personnel & foyer ·
+ * Intégrations · Administration. La définition (groupes, entrées, droits) est une donnée pure dans
+ * `menuDefinition.ts` ; ce composant la dessine. Les groupes se replient (choix mémorisé par groupe).
+ *
+ * Menus DYNAMIQUES : une entrée n'apparaît que si le service correspondant est configuré
+ * (BookStack → Publier + livres + WIKI ; token HuggingFace → HuggingFace). Un groupe sans entrée visible disparaît.
  * Pas de menu parasite.
  *
  * ⚠️ « Dynamique » ne veut pas dire « conditionné à n'importe quelle donnée ». Administration
@@ -12,22 +16,27 @@
  *
  * Menu RÉDUIT (02/12/2026, demande de Thomas) : sur ordinateur, un clic sur le logo réduit le menu à ses
  * icônes (56 px) — elles restent cliquables, leur nom s'affiche au survol ; le bouton ⟩ en bas le rouvre.
- * Choix mémorisé sur l'appareil. Sur téléphone (tiroir), rien ne change : toutes les classes de réduction
- * portent le préfixe `md:`.
+ * Choix mémorisé sur l'appareil. Réduit, chaque groupe se résume à son icône (nom en infobulle) et ses entrées
+ * restent TOUTES accessibles, qu'il soit replié ou non. Sur téléphone (tiroir), rien ne change : toutes les
+ * classes de réduction portent le préfixe `md:`.
  */
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { BookOpen, BookText, BookUser, CalendarDays, CheckSquare, Boxes, ChevronDown, ChevronRight, Copy, ExternalLink, Folder, HardDrive, Layers, LayoutGrid, Library, Link2, Mail, Notebook, PenSquare, FolderOpen, ScanLine, Settings, Upload, X } from 'lucide-react'
+import { ChevronDown, ChevronRight, ExternalLink, Folder, X } from 'lucide-react'
 import { dossiersApi, fiscaliteApi, systemApi, type DossierResume } from '../../api'
 import { DOSSIERS_MAJ } from '../../utils/evenements'
 import Logo from './Logo'
 import { MentionSidebar } from '../ia/BadgesIa'
 import { useIaDestinationStore } from '../../stores/iaDestinationStore'
 import { useAuthStore } from '../../stores/authStore'
-import { cheminReserveAdmin, estAdmin } from '../../utils/acces'
+import { estAdmin } from '../../utils/acces'
+import { MENU, cheminActif, entreeContient, entreesVisibles, type ContexteMenu, type EntreeMenu } from './menuDefinition'
 
 /** Clé du choix « menu réduit », par appareil. */
 export const CLE_MENU_REDUIT = 'mtq_menu_reduit'
+
+/** Clé du repli d'un groupe du menu (même principe que `mtq_wiki_open`) : « false » = replié. */
+const cleGroupe = (id: string) => `mtq_menu_groupe_${id}`
 
 /** Ordinateur (≥ 768 px, le `md:` de Tailwind) : seul cas où le menu se réduit. Sur téléphone, le logo du tiroir ne
  *  doit pas réduire un menu qu'on retrouverait réduit sur l'ordinateur. */
@@ -37,6 +46,19 @@ function ecranLarge(): boolean {
 
 function lireReduit(): boolean {
   try { return localStorage.getItem(CLE_MENU_REDUIT) === 'true' } catch { return false }
+}
+
+/** Lit un booléen mémorisé (« false » = faux) ; navigation privée ou stockage refusé : la valeur par défaut. */
+function lireBool(cle: string, defaut: boolean): boolean {
+  try { const v = localStorage.getItem(cle); return v === null ? defaut : v !== 'false' } catch { return defaut }
+}
+
+function lireGroupesFermes(): Record<string, boolean> {
+  const r: Record<string, boolean> = {}
+  for (const g of MENU) {
+    try { r[g.id] = localStorage.getItem(cleGroupe(g.id)) === 'false' } catch { r[g.id] = false }
+  }
+  return r
 }
 
 export default function Sidebar({ drawerOpen = false, onClose }: { drawerOpen?: boolean; onClose?: () => void }) {
@@ -54,7 +76,13 @@ export default function Sidebar({ drawerOpen = false, onClose }: { drawerOpen?: 
   // Administration porte aussi l'aide à la déclaration : elle suffit à justifier le menu.
   const [fiscaliteDispo, setFiscaliteDispo] = useState(false)
   // État déplié/replié du menu Wiki, mémorisé entre les visites.
-  const [wikiOpen, setWikiOpen] = useState(() => localStorage.getItem('mtq_wiki_open') !== 'false')
+  const [wikiOpen, setWikiOpen] = useState(() => lireBool('mtq_wiki_open', true))
+  // Groupes repliés (true = replié), mémorisés par groupe.
+  const [groupesFermes, setGroupesFermes] = useState<Record<string, boolean>>(lireGroupesFermes)
+  const basculerGroupe = (id: string, ouvertActuel: boolean) => {
+    setGroupesFermes(f => ({ ...f, [id]: ouvertActuel }))
+    try { localStorage.setItem(cleGroupe(id), String(!ouvertActuel)) } catch { /* le choix ne dure que la visite */ }
+  }
   // Menu réduit à ses icônes (ordinateur seulement), mémorisé sur l'appareil.
   const [reduit, setReduit] = useState(lireReduit)
   const changerReduit = (v: boolean) => {
@@ -66,7 +94,7 @@ export default function Sidebar({ drawerOpen = false, onClose }: { drawerOpen?: 
   // Racines chargées d'emblée ; sous-dossiers à la demande. Une barre latérale de 208 px
   // ne peut pas porter un arbre complet, et charger le détail de chaque dossier au montage
   // ferait N requêtes pour un menu que l'on n'ouvrira peut-être pas.
-  const [dossiersOpen, setDossiersOpen] = useState(() => localStorage.getItem('mtq_dossiers_open') !== 'false')
+  const [dossiersOpen, setDossiersOpen] = useState(() => lireBool('mtq_dossiers_open', true))
   const [racines, setRacines] = useState<DossierResume[]>([])
   const [deplies, setDeplies] = useState<Record<string, boolean>>({})
   const [enfants, setEnfants] = useState<Record<string, DossierResume[]>>({})
@@ -120,26 +148,10 @@ export default function Sidebar({ drawerOpen = false, onClose }: { drawerOpen?: 
     }).catch(() => {})
   }, [admin])
 
-  // Items internes conditionnels (pas de menu inutile si non configuré).
-  const items = [
-    { to: '/', label: 'Créer', Icon: PenSquare, show: true },
-    { to: '/ged', label: 'GED', Icon: FolderOpen, show: true },
-    // Doc des applis → Wiki › Réception des docs (plan doc-applis, étape 2) ; ici seulement sans BookStack,
-    // où le menu Wiki n'existe pas.
-    { to: '/doc-applications', label: 'Doc des applis', Icon: BookText, show: !bookstackUrl },
-    { to: '/mails', label: 'Mails', Icon: Mail, show: true },
-    { to: '/agenda', label: 'Agenda', Icon: CalendarDays, show: true },
-    { to: '/taches', label: 'Tâches', Icon: CheckSquare, show: true },
-    { to: '/contacts', label: 'Contacts', Icon: BookUser, show: true },
-    { to: '/scans', label: 'Scans', Icon: ScanLine, show: true },
-    { to: '/regroupements', label: 'Regroupements', Icon: Layers, show: true },
-    { to: '/doublons', label: 'Doublons', Icon: Copy, show: true },
-    { to: '/rangement', label: 'Rangement', Icon: HardDrive, show: true },
-    { to: '/liens', label: 'Liens', Icon: Link2, show: true },
-    { to: '/dossiers', label: 'Dossiers', Icon: Notebook, show: true },
-    { to: '/huggingface', label: 'HuggingFace', Icon: Boxes, show: hfConfig },
-    { to: '/admin', label: 'Administration', Icon: LayoutGrid, show: adminCount > 0 || fiscaliteDispo },
-  ].filter(i => i.show && (admin || !cheminReserveAdmin(i.to)))
+  // Ce qui décide de l'affichage (rôle, services) ; les groupes eux-mêmes sont dans menuDefinition.ts.
+  const ctx: ContexteMenu = { admin, bookstack: !!bookstackUrl, huggingface: hfConfig, pageAdmin: adminCount > 0 || fiscaliteDispo }
+  // Un groupe sans entrée visible (droits, configuration) disparaît.
+  const groupes = MENU.map(g => ({ g, entrees: entreesVisibles(g, ctx) })).filter(x => x.entrees.length > 0)
 
   // Réduit : l'icône seule, centrée (ordinateur seulement — `md:`).
   const cls = (active: boolean) =>
@@ -152,6 +164,135 @@ export default function Sidebar({ drawerOpen = false, onClose }: { drawerOpen?: 
 
   // « Dossiers » est actif sur la liste ET sur n'importe quel dossier ouvert.
   const dansDossiers = location.pathname === '/dossiers' || location.pathname.startsWith('/dossiers/')
+
+  // Entrée ordinaire : active aussi sur ses sous-routes (ex. /dossiers/devenir-parent), sauf pour « / ».
+  const lienSimple = ({ to, label, Icon }: EntreeMenu) => (
+    <Link to={to} title={titre(label)} className={cls(cheminActif(location.pathname, to))}>
+      <Icon size={15} className="shrink-0" />
+      <span className={texte}>{label}</span>
+    </Link>
+  )
+
+  // Dossiers — le lien reste un lien (on clique le mot pour aller à la liste) ; seul le chevron
+  // déplie l'arborescence. Mélanger les deux gestes sur la même zone est le défaut classique de
+  // ces menus. Réduit : le lien seul.
+  const blocDossiers = ({ to, label, Icon }: EntreeMenu) => (
+    <>
+      <div className={`flex items-center rounded-md ${dansDossiers ? 'bg-blue-600' : ''}`}>
+        <Link to={to} title={titre(label)} className={`flex-1 min-w-0 ${cls(dansDossiers)}`}>
+          <Icon size={15} className="shrink-0" />
+          <span className={`truncate ${texte}`}>{label}</span>
+        </Link>
+        {racines.length > 0 && (
+          <button type="button"
+            onClick={() => setDossiersOpen(o => { localStorage.setItem('mtq_dossiers_open', String(!o)); return !o })}
+            aria-expanded={dossiersOpen}
+            title={dossiersOpen ? "Replier l'arborescence" : "Déplier l'arborescence"}
+            className={`px-2 py-2 text-gray-500 hover:text-white ${reduit ? 'md:hidden' : ''}`}>
+            <ChevronDown size={14} className={`transition-transform ${dossiersOpen ? '' : '-rotate-90'}`} />
+          </button>
+        )}
+      </div>
+
+      {dossiersOpen && racines.length > 0 && (
+        <ul className={`mt-0.5 ml-4 pl-2 border-l border-gray-800 space-y-0.5 ${reduit ? 'md:hidden' : ''}`}>
+          {racines.map(d => (
+            <li key={d.id}>
+              <div className="flex items-center rounded-md">
+                <Link to={`/dossiers/${d.slug}`} title={d.titre}
+                  className={`flex-1 min-w-0 ${cls(location.pathname === `/dossiers/${d.slug}`)}`}>
+                  <Folder size={14} className="shrink-0" />
+                  <span className="truncate">{d.titre}</span>
+                </Link>
+                {d.nb_sous_dossiers > 0 && (
+                  <button type="button" onClick={() => basculerDossier(d.slug)}
+                    aria-expanded={!!deplies[d.slug]}
+                    title={`${d.nb_sous_dossiers} sous-dossier${d.nb_sous_dossiers > 1 ? 's' : ''}`}
+                    className="px-1.5 py-2 text-gray-500 hover:text-white">
+                    <ChevronDown size={13} className={`transition-transform ${deplies[d.slug] ? '' : '-rotate-90'}`} />
+                  </button>
+                )}
+              </div>
+
+              {deplies[d.slug] && (
+                <ul className="mt-0.5 ml-3 pl-2 border-l border-gray-800 space-y-0.5">
+                  {(enfants[d.slug] ?? []).map(s => (
+                    <li key={s.id}>
+                      <Link to={`/dossiers/${s.slug}`} title={s.titre}
+                        className={cls(location.pathname === `/dossiers/${s.slug}`)}>
+                        <Folder size={13} className="shrink-0 text-gray-500" />
+                        <span className="truncate text-[13px]">{s.titre}</span>
+                      </Link>
+                    </li>
+                  ))}
+                  {/* Le temps du chargement, on le dit plutôt que d'afficher un trou. */}
+                  {!enfants[d.slug] && (
+                    <li className="px-3 py-1.5 text-xs text-gray-600">Chargement…</li>
+                  )}
+                </ul>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  )
+
+  // Wiki — entrée dépliable : pages internes + « Ouvrir WIKI » (BookStack externe, seulement si configuré).
+  // Sans BookStack, il ne reste que « Réception des docs ». Réduit : l'icône mène à la première page proposée.
+  const blocWiki = (e: EntreeMenu) => {
+    const subs = e.sousEntrees ?? []
+    const force = entreeContient(e, location.pathname)   // page en cours dans le Wiki : il reste ouvert
+    const ouvert = wikiOpen || force
+    return (
+      <>
+        {reduit && (
+          <div className="hidden md:block">
+            <Link to={subs[0].to} title="Wiki" className={cls(entreeContient(e, location.pathname))}>
+              <e.Icon size={15} className="shrink-0" />
+              <span className="sr-only">Wiki</span>
+            </Link>
+          </div>
+        )}
+        <div className={reduit ? 'md:hidden' : ''}>
+          <button
+            type="button"
+            onClick={() => { if (!force) setWikiOpen(o => { try { localStorage.setItem('mtq_wiki_open', String(!o)) } catch { /* visite seulement */ } return !o }) }}
+            aria-expanded={ouvert}
+            aria-disabled={force || undefined}
+            title={force ? 'Page en cours' : ouvert ? 'Replier le menu Wiki' : 'Déplier le menu Wiki'}
+            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-md text-sm text-gray-300 hover:bg-gray-800 hover:text-white transition-colors">
+            <e.Icon size={15} />
+            <span className="flex-1 text-left">{e.label}</span>
+            <ChevronDown size={14} className={`text-gray-500 transition-transform ${ouvert ? '' : '-rotate-90'}`} />
+          </button>
+          {ouvert && (
+            <ul className="mt-0.5 ml-4 pl-2 border-l border-gray-800 space-y-0.5">
+              {subs.map(s => (
+                <li key={s.to}>
+                  <Link to={s.to} title={s.titre}
+                    className={cls(s.to === '/wiki' ? location.pathname === '/wiki' : cheminActif(location.pathname, s.to))}>
+                    <s.Icon size={15} />
+                    <span>{s.label}</span>
+                  </Link>
+                </li>
+              ))}
+              {bookstackUrl && (
+                <li>
+                  <a href={bookstackUrl} target="_blank" rel="noopener noreferrer"
+                    title="Ouvrir BookStack dans un nouvel onglet"
+                    className="flex items-center gap-2.5 px-3 py-2 rounded-md text-sm text-gray-300 hover:bg-gray-800 hover:text-white transition-colors">
+                    <ExternalLink size={15} />
+                    <span className="flex-1">Ouvrir WIKI</span>
+                  </a>
+                </li>
+              )}
+            </ul>
+          )}
+        </div>
+      </>
+    )
+  }
 
   return (
     <nav aria-label="Menu principal" className={
@@ -183,157 +324,49 @@ export default function Sidebar({ drawerOpen = false, onClose }: { drawerOpen?: 
       {/* La liste défile quand le menu dépasse la hauteur de l'écran (dossiers et wiki dépliés) :
           sans `min-h-0`, un enfant flex ne rétrécit pas sous son contenu et le bas était coupé. */}
       <ul className={`flex-1 min-h-0 overflow-y-auto [scrollbar-width:thin] [scrollbar-color:#4b5563_transparent] p-2 space-y-0.5 ${reduit ? 'md:px-1.5' : ''}`}>
-        {items.map(({ to, label, Icon }) => to === '/dossiers' ? (
-          /* Dossiers — le lien reste un lien (on clique le mot pour aller à la liste) ;
-             seul le chevron déplie l'arborescence. Mélanger les deux gestes sur la même
-             zone est le défaut classique de ces menus. Réduit : le lien seul. */
-          <li key={to}>
-            <div className={`flex items-center rounded-md ${dansDossiers ? 'bg-blue-600' : ''}`}>
-              <Link to={to} title={titre(label)} className={`flex-1 min-w-0 ${cls(dansDossiers)}`}>
-                <Icon size={15} className="shrink-0" />
-                <span className={`truncate ${texte}`}>{label}</span>
-              </Link>
-              {racines.length > 0 && (
-                <button type="button"
-                  onClick={() => setDossiersOpen(o => { localStorage.setItem('mtq_dossiers_open', String(!o)); return !o })}
-                  aria-expanded={dossiersOpen}
-                  title={dossiersOpen ? "Replier l'arborescence" : "Déplier l'arborescence"}
-                  className={`px-2 py-2 text-gray-500 hover:text-white ${reduit ? 'md:hidden' : ''}`}>
-                  <ChevronDown size={14} className={`transition-transform ${dossiersOpen ? '' : '-rotate-90'}`} />
-                </button>
+        {groupes.map(({ g, entrees }) => {
+          if (g.seul) return entrees.map(e => <li key={e.id}>{lienSimple(e)}</li>)
+          // La page en cours n'est jamais cachée : son groupe s'ouvre d'office, sans effacer le choix mémorisé.
+          const force = entrees.some(e => entreeContient(e, location.pathname))
+          const ouvert = !groupesFermes[g.id] || force
+          return (
+            <li key={g.id}>
+              {/* Réduit : l'icône du groupe (nom en infobulle) sert de repère ; ses entrées restent toutes accessibles. */}
+              {reduit && (
+                <div title={g.libelle} className="hidden md:flex justify-center py-1.5 text-gray-500">
+                  <g.Icon size={13} aria-hidden="true" />
+                </div>
               )}
-            </div>
-
-            {dossiersOpen && racines.length > 0 && (
-              <ul className={`mt-0.5 ml-4 pl-2 border-l border-gray-800 space-y-0.5 ${reduit ? 'md:hidden' : ''}`}>
-                {racines.map(d => (
-                  <li key={d.id}>
-                    <div className="flex items-center rounded-md">
-                      <Link to={`/dossiers/${d.slug}`} title={d.titre}
-                        className={`flex-1 min-w-0 ${cls(location.pathname === `/dossiers/${d.slug}`)}`}>
-                        <Folder size={14} className="shrink-0" />
-                        <span className="truncate">{d.titre}</span>
-                      </Link>
-                      {d.nb_sous_dossiers > 0 && (
-                        <button type="button" onClick={() => basculerDossier(d.slug)}
-                          aria-expanded={!!deplies[d.slug]}
-                          title={`${d.nb_sous_dossiers} sous-dossier${d.nb_sous_dossiers > 1 ? 's' : ''}`}
-                          className="px-1.5 py-2 text-gray-500 hover:text-white">
-                          <ChevronDown size={13} className={`transition-transform ${deplies[d.slug] ? '' : '-rotate-90'}`} />
-                        </button>
-                      )}
-                    </div>
-
-                    {deplies[d.slug] && (
-                      <ul className="mt-0.5 ml-3 pl-2 border-l border-gray-800 space-y-0.5">
-                        {(enfants[d.slug] ?? []).map(s => (
-                          <li key={s.id}>
-                            <Link to={`/dossiers/${s.slug}`} title={s.titre}
-                              className={cls(location.pathname === `/dossiers/${s.slug}`)}>
-                              <Folder size={13} className="shrink-0 text-gray-500" />
-                              <span className="truncate text-[13px]">{s.titre}</span>
-                            </Link>
-                          </li>
-                        ))}
-                        {/* Le temps du chargement, on le dit plutôt que d'afficher un trou. */}
-                        {!enfants[d.slug] && (
-                          <li className="px-3 py-1.5 text-xs text-gray-600">Chargement…</li>
-                        )}
-                      </ul>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </li>
-        ) : (
-          <li key={to}>
-            {/* Actif aussi sur les sous-routes (ex. /dossiers/devenir-parent), sauf pour « / ». */}
-            <Link to={to} title={titre(label)}
-              className={cls(location.pathname === to || (to !== '/' && location.pathname.startsWith(to + '/')))}>
-              <Icon size={15} className="shrink-0" />
-              <span className={texte}>{label}</span>
-            </Link>
-          </li>
-        ))}
-
-        {/* Wiki — groupe dépliable : « Publier » (page interne) + « Ouvrir WIKI » (BookStack
-            externe). Affiché seulement si BookStack est configuré. Réduit : l'icône mène à la liste des livres. */}
-        {bookstackUrl && reduit && (
-          <li className="hidden md:block">
-            <Link to="/wiki/livres" title="Wiki" className={cls(location.pathname.startsWith('/wiki'))}>
-              <BookOpen size={15} className="shrink-0" />
-              <span className="sr-only">Wiki</span>
-            </Link>
-          </li>
-        )}
-        {bookstackUrl && (
-          <li className={reduit ? 'md:hidden' : ''}>
-            <button
-              type="button"
-              onClick={() => setWikiOpen(o => { localStorage.setItem('mtq_wiki_open', String(!o)); return !o })}
-              aria-expanded={wikiOpen}
-              title={wikiOpen ? 'Replier le menu Wiki' : 'Déplier le menu Wiki'}
-              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-md text-sm text-gray-300 hover:bg-gray-800 hover:text-white transition-colors">
-              <BookOpen size={15} />
-              <span className="flex-1 text-left">Wiki</span>
-              <ChevronDown size={14} className={`text-gray-500 transition-transform ${wikiOpen ? '' : '-rotate-90'}`} />
-            </button>
-            {wikiOpen && (
-              <ul className="mt-0.5 ml-4 pl-2 border-l border-gray-800 space-y-0.5">
-                <li>
-                  <Link to="/wiki/livres" className={cls(location.pathname.startsWith('/wiki/livres'))}>
-                    <Library size={15} />
-                    <span>Liste des livres</span>
-                  </Link>
-                </li>
-                <li>
-                  <Link to="/wiki" className={cls(location.pathname === '/wiki')}>
-                    <Upload size={15} />
-                    <span>Publier</span>
-                  </Link>
-                </li>
-                <li>
-                  <Link to="/doc-applications" title="Docs déposées par les applications : publication dans le wiki, versions"
-                    className={cls(location.pathname === '/doc-applications')}>
-                    <BookText size={15} />
-                    <span>Réception des docs</span>
-                  </Link>
-                </li>
-                <li>
-                  <a href={bookstackUrl} target="_blank" rel="noopener noreferrer"
-                    title="Ouvrir BookStack dans un nouvel onglet"
-                    className="flex items-center gap-2.5 px-3 py-2 rounded-md text-sm text-gray-300 hover:bg-gray-800 hover:text-white transition-colors">
-                    <ExternalLink size={15} />
-                    <span className="flex-1">Ouvrir WIKI</span>
-                  </a>
-                </li>
-              </ul>
-            )}
-          </li>
-        )}
-
-        {admin && <li>
-          <Link to="/settings" title={titre('Paramètres')} className={cls(location.pathname === '/settings')}>
-            <Settings size={15} className="shrink-0" />
-            <span className={texte}>Paramètres</span>
-          </Link>
-        </li>}
+              <button type="button" onClick={() => { if (!force) basculerGroupe(g.id, ouvert) }} aria-expanded={ouvert}
+                aria-disabled={force || undefined}
+                title={force ? 'Page en cours' : ouvert ? `Replier ${g.libelle}` : `Déplier ${g.libelle}`}
+                className={`w-full flex items-center gap-2.5 px-3 py-1.5 rounded-md text-gray-500 hover:text-white transition-colors ${reduit ? 'md:hidden' : ''}`}>
+                <g.Icon size={14} className="shrink-0" />
+                <span className="flex-1 text-left text-xs font-semibold uppercase tracking-wide">{g.libelle}</span>
+                <ChevronDown size={14} className={`transition-transform ${ouvert ? '' : '-rotate-90'}`} />
+              </button>
+              {/* Réduit, un groupe replié garde ses entrées sur ordinateur (`md:block`) : sans elles, les pages deviendraient inatteignables. */}
+              {(ouvert || reduit) && (
+                <ul className={`space-y-0.5 ${reduit ? '' : 'mt-0.5'} ${ouvert ? '' : 'hidden md:block'}`}>
+                  {entrees.map(e => (
+                    <li key={e.id}>
+                      {e.id === 'dossiers' ? blocDossiers(e) : e.sousEntrees ? blocWiki(e) : lienSimple(e)}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </li>
+          )
+        })}
       </ul>
-      {reduit ? (
-        <>
-          {/* Téléphone : le pied habituel. Ordinateur : le bouton ⟩ qui rouvre le menu. */}
-          <div className="p-3 border-t border-gray-700 text-xs text-gray-500 shrink-0 md:hidden">Ollama · Tika · pgvector</div>
-          <div className="hidden md:flex justify-center p-2 border-t border-gray-700 shrink-0">
-            <button type="button" onClick={() => changerReduit(false)} title="Rouvrir le menu" aria-label="Rouvrir le menu"
-              className="p-2 rounded-md text-gray-400 hover:bg-gray-800 hover:text-white">
-              <ChevronRight size={16} />
-            </button>
-          </div>
-        </>
-      ) : (
-        <div className="p-3 border-t border-gray-700 text-xs text-gray-500 shrink-0">
-          Ollama · Tika · pgvector
+      {/* Pied : seul le bouton ⟩ (réduit, ordinateur). L'ancienne ligne « Ollama · Tika · pgvector » n'était qu'un
+          décor figé — la version, elle, est déjà sous le nom en haut. */}
+      {reduit && (
+        <div className="hidden md:flex justify-center p-2 border-t border-gray-700 shrink-0">
+          <button type="button" onClick={() => changerReduit(false)} title="Rouvrir le menu" aria-label="Rouvrir le menu"
+            className="p-2 rounded-md text-gray-400 hover:bg-gray-800 hover:text-white">
+            <ChevronRight size={16} />
+          </button>
         </div>
       )}
     </nav>

@@ -6,6 +6,33 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.290.0] — 2026-12-05 — Le menu rangé par thèmes, comme Paramètres
+
+### Changé
+- **Menu principal par thèmes** : Créer, puis des groupes repliables **Documents** (GED, Scans, Regroupements,
+  Liens, Doublons, Rangement), **Communication** (Mails, Agenda, Tâches, Contacts), **Personnel & foyer**
+  (Dossiers et leur arbre), **Intégrations** (Wiki, HuggingFace) et **Administration** (Administration,
+  Journaux, Paramètres). Le groupe de la page ouverte est toujours déplié ; les autres gardent le choix de
+  chacun. Les libellés sont ceux des thèmes de Paramètres.
+- **Journaux** a enfin une entrée de menu (admin) : il n'était atteignable que depuis Paramètres.
+- **Réception des docs** garde un seul nom et une seule place (Intégrations › Wiki), avec ou sans BookStack.
+- Paramètres : **HuggingFace** passe dans Intégrations, **Demandes Mise à jour internet** dans Sécurité & accès.
+- Le lien vers le dossier « Devenir parent » depuis Paramètres est construit depuis les dossiers existants ;
+  s'il n'est pas installé, c'est dit, au lieu d'un lien mort.
+
+### Refus assumés
+- La page **Administration** reste ouverte au rôle utilisateur : elle porte l'aide à la déclaration
+  (décision v1.147.0). Doublons et Rangement restent réservés aux admins, dans le groupe Documents.
+- Le pied de menu « Ollama · Tika · pgvector », texte figé sans lien avec l'état réel, est retiré : les
+  voyants de l'en-tête font foi.
+
+### Pour les développeurs
+- Le menu est une donnée pure (`components/layout/menuDefinition.ts`) testée contre les routes d'`App.tsx` :
+  une route sans entrée ou une entrée sans route fait échouer la suite. Les 7 thèmes vivent dans
+  `utils/themes.ts`, partagé avec Paramètres. Plan : `docs/plan-coherence-structure-2026-12.md`, étape 7.
+
+---
+
 ## [v1.289.0] — 2026-12-05 — Un traitement par partage : tout, texte sans IA, ou catalogue seul
 
 ### Ajouté

@@ -1,6 +1,6 @@
 # ROADMAP — Matothèque
 
-> **Version du code** : 1.289.0 (lue dans `VERSION`) · **Version prod** : voir `/api/version` sur le LXC « docker » (192.168.42.83) · **Date** : 05/12/2026.
+> **Version du code** : 1.291.0 (lue dans `VERSION`) · **Version prod** : voir `/api/version` sur le LXC « docker » (192.168.42.83) · **Date** : 05/12/2026.
 > Le numéro affiché sous « Matothèque » en haut à gauche de l'appli se compare à `VERSION` : un écart signifie que la prod est en retard.
 > Historique (séances d'usage, anciennes phases, chantiers cadrés en détail) : [docs/roadmap-archive.md](docs/roadmap-archive.md). Le [CHANGELOG](CHANGELOG.md) fait foi pour les versions.
 
@@ -596,12 +596,12 @@ Déploiement, sauvegardes, journaux, performance, paramètres, cohérence du cod
 - [ ] 3. En-têtes web (CSP, frame-ancestors…), `SECRET_KEY` hors du volume sauvegardé, dépendances montées + `pip-audit` en CI
 
 **Lot B — Vérité documentaire**
-- [ ] 4. Plans : bandeau d'état sur les 49 plans, 7 en-têtes faux corrigés, doublons fusionnés (HF, Logs, BookStack), README réécrit
-- [ ] 5. ROADMAP rangée par thème (Fait / En cours / À faire / Idées), « Sessions » déplacées dans `docs/roadmap-archive.md`
-- [ ] 6. CLAUDE.md remis au niveau du code (modules par thème, sources de vérité, flux sans n8n, règles de mémoire)
+- [x] 4. Plans : bandeau d'état sur les 49 plans, 7 en-têtes faux corrigés, doublons fusionnés (HF, Logs, BookStack), README réécrit — **v1.291.0**
+- [x] 5. ROADMAP rangée par thème (Fait / En cours / À faire / Idées), « Sessions » déplacées dans `docs/roadmap-archive.md` — **v1.291.0**
+- [x] 6. CLAUDE.md remis au niveau du code (modules par thème, sources de vérité, flux sans n8n, règles de mémoire) — **v1.291.0**
 
 **Lot C — Frontend : navigation et modèles de vue**
-- [ ] 7. Menu principal par thèmes (comme Paramètres), Journaux visibles, un seul nom par page 🧑‍⚖️ menu cible à valider
+- [x] 7. Menu principal par thèmes (comme Paramètres), Journaux visibles, un seul nom par page — **v1.290.0** (menu cible du plan appliqué ; Administration reste ouverte aux utilisateurs)
 - [ ] 8. Un seul explorateur de dossiers (SmbFolderPicker, IndexedDocsTree, PartagesSource, IndexedFolders → maquette A)
 - [ ] 9. Une carte document, une confirmation, une fonction de taille, un helper glisser-déposer
 - [ ] 10. Code mort (7 composants, 4 hooks, chaîne d'upload, `organizeApi` + 15 méthodes), `models/__init__` complet, 2 endpoints sans client
