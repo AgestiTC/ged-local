@@ -9,7 +9,7 @@ import { Link } from 'react-router-dom'
 import { ArrowRight, Loader2 } from 'lucide-react'
 import { inventaireApi, type BilanNommage } from '../../api/inventaire'
 import { nombre, tailleLisible } from '../../utils/formatInventaire'
-import Barre from './Barre'
+import Barre from '../explorateur/Barre'
 import { lienPlan } from './choixRangement'
 
 export function pourcent(part: number, total: number): number {

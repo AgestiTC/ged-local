@@ -1700,8 +1700,11 @@ class TestValidationReglages:
     @pytest.mark.asyncio
     async def test_passage_a_geco_revalide_le_defaut_d_environnement(self, appli, liste_ok, ecriture_geco_ok,
                                                                     monkeypatch):
-        monkeypatch.setattr("routers.system.settings", SimpleNamespace(ollama_model_default=GECO,
-                                                                        **{}), raising=False)
+        from services import runtime_config
+        # Seul le DÉFAUT d'environnement est un modèle GECO (la base, elle, n'en porte pas).
+        vrai = runtime_config.default_value
+        monkeypatch.setattr(runtime_config, "default_value",
+                            lambda cle: GECO if cle == "default_model" else vrai(cle))
         resp = await _put(appli, ia_destination="geco", geco_modele=GECO)
         assert resp.status_code == 422 and "environnement" in resp.json()["detail"]
 

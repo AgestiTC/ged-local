@@ -1199,17 +1199,15 @@ async def _prewarm_scheduler() -> None:
     Best effort : Ollama injoignable ou modèle absent ⇒ on log et on réessaie au tour suivant,
     jamais d'arrêt du planificateur. Cf. mémoire cold-load — approche à améliorer plus tard.
     """
-    from config import get_settings
     from services import runtime_config
     from services.ollama_service import OllamaService
 
-    settings = get_settings()
     ollama = OllamaService()
     await asyncio.sleep(30)   # laisse le démarrage se stabiliser avant de charger un gros modèle
     while True:
         # Réglable À CHAUD (Paramètres) : sur un GPU PARTAGÉ (JARVIS/FOULEE), on peut couper le prewarm
         # pour rendre la VRAM. Relu à chaque cycle → activer/désactiver depuis l'UI prend effet sans
-        # redémarrage. (Le défaut vient de l'env `OLLAMA_PREWARM_ENABLED`.)
+        # redémarrage. (Le défaut est « activé » ; la base porte le choix.)
         if runtime_config.prewarm_actif():
             modele = runtime_config.model_for("rapport")
             try:
@@ -1219,7 +1217,7 @@ async def _prewarm_scheduler() -> None:
                         log.info("Modèle de rapport pré-chargé (maintenu chaud)", modele=modele)
             except Exception as e:  # noqa: BLE001 — ne jamais laisser le prewarm tuer le worker
                 log.warning("Pré-chargement — cycle en erreur", erreur=str(e) or type(e).__name__)
-        minutes = max(settings.ollama_prewarm_minutes, 1.0)
+        minutes = runtime_config.prewarm_minutes()
         await asyncio.sleep(minutes * 60)
 
 

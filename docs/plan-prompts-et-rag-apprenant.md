@@ -155,7 +155,7 @@ ne rien inventer, en français) — une version modifiée doit garder celles de 
 > simulation d'abord. **Attention** : les catégories `candidature`, `CV`, `lettre de motivation`,
 > `lettre de candidature` existent — elles restent hors de tout jeu de test.
 
-> **État de B0 (13/11/2026)** : outil livré (`scripts/mesurer_rag.py`, `backend/utils/mesure_rag.py`).
+> **État de B0 (13/11/2026)** : outil livré (`scripts/mesurer_rag.py`, `backend/outils/mesure_rag.py`).
 > Jeu de 30 questions validé par Thomas, rangé HORS DU DÉPÔT :
 > `C:\Users\User\Documents\code-claude-\matotheque-mesures\rag-jeu-reference.json`. **Point zéro pas
 > encore mesuré** : la recherche en prod exige un jeton d'automate (401 sans).
@@ -191,7 +191,7 @@ portent sur des documents non sensibles (règle : jamais d'offres ni de document
 - essayer la fusion **RRF** contre la somme pondérée actuelle, **mesurée par B0**.
 
 > **État de B0/B1 (19/11/2026)** : point zéro mesuré SANS jeton, en processus dans un conteneur du
-> backend (`python -m utils.mesure_rag_processus jeu.json [--fusion rrf]` ; embeddings des questions
+> backend (`python -m outils.mesure_rag_processus jeu.json [--fusion rrf]` ; embeddings des questions
 > précalculés pour juger le classement, pas la latence) : rappel@5 0,467 · rappel@10 0,467 · MRR 0,362.
 > Après B1 (RRF + nom de fichier par trigrammes + métadonnées « au moins un mot » + sens ; `absent` exclus ;
 > cosinus du gate sur le préfixe 1024-d) : **0,533 · 0,567 · 0,417**, 0,1 à 0,3 s par recherche. Écartés
@@ -244,7 +244,7 @@ disparaître un document), réversible, et **gardé seulement si B0 montre un ga
 > 0,3·tanh(vote)). Appliqué dans `routers/search.search` (avant le tri « pertinents d'abord » ; gate
 > inchangé ; `question` = la question d'origine pour le chat), et dans `qa_service.repondre`. Réglage
 > `rag_apprentissage` (« 0 » par défaut) ; case dans Journaux (admin) avec le bilan. Mesure :
-> `python -m utils.mesure_rag_processus jeu.json --apprentissage` vs `--sans-apprentissage`.
+> `python -m outils.mesure_rag_processus jeu.json --apprentissage` vs `--sans-apprentissage`.
 > **Au 20/11 : 0 question et 0 retour en prod** — rien à mesurer ; le jeu de référence de B0 n'a pas de
 > retours, il faudra juger les sources de ses questions (ou de vraies questions proches) pour voir un effet.
 > Vérifié sur PostgreSQL jetable (vraie recherche plein texte) : jugé pertinent 3e → 1er, hors sujet 1er → 3e.

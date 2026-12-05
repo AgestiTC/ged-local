@@ -25,6 +25,7 @@ from email.parser import BytesParser
 from email.utils import formataddr, formatdate, getaddresses, make_msgid, parseaddr
 
 from logger import get_logger
+from services.destination_publique import verifier_hote_sync
 
 log = get_logger(__name__)
 
@@ -282,7 +283,8 @@ async def rediger(entetes: dict, *, personne: str, consigne: str | None, appel=N
     if est_geco(modele):
         raise ErreurReponse("L'usage « rapport » désigne un modèle GECO : un mail ne part jamais vers GECO. "
                             "Choisissez un modèle local pour cet usage, ou écrivez la réponse vous-même.")
-    prompt = prompts.rendre(CLE_PROMPT, personne=personne or "la personne", mail=texte_pour_ia(entetes),
+    prompt = prompts.rendre_cadre(CLE_PROMPT, personne=personne or "la personne",
+                                  mail=prompts.encadrer_donnee(texte_pour_ia(entetes), "mail"),
                             consigne=(consigne or "").strip()[:1000] or "(aucune : réponds simplement et poliment)")
     try:
         texte = nettoyer_redaction(await (appel or _appel_ollama)(prompt, modele), personne)
@@ -347,6 +349,7 @@ def _envoyer_sync(smtp: tuple, verifier: bool, identifiant: str, secret: str, ms
                   expediteur: str) -> None:
     from services.mail import connexion
     hote, port, chiffrement = smtp
+    verifier_hote_sync(hote, int(port))   # garde anti-SSRF (liste blanche : reseau_hotes_autorises)
     ctx = connexion._contexte(verifier)
     if chiffrement == "ssl":
         s = smtplib.SMTP_SSL(hote, port, context=ctx, timeout=connexion.DELAI_S)

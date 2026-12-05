@@ -221,7 +221,7 @@ def _budget_analyse(instructions: str | None, colonnes: list[str], exigences: st
     le cadre, la réponse attendue (≈ 120 tokens par critère), les consignes (présentes deux fois) et
     les exigences du marché. `num_ctx` = 0 (défaut du serveur, inconnu) → hypothèse prudente de 8 192.
     """
-    num_ctx = settings.ollama_num_ctx or 8192
+    num_ctx = runtime_config.num_ctx() or 8192
     tokens_consignes = (2 * len(instructions or "") + len(exigences or "")) // CHARS_PAR_TOKEN
     reserve = TOKENS_CADRE + TOKENS_REPONSE_PAR_COLONNE * max(len(colonnes), 1) + tokens_consignes
     return max(6_000, min(BUDGET_ANALYSE, (num_ctx - reserve) * CHARS_PAR_TOKEN))
@@ -283,11 +283,13 @@ async def _deduire_colonnes(
         "réponse : n'évalue rien, ne rédige rien.\n\n"
     ) if instructions and instructions.strip() else ""
 
+    # Format JSON EN FIN de prompt (ancrage voulu) : le cadre « donnée non fiable » part en message système.
     prompt = prompts.rendre("comparatif.criteres", consignes=consignes, contexte=contexte)   # registre (prompts A3c)
 
     for essai in range(1, ESSAIS_ANALYSE + 1):
         try:
-            reponse = await ollama.generate(prompt, model=model, format="json", num_predict=TOKENS_CRITERES_MAX)
+            reponse = await ollama.generate(prompt, model=model, format="json", num_predict=TOKENS_CRITERES_MAX,
+                                           system=prompts.CADRE_DONNEE)
         except ErreurGeco:
             raise   # ErreurGeco : un refus définitif de GECO n'est jamais avalé (ni 2e essai : un renvoi renverrait le contenu)
         except Exception as e:  # noqa: BLE001 — appel KO : repli explicite ci-dessous
@@ -354,6 +356,8 @@ async def _analyser_groupe(
         "la réponse reste uniquement cet objet JSON."
     ) if consignes else ""
 
+    # Les consignes sont EN TÊTE et le format JSON EN FIN de prompt (ancrage voulu, cf. tests) : le cadre
+    # « donnée non fiable » part donc dans le message système, pas collé au bout du prompt.
     prompt = prompts.rendre(   # registre (prompts A3c)
         "comparatif.colonnes", consignes=consignes, bloc_exigences=bloc_exigences, nom_groupe=nom_groupe,
         contexte_docs=contexte_docs, champs="\n".join(f'  "{c}": "valeur"' for c in colonnes),
@@ -366,6 +370,7 @@ async def _analyser_groupe(
     for essai in range(1, ESSAIS_ANALYSE + 1):
         try:
             reponse = await ollama.generate(prompt, model=model, format="json", num_predict=plafond_valeurs(len(colonnes)),
+                                           system=prompts.CADRE_DONNEE,
                                            **({"options": options} if options else {}))
         except ErreurGeco:
             raise   # ErreurGeco : un refus définitif de GECO n'est jamais avalé (ni 2e essai : un renvoi renverrait le contenu)
@@ -467,7 +472,7 @@ async def _synthetiser_ecarts(
     tableau = _construire_markdown(colonnes, groupes_data, synthese=None, titre=None)
     instructions_str = f"\nAttentes de l'utilisateur : {instructions}" if instructions else ""
 
-    prompt = prompts.rendre("comparatif.ecarts", tableau=tableau, attentes=instructions_str)   # registre (prompts A3c)
+    prompt = prompts.rendre_cadre("comparatif.ecarts", tableau=tableau, attentes=instructions_str)   # registre (prompts A3c)
 
     try:
         reponse = await ollama.generate(prompt, model=model, num_predict=TOKENS_ECARTS_MAX)

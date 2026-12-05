@@ -30,6 +30,10 @@ const CHAMPS = [
   { cle: 'oidc_groupe_utilisateurs', label: 'Groupe des utilisateurs', placeholder: 'matotheque-utilisateurs', aide: '' },
   { cle: 'auth_session_inactivite_heures', label: 'Session : inactivité maximale (heures)', placeholder: '12', aide: '' },
   { cle: 'auth_session_max_jours', label: 'Session : durée maximale (jours)', placeholder: '7', aide: '' },
+  { cle: 'reseau_hotes_autorises', label: 'Hôtes du réseau local autorisés', placeholder: '192.168.42.200, nas.maison',
+    aide: 'IMAP, CalDAV, iCal du NAS… ; vide = seuls les hôtes publics. Séparés par des virgules.' },
+  { cle: 'proxys_confiance', label: 'Proxys de confiance', placeholder: '172.18.0.0/16',
+    aide: "Adresses ou réseaux des proxys dont l'en-tête X-Forwarded-For est cru (limite de connexion par adresse) ; vide = l'adresse du pair." },
 ] as const
 
 type Cle = typeof CHAMPS[number]['cle']

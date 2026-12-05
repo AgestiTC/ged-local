@@ -29,7 +29,6 @@ Accès de secours : `python -m outils.auth --suspendre 2h` (sur le LXC, jamais p
 `SUSPENSION_MAX` : une valeur corrompue ou posée à la main ne peut pas ouvrir l'API pour des années.
 """
 
-import os
 import re
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
@@ -40,6 +39,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import select
 from starlette.routing import Match
 
+from config import get_settings
 from logger import get_logger
 from models.config import Config
 from services import jetons_api, oidc_service, runtime_config
@@ -219,7 +219,7 @@ REGLES: list[tuple[str, str, str]] = [
 
     # — Rapports, prompts, templates, consignes : lecture = utilisateur ; modification = admin —
     ("GET", "/api/rapports", UTILISATEUR), ("GET", "/api/rapports/{rapport_id}", UTILISATEUR),
-    ("*", "/api/rapports/*", ADMIN),                       # purge / suppression de l'historique — prudence
+    ("*", "/api/rapports/*", ADMIN),                       # suppression de l'historique — prudence
     ("GET", "/api/prompts", UTILISATEUR), ("POST", "/api/prompts/relire", UTILISATEUR),
     ("*", "/api/prompts", ADMIN), ("*", "/api/prompts/*", ADMIN),   # gestion des presets (Paramètres) — prudence
     ("GET", "/api/templates", UTILISATEUR), ("GET", "/api/templates/*", UTILISATEUR),
@@ -304,7 +304,7 @@ def _modele_de_route(request: Request) -> str | None:
 
 def origines_cors() -> list[str]:
     """Origines autorisées (CORS_ORIGINS, sinon valeurs de développement) — partagée avec le CORS de main.py."""
-    env = os.environ.get("CORS_ORIGINS", "")
+    env = get_settings().cors_origins
     if env:
         return [o.strip() for o in env.split(",") if o.strip()]
     return ["http://localhost:3001", "http://localhost:3003", "http://localhost:5173"]
@@ -385,6 +385,30 @@ async def suspension_jusqua(db) -> datetime | None:
     """Fin de la suspension de secours si elle est active, sinon None (lue EN BASE, jamais en cache)."""
     valeur = (await db.execute(select(Config.valeur).where(Config.cle == CLE_SUSPENSION))).scalar_one_or_none()
     return lire_echeance(valeur)
+
+
+# ─── Authentification éteinte : jamais en silence ─────────────────────────────
+
+ALERTE_AUTH_ETEINTE = "authentification éteinte"
+
+
+async def signaler_auth_eteinte(db) -> bool:
+    """
+    Au démarrage : si `auth_active` est faux, journalise un AVERTISSEMENT et notifie les administrateurs
+    (une notification non lue par clé : deux workers qui démarrent n'en font qu'une). Rend vrai si
+    l'authentification est éteinte. N'écrit rien et ne modifie rien d'autre : le défaut reste inchangé.
+    """
+    if oidc_service.auth_active():
+        return False
+    log.warning("Authentification ÉTEINTE (auth_active faux) : toute l'API est ouverte à qui joint le serveur")
+    from services.notifier import Evenement, notifier
+    await notifier(db, Evenement(
+        type="auth_eteinte", cle="auth-eteinte", titre="Authentification éteinte",
+        contenu=("L'authentification est éteinte : toute l'API est ouverte à quiconque joint le serveur. "
+                 "Activez-la dans Paramètres › Authentification."),
+        lien="/settings?section=set-authentification"))
+    await db.commit()
+    return True
 
 
 # ─── Le contrôle ──────────────────────────────────────────────────────────────

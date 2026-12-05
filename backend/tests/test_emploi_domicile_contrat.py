@@ -264,10 +264,10 @@ async def test_contrat_signe_protege_de_la_regeneration(client, intervenant):
 
 @pytest.mark.asyncio
 async def test_bareme_saisi_active_les_controles(client, intervenant, db_session):
-    from models.config import Config
+    from services import runtime_config
 
-    db_session.add(Config(cle="bareme_smic_horaire", valeur="12.00"))
-    db_session.add(Config(cle="bareme_verifie_le", valeur="2026-09-09"))
+    # Le barème se lit désormais par runtime_config (base + cache), comme tous les réglages.
+    await runtime_config.set_many(db_session, {"bareme_smic_horaire": "12.00", "bareme_verifie_le": "2026-09-09"})
     await db_session.commit()
 
     async with client as c:

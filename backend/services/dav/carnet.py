@@ -13,7 +13,11 @@ from xml.etree import ElementTree as ET
 
 import httpx
 
+from logger import get_logger
 from services.dav.client import DELAI_S, NS, ErreurDav, _message_erreur
+from services.destination_publique import MESSAGE_UNIFORME, DestinationInterdite, crochet_requete
+
+log = get_logger(__name__)
 
 TAILLE_MAX = 20_000_000      # un carnet de quelques milliers de fiches avec photos
 
@@ -30,10 +34,21 @@ class ConflitDav(ErreurDav):
     """La fiche a changé sur le serveur depuis la dernière synchro (412)."""
 
 
+async def _garde(request: httpx.Request) -> None:
+    """Garde anti-SSRF (rejouée à chaque redirection). Un refus devient une erreur de connexion ordinaire,
+    donc le même message qu'un serveur injoignable (« Connexion impossible. »)."""
+    try:
+        await crochet_requete(request)
+    except DestinationInterdite as e:
+        log.warning("CalDAV/CardDAV refusé par le garde réseau", motif=str(e))
+        raise httpx.ConnectError(MESSAGE_UNIFORME, request=request) from e
+
+
 def client(identifiant: str, secret: str | None, verifier_tls: bool = True,
            transport: httpx.AsyncBaseTransport | None = None) -> httpx.AsyncClient:
     return httpx.AsyncClient(auth=(identifiant, secret or ""), verify=verifier_tls, timeout=DELAI_S,
-                             follow_redirects=True, transport=transport or TRANSPORT)
+                             follow_redirects=True, transport=transport or TRANSPORT,
+                             event_hooks={"request": [_garde]})
 
 
 def analyser_report(corps: bytes, base: str) -> list[dict]:

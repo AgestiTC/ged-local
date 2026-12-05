@@ -54,6 +54,7 @@ class ConfigUpdate(BaseModel):
     comfyui_url: str | None = None          # ComfyUI de PC-GAME (musique)
     musique_vram_min_go: str | None = None  # Gio libres requis pour lancer un morceau
     voxtral_proxy_url: str | None = None    # proxy Voxtral de PC-GAME (dictée, sommeil)
+    voxtral_modele: str | None = None       # identifiant de modèle envoyé au proxy Voxtral (« whisper-1 »)
     ollama_url: str | None = None
     # Ollama en direct, pour le SEUL téléchargement de modèles : la passerelle ne relaie pas
     # `/api/pull`. Vide = on retombe sur l'adresse d'environnement d'Ollama.
@@ -120,6 +121,8 @@ class ConfigUpdate(BaseModel):
     mailjet_api_key: str | None = None
     ms_oauth_client_id: str | None = None
     mail_releve_minutes: str | None = None
+    proxys_confiance: str | None = None   # proxys dont X-Forwarded-For est cru (limite de connexion par IP)
+    reseau_hotes_autorises: str | None = None   # liste blanche LAN du garde anti-SSRF (admin)
     ms_oauth_tenant: str | None = None
     ms_oauth_client_secret: str | None = None
     ms_oauth_redirect_uri: str | None = None
@@ -302,7 +305,7 @@ async def _valider_reglages_ia(envoye: dict[str, str], request: Request) -> None
         elif apres(cle):
             noms_a_controler[cle] = [apres(cle)]
     if vers_geco:
-        noms_a_controler["default_model (défaut d'environnement)"] = [settings.ollama_model_default or ""]
+        noms_a_controler["default_model (défaut d'environnement)"] = [runtime_config.default_value("default_model") or ""]
 
     if "modeles_externes_url" in envoye and not (envoye["modeles_externes_url"] or "").strip() and vers_geco:
         raise HTTPException(status_code=422, detail="modeles_externes_url ne peut pas être vidée tant que l'IA "
@@ -1078,12 +1081,12 @@ def _usages_effectifs() -> dict[str, str]:
     llama3.1 comme « modèle d'embeddings inadapté » alors que la recherche n'y touche jamais.
     """
     usages = {u: runtime_config.model_for(u) for u in ("rapport", "chat", "enrichissement", "resume_modele")}
-    usages["embeddings"] = runtime_config.usage_model("embeddings") or settings.ollama_model_embedding
+    usages["embeddings"] = runtime_config.modele_embeddings()
     # Repli des embeddings : DORMANT depuis l'étape 5 du plan lots IA — l'indexation ne bascule plus
     # dessus (768 dimensions contre les 4096 stockées, vecteurs incomparables à ceux de la recherche).
     # On le garde pourtant déclaré ici : sans cette ligne, nomic-embed-text passerait pour « non
     # utilisé » et deviendrait candidat à la suppression (protection inchangée).
-    usages["embeddings_repli"] = settings.ollama_model_embedding_fallback
+    usages["embeddings_repli"] = runtime_config.modele_embeddings_repli()
     usages["vision"] = runtime_config.usage_model("vision") or runtime_config.effective("vision_model")
     return usages
 
@@ -1108,8 +1111,8 @@ async def diagnostic_ia(
         raise HTTPException(status_code=503, detail=f"Ollama injoignable : {motif(exc)}")
 
     usages = _usages_effectifs()
-    constats = diag.analyser(faits, usages, vram_go, settings.ollama_pinned_model or "",
-                             num_ctx=settings.ollama_num_ctx)
+    constats = diag.analyser(faits, usages, vram_go, runtime_config.modele_epingle(),
+                             num_ctx=runtime_config.num_ctx())
     systeme, utilisateur = diag.prompt_synthese_locale(faits, usages, constats, vram_go, ram_go, gpu)
     return {
         **faits,
@@ -1169,8 +1172,8 @@ async def reevaluer_modeles(
         raise HTTPException(status_code=503, detail=f"Ollama injoignable : {motif(exc)}")
 
     usages = _usages_effectifs()
-    constats = diag.constats_dict(diag.analyser(faits, usages, vram_go, settings.ollama_pinned_model or "",
-                                                num_ctx=settings.ollama_num_ctx))
+    constats = diag.constats_dict(diag.analyser(faits, usages, vram_go, runtime_config.modele_epingle(),
+                                                num_ctx=runtime_config.num_ctx()))
     charges = {c["nom"]: c for c in faits["charges"]}
     maintenant = datetime.now(timezone.utc)
     evaluations = {}

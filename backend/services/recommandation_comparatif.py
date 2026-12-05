@@ -61,7 +61,7 @@ def construire_prompt(tableau_md: str, noms: list[str], classement_md: str | Non
     bloc_synthese = f"=== SYNTHÈSE DES ÉCARTS ===\n{synthese.strip()}\n\n" if synthese else ""
     liste_noms = ", ".join(f'"{n}"' for n in noms)
     from services import prompts
-    return prompts.rendre(   # registre (prompts A3c)
+    return prompts.rendre_cadre(   # registre (prompts A3c)
         "comparatif.recommandation", consignes=consignes, tableau=tableau_md[:MAX_CHARS_TABLEAU],
         bloc_classement=bloc_classement, bloc_synthese=bloc_synthese, liste_noms=liste_noms, max_puces=MAX_PUCES)
 

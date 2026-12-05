@@ -6,6 +6,161 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.296.0] — 2026-12-05 — Une seule source de configuration
+
+### Corrigé
+- **Barème emploi à domicile** (SMIC horaire, minimum garanti, date de vérification) : saisi dans Paramètres,
+  il n'était **jamais enregistré** (clés inconnues du registre de configuration, écriture ignorée en
+  silence). Il est à **ressaisir une fois** ; les contrôles de contrat s'activent ensuite.
+
+### Changé
+- **« Base > env » partout** : le modèle par défaut, le modèle d'embeddings, `num_ctx`, `keep_alive`, le
+  modèle épinglé, le délai Ollama et le préchauffage se lisent au moment de l'appel via le registre de
+  configuration. Changer `default_model` dans Paramètres agit sans redémarrage, y compris pour les
+  générations qui ne précisent pas de modèle.
+- **Préchauffage (prewarm) coupé par défaut**, conformément à la décision du 29/09 (il causait les évictions
+  nocturnes) ; la base peut le rallumer. Le modèle de vision prend `OLLAMA_MODEL_OCR` pour défaut ; la
+  dictée vidéo utilise une clé `voxtral_modele` (défaut `whisper-1`) au lieu d'un nom en dur.
+- **Journal de démarrage « Configuration effective »** : Tika, Ollama, AIGUILLEUR, modèles, chacun avec sa
+  source (base ou défaut), URL sans identifiant ni paramètre.
+- Variables d'environnement lues directement (`CORS_ORIGINS`, `SYNOLOGY_TLS_NON_VERIFIE`, `AI_PROJECT`, `TZ`)
+  passent par la configuration typée ; `OLLAMA_MODEL_FAST` et `OLLAMA_PREWARM_ENABLED` disparaissent (sans
+  effet : ignorées si encore présentes) ; les exemples remplacent `mixtral` par `llama3.1`.
+
+### Étapes applicatives
+- Ressaisir le barème dans Paramètres › Emploi à domicile.
+- Vérifier dans Paramètres › Services & modèles IA que `vision_model` vaut bien `qwen2.5vl:7b` et que
+  `default_model` est le modèle voulu (il est désormais suivi partout).
+
+### Pour les développeurs
+- `tests/test_config_unique.py` échoue si un champ de `Settings` n'a plus de lecteur, si `settings.ollama_*`
+  ou `os.environ` réapparaît hors de `config.py`/`runtime_config.py`. `utils/fuseau.py` est le seul
+  helper de fuseau. Plan : `docs/plan-coherence-structure-2026-12.md`, étape 13.
+
+---
+
+## [v1.295.0] — 2026-12-05 — En-têtes web, clé de chiffrement, dépendances à jour
+
+### Sécurité
+- **En-têtes de sécurité** servis par le frontend : `Referrer-Policy`, `Permissions-Policy` (caméra et micro
+  pour l'application seule, pas de géolocalisation), `X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options`.
+  Une **politique de contenu (CSP)** est posée en **mode observation** (`Content-Security-Policy-Report-Only`) :
+  le navigateur signale dans sa console ce qu'elle bloquerait, sans rien bloquer. Elle passera en mode bloquant
+  après vérification des consoles sur les deux routes (aperçu PDF, diaporama, wiki, mails, caméra, dictée).
+- **Clé de chiffrement des identifiants** : peut venir d'un secret Docker (`SECRET_KEY_FILE`), sinon de
+  `SECRET_KEY`, sinon du fichier `storage/.secret.key`, désormais écrit et relu en `0600`. Si une source est
+  configurée mais vide ou illisible, le backend **refuse de démarrer** plutôt que de générer une clé neuve qui
+  rendrait tous les identifiants illisibles. Un déchiffrement impossible est journalisé en erreur.
+- **Dépendances montées** : FastAPI 0.136, Starlette 1.10, python-multipart 0.0.34, pydantic 2.14,
+  cryptography 51, WeasyPrint 70, PyMuPDF 1.26, Markdown 3.8 ; `pip-audit` ne signale plus rien sur l'image.
+  Les outils de développement (pytest, ruff, mypy) sortent de l'image de production (`requirements-dev.txt`).
+  En développement, PostgreSQL et Tika n'écoutent plus que sur `127.0.0.1`.
+
+### Refus assumés
+- **FastAPI reste sous 0.137** : au-delà, les routes ne sont plus aplaties et le contrôle d'accès par route
+  (`services/acces.py`) serait faussé. Un test (`test_routes_aplaties.py`) échoue si cette hypothèse tombe.
+- `frame-ancestors 'self'` et non `'none'` : l'aperçu PDF de la GED est une iframe de la même origine.
+- HSTS reste à poser côté proxy TLS (NPMplus).
+
+### Étapes applicatives (à faire par l'admin, rien ne casse sans elles)
+- **Secret Docker de la clé** : procédure en tête de `docker-compose.proxmox.yml` (copier la clé actuelle,
+  jamais en générer une autre ; `diff` sans sortie avant de décommenter ; fichier lisible par l'uid 10001).
+- **CSP en bloquant** : après contrôle des consoles, remplacer `Content-Security-Policy-Report-Only` par
+  `Content-Security-Policy` dans `frontend/security-csp.conf`.
+
+### Pour les développeurs
+- Tests en conteneur : `docker build --target test …` (l'image de production n'a plus pytest), voir
+  DEVELOPMENT.md. Plan : `docs/plan-coherence-structure-2026-12.md`, étape 3.
+
+---
+
+## [v1.294.0] — 2026-12-05 — Sorties réseau sous garde, connexion limitée, alerte si l'authentification est éteinte
+
+### Sécurité
+- **Le serveur ne sonde plus le réseau local pour un utilisateur.** L'URL d'un agenda iCal, l'hôte d'une boîte
+  IMAP/SMTP ou d'un compte CalDAV/CardDAV n'est accepté que s'il est public, ou s'il figure dans la **liste
+  blanche** `Hôtes du réseau local autorisés` (Paramètres › Authentification, admin). Au premier démarrage,
+  cette liste est **pré-remplie** avec les hôtes du réseau déjà configurés (boîtes mail, comptes DAV, agendas
+  iCal) : rien de ce qui marchait ne cesse de marcher. Tout refus ou échec donne le même message,
+  « connexion impossible » : impossible de deviner quel port est ouvert.
+- **Tentatives de connexion limitées par adresse** : 20 par minute et par adresse IP (et 50 en attente), au
+  lieu d'une borne globale qu'un seul acteur pouvait saturer pour tout le monde. Derrière le proxy TLS, le
+  réglage `Proxys de confiance` dit quelles adresses posent `X-Forwarded-For`.
+- **Authentification éteinte = visible** : bandeau rouge dans l'interface, avertissement au démarrage,
+  notification à l'administrateur. Rien ne change au comportement : l'API reste ouverte tant que l'admin ne
+  l'active pas, mais plus en silence.
+- **Rôle et blocage relus à chaque requête** : retirer un droit ou bloquer un compte prend effet à la requête
+  suivante, plus à la session suivante.
+
+### Étape applicative (faite au déploiement)
+- `Proxys de confiance` = `172.16.0.0/12, 192.168.42.83` (réseaux Docker du LXC et NPMplus) : sans lui, tous
+  les visiteurs HTTPS partageraient le même compteur de connexions.
+- Relire la liste blanche pré-remplie dans Paramètres › Authentification et y ajouter les nouveaux hôtes LAN.
+
+### Refus assumés
+- La liste blanche est **par hôte**, tous ports et tous usages : c'est un périmètre de confiance, pas un
+  réglage par service. Un nom autorisé n'est pas re-vérifié à chaque résolution (rebinding DNS accepté).
+- Le défaut `auth_active` ne change pas.
+
+### Pour les développeurs
+- `services/destination_publique.verifier_hote` / `verifier_hote_sync` + `MESSAGE_UNIFORME` ;
+  `services/reseau_amorcage.py` (drapeau `reseau_hotes_autorises_seed_fait`) ; colonne `oidc_tentatives.ip`
+  ajoutée au démarrage ; `routers/auth.ip_source`. Plan : `docs/plan-coherence-structure-2026-12.md`, étape 2.
+
+---
+
+## [v1.293.0] — 2026-12-05 — Moins de code mort, un registre des modèles complet
+
+### Changé
+- **Frontend allégé** : sept composants jamais affichés (anciens explorateur de fichiers, zone de dépôt,
+  navigateur de catégories, barre de recherche, presets de prompt), quatre hooks et leurs tests, la chaîne
+  d'upload d'un store qui n'était plus appelée, et une quinzaine de méthodes d'API sans appelant sont
+  retirés. Aucun écran ne change ; le bundle perd quelques kilo-octets.
+- **Relancer l'extraction** d'une fiche ne tente plus de suivre le job depuis l'écran : l'avancement se lit
+  dans la file des tâches, comme pour les autres traitements.
+- **Deux routes sans client** sont retirées : la navigation dans un connecteur cloud et la purge de
+  l'historique des rapports. La synchronisation d'une seule liste de tâches reste et est documentée.
+
+### Corrigé
+- **Registre des modèles** : la table des regroupements n'était connue de la création du schéma que par un
+  effet de bord d'import. `models/__init__.py` exporte désormais tous les modèles et un test le vérifie dans
+  un processus neuf.
+
+### Pour les développeurs
+- `python scripts/exports_inutilises.py` liste les exports du frontend jamais importés (tient lieu de knip,
+  sortie 1 si la liste n'est pas vide ; `--types`, `--methodes` pour le détail). Les outils de mesure du RAG
+  passent de `backend/utils/` à `backend/outils/`. Plan : `docs/plan-coherence-structure-2026-12.md`, étape 10.
+
+---
+
+## [v1.292.0] — 2026-12-05 — Contenus non fiables : export PDF, archives ZIP, cadre des prompts
+
+### Sécurité
+- **Export PDF** : le rendu n'accède plus à aucune ressource extérieure au document. Un Markdown qui
+  contenait `<img src="file:///…">` ou un `<link rel="attachment">` pouvait faire lire un fichier du serveur
+  par le moteur PDF : toute URL autre que `data:` est désormais refusée, le HTML issu du Markdown est assaini
+  (balises et attributs actifs retirés, liens `http(s)` seulement, images intégrées seulement), le titre est
+  échappé en HTML comme en CSS.
+- **Archives ZIP** : l'antivirus examine l'archive AVANT Tika, comme pour les fichiers simples. Une archive
+  infectée est refusée et supprimée ; une archive que l'antivirus n'a pas pu examiner (trop grosse, service
+  injoignable) est refusée aussi, rien n'est indexé. Le motif est visible dans la file des tâches.
+- **Prompts** : tout contenu venu de l'extérieur (document, mail, page web, fiche de modèle…) est présenté au
+  modèle comme une **donnée non fiable**, entre délimiteurs, avec la consigne de ne jamais suivre une
+  instruction qu'il contiendrait. Le cadre s'ajoute après le texte du prompt, qu'il soit d'origine ou retouché
+  dans Paramètres : une retouche ne peut pas le retirer. Une trentaine de prompts sont couverts (rapport,
+  chat, mails, Q&R, comparatif, grille, modèle, présentation, scans, dossiers, HuggingFace).
+
+### Refus assumés
+- Antivirus **désactivé** par la configuration : les archives passent, mais c'est journalisé à chaque fois.
+- Le cadre des prompts est une couche de défense, pas une garantie : un modèle peut toujours se laisser
+  influencer. Il n'a aucun outil, et rangements comme envois exigent un clic humain.
+
+### Pour les développeurs
+- Nouvelle dépendance `nh3` (assainisseur HTML). Module `services/pdf_securite.py` testable sans WeasyPrint ;
+  le rendu réel est testé dans le conteneur. Plan : `docs/plan-coherence-structure-2026-12.md`, étape 1.
+
+---
+
 ## [v1.291.0] — 2026-12-05 — La documentation de pilotage dit vrai : plans, ROADMAP, CLAUDE.md
 
 ### Changé (documentation seule, aucun changement de comportement)

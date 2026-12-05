@@ -21,7 +21,11 @@ from xml.etree import ElementTree as ET
 
 import httpx
 
+from logger import get_logger
+from services.destination_publique import MESSAGE_UNIFORME, DestinationInterdite, crochet_requete
 from utils.erreurs import motif
+
+log = get_logger(__name__)
 
 DAV, CALDAV, CARDDAV = "DAV:", "urn:ietf:params:xml:ns:caldav", "urn:ietf:params:xml:ns:carddav"
 NS = {"d": DAV, "c": CALDAV, "card": CARDDAV}
@@ -116,6 +120,10 @@ def analyser_collections(corps: bytes, base: str) -> list[Collection]:
 # ─── Réseau ───────────────────────────────────────────────────────────────────────────
 
 def _message_erreur(exc: Exception) -> str:
+    # Connexion impossible (refusée, délai, hôte inconnu) : UNE phrase, pour ne pas servir de scanneur.
+    certificat = "certificate" in str(exc).lower() or "CERTIFICATE_VERIFY_FAILED" in str(exc)
+    if isinstance(exc, (httpx.ConnectError, httpx.ConnectTimeout)) and not certificat:
+        return MESSAGE_UNIFORME
     texte = str(exc)
     if "CERTIFICATE_VERIFY_FAILED" in texte or "certificate" in texte.lower():
         return ("Certificat du serveur refusé (auto-signé ?). Sur le réseau local, cochez « Certificat "
@@ -161,8 +169,19 @@ async def decouvrir_adresse(url: str, identifiant: str, secret: str | None, veri
     """
     if not url.lower().startswith(("http://", "https://")):
         raise ErreurDav("Adresse http:// ou https:// attendue.")
+    try:
+        return await _decouvrir(url, identifiant, secret, verifier_tls, transport)
+    except DestinationInterdite as e:
+        log.warning("Découverte CalDAV refusée par le garde réseau", motif=str(e))
+        raise ErreurDav(MESSAGE_UNIFORME) from e
+
+
+async def _decouvrir(url: str, identifiant: str, secret: str | None, verifier_tls: bool,
+                     transport: httpx.AsyncBaseTransport | None) -> tuple[str, list[Collection]]:
+    # Garde anti-SSRF rejoué à chaque requête, redirections comprises (liste blanche : `reseau_hotes_autorises`).
     async with httpx.AsyncClient(auth=(identifiant, secret or ""), verify=verifier_tls, timeout=DELAI_S,
-                                 follow_redirects=True, transport=transport) as client:
+                                 follow_redirects=True, transport=transport,
+                                 event_hooks={"request": [crochet_requete]}) as client:
         try:
             corps = await _propfind(client, url, "0", _CORPS_PRINCIPAL)
         except ErreurMethode:

@@ -14,13 +14,13 @@ from __future__ import annotations
 
 import ipaddress
 import json
-import os
 import re
 import tempfile
 from collections.abc import AsyncIterator
 
 import httpx
 
+from config import get_settings
 from logger import get_logger
 from models.source import Source
 from services import crypto
@@ -52,7 +52,7 @@ def _verifier_tls(url: str) -> bool:
     Échappatoire, en connaissance de cause : `SYNOLOGY_TLS_NON_VERIFIE=1` (env) rétablit
     l'ancien comportement partout.
     """
-    if (os.environ.get("SYNOLOGY_TLS_NON_VERIFIE") or "").strip().lower() in ("1", "true", "oui", "yes"):
+    if (get_settings().synology_tls_non_verifie or "").strip().lower() in ("1", "true", "oui", "yes"):
         return False
     hote = httpx.URL(url).host or ""
     if hote.endswith(".local"):

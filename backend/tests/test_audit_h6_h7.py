@@ -6,6 +6,7 @@ Tests — audit du 28/09/2026, H6 (scans qui gelaient l'API) et H7 (Synology)
 
 import httpx
 import pytest
+from config import get_settings
 from httpx import ASGITransport, AsyncClient
 
 from services.connectors import synology
@@ -48,12 +49,12 @@ async def test_un_refus_d_extension_dit_lesquelles_sont_acceptees(db_session):
     ("https://81.250.10.20:5001", True),             # IP publique (relais) : vérifié
 ])
 def test_politique_de_certificat(url, verifie, monkeypatch):
-    monkeypatch.delenv("SYNOLOGY_TLS_NON_VERIFIE", raising=False)
+    monkeypatch.setattr(get_settings(), "synology_tls_non_verifie", "")
     assert synology._verifier_tls(url) is verifie
 
 
 def test_echappatoire_explicite(monkeypatch):
-    monkeypatch.setenv("SYNOLOGY_TLS_NON_VERIFIE", "1")
+    monkeypatch.setattr(get_settings(), "synology_tls_non_verifie", "1")
     assert synology._verifier_tls("https://monnas.synology.me:5001") is False
 
 

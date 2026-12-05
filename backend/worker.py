@@ -34,6 +34,7 @@ async def main() -> None:
         from services import runtime_config
         async with AsyncSessionLocal() as db:
             await runtime_config.load(db)
+        runtime_config.journaliser_effectif(log)
     except Exception as e:  # noqa: BLE001 — non bloquant
         log.warning("Config runtime non chargée (worker)", erreur=str(e))
 

@@ -15,7 +15,10 @@ import pytest
 from models.document import Document
 from services import job_handlers
 from services.extraction import ExtractionService, _enrichissement_exploitable
-from services.ollama_service import OllamaService, settings
+from config import get_settings
+from services.ollama_service import OllamaService
+
+settings = get_settings()  # le singleton que lit runtime_config à l'appel
 
 JSON_OK = '{"categorie": "rapport", "tags": ["formation"], "resume": "Un rapport."}'
 

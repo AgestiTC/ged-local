@@ -7,10 +7,12 @@ ou en DOCX (python-docx).
 Utilisé par les routers d'export et potentiellement en batch.
 """
 
+import html as _html
 from datetime import datetime
 from pathlib import Path
 
 from logger import get_logger
+from services import pdf_securite
 
 log = get_logger(__name__)
 
@@ -97,19 +99,19 @@ class ExportService:
         chemin_pdf = self.exports_dir / nom_fichier
 
         # Markdown → HTML
-        contenu_html = markdown.markdown(
+        contenu_html = pdf_securite.assainir_html(markdown.markdown(
             content,
             extensions=["tables", "fenced_code", "nl2br", "sane_lists"],
-        )
+        ))
 
         html_complet = HTML_TEMPLATE.format(
-            title=title,
+            title=_html.escape(title or "Rapport"),
             content=contenu_html,
             date=datetime.now().strftime("%d/%m/%Y à %H:%M"),
         )
 
         try:
-            HTML(string=html_complet).write_pdf(str(chemin_pdf))
+            HTML(string=html_complet, url_fetcher=pdf_securite.url_fetcher_data_seulement).write_pdf(str(chemin_pdf))
         except Exception as e:
             log.error("Erreur génération PDF weasyprint", erreur=str(e))
             raise RuntimeError(f"Erreur génération PDF : {e}") from e
@@ -262,18 +264,19 @@ def _html_document(titre: str, contenu_html: str, paysage: bool = False) -> str:
     """Assemble le HTML complet stylé pour l'export PDF (rendu soigné du Markdown)."""
     from datetime import datetime
     date_str = datetime.now().strftime("%d/%m/%Y à %H:%M")
-    titre_court = (titre or "Rapport").replace('"', "").strip()[:60]
+    titre_court = pdf_securite.titre_pour_css(titre)   # injecté dans le CSS : pas de guillemet ni `</style>`
+    titre_html = _html.escape(titre or "Rapport")      # injecté dans le HTML : jamais de balise
     # `.replace()` et non l'opérateur `%` : le CSS contient des `100%` que `%` prendrait pour
     # des specificateurs de format (TypeError).
     css = _PDF_CSS.replace("__TITRE_COURT__", titre_court)
     if paysage:   # tableaux larges (comparatif : une colonne par candidat) — 12/10/2026
         css = css.replace("size: A4;", "size: A4 landscape;")
     return f"""<!DOCTYPE html>
-<html lang="fr"><head><meta charset="UTF-8"><title>{titre}</title>
+<html lang="fr"><head><meta charset="UTF-8"><title>{titre_html}</title>
 <style>{css}</style></head>
 <body>
   <div class="doc-header">
-    <h1>{titre}</h1>
+    <h1>{titre_html}</h1>
     <div class="doc-meta">Matothèque · Rapport généré le {date_str}</div>
   </div>
   {contenu_html}
@@ -290,7 +293,11 @@ def rendre_pdf(contenu_md: str, titre: str, paysage: bool = False) -> bytes:
     import markdown as _markdown
     from weasyprint import HTML
 
-    contenu_html = _markdown.markdown(
+    # Le Markdown est une DONNÉE non fiable : HTML assaini, et WeasyPrint ne lit que `data:`.
+    contenu_html = pdf_securite.assainir_html(_markdown.markdown(
         contenu_md, extensions=["tables", "fenced_code", "nl2br", "sane_lists"],
-    )
-    return HTML(string=_html_document(titre, contenu_html, paysage)).write_pdf()
+    ))
+    return HTML(
+        string=_html_document(titre, contenu_html, paysage),
+        url_fetcher=pdf_securite.url_fetcher_data_seulement,
+    ).write_pdf()

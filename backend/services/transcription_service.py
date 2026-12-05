@@ -112,7 +112,7 @@ async def transcribe(file_path: str | Path) -> str:
 
     p = Path(file_path)
     ext = p.suffix.lstrip(".").lower()
-    model = (runtime_config.effective("transcription_model") or "whisper-1").strip()
+    model = runtime_config.effective("transcription_model").strip()
     langue = (runtime_config.effective("transcription_langue") or "").strip()
 
     data = {"model": model, "response_format": "json"}

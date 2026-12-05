@@ -27,6 +27,7 @@ from sqlalchemy import delete, select, text, update
 from database import AsyncSessionLocal
 from logger import get_logger
 from services import crypto
+from services.destination_publique import verifier_hote_sync
 from services.mail import connexion
 from services.mail import oauth_microsoft as msoauth
 from services.mail import indesirables, structure, tri
@@ -111,6 +112,7 @@ def _date_imap(d: datetime) -> str:
 
 
 def _connecter(hote, port, chiffrement, verifier, identifiant, secret):
+    verifier_hote_sync(hote, int(port))   # garde anti-SSRF (liste blanche : reseau_hotes_autorises)
     ctx = connexion._contexte(verifier)
     if chiffrement == "ssl":
         m = imaplib.IMAP4_SSL(hote, port, ssl_context=ctx, timeout=connexion.DELAI_S)

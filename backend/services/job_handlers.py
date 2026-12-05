@@ -321,6 +321,9 @@ async def handler_reprise_texte(ctx: JobContext) -> dict:
 
 
 # Ancien type de l'enrichissement : même travail, même chaîne.
+# Alias gardé (05/12/2026) : des jobs enrich/analyze créés avant le renommage en ia_enrich/ia_contenu
+# peuvent subsister en base ; plus aucun code n'en crée ; à retirer avec job_worker.py, documents.py,
+# rattrapage_nuit.py, file_ia.py, documents_erreurs.py quand plus aucun job de ces types n'est en file en prod.
 register("enrich")(handler_ia_enrich)
 handler_enrich = handler_ia_enrich
 
@@ -636,6 +639,9 @@ async def handler_ia_contenu(ctx: JobContext) -> dict:
 
 
 # Ancien type de l'analyse de contenu : même travail, même chaîne.
+# Alias gardé (05/12/2026) : des jobs enrich/analyze créés avant le renommage en ia_enrich/ia_contenu
+# peuvent subsister en base ; plus aucun code n'en crée ; à retirer avec job_worker.py, documents.py,
+# rattrapage_nuit.py, file_ia.py, documents_erreurs.py quand plus aucun job de ces types n'est en file en prod.
 register("analyze")(handler_ia_contenu)
 handler_analyze = handler_ia_contenu
 

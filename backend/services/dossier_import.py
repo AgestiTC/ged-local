@@ -71,7 +71,7 @@ async def parser_ressources(texte: str, modele: str | None = None) -> list[dict]
     """
     modele = modele or runtime_config.model_for("enrichissement")
     brut = await OllamaService().generate(prompt=_prompt(texte), model=modele,
-                                          system=prompts.texte("dossier.import_ressources"), format="json")
+                                          system=prompts.texte_cadre("dossier.import_ressources"), format="json")
     # Lecture tolérante : un modèle GECO ignore `format="json"` et entoure volontiers son JSON
     # (bloc ```json, phrase d'introduction).
     data = lire_objet(brut)
