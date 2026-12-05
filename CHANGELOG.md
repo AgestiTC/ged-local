@@ -6,7 +6,7 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
-## [v1.296.0] — 2026-12-05 — Des écrans qui se taisent quand rien ne bouge, Paramètres allégé
+## [v1.297.0] — 2026-12-05 — Des écrans qui se taisent quand rien ne bouge, Paramètres allégé
 
 ### Changé
 - **Moins d'appels au serveur** : tous les rafraîchissements périodiques de l'interface (badge des tâches,
