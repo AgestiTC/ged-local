@@ -22,7 +22,7 @@ from database import get_db
 from logger import get_logger
 from models.job import Job
 from services.embedding_service import EmbeddingService
-from services.extraction import ExtractionService
+from services.extraction import ArchiveRefusee, ExtractionService
 from services.ollama_service import OllamaService
 from services.tika_service import TikaService
 
@@ -78,6 +78,24 @@ async def _sauvegarder_fichier(upload: UploadFile, dest_dir: Path) -> Path:
     return dest
 
 
+async def _marquer_job_echoue(job_id: str, message: str) -> None:
+    """Passe le job en `failed` (nouvelle session : celle du traitement est annulée). Ne lève jamais."""
+    from database import AsyncSessionLocal
+    try:
+        async with AsyncSessionLocal() as db2:
+            from sqlalchemy import select
+            from datetime import datetime, timezone
+            result = await db2.execute(select(Job).where(Job.id == uuid.UUID(job_id)))
+            job = result.scalar_one_or_none()
+            if job:
+                job.statut = "failed"
+                job.erreur = message
+                job.completed_at = datetime.now(tz=timezone.utc)
+                await db2.commit()
+    except Exception:  # noqa: BLE001
+        pass
+
+
 async def _lancer_extraction_background(file_path: Path, source: str, job_id: str, folder_tag: str | None = None) -> None:
     """
     Tâche de fond : extraction complète d'un fichier.
@@ -115,23 +133,20 @@ async def _lancer_extraction_background(file_path: Path, source: str, job_id: st
             await db.commit()
             log.info("Extraction background terminée", job_id=job_id, resultat=resultat)
 
+        except ArchiveRefusee as e:
+            # Refus attendu (antivirus), pas une panne : message propre, pas de trace dans le journal.
+            await db.rollback()
+            log.warning("Archive ZIP refusée", job_id=job_id, fichier=file_path.name, infecte=e.infecte, raison=str(e))
+            if e.infecte:   # on ne garde pas une archive infectée sur le disque ; non examinée : on la garde
+                try:
+                    file_path.unlink(missing_ok=True)
+                except OSError as exc:
+                    log.warning("Suppression de l'archive infectée impossible", fichier=file_path.name, erreur=str(exc))
+            await _marquer_job_echoue(job_id, str(e))
         except Exception as e:
             await db.rollback()
             log.error("Erreur extraction background", job_id=job_id, erreur=str(e), exc_info=True)
-            # Tenter de marquer le job comme failed
-            try:
-                async with AsyncSessionLocal() as db2:
-                    from sqlalchemy import select
-                    from datetime import datetime, timezone
-                    result = await db2.execute(select(Job).where(Job.id == uuid.UUID(job_id)))
-                    job = result.scalar_one_or_none()
-                    if job:
-                        job.statut = "failed"
-                        job.erreur = str(e)
-                        job.completed_at = datetime.now(tz=timezone.utc)
-                        await db2.commit()
-            except Exception:
-                pass
+            await _marquer_job_echoue(job_id, str(e))
 
 
 @router.post("/upload")

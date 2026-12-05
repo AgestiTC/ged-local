@@ -51,7 +51,7 @@ async def comprendre(question: str, model: str) -> dict:
     try:
         with prompts.usage_pour("qa.comprendre"):
             rep = await OllamaService().generate(
-                f"{prompts.texte('qa.comprendre')}\n\nQuestion : {question}", model=model, format="json"
+                f"{prompts.texte_cadre('qa.comprendre')}\n\nQuestion : {question}", model=model, format="json"
             )
         data = lire_objet(rep) or {}
     except ErreurGeco:
@@ -267,7 +267,7 @@ async def extraire_un(cand: dict, model: str) -> dict:
     if not texte.strip():   # rien à lire : faits vides, sans IA ni base
         return {"id": did, "est_paie": False, "employeur": None, "salarie": None, "periode": None, **contexte}
 
-    prompt = prompts.texte(EXTRACTION)
+    prompt = prompts.texte_cadre(EXTRACTION)
     emp_texte = empreinte(cand["nom"], texte)
     emp_prompt = empreinte(prompt)
     gardes = await _lire_faits(did, emp_texte, emp_prompt)

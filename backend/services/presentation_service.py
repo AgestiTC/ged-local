@@ -50,7 +50,7 @@ async def generer_slides(document_ids: list[str], db: AsyncSession, consigne: st
 
     consigne_txt = f"\n\nConsigne de l'utilisateur : {consigne}" if consigne else ""
     from services import prompts
-    prompt = prompts.rendre("presentation.slides", consigne=consigne_txt, contexte=contexte)   # registre (A3c)
+    prompt = prompts.rendre_cadre("presentation.slides", consigne=consigne_txt, contexte=contexte)   # registre (A3c)
 
     ollama = OllamaService()
     from services import runtime_config

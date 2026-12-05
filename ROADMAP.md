@@ -591,7 +591,7 @@ Déploiement, sauvegardes, journaux, performance, paramètres, cohérence du cod
 > (menu cible, liste blanche LAN, défaut `auth_active`, migrations numérotées ou Alembic, RAM du LXC).
 
 **Lot A — Sécurité**
-- [ ] 1. Contenus non fiables : export PDF (WeasyPrint `url_fetcher`, HTML assaini), ZIP passé à ClamAV, cadre « donnée non fiable » dans les prompts
+- [x] 1. Contenus non fiables : export PDF (WeasyPrint `url_fetcher`, HTML assaini), ZIP passé à ClamAV, cadre « donnée non fiable » dans les prompts — **v1.292.0**
 - [ ] 2. Sorties réseau sous garde (iCal, testeurs IMAP/SMTP/DAV), limite de tentatives de login, alerte si `auth_active` est faux
 - [ ] 3. En-têtes web (CSP, frame-ancestors…), `SECRET_KEY` hors du volume sauvegardé, dépendances montées + `pip-audit` en CI
 
