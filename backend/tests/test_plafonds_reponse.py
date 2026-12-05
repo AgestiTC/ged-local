@@ -161,7 +161,7 @@ class TestRapportTientDansLeContexte:
              patch.object(rapport_jobs, "_charger_documents", AsyncMock(return_value=[gros])), \
              patch.object(rapport_jobs, "_persister", AsyncMock()), \
              patch("routers.generate._archiver_rapport", AsyncMock()), \
-             patch("config.get_settings", return_value=SimpleNamespace(ollama_num_ctx=16384)):
+             patch("services.runtime_config.num_ctx", return_value=16384):
             await rapport_jobs.handler_rapport(ctx)
         assert len(recu["prompt"]) < 35_000                       # avant : jusqu'à 80 000
         assert "[... document tronqué ...]" in recu["prompt"]     # la coupe se voit, au lieu d'être silencieuse

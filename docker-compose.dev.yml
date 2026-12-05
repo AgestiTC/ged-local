@@ -73,8 +73,7 @@ services:
       CLAMAV_HOST: clamav
       CLAMAV_PORT: "3310"
       OLLAMA_URL: http://host.docker.internal:11434
-      OLLAMA_MODEL_DEFAULT: mixtral:latest
-      OLLAMA_MODEL_FAST: mistral:latest
+      OLLAMA_MODEL_DEFAULT: llama3.1:latest
       OLLAMA_MODEL_EMBEDDING: qwen3-embedding:8b
       OLLAMA_MODEL_EMBEDDING_FALLBACK: nomic-embed-text:latest
       LOG_LEVEL: DEBUG
@@ -114,8 +113,7 @@ services:
       CLAMAV_HOST: clamav
       CLAMAV_PORT: "3310"
       OLLAMA_URL: http://host.docker.internal:11434
-      OLLAMA_MODEL_DEFAULT: mixtral:latest
-      OLLAMA_MODEL_FAST: mistral:latest
+      OLLAMA_MODEL_DEFAULT: llama3.1:latest
       OLLAMA_MODEL_EMBEDDING: qwen3-embedding:8b
       OLLAMA_MODEL_EMBEDDING_FALLBACK: nomic-embed-text:latest
       LOG_LEVEL: DEBUG

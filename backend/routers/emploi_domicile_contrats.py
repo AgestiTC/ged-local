@@ -44,6 +44,7 @@ from database import get_db
 from logger import get_logger
 from models.config import Config
 from models.emploi_domicile import Contrat, Intervenant
+from services import runtime_config
 from services.emploi_domicile import annexes, calcul, contrat as gabarit, cout
 from services.emploi_domicile.profils import profil as get_profil
 
@@ -89,13 +90,11 @@ def _entier(valeur, defaut: int = 0) -> int:
 
 async def _bareme(db: AsyncSession) -> dict:
     """Le barème saisi dans les Paramètres. Absent = contrôles désactivés, pas contrôles OK."""
-    cles = ("bareme_smic_horaire", "bareme_minimum_garanti", "bareme_verifie_le")
-    lignes = (await db.execute(select(Config).where(Config.cle.in_(cles)))).scalars().all()
-    brut = {l.cle: l.valeur for l in lignes}
+    # Lu via runtime_config : les 3 clés y sont déclarées (sinon l'enregistrement les ignorait).
     return {
-        "smic_horaire": _dec(brut.get("bareme_smic_horaire")),
-        "minimum_garanti": _dec(brut.get("bareme_minimum_garanti")),
-        "verifie_le": brut.get("bareme_verifie_le") or None,
+        "smic_horaire": _dec(runtime_config.effective("bareme_smic_horaire")),
+        "minimum_garanti": _dec(runtime_config.effective("bareme_minimum_garanti")),
+        "verifie_le": runtime_config.effective("bareme_verifie_le") or None,
     }
 
 

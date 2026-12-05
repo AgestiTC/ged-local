@@ -612,13 +612,14 @@ Déploiement, sauvegardes, journaux, performance, paramètres, cohérence du cod
 **Lot D — Backend : architecture en couches**
 - [ ] 11. Le métier sort des routeurs (29 imports `services → routers`, 12 `routers → routers`), test d'architecture
 - [ ] 12. L'extraction passe par le worker durable ; verrou Tika partagé entre processus ; une seule liste de handlers
-- [ ] 13. Une seule source de configuration (`settings.ollama_*`, `os.environ`, `whisper-1` en dur, champs morts)
+- [x] 13. Une seule source de configuration (`settings.ollama_*`, `os.environ`, `whisper-1` en dur, champs morts) — **v1.296.0** (bug du barème corrigé ; reste : constante `_OCR_MODEL` en dur dans extraction.py, garde « modèle de vision absent du parc » dans le diagnostic)
 - [ ] 14. Monolithes découpés : `init_db` 459 l. → migrations numérotées 🧑‍⚖️, `job_worker` → `scheduler/`, `system.py`, `documents.py`
 
 **Lot E — Performance**
 - [ ] 15. Requêtes : plus de `length(texte_extrait)`, lots sans texte, index `date_import`/jobs/embeddings, `LIKE` échappés, `ef_search`
 - [ ] 16. Infra : PostgreSQL réglé + `mem_limit` 🧑‍⚖️ RAM du LXC, healthcheck du worker, session en cache, httpx partagé, nginx gzip
 - [x] 17. Frontend : `usePolling` (pause onglet caché), `/api/jobs/summary`, `SettingsPage` < 500 lignes — **v1.297.0**
+  - [ ] 17 bis (préexistant, vu à la recette) : Paramètres › Vos coordonnées et Barème enregistrés mais non relus au chargement (`useParametres.ts` ne reprend pas `profil_*` / `bareme_*`) ; afficher « ≈ » quand `total_approx` est vrai ; menu du badge : 10 derniers renvoyés, 5 affichés
 
 ### Idées
 

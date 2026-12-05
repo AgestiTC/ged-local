@@ -123,7 +123,6 @@ class Settings(BaseSettings):
     # ⚠️ Ne jamais y laisser un modèle désinstallé : mixtral/mistral ont été supprimés et ce
     # défaut renvoyait vers un modèle inexistant (cf. bug « Modèle IA (mixtral) », 17/07).
     ollama_model_default: str = Field(default="llama3.1:latest", description="Modèle principal")
-    ollama_model_fast: str = Field(default="llama3.1:latest", description="Modèle rapide")
     ollama_model_embedding: str = Field(default="qwen3-embedding:8b", description="Modèle embeddings")
     ollama_model_embedding_fallback: str = Field(default="nomic-embed-text:latest", description="Modèle embeddings fallback")
     ollama_model_ocr: str = Field(default="glm-ocr:latest", description="Modèle OCR")
@@ -154,7 +153,7 @@ class Settings(BaseSettings):
     # Pré-chargement : le worker maintient le GROS modèle de rapport (43 Go) résident, pour éviter
     # que le 1er rapport après inactivité doive le recharger à froid (lent → 502 via le proxy).
     # Intervalle < keep_alive pour que le modèle ne se décharge jamais. Cf. mémoire cold-load.
-    ollama_prewarm_enabled: bool = Field(default=True, description="Le worker garde le modèle de rapport chaud")
+    # L'ACTIVATION n'est plus ici : c'est le réglage à chaud `prewarm_enabled` (runtime_config).
     ollama_prewarm_minutes: float = Field(default=20.0, description="Période de pré-chargement (doit être < keep_alive)")
 
     # --- Chunking / Embeddings ---
@@ -183,6 +182,14 @@ class Settings(BaseSettings):
     # --- Sécurité ---
     secret_key: str | None = Field(default=None, description="Clé maître Fernet (chiffrement des identifiants). Auto-générée si absente.")
     secret_key_file: str | None = Field(default=None, description="Chemin d'un fichier (secret Docker, ex. /run/secrets/secret_key) portant la clé maître Fernet. Prioritaire sur SECRET_KEY.")
+    # Origines CORS autorisées, séparées par des virgules (CSV : c'est la forme du compose).
+    cors_origins: str = Field(default="", description="Origines CORS autorisées (CSV)")
+    # Texte (pas bool) : « oui » est accepté en plus de 1/true/on. Vide = certificat vérifié.
+    synology_tls_non_verifie: str = Field(default="", description="Ne pas vérifier le TLS du NAS Synology (1/true/oui)")
+    # Étiquette envoyée à la passerelle IA (en-tête X-AI-Project).
+    ai_project: str = Field(default="ged-local", description="Projet déclaré à la passerelle IA")
+    # Fuseau horaire local (planifications nocturnes). Vide = Europe/Paris.
+    tz: str = Field(default="Europe/Paris", description="Fuseau horaire local")
 
     # --- Antivirus (ClamAV) ---
     clamav_enabled: bool = Field(default=True, description="Activer le scan antivirus des fichiers à l'indexation")

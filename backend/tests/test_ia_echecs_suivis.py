@@ -18,7 +18,10 @@ from models.metadata import MetadonneeIA
 from routers.documents import ECHECS_ENRICH_MAX
 from services import diagnostic_ia as diag
 from services import job_handlers
-from services.ollama_service import OllamaService, settings
+from config import get_settings
+from services.ollama_service import OllamaService
+
+settings = get_settings()  # le singleton que lit runtime_config à l'appel
 
 
 # ─── 1. Échecs répétés ────────────────────────────────────────────────────────

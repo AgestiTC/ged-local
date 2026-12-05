@@ -256,7 +256,7 @@ async def transcrire_dictee(contenu: bytes, type_mime: str) -> str:
     nom = f"dictee_{uuid.uuid4().hex}.webm"
     async with httpx.AsyncClient(timeout=httpx.Timeout(120.0, connect=5.0)) as c:
         r = await c.post(f"{url}/v1/audio/transcriptions",
-                         data={"model": "whisper-1", "language": "fr"},
+                         data={"model": runtime_config.effective("voxtral_modele"), "language": "fr"},
                          files={"file": (nom, contenu, type_mime or "audio/webm")})
     if r.status_code >= 400:
         raise RuntimeError(f"Transcription refusée ({r.status_code})")
