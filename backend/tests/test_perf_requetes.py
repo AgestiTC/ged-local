@@ -92,9 +92,9 @@ def test_plus_de_length_coalesce_texte_extrait():
         assert "func.length(func.coalesce(Document.texte_extrait" not in src, str(p)
 
 
-@pytest.mark.parametrize("nom", ["_a_reenrichir", "_a_vectoriser", "_texte_dormant"])
+@pytest.mark.parametrize("nom", ["a_reenrichir", "a_vectoriser", "texte_dormant"])
 def test_selecteurs_de_lot_sans_texte(nom):
-    from routers import documents
+    from services import documents_maintenance as documents
     sql = str(getattr(documents, nom)().compile(dialect=postgresql.dialect()))
     entete = sql.split("FROM")[0]
     assert "texte_extrait" not in entete and "tika_metadata" not in entete, nom
@@ -103,9 +103,9 @@ def test_selecteurs_de_lot_sans_texte(nom):
 
 
 def test_scope_filter_sans_texte_extrait():
-    from routers import documents
+    from services import documents_maintenance as documents
     for scope in ("images", "media", "erreurs", "empty", "enriched_empty", "all"):
-        sql = str(sa.select(Document.id).where(documents._scope_filter(scope)).compile(
+        sql = str(sa.select(Document.id).where(documents.scope_filter(scope)).compile(
             dialect=postgresql.dialect()))
         assert _sans_lecture_du_texte(sql), scope
 

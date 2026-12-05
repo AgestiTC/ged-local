@@ -158,7 +158,7 @@ async def test_synchroniser_lit_le_profil_une_fois_et_le_transmet():
 
 @pytest.mark.asyncio
 async def test_changer_de_profil_ne_retraite_rien_et_les_rattrapages_le_respectent(db_session):
-    from routers.documents import _a_reenrichir, _a_vectoriser
+    from services.documents_maintenance import a_reenrichir as _a_reenrichir, a_vectoriser as _a_vectoriser
     src = await _nas(db_session, {"music": "complet", "homes": "complet"})
     docs = {}
     for nom, partage in (("chanson.mp3", "music"), ("facture.pdf", "homes"), ("paroles.txt", "music")):

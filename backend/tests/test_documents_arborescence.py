@@ -9,7 +9,7 @@ indexés, plus aucun libellé ne les nomme, et l'arbre retombait sur l'UUID brut
 muet sur la raison. Un nœud dont on ne comprend pas la présence ne se range pas.
 """
 
-from routers.documents import _label_noeud, _racine_chemin
+from services.dossiers_ged import label_noeud as _label_noeud, racine_chemin as _racine_chemin
 
 
 def test_source_connue_prend_son_libelle():

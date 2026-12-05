@@ -90,7 +90,7 @@ class CongesIn(BaseModel):
 # ─── Persistance ───────────────────────────────────────────────────────────────────────
 
 async def _get_dossier(db: AsyncSession, ref: str):
-    from routers.dossiers import _get_dossier as get_dossier
+    from services.dossiers_thematiques import get_dossier
     return await get_dossier(db, ref)
 
 
@@ -294,7 +294,7 @@ def _dans_portee(groupe: str, parents: list[str] | None, types: list[str] | None
 
 
 async def _reponse(db: AsyncSession, data: dict, dossier_id) -> dict:
-    from routers.dossiers import _ancre_courante
+    from services.jalons_planning import ancre_courante as _ancre_courante
 
     terme = _ancre_courante()
     base = {
@@ -410,7 +410,7 @@ async def valider(ref: str, body: ValiderIn | None = None,
     fait** : le suivi de l'utilisateur ne s'efface pas parce qu'un scénario a changé. Ce qui est
     hors de la portée n'est pas touché.
     """
-    from routers.dossiers import _ancre_courante, _mois_depuis_date
+    from services.jalons_planning import ancre_courante as _ancre_courante, mois_depuis_date as _mois_depuis_date
 
     d = await _get_dossier(db, ref)
     terme = _ancre_courante()

@@ -27,22 +27,29 @@ from fastapi.responses import FileResponse
 from typing import Literal
 
 from pydantic import BaseModel
-from sqlalchemy import func, or_, select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import defer, load_only, selectinload
+from sqlalchemy.orm import defer, selectinload
 from starlette.background import BackgroundTask
 
 from database import get_db
+from services.dossiers_ged import (
+    label_noeud as _label_noeud, libelles_sources as _libelles_sources, racine_chemin as _racine_chemin,
+)
 from utils.sql_like import motif_like as _motif_like
 from logger import get_logger
 from models.document import Document
 from models.job import Job
 from models.metadata import MetadonneeIA
-from models.source import Source
 from models.version import Version
-from models.embedding import Embedding
-from services import comptage, corrections, sources_partages
+from services import comptage, corrections
 from services.extraction import MARQUE_ANCIEN_RESUME
+from services.documents_maintenance import (
+    AVEC_TEXTE as _AVEC_TEXTE, LONGUEUR_TEXTE as _LONGUEUR_TEXTE, SANS_TEXTE as _SANS_TEXTE,
+    a_reenrichir as _a_reenrichir, a_vectoriser as _a_vectoriser, compte as _compte,
+    en_echec_repete as _en_echec_repete, scope_filter as _scope_filter, select_leger as _select_leger,
+    texte_dormant as _texte_dormant,
+)
 from services.job_handlers import ECHECS_ENRICH_MAX, TYPES_ENRICH
 
 log = get_logger(__name__)
@@ -199,79 +206,6 @@ async def list_documents(
         "pages": (total + page_size - 1) // page_size,
         "documents": [_doc_to_dict(d) for d in docs],
     }
-
-
-def _racine_chemin(ch: str) -> str:
-    """
-    Racine d'un chemin de document = premier niveau navigable.
-      - `smb://192.168.42.200/home/x.pdf`  → `smb://192.168.42.200`  (les partages en dessous)
-      - `synology://<sid>/rest`            → `synology://<sid>`
-      - `wiki://<pageid>`                  → `wiki://`  (tous les docs wiki regroupés)
-      - `/app/documents/x.pdf` (local)     → `/app/documents` (1er segment absolu)
-    """
-    if ch.startswith("wiki://"):
-        return "wiki://"
-    m = re.match(r"^([a-z0-9]+://[^/]+)", ch)
-    if m:
-        return m.group(1)
-    # Chemin local absolu : on garde le 1er segment comme racine.
-    reste = ch.lstrip("/").split("/", 1)[0]
-    return "/" + reste if reste else "/"
-
-
-# Nom d'usage des schémas de chemin, pour nommer une racine dont la source a disparu.
-SERVICES = {"gdrive": "Google Drive", "synology": "Synology", "webdav": "WebDAV",
-            "remarkable": "reMarkable", "smb": "Partage réseau"}
-
-_EST_UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", re.I)
-
-
-def _label_noeud(chemin: str, prefixe: str, libelles: dict[str, str] | None = None) -> str:
-    """
-    Libellé lisible d'un nœud : dernier segment du chemin.
-
-    **Les racines réseau sont traduites en nom de source** quand on le connaît. Sans ça,
-    l'arborescence affichait `a1618c1a-3e14-4953-b3e6-445e428f65c1` — l'identifiant interne
-    du connecteur — là où l'utilisateur attend « Google Drive (…) ». Les libellés existent
-    en base depuis toujours : c'est seulement la traduction qui manquait.
-
-    Vaut aussi pour SMB : « NAS-MATO » se lit mieux qu'une adresse IP, et c'est le nom que
-    l'utilisateur a lui-même donné à sa source.
-    """
-    if chemin == "wiki://":
-        return "Wiki"
-    if "://" in chemin and chemin.count("/") == 2:
-        schema, hote = chemin.split("://", 1)     # « 192.168.42.200 » ou un UUID de source
-        connu = (libelles or {}).get(hote)
-        if connu:
-            return connu
-        # Source disparue : ses documents restent indexés, mais plus aucun libellé ne les
-        # nomme. Laisser l'UUID brut serait le pire des deux mondes — illisible ET muet sur
-        # la raison. On dit le service et on dit que la source n'existe plus, ce qui rend
-        # l'arbitrage possible : réindexer sous une nouvelle source, ou purger.
-        if _EST_UUID.match(hote):
-            return f"{SERVICES.get(schema, schema)} (source supprimée)"
-        return hote
-    return chemin.rstrip("/").rsplit("/", 1)[-1] or chemin
-
-
-async def _libelles_sources(db: AsyncSession) -> dict[str, str]:
-    """
-    Table de traduction « racine technique → nom donné par l'utilisateur ».
-
-    Indexée à la fois par l'**identifiant** de la source (les connecteurs cloud écrivent
-    `gdrive://<uuid>/…`) et par son **hôte** (SMB écrit `smb://<ip>/…`) : les deux formes se
-    rencontrent dans `documents.chemin`, et une seule table les couvre.
-    """
-    lignes = (await db.execute(select(Source.id, Source.libelle, Source.hote))).all()
-    table: dict[str, str] = {}
-    for ident, libelle, hote in lignes:
-        if not libelle:
-            continue
-        table[str(ident)] = libelle
-        if hote:
-            table[hote] = libelle
-    return table
 
 
 @router.get("/documents/tree")
@@ -700,52 +634,6 @@ async def relancer_enrichissement(
 _ECARTES_DETAILLES = 50
 
 
-# Texte présent / absent d'après `texte_len` (taille tenue à jour à l'écriture), SANS décompression de
-# `texte_extrait` (étape 15). Quand `texte_len` est inconnu (NULL : fiche d'avant la colonne, le remplissage de
-# masse est facultatif), `octet_length(texte_extrait)` lit la taille dans l'en-tête TOAST sans décompresser :
-# les compteurs restent justes sans que le remplissage soit nécessaire.
-_LONGUEUR_TEXTE = func.coalesce(Document.texte_len, func.octet_length(Document.texte_extrait), 0)
-_AVEC_TEXTE = _LONGUEUR_TEXTE > 0
-_SANS_TEXTE = _LONGUEUR_TEXTE == 0
-
-
-def _select_leger():
-    """`select(Document)` sans le texte ni les métadonnées Tika : les lots n'utilisent que id, nom, chemin et
-    updated_at, et chaque ligne pèse sinon jusqu'à 800 Ko. Lire un autre attribut lèverait (chargement différé
-    interdit en asynchrone) : charger explicitement ce qu'il faut."""
-    return select(Document).options(
-        load_only(Document.id, Document.nom, Document.chemin, Document.updated_at, Document.statut))
-
-
-def _compte(stmt):
-    """`SELECT count(*)` d'un sélecteur de lot, avec les mêmes jointures et filtres mais SANS la liste de colonnes
-    de `Document` (un `.subquery()` la porterait, texte compris)."""
-    return stmt.with_only_columns(func.count(Document.id), maintain_column_froms=True).order_by(None)
-
-
-def _en_echec_repete():
-    """Sous-requête : ids des documents dont l'enrichissement a échoué au moins ECHECS_ENRICH_MAX fois."""
-    return (
-        select(Job.document_id)
-        .where(Job.type.in_(TYPES_ENRICH), Job.statut == "failed", Job.document_id.isnot(None))
-        .group_by(Job.document_id)
-        .having(func.count() >= ECHECS_ENRICH_MAX)
-    )
-
-
-def _a_reenrichir():
-    """Docs avec texte, non catalogués, SANS catégorie (jamais enrichis ou enrichis à vide)."""
-    return (
-        _select_leger()
-        .outerjoin(MetadonneeIA, MetadonneeIA.document_id == Document.id)
-        .where(_AVEC_TEXTE)
-        .where(Document.statut != "catalogued")
-        .where(Document.doublon_de.is_(None))      # une copie suit son original : pas de 2ᵉ analyse
-        .where(MetadonneeIA.categorie.is_(None))   # pas de méta OU méta vide (sans catégorie)
-        .where(~sources_partages.ia_coupee(Document.chemin))  # partage « sans IA » / « catalogue »
-    )
-
-
 @router.post("/documents/reenrich-batch")
 async def relancer_enrichissement_lot(
     limit: int = Query(default=2000, ge=1, le=10000, description="Plafond de documents traités"),
@@ -796,24 +684,6 @@ async def relancer_enrichissement_lot(
             "message": f"{enqueued} document(s) remis en analyse IA (tâches durables)"}
 
 
-def _a_vectoriser():
-    """Originaux AVEC texte, SANS aucun embedding et sans `ia_embed` actif. Un `ia_embed` en échec
-    laisse un document `enriched` sans vecteurs (invisible à la recherche sémantique) : rien d'autre
-    ne le rattrape. Une copie suit son original ; un média catalogué n'a pas de texte."""
-    sans_vecteurs = ~select(Embedding.id).where(Embedding.document_id == Document.id).exists()
-    en_file = select(Job.document_id).where(
-        Job.type == "ia_embed", Job.statut.in_(("pending", "running")), Job.document_id.isnot(None))
-    return (
-        _select_leger()
-        .where(_AVEC_TEXTE)
-        .where(Document.statut != "catalogued")
-        .where(Document.doublon_de.is_(None))
-        .where(sans_vecteurs)
-        .where(~Document.id.in_(en_file))
-        .where(~sources_partages.ia_coupee(Document.chemin))  # partage « sans IA » / « catalogue »
-    )
-
-
 @router.post("/documents/embed-batch")
 async def relancer_embeddings_lot(
     limit: int = Query(default=2000, ge=1, le=10000, description="Plafond de documents traités"),
@@ -835,15 +705,6 @@ async def relancer_embeddings_lot(
     log.info("Embeddings manquants mis en file", enqueued=len(docs))
     return {"enqueued": len(docs), "reportes_liberes": reportes_liberes,
             "message": f"{len(docs)} document(s) remis en indexation sémantique (tâches durables)"}
-
-
-def _texte_dormant():
-    """Documents SANS texte dont les métadonnées Tika contiennent pourtant le contenu extrait."""
-    from services.extraction import CLES_CONTENU_TIKA
-    return _select_leger().where(
-        _SANS_TEXTE,
-        or_(*(Document.tika_metadata[cle].as_string().isnot(None) for cle in CLES_CONTENU_TIKA)),
-    )
 
 
 @router.get("/documents/maintenance/texte-dormant")
@@ -918,30 +779,6 @@ async def analyser_contenu(document_id: str, db: AsyncSession = Depends(get_db))
     await db.commit()
     log.info("Analyse contenu mise en file (job durable)", doc_id=document_id, job_id=job_id)
     return {"job_id": job_id, "statut": "pending", "deja": False}
-
-
-def _scope_filter(scope: str):
-    """Filtre SQL des candidats à l'analyse de contenu selon le scope."""
-    from services.extraction import _IMAGE_EXTS
-    vide = _SANS_TEXTE
-    if scope == "images":
-        # IMAGES cataloguées uniquement (décrites par l'IA vision) — évite de rapatrier vidéos/audio
-        # (téléchargés pour rien, risque disque) que `media` inclurait.
-        return (Document.statut == "catalogued") & Document.extension.in_(sorted(_IMAGE_EXTS))
-    if scope == "media":
-        return Document.statut == "catalogued"
-    if scope == "erreurs":
-        # Uniquement ce qui a ÉCHOUÉ (Tika muet, fichier illisible…) — pour rejouer une panne
-        # corrigée sans rapatrier les milliers de documents légitimement sans texte.
-        return (Document.statut == "error") & vide
-    if scope == "empty":
-        return (Document.statut.in_(("extracted", "error"))) & vide
-    if scope == "enriched_empty":
-        # Docs marqués « enriched » mais au texte VIDE (ex. scans jamais OCR-isés, enrichis à
-        # vide avant l'OCR) — jamais repris par les autres scopes. À re-analyser.
-        return (Document.statut == "enriched") & vide
-    # all : médias catalogués + tout doc SANS texte (extracted / error / enriched-à-vide)
-    return (Document.statut == "catalogued") | (Document.statut.in_(("extracted", "error", "enriched")) & vide)
 
 
 @router.post("/documents/analyze-batch")

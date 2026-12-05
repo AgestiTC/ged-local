@@ -57,7 +57,7 @@ class TestFenetresDeMois:
         Un planning qui affiche « mars » doit tomber sur mars. Avec des tranches de
         30 jours, l'erreur atteint une semaine au bout de neuf mois.
         """
-        from routers.dossiers import _ajouter_mois
+        from services.jalons_planning import ajouter_mois as _ajouter_mois
 
         terme = date(2026, 12, 15)
         assert _ajouter_mois(terme, -9) == date(2026, 3, 15)
@@ -67,7 +67,7 @@ class TestFenetresDeMois:
 
     def test_report_des_fins_de_mois(self):
         """31 mars moins un mois n'est pas le 31 février."""
-        from routers.dossiers import _ajouter_mois
+        from services.jalons_planning import ajouter_mois as _ajouter_mois
 
         assert _ajouter_mois(date(2026, 3, 31), -1) == date(2026, 2, 28)
         assert _ajouter_mois(date(2028, 3, 31), -1) == date(2028, 2, 29)   # année bissextile
@@ -78,7 +78,7 @@ class TestFenetresDeMois:
         Un jalon qui porte des semaines d'aménorrhée se date exactement : c'est ce qui rend
         la vue calendrier honnête. Le terme est à 41 SA (convention française).
         """
-        from routers.dossiers import _date_prevue
+        from services.jalons_planning import date_prevue as _date_prevue
 
         class J:
             def __init__(self, mois, sa=None, date_reelle=None):
@@ -94,7 +94,7 @@ class TestFenetresDeMois:
         Sans SA, on ne sait rien de plus fin que le mois : on pose au début de la fenêtre
         ET on le signale. Prétendre à une date exacte ferait croire à un rendez-vous.
         """
-        from routers.dossiers import _date_prevue
+        from services.jalons_planning import date_prevue as _date_prevue
 
         class J:
             def __init__(self, mois, sa=None, date_reelle=None):
@@ -107,7 +107,7 @@ class TestFenetresDeMois:
 
     def test_libelles_de_mois(self):
         """Le rang de grossesse se lit à l'endroit : -9 est le 1ᵉʳ mois, pas le 9ᵉ."""
-        from routers.dossiers import _libelle_mois
+        from services.jalons_planning import libelle_mois as _libelle_mois
 
         assert _libelle_mois(-9) == "1ᵉʳ mois de grossesse"
         assert _libelle_mois(-1) == "9ᵉ mois de grossesse"
@@ -380,7 +380,7 @@ class TestRendezVousDate:
         la main ce que le serveur sait faire. Le jour d'ancrage compte — avec un terme au
         20, le 5 du mois suivant appartient encore à la fenêtre précédente.
         """
-        from routers.dossiers import _mois_depuis_date
+        from services.jalons_planning import mois_depuis_date as _mois_depuis_date
 
         terme = date(2027, 1, 20)
         assert _mois_depuis_date(date(2027, 1, 20), terme) == 0
@@ -391,7 +391,7 @@ class TestRendezVousDate:
 
     def test_le_mois_deduit_reste_dans_les_bornes_du_modele(self):
         """Une date fantaisiste ne doit pas faire échouer l'enregistrement du reste."""
-        from routers.dossiers import _mois_depuis_date
+        from services.jalons_planning import mois_depuis_date as _mois_depuis_date
 
         assert _mois_depuis_date(date(1990, 1, 1), date(2027, 1, 20)) == -12
         assert _mois_depuis_date(date(2099, 1, 1), date(2027, 1, 20)) == 216
@@ -401,7 +401,7 @@ class TestRendezVousDate:
         Un rendez-vous PRIS est un fait ; le mois et les SA ne sont que des repères. Et il
         vaut même sans terme saisi : il ne se calcule pas, il est connu.
         """
-        from routers.dossiers import _date_prevue
+        from services.jalons_planning import date_prevue as _date_prevue
 
         class J:
             def __init__(self, mois, sa=None, date_reelle=None):

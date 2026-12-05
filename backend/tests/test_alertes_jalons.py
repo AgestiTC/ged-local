@@ -99,7 +99,7 @@ async def _notifs(db) -> list[Notification]:
 @pytest.fixture
 def sans_terme():
     """Pas de terme saisi : seules les dates réelles comptent."""
-    with patch("routers.dossiers._ancre_courante", return_value=None):
+    with patch("services.jalons_planning.ancre_courante", return_value=None):
         yield
 
 
@@ -158,7 +158,7 @@ class TestPassage:
         # Terme fictif au 15/06/2027 (41 SA) : 12 SA = 15/06/2027 - 29 semaines = mardi 24/11/2026.
         d = await _dossier(db_session)
         sa = await _jalon(db_session, d, titre="Échographie T1 fictive", sa=12)
-        with patch("routers.dossiers._ancre_courante", return_value=date(2027, 6, 15)):
+        with patch("services.jalons_planning.ancre_courante", return_value=date(2027, 6, 15)):
             assert await aj.signaler_echeances(db_session, date(2026, 11, 20)) == 1
         [n] = await _notifs(db_session)
         assert n.cle == f"jalon:{sa.id}:semaine" and "mardi 24 novembre" in n.contenu.lower()

@@ -20,16 +20,8 @@ DOSSIERS_METIER = ("services", "utils", "models", "connectors")
 
 # (fichier relatif, module routeur importé) encore tolérés — à vider d'ici le lot F.
 EXCEPTIONS_SERVICES: frozenset = frozenset({
-    ('services/agenda/jalons.py', 'routers.dossiers'),
-    ('services/alertes_jalons.py', 'routers.dossiers'),
-    ('services/dossiers_ged.py', 'routers.documents'),
-    ('services/rattrapage_nuit.py', 'routers.documents'),
 })
 EXCEPTIONS_ROUTEURS: frozenset = frozenset({
-    ('routers/conges.py', 'routers.dossiers'),
-    ('routers/emploi_domicile_contrats.py', 'routers.dossiers'),
-    ('routers/emploi_domicile_journal.py', 'routers.emploi_domicile_contrats'),
-    ('routers/emploi_domicile_visites.py', 'routers.dossiers'),
 })
 
 

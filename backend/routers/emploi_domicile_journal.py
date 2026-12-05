@@ -30,8 +30,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from database import get_db
 from logger import get_logger
 from models.emploi_domicile import Contrat, MoisTravaille
-from routers.emploi_domicile_contrats import _bareme, _calculer
 from services.emploi_domicile import journal as calculs
+from services.emploi_domicile.contrat_calcul import bareme as _bareme, calculer as _calculer
 
 log = get_logger(__name__)
 router = APIRouter()

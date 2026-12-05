@@ -12,10 +12,9 @@ Le dossier est adressable par UUID **ou par slug** : `/dossiers/devenir-parent`
 fonctionne comme `/dossiers/<uuid>`, ce qui rend les URLs du front lisibles.
 """
 
-import calendar
 import re
 import uuid
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, Field, field_validator
@@ -37,7 +36,14 @@ from services.ollama_service import ErreurGeco
 from utils.erreurs import motif
 from services.jalon_seed import AVERTISSEMENT, CATEGORIES
 from services.rss_service import rafraichir_dossier
-from services.runtime_config import effective
+from services.agenda.vevent import (
+    ics_echapper as _ics_echapper, ics_ligne as _ics_ligne, vevent as _vevent,
+)
+from services.dossiers_thematiques import get_dossier as _get_dossier
+from services.jalons_planning import (
+    ajouter_mois as _ajouter_mois, ancre_courante as _ancre_courante,
+    libelle_mois as _libelle_mois, mois_depuis_date as _mois_depuis_date, serialiser_jalon as _serialiser_jalon,
+)
 
 log = get_logger(__name__)
 router = APIRouter()
@@ -131,20 +137,6 @@ def _serialiser_ressource(r: Ressource) -> dict:
         "tags": r.tags or [], "position": r.position,
         "favori": r.favori, "active": r.active,
     }
-
-
-async def _get_dossier(db: AsyncSession, ref: str) -> DossierThematique:
-    """Résout un dossier par UUID **ou** par slug. 404 si introuvable."""
-    d = None
-    try:
-        d = await db.get(DossierThematique, uuid.UUID(ref))
-    except ValueError:
-        d = (await db.execute(
-            select(DossierThematique).where(DossierThematique.slug == ref)
-        )).scalar_one_or_none()
-    if not d:
-        raise HTTPException(status_code=404, detail="Dossier introuvable")
-    return d
 
 
 async def _get_ressource(db: AsyncSession, rid: str) -> Ressource:
@@ -966,121 +958,6 @@ class AnalyseJalonIn(BaseModel):
     texte: str = Field(..., min_length=3, max_length=4000)
 
 
-def _ajouter_mois(base: date, n: int) -> date:
-    """
-    `base` décalée de `n` mois calendaires, le jour étant ramené au dernier jour du mois
-    quand il n'existe pas (31 janvier + 1 mois = 28 ou 29 février).
-
-    On raisonne en mois calendaires et non en tranches de 30 jours : un planning qui
-    affiche « mars » doit tomber sur mars, pas glisser d'un jour et demi par mois.
-    """
-    total = base.month - 1 + n
-    annee = base.year + total // 12
-    mois = total % 12 + 1
-    jour = min(base.day, calendar.monthrange(annee, mois)[1])
-    return date(annee, mois, jour)
-
-
-def _libelle_mois(m: int) -> str:
-    """Nom lisible d'un mois du planning. `m` négatif = mois de grossesse."""
-    if m < 0:
-        rang = 10 + m          # -9 → 1ᵉʳ mois de grossesse, -1 → 9ᵉ
-        return f"{rang}{'ᵉʳ' if rang == 1 else 'ᵉ'} mois de grossesse"
-    if m == 0:
-        return "Naissance — 1ᵉʳ mois"
-    if m == 1:
-        return "1 mois"
-    if m < 24:
-        return f"{m} mois"
-    annees, reste = divmod(m, 12)
-    return f"{annees} ans" if reste == 0 else f"{annees} ans et {reste} mois"
-
-
-def _mois_depuis_date(cible: date, ancre: date) -> int:
-    """
-    Index de mois du planning contenant `cible` — l'inverse de `_ajouter_mois`.
-
-    Sert quand l'utilisateur saisit une DATE (un rendez-vous pris) : le mois n'a plus à
-    être demandé, il se déduit. On part de l'écart en mois calendaires puis on corrige d'un
-    cran, parce que le jour d'ancrage compte : avec un terme au 15, le 3 du mois suivant
-    appartient encore à la fenêtre précédente.
-
-    Le résultat est BORNÉ à la plage acceptée par le modèle : une date fantaisiste ne doit
-    pas faire échouer l'enregistrement d'un rendez-vous par ailleurs valable.
-    """
-    m = (cible.year - ancre.year) * 12 + (cible.month - ancre.month)
-    if cible < _ajouter_mois(ancre, m):
-        m -= 1
-    elif cible >= _ajouter_mois(ancre, m + 1):
-        m += 1
-    return max(-12, min(216, m))
-
-
-def _ancre_courante(date_terme: str | None = None) -> date | None:
-    """
-    Date d'ancrage effective : le paramètre s'il est fourni, sinon la configuration.
-
-    Une date illisible en base ne doit jamais rendre le planning inaccessible — on la
-    signale et on rend un planning sans dates.
-    """
-    brut = (date_terme or "").strip() or effective("parents_date_terme")
-    if not brut:
-        return None
-    try:
-        return date.fromisoformat(brut.strip()[:10])
-    except ValueError:
-        log.warning("Date de terme illisible — planning rendu sans dates", valeur=brut)
-        return None
-
-
-# Le terme est posé à 41 SA : c'est la convention française de la date présumée
-# d'accouchement (9 mois de grossesse = 39 semaines de gestation = 41 semaines d'aménorrhée).
-# C'est ce qui permet de dater au jour près un jalon exprimé en SA.
-TERME_SA = 41
-
-
-def _date_prevue(j: Jalon, ancre: date | None) -> tuple[str | None, bool]:
-    """
-    Date à laquelle poser le jalon sur un calendrier, et si elle est **précise**.
-
-    Trois qualités de date, et il faut les distinguer plutôt que de faire semblant :
-
-    - le jalon porte une **date réelle** (rendez-vous pris) → c'est elle, sans discussion,
-      et **même sans terme saisi** : elle ne se calcule pas, elle est connue ;
-    - il porte des **semaines d'aménorrhée** → date au jour près
-      (`terme - (41 - SA) semaines`). C'est le cas des examens et dépistages ;
-    - sinon, on ne sait rien de plus fin que son mois → on le pose au **premier jour de sa
-      fenêtre**, et on le signale comme approximatif. Prétendre le contraire ferait croire
-      à un rendez-vous là où il n'y a qu'une période.
-    """
-    if j.date_reelle is not None:
-        return j.date_reelle.isoformat(), True
-    if not ancre:
-        return None, False
-    if j.sa is not None:
-        return (ancre - timedelta(weeks=TERME_SA - j.sa)).isoformat(), True
-    return _ajouter_mois(ancre, j.mois).isoformat(), False
-
-
-def _serialiser_jalon(j: Jalon, ancre: date | None = None) -> dict:
-    date_prevue, precise = _date_prevue(j, ancre)
-    return {
-        "id": str(j.id), "dossier_id": str(j.dossier_id),
-        "mois": j.mois, "sa": j.sa, "titre": j.titre, "detail": j.detail,
-        "date_reelle": j.date_reelle.isoformat() if j.date_reelle else None,
-        "heure_debut": j.heure_debut, "heure_fin": j.heure_fin,
-        "categorie": j.categorie, "echeance": j.echeance, "url": j.url,
-        "obligatoire": j.obligatoire, "position": j.position, "origine": j.origine,
-        "fait": j.fait,
-        "fait_le": j.fait_le.isoformat() if j.fait_le else None,
-        "note_perso": j.note_perso,
-        "concerne": j.concerne,
-        # Pour la vue calendrier. `date_precise=False` = « quelque part dans ce mois ».
-        "date_prevue": date_prevue,
-        "date_precise": precise,
-    }
-
-
 async def _get_jalon(db: AsyncSession, jid: str) -> Jalon:
     try:
         j = await db.get(Jalon, uuid.UUID(jid))
@@ -1142,120 +1019,6 @@ async def planning(ref: str, date_terme: str | None = None,
         },
         "mois": mois,
     }
-
-
-def _ics_echapper(texte: str) -> str:
-    """
-    Échappement iCalendar (RFC 5545 §3.3.11) : la barre oblique inverse d'abord, sinon on
-    ré-échapperait celles qu'on vient d'introduire. Les retours à la ligne deviennent `\\n`.
-    """
-    return (texte.replace("\\", "\\\\").replace(";", "\\;")
-                 .replace(",", "\\,").replace("\r\n", "\\n").replace("\n", "\\n"))
-
-
-def _ics_ligne(nom: str, valeur: str) -> str:
-    """
-    Une ligne ICS, repliée à 75 OCTETS (pas 75 caractères — un « é » en pèse deux, et un
-    repli au mauvais endroit casse le fichier chez certains clients). Les lignes suivantes
-    commencent par une espace, c'est la convention de pliage.
-    """
-    texte = f"{nom}:{valeur}"
-    if len(texte.encode("utf-8")) <= 75:
-        return texte
-
-    # On parcourt les CARACTÈRES en comptant leurs octets, plutôt que l'inverse : découper
-    # un flux d'octets oblige à rattraper les coupes au milieu d'un caractère multi-octets,
-    # et ce rattrapage débordait de la limite (constaté sur l'export réel, une ligne à
-    # 77 octets). En raisonnant par caractère, le dépassement est impossible par construction.
-    morceaux: list[str] = []
-    courant, taille = "", 0
-    limite = 75                       # les lignes suivantes portent une espace de continuation
-    for caractere in texte:
-        poids = len(caractere.encode("utf-8"))
-        if taille + poids > limite:
-            morceaux.append(courant)
-            courant, taille, limite = "", 0, 74
-        courant += caractere
-        taille += poids
-    morceaux.append(courant)
-    return "\r\n ".join(morceaux)
-
-
-def _fin_creneau(debut: str, fin: str | None) -> str:
-    """
-    Heure de fin d'un créneau « HH:MM ». Sans heure de fin saisie, ou si elle ne suit pas le
-    début (saisie inversée, rendez-vous à cheval sur minuit), on compte **une heure** : un
-    événement de durée nulle ou négative est refusé par plusieurs agendas à l'import.
-    """
-    if fin and fin > debut:
-        return fin
-    h, m = (int(x) for x in debut.split(":"))
-    # Le jour ne déborde pas : un rendez-vous à 23h30 finit à 23h59, pas à 00h30 la veille
-    # au soir — une fin antérieure au début fait rejeter l'événement à l'import.
-    return f"{h + 1:02d}:{m:02d}" if h < 23 else "23:59"
-
-
-def _vevent(j: Jalon, ancre: date | None, horodatage: str) -> list[str]:
-    """
-    Un jalon en événement iCalendar. Liste **vide** s'il n'a aucune date — il n'y a alors
-    rien à poser dans un agenda, et un VEVENT sans DTSTART est invalide.
-
-    Deux formes, et la distinction est celle de toute l'application : un rendez-vous PRIS à
-    une heure connue sort **horodaté et opaque** (il occupe l'agenda) ; un repère de période
-    sort en **journée entière et transparent**, avec la mention « (période) » dans son titre.
-    Maquiller le second en premier ferait courir des rendez-vous imaginaires.
-
-    `UID` stable (l'identifiant du jalon) : réimporter **met à jour** au lieu de dupliquer.
-    C'est ce qui rend l'export réutilisable après chaque modification.
-    """
-    iso_date, precise = _date_prevue(j, ancre)
-    if not iso_date:
-        return []
-    debut = date.fromisoformat(iso_date)
-
-    description = []
-    if j.detail:
-        description.append(j.detail)
-    if j.echeance:
-        description.append(f"Échéance : {j.echeance}")
-    if not precise:
-        description.append("Date approximative : ce jalon marque une PÉRIODE (le mois "
-                           "indiqué), pas un rendez-vous fixé.")
-    if j.url:
-        description.append(j.url)
-
-    lignes = [
-        "BEGIN:VEVENT",
-        _ics_ligne("UID", f"jalon-{j.id}@matotheque"),
-        _ics_ligne("DTSTAMP", horodatage),
-    ]
-    # Heures écrites SANS `Z` ni fuseau (« temps local flottant », RFC 5545 §3.3.5) :
-    # 13h à la maternité doit rester 13h, quel que soit le fuseau de l'agenda qui importe.
-    if j.heure_debut:
-        fin = _fin_creneau(j.heure_debut, j.heure_fin)
-        lignes += [
-            _ics_ligne("DTSTART", f"{debut.strftime('%Y%m%d')}T{j.heure_debut.replace(':', '')}00"),
-            _ics_ligne("DTEND", f"{debut.strftime('%Y%m%d')}T{fin.replace(':', '')}00"),
-            _ics_ligne("SUMMARY", _ics_echapper(j.titre)),
-            _ics_ligne("CATEGORIES", _ics_echapper(CATEGORIES.get(j.categorie, j.categorie))),
-            "TRANSP:OPAQUE",
-        ]
-    else:
-        lignes += [
-            _ics_ligne("DTSTART;VALUE=DATE", debut.strftime("%Y%m%d")),
-            # Fin exclusive le lendemain : c'est ainsi qu'on dit « une journée entière ».
-            _ics_ligne("DTEND;VALUE=DATE", (debut + timedelta(days=1)).strftime("%Y%m%d")),
-            _ics_ligne("SUMMARY", _ics_echapper(j.titre + ("" if precise else " (période)"))),
-            _ics_ligne("CATEGORIES", _ics_echapper(CATEGORIES.get(j.categorie, j.categorie))),
-            # Informatif : ne doit pas marquer l'agenda comme occupé.
-            "TRANSP:TRANSPARENT",
-        ]
-    if description:
-        lignes.append(_ics_ligne("DESCRIPTION", _ics_echapper("\n\n".join(description))))
-    if j.url:
-        lignes.append(_ics_ligne("URL", j.url))
-    lignes.append("END:VEVENT")
-    return lignes
 
 
 def _reponse_ics(nom_calendrier: str, evenements: list[str], fichier: str) -> Response:
