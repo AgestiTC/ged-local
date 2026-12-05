@@ -1825,7 +1825,7 @@ def _detailles(noms):
 async def _modeles(appli):
     instance = MagicMock()
     instance.list_models_detailed = AsyncMock(return_value=_detailles(INSTALLES))
-    with patch("routers.system.OllamaService", return_value=instance):
+    with patch("routers.system_modeles.OllamaService", return_value=instance):
         return (await _get(appli, "/api/system/models")).json()
 
 

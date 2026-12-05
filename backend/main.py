@@ -31,7 +31,7 @@ from routers import mail_reponse as mail_reponse_router
 from routers import mail_depuis as mail_depuis_router
 from routers import mail_modeles as mail_modeles_router
 from routers import documents_erreurs as documents_erreurs_router
-from routers import assistant, audit, briefing, bookstack, compare, conges, connectors, corbeille, documents, dossiers, duplicates, emploi_domicile, emploi_domicile_contrats, emploi_domicile_journal, emploi_domicile_visites, export, extract, fiscalite, folders, generate, huggingface, jobs, links, maison, musique, organize, passerelle, projets, video, presentations, prompts, rapports, regroupements, scan, search, sources, system, templates, upload, wiki
+from routers import assistant, audit, briefing, bookstack, compare, conges, connectors, corbeille, documents, dossiers, duplicates, emploi_domicile, emploi_domicile_contrats, emploi_domicile_journal, emploi_domicile_visites, export, extract, fiscalite, folders, generate, huggingface, jobs, links, maison, musique, organize, passerelle, projets, video, presentations, prompts, rapports, regroupements, scan, search, sources, system, system_ia, system_modeles, system_services, system_internet, system_logs, templates, upload, wiki
 from services.ollama_service import ErreurGeco, OllamaService
 from services.tika_service import TikaService
 
@@ -360,6 +360,11 @@ app.include_router(bookstack.router,  prefix=API_PREFIX, tags=["BookStack"])
 app.include_router(wiki.router,       prefix=API_PREFIX, tags=["Wiki"])
 app.include_router(prompts_systeme.router, prefix=API_PREFIX, tags=["Prompts système"])
 app.include_router(system.router,     prefix=API_PREFIX, tags=["Système"])
+app.include_router(system_ia.router, prefix=API_PREFIX, tags=["Système"])
+app.include_router(system_modeles.router, prefix=API_PREFIX, tags=["Système"])
+app.include_router(system_services.router, prefix=API_PREFIX, tags=["Système"])
+app.include_router(system_internet.router, prefix=API_PREFIX, tags=["Système"])
+app.include_router(system_logs.router, prefix=API_PREFIX, tags=["Système"])
 app.include_router(jobs.router,       prefix=API_PREFIX, tags=["Jobs"])
 app.include_router(huggingface.router, prefix=API_PREFIX, tags=["HuggingFace"])
 app.include_router(passerelle.router, prefix=API_PREFIX, tags=["Passerelle"])

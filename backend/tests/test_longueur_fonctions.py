@@ -20,7 +20,6 @@ TOLERES_FICHIERS: dict[str, int] = {
     "routers/dossiers.py": 1223,
     "routers/emploi_domicile_visites.py": 805,
     "routers/inventaire.py": 908,
-    "routers/system.py": 1485,
     "services/extraction.py": 1257,
     "services/grille_analyse.py": 943,
     "services/job_handlers.py": 891,
@@ -30,7 +29,6 @@ TOLERES_FICHIERS: dict[str, int] = {
 
 # "fichier::fonction" -> nombre de lignes actuel
 TOLERES_FONCTIONS: dict[str, int] = {
-    "routers/system.py::test_service": 165,
     "services/diagnostic_ia.py::analyser": 159,
     "services/emploi_domicile/contrat.py::generer": 253,
     "services/extraction.py::_enrich_sans_usage": 154,

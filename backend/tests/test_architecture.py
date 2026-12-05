@@ -111,6 +111,7 @@ MODULES_SANS_ROUTEURS = [
     "services.mail.vues", "services.mail.proprietaire", "services.mail.originaux",
     "services.emploi_domicile.contrat_calcul", "services.job_worker", "services.job_handlers",
     "services.compare_jobs", "services.rapport_jobs", "migrations", "migrations.permanentes",
+    "services.reglages_systeme",
 ]
 
 
@@ -146,6 +147,8 @@ FICHIERS_TOUCHES = [
     "routers/doc_applications.py", "routers/export.py", "routers/emploi_domicile_contrats.py",
     "database.py", "migrations/__init__.py", "migrations/_contexte.py", "migrations/permanentes.py",
     "migrations/0011_metadonnees_ia_tsv.py", "migrations/0008_colonnes_garanties.py",
+    "services/reglages_systeme.py", "routers/system.py", "routers/system_ia.py", "routers/system_modeles.py",
+    "routers/system_services.py", "routers/system_internet.py", "routers/system_logs.py",
 ]
 
 

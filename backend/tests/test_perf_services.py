@@ -30,8 +30,8 @@ async def _lent_ok(*_a, **_k) -> str:
 async def test_les_sondes_de_services_partent_en_parallele():
     from main import app
 
-    with patch("routers.system.TikaService.check_health", _lent_true), \
-         patch("routers.system._etat_service", _lent_ok), \
+    with patch("routers.system_services.TikaService.check_health", _lent_true), \
+         patch("routers.system_services._etat_service", _lent_ok), \
          patch("services.clamav_service.check_health", _lent_true), \
          patch("services.bookstack_service.BookStackService.configured", True), \
          patch("services.bookstack_service.BookStackService.check_health", _lent_true), \
@@ -59,9 +59,9 @@ async def test_une_sonde_bloquee_ne_condamne_pas_les_autres(monkeypatch):
         await asyncio.sleep(30)
         return True
 
-    monkeypatch.setattr("routers.system.SONDE_DELAI_MAX_S", 0.5)
-    with patch("routers.system.TikaService.check_health", _lent_true), \
-         patch("routers.system._etat_service", _lent_ok), \
+    monkeypatch.setattr("routers.system_services.SONDE_DELAI_MAX_S", 0.5)
+    with patch("routers.system_services.TikaService.check_health", _lent_true), \
+         patch("routers.system_services._etat_service", _lent_ok), \
          patch("services.clamav_service.check_health", _lent_true), \
          patch("services.bookstack_service.BookStackService.configured", True), \
          patch("services.bookstack_service.BookStackService.check_health", _lent_true), \
@@ -143,7 +143,7 @@ async def test_la_sonde_ollama_se_nomme_aupres_de_la_passerelle(monkeypatch):
     """Sans `X-AI-Project`, l'AIGUILLEUR comptait 518 sondes anonymes par nuit (29/09/2026)."""
     import httpx
 
-    from routers.system import _etat_service
+    from routers.system_services import _etat_service
     from services.ollama_service import entetes_projet
 
     monkeypatch.setattr(get_settings(), "ai_project", "ged-local")

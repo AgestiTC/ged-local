@@ -69,7 +69,7 @@ class FauxOllama:
 # Modules qui détiennent `OllamaService` en nom global (les autres l'importent localement depuis
 # services.ollama_service, patché aussi).
 _MODULES_OLLAMA = [
-    "services.ollama_service", "routers.assistant", "routers.organize", "routers.system",
+    "services.ollama_service", "routers.assistant", "routers.organize", "routers.system_modeles", "routers.system_services",
     "services.dossier_import", "services.dossier_resume", "services.jalon_ia",
     "services.presentation_service",
 ]
@@ -218,7 +218,7 @@ def _rangement_dossiers(consigne):
 
 def _resume_local(m):
     async def f():
-        from routers.system import _resume_ia
+        from routers.system_modeles import _resume_ia
         await _resume_ia("modele-fictif:7b", m)
     return f
 

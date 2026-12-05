@@ -1074,7 +1074,7 @@ _enregistrer(Prompt(
     cle="modeles.resume_local",
     usage="resume",
     sortie="texte",
-    description="Tableau des modèles : une phrase sur un modèle local non répertorié, d'après ses seuls faits (routers/system.py, _resume_ia).",
+    description="Tableau des modèles : une phrase sur un modèle local non répertorié, d'après ses seuls faits (routers/system_modeles.py, _resume_ia).",
     texte="Décris en UNE phrase de moins de 25 mots, en français, à quoi sert ce modèle d'IA locale, "
     "à partir de ces seuls faits. N'évalue NI sa qualité NI sa vitesse, n'invente aucune "
     "information, ne cite aucune source. Réponds par la phrase seule.\n\n"

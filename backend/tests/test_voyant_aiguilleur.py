@@ -12,7 +12,7 @@ import httpx
 import pytest
 from httpx import ASGITransport, AsyncClient
 
-from routers import system
+from routers import system_services as system
 from services import runtime_config
 
 URL = "http://aiguilleur.test:21450"
@@ -27,7 +27,7 @@ def _propre(monkeypatch):
 
 
 def _status(corps):
-    return patch("routers.system._lire_status_aiguilleur", AsyncMock(return_value=corps))
+    return patch("routers.system_services._lire_status_aiguilleur", AsyncMock(return_value=corps))
 
 
 @pytest.mark.asyncio
@@ -68,7 +68,7 @@ async def test_une_passerelle_muette_est_annoncee_comme_telle():
 async def test_cache_de_dix_secondes():
     """Sa sonde ne tourne que toutes les 20 s : la redemander plus souvent n'apprend rien."""
     lecture = AsyncMock(return_value={"etat": "disponible", "perime": False})
-    with patch("routers.system._lire_status_aiguilleur", lecture):
+    with patch("routers.system_services._lire_status_aiguilleur", lecture):
         await system._etat_aiguilleur(URL)
         await system._etat_aiguilleur(URL)
     assert lecture.await_count == 1
@@ -100,7 +100,7 @@ async def test_lecture_http_avec_en_tete_et_json_invalide(monkeypatch):
 @pytest.mark.asyncio
 async def test_sans_reglage_le_voyant_sonde_ollama_lui_meme():
     sonde = AsyncMock(return_value="ok")
-    with patch("routers.system._etat_service", sonde), _status({"etat": "indisponible"}) as lecture:
+    with patch("routers.system_services._etat_service", sonde), _status({"etat": "indisponible"}) as lecture:
         r = await system._sonde_ollama("http://ollama.test:11434")
     assert r == {"etat": "ok", "source": "ollama"}
     lecture.assert_not_awaited()
@@ -110,7 +110,7 @@ async def test_sans_reglage_le_voyant_sonde_ollama_lui_meme():
 async def test_avec_reglage_le_voyant_lit_la_passerelle_sans_toucher_ollama(monkeypatch):
     monkeypatch.setitem(runtime_config._overrides, "aiguilleur_url", URL)
     sonde = AsyncMock(return_value="ok")
-    with patch("routers.system._etat_service", sonde), \
+    with patch("routers.system_services._etat_service", sonde), \
          _status({"etat": "indisponible", "libelle": "IA indisponible", "perime": False}):
         r = await system._sonde_ollama("http://ollama.test:11434")
     assert r == {"etat": "down", "source": "aiguilleur", "libelle": "IA indisponible"}

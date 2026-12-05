@@ -229,14 +229,14 @@ async def test_endpoint_usages_reels_et_prompts(client, monkeypatch):
     par `model_for` (qui retombe sur le modèle par défaut), et le repli des embeddings compte
     comme utilisé.
     """
-    from routers import system as routeur
+    from config import get_settings
 
     async def faux_collecter(_base_url, **_kw):
         return {"ollama_version": "0.34.0", "modeles": [EMBED, LLAMA, MINISTRAL], "charges": [], "erreurs": []}
 
     monkeypatch.setattr(diag, "collecter", faux_collecter)
-    monkeypatch.setattr(routeur.settings, "ollama_model_embedding", "qwen3-embedding:8b", raising=False)
-    monkeypatch.setattr(routeur.settings, "ollama_model_embedding_fallback", "nomic-embed-text:latest", raising=False)
+    monkeypatch.setattr(get_settings(), "ollama_model_embedding", "qwen3-embedding:8b", raising=False)
+    monkeypatch.setattr(get_settings(), "ollama_model_embedding_fallback", "nomic-embed-text:latest", raising=False)
 
     r = await client.get("/api/system/diagnostic-ia", params={"vram_go": 16, "ram_go": 64, "gpu": "RTX 4080 SUPER"})
     assert r.status_code == 200

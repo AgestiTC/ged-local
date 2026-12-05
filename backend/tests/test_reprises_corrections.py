@@ -322,14 +322,14 @@ class TestTextesDuRepli:
         assert ligne
 
     def test_le_commentaire_du_diagnostic_dit_la_verite(self):
-        from routers import system
-        source = inspect.getsource(system)
+        from routers import system_modeles
+        source = inspect.getsource(system_modeles)
         assert "appelé quand le principal échoue" not in source
         assert "dormant" in source.lower()
 
     def test_la_protection_contre_la_suppression_est_conservee(self):
-        from routers import system
-        assert 'usages["embeddings_repli"] = runtime_config.modele_embeddings_repli()' in inspect.getsource(system)
+        from routers import system_modeles
+        assert 'usages["embeddings_repli"] = runtime_config.modele_embeddings_repli()' in inspect.getsource(system_modeles)
 
 
 # ─── M4 : un job reporté n'a pas de rang dans la file ────────────────────────────────────────
