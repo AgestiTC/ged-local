@@ -13,14 +13,13 @@ Porté de rangement (`app/inventaire/service.py`). Deux écarts de fond avec l'o
 `fabrique` est un point de substitution : les tests y branchent le dépôt en mémoire.
 """
 
-import os
 import posixpath
 from collections.abc import Callable
-from datetime import datetime
 
 from logger import get_logger
 from services.rangement.depot import Compteurs, Depot, DoublonRacine
 from services.rangement.erreurs import InventaireRefus
+from utils.fuseau import maintenant_local  # noqa: F401 — ré-export : les appelants importent d'ici
 
 log = get_logger(__name__)
 
@@ -107,15 +106,6 @@ async def clore_en_echec(depot: Depot, scan_id: int, message: str) -> None:
         await depot.fermer_scan(scan_id, "echec", Compteurs(), message[:300])
     except Exception:
         log.exception("Impossible de clore le scan", scan_id=scan_id)
-
-
-def maintenant_local() -> datetime:
-    """Heure du foyer : la fenêtre de nuit se lit en heure locale, pas en UTC du conteneur."""
-    try:
-        from zoneinfo import ZoneInfo
-        return datetime.now(ZoneInfo(os.environ.get("TZ") or "Europe/Paris"))
-    except Exception:
-        return datetime.now().astimezone()
 
 
 def chemin_fichier_import(chemin: str, autorisee: str) -> str:

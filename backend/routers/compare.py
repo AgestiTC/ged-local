@@ -221,7 +221,7 @@ def _budget_analyse(instructions: str | None, colonnes: list[str], exigences: st
     le cadre, la réponse attendue (≈ 120 tokens par critère), les consignes (présentes deux fois) et
     les exigences du marché. `num_ctx` = 0 (défaut du serveur, inconnu) → hypothèse prudente de 8 192.
     """
-    num_ctx = settings.ollama_num_ctx or 8192
+    num_ctx = runtime_config.num_ctx() or 8192
     tokens_consignes = (2 * len(instructions or "") + len(exigences or "")) // CHARS_PAR_TOKEN
     reserve = TOKENS_CADRE + TOKENS_REPONSE_PAR_COLONNE * max(len(colonnes), 1) + tokens_consignes
     return max(6_000, min(BUDGET_ANALYSE, (num_ctx - reserve) * CHARS_PAR_TOKEN))

@@ -18,7 +18,10 @@ choses différentes pour Ollama, et c'est toute l'histoire.
 
 import pytest
 
-from services.ollama_service import OllamaService, settings
+from config import get_settings
+from services.ollama_service import OllamaService
+
+settings = get_settings()  # le singleton que lit runtime_config à l'appel
 
 
 @pytest.fixture

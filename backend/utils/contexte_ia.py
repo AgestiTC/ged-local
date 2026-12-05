@@ -88,8 +88,8 @@ def budget_documents(plafond: int, *, tokens_reponse: int, texte_fixe: str = "",
         if est_geco(modele):
             return plafond
     if num_ctx is None:
-        from config import get_settings
-        num_ctx = get_settings().ollama_num_ctx
+        from services import runtime_config
+        num_ctx = runtime_config.num_ctx()
     num_ctx = num_ctx or 8192
     reserve = TOKENS_CADRE + tokens_reponse + len(texte_fixe) // CHARS_PAR_TOKEN
     return max(BUDGET_PLANCHER, min(plafond, (num_ctx - reserve) * CHARS_PAR_TOKEN))

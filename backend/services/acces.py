@@ -29,7 +29,6 @@ Accès de secours : `python -m outils.auth --suspendre 2h` (sur le LXC, jamais p
 `SUSPENSION_MAX` : une valeur corrompue ou posée à la main ne peut pas ouvrir l'API pour des années.
 """
 
-import os
 import re
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
@@ -40,6 +39,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import select
 from starlette.routing import Match
 
+from config import get_settings
 from logger import get_logger
 from models.config import Config
 from services import jetons_api, oidc_service, runtime_config
@@ -304,7 +304,7 @@ def _modele_de_route(request: Request) -> str | None:
 
 def origines_cors() -> list[str]:
     """Origines autorisées (CORS_ORIGINS, sinon valeurs de développement) — partagée avec le CORS de main.py."""
-    env = os.environ.get("CORS_ORIGINS", "")
+    env = get_settings().cors_origins
     if env:
         return [o.strip() for o in env.split(",") if o.strip()]
     return ["http://localhost:3001", "http://localhost:3003", "http://localhost:5173"]

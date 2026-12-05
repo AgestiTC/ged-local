@@ -323,7 +323,7 @@ class TestTextesDuRepli:
 
     def test_la_protection_contre_la_suppression_est_conservee(self):
         from routers import system
-        assert 'usages["embeddings_repli"] = settings.ollama_model_embedding_fallback' in inspect.getsource(system)
+        assert 'usages["embeddings_repli"] = runtime_config.modele_embeddings_repli()' in inspect.getsource(system)
 
 
 # ─── M4 : un job reporté n'a pas de rang dans la file ────────────────────────────────────────

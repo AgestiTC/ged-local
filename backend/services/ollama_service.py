@@ -17,7 +17,6 @@ Attention :
 import asyncio
 import codecs
 import json
-import os
 import re
 import unicodedata
 from collections.abc import AsyncGenerator, Iterator
@@ -30,10 +29,9 @@ from tenacity import retry, stop_after_attempt, wait_exponential
 from config import get_settings
 from database import AsyncSessionLocal
 from logger import get_logger
-from services import ia_echecs
+from services import ia_echecs, runtime_config
 
 log = get_logger(__name__)
-settings = get_settings()
 
 # Un modèle déjà résident répond avec un `load_duration` de quelques millisecondes ; un vrai
 # chargement du llama3.1 (4,9 Go) prend plusieurs secondes. 2 s sépare nettement les deux.
@@ -54,7 +52,7 @@ def entetes_projet() -> dict[str, str]:
     À joindre à TOUT appel vers `ollama_url`, sondes comprises : la sonde de l'écran d'état
     partait sans, 518 appels anonymes par nuit (relevé AIGUILLEUR du 29/09/2026).
     """
-    return {"X-AI-Project": os.environ.get("AI_PROJECT") or "ged-local",
+    return {"X-AI-Project": get_settings().ai_project or "ged-local",
             "X-AI-Priority": _PRIORITE_IA.get(),
             "X-AI-Usage": _USAGE_IA.get() or _USAGE_DEFAUT}
 
@@ -319,9 +317,8 @@ class OllamaService:
 
     def __init__(self, base_url: str | None = None):
         # URL effective : surcharge base (runtime_config) > variable d'env.
-        from services.runtime_config import effective
-        self.base_url = base_url or effective("ollama_url")
-        self.timeout = settings.ollama_timeout
+        self.base_url = base_url or runtime_config.effective("ollama_url")
+        self.timeout = runtime_config.delai_ollama_s()
 
     @staticmethod
     def _keep_alive_for(model: str | None) -> str | int:
@@ -344,7 +341,7 @@ class OllamaService:
         en RAM et faisait évincer par Ollama… le llama3.1 épinglé que ce code protège. Le correctif
         censé aider JARVIS lui coûtait ses 61 s de latence vocale.
         """
-        pinned = settings.ollama_pinned_model or ""
+        pinned = runtime_config.modele_epingle()
         if model and pinned and model.split(":")[0].lower() == pinned.split(":")[0].lower():
             return -1
 
@@ -352,7 +349,7 @@ class OllamaService:
         # rejouerait le même 400 par le même chemin. `-1`, `"-1s"` et `"-1"` se ressemblent
         # à l'œil et ne font pas du tout la même chose — on retire donc le piège plutôt que
         # de compter sur la vigilance (suggestion de la session AIGUILLEUR, 06/09/2026).
-        brut = str(settings.ollama_keep_alive or "").strip()
+        brut = runtime_config.keep_alive_defaut().strip()
         if not brut:
             return "30m"                              # une valeur vide serait refusée aussi
         return int(brut) if re.fullmatch("-?[0-9]+", brut) else brut
@@ -367,8 +364,8 @@ class OllamaService:
         `num_ctx` qui varie d'un appel à l'autre force Ollama à recharger le modèle.
         """
         options = dict(extra)
-        if settings.ollama_num_ctx > 0:
-            options.setdefault("num_ctx", settings.ollama_num_ctx)   # un num_ctx explicite gagne
+        if runtime_config.num_ctx() > 0:
+            options.setdefault("num_ctx", runtime_config.num_ctx())   # un num_ctx explicite gagne
         return options
 
     @staticmethod
@@ -379,14 +376,14 @@ class OllamaService:
         chargé avec un autre `num_ctx` (Ollama recharge à chaque changement). Seul symptôme visible
         d'une divergence OLLAMA_NUM_CTX ≠ OLLAMA_CONTEXT_LENGTH — autrement silencieuse.
         """
-        pinned = (settings.ollama_pinned_model or "").split(":")[0].lower()
+        pinned = runtime_config.modele_epingle().split(":")[0].lower()
         if not model or not pinned or model.split(":")[0].lower() != pinned:
             return False
         secondes = (data.get("load_duration") or 0) / 1e9
         if secondes < _SEUIL_RECHARGEMENT_S:
             return False
         log.warning("Modèle épinglé rechargé pendant une génération — contexte divergent ?",
-                    modele=model, chargement_s=round(secondes, 1), num_ctx=settings.ollama_num_ctx,
+                    modele=model, chargement_s=round(secondes, 1), num_ctx=runtime_config.num_ctx(),
                     action="Aligner OLLAMA_NUM_CTX (Matothèque) et OLLAMA_CONTEXT_LENGTH (machine Ollama)")
         return True
 
@@ -432,7 +429,7 @@ class OllamaService:
 
         Args:
             prompt: Prompt utilisateur
-            model: Modèle Ollama (défaut : settings.ollama_model_default)
+            model: Modèle Ollama (défaut : réglage `default_model`)
             system: Prompt système (optionnel)
             stream: Si True, utiliser generate_stream() à la place
             images: Images en base64 (modèles vision : glm-ocr, llava…) — OCR / description
@@ -443,7 +440,7 @@ class OllamaService:
         Returns:
             Texte généré complet
         """
-        model = model or settings.ollama_model_default
+        model = model or runtime_config.effective("default_model")
         if est_geco(model):
             if images:
                 raise ErreurGeco("GECO ne traite que du texte : les images ne peuvent pas lui être envoyées.", 400)
@@ -502,7 +499,7 @@ class OllamaService:
         Yields:
             Morceaux de texte au fur et à mesure
         """
-        model = model or settings.ollama_model_default
+        model = model or runtime_config.effective("default_model")
         if est_geco(model):
             async with aclosing(self._stream_geco(self._messages_geco(prompt, system), model,
                                                   num_predict=num_predict)) as flux:
@@ -555,7 +552,7 @@ class OllamaService:
         `messages` = [{role: 'system'|'user'|'assistant', content: str}, …]. Yield les morceaux
         de réponse au fil de l'eau. `think=False` évite le raisonnement déversé (modèles Qwen…).
         """
-        model = model or settings.ollama_model_default
+        model = model or runtime_config.effective("default_model")
         if est_geco(model):
             async with aclosing(self._stream_geco(list(messages), model, usage="chat")) as flux:
                 async for morceau in flux:
@@ -606,9 +603,8 @@ class OllamaService:
     @staticmethod
     def _delai_geco() -> float:
         """Délai de lecture GECO (réglage `geco_timeout_s`, défaut 300 s, borné [10, 3600])."""
-        from services.runtime_config import effective
         try:
-            return max(10.0, min(float(effective("geco_timeout_s") or 300), 3600.0))
+            return max(10.0, min(float(runtime_config.effective("geco_timeout_s") or 300), 3600.0))
         except (TypeError, ValueError):
             return 300.0
 
@@ -841,14 +837,14 @@ class OllamaService:
 
         Args:
             text: Texte à encoder
-            model: Modèle d'embedding (défaut : settings.ollama_model_embedding)
+            model: Modèle d'embedding (défaut : modèle d'embeddings effectif)
             timeout: plafond (s) pour CET appel — court côté recherche (fail-fast → repli texte) ;
                      None = timeout long par défaut (indexation, où l'on veut attendre le modèle).
 
         Returns:
             Vecteur d'embedding (liste de floats)
         """
-        model = model or settings.ollama_model_embedding
+        model = model or runtime_config.modele_embeddings()
         self._exiger_methode_locale(model, "embed")
         log.debug("Calcul embedding", modele=model, nb_chars=len(text))
 
@@ -926,7 +922,7 @@ class OllamaService:
         """
         if not textes:
             return []
-        model = model or settings.ollama_model_embedding
+        model = model or runtime_config.modele_embeddings()
         self._exiger_methode_locale(model, "embed_many")
         log.debug("Calcul embeddings par paquet", modele=model, nb_textes=len(textes))
 
@@ -1070,13 +1066,11 @@ class OllamaService:
         Télécharge / met à jour un modèle (ollama pull) en streaming.
         Yield les lignes de progression brutes (NDJSON) renvoyées par Ollama.
         """
-        from services.runtime_config import effective
-
         # Le pull NE PASSE PAS par la passerelle : AIGUILLEUR ne relaie pas `/api/pull` (404), le
         # téléchargement de modèles appartenant à un updater dédié à egress restreint. On vise donc
         # Ollama en direct, par un réglage distinct — modifiable depuis Paramètres, et dont le
         # défaut est l'adresse d'environnement, donc juste même si personne ne le renseigne.
-        url_directe = effective("ollama_direct_url") or self.base_url
+        url_directe = runtime_config.effective("ollama_direct_url") or self.base_url
         log.info("Pull modèle Ollama", modele=name, url=url_directe)
         # Pas de timeout court : un pull peut être long.
         async with httpx.AsyncClient(base_url=url_directe, timeout=None) as client:
