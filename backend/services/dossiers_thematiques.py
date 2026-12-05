@@ -4,6 +4,8 @@ Dossiers thématiques — plan cohérence-structure, étape 11, lot E
 Résolution d'un dossier par UUID ou par slug, sortie de `routers/dossiers.py` pour que les congés et
 l'emploi à domicile ne dépendent plus d'un routeur. HTTPException (404) conservée : dette assumée.
 """
+import re
+import unicodedata
 import uuid
 
 from fastapi import HTTPException
@@ -25,3 +27,12 @@ async def get_dossier(db: AsyncSession, ref: str) -> DossierThematique:
     if not d:
         raise HTTPException(status_code=404, detail="Dossier introuvable")
     return d
+
+
+def slugifier(titre: str) -> str:
+    """Slug ASCII-safe à partir d'un titre (accents retirés, espaces → tirets)."""
+    sans_accents = "".join(
+        c for c in unicodedata.normalize("NFD", titre) if unicodedata.category(c) != "Mn"
+    )
+    slug = re.sub(r"[^a-z0-9]+", "-", sans_accents.lower()).strip("-")
+    return slug or "dossier"

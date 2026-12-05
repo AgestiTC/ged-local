@@ -149,6 +149,8 @@ FICHIERS_TOUCHES = [
     "migrations/0011_metadonnees_ia_tsv.py", "migrations/0008_colonnes_garanties.py",
     "services/reglages_systeme.py", "routers/system.py", "routers/system_ia.py", "routers/system_modeles.py",
     "routers/system_services.py", "routers/system_internet.py", "routers/system_logs.py",
+    "routers/documents_explorateur.py", "routers/documents_maintenance.py", "routers/dossiers_veille.py",
+    "routers/dossiers_planning.py",
 ]
 
 

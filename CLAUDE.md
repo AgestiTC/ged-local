@@ -168,7 +168,7 @@ Le renvoi « §n » désigne la section n de l'index [docs/README.md](docs/READM
 ## 📁 Structure du projet
 
 **Source de vérité : le dépôt**, pas cette liste. Comptes relevés sur le code v1.290.0 (05/12/2026) :
-60 routeurs, 96 modules de services au premier niveau (176 fichiers sous-paquets compris), 48 fichiers de
+69 routeurs, 96 modules de services au premier niveau (176 fichiers sous-paquets compris), 48 fichiers de
 modèles, 26 pages.
 
 ```
@@ -195,7 +195,7 @@ matothèque/   (repo AgestiTC/ged-local · marque « Matothèque » · images do
 │   │   ├── extraction.py · tika_service.py · clamav_service.py · embedding_service.py · ollama_service.py
 │   │   ├── sync_service.py · sources_partages.py · runtime_config.py
 │   │   └── agenda/ conges/ connectors/ contacts/ dav/ emploi_domicile/ fiscalite/ mail/ rangement/ taches/
-│   ├── routers/                  # 60 routeurs, préfixe /api (liste exacte : ce dossier et /api/docs)
+│   ├── routers/                  # 69 routeurs, préfixe /api (liste exacte : ce dossier et /api/docs)
 │   ├── utils/                    # chunker, hash_utils, vectors, json_ia… · outils/ (CLI : auth, fusion_partages, rangement_smb)
 │   ├── migrations/               # migrations de schéma numérotées NNNN_*.py (cf. Schéma) · tests/ (pytest)
 │
