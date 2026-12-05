@@ -13,12 +13,7 @@ import { useDocumentStore } from '../../stores/documentStore'
 import { useToast } from '../common/Toast'
 import { RepereSurveille, couleurDossier, useDossiersSurveilles } from '../../hooks/useDossiersSurveilles'
 import type { Document } from '../../types'
-
-function formatBytes(n?: number) {
-  if (!n) return ''
-  if (n < 1024 * 1024) return `${(n / 1024).toFixed(0)} Ko`
-  return `${(n / 1024 / 1024).toFixed(1)} Mo`
-}
+import { formatOctets } from '../../utils/format'
 
 type Level = { dossiers: TreeNode[]; fichiers: TreeFile[] }
 
@@ -285,7 +280,7 @@ export default function IndexedDocsTree({ onDossierCoche }: Props = {}) {
               <div className="flex-1 min-w-0">
                 <p className="truncate font-medium text-gray-700">{f.nom}</p>
                 <p className="text-gray-400">
-                  {f.extension.toUpperCase()} · {formatBytes(f.taille_octets)}
+                  {f.extension.toUpperCase()} · {formatOctets(f.taille_octets, { absent: '' })}
                   {!utilisable && <span className="text-amber-600"> · sans texte</span>}
                   {f.copie && <span className="text-amber-600" title="Même contenu qu'un document déjà indexé ailleurs"> · copie</span>}
                 </p>
@@ -345,7 +340,7 @@ export default function IndexedDocsTree({ onDossierCoche }: Props = {}) {
                 <FileText size={12} className="text-gray-400 mt-0.5 shrink-0" />
                 <div className="flex-1 min-w-0">
                   <p className="truncate font-medium text-gray-700">{d.nom}</p>
-                  <p className="text-gray-400">{d.extension.toUpperCase()} · {formatBytes(d.taille_octets)}</p>
+                  <p className="text-gray-400">{d.extension.toUpperCase()} · {formatOctets(d.taille_octets, { absent: '' })}</p>
                 </div>
               </div>
             ))}

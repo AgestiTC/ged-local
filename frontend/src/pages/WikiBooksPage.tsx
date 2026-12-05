@@ -9,7 +9,7 @@
 import { Link as LienRouteur } from 'react-router-dom'
 import { useAuthStore } from '../stores/authStore'
 import { estAdmin } from '../utils/acces'
-import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { BookOpen, Check, ChevronDown, ChevronRight, Library, Loader2, Lock, Pencil, RefreshCw, Search, Unlock, X } from 'lucide-react'
 import { wikiApi, type WikiBook, type WikiShelf } from '../api'
@@ -17,6 +17,7 @@ import { useWikiPrefsStore } from '../stores/wikiPrefsStore'
 import { usePolling } from '../hooks/usePolling'
 import { useToast } from '../components/common/Toast'
 import ReindexWikiAuto from '../components/wiki/ReindexWikiAuto'
+import { useGlisserDeposer, type PropsSource } from '../hooks/useGlisserDeposer'
 
 const SANS_ETAGERE = '__sans_etagere__'
 const REFRESH_MS = 45000
@@ -42,8 +43,8 @@ export default function WikiBooksPage() {
 
   // Édition
   const [editMode, setEditMode] = useState(false)
-  const [drag, setDrag] = useState<Drag | null>(null)
-  const [survol, setSurvol] = useState<string | null>(null)
+  // Glisser-déposer des livres entre étagères : actif seulement en mode « Modifier ».
+  const glisse = useGlisserDeposer<Drag>({ actif: editMode })
   const [editLivre, setEditLivre] = useState<{ id: number; val: string } | null>(null)
   const [editShelf, setEditShelf] = useState<{ id: number; val: string } | null>(null)
 
@@ -71,7 +72,7 @@ export default function WikiBooksPage() {
 
   // Auto-refresh : en LECTURE seulement (jamais pendant une édition/manip → pas d'écrasement de saisie),
   // + à chaque retour de focus sur l'onglet.
-  const enEdition = editMode || busy || !!editLivre || !!editShelf || !!drag
+  const enEdition = editMode || busy || !!editLivre || !!editShelf || glisse.enCours
   const enEditionRef = useRef(enEdition)
   enEditionRef.current = enEdition
   // `usePolling` relit aussi au retour sur l'onglet (visibilitychange) : plus d'écouteur focus.
@@ -106,12 +107,8 @@ export default function WikiBooksPage() {
   const grouperParEtagere = shelves.length > 0
 
   // ── Déplacement (drag & drop) ──
-  const deposer = async (toShelfId: number | null, toNom: string, e?: DragEvent) => {
-    setSurvol(null)
-    let d = drag
-    if (!d && e) { try { d = JSON.parse(e.dataTransfer.getData('text/plain')) as Drag } catch { /* ignore */ } }
-    setDrag(null)
-    if (!d || d.fromShelfId === toShelfId) return
+  const deposer = async (toShelfId: number | null, toNom: string, d: Drag) => {
+    if (d.fromShelfId === toShelfId) return
     setBusy(true)
     try {
       await wikiApi.deplacerLivre(d.bookId, d.fromShelfId, toShelfId)
@@ -154,7 +151,7 @@ export default function WikiBooksPage() {
     } catch { toast.error('Renommage impossible.') } finally { setBusy(false) }
   }
 
-  const sortirEdition = () => { setEditMode(false); setEditLivre(null); setEditShelf(null); setDrag(null); setSurvol(null) }
+  const sortirEdition = () => { setEditMode(false); setEditLivre(null); setEditShelf(null); glisse.annuler() }
 
   return (
     <div className="h-full flex flex-col">
@@ -214,13 +211,11 @@ export default function WikiBooksPage() {
           <div className="flex flex-col gap-6">
             {groupes.map(g => {
               const replie = replies.has(g.nom)
-              const cible = editMode && survol === g.nom
+              const cible = editMode && glisse.survol === g.nom
               const enEditShelf = editShelf?.id === g.shelfId && g.shelfId !== null
               return (
                 <section key={g.nom}
-                  onDragOver={editMode ? (e => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; if (survol !== g.nom) setSurvol(g.nom) }) : undefined}
-                  onDragLeave={editMode ? (e => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setSurvol(s => (s === g.nom ? null : s)) }) : undefined}
-                  onDrop={editMode ? (e => { e.preventDefault(); deposer(g.shelfId, g.nom, e) }) : undefined}
+                  {...glisse.cible(g.nom, d => deposer(g.shelfId, g.nom, d))}
                   className={cible ? 'rounded-lg ring-2 ring-amber-400 ring-offset-2 min-h-[2rem]' : 'min-h-[2rem]'}>
                   <div className="flex items-center gap-1.5 mb-2.5 group/etagere">
                     <button type="button" onClick={() => basculerRepli(g.nom)} aria-expanded={!replie}
@@ -251,10 +246,9 @@ export default function WikiBooksPage() {
                     )}
                   </div>
                   {!replie && (
-                    <GrilleLivres livres={g.livres} fromShelfId={g.shelfId} editMode={editMode}
+                    <GrilleLivres livres={g.livres} editMode={editMode}
                       editLivre={editLivre} setEditLivre={setEditLivre}
-                      onDragStart={(bookId) => setDrag({ bookId, fromShelfId: g.shelfId })}
-                      onDragEnd={() => { setDrag(null); setSurvol(null) }}
+                      source={(b, desactive) => glisse.source({ bookId: b.id, fromShelfId: g.shelfId }, { desactive })}
                       onSaveLivre={enregistrerLivre} />
                   )}
                 </section>
@@ -262,9 +256,9 @@ export default function WikiBooksPage() {
             })}
           </div>
         ) : (
-          <GrilleLivres livres={filtres} fromShelfId={null} editMode={editMode}
+          <GrilleLivres livres={filtres} editMode={editMode}
             editLivre={editLivre} setEditLivre={setEditLivre}
-            onDragStart={() => {}} onDragEnd={() => {}} onSaveLivre={enregistrerLivre} />
+            source={(b, desactive) => glisse.source({ bookId: b.id, fromShelfId: null }, { desactive })} onSaveLivre={enregistrerLivre} />
         )}
       </div>
     </div>
@@ -273,17 +267,16 @@ export default function WikiBooksPage() {
 
 interface GrilleProps {
   livres: WikiBook[]
-  fromShelfId: number | null
   editMode: boolean
   editLivre: { id: number; val: string } | null
   setEditLivre: (v: { id: number; val: string } | null) => void
-  onDragStart: (bookId: number) => void
-  onDragEnd: () => void
+  /** Propriétés de glisser d'une carte (déplaçable + gestionnaires), inertes si `desactive`. */
+  source: (livre: WikiBook, desactive: boolean) => PropsSource
   onSaveLivre: () => void
 }
 
-/** Grille de cartes. En LECTURE = liens cliquables ; en ÉDITION = cartes draggables + renommage inline. */
-function GrilleLivres({ livres, fromShelfId, editMode, editLivre, setEditLivre, onDragStart, onDragEnd, onSaveLivre }: GrilleProps) {
+/** Grille de cartes. En LECTURE = liens cliquables ; en ÉDITION = cartes déplaçables + renommage inline. */
+function GrilleLivres({ livres, editMode, editLivre, setEditLivre, source, onSaveLivre }: GrilleProps) {
   const carteCls = 'bg-white border border-gray-200 rounded-lg overflow-hidden flex flex-col'
   const couverture = (b: WikiBook) => (
     <div className="aspect-[3/4] bg-gray-100 flex items-center justify-center overflow-hidden">
@@ -296,17 +289,11 @@ function GrilleLivres({ livres, fromShelfId, editMode, editLivre, setEditLivre, 
     <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
       {livres.map(b => {
         const enEdit = editLivre?.id === b.id
-        // ── ÉDITION : carte draggable (pas de navigation), titre renommable en ligne ──
+        // ── ÉDITION : carte déplaçable (pas de navigation), titre renommable en ligne ──
         if (editMode) {
           return (
             <div key={b.id}
-              draggable={!enEdit}
-              onDragStart={ev => {
-                ev.dataTransfer.effectAllowed = 'move'
-                ev.dataTransfer.setData('text/plain', JSON.stringify({ bookId: b.id, fromShelfId }))
-                onDragStart(b.id)
-              }}
-              onDragEnd={onDragEnd}
+              {...source(b, enEdit)}
               className={`${carteCls} border-amber-200 ${enEdit ? '' : 'cursor-grab active:cursor-grabbing hover:border-amber-300 hover:shadow-sm'} transition-all`}>
               {couverture(b)}
               <div className="p-2.5 flex-1 flex flex-col gap-1">

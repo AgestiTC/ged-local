@@ -122,30 +122,3 @@ describe('nom fichier export — sanitisation', () => {
     expect(sanitiseTitle('')).toBe('')
   })
 })
-
-// ─── Taille humaine (bytes → Mo) ───────────────────────────────────────────
-
-describe('formatTaille — conversion octets', () => {
-  function formatTaille(octets: number): string {
-    if (octets < 1024) return `${octets} o`
-    if (octets < 1024 * 1024) return `${(octets / 1024).toFixed(1)} Ko`
-    if (octets < 1024 * 1024 * 1024) return `${(octets / (1024 * 1024)).toFixed(1)} Mo`
-    return `${(octets / (1024 * 1024 * 1024)).toFixed(1)} Go`
-  }
-
-  it('moins de 1 Ko → octets', () => {
-    expect(formatTaille(512)).toBe('512 o')
-  })
-
-  it('1 Ko → kiloctets', () => {
-    expect(formatTaille(1024)).toBe('1.0 Ko')
-  })
-
-  it('1.5 Mo → mégaoctets', () => {
-    expect(formatTaille(1.5 * 1024 * 1024)).toBe('1.5 Mo')
-  })
-
-  it('2 Go → gigaoctets', () => {
-    expect(formatTaille(2 * 1024 * 1024 * 1024)).toBe('2.0 Go')
-  })
-})

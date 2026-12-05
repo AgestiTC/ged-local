@@ -8,6 +8,7 @@
 import { AlertTriangle, Gauge } from 'lucide-react'
 import { useDocumentStore } from '../../stores/documentStore'
 import { useReportStore } from '../../stores/reportStore'
+import { formatOctets } from '../../utils/format'
 
 // Fenêtre de contexte approximative par modèle (tokens). Défaut prudent.
 // ⚠️ Table volontairement limitée aux modèles RÉELLEMENT installés : y laisser des modèles
@@ -22,11 +23,6 @@ const CONTEXTE_MODELE: Record<string, number> = {
 function fenetre(model: string): number {
   const k = (model || '').toLowerCase()
   return CONTEXTE_MODELE[k] ?? CONTEXTE_MODELE[k.split(':')[0]] ?? 8000
-}
-
-function fmtMo(o: number) {
-  if (o < 1024 * 1024) return `${(o / 1024).toFixed(0)} Ko`
-  return `${(o / 1024 / 1024).toFixed(1)} Mo`
 }
 
 /**
@@ -85,7 +81,7 @@ export default function GenerationEstimate({
     <div className={`text-xs rounded-lg border px-3 py-2 flex items-start gap-2 ${trop ? 'bg-amber-50 border-amber-200 text-amber-800' : 'bg-gray-50 border-gray-200 text-gray-500'}`}>
       {trop ? <AlertTriangle size={13} className="shrink-0 mt-0.5" /> : <Gauge size={13} className="shrink-0 mt-0.5" />}
       <div>
-        <span className="font-medium">Estimation</span> : {selDocs.length} doc{selDocs.length > 1 ? 's' : ''} · {fmtMo(octets)} ·
+        <span className="font-medium">Estimation</span> : {selDocs.length} doc{selDocs.length > 1 ? 's' : ''} · {formatOctets(octets)} ·
         {' '}≈ <strong>{tokK} tokens</strong>{approximatif && <span title="Longueur du texte inconnue pour au moins un document : estimation à partir de la taille du fichier, donc surévaluée."> (approx.)</span>} · temps {tempsBande}
         {trop && (
           <div className="mt-0.5">

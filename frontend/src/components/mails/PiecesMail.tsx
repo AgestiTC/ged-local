@@ -21,7 +21,8 @@ import {
 import { extractApiError, mailApi, type MailPiece, type MailPieceProfil } from '../../api'
 import { useToast } from '../common/Toast'
 import { confirmerTexte } from '../common/Confirmation'
-import { dateCourte, tailleLisible } from '../../utils/mails'
+import { dateCourte } from '../../utils/mails'
+import { formatOctets } from '../../utils/format'
 
 // Les dossiers proposables lisent le NAS : chargés une fois, au premier « Autre dossier… ».
 let profilsEnCache: Promise<MailPieceProfil[]> | null = null
@@ -94,7 +95,7 @@ export function CartePiece({ piece: p, avecMail = false, onChange }: CarteProps)
       <div className="flex items-center gap-2 min-w-0">
         <Paperclip size={12} className="text-gray-400 shrink-0" />
         <span className="font-medium text-gray-800 truncate" title={p.nom}>{p.nom}</span>
-        {p.taille != null && <span className="text-gray-400 shrink-0">{tailleLisible(p.taille)}</span>}
+        {p.taille != null && <span className="text-gray-400 shrink-0">{formatOctets(p.taille, { absent: '' })}</span>}
         {p.sure && <span className="ml-auto shrink-0 px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700">sûre</span>}
       </div>
       {avecMail && (

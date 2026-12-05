@@ -6,6 +6,7 @@ import { ShieldAlert, ShieldCheck } from 'lucide-react'
 import { clsx } from 'clsx'
 import CollapsibleSection from '../common/CollapsibleSection'
 import type { ParametresCtx, ParametresNav } from './useParametres'
+import { formatOctets } from '../../utils/format'
 
 export default function AntivirusSection({ ctx, nav }: { ctx: ParametresCtx; nav: ParametresNav }) {
   const { antivirus, antivirusErreur } = ctx
@@ -103,7 +104,7 @@ export default function AntivirusSection({ ctx, nav }: { ctx: ParametresCtx; nav
                         <li key={f.id} className="flex items-baseline gap-2 text-xs">
                           <span className="text-gray-700 truncate max-w-md" title={f.chemin}>{f.nom}</span>
                           <span className="text-gray-400 tabular-nums shrink-0">
-                            {(f.taille_octets / 1048576).toFixed(1)} Mo
+                            {formatOctets(f.taille_octets)}
                           </span>
                           {f.detail && cle === 'infecte' && (
                             <span className="text-red-600 truncate" title={f.detail}>{f.detail}</span>

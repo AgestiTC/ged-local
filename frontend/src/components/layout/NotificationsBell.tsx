@@ -15,7 +15,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { usePolling } from '../../hooks/usePolling'
 import { Link, useNavigate } from 'react-router-dom'
 import ReactMarkdown from 'react-markdown'
-import { ArrowRight, Bell, CheckCheck, Settings, X } from 'lucide-react'
+import { ArrowRight, Bell, CheckCheck, Settings } from 'lucide-react'
 import { clsx } from 'clsx'
 import { notificationsApi, type NotificationItem } from '../../api'
 import { lienInterne } from '../../utils/lienInterne'
@@ -25,6 +25,7 @@ import { lettresMasquees } from '../../utils/mails'
 import { estAdmin } from '../../utils/acces'
 import PreferencesNotificationsSection from '../settings/PreferencesNotificationsSection'
 import { aAnnoncer, envActuel, etatSysteme, memoriser, texteBrut, titreBrut, type EtatSysteme } from '../../utils/notificationsSysteme'
+import Modale from '../common/Modale'
 
 const RAFRAICHIR_MS = 60_000
 
@@ -182,53 +183,28 @@ export default function NotificationsBell() {
       )}
 
       {reglages && (
-        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4" onClick={() => setReglages(false)}>
-          <div role="dialog" aria-label="Mes alertes" className="bg-white rounded-xl shadow-xl w-full max-w-lg max-h-[85vh] flex flex-col text-sm"
-            onClick={e => e.stopPropagation()}>
-            <div className="flex items-center justify-between px-5 py-3 border-b border-gray-100">
-              <h2 className="text-sm font-semibold text-gray-800">Régler mes alertes</h2>
-              <button type="button" onClick={() => setReglages(false)} aria-label="Fermer" className="text-gray-400 hover:text-gray-700">
-                <X size={16} />
-              </button>
-            </div>
-            <div className="px-5 py-4 overflow-y-auto">
-              <PreferencesNotificationsSection />
-            </div>
-            {admin && (
-              <div className="px-5 py-3 border-t border-gray-100 flex justify-end">
-                <Link to="/settings?section=set-notifications" onClick={() => setReglages(false)}
-                  className="inline-flex items-center gap-1 text-xs text-blue-600 hover:underline">
-                  Tous les réglages de notification <ArrowRight size={12} />
-                </Link>
-              </div>
-            )}
-          </div>
-        </div>
+        <Modale titre="Régler mes alertes" etiquette="Mes alertes" onFermer={() => setReglages(false)} largeur="lg"
+          actions={admin ? (
+            <Link to="/settings?section=set-notifications" onClick={() => setReglages(false)}
+              className="inline-flex items-center gap-1 text-xs text-blue-600 hover:underline">
+              Tous les réglages de notification <ArrowRight size={12} />
+            </Link>
+          ) : undefined}>
+          <div className="text-sm"><PreferencesNotificationsSection /></div>
+        </Modale>
       )}
 
       {detail && (
-        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4" onClick={() => setDetail(null)}>
-          <div className="bg-white rounded-xl shadow-xl w-full max-w-2xl max-h-[85vh] flex flex-col" onClick={e => e.stopPropagation()}>
-            <div className="flex items-center justify-between px-5 py-3 border-b border-gray-100">
-              <h2 className="text-sm font-semibold text-gray-800 truncate">{detail.titre}</h2>
-              <button type="button" onClick={() => setDetail(null)} aria-label="Fermer" className="text-gray-400 hover:text-gray-700">
-                <X size={16} />
-              </button>
-            </div>
-            <div className="px-5 py-4 overflow-y-auto prose prose-sm max-w-none">
-              <ReactMarkdown>{detail.contenu}</ReactMarkdown>
-            </div>
-            {lienInterne(detail.lien) && (
-              <div className="px-5 py-3 border-t border-gray-100 flex justify-end">
-                <button type="button"
-                  onClick={() => { const l = lienInterne(detail.lien); setDetail(null); if (l) naviguer(l) }}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md bg-blue-600 text-white hover:bg-blue-700">
-                  Ouvrir <ArrowRight size={13} />
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
+        <Modale titre={detail.titre} onFermer={() => setDetail(null)} largeur="2xl"
+          actions={lienInterne(detail.lien) ? (
+            <button type="button"
+              onClick={() => { const l = lienInterne(detail.lien); setDetail(null); if (l) naviguer(l) }}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md bg-blue-600 text-white hover:bg-blue-700">
+              Ouvrir <ArrowRight size={13} />
+            </button>
+          ) : undefined}>
+          <div className="prose prose-sm max-w-none"><ReactMarkdown>{detail.contenu}</ReactMarkdown></div>
+        </Modale>
       )}
     </div>
   )
