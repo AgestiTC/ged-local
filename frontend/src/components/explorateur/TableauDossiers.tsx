@@ -34,14 +34,22 @@ function CaseEnTete({ etat, onChange, desactivee }: { etat: 'aucun' | 'partiel' 
     aria-label="Tout cocher dans ce dossier" />
 }
 
+/** Case d'une ligne ; « indéterminée » quand le dossier n'est choisi qu'en partie. */
+function CaseLigne({ coche, partiel, onChange, libelle }: { coche: boolean; partiel: boolean; onChange: () => void; libelle: string }) {
+  const ref = useRef<HTMLInputElement>(null)
+  useEffect(() => { if (ref.current) ref.current.indeterminate = partiel && !coche }, [partiel, coche])
+  return <input ref={ref} type="checkbox" checked={coche} onChange={onChange} aria-label={libelle} />
+}
+
 export default function TableauDossiers<L extends LigneDossier>({
   lignes, colonnes, onOuvrir, onFichier, sousNom, mode = 'aucune', selection, selectionnable,
   dossiersDabord = false, reste = 0, texteVide = 'Dossier vide.', titrePart = 'Part',
+  afficherPart = true, compact = false, classeLigne, caseEnTete = true,
 }: {
   lignes: readonly L[]
   colonnes: Colonne<L>[]
-  /** Descendre dans un dossier. */
-  onOuvrir: (ligne: L) => void
+  /** Descendre dans un dossier ; sans ce rappel, le nom d'un dossier est un simple texte (icône Folder). */
+  onOuvrir?: (ligne: L) => void
   /** Ouvrir un fichier (sa fiche) ; sans ce rappel, le nom d'un fichier n'est pas cliquable. */
   onFichier?: (ligne: L) => void
   /** Sous le nom : une mention propre à l'écran (« irait dans … »). */
@@ -55,7 +63,16 @@ export default function TableauDossiers<L extends LigneDossier>({
   reste?: number
   texteVide?: string
   titrePart?: string
+  /** Colonne « Part » (barre + %) ; masquée quand elle n'a pas de sens (partages, listes sans poids). */
+  afficherPart?: boolean
+  /** Rendu serré (texte xs, lignes basses) pour les petits conteneurs. */
+  compact?: boolean
+  /** Classes ajoutées à une ligne (fond rouge d'un partage en panne, par exemple). */
+  classeLigne?: (ligne: L) => string | undefined
+  /** Case d'en-tête « Tout cocher » (vraie par défaut en sélection multiple). */
+  caseEnTete?: boolean
 }) {
+  const cellule = compact ? 'px-3 py-1' : 'px-3 py-1.5'
   const triees = useMemo(() => trierParPoids(lignes, dossiersDabord), [lignes, dossiersDabord])
   const multiple = mode === 'multiple' && selection !== undefined
   const cochables = useMemo(() => triees.filter(l => !selectionnable || selectionnable(l)).map(l => l.chemin),
@@ -79,13 +96,13 @@ export default function TableauDossiers<L extends LigneDossier>({
 
   return (
     <div className="overflow-x-auto border border-gray-200 rounded-lg">
-      <table className="w-full text-sm">
+      <table className={clsx('w-full', compact ? 'text-xs' : 'text-sm')}>
         <thead className="bg-gray-50 text-xs text-gray-500">
           <tr>
             {multiple && <th className="px-3 py-2 w-8">
-              <CaseEnTete etat={enTete} onChange={basculerTout} desactivee={cochables.length === 0} /></th>}
+              {caseEnTete && <CaseEnTete etat={enTete} onChange={basculerTout} desactivee={cochables.length === 0} />}</th>}
             <th className="text-left font-medium px-3 py-2">Nom</th>
-            <th className="text-left font-medium px-3 py-2 w-48">{titrePart}</th>
+            {afficherPart && <th className={clsx('text-left font-medium px-3 py-2', compact ? 'w-24' : 'w-48')}>{titrePart}</th>}
             {colonnes.map(c => (
               <th key={c.cle} title={c.info}
                 className={clsx('font-medium px-3 py-2', c.alignement === 'gauche' ? 'text-left' : 'text-right',
@@ -95,26 +112,28 @@ export default function TableauDossiers<L extends LigneDossier>({
         </thead>
         <tbody className="divide-y divide-gray-100">
           {triees.map(l => (
-            <tr key={l.chemin} className={clsx('hover:bg-gray-50', multiple && selection.choisis.has(l.chemin) && 'bg-blue-50/50')}>
-              {multiple && <td className="px-3 py-1.5">
+            <tr key={l.chemin} className={clsx('hover:bg-gray-50', multiple && selection.choisis.has(l.chemin) && 'bg-blue-50/50', classeLigne?.(l))}>
+              {multiple && <td className={cellule}>
                 {(!selectionnable || selectionnable(l)) && (
-                  <input type="checkbox" checked={selection.choisis.has(l.chemin)} onChange={() => basculer(l.chemin)}
-                    aria-label={`Cocher ${l.nom}`} />
+                  <CaseLigne coche={selection.choisis.has(l.chemin)} partiel={selection.partiels?.has(l.chemin) ?? false}
+                    onChange={() => basculer(l.chemin)} libelle={`Cocher ${l.nom}`} />
                 )}
               </td>}
-              <td className="px-3 py-1.5 max-w-[16rem]">
+              <td className={clsx(cellule, 'max-w-[16rem]')}>
                 {l.est_dossier
-                  ? <button type="button" onClick={() => onOuvrir(l)} className="flex items-center gap-1.5 text-blue-700 hover:underline min-w-0">
-                      <Folder size={14} className="shrink-0" /><span className="truncate">{l.nom}</span></button>
+                  ? !onOuvrir
+                    ? <span className="flex items-center gap-1.5 min-w-0"><Folder size={14} className="text-gray-400 shrink-0" /><span className="truncate">{l.nom}</span></span>
+                    : <button type="button" onClick={() => onOuvrir(l)} className="flex items-center gap-1.5 text-blue-700 hover:underline min-w-0">
+                        <Folder size={14} className="shrink-0" /><span className="truncate">{l.nom}</span></button>
                   : onFichier
                     ? <button type="button" onClick={() => onFichier(l)} className="flex items-center gap-1.5 text-gray-800 hover:underline min-w-0">
                         <FileText size={14} className="text-gray-400 shrink-0" /><span className="truncate">{l.nom}</span></button>
                     : <span className="flex items-center gap-1.5 min-w-0"><FileText size={14} className="text-gray-400 shrink-0" /><span className="truncate">{l.nom}</span></span>}
                 {sousNom?.(l)}
               </td>
-              <td className="px-3 py-1.5"><Barre pourcent={l.pourcent} /></td>
+              {afficherPart && <td className={cellule}><Barre pourcent={l.pourcent} /></td>}
               {colonnes.map(c => (
-                <td key={c.cle} className={clsx('px-3 py-1.5', c.alignement === 'gauche' ? 'text-left' : 'text-right tabular-nums whitespace-nowrap',
+                <td key={c.cle} className={clsx(cellule,c.alignement === 'gauche' ? 'text-left' : 'text-right tabular-nums whitespace-nowrap',
                   c.masquer && MASQUE[c.masquer], c.classeCellule?.(l))}>{c.rendu(l)}</td>
               ))}
             </tr>

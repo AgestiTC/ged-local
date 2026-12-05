@@ -13,9 +13,14 @@ import {
 import { useToast } from '../common/Toast'
 import { confirmerTexte } from '../common/Confirmation'
 import { tailleLisible } from '../../utils/formatInventaire'
+import TableauDossiers from '../explorateur/TableauDossiers'
+import type { Colonne, LigneDossier } from '../explorateur/types'
 import { INTERVALLES, depuis } from './sourcesFormat'
 
 const nombre = (n: number) => n.toLocaleString('fr-FR')
+
+/** Une ligne du tableau : le partage et ce qu'il faut pour le régler. */
+type LignePartage = LigneDossier & { p: PartageSource }
 
 /** Les profils de traitement (étape 7) : ce que la synchro fait d'un fichier qui arrive dans le partage. */
 export const PROFILS: { valeur: ProfilPartage; label: string; aide: string }[] = [
@@ -96,6 +101,64 @@ export default function PartagesSource({ source }: { source: Source }) {
   const resume = resumePartages(tableau)
   const defaut = INTERVALLES.find(i => i.min === (tableau.intervalle_source || 0))?.label.toLowerCase() ?? 'désactivée'
 
+  // Un partage = une ligne de l'explorateur commun (sans descente : un partage se règle ici, il ne s'ouvre pas).
+  // Poids = nombre de fiches ; les partages sont donc triés par fiches, du plus gros au plus petit.
+  const totalFiches = tableau.partages.reduce((s, p) => s + p.fiches, 0) || 1
+  const lignes: LignePartage[] = tableau.partages.map(p => ({
+    chemin: p.partage, nom: p.partage, est_dossier: true, poids: p.fiches,
+    pourcent: Math.round((p.fiches * 100) / totalFiches), p,
+  }))
+  const colonnes: Colonne<LignePartage>[] = [
+    { cle: 'suivi', titre: 'Suivi', alignement: 'gauche', rendu: ({ p }) => (
+      p.suivi_par ? (
+        <span className="text-gray-400" title="Un partage n'est lu que par une source.">par {p.suivi_par}</span>
+      ) : (
+        <input type="checkbox" checked={p.suivi} disabled={occupe === p.partage}
+          aria-label={`Suivre ${p.partage}`}
+          onChange={e => regler(p, { suivi: e.target.checked })} />
+      )) },
+    { cle: 'fiches', titre: 'Fiches', rendu: ({ p }) => nombre(p.fiches) },
+    { cle: 'volume', titre: 'Volume', rendu: ({ p }) => (p.fiches ? tailleLisible(p.volume) : '—') },
+    { cle: 'synchro', titre: 'Dernière synchro', alignement: 'gauche', rendu: ({ p }) => {
+      if (!p.suivi) return <span className="text-gray-300">—</span>
+      const bilan = bilanPartage(p)
+      return (
+        <>
+          <span className="text-gray-500">{depuis(p.dernier_sync)}</span>
+          {bilan && <span className={`ml-1.5 ${bilan.startsWith('⚠') ? 'text-red-600' : 'text-gray-400'}`}>{bilan}</span>}
+          {p.en_cours > 0 && <span className="ml-1.5 text-blue-600">{p.en_cours} en cours</span>}
+        </>
+      )
+    } },
+    { cle: 'frequence', titre: 'Fréquence', alignement: 'gauche', rendu: ({ p }) => (p.suivi ? (
+      <select value={p.intervalle_minutes ?? ''} disabled={occupe === p.partage}
+        aria-label={`Fréquence de ${p.partage}`}
+        onChange={e => regler(p, { intervalle_minutes: e.target.value === '' ? null : Number(e.target.value) })}
+        className="text-xs border border-gray-200 rounded px-1 py-0.5 bg-white text-gray-700">
+        <option value="">Comme la source ({defaut})</option>
+        {INTERVALLES.map(i => <option key={i.min} value={i.min}>{i.label}</option>)}
+      </select>
+    ) : null) },
+    { cle: 'traitement', titre: 'Traitement', alignement: 'gauche', rendu: ({ p }) => (p.suivi ? (
+      <select value={p.profil} disabled={occupe === p.partage}
+        aria-label={`Traitement de ${p.partage}`}
+        title={PROFILS.find(x => x.valeur === p.profil)?.aide}
+        onChange={e => regler(p, { profil: e.target.value as ProfilPartage })}
+        className={`text-xs border border-gray-200 rounded px-1 py-0.5 bg-white ${
+          p.profil === 'complet' ? 'text-gray-700' : 'text-amber-700'}`}>
+        {PROFILS.map(x => <option key={x.valeur} value={x.valeur} title={x.aide}>{x.label}</option>)}
+      </select>
+    ) : null) },
+    { cle: 'action', titre: '', rendu: ({ p }) => (p.suivi ? (
+      <button type="button" onClick={() => synchroniser(p)} disabled={occupe === p.partage}
+        aria-label={`Synchroniser ${p.partage}`}
+        title={`Comparer « ${p.partage} » à l'index et ne traiter que les écarts.`}
+        className="p-1 text-blue-600 hover:bg-blue-50 rounded disabled:opacity-50">
+        <RefreshCw size={12} className={occupe === p.partage ? 'animate-spin' : ''} />
+      </button>
+    ) : null) },
+  ]
+
   return (
     <div className="mt-1.5 pl-6">
       <button type="button" onClick={() => setOuvert(o => !o)} aria-expanded={ouvert}
@@ -105,97 +168,29 @@ export default function PartagesSource({ source }: { source: Source }) {
         {resume.texte}
       </button>
       {ouvert && (
-        <div className="mt-1.5 overflow-x-auto">
+        <div className="mt-1.5">
           {!tableau.nas_joignable && (
             <p className="text-xs text-amber-700 mb-1">{tableau.erreur_nas} La liste vient des réglages et de l'index.</p>
           )}
-          <table className="w-full text-xs">
-            <thead>
-              <tr className="text-left text-gray-400">
-                <th className="font-normal py-1 pr-2">Partage</th>
-                <th className="font-normal py-1 pr-2">Suivi</th>
-                <th className="font-normal py-1 pr-2 text-right">Fiches</th>
-                <th className="font-normal py-1 pr-2 text-right">Volume</th>
-                <th className="font-normal py-1 pr-2">Dernière synchro</th>
-                <th className="font-normal py-1 pr-2">Fréquence</th>
-                <th className="font-normal py-1 pr-2">Traitement</th>
-                <th className="font-normal py-1" />
-              </tr>
-            </thead>
-            <tbody>
-              {tableau.partages.map(p => {
-                const bilan = bilanPartage(p)
-                const enPanne = p.suivi && p.etat === 'injoignable'
-                return (
-                  <tr key={p.partage} className={`border-t border-gray-100 ${enPanne ? 'bg-red-50' : ''}`}>
-                    <td className="py-1 pr-2">
-                      <span className={p.suivi ? 'font-medium text-gray-800' : 'text-gray-500'}>{p.partage}</span>
-                      {enPanne && (
-                        <span title={p.erreur ?? undefined} className="ml-1.5 text-red-600">
-                          en panne{p.erreur_depuis ? ` ${depuis(p.erreur_depuis)}` : ''}
-                        </span>
-                      )}
-                      {p.sur_nas === false && !enPanne && <span className="ml-1.5 text-gray-400">absent du NAS</span>}
-                      {p.absentes > 0 && <span className="ml-1.5 text-amber-700">{nombre(p.absentes)} disparue(s)</span>}
-                    </td>
-                    <td className="py-1 pr-2">
-                      {p.suivi_par ? (
-                        <span className="text-gray-400" title="Un partage n'est lu que par une source.">par {p.suivi_par}</span>
-                      ) : (
-                        <input type="checkbox" checked={p.suivi} disabled={occupe === p.partage}
-                          aria-label={`Suivre ${p.partage}`}
-                          onChange={e => regler(p, { suivi: e.target.checked })} />
-                      )}
-                    </td>
-                    <td className="py-1 pr-2 text-right tabular-nums">{nombre(p.fiches)}</td>
-                    <td className="py-1 pr-2 text-right tabular-nums">{p.fiches ? tailleLisible(p.volume) : '—'}</td>
-                    <td className="py-1 pr-2">
-                      {p.suivi ? (
-                        <>
-                          <span className="text-gray-500">{depuis(p.dernier_sync)}</span>
-                          {bilan && <span className={`ml-1.5 ${bilan.startsWith('⚠') ? 'text-red-600' : 'text-gray-400'}`}>{bilan}</span>}
-                          {p.en_cours > 0 && <span className="ml-1.5 text-blue-600">{p.en_cours} en cours</span>}
-                        </>
-                      ) : <span className="text-gray-300">—</span>}
-                    </td>
-                    <td className="py-1 pr-2">
-                      {p.suivi && (
-                        <select value={p.intervalle_minutes ?? ''} disabled={occupe === p.partage}
-                          aria-label={`Fréquence de ${p.partage}`}
-                          onChange={e => regler(p, { intervalle_minutes: e.target.value === '' ? null : Number(e.target.value) })}
-                          className="text-xs border border-gray-200 rounded px-1 py-0.5 bg-white text-gray-700">
-                          <option value="">Comme la source ({defaut})</option>
-                          {INTERVALLES.map(i => <option key={i.min} value={i.min}>{i.label}</option>)}
-                        </select>
-                      )}
-                    </td>
-                    <td className="py-1 pr-2">
-                      {p.suivi && (
-                        <select value={p.profil} disabled={occupe === p.partage}
-                          aria-label={`Traitement de ${p.partage}`}
-                          title={PROFILS.find(x => x.valeur === p.profil)?.aide}
-                          onChange={e => regler(p, { profil: e.target.value as ProfilPartage })}
-                          className={`text-xs border border-gray-200 rounded px-1 py-0.5 bg-white ${
-                            p.profil === 'complet' ? 'text-gray-700' : 'text-amber-700'}`}>
-                          {PROFILS.map(x => <option key={x.valeur} value={x.valeur} title={x.aide}>{x.label}</option>)}
-                        </select>
-                      )}
-                    </td>
-                    <td className="py-1 text-right">
-                      {p.suivi && (
-                        <button type="button" onClick={() => synchroniser(p)} disabled={occupe === p.partage}
-                          aria-label={`Synchroniser ${p.partage}`}
-                          title={`Comparer « ${p.partage} » à l'index et ne traiter que les écarts.`}
-                          className="p-1 text-blue-600 hover:bg-blue-50 rounded disabled:opacity-50">
-                          <RefreshCw size={12} className={occupe === p.partage ? 'animate-spin' : ''} />
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
+          <TableauDossiers<LignePartage>
+            lignes={lignes} colonnes={colonnes} compact titrePart="Part des fiches"
+            sousNom={l => {
+              const p = l.p
+              const enPanne = p.suivi && p.etat === 'injoignable'
+              if (!enPanne && p.sur_nas !== false && !(p.absentes > 0)) return null
+              return (
+                <span className="block">
+                  {enPanne && (
+                    <span title={p.erreur ?? undefined} className="mr-1.5 text-red-600">
+                      en panne{p.erreur_depuis ? ` ${depuis(p.erreur_depuis)}` : ''}
+                    </span>
+                  )}
+                  {p.sur_nas === false && !enPanne && <span className="mr-1.5 text-gray-400">absent du NAS</span>}
+                  {p.absentes > 0 && <span className="text-amber-700">{nombre(p.absentes)} disparue(s)</span>}
+                </span>
+              )
+            }}
+            classeLigne={l => (l.p.suivi && l.p.etat === 'injoignable' ? 'bg-red-50' : undefined)} />
         </div>
       )}
     </div>

@@ -24,17 +24,25 @@ export interface ProprietesTableau<L extends LigneDossier> {
   reste?: number
   texteVide?: string
   titrePart?: string
+  afficherPart?: boolean
+  compact?: boolean
+  classeLigne?: (ligne: L) => string | undefined
+  caseEnTete?: boolean
+  /** Remplace la descente par défaut (`onAller(ligne.chemin)`) : l'explorateur à chargement paresseux passe `ouvrir`. */
+  onOuvrir?: (ligne: L) => void
 }
 
 export default function ExplorateurDossiers<L extends LigneDossier>({
   cartes, choisi, onChoisir, teteGauche, piedGauche, fil, onAller, actions, avantTableau, totaux, tableau, apresTableau,
+  classeDefilement,
 }: {
-  cartes: CarteEmplacement[]
-  choisi: string | number | null
-  onChoisir: (id: string | number) => void
-  /** Au-dessus des cartes : titre, bouton d'ajout, formulaire. */
+  /** Emplacements en cartes ; sans eux, seule la partie droite est rendue (ni grille, ni colonne de gauche). */
+  cartes?: CarteEmplacement[]
+  choisi?: string | number | null
+  onChoisir?: (id: string | number) => void
+  /** Au-dessus des cartes : titre, bouton d'ajout, formulaire (ignoré sans cartes). */
   teteGauche?: ReactNode
-  /** Sous les cartes : un total général. */
+  /** Sous les cartes : un total général (ignoré sans cartes). */
   piedGauche?: ReactNode
   /** Fil d'Ariane du dossier courant ; null = pas d'emplacement choisi (ni fil ni actions). */
   fil: EtapeFil[] | null
@@ -49,15 +57,10 @@ export default function ExplorateurDossiers<L extends LigneDossier>({
   tableau: ProprietesTableau<L> | null
   /** Sous le tableau : encarts propres à l'écran. */
   apresTableau?: ReactNode
+  /** Classes d'un conteneur autour du tableau (hauteur max + défilement des petits panneaux). */
+  classeDefilement?: string
 }) {
-  return (
-    <div className="grid gap-4 lg:grid-cols-[19rem_minmax(0,1fr)]">
-      <aside className="space-y-3 min-w-0">
-        {teteGauche}
-        <CartesEmplacements cartes={cartes} choisi={choisi} onChoisir={onChoisir} />
-        {piedGauche}
-      </aside>
-
+  const section = (
       <section className="min-w-0 space-y-4">
         {fil && (
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -71,11 +74,24 @@ export default function ExplorateurDossiers<L extends LigneDossier>({
             {totaux && (
               <div className="flex flex-wrap gap-x-6 gap-y-1 text-sm bg-gray-50 border border-gray-200 rounded-lg p-3">{totaux}</div>
             )}
-            <TableauDossiers {...tableau} onOuvrir={l => onAller(l.chemin)} />
+            {(() => {
+              const t = <TableauDossiers {...tableau} onOuvrir={tableau.onOuvrir ?? (l => onAller(l.chemin))} />
+              return classeDefilement ? <div className={classeDefilement}>{t}</div> : t
+            })()}
             {apresTableau}
           </>
         )}
       </section>
+  )
+  if (!cartes) return section
+  return (
+    <div className="grid gap-4 lg:grid-cols-[19rem_minmax(0,1fr)]">
+      <aside className="space-y-3 min-w-0">
+        {teteGauche}
+        <CartesEmplacements cartes={cartes} choisi={choisi ?? null} onChoisir={onChoisir ?? (() => undefined)} />
+        {piedGauche}
+      </aside>
+      {section}
     </div>
   )
 }
