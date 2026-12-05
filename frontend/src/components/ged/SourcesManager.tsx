@@ -6,11 +6,12 @@
  */
 import { useEffect, useState } from 'react'
 import {
-  AlertTriangle, Clock, FileX, Folder, FolderOpen, HardDrive, Plus, RefreshCw, Server, Trash2, Download, ChevronRight, X, Pencil,
+  Clock, FileX, HardDrive, Plus, RefreshCw, Server, Trash2, Pencil,
 } from 'lucide-react'
-import { sourcesApi, suivreJob, extractApiError, type Source, type SourceInput, type BrowseEntry, type SyncRecap } from '../../api'
+import { sourcesApi, suivreJob, extractApiError, type Source, type SourceInput, type SyncRecap } from '../../api'
 import { useToast } from '../common/Toast'
 import IndexedFolders from './IndexedFolders'
+import ExplorerSource from './ExplorerSource'
 import AbsentsModal from './AbsentsModal'
 import PartagesSource from './PartagesSource'
 import { INTERVALLES, depuis } from './sourcesFormat'
@@ -77,26 +78,11 @@ export default function SourcesManager() {
   // Explorateur
   const [indexedSrc, setIndexedSrc] = useState<Source | null>(null)
   const [explore, setExplore] = useState<Source | null>(null)
-  const [shares, setShares] = useState<string[]>([])
-  const [sharesSel, setSharesSel] = useState<Set<string>>(new Set())   // partages cochés à indexer en entier
-  const [errExpl, setErrExpl] = useState<string | null>(null)   // cause d'échec de l'exploration
-  const [partage, setPartage] = useState<string | null>(null)
-  const [chemin, setChemin] = useState('/')
-  const [entries, setEntries] = useState<BrowseEntry[]>([])
-  const [selected, setSelected] = useState<Set<string>>(new Set())   // dossiers cochés à indexer
-  const [loadingExpl, setLoadingExpl] = useState(false)
-  const [indexing, setIndexing] = useState(false)
   const [reindexing, setReindexing] = useState<string | null>(null)   // id de la source en ré-indexation
   const [syncing, setSyncing] = useState<string | null>(null)         // id de la source en synchro
   const [recap, setRecap] = useState<Record<string, string>>({})      // récap du dernier diff, par source
   const [nbAbsents, setNbAbsents] = useState<Record<string, number>>({})  // compteur de disparus par source
   const [revueAbsents, setRevueAbsents] = useState<Source | null>(null)   // source dont on revoit les absents
-
-  const joinPath = (base: string, nom: string) => `${base.replace(/\/$/, '')}/${nom}`
-  // « Tout cocher » d'une vue — sur ACTION explicite uniquement. NE PLUS cocher automatiquement à
-  // la navigation : le pré-cochage indexait tout un partage alors qu'on ne voulait qu'un dossier.
-  const cocherTout = (base: string, items: BrowseEntry[]) =>
-    setSelected(new Set(items.filter(e => e.dossier).map(e => joinPath(base, e.nom))))
 
   // Compte les documents disparus (statut='absent') de chaque source → badge de revue.
   const chargerAbsents = (liste: Source[]) => {
@@ -156,69 +142,8 @@ export default function SourcesManager() {
     catch (e) { toast.error(extractApiError(e, 'Suppression échouée')) }
   }
 
-  const ouvrirExplorateur = async (s: Source) => {
-    setExplore(s); setShares([]); setSharesSel(new Set()); setPartage(null); setChemin('/'); setEntries([]); setErrExpl(null)
-    setLoadingExpl(true)
-    try {
-      if (s.type === 'smb') {
-        setShares(await sourcesApi.shares(s.id))
-      } else {
-        const data = await sourcesApi.browse(s.id, '/')
-        setEntries(data)   // rien de coché par défaut : l'utilisateur choisit
-      }
-    } catch (e) {
-      // Le backend explique la cause (ex. secret déchiffrable → « re-saisis le mot de passe »).
-      // L'avaler laissait l'utilisateur devant un « Aucun partage » incompréhensible.
-      setErrExpl(extractApiError(e, 'Exploration impossible'))
-      toast.error(extractApiError(e, 'Exploration impossible'))
-    } finally { setLoadingExpl(false) }
-  }
-
-  const fermerExplorateur = () => { setExplore(null); setShares([]); setPartage(null); setChemin('/'); setEntries([]); setErrExpl(null) }
-
-  const naviguer = async (nouveauChemin: string, sharePick?: string) => {
-    if (!explore) return
-    setLoadingExpl(true)
-    try {
-      const p = sharePick ?? partage ?? undefined
-      const data = await sourcesApi.browse(explore.id, nouveauChemin, p ?? undefined)
-      setEntries(data)   // ne PAS cocher automatiquement en entrant dans un dossier
-      setChemin(nouveauChemin)
-      if (sharePick) setPartage(sharePick)
-    } catch (e) { toast.error(extractApiError(e, 'Dossier illisible')) } finally { setLoadingExpl(false) }
-  }
-
-  const toggleSel = (path: string) => setSelected(prev => {
-    const n = new Set(prev); n.has(path) ? n.delete(path) : n.add(path); return n
-  })
-  const toggleShareSel = (sh: string) => setSharesSel(prev => {
-    const n = new Set(prev); n.has(sh) ? n.delete(sh) : n.add(sh); return n
-  })
-
-  // Indexe EN ENTIER chaque partage coché (récursif). L'affinage se fait ensuite via « Indexés → Gérer »
-  // (retrait des sous-dossiers non voulus). Sélection grossière ici, précision au retrait.
-  const indexerPartages = async () => {
-    if (!explore || sharesSel.size === 0) return
-    setIndexing(true)
-    try {
-      for (const sh of sharesSel) await sourcesApi.index(explore.id, '/', sh)
-      toast.success(`Indexation lancée — ${sharesSel.size} partage(s) entier(s)`)
-      setSharesSel(new Set())
-    } catch (e) { toast.error(extractApiError(e, 'Indexation impossible')) } finally { setIndexing(false) }
-  }
-
-  const indexer = async () => {
-    if (!explore) return
-    // Dossiers cochés de la vue courante ; sinon le dossier courant lui-même
-    const dansLaVue = entries.filter(e => e.dossier).map(e => joinPath(chemin, e.nom))
-    const cibles = dansLaVue.filter(p => selected.has(p))
-    const aIndexer = cibles.length > 0 ? cibles : [chemin]
-    setIndexing(true)
-    try {
-      for (const c of aIndexer) await sourcesApi.index(explore.id, c, partage ?? undefined)
-      toast.success(`Indexation lancée — ${aIndexer.length} dossier(s)`)
-    } catch (e) { toast.error(extractApiError(e, 'Indexation impossible')) } finally { setIndexing(false) }
-  }
+  const ouvrirExplorateur = (s: Source) => setExplore(s)
+  const fermerExplorateur = () => setExplore(null)
 
   // Re-scanne d'un clic tous les dossiers déjà indexés de la source (rattrape les nouveautés).
   const reindexer = async (s: Source) => {
@@ -436,115 +361,8 @@ export default function SourcesManager() {
 
       {/* Explorateur */}
       {explore && (
-        <div className="border border-blue-200 rounded-lg p-3 bg-blue-50/40">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-sm font-medium flex items-center gap-1.5"><FolderOpen size={15} className="text-blue-600" /> {explore.libelle}</span>
-            <button type="button" onClick={fermerExplorateur} className="p-1 text-gray-400 hover:text-gray-700"><X size={15} /></button>
-          </div>
-
-          {/* Cause d'échec renvoyée par le backend (au lieu d'un « Aucun partage » muet) */}
-          {errExpl && (
-            <div className="flex items-start gap-2 text-xs bg-red-50 border border-red-200 text-red-700 rounded-md px-3 py-2 mb-2">
-              <AlertTriangle size={14} className="shrink-0 mt-0.5" />
-              <div className="flex-1">
-                <p>{errExpl}</p>
-                <button type="button" onClick={() => { const s = explore; fermerExplorateur(); editer(s) }}
-                  className="mt-1 underline hover:no-underline">Modifier la source (re-saisir le mot de passe)</button>
-              </div>
-            </div>
-          )}
-
-          {/* SMB : choix du partage — case pour indexer TOUT le partage, ou clic sur le nom pour entrer */}
-          {explore.type === 'smb' && !partage && (
-            <div className="space-y-1">
-              <p className="text-xs text-gray-500 mb-1">
-                <strong>Coche</strong> un partage pour l'indexer en entier, ou <strong>clique son nom</strong> pour
-                choisir des sous-dossiers. Tu pourras affiner ensuite via « Indexés → Gérer ».
-              </p>
-              {shares.map(sh => (
-                <div key={sh} className="flex items-center gap-2 px-2 py-1.5 rounded-md hover:bg-white border border-transparent hover:border-gray-200">
-                  <input type="checkbox" checked={sharesSel.has(sh)} onChange={() => toggleShareSel(sh)}
-                    className="w-4 h-4 accent-blue-600 shrink-0" aria-label={`Indexer tout le partage ${sh}`} />
-                  <button type="button" onClick={() => naviguer('/', sh)}
-                    className="flex items-center gap-2 flex-1 text-left text-sm min-w-0">
-                    <Server size={14} className="text-blue-600 shrink-0" />
-                    <span className="truncate">{sh}</span>
-                    <ChevronRight size={12} className="text-gray-300 ml-auto shrink-0" />
-                  </button>
-                </div>
-              ))}
-              {shares.length === 0 && !loadingExpl && !errExpl && (
-                <p className="text-xs text-gray-400">Aucun partage sur ce serveur.</p>
-              )}
-              {sharesSel.size > 0 && (
-                <div className="flex justify-end pt-1">
-                  <button type="button" onClick={indexerPartages} disabled={indexing}
-                    className="flex items-center gap-2 text-sm px-3 py-2 rounded-lg bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50">
-                    <Download size={15} />
-                    {indexing ? 'Lancement…' : `Indexer ${sharesSel.size} partage(s) entier(s)`}
-                  </button>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* Navigation dossiers (local, ou SMB après choix du partage) */}
-          {(explore.type === 'local' || partage) && (
-            <>
-              <div className="flex items-center justify-between text-xs text-gray-500 mb-2 flex-wrap gap-1">
-                <span className="font-mono">{partage && `${partage} `}{chemin}</span>
-                <span className="flex items-center gap-2">
-                  <button type="button" onClick={() => cocherTout(chemin, entries)} className="text-blue-600 hover:underline">Tout cocher</button>
-                  <span className="text-gray-300">·</span>
-                  <button type="button" onClick={() => setSelected(new Set())} className="text-gray-500 hover:underline">Tout décocher</button>
-                </span>
-              </div>
-              <div className="max-h-56 overflow-auto border border-gray-200 rounded-md bg-white divide-y divide-gray-50">
-                {chemin !== '/' && (
-                  <button type="button" onClick={() => naviguer(chemin.replace(/\/[^/]+\/?$/, '') || '/')}
-                    className="flex items-center gap-2 w-full text-left text-sm px-2 py-1.5 hover:bg-gray-50 text-gray-500">
-                    <ChevronRight size={13} className="rotate-180" /> ..
-                  </button>
-                )}
-                {entries.filter(e => e.dossier).map(e => {
-                  const path = joinPath(chemin, e.nom)
-                  return (
-                    <div key={e.nom} className="flex items-center gap-2 px-2 py-1.5 hover:bg-gray-50">
-                      <input type="checkbox" checked={selected.has(path)} onChange={() => toggleSel(path)}
-                        className="w-4 h-4 accent-blue-600 shrink-0" aria-label={`Indexer ${e.nom}`} />
-                      <button type="button" onClick={() => naviguer(path)}
-                        className="flex items-center gap-2 flex-1 text-left text-sm min-w-0">
-                        <Folder size={14} className="text-amber-500 shrink-0" />
-                        <span className="truncate">{e.nom}</span>
-                        <ChevronRight size={12} className="text-gray-300 ml-auto shrink-0" />
-                      </button>
-                    </div>
-                  )
-                })}
-                {entries.filter(e => !e.dossier).slice(0, 50).map(e => (
-                  <div key={e.nom} className="flex items-center gap-2 text-sm px-2 py-1.5 text-gray-400">
-                    <span className="w-4 shrink-0" /> {e.nom}
-                  </div>
-                ))}
-                {entries.length === 0 && !loadingExpl && <p className="text-xs text-gray-400 px-2 py-2">Dossier vide.</p>}
-              </div>
-              {(() => {
-                const nbSel = entries.filter(e => e.dossier && selected.has(joinPath(chemin, e.nom))).length
-                return (
-                  <div className="flex justify-end mt-2">
-                    <button type="button" onClick={indexer} disabled={indexing}
-                      className="flex items-center gap-2 text-sm px-3 py-2 rounded-lg bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50">
-                      <Download size={15} />
-                      {indexing ? 'Lancement…' : (nbSel > 0 ? `Indexer la sélection (${nbSel})` : 'Indexer ce dossier')}
-                    </button>
-                  </div>
-                )
-              })()}
-            </>
-          )}
-
-          {loadingExpl && <p className="text-xs text-gray-400 mt-2 flex items-center gap-1"><RefreshCw size={12} className="animate-spin" /> Chargement…</p>}
-        </div>
+        <ExplorerSource key={explore.id} source={explore} onClose={fermerExplorateur}
+          onModifier={s => { fermerExplorateur(); editer(s) }} />
       )}
     </div>
   )

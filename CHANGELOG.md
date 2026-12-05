@@ -26,6 +26,30 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 - `components/ged/CarteDocument.tsx`, `components/common/Modale.tsx` (+ `useDessus` pour les confirmations),
   `utils/format.ts` (`formatOctets`), `hooks/useGlisserDeposer.ts` ; `DocumentCard` renommé `FicheDocument` ;
   plus d'`apiClient` hors `src/api/`. Test d'architecture `architectureEtape9.test.ts`. Plan : étape 9.
+## [v1.300.0] — 2026-12-05 — Un seul explorateur de dossiers, partout
+
+### Changé
+- **Tous les parcours de dossiers ont la même colonne** (fil d'Ariane, barre de part en %, colonnes), celle de
+  Rangement › Carte et de GED › Dossiers : choisir un dossier pour les Doublons, les Liens, le Rangement
+  (« Déclarer ») ou les images de Maintenance ; **Créer › Parcourir** ; Paramètres › Sources › **Partages**,
+  **Indexés** et **Explorer**. Cinq rendus maison disparaissent.
+- **Créer › Parcourir** descend dossier par dossier (plus d'arbre déplié sur plusieurs niveaux) ; les cases en
+  cascade, l'état « à moitié coché », le filtre et la recherche à plat sont conservés ; le menu
+  Synchroniser / Réindexer passe par le bouton de la colonne Actions (plus de clic droit).
+- **Paramètres › Sources › Explorer** : cases à cocher dans le tableau, « Tout cocher » agit sur le niveau
+  affiché, les cases d'un autre niveau sont conservées en mémoire.
+- **Partages** : triés par nombre de fiches, part en %, en-tête « Nom » ; les mentions « en panne »,
+  « absent du NAS », « disparue(s) » passent sous le nom.
+- Un dossier illisible ou une source qui refuse l'accès affichent la cause dans le tableau, pas seulement
+  dans un message passager ; après une descente, le focus revient sur le fil d'Ariane.
+
+### Refus assumés
+- Le tableau garde les libellés « Cocher X » pour toutes les cases (au lieu de « Indexer X » / « Sélectionner X »).
+
+### Pour les développeurs
+- `components/explorateur/useNiveaux.ts` (chargement paresseux, fil en pile, réponse périmée ignorée) et des
+  adaptateurs de source (`components/ged/sourceSmb.ts`, seul endroit qui appelle `sourcesApi.browse/shares`) ;
+  `ExplorateurDossiers` reste un composant d'affichage. Plan : étape 8.
 
 ---
 

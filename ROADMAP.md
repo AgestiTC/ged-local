@@ -604,7 +604,8 @@ Déploiement, sauvegardes, journaux, performance, paramètres, cohérence du cod
 
 **Lot C — Frontend : navigation et modèles de vue**
 - [x] 7. Menu principal par thèmes (comme Paramètres), Journaux visibles, un seul nom par page — **v1.290.0** (menu cible du plan appliqué ; Administration reste ouverte aux utilisateurs)
-- [ ] 8. Un seul explorateur de dossiers (SmbFolderPicker, IndexedDocsTree, PartagesSource, IndexedFolders → maquette A)
+- [x] 8. Un seul explorateur de dossiers (SmbFolderPicker, IndexedDocsTree, PartagesSource, IndexedFolders, ExplorerSource → maquette A) — **v1.300.0**
+  - [ ] 8 bis : `/api/documents/tree` agrège encore tout en Python (passer Créer › Parcourir sur `/documents/dossiers` quand il portera taille et longueur de texte) ; cases de sélection d'un autre niveau conservées mais non indexées (Explorer)
 - [x] 9. Une carte document, une modale, une fonction de taille, un helper glisser-déposer — **v1.301.0**
   - [ ] 9 bis : 24 modales `fixed inset-0` restantes à passer sur `Modale` (dont `Confirmation.tsx` en alertdialog z60) ; carte résultat : boutons imbriqués dans un `role=button`
 - [x] 10. Code mort (7 composants, 4 hooks, chaîne d'upload, `organizeApi` + 14 méthodes), `models/__init__` complet, 2 endpoints sans client — **v1.293.0**
