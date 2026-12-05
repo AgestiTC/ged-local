@@ -16,7 +16,8 @@ import {
 import { PromptsSysteme } from '../components/settings/PromptsSysteme'
 import HistoriquePromptPreset from '../components/settings/HistoriquePromptPreset'
 import { clsx } from 'clsx'
-import { foldersApi, systemApi, statsApi, uploadApi, promptsApi, templatesApi, documentsApi, sourcesApi, type DocumentStats, type ConfigUpdate, type OllamaModel, type ModeleExterne, type ExternesEtat, type Source,
+import { slugDossierParents } from '../utils/dossierParents'
+import { foldersApi, dossiersApi, systemApi, statsApi, uploadApi, promptsApi, templatesApi, documentsApi, sourcesApi, type DocumentStats, type ConfigUpdate, type OllamaModel, type ModeleExterne, type ExternesEtat, type Source,
   type AntivirusTableau } from '../api'
 import SmbFolderPicker from '../components/ged/SmbFolderPicker'
 import AdminLinksEditor from '../components/settings/AdminLinksEditor'
@@ -254,10 +255,10 @@ const SETTINGS_SECTIONS: { id: string; groupe: ThemeParametres; title: string; I
   { id: 'set-maintenance', groupe: 'systeme', title: 'Maintenance',                      Icon: AlertTriangle, color: 'text-amber-600',
     mots: 'documents en erreur échec fichier nul zéros restaurer relancer rattrapage sauvegarde' },
   { id: 'set-services', groupe: 'ia',    title: 'Services & modèles IA',            Icon: HardDrive,     color: 'text-gray-600' },
-  { id: 'set-internet', groupe: 'systeme',    title: 'Demandes Mise à jour internet',    Icon: Globe,         color: 'text-blue-600' },
+  { id: 'set-internet', groupe: 'securite',    title: 'Demandes Mise à jour internet',    Icon: Globe,         color: 'text-blue-600' },
   { id: 'set-wiki', groupe: 'integrations',        title: 'Wiki BookStack',                   Icon: BookOpen,      color: 'text-purple-600',
     mots: 'passerelle publication projet jeton token api sapyn étagère bandeau' },
-  { id: 'set-hf', groupe: 'ia',          title: 'HuggingFace 🤗',                    Icon: Bot,           color: 'text-yellow-500' },
+  { id: 'set-hf', groupe: 'integrations',          title: 'HuggingFace 🤗',                    Icon: Bot,           color: 'text-yellow-500' },
   { id: 'set-admin', groupe: 'integrations',       title: 'Administration — liens',           Icon: Landmark,      color: 'text-blue-600' },
   { id: 'set-maison', groupe: 'personnel',      title: 'Maison — diffusion',               Icon: Cast,          color: 'text-sky-600',
     mots: 'home assistant enceinte haut-parleur podcast diffuser cast media_player' },
@@ -410,6 +411,10 @@ export default function SettingsPage() {
   const sectionsVisibles = SETTINGS_SECTIONS.filter(s => sectionMatch(s.id) && (s.id !== 'set-utilisateurs' || authActive))
 
   const toast = useToast()
+
+  // Dossier « Devenir parent » : lien construit depuis l'API des dossiers (jamais un slug en dur).
+  const [slugParents, setSlugParents] = useState<string | null>(null)
+  useEffect(() => { dossiersApi.list().then(l => setSlugParents(slugDossierParents(l))).catch(() => {}) }, [])
 
   // Retour du flux OAuth Google (redirection callback → /settings?connecteur=gdrive&statut=…).
   useEffect(() => {
@@ -2033,8 +2038,10 @@ export default function SettingsPage() {
       <section>
         <h2 className="text-base font-semibold text-gray-800 mb-1">Date du terme</h2>
         <p className="text-xs text-gray-400 mb-3">
-          Ancre du rétroplanning du dossier <Link to="/dossiers/devenir-parent" className="text-blue-600 hover:underline">
-          « Devenir parent »</Link>. Toutes les fenêtres de mois — avant la naissance comme
+          Ancre du rétroplanning du dossier{' '}
+          {slugParents
+            ? <Link to={`/dossiers/${slugParents}`} className="text-blue-600 hover:underline">« Devenir parent »</Link>
+            : <span title="Le dossier « Devenir parent » n'est pas installé : installe-le depuis Dossiers pour obtenir le lien.">« Devenir parent » (non installé)</span>}. Toutes les fenêtres de mois — avant la naissance comme
           par âge de l'enfant — se calculent depuis cette date.
         </p>
 
