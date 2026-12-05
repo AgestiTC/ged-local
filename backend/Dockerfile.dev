@@ -7,7 +7,7 @@
 #   - uvicorn --reload recharge à chaud à chaque sauvegarde.
 #   - Tourne en root (dev) : pas de souci d'écriture sur les bind-mounts.
 #
-# À reconstruire UNIQUEMENT quand requirements.txt change :
+# À reconstruire UNIQUEMENT quand requirements.txt ou requirements-dev.txt change :
 #   docker compose -f docker-compose.dev.yml build backend
 FROM python:3.11-slim
 

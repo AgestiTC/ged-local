@@ -4,12 +4,15 @@ Service de chiffrement — Fernet (AES symétrique)
 Chiffre les secrets locaux stockés en base (ex. identifiants SMB des sources).
 Convention modèle AgestiTC : secrets JAMAIS en clair, jamais en log.
 
-Clé maître : variable d'env `SECRET_KEY` si présente, sinon **auto-générée**
-au 1er boot et persistée dans `storage/.secret.key` (volume hôte).
+Clé maître, par ordre de priorité :
+  1. `SECRET_KEY_FILE` : chemin d'un fichier (secret Docker, ex. /run/secrets/secret_key) ;
+  2. `SECRET_KEY` : variable d'env ;
+  3. `storage/.secret.key` (volume hôte), **auto-générée** au 1er boot, en `0600`.
 ⚠️ Ne JAMAIS changer la clé après mise en prod (les secrets en base deviendraient
 illisibles).
 """
 
+import os
 from pathlib import Path
 
 from cryptography.fernet import Fernet, InvalidToken
@@ -27,22 +30,51 @@ _fernet: Fernet | None = None
 _cle_maitre: bytes = b""
 
 
+def _restreindre(chemin: Path) -> None:
+    """chmod 0600, au mieux (sans effet utile sous Windows ou sur un montage qui refuse)."""
+    try:
+        os.chmod(chemin, 0o600)
+    except OSError:
+        pass
+
+
+def _ecrire_prive(chemin: Path, contenu: str) -> None:
+    """Écrit le fichier directement en 0600 (jamais lisible par d'autres, même un instant)."""
+    fd = os.open(chemin, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        f.write(contenu)
+    _restreindre(chemin)
+
+
+def _cle_depuis_fichier_secret() -> str:
+    """Clé lue dans `SECRET_KEY_FILE`. Fichier absent ou vide : on passe à la source suivante."""
+    chemin = settings.secret_key_file
+    if not chemin:
+        return ""
+    try:
+        return Path(chemin).read_text(encoding="utf-8").strip()
+    except OSError as exc:
+        log.warning("SECRET_KEY_FILE illisible, repli sur la source suivante", fichier=chemin, erreur=str(exc))
+        return ""
+
+
 def _get_fernet() -> Fernet:
     """Retourne l'instance Fernet (clé env > fichier persisté > génération)."""
     global _fernet, _cle_maitre
     if _fernet is not None:
         return _fernet
 
-    key = settings.secret_key
+    key = _cle_depuis_fichier_secret() or settings.secret_key
     if not key:
         # Lit la clé persistée, ou en génère une nouvelle (1er boot)
         try:
             if _KEY_FILE.exists():
                 key = _KEY_FILE.read_text(encoding="utf-8").strip()
+                _restreindre(_KEY_FILE)
             else:
                 key = Fernet.generate_key().decode()
                 _KEY_FILE.parent.mkdir(parents=True, exist_ok=True)
-                _KEY_FILE.write_text(key, encoding="utf-8")
+                _ecrire_prive(_KEY_FILE, key)
                 log.info("Clé Fernet générée et persistée", fichier=str(_KEY_FILE))
         except OSError as exc:
             log.error("Impossible de lire/écrire la clé Fernet", erreur=str(exc))
@@ -77,11 +109,12 @@ def decrypt(token: str) -> str:
     if not token:
         return ""
     if not token.startswith(_PREFIX):
+        log.warning("Secret lu SANS préfixe de chiffrement (valeur en clair en base ?)")
         return token  # tolérant : valeur en clair (ne devrait pas arriver)
     try:
         return _get_fernet().decrypt(token[len(_PREFIX):].encode()).decode()
     except InvalidToken:
-        log.error("Déchiffrement impossible (clé changée ?)")
+        log.warning("Déchiffrement impossible : la clé maître a changé ou le secret est altéré")
         return ""
 
 

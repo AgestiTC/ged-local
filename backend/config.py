@@ -182,6 +182,7 @@ class Settings(BaseSettings):
 
     # --- Sécurité ---
     secret_key: str | None = Field(default=None, description="Clé maître Fernet (chiffrement des identifiants). Auto-générée si absente.")
+    secret_key_file: str | None = Field(default=None, description="Chemin d'un fichier (secret Docker, ex. /run/secrets/secret_key) portant la clé maître Fernet. Prioritaire sur SECRET_KEY.")
 
     # --- Antivirus (ClamAV) ---
     clamav_enabled: bool = Field(default=True, description="Activer le scan antivirus des fichiers à l'indexation")

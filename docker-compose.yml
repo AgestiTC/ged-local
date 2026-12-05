@@ -69,7 +69,7 @@ services:
     container_name: docflow_postgres
     restart: unless-stopped
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"   # dev : joignable depuis la machine seulement (pas du LAN)
     environment:
       POSTGRES_DB: ${DB_NAME:-docflow}
       POSTGRES_USER: ${DB_USER:-docflow}
@@ -110,7 +110,7 @@ services:
     environment:
       JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=35"
     ports:
-      - "9998:9998"
+      - "127.0.0.1:9998:9998"   # dev : joignable depuis la machine seulement (pas du LAN)
     networks:
       - docflow_net
 
@@ -153,6 +153,9 @@ services:
     ports:
       - "${BACKEND_PORT:-8000}:8000"
     environment:
+      # Clé Fernet : par défaut storage/.secret.key (0600). Pour un secret Docker : déclarer `secrets:` (file:
+      # ./secrets/secret_key.txt, voir secrets/secret_key.txt.example) puis SECRET_KEY_FILE=/run/secrets/secret_key.
+      # SECRET_KEY_FILE: /run/secrets/secret_key
       # Base de données
       DATABASE_URL: postgresql+asyncpg://${DB_USER:-docflow}:${DB_PASSWORD}@postgres:5432/${DB_NAME:-docflow}
       # Services (Ollama sur l'hôte)

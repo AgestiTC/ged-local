@@ -22,11 +22,27 @@
 #   docker compose -f docker-compose.proxmox.yml up -d
 #   docker exec docflow_backend alembic upgrade head
 #
+# Clé Fernet en SECRET Docker (OPTIONNEL, recommandé) — sans lui, la clé reste dans storage/.secret.key
+# (repli, écrite en 0600), donc dans le MÊME volume que les sauvegardes. Procédure de migration, à faire
+# AVANT de décommenter quoi que ce soit ci-dessous (la clé actuelle doit être RECOPIÉE, jamais régénérée,
+# sinon tous les identifiants chiffrés en base deviennent illisibles) :
+#   1. cd /opt/docflow && mkdir -p secrets
+#   2. docker compose -f docker-compose.proxmox.yml exec -T backend cat /app/storage/.secret.key > secrets/secret_key.txt
+#   3. chmod 600 secrets/secret_key.txt && cat secrets/secret_key.txt | wc -c     # 44 ou 45 octets attendus
+#   4. décommenter, ci-dessous : le secret « secret_key », puis sur backend ET worker : `- secret_key` dans
+#      `secrets:` et la variable SECRET_KEY_FILE
+#   5. docker compose -f docker-compose.proxmox.yml up -d, puis vérifier qu'un identifiant chiffré se relit
+#      (Paramètres › Sources › Tester). Une fois validé, on peut retirer storage/.secret.key du volume sauvegardé.
+# Ordre de résolution côté appli : SECRET_KEY_FILE > SECRET_KEY > storage/.secret.key.
+# Tant que le secret n'est pas créé, NE PAS décommenter : le déploiement ne casse pas (repli fichier).
+#
 # Avec antivirus :
 #   docker compose -f docker-compose.proxmox.yml --profile antivirus up -d
 # ============================================================
 
 secrets:
+  # secret_key:                              # ← décommenter après la migration décrite en tête de fichier
+  #   file: ./secrets/secret_key.txt         # chmod 600 — hors git
   db_password:
     file: ./secrets/db_password.txt        # chmod 600 — hors git
 
@@ -108,8 +124,10 @@ services:
       DEBUG: "false"
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3003}
       RUN_WORKER: "false"                    # worker dans le service dédié
+      # SECRET_KEY_FILE: /run/secrets/secret_key   # ← avec le secret « secret_key » (voir en tête de fichier)
     secrets:
       - db_password
+      # - secret_key
     volumes:
       # Monte TOUT ./storage → persiste uploads/exports/templates ET la clé Fernet
       # (storage/.secret.key, générée au 1er boot). ⚠️ SANS ça, la clé est régénérée
@@ -152,8 +170,10 @@ services:
       LOG_FORMAT: json
       LOG_FILE: /app/logs/docflow-worker.log
       DEBUG: "false"
+      # SECRET_KEY_FILE: /run/secrets/secret_key   # ← même clé que le backend (voir en tête de fichier)
     secrets:
       - db_password
+      # - secret_key
     volumes:
       # Monte TOUT ./storage → persiste uploads/exports/templates ET la clé Fernet
       # (storage/.secret.key, générée au 1er boot). ⚠️ SANS ça, la clé est régénérée
