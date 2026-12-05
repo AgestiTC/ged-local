@@ -32,11 +32,11 @@ DEPENDANCES = (Job, Embedding, MetadonneeIA, Version)
 
 def selection(chemin: str):
     """Les documents d'un dossier : le chemin exact, ou tout ce qui est dessous (LIKE échappé). None si vide."""
-    from routers.documents import _motif_like
+    from utils.sql_like import commence_par
     f = (chemin or "").rstrip("/")
     if not f:
         return None          # un chemin vide viserait tout ce qui commence par « / »
-    return or_(Document.chemin == f, Document.chemin.like(_motif_like(f + "/"), escape="\\"))
+    return or_(Document.chemin == f, commence_par(Document.chemin, f + "/"))
 
 
 async def retirer_dossiers(db: AsyncSession, chemins: list[str]) -> int:
@@ -47,12 +47,19 @@ async def retirer_dossiers(db: AsyncSession, chemins: list[str]) -> int:
         filtre = selection(chemin)
         if filtre is None:
             continue
-        ids = select(Document.id).where(filtre).scalar_subquery()
-        for modele in DEPENDANCES:
-            await db.execute(delete(modele).where(modele.document_id.in_(ids)).execution_options(synchronize_session=False))
-        r = await db.execute(delete(Document).where(filtre).execution_options(synchronize_session=False))
-        retires += r.rowcount or 0
+        retires += await retirer_selection(db, filtre)
     return retires
+
+
+async def retirer_selection(db: AsyncSession, filtre) -> int:
+    """Retire de l'index les documents que `filtre` (condition SQL sur `Document`) désigne, avec leurs
+    dépendances, en cinq `DELETE` — quel que soit leur nombre, sans charger un seul document (ni son texte).
+    Rend le nombre de documents retirés. Ne valide pas la transaction."""
+    ids = select(Document.id).where(filtre).scalar_subquery()
+    for modele in DEPENDANCES:
+        await db.execute(delete(modele).where(modele.document_id.in_(ids)).execution_options(synchronize_session=False))
+    r = await db.execute(delete(Document).where(filtre).execution_options(synchronize_session=False))
+    return r.rowcount or 0
 
 
 # Une copie (`doublon_de`) dont l'original a été retiré de l'index — corbeille, désindexation, purge des

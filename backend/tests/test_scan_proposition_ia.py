@@ -293,6 +293,10 @@ async def test_boite_et_reproposer_par_l_api(client, db_session):
     db_session.add(Document(chemin=f"{BOITE}/facture.pdf", nom="facture.pdf", extension="pdf", hash_sha256="d" * 64,
                             statut="enriched", source="watch", texte_extrait=TEXTE))
     await db_session.flush()
+    # Le rattachement n'est plus fait à l'ouverture de la boîte (étape 15) : la tâche de fond s'en charge.
+    from services import scan_service
+    assert await scan_service.rattacher_nouveaux(db_session) == 1
+    await db_session.flush()
     boite = (await client.get("/api/scan/inbox")).json()
     assert boite["seuil_sure"] == 0.8 and boite["propositions_en_file"] == 1
     item = boite["scans"][0]

@@ -6,6 +6,45 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.298.0] — 2026-12-05 — Des requêtes qui ne décompressent plus 550 000 textes
+
+### Changé
+- **Compteurs de maintenance et filtres « avec / sans texte »** : ils lisaient la longueur du texte extrait de
+  chaque fiche, ce qui obligeait PostgreSQL à **décompresser tous les textes** (toutes les 15 s pendant un lot
+  IA). Ils lisent désormais `texte_len`, tenue à jour à chaque écriture, avec repli sur `octet_length` (lecture
+  de l'en-tête seulement) pour les fiches anciennes : mesuré de 417 ms à 2 ms pour 20 000 fiches.
+- **Lots sans texte** : « Relancer l'IA », les vecteurs manquants, l'analyse en lot, le rattrapage de nuit, le
+  wiki, les doublons et les purges ne chargent plus le texte des fiches qu'ils parcourent ; les suppressions en
+  masse passent par une seule requête par table au lieu d'une boucle.
+- **Liste GED** : sans filtre, le total est **estimé** (`total_approx`) au lieu d'un `COUNT(*)` complet ; tri
+  par date servi par un index.
+- **Boîte à scans** : le rattachement des nouveaux scans ne se fait plus à chaque ouverture (toutes les 4 s),
+  mais en fin de synchro, de capture et au démarrage du worker ; sa requête est servie par l'index des chemins.
+- **Recherche sémantique** : la première passe peut renvoyer les 400 voisins demandés (`ef_search` aligné).
+- **Index** créés par le worker sans bloquer (`CONCURRENTLY`) : date d'import, trigrammes du nom, vecteurs à
+  remplir, et les trois clés étrangères vers `documents` qui rendaient les suppressions en masse très lentes
+  (`reorg_moves`, `document_links`, contrats emploi à domicile).
+- Tout `LIKE` sur un chemin échappe `_` et `%` (`utils/sql_like.py`) : plus de dossier voisin touché.
+
+### Étapes applicatives
+- **Remplissage de `texte_len` pour les fiches existantes : ARRÊTÉ par défaut.** Il réécrit chaque ligne et
+  les deux index GIN (~40 à 55 Ko de journal par fiche). L'admin le lance quand le disque le permet : clé
+  `texte_len_remplissage` = `1` (lots `texte_len_lot` = 1000, pause `texte_len_pause_s` = 10 s, soit ≈ 2 h pour
+  550 000 fiches), puis `VACUUM (ANALYZE) documents`. Les compteurs sont justes sans lui.
+- Les index lourds se créent ~20 s après le démarrage du worker : ligne « Requêtes préparées » dans ses journaux.
+- Lancer une synchro de la source qui porte la boîte à scans si des scans attendaient hors synchro.
+
+### Refus assumés
+- L'index partiel sur la file des jobs proposé à l'audit n'est pas créé : l'ordre réel de réclamation ne
+  l'utiliserait pas (mesuré). La réclamation par type reste à concevoir.
+- Le repli insensible à la casse de la boîte à scans (parcours complet) ne tourne qu'une fois par heure.
+
+### Pour les développeurs
+- Règle ajoutée dans CLAUDE.md : jamais de `length(texte_extrait)`, lots via `_select_leger`, suppressions via
+  `desindexation.retirer_selection`, toute FK vers `documents` indexée. Plan : étape 15.
+
+---
+
 ## [v1.297.0] — 2026-12-05 — Des écrans qui se taisent quand rien ne bouge, Paramètres allégé
 
 ### Changé

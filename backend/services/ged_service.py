@@ -9,9 +9,10 @@ import uuid
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
+from sqlalchemy.orm import defer, selectinload
 
 from logger import get_logger
+from services import comptage
 
 log = get_logger(__name__)
 
@@ -37,7 +38,8 @@ class GEDService:
         """
         from models.document import Document
 
-        stmt = select(Document).options(selectinload(Document.metadonnees_ia))
+        # `_document_to_dict` ne lit jamais le texte : le différer (étape 15).
+        stmt = select(Document).options(selectinload(Document.metadonnees_ia), defer(Document.texte_extrait))
 
         if statut:
             stmt = stmt.where(Document.statut == statut)
@@ -48,9 +50,8 @@ class GEDService:
         if q:
             stmt = stmt.where(Document.nom.ilike(f"%{q}%"))
 
-        # Compter le total
-        count_stmt = select(func.count()).select_from(stmt.subquery())
-        total = (await db.execute(count_stmt)).scalar_one()
+        # Total exact dès qu'un filtre est posé, estimation sinon (cf. services/comptage.py).
+        total, _approx = await comptage.total_documents(db, stmt, filtre=bool(statut or extension or source or q))
 
         # Pagination
         offset = (page - 1) * per_page
@@ -61,6 +62,7 @@ class GEDService:
         return {
             "documents": [self._document_to_dict(d) for d in documents],
             "total": total,
+            "total_approx": _approx,
             "page": page,
             "per_page": per_page,
             "pages": max(1, -(-total // per_page)),  # ceil division

@@ -108,14 +108,7 @@ async def _lister_local(src, chemin: str, extensions) -> dict[str, dict]:
     return await asyncio.to_thread(_scan)
 
 
-def _like_prefixe(prefixe: str) -> str:
-    """
-    Échappe les jokers SQL du préfixe. `_` et `%` sont **courants dans les noms de fichiers**
-    (`01_bebe`) et valent « n'importe quel caractère » dans un LIKE : sans échappement, la photo
-    de l'index déborderait sur des dossiers voisins, qui seraient alors vus comme « absents ».
-    """
-    return prefixe.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
-
+from utils.sql_like import motif_like as _like_prefixe  # noqa: E402 — une seule définition (étape 15)
 
 async def _lister_index(prefixe: str, directs: bool = False) -> dict[str, dict]:
     """Photo de l'index sous ce préfixe : {chemin -> {id, taille, mtime, import, statut}}.

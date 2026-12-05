@@ -114,8 +114,12 @@ async def test_boite_ranger_et_retirer(client, db_session, racine):
     pr = (await client.post("/api/scan/profils", json={"nom": "Facture", "destination": "smb://nas/Documents/Factures",
                                                        "mots_cles": ["facture"]})).json()
 
+    # Le rattachement des nouveaux documents n'a plus lieu à l'ouverture de la boîte (étape 15) : tâche de fond.
+    from services import scan_service
+    assert await scan_service.rattacher_nouveaux(db_session) == 1
+    await db_session.flush()
     boite = (await client.get("/api/scan/inbox")).json()
-    assert boite["nouveaux"] == 1 and boite["boite_chemin"] == "smb://nas/Documents/Scans"
+    assert boite["nouveaux"] == 0 and boite["boite_chemin"] == "smb://nas/Documents/Scans"
     item = boite["scans"][0]
     assert item["origine"] == "boite" and item["statut"] == "indexe"
     assert item["proposition"]["nom"] == "Facture"

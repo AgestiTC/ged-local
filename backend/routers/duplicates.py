@@ -16,11 +16,13 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import load_only
 
 from config import get_settings
 from database import get_db
 from logger import get_logger
 from models.document import Document
+from utils.sql_like import motif_like
 from services import duplicate_service
 
 log = get_logger(__name__)
@@ -105,16 +107,19 @@ async def duplicates_indexed(
     par préfixe de chemin (dossier). Ne modifie rien — l'action « corbeille » se fait via
     `POST /corbeille/envoyer/{id}` sur les fichiers choisis.
     """
-    like = (prefixe.strip().rstrip("/") + "%") if prefixe and prefixe.strip() else None
+    like = motif_like(prefixe.strip().rstrip("/")) if prefixe and prefixe.strip() else None
     groupes: list[dict] = []
     vus: set = set()          # docs déjà en doublon exact → exclus de l'IA
     note: str | None = None
 
     # ── 1) Doublons EXACTS (hash SHA-256) ──
     if mode in ("hash", "both"):
-        stmt = select(Document).where(Document.hash_sha256.isnot(None))
+        # Seulement ce que `_fichier_dto` lit : jamais le texte ni les métadonnées Tika de chaque fiche.
+        stmt = select(Document).options(
+            load_only(Document.id, Document.nom, Document.chemin, Document.taille_octets, Document.hash_sha256)
+        ).where(Document.hash_sha256.isnot(None))
         if like:
-            stmt = stmt.where(Document.chemin.like(like))
+            stmt = stmt.where(Document.chemin.like(like, escape="\\"))
         docs = (await db.execute(stmt)).scalars().all()
         par_hash: dict[str, list[Document]] = defaultdict(list)
         for d in docs:
@@ -136,7 +141,7 @@ async def duplicates_indexed(
         params: dict = {"maxdist": maxdist}
         scope = ""
         if like:
-            scope = "AND d.chemin LIKE :like"
+            scope = "AND d.chemin LIKE :like ESCAPE '\\'"
             params["like"] = like
         else:
             note = "IA sur tout l'index borné à 1200 fichiers — choisis un dossier pour une analyse complète."
