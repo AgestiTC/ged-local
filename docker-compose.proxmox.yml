@@ -41,6 +41,9 @@
 #      (Paramètres › Sources › Tester). Une fois validé, on peut retirer storage/.secret.key du volume sauvegardé.
 # Ordre de résolution côté appli : SECRET_KEY_FILE > SECRET_KEY > storage/.secret.key.
 # Tant que le secret n'est pas créé, NE PAS décommenter : le déploiement ne casse pas (repli fichier).
+# ✅ FAIT EN PROD le 06/12/2026 (3 bis) : secret « secret_key » déclaré sur backend et worker dans /opt/docflow,
+#   déchiffrement contrôlé (3 identifiants relus). storage/.secret.key est GARDÉ en repli pour l'instant : le retirer
+#   du volume sauvegardé est une décision à part (irréversible sans secrets/secret_key.txt, lui-même dans le PBS).
 #
 # Avec antivirus :
 #   docker compose -f docker-compose.proxmox.yml --profile antivirus up -d
@@ -64,45 +67,38 @@ services:
       POSTGRES_USER: ${DB_USER:-docflow}
       POSTGRES_PASSWORD_FILE: /run/secrets/db_password   # lu depuis le secret
       PGDATA: /var/lib/postgresql/data/pgdata
-    # ── RÉGLAGES POSTGRESQL — À CHIFFRER (non appliqués : la RAM du LXC 102 n'est pas connue) ──
-    # PostgreSQL démarre avec des valeurs d'usine (shared_buffers 128 Mo, work_mem 4 Mo) pensées pour
-    # une machine minuscule. Relever `free -m` sur le LXC 102 (colonne « total »), décider de la part de
-    # RAM donnée à PostgreSQL (R_pg, en Mo), puis décommenter et remplacer les « ?? ».
-    # Règles de calcul :
-    #   shared_buffers       ≈ 25 % de R_pg
-    #   effective_cache_size ≈ 50 à 75 % de R_pg (indication au planificateur, ne réserve rien)
-    #   work_mem             = (R_pg − shared_buffers) / (3 × max_connections effectives), ou à défaut
-    #                          16 à 32 Mo. Par opération de tri/jointure, et une requête en lance
-    #                          plusieurs : rester prudent (3 pools × 15 connexions = 45 au plus)
-    #   maintenance_work_mem = 256 Mo en global. La construction de l'index HNSW (embedding_small, 1024 d,
-    #                          ~550 000 lignes ≈ 2,2 Go) relève sa valeur à 2 Go EN SESSION seulement
-    #                          (job_worker, `SET maintenance_work_mem`) : prévoir cette marge dans mem_limit
-    #   max_connections      ≥ 3 × (DB_POOL_SIZE + DB_MAX_OVERFLOW) + marge ; 100 convient aux défauts 5/10.
-    #                          ⚠ ne s'applique qu'après un REDÉMARRAGE de la base
-    #   random_page_cost=1.1 si le stockage est SSD/NVMe (À VÉRIFIER sur Proxmox : 4 par défaut = disque
-    #                          tournant, il fait préférer à tort les scans séquentiels)
-    #   wal_compression=on, max_wal_size=4GB : moins d'écritures et de checkpoints forcés pendant les
-    #                          indexations massives. (checkpoint_completion_target vaut déjà 0,9 en PG 16)
-    #   shm_size             ≥ shared_buffers + marge (le /dev/shm de 64 Mo de Docker fait planter
-    #                          PostgreSQL dès que shared_buffers le dépasse). Il COMPTE dans le cgroup :
-    #                          à inclure dans mem_limit.
-    # Exemple de FORME seulement (à NE PAS reprendre tel quel) :
-    # command: >
-    #   postgres
-    #   -c shared_buffers=??MB
-    #   -c effective_cache_size=??MB
-    #   -c work_mem=??MB
-    #   -c maintenance_work_mem=256MB
-    #   -c max_connections=100
-    #   -c random_page_cost=1.1
-    #   -c wal_compression=on
-    #   -c max_wal_size=4GB
-    # shm_size: ??mb
-    # Plafond mémoire du conteneur (même source : `free -m`) : un dépassement tue CE conteneur au lieu
-    # de geler tout le LXC (cf. Tika et ClamAV plus bas). R_pg + shm + marge pour les connexions.
-    # mem_limit: ??g
-    # memswap_limit: ??g   # = mem_limit (pas de swap). Dans un LXC il peut être IGNORÉ : à tester
-    # (autovacuum par table : migration à chaud dans database.py, rien à régler ici)
+    # ── RÉGLAGES POSTGRESQL — CHIFFRÉS et APPLIQUÉS EN PROD le 06/12/2026 (16 bis) ──
+    # Relevé sur le LXC 102 : `free -m` = 6 144 Mo, 2 cœurs, SSD (`lsblk` ROTA=0), 24 conteneurs partagent
+    # la RAM, swap de 2 Go presque plein. Part donnée à PostgreSQL : R_pg = 1 Go (base de 5,2 Go, 263 Mo
+    # résidents aux valeurs d'usine).
+    # Règles de calcul (gardées pour un autre hôte) :
+    #   shared_buffers       ≈ 25 % de R_pg                       → 256 Mo
+    #   effective_cache_size ≈ R_pg (indication, ne réserve rien)  → 1 Go
+    #   work_mem             prudent : 3 pools × 15 connexions     → 16 Mo
+    #   maintenance_work_mem = 256 Mo en global ; l'index HNSW (embedding_small) la relève à 2 Go EN SESSION
+    #                          seulement (job_worker) : d'où un mem_limit à 3 Go
+    #   max_connections      ≥ 3 × (DB_POOL_SIZE + DB_MAX_OVERFLOW) + marge ; 100 pour les défauts 5/10
+    #   random_page_cost     1.1 = SSD (4 par défaut = disque tournant, fait préférer à tort les scans)
+    #   wal_compression=on, max_wal_size=4GB : moins d'écritures et de checkpoints pendant les indexations
+    #   shm_size             ≥ shared_buffers + marge (le /dev/shm de 64 Mo de Docker fait planter PostgreSQL
+    #                          dès que shared_buffers le dépasse) ; il compte dans le cgroup
+    #   mem_limit            tue CE conteneur au lieu de geler tout le LXC (nuit du 22/11/2026) ;
+    #                          memswap_limit = mem_limit (pas de swap) — dans un LXC il peut être ignoré
+    # ⚠ max_connections et shared_buffers ne s'appliquent qu'après un REDÉMARRAGE de la base (hors heures d'usage).
+    command: >
+      postgres
+      -c shared_buffers=256MB
+      -c effective_cache_size=1GB
+      -c work_mem=16MB
+      -c maintenance_work_mem=256MB
+      -c max_connections=100
+      -c random_page_cost=1.1
+      -c wal_compression=on
+      -c max_wal_size=4GB
+    shm_size: 512m
+    mem_limit: 3g
+    memswap_limit: 3g
+    # (autovacuum par table : migration 0007, rien à régler ici)
     secrets:
       - db_password
     volumes:
@@ -151,10 +147,11 @@ services:
     image: git.agesti.fr/agestitc/docflow-backend:${DOCFLOW_VERSION:-latest}
     container_name: docflow_backend
     restart: unless-stopped
-    # Plafond mémoire du backend (2 process uvicorn) — À CHIFFRER d'après `free -m` sur le LXC 102 (non
-    # appliqué). Somme des plafonds (postgres + worker + backend + tika + clamav) < RAM totale − marge OS.
-    # mem_limit: ??g
-    # memswap_limit: ??g
+    # Plafond mémoire du backend (2 process uvicorn) — appliqué en prod le 06/12/2026 : ~370 Mo mesurés
+    # (`docker stats`), plafond à 4×. Les plafonds sont des garde-fous, pas des réservations : leur somme
+    # dépasse la RAM, ce qui est voulu (un dépassement tue le conteneur fautif, pas le LXC).
+    mem_limit: 1536m
+    memswap_limit: 1536m
     ports:
       - "${BACKEND_PORT:-8000}:8000"
     environment:
@@ -207,11 +204,11 @@ services:
     container_name: docflow_worker
     restart: unless-stopped
     command: python worker.py
-    # Plafond mémoire du worker — À CHIFFRER d'après `free -m` sur le LXC 102 (non appliqué). Le worker
-    # porte les gros traitements (indexation, OCR en attente, rapports) : mesurer son pic (`docker stats`)
-    # pendant une indexation avant de fixer la valeur, sinon l'OOM le tuera en plein job.
-    # mem_limit: ??g
-    # memswap_limit: ??g
+    # Plafond mémoire du worker — appliqué en prod le 06/12/2026 : ~320 Mo mesurés hors indexation. Le worker
+    # porte les gros traitements (indexation, OCR, rapports) : si l'OOM le tue en plein lot (`docker inspect`
+    # → OOMKilled), relever la valeur plutôt que d'alléger le lot.
+    mem_limit: 2g
+    memswap_limit: 2g
     # Le worker ne sert pas de HTTP : le healthcheck HTTP de l'image le marquerait `unhealthy` à
     # tort, on le remplace (étape 16) par un contrôle du battement que sa boucle écrit en base.
     # Healthcheck du worker (étape 16) : il n'a pas de HTTP, sa boucle écrit un battement en base
