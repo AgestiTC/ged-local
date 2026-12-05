@@ -1,7 +1,7 @@
 /**
  * JobsIndicator — widget « Tâches en cours » (Header)
  * ===================================================
- * Poll les jobs durables (`/api/jobs`) toutes les 2,5 s, affiche un badge + une liste
+ * Poll le résumé des jobs durables (`/api/jobs/summary`, un seul appel) toutes les 2,5 s, affiche un badge + une liste
  * déroulante (progression, annulation) et émet un toast à la complétion — même si on est
  * sur une autre page. Comme les jobs vivent en base, revenir/rouvrir l'appli les retrouve.
  */
@@ -11,6 +11,7 @@ import { clsx } from 'clsx'
 import { jobsApi, type JobInfo } from '../../api'
 import { useJobsStore, jobActif } from '../../stores/jobsStore'
 import { useToast } from '../common/Toast'
+import { usePolling } from '../../hooks/usePolling'
 
 const LABEL: Record<string, string> = {
   enrich: 'Analyse IA',
@@ -110,17 +111,13 @@ export default function JobsIndicator() {
   // (pas seulement au prochain tick du polling) → état toujours frais quand on regarde.
   const poll = useCallback(async () => {
     try {
-      // Les 20 plus récents (dropdown/toasts) + les jobs qui TOURNENT (souvent plus anciens,
-      // hors des 20 sur un gros lot) → la mini-barre suit un job réel au lieu de rester à 0 %.
-      const [recents, running, s] = await Promise.all([
-        jobsApi.list({ limit: 20 }).then(r => r.jobs),
-        jobsApi.list({ statut: 'running', limit: 8 }).then(r => r.jobs).catch(() => [] as JobInfo[]),
-        jobsApi.stats().catch(() => ({ running: 0, pending: 0, actifs: 0 })),
-      ])
+      // UN appel : compteurs réels + 5 derniers + jobs qui tournent (souvent plus anciens que les
+      // derniers sur un gros lot → la mini-barre suit un job réel au lieu de rester à 0 %).
+      const r = await jobsApi.summary()
       if (!monte.current) return
-      setStats({ running: s.running, pending: s.pending })
+      setStats({ running: r.en_cours, pending: r.en_attente })
       const byId = new Map<string, JobInfo>()
-      for (const j of [...running, ...recents]) byId.set(j.id, j)
+      for (const j of [...r.actifs, ...r.derniers]) byId.set(j.id, j)
       const liste = [...byId.values()]
       // Toast de complétion : un job actif au tick précédent qui ne l'est plus.
       for (const j of liste) {
@@ -135,11 +132,8 @@ export default function JobsIndicator() {
     } catch { /* silencieux */ }
   }, [setJobs, toast])
 
-  useEffect(() => {
-    poll()
-    const t = setInterval(poll, 2500)
-    return () => clearInterval(t)
-  }, [poll])
+  // Se tait onglet caché ; ralentit (×4) quand plus rien ne tourne ni n'attend.
+  usePolling(poll, { intervalle: 2500, actif: stats.running + stats.pending > 0 })
 
   const actifs = jobs.filter(j => jobActif(j.statut))
   const recents = jobs.filter(j => !jobActif(j.statut)).slice(0, 5)

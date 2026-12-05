@@ -14,6 +14,7 @@ import { Link } from 'react-router-dom'
 import { BookOpen, Check, ChevronDown, ChevronRight, Library, Loader2, Lock, Pencil, RefreshCw, Search, Unlock, X } from 'lucide-react'
 import { wikiApi, type WikiBook, type WikiShelf } from '../api'
 import { useWikiPrefsStore } from '../stores/wikiPrefsStore'
+import { usePolling } from '../hooks/usePolling'
 import { useToast } from '../components/common/Toast'
 import ReindexWikiAuto from '../components/wiki/ReindexWikiAuto'
 
@@ -73,11 +74,12 @@ export default function WikiBooksPage() {
   const enEdition = editMode || busy || !!editLivre || !!editShelf || !!drag
   const enEditionRef = useRef(enEdition)
   enEditionRef.current = enEdition
+  const tick = () => { if (!enEditionRef.current && document.visibilityState === 'visible') recharger() }
+  usePolling(tick, { intervalle: REFRESH_MS, immediat: false })
   useEffect(() => {
-    const tick = () => { if (!enEditionRef.current && document.visibilityState === 'visible') recharger() }
-    const id = setInterval(tick, REFRESH_MS)
-    window.addEventListener('focus', tick)
-    return () => { clearInterval(id); window.removeEventListener('focus', tick) }
+    const auFocus = () => { if (!enEditionRef.current && document.visibilityState === 'visible') recharger() }
+    window.addEventListener('focus', auFocus)
+    return () => window.removeEventListener('focus', auFocus)
   }, [recharger])
 
   const filtres = books.filter(b =>

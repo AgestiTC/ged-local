@@ -8,7 +8,8 @@
  *
  * « Auto » (valeur `''`) = on n'impose rien, le backend route selon la config par usage.
  */
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useState } from 'react'
+import { usePolling } from '../../hooks/usePolling'
 import { Cpu, RefreshCw, Zap, Loader2 } from 'lucide-react'
 import { useReportStore } from '../../stores/reportStore'
 import type { Modeles } from '../../hooks/useModeles'
@@ -46,13 +47,10 @@ function ModelReadyBadge() {
   const [prep, setPrep] = useState(false)
 
   const rafraichir = useCallback(() => {
-    systemApi.modelStatus('rapport').then(s => setCharge(s.charge)).catch(() => setCharge(null))
+    return systemApi.modelStatus('rapport').then(s => setCharge(s.charge)).catch(() => setCharge(null))
   }, [])
-  useEffect(() => {
-    rafraichir()
-    const id = setInterval(rafraichir, 20000)   // suit le déchargement/rechargement
-    return () => clearInterval(id)
-  }, [rafraichir])
+  // Suit le déchargement/rechargement du modèle ; se tait onglet caché.
+  usePolling(rafraichir, { intervalle: 20_000 })
 
   if (charge === null) return null
   if (charge) {

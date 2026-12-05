@@ -201,6 +201,15 @@ export interface JobInfo {
   completed_at: string | null
 }
 
+/** Réponse de `GET /api/jobs/summary` : compteurs réels, 5 plus récents, et jobs qui tournent. */
+export interface JobsResume {
+  en_cours: number
+  en_attente: number
+  echecs_recents: number
+  derniers: JobInfo[]
+  actifs: JobInfo[]
+}
+
 /** Une tâche vue dans la file : type et avancement, jamais son contenu. */
 export interface TacheFileIA {
   type: string
@@ -238,6 +247,9 @@ export const jobsApi = {
   // Compteurs RÉELS (COUNT en base, non plafonné) : en cours / en file — pour le badge « Tâches ».
   stats: () =>
     apiClient.get<{ running: number; pending: number; actifs: number }>('/jobs/stats').then(r => r.data),
+  /** Compteurs + 5 derniers + jobs actifs en UN appel (badge « Tâches » : remplace list + list + stats). */
+  summary: () =>
+    apiClient.get<JobsResume>('/jobs/summary').then(r => r.data),
   get: (id: string) =>
     apiClient.get<JobInfo>(`/jobs/${id}`).then(r => r.data),
   cancel: (id: string) =>

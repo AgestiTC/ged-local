@@ -5,6 +5,7 @@ Suivi des tâches durables (file `jobs` consommée par le worker) : lister les j
 cours / récents, consulter un job (statut + progression + résultat), annuler.
 
   GET  /api/jobs?statut=&type=&limit=   → liste (plus récents d'abord)
+  GET  /api/jobs/summary                → compteurs + 5 derniers (badge de l'en-tête)
   GET  /api/jobs/{id}                   → détail (statut, progression, résultat)
   POST /api/jobs/{id}/cancel            → demande d'annulation
   POST /api/jobs/demo                   → (dev) met un job de démo en file
@@ -15,7 +16,7 @@ from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
-from sqlalchemy import delete, func, select
+from sqlalchemy import and_, case, delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from database import get_db
@@ -97,6 +98,43 @@ async def jobs_stats(db: AsyncSession = Depends(get_db)) -> dict:
     running = await _count(Job.statut == "running")
     pending = await _count(Job.statut == "pending")
     return {"running": running, "pending": pending, "actifs": running + pending}
+
+
+FENETRE_ECHECS = timedelta(hours=24)   # « échecs récents » = les dernières 24 h
+NB_DERNIERS = 5
+NB_ACTIFS_MAX = 8
+
+
+@router.get("/jobs/summary")
+async def jobs_summary(db: AsyncSession = Depends(get_db)) -> dict:
+    """
+    Résumé pour le badge « Tâches » de l'en-tête, en UN appel (remplace list + list + stats) :
+    compteurs RÉELS (COUNT groupé par statut, non plafonné), `derniers` = les 5 jobs les plus
+    récents, `actifs` = jobs qui tournent (plus anciens que les derniers sur un gros lot : la
+    mini-barre suit un job réel). Même règle d'accès que `GET /api/jobs`.
+    """
+    depuis = datetime.now(tz=timezone.utc) - FENETRE_ECHECS
+    # Une requête : actifs par statut + échecs récents (CASE) ; compte groupé.
+    echec_recent = func.sum(case((and_(Job.statut == "failed", Job.completed_at >= depuis), 1), else_=0))
+    lignes = (await db.execute(
+        select(Job.statut, func.count(), echec_recent).where(
+            Job.statut.in_(("running", "pending", "failed"))).group_by(Job.statut)
+    )).all()
+    par_statut = {statut: n for statut, n, _ in lignes}
+    echecs = sum(int(e or 0) for statut, _, e in lignes if statut == "failed")
+    derniers = (await db.execute(
+        select(Job).order_by(Job.created_at.desc()).limit(NB_DERNIERS)
+    )).scalars().all()
+    actifs = (await db.execute(
+        select(Job).where(Job.statut == "running").order_by(Job.created_at.desc()).limit(NB_ACTIFS_MAX)
+    )).scalars().all()
+    return {
+        "en_cours": par_statut.get("running", 0),
+        "en_attente": par_statut.get("pending", 0),
+        "echecs_recents": echecs,
+        "derniers": [_job_dict(j) for j in derniers],
+        "actifs": [_job_dict(j) for j in actifs],
+    }
 
 
 @router.get("/jobs/{job_id}")

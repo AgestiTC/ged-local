@@ -11,6 +11,7 @@
  * `PiecesARanger` = le panneau de la tuile « PJ à ranger » ; `PiecesDuMail` = les cartes dans le volet de lecture.
  */
 import { useCallback, useEffect, useState } from 'react'
+import { usePolling } from '../../hooks/usePolling'
 import { Link } from 'react-router-dom'
 import { clsx } from 'clsx'
 import {
@@ -275,11 +276,7 @@ export default function PiecesARanger({ compteId, onChange, onFermer }: PanneauP
 
   // Une proposition ou un rangement en route : on repasse toutes les 10 s, sans recharger la page.
   const attendre = liste ? enAttente(liste) : false
-  useEffect(() => {
-    if (!attendre) return
-    const t = window.setInterval(() => { charger(); onChange() }, 10_000)
-    return () => window.clearInterval(t)
-  }, [attendre, charger, onChange])
+  usePolling(() => { charger(); onChange() }, { intervalle: 10_000, desactive: !attendre, immediat: false })
 
   const apres = () => { charger(); onChange() }
 
@@ -349,11 +346,7 @@ export function PiecesDuMail({ mailId, onChange }: { mailId: string; onChange: (
   }, [mailId])
   useEffect(() => { charger() }, [charger])
   const attendre = enAttente(liste)
-  useEffect(() => {
-    if (!attendre) return
-    const t = window.setInterval(charger, 10_000)
-    return () => window.clearInterval(t)
-  }, [attendre, charger])
+  usePolling(charger, { intervalle: 10_000, desactive: !attendre, immediat: false })
   if (!liste.length) return null
   return (
     <div className="px-4 py-2 border-b border-gray-100 flex flex-col gap-1.5 bg-gray-50/60">

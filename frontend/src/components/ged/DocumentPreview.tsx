@@ -62,7 +62,7 @@ export default function DocumentPreview({ doc, onClose }: { doc: Document; onClo
     if (IMAGES.has(ext)) {
       return (
         <div className="w-full h-full flex items-center justify-center bg-gray-100 overflow-auto">
-          <img src={url} alt={doc.nom} className="max-w-full max-h-full object-contain" />
+          <img src={url} loading="lazy" alt={doc.nom} className="max-w-full max-h-full object-contain" />
         </div>
       )
     }
