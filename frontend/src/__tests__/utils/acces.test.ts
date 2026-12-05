@@ -33,9 +33,10 @@ describe('estAdmin', () => {
 })
 
 describe('cheminReserveAdmin', () => {
-  it.each(['/settings', '/logs', '/doublons', '/reorganiser', '/rangement', '/huggingface', '/settings/', '/logs/xyz'])(
+  it.each(['/settings', '/logs', '/doublons', '/rangement', '/huggingface', '/settings/', '/logs/xyz'])(
     '%s est réservé aux admins', (p) => expect(cheminReserveAdmin(p)).toBe(true))
-  it.each(['/', '/ged', '/mails', '/mails/boites', '/scans', '/regroupements', '/liens', '/dossiers', '/dossiers/devenir-parent', '/wiki', '/admin',
+  // /reorganiser = redirection vers /rangement, gardé en aval ; /admin = ouvert (décision v1.147.0).
+  it.each(['/', '/ged', '/mails', '/mails/boites', '/scans', '/regroupements', '/liens', '/dossiers', '/dossiers/devenir-parent', '/wiki', '/reorganiser', '/admin',
     '/settingsx', '/logsx'])(
     '%s reste ouvert au rôle utilisateur', (p) => expect(cheminReserveAdmin(p)).toBe(false))
 })

@@ -3192,6 +3192,41 @@ dossiers différents ; cible = la colonne de droite de Rangement › Carte, gén
 - [x] *(v1.272.1, 30/11 : `services/desindexation.py`, cinq DELETE par dossier ; PostgreSQL jetable : 42 857 documents (+ métadonnées, embeddings, jobs) en 1,7 s au lieu de ~50 s, aucun job orphelin.)* **Désindexation lente** *(constat du 29/11)* : la route supprime document par document par l'ORM — ~50 s pour 42 857 documents. Piste : un `DELETE` SQL par dossier (les clés étrangères sont en `ON DELETE CASCADE`), en tâche de fond pour un très gros dossier.
 - [ ] **Pour plus tard** (décision D3) : maquette B (Créer › Parcourir), maquette C (fenêtre « Choisir un dossier »), Doublons › Copies sur disque dans l'explorateur.
 
+### 🧭 Épic — Cohérence, structure, sécurité et performance (audit du 05/12/2026) — **plan écrit, rien codé**
+
+> Plan : [docs/plan-coherence-structure-2026-12.md](docs/plan-coherence-structure-2026-12.md) — cinq relectures
+> en lecture seule de v1.289.0 (frontend/menus, backend/modules, sécurité, plans/ROADMAP, performance),
+> 17 étapes en 5 lots, une commande `/orchestrate` par étape en fin de plan. Décisions 🧑‍⚖️ listées en fin de plan
+> (menu cible, liste blanche LAN, défaut `auth_active`, migrations numérotées ou Alembic, RAM du LXC).
+
+**Lot A — Sécurité**
+- [ ] 1. Contenus non fiables : export PDF (WeasyPrint `url_fetcher`, HTML assaini), ZIP passé à ClamAV, cadre « donnée non fiable » dans les prompts
+- [ ] 2. Sorties réseau sous garde (iCal, testeurs IMAP/SMTP/DAV), limite de tentatives de login, alerte si `auth_active` est faux
+- [ ] 3. En-têtes web (CSP, frame-ancestors…), `SECRET_KEY` hors du volume sauvegardé, dépendances montées + `pip-audit` en CI
+
+**Lot B — Vérité documentaire**
+- [ ] 4. Plans : bandeau d'état sur les 49 plans, 7 en-têtes faux corrigés, doublons fusionnés (HF, Logs, BookStack), README réécrit
+- [ ] 5. ROADMAP rangée par thème (Fait / En cours / À faire / Idées), « Sessions » déplacées dans `docs/roadmap-archive.md`
+- [ ] 6. CLAUDE.md remis au niveau du code (modules par thème, sources de vérité, flux sans n8n, règles de mémoire)
+
+**Lot C — Frontend : navigation et modèles de vue**
+- [x] 7. Menu principal par thèmes (comme Paramètres), Journaux visibles, un seul nom par page — **v1.290.0** (menu cible du plan appliqué ; Administration reste ouverte aux utilisateurs)
+- [ ] 8. Un seul explorateur de dossiers (SmbFolderPicker, IndexedDocsTree, PartagesSource, IndexedFolders → maquette A)
+- [ ] 9. Une carte document, une confirmation, une fonction de taille, un helper glisser-déposer
+- [ ] 10. Code mort (7 composants, 4 hooks, chaîne d'upload, `organizeApi` + 15 méthodes), `models/__init__` complet, 2 endpoints sans client
+
+**Lot D — Backend : architecture en couches**
+- [ ] 11. Le métier sort des routeurs (29 imports `services → routers`, 12 `routers → routers`), test d'architecture
+- [ ] 12. L'extraction passe par le worker durable ; verrou Tika partagé entre processus ; une seule liste de handlers
+- [ ] 13. Une seule source de configuration (`settings.ollama_*`, `os.environ`, `whisper-1` en dur, champs morts)
+- [ ] 14. Monolithes découpés : `init_db` 459 l. → migrations numérotées 🧑‍⚖️, `job_worker` → `scheduler/`, `system.py`, `documents.py`
+
+**Lot E — Performance**
+- [ ] 15. Requêtes : plus de `length(texte_extrait)`, lots sans texte, index `date_import`/jobs/embeddings, `LIKE` échappés, `ef_search`
+- [ ] 16. Infra : PostgreSQL réglé + `mem_limit` 🧑‍⚖️ RAM du LXC, healthcheck du worker, session en cache, httpx partagé, nginx gzip
+- [ ] 17. Frontend : `usePolling` (pause onglet caché), `/api/jobs/summary`, `SettingsPage` < 500 lignes
+
+
 ## 📝 Backlog — idées à cadrer (besoins 4+)
 
 ### ⚠️ Ne plus masquer une commande faute de donnée (leçon v1.84.3)
