@@ -171,6 +171,28 @@ class TestRelancerExtraction:
         assert doc_apres.statut == "pending"
 
     @pytest.mark.asyncio
+    async def test_relance_enfile_un_job_durable_sans_background_tasks(self, client, db_session, tmp_path):
+        """Étape 12 : la relance passe par le worker (job `extraction` lié au document)."""
+        from unittest.mock import patch
+        from fastapi import BackgroundTasks
+        from sqlalchemy import select
+        from models.job import Job
+
+        chemin = tmp_path / "doc3.pdf"
+        chemin.write_bytes(b"pdf")
+        doc = await _creer_document(db_session, chemin=str(chemin), statut="error")
+
+        with patch.object(BackgroundTasks, "add_task") as espion:
+            async with client as c:
+                resp = await c.post(f"/api/extract/{doc.id}")
+
+        espion.assert_not_called()
+        job = (await db_session.execute(select(Job))).scalars().one()
+        assert resp.json()["job_id"] == str(job.id)
+        assert job.type == "extraction" and job.statut == "pending" and job.document_id == doc.id
+        assert job.parametres["fichier"] == str(chemin)
+
+    @pytest.mark.asyncio
     async def test_relance_fichier_source_manquant(self, client, db_session):
         """Si le fichier source n'existe plus sur le disque → 422."""
         doc = await _creer_document(
@@ -289,3 +311,38 @@ class TestListJobs:
         # Le plus récent (job2) doit être en premier
         assert jobs[0]["id"] == str(job2.id)
         assert jobs[1]["id"] == str(job1.id)
+
+
+class TestRelanceSansDoublon:
+    @pytest.mark.asyncio
+    async def test_double_clic_renvoie_le_job_deja_en_file(self, client, db_session, tmp_path):
+        from sqlalchemy import select
+        from models.job import Job
+
+        chemin = tmp_path / "doc4.pdf"
+        chemin.write_bytes(b"pdf")
+        doc = await _creer_document(db_session, chemin=str(chemin), statut="error")
+
+        async with client as c:
+            premier = (await c.post(f"/api/extract/{doc.id}")).json()
+            second = (await c.post(f"/api/extract/{doc.id}")).json()
+
+        assert second["job_id"] == premier["job_id"] and second["statut"] == "en_attente"
+        assert "déjà en file" in second["message"]
+        assert len((await db_session.execute(select(Job))).scalars().all()) == 1
+
+    @pytest.mark.asyncio
+    async def test_un_job_termine_n_empeche_pas_la_relance(self, client, db_session, tmp_path):
+        from sqlalchemy import select
+        from models.job import Job
+
+        chemin = tmp_path / "doc5.pdf"
+        chemin.write_bytes(b"pdf")
+        doc = await _creer_document(db_session, chemin=str(chemin), statut="error")
+        async with client as c:
+            premier = (await c.post(f"/api/extract/{doc.id}")).json()
+            job = (await db_session.execute(select(Job))).scalars().one()
+            job.statut = "failed"
+            await db_session.commit()
+            second = (await c.post(f"/api/extract/{doc.id}")).json()
+        assert second["job_id"] != premier["job_id"] and "déjà" not in second["message"]

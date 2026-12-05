@@ -92,27 +92,19 @@ async def test_zip_non_scanne_leve_sans_rien_indexer(service, archive, mem_db):
     assert await _nb_documents(mem_db) == 0
 
 
-# ─── Tâche de fond de l'upload : refus propre, pas de trace, archive infectée supprimée ───────────
+# ─── Extraction durable (étape 12) : refus propre, pas de trace d'erreur, archive infectée supprimée ───
 
 class _SessionFausse:
-    """Session SQLAlchemy minimale : un job en base, rollback/commit enregistrés."""
+    """Session SQLAlchemy minimale : rollback/commit enregistrés."""
 
-    def __init__(self, job, appels):
-        self._job, self._appels = job, appels
+    def __init__(self, appels):
+        self._appels = appels
 
     async def __aenter__(self):
         return self
 
     async def __aexit__(self, *a):
         return False
-
-    async def execute(self, *_a, **_k):
-        resultat = MagicMock()
-        resultat.scalar_one_or_none.return_value = self._job
-        return resultat
-
-    async def flush(self):
-        pass
 
     async def commit(self):
         self._appels.append("commit")
@@ -121,43 +113,93 @@ class _SessionFausse:
         self._appels.append("rollback")
 
 
-async def _lancer(archive, erreur, monkeypatch):
-    import uuid
-    from types import SimpleNamespace
-    from services import extraction_factory as upload
-
-    job = SimpleNamespace(statut="pending", erreur=None, started_at=None, completed_at=None, resultat=None)
-    appels: list = []
+def _service_qui_refuse(erreur):
     service = MagicMock()
     service.process_zip = AsyncMock(side_effect=erreur)
-    monkeypatch.setattr(upload, "creer_service_extraction", lambda: service)
-    monkeypatch.setattr("database.AsyncSessionLocal", lambda: _SessionFausse(job, appels))
+    return service
+
+
+async def _extraire(archive, erreur, monkeypatch):
+    from services import extraction_factory
+
+    appels: list = []
+    monkeypatch.setattr(extraction_factory, "creer_service_extraction", lambda: _service_qui_refuse(erreur))
+    monkeypatch.setattr("database.AsyncSessionLocal", lambda: _SessionFausse(appels))
     erreurs_journal = MagicMock()
-    monkeypatch.setattr(upload.log, "error", erreurs_journal)
-    await upload.executer_extraction_fichier(archive, "upload", str(uuid.uuid4()))
-    return job, appels, erreurs_journal
+    monkeypatch.setattr(extraction_factory.log, "error", erreurs_journal)
+    try:
+        await extraction_factory.extraire_fichier(archive, "upload")
+    except Exception as e:  # noqa: BLE001 — on inspecte ce qui remonte
+        return e, appels, erreurs_journal
+    return None, appels, erreurs_journal
 
 
 @pytest.mark.asyncio
-async def test_upload_zip_infecte_job_failed_propre_et_archive_supprimee(archive, monkeypatch):
-    job, appels, erreurs = await _lancer(
+async def test_extraire_fichier_zip_infecte_echec_attendu_et_archive_supprimee(archive, monkeypatch):
+    from services.classement_echecs import EchecAttendu
+    exc, appels, erreurs = await _extraire(
         archive, ArchiveRefusee("Menace détectée par l'antivirus : Eicar", infecte=True), monkeypatch)
-    assert job.statut == "failed" and "Eicar" in job.erreur
-    assert "rollback" in appels
+    assert isinstance(exc, EchecAttendu) and "Eicar" in str(exc)
+    assert "rollback" in appels and "commit" not in appels
     assert not archive.exists()
     erreurs.assert_not_called()   # pas de trace d'erreur : c'est un refus attendu
 
 
 @pytest.mark.asyncio
-async def test_upload_zip_non_scanne_job_failed_archive_gardee(archive, monkeypatch):
-    job, appels, erreurs = await _lancer(archive, ArchiveRefusee("Archive non examinée"), monkeypatch)
-    assert job.statut == "failed" and "non examin" in job.erreur
+async def test_extraire_fichier_zip_non_examine_archive_gardee(archive, monkeypatch):
+    from services.classement_echecs import EchecAttendu
+    exc, _appels, erreurs = await _extraire(archive, ArchiveRefusee("Archive non examinée"), monkeypatch)
+    assert isinstance(exc, EchecAttendu) and "non examin" in str(exc)
     assert archive.exists()
     erreurs.assert_not_called()
 
 
 @pytest.mark.asyncio
-async def test_upload_autre_erreur_reste_journalisee_en_erreur(archive, monkeypatch):
-    job, _appels, erreurs = await _lancer(archive, RuntimeError("panne Tika"), monkeypatch)
-    assert job.statut == "failed" and archive.exists()
-    erreurs.assert_called_once()
+async def test_extraire_fichier_autre_erreur_remonte_telle_quelle(archive, monkeypatch):
+    exc, appels, _ = await _extraire(archive, RuntimeError("panne Tika"), monkeypatch)
+    assert type(exc) is RuntimeError and "panne Tika" in str(exc)
+    assert "rollback" in appels and archive.exists()
+
+
+# Même scénario par le worker : le job finit `failed` avec le motif, sans trace d'erreur ni report.
+
+@pytest_asyncio.fixture
+async def banc_worker(test_engine):
+    from services import extraction_factory, job_handlers, job_worker as jw
+    f = async_sessionmaker(test_engine, expire_on_commit=False)
+    with patch.object(jw, "AsyncSessionLocal", f), patch.object(job_handlers, "AsyncSessionLocal", f),          patch("database.AsyncSessionLocal", f),          patch.object(jw, "_HANDLERS", {"extraction": job_handlers.handler_extraction}):
+        yield f, jw, extraction_factory
+
+
+async def _job_via_worker(banc, archive, erreur, monkeypatch):
+    import uuid
+    from models.job import Job
+    f, jw, factory = banc
+    monkeypatch.setattr(factory, "creer_service_extraction", lambda: _service_qui_refuse(erreur))
+    erreurs = MagicMock()
+    monkeypatch.setattr(factory.log, "error", erreurs)
+    monkeypatch.setattr(jw.log, "error", erreurs)
+    async with f() as db:
+        jid = await jw.enqueue(db, "extraction", {"fichier": str(archive), "source": "upload", "type": "zip"})
+        await db.commit()
+    assert await jw._claim("depot", 1) == [jid]
+    await jw._run(jid)
+    async with f() as db:
+        return await db.get(Job, uuid.UUID(jid)), erreurs
+
+
+@pytest.mark.asyncio
+async def test_worker_zip_infecte_job_failed_eicar_archive_supprimee(banc_worker, archive, monkeypatch):
+    job, erreurs = await _job_via_worker(
+        banc_worker, archive, ArchiveRefusee("Menace détectée par l'antivirus : Eicar", infecte=True), monkeypatch)
+    assert job.statut == "failed" and "Eicar" in job.erreur
+    assert not archive.exists()
+    erreurs.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_worker_zip_non_examine_archive_conservee(banc_worker, archive, monkeypatch):
+    job, erreurs = await _job_via_worker(banc_worker, archive, ArchiveRefusee("Archive non examinée"), monkeypatch)
+    assert job.statut == "failed" and "non examin" in job.erreur
+    assert archive.exists()
+    erreurs.assert_not_called()

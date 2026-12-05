@@ -296,6 +296,35 @@ async def handler_ia_embed(ctx: JobContext) -> dict:
     return {"ok": True, "document_id": doc_id, "nb_chunks": n}
 
 
+@register("extraction")
+async def handler_extraction(ctx: JobContext) -> dict:
+    """
+    Extraction d'un fichier déposé (upload, ZIP) ou relancée (« Relancer l'extraction »), étape 12 du
+    plan cohérence-structure. Remplace la BackgroundTask de l'API : le job survit au redémarrage (repris
+    par `reprendre_orphelins`) et le worker en porte le statut. Tika + ClamAV + catalogage ; l'IA suit
+    en jobs d'étape (`differer_ia`). Paramètres : `fichier`, `source`, `folder_tag` (facultatif).
+    """
+    from pathlib import Path
+
+    from services import extraction_factory
+
+    p = ctx.parametres
+    chemin = p.get("fichier")
+    if not chemin:
+        raise ValueError("fichier manquant")
+    fichier = Path(chemin)
+    if not fichier.exists():
+        raise FileNotFoundError(f"Fichier introuvable : {fichier.name}")
+    if ctx.cancelled:
+        return {"annule": True}
+    await ctx.report(progress=5, message=f"Extraction de « {fichier.name} »…")
+    resultat = await extraction_factory.extraire_fichier(
+        fichier, p.get("source") or "upload", p.get("folder_tag"))
+    # Annulation demandée pendant l'extraction : la fiche existe déjà (commit fait), on le dit au worker
+    # (statut `cancelled`) en gardant le résultat ; l'extraction elle-même n'est pas interruptible.
+    return {"annule": True, **resultat} if ctx.cancelled else resultat
+
+
 @register("reprise_texte")
 async def handler_reprise_texte(ctx: JobContext) -> dict:
     """

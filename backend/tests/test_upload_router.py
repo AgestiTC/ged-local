@@ -232,6 +232,33 @@ class TestUploadFiles:
         assert job.type == "extraction"
 
 
+    @pytest.mark.asyncio
+    async def test_extraction_durable_sans_background_tasks_et_dossier_conserve(self, client, db_session, tmp_path):
+        """Étape 12 : un job durable pour le worker ; plus aucune BackgroundTask ; folder_tag écrit."""
+        from fastapi import BackgroundTasks
+        from sqlalchemy import select
+        from models.job import Job
+
+        with (
+            patch("routers.upload._sauvegarder_fichier", new_callable=AsyncMock) as mock_save,
+            patch("routers.upload.settings") as mock_settings,
+            patch.object(BackgroundTasks, "add_task") as espion,
+        ):
+            mock_settings.storage_uploads = str(tmp_path)
+            mock_save.return_value = tmp_path / "doc.pdf"
+            async with client as c:
+                resp = await c.post("/api/upload", files={"files": _fake_file("doc.pdf")},
+                                    data={"folder_tag": "Contrats"})
+
+        espion.assert_not_called()
+        assert resp.json()["jobs"][0]["statut"] == "en_attente"
+        job = (await db_session.execute(select(Job))).scalars().one()
+        assert job.type == "extraction" and job.statut == "pending"
+        assert job.parametres["folder_tag"] == "Contrats"
+        assert job.parametres["fichier"] == str(tmp_path / "doc.pdf") and job.parametres["source"] == "upload"
+        assert job.parametres["correlation_id"]
+
+
 # ─── POST /upload/zip ─────────────────────────────────────────────────────────
 
 class TestUploadZip:
@@ -290,3 +317,27 @@ class TestUploadZip:
         job = result.scalars().first()
         assert job is not None
         assert job.parametres.get("type") == "zip"
+
+
+class TestUploadZipDurable:
+    @pytest.mark.asyncio
+    async def test_zip_enfile_un_job_durable(self, client, db_session, tmp_path):
+        from fastapi import BackgroundTasks
+        from sqlalchemy import select
+        from models.job import Job
+
+        with (
+            patch("routers.upload._sauvegarder_fichier", new_callable=AsyncMock) as mock_save,
+            patch("routers.upload.settings") as mock_settings,
+            patch.object(BackgroundTasks, "add_task") as espion,
+        ):
+            mock_settings.storage_uploads = str(tmp_path)
+            mock_save.return_value = tmp_path / "archive.zip"
+            async with client as c:
+                resp = await c.post("/api/upload/zip", files={"file": _fake_file("archive.zip")})
+
+        espion.assert_not_called()
+        assert resp.json()["statut"] == "en_attente"
+        job = (await db_session.execute(select(Job))).scalars().one()
+        assert job.type == "extraction" and job.statut == "pending"
+        assert job.parametres["type"] == "zip" and job.parametres["source"] == "upload"

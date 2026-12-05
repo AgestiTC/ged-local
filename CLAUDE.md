@@ -295,7 +295,7 @@ Invariants à ne pas casser :
 1. **Hash SHA256.** Un hash déjà connu donne une copie : nouvelle fiche liée par `doublon_de`.
 2. **Antivirus** ClamAV à l'indexation (`services/clamav_service.py`) ; un fichier non scanné est marqué `non_scanne`.
 3. **Extraction Tika** (`services/tika_service.py`) : principal `tika_url` (PC-GAME), repli `tika_url_repli` (LXC), **sur
-   échec de connexion uniquement**. Une extraction à la fois par processus (`tika_concurrence`). Statut `extracted`.
+   échec de connexion uniquement**. `tika_concurrence` extraction(s) à la fois **au total**, tous processus (verrou en base, `services/verrou_partage.py`). Statut `extracted`.
    Pour un ZIP, Tika extrait chaque fichier via `/rmeta`.
 4. **IA en trois jobs chaînés**, un modèle par job, et chaque job met le suivant en file :
    `ia_contenu` (vision, seulement si Tika ne rend pas de texte) → `ia_enrich` (usage « enrichissement », repli même
@@ -548,7 +548,7 @@ Les phases d'origine (plan initial en semaines) ne sont plus tenues ici : elles 
   `tk:content`), 473 documents ont été indexés « sans texte », donc sans IA. Le code lit les deux
   clés (`extraction._contenu_tika`). Tika 4 **refuse de démarrer** avec une config XML (JSON
   désormais) : aucune config n'est montée, l'OCR français marche sans. Côté appels : **une
-  extraction à la fois** par processus (`tika_concurrence`), **10 min** de délai de lecture, **pas
+  extraction à la fois** au total, tous processus (`tika_concurrence`, verrou en base), **10 min** de délai de lecture, **pas
   de nouvel essai sur un délai dépassé** — à 5 envois simultanés, 60 s et 3 essais, 325 documents
   finissaient en erreur. Avant de monter Tika de version : repasser un banc (clé du contenu, OCR,
   charge) sur une pile jetable.

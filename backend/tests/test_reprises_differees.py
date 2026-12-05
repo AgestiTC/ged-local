@@ -424,11 +424,19 @@ class TestCasQuiChangent:
 
     @pytest.mark.asyncio
     async def test_la_reprise_des_orphelins_ne_touche_que_les_running(self, fabrique, horloge):
-        """`start()` ne remet en attente que les jobs `running` (verrou d'avis PostgreSQL : testé par lecture,
-        la requête ne filtre que sur le statut). Un job reporté est `pending` : son report survit au redémarrage."""
-        import inspect
-        source = inspect.getsource(jw.start)
-        assert source.count('Job.statut == "running"') == 2 and "pas_avant" not in source
+        """`reprendre_orphelins()` (appelée par `start()`) ne remet en attente que les jobs `running`.
+        Un job reporté est `pending` : son report survit au redémarrage."""
+        (reporte,) = await ajouter(fabrique, "ia_embed", pas_avant=T0 + timedelta(minutes=30), essais=2)
+        (orphelin,) = await ajouter(fabrique, "ia_embed")
+        async with fabrique() as db:
+            (await db.get(Job, uuid.UUID(orphelin))).statut = "running"
+            await db.commit()
+        remis, _abandonnes = await jw.reprendre_orphelins()
+        assert remis == 1
+        j = await lire(fabrique, reporte)
+        assert j.statut == "pending" and j.essais == 2 and jw._en_utc(j.pas_avant) == T0 + timedelta(minutes=30)
+        o = await lire(fabrique, orphelin)
+        assert o.statut == "pending" and o.reprises == 1
 
     @pytest.mark.asyncio
     async def test_prendre_un_job_reporte_remet_son_pas_avant_a_zero_mais_garde_le_compteur(self, fabrique, horloge):
@@ -662,3 +670,10 @@ class TestReportAtomique:
             await db.commit()
         assert await jw._gerer_incident_passager(jid, "ia_embed", PASSAGER_FICTIF(), False) == "ignore"
         assert (await lire(fabrique, jid)).statut == "cancelled"
+
+
+class TestHypotheseUnSeulWorker:
+    def test_l_hypothese_est_documentee_en_tete_de_reprendre_orphelins(self):
+        """Pas de signal par job pour distinguer un orphelin d'un job en cours ailleurs : l'hypothèse
+        « un seul processus worker » doit rester écrite là où on est tenté de la contourner."""
+        assert "UN SEUL processus worker" in jw.reprendre_orphelins.__doc__

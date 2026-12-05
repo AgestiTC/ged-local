@@ -6,6 +6,42 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.303.0] — 2026-12-05 — L'extraction passe par le worker durable
+
+### Changé
+- **Déposer un fichier, un ZIP ou « Relancer l'extraction » enfile désormais une tâche durable** (type
+  `extraction`, nouvelle classe de file `depot`, 2 à la fois, servie avant les lots) traitée par le worker,
+  au lieu d'une tâche d'arrière-plan du processus web qui se perdait au redémarrage. Un redémarrage pendant
+  une extraction la remet en file (3 reprises au plus) ; une archive refusée par l'antivirus échoue
+  proprement, sans nouvel essai. Deux clics sur « Relancer » ne créent plus deux tâches : la seconde renvoie
+  la tâche déjà en file.
+- **Le plafond Tika vaut pour toute l'installation**, plus par processus : les 3 processus (2 API + worker)
+  se partagent `tika_concurrence` envois simultanés grâce à un verrou en base (verrou d'avis PostgreSQL,
+  `services/verrou_partage.py`). Un envoi attend sa place jusqu'à 30 min, puis la tâche échoue avec
+  « tika occupé » sans réessai. Même mécanisme pour la transcription (1 à la fois, 1 h). Si la base est
+  injoignable, le verrou se replie sur le sémaphore du processus et le journalise ; si le pool de connexions
+  est saturé, il attend comme pour une place occupée.
+- **Une seule liste de modules de tâches** (`services/jobs_registry.py`), chargée par le worker au démarrage :
+  l'API en mode `RUN_WORKER=true` enregistre désormais les 20 modules, et non 11 (il manquait le rattrapage
+  de nuit, les mails, les synchros contacts/agenda/tâches et le briefing).
+- Connexions PostgreSQL longues (verrou tenu pendant Tika ou une transcription) protégées par un
+  keepalive TCP (60 s / 10 s / 5 essais).
+
+### Après déploiement
+- Les tâches `extraction` que l'ancien mode avait laissées en attente ou en cours sont reprises par le
+  worker : chacune se ré-extrait (sans doublon, le hash est reconnu) ou échoue avec « Fichier introuvable »
+  si le fichier déposé a disparu. Aucune action à faire.
+- Limite connue, écrite dans le code : la reprise des orphelins au démarrage suppose **un seul processus
+  worker** (c'est le cas de tous les compose). Deux workers démarrés à des instants différents pourraient
+  reprendre une tâche réellement en cours.
+
+### Pour les développeurs
+- `EchecAttendu` (classement_echecs) : échec définitif sans reprise, attrapé avant `Exception` dans
+  `job_worker._run`. `extraction_factory.extraire_fichier` remplace `executer_extraction_fichier`.
+  `job_worker.reprendre_orphelins()` extrait de `start()`. Plan : étape 12.
+
+---
+
 ## [v1.302.0] — 2026-12-05 — Le métier sort des routeurs
 
 ### Changé (architecture, aucun changement d'écran)
