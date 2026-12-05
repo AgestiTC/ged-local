@@ -61,6 +61,9 @@ UI : `http://localhost:5199` — piloter avec le MCP chrome-devtools (snapshot �
 - **Suite pytest dans le conteneur : ajouter `--tmpfs /app/storage:uid=10001`**. Le dossier
   hôte `backend/storage` (vide, ignoré par git) n'est pas inscriptible par l'uid 10001 →
   `test_secret_vide_est_conserve` échoue sur `.secret.key` sans que le code soit en cause.
+  **L'image publiée n'embarque plus pytest** : construire l'image de test
+  (`docker build --target test -t docflow-backend-test backend`) puis
+  `docker run --rm -e DATABASE_URL=sqlite+aiosqlite:///:memory: --tmpfs /app/storage:uid=10001 docflow-backend-test python -m pytest -q`.
 - **Comparer avant/après sur la même base** : lancer en parallèle l'image publiée SANS montage
   (`-p 18001:8000 git.agesti.fr/agestitc/docflow-backend:<version prod>`) — c'est l'ancien code.
 

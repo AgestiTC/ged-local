@@ -29,6 +29,12 @@
 #   1. cd /opt/docflow && mkdir -p secrets
 #   2. docker compose -f docker-compose.proxmox.yml exec -T backend cat /app/storage/.secret.key > secrets/secret_key.txt
 #   3. chmod 600 secrets/secret_key.txt && cat secrets/secret_key.txt | wc -c     # 44 ou 45 octets attendus
+#      CONTRÔLE OBLIGATOIRE, SANS AUCUNE SORTIE avant de décommenter :
+#        diff <(docker compose -f docker-compose.proxmox.yml exec -T backend cat /app/storage/.secret.key) secrets/secret_key.txt
+#      DROITS : un secret `file:` garde les droits du fichier HÔTE ; le backend tourne en uid 10001 et doit
+#      pouvoir le lire (comme db_password). Si le service ne démarre pas sur « SECRET_KEY_FILE illisible » :
+#        chown 10001 secrets/secret_key.txt   (ou, à défaut, chmod 644). L'appli REFUSE de démarrer
+#      (et ne génère pas de clé neuve) si SECRET_KEY_FILE est défini mais absent, illisible ou vide.
 #   4. décommenter, ci-dessous : le secret « secret_key », puis sur backend ET worker : `- secret_key` dans
 #      `secrets:` et la variable SECRET_KEY_FILE
 #   5. docker compose -f docker-compose.proxmox.yml up -d, puis vérifier qu'un identifiant chiffré se relit

@@ -46,16 +46,30 @@ def _ecrire_prive(chemin: Path, contenu: str) -> None:
     _restreindre(chemin)
 
 
-def _cle_depuis_fichier_secret() -> str:
-    """Clé lue dans `SECRET_KEY_FILE`. Fichier absent ou vide : on passe à la source suivante."""
+def _cle_configuree() -> str:
+    """
+    Clé fournie par une source EXPLICITE (`SECRET_KEY_FILE` puis `SECRET_KEY`), ou "" si aucune n'est
+    configurée. Une source configurée mais défaillante (fichier absent/illisible/vide, variable vide)
+    lève une erreur : on ne génère JAMAIS une clé neuve à sa place (les secrets en base deviendraient
+    illisibles).
+    """
     chemin = settings.secret_key_file
-    if not chemin:
-        return ""
-    try:
-        return Path(chemin).read_text(encoding="utf-8").strip()
-    except OSError as exc:
-        log.warning("SECRET_KEY_FILE illisible, repli sur la source suivante", fichier=chemin, erreur=str(exc))
-        return ""
+    if chemin:
+        try:
+            cle = Path(chemin).read_text(encoding="utf-8").strip()
+        except OSError as exc:
+            log.error("SECRET_KEY_FILE illisible", fichier=chemin, erreur=str(exc))
+            raise RuntimeError("SECRET_KEY_FILE défini mais illisible ou vide : refus de générer une clé neuve") from exc
+        if not cle:
+            log.error("SECRET_KEY_FILE vide", fichier=chemin)
+            raise RuntimeError("SECRET_KEY_FILE défini mais illisible ou vide : refus de générer une clé neuve")
+        return cle
+    if settings.secret_key is not None:
+        cle = settings.secret_key.strip()
+        if not cle:
+            raise RuntimeError("SECRET_KEY défini mais vide : refus de générer une clé neuve")
+        return cle
+    return ""
 
 
 def _get_fernet() -> Fernet:
@@ -64,7 +78,7 @@ def _get_fernet() -> Fernet:
     if _fernet is not None:
         return _fernet
 
-    key = _cle_depuis_fichier_secret() or settings.secret_key
+    key = _cle_configuree()
     if not key:
         # Lit la clé persistée, ou en génère une nouvelle (1er boot)
         try:
@@ -114,7 +128,7 @@ def decrypt(token: str) -> str:
     try:
         return _get_fernet().decrypt(token[len(_PREFIX):].encode()).decode()
     except InvalidToken:
-        log.warning("Déchiffrement impossible : la clé maître a changé ou le secret est altéré")
+        log.error("Déchiffrement impossible : la clé maître a changé ou le secret est altéré")
         return ""
 
 

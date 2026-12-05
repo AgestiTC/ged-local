@@ -62,26 +62,44 @@ def test_secret_key_file_prioritaire_sur_env(isole, monkeypatch):
     assert Fernet(cle_fichier.encode()).decrypt(jeton[5:].encode()) == b"x"
 
 
-def test_secret_key_file_absent_repli_sur_env(isole, monkeypatch):
-    """Secret pas encore créé : la prod ne casse pas, on retombe sur la suite de la chaîne."""
-    cle_env = Fernet.generate_key().decode()
-    monkeypatch.setattr(crypto.settings, "secret_key", cle_env, raising=False)
+def test_secret_key_file_absent_erreur_franche(isole, monkeypatch):
+    """Source configurée mais fichier absent : jamais de clé neuve en silence."""
     monkeypatch.setattr(crypto.settings, "secret_key_file", str(isole / "inexistant"), raising=False)
-    jeton = crypto.encrypt("x")
-    assert Fernet(cle_env.encode()).decrypt(jeton[5:].encode()) == b"x"
+    with pytest.raises(RuntimeError, match="SECRET_KEY_FILE"):
+        crypto.encrypt("x")
+    assert not (isole / ".secret.key").exists()
 
 
-def test_secret_key_file_vide_repli(isole, monkeypatch):
+def test_secret_key_file_vide_erreur_franche(isole, monkeypatch):
     sk = isole / "vide"
     sk.write_text("  \n")
     monkeypatch.setattr(crypto.settings, "secret_key_file", str(sk), raising=False)
-    crypto.encrypt("x")
-    assert (isole / ".secret.key").exists()
+    with pytest.raises(RuntimeError, match="SECRET_KEY_FILE"):
+        crypto.encrypt("x")
+    assert not (isole / ".secret.key").exists()
+
+
+def test_secret_key_vide_erreur_franche(isole, monkeypatch):
+    monkeypatch.setattr(crypto.settings, "secret_key", "  ", raising=False)
+    with pytest.raises(RuntimeError, match="SECRET_KEY"):
+        crypto.encrypt("x")
+    assert not (isole / ".secret.key").exists()
+
+
+def test_secret_key_file_valide_utilise(isole, monkeypatch):
+    cle = Fernet.generate_key().decode()
+    sk = isole / "ok"
+    sk.write_text(cle + "\n")
+    monkeypatch.setattr(crypto.settings, "secret_key_file", str(sk), raising=False)
+    jeton = crypto.encrypt("x")
+    assert Fernet(cle.encode()).decrypt(jeton[5:].encode()) == b"x"
+    assert not (isole / ".secret.key").exists()
 
 
 def _capter(monkeypatch):
     msgs = []
     monkeypatch.setattr(crypto.log, "warning", lambda *a, **k: msgs.append((a, k)))
+    monkeypatch.setattr(crypto.log, "error", lambda *a, **k: msgs.append((a, k)))
     return msgs
 
 

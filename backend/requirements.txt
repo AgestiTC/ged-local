@@ -15,7 +15,7 @@ alembic==1.13.1                  # Migrations DB
 pgvector==0.3.2                  # Support vecteurs pgvector
 
 # --- Validation & configuration ---
-pydantic==2.14.4                # exigé par fastapi 0.165
+pydantic==2.14.4                # exigé par fastapi 0.136 (>= 2.9) ; version alignée sur le banc de test
 pydantic-settings==2.3.0         # Config depuis .env
 
 # --- Clients HTTP async ---
