@@ -116,6 +116,14 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         log.warning("Impossible de charger la config runtime", erreur=str(e))
 
+    # Authentification éteinte : jamais en silence (journal + notification aux administrateurs).
+    try:
+        from services import acces
+        async with AsyncSessionLocal() as db:
+            await acces.signaler_auth_eteinte(db)
+    except Exception as e:
+        log.warning("Impossible de signaler l'état de l'authentification", erreur=str(e))
+
     # Contributeurs fiscaux (onglet Administration → Aide à la déclaration).
     # Enregistrement EXPLICITE plutôt que par effet de bord d'un import : l'ordre des
     # imports ne doit pas décider de ce qui s'affiche dans un écran fiscal.

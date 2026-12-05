@@ -14,7 +14,14 @@ import smtplib
 import socket
 import ssl
 
+from logger import get_logger
+from services.destination_publique import DestinationInterdite, verifier_hote
+
+log = get_logger(__name__)
+
 DELAI_S = 20
+# Phrase UNIQUE pour un serveur refusé, introuvable, muet ou fermé : ne pas servir de scanneur de ports.
+IMPOSSIBLE = "connexion impossible — vérifiez l'adresse du serveur, le port et le mode (SSL ou STARTTLS)."
 
 
 class ErreurConnexion(Exception):
@@ -40,12 +47,8 @@ def traduire(exc: BaseException, protocole: str, mdp_application: bool = False) 
                 "décochez « vérifier le certificat ».")
     if isinstance(exc, ssl.SSLError):
         return f"{protocole} : échec du chiffrement — vérifiez le port et le mode (SSL ou STARTTLS)."
-    if isinstance(exc, socket.gaierror):
-        return f"{protocole} : serveur introuvable (nom inconnu)."
-    if isinstance(exc, (TimeoutError, socket.timeout)):
-        return f"{protocole} : le serveur ne répond pas (délai dépassé) — port ou pare-feu ?"
-    if isinstance(exc, ConnectionRefusedError):
-        return f"{protocole} : connexion refusée — vérifiez le port."
+    if isinstance(exc, (DestinationInterdite, OSError, EOFError)):   # gaierror, délai, refus, route… (après SSL)
+        return f"{protocole} : {IMPOSSIBLE}"
     return f"{protocole} : {str(exc) or type(exc).__name__}"
 
 
@@ -99,15 +102,26 @@ def _smtp(hote, port, chiffrement, verifier, identifiant, secret) -> None:
             pass
 
 
+async def _garde(serveur: tuple) -> None:
+    """Refuse un serveur qui mène au réseau local (hors liste blanche `reseau_hotes_autorises`)."""
+    try:
+        await verifier_hote(serveur[0], int(serveur[1]))
+    except DestinationInterdite as e:
+        log.warning("Serveur mail refusé par le garde réseau", motif=str(e))
+        raise
+
+
 async def tester(*, imap: tuple, smtp: tuple | None, verifier: bool, identifiant: str, secret: str,
                  mdp_application: bool = False) -> dict:
     """Teste IMAP (obligatoire) puis SMTP (s'il est fourni). Lève `ErreurConnexion` au premier échec."""
     try:
+        await _garde(imap)
         resume = await asyncio.to_thread(_imap, *imap, verifier, identifiant, secret)
     except Exception as e:  # noqa: BLE001 — tout échec devient un motif lisible
         raise ErreurConnexion(traduire(e, "IMAP", mdp_application)) from e
     if smtp and smtp[0]:
         try:
+            await _garde(smtp)
             await asyncio.to_thread(_smtp, *smtp, verifier, identifiant, secret)
         except Exception as e:  # noqa: BLE001
             raise ErreurConnexion(traduire(e, "SMTP", mdp_application)) from e

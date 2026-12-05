@@ -592,7 +592,8 @@ Déploiement, sauvegardes, journaux, performance, paramètres, cohérence du cod
 
 **Lot A — Sécurité**
 - [x] 1. Contenus non fiables : export PDF (WeasyPrint `url_fetcher`, HTML assaini), ZIP passé à ClamAV, cadre « donnée non fiable » dans les prompts — **v1.292.0**
-- [ ] 2. Sorties réseau sous garde (iCal, testeurs IMAP/SMTP/DAV), limite de tentatives de login, alerte si `auth_active` est faux
+- [x] 2. Sorties réseau sous garde (iCal, testeurs IMAP/SMTP/DAV), limite de tentatives de login, alerte si `auth_active` est faux — **v1.294.0**
+  - [ ] 2 bis (reste, relecture sécurité) : liste blanche `hôte:port` ; épingler l'IP validée (rebinding DNS) ; NAT64 `64:ff9b::/96` ; garde sur le vérificateur de liens et le connecteur WebDAV ; ne plus publier `backend:8008` sur le LAN
 - [ ] 3. En-têtes web (CSP, frame-ancestors…), `SECRET_KEY` hors du volume sauvegardé, dépendances montées + `pip-audit` en CI
 
 **Lot B — Vérité documentaire**

@@ -94,6 +94,9 @@ class OidcTentative(Base):
     retour: Mapped[str] = mapped_column(Text, nullable=False, default="/", comment="chemin relatif après connexion")
     navigateur: Mapped[str] = mapped_column(
         Text, nullable=False, default="", comment="SHA-256 du cookie `matotheque_oidc` (lie le state au navigateur)")
+    ip: Mapped[str] = mapped_column(
+        Text, nullable=False, default="", comment="adresse source de /auth/login (limite par IP, fenêtre glissante)")
     creee: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_maintenant)
 
-    __table_args__ = (Index("idx_oidc_tentatives_creee", "creee"),)
+    __table_args__ = (Index("idx_oidc_tentatives_creee", "creee"),
+                      Index("idx_oidc_tentatives_ip_creee", "ip", "creee"))

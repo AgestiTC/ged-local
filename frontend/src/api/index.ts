@@ -1097,12 +1097,15 @@ export interface SystemConfig {
   oidc_issuer?: ConfigEntry; oidc_client_id?: ConfigEntry; oidc_client_secret?: ConfigEntry
   oidc_redirect_uri?: ConfigEntry; oidc_groupe_admin?: ConfigEntry; oidc_groupe_utilisateurs?: ConfigEntry
   auth_session_inactivite_heures?: ConfigEntry; auth_session_max_jours?: ConfigEntry; auth_active?: ConfigEntry
+  // Garde anti-SSRF : hôtes du LAN autorisés ; proxys dont X-Forwarded-For est cru (limite de connexion par IP)
+  reseau_hotes_autorises?: ConfigEntry; proxys_confiance?: ConfigEntry
 }
 export interface ConfigUpdate {
   // Authentification SSO — secret vide = conserver ; auth_active "true"/"false" (contrôlé côté serveur)
   oidc_issuer?: string; oidc_client_id?: string; oidc_client_secret?: string
   oidc_redirect_uri?: string; oidc_groupe_admin?: string; oidc_groupe_utilisateurs?: string
   auth_session_inactivite_heures?: string; auth_session_max_jours?: string; auth_active?: string
+  reseau_hotes_autorises?: string; proxys_confiance?: string
   tika_url?: string; ollama_url?: string; default_model?: string
   ollama_direct_url?: string
   aiguilleur_url?: string   // passerelle lue par le seul voyant d'Ollama (vide = sonde directe)
@@ -3185,6 +3188,8 @@ export interface AuthEtat {
   utilisateur: AuthUtilisateur | null
   /** Présent pendant un accès de secours (authentification suspendue) : fin ISO. */
   suspension_jusqua?: string
+  /** Présent quand l'authentification est éteinte (« authentification éteinte ») : l'API est ouverte sur le réseau. */
+  alerte?: string
 }
 
 export interface PersonneAuth {

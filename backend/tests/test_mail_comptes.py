@@ -39,9 +39,9 @@ class TestMotifs:
     @pytest.mark.parametrize("exc, attendu", [
         (imaplib.IMAP4.error("AUTHENTICATIONFAILED"), "mot de passe refusé"),
         (ssl.SSLCertVerificationError("x"), "certificat"),
-        (socket.gaierror("x"), "introuvable"),
-        (TimeoutError(), "délai dépassé"),
-        (ConnectionRefusedError(), "vérifiez le port"),
+        (socket.gaierror("x"), "connexion impossible"),
+        (TimeoutError(), "connexion impossible"),
+        (ConnectionRefusedError(), "connexion impossible"),
     ])
     def test_chaque_echec_dit_quoi_corriger(self, exc, attendu):
         assert attendu in connexion.traduire(exc, "IMAP")

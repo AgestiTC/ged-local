@@ -6,6 +6,41 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.294.0] — 2026-12-05 — Sorties réseau sous garde, connexion limitée, alerte si l'authentification est éteinte
+
+### Sécurité
+- **Le serveur ne sonde plus le réseau local pour un utilisateur.** L'URL d'un agenda iCal, l'hôte d'une boîte
+  IMAP/SMTP ou d'un compte CalDAV/CardDAV n'est accepté que s'il est public, ou s'il figure dans la **liste
+  blanche** `Hôtes du réseau local autorisés` (Paramètres › Authentification, admin). Au premier démarrage,
+  cette liste est **pré-remplie** avec les hôtes du réseau déjà configurés (boîtes mail, comptes DAV, agendas
+  iCal) : rien de ce qui marchait ne cesse de marcher. Tout refus ou échec donne le même message,
+  « connexion impossible » : impossible de deviner quel port est ouvert.
+- **Tentatives de connexion limitées par adresse** : 20 par minute et par adresse IP (et 50 en attente), au
+  lieu d'une borne globale qu'un seul acteur pouvait saturer pour tout le monde. Derrière le proxy TLS, le
+  réglage `Proxys de confiance` dit quelles adresses posent `X-Forwarded-For`.
+- **Authentification éteinte = visible** : bandeau rouge dans l'interface, avertissement au démarrage,
+  notification à l'administrateur. Rien ne change au comportement : l'API reste ouverte tant que l'admin ne
+  l'active pas, mais plus en silence.
+- **Rôle et blocage relus à chaque requête** : retirer un droit ou bloquer un compte prend effet à la requête
+  suivante, plus à la session suivante.
+
+### Étape applicative (faite au déploiement)
+- `Proxys de confiance` = `172.16.0.0/12, 192.168.42.83` (réseaux Docker du LXC et NPMplus) : sans lui, tous
+  les visiteurs HTTPS partageraient le même compteur de connexions.
+- Relire la liste blanche pré-remplie dans Paramètres › Authentification et y ajouter les nouveaux hôtes LAN.
+
+### Refus assumés
+- La liste blanche est **par hôte**, tous ports et tous usages : c'est un périmètre de confiance, pas un
+  réglage par service. Un nom autorisé n'est pas re-vérifié à chaque résolution (rebinding DNS accepté).
+- Le défaut `auth_active` ne change pas.
+
+### Pour les développeurs
+- `services/destination_publique.verifier_hote` / `verifier_hote_sync` + `MESSAGE_UNIFORME` ;
+  `services/reseau_amorcage.py` (drapeau `reseau_hotes_autorises_seed_fait`) ; colonne `oidc_tentatives.ip`
+  ajoutée au démarrage ; `routers/auth.ip_source`. Plan : `docs/plan-coherence-structure-2026-12.md`, étape 2.
+
+---
+
 ## [v1.293.0] — 2026-12-05 — Moins de code mort, un registre des modèles complet
 
 ### Changé
