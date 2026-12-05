@@ -614,7 +614,7 @@ Déploiement, sauvegardes, journaux, performance, paramètres, cohérence du cod
 **Lot D — Backend : architecture en couches**
 - [x] 11. Le métier sort des routeurs (27 imports `services → routers`, 23 `routers → routers`), test d'architecture à exceptions vides — **v1.302.0**
   - [ ] 11 bis : `HTTPException` levées depuis des services (proprietaire, originaux, dossiers_thematiques, acces) → exceptions métier ; `_progression` lu par job_handlers → `lire_progression()` ; `_marquer_job_echoue` avale sans journal ; reste de métier dans documents.py (`_calcul_purge`), sources.py (`_resoudre_perimetre`), auth.py (`_login`, `_callback`), dossiers.py (sérialiseurs) → étape 14
-- [ ] 12. L'extraction passe par le worker durable ; verrou Tika partagé entre processus ; une seule liste de handlers
+- [x] 12. L'extraction passe par le worker durable ; verrou Tika partagé entre processus ; une seule liste de handlers — **v1.303.0** (limite écrite : un seul processus worker pour la reprise des orphelins)
 - [x] 13. Une seule source de configuration (`settings.ollama_*`, `os.environ`, `whisper-1` en dur, champs morts) — **v1.296.0** (bug du barème corrigé ; reste : constante `_OCR_MODEL` en dur dans extraction.py, garde « modèle de vision absent du parc » dans le diagnostic)
 - [ ] 14. Monolithes découpés : `init_db` 459 l. → migrations numérotées 🧑‍⚖️, `job_worker` → `scheduler/`, `system.py`, `documents.py`
 
