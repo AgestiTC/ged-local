@@ -8,7 +8,6 @@ l'onglet « Historique » de la page Créer.
   GET    /rapports/{id}            → un rapport complet (contenu Markdown)
   DELETE /rapports/{id}            → supprime un rapport
   POST   /rapports/delete          → supprime un LOT (ids) ou TOUT (tout=true)
-  POST   /rapports/purge           → purge les rapports plus vieux que N jours
 """
 
 import uuid
@@ -105,15 +104,3 @@ async def delete_rapports(body: DeleteLot, db: AsyncSession = Depends(get_db)) -
     res = await db.execute(delete(Rapport).where(Rapport.id.in_(ids)))
     await db.commit()
     return {"supprimes": res.rowcount or 0}
-
-
-@router.post("/rapports/purge", tags=["Historique"])
-async def purge_rapports(jours: int = 30, db: AsyncSession = Depends(get_db)) -> dict:
-    """Supprime les rapports de plus de `jours` jours. `jours<=0` = désactivé (ne supprime rien)."""
-    if jours <= 0:
-        return {"supprimes": 0, "message": "Purge désactivée (jours ≤ 0)."}
-    from datetime import datetime, timedelta, timezone
-    limite = datetime.now(tz=timezone.utc) - timedelta(days=jours)
-    res = await db.execute(delete(Rapport).where(Rapport.created_at < limite))
-    await db.commit()
-    return {"supprimes": res.rowcount or 0, "jours": jours}

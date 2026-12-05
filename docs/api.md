@@ -380,6 +380,18 @@ Convertit du contenu Markdown en fichier DOCX.
 
 ---
 
+## Tâches
+
+### POST /taches/listes/{lid}/synchroniser
+
+Synchronise UNE liste de tâches avec son serveur distant. Rôle : utilisateur ; ses propres listes seulement (404 sinon).
+
+**Réponse :** `{"ok": true, "erreur": null, "liste": {...}}` (`ok` est faux et `erreur` renseigné si la synchronisation échoue).
+
+Pas de client dans l'interface : elle appelle `POST /taches/synchroniser` (toutes les listes actives). Route gardée pour un client futur.
+
+---
+
 ## Codes de retour HTTP
 
 | Code | Signification |

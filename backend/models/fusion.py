@@ -22,6 +22,9 @@ from models.document import Base
 
 
 class FusionFiche(Base):
+    """Écrit par services/fusion_partages.py (outil python -m outils.fusion_partages), jamais lu par
+    l'application : journal consulté à la main (SQL) pour retrouver une fiche retirée. Ne pas supprimer."""
+
     __tablename__ = "fusion_fiches"
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)

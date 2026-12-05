@@ -25,7 +25,7 @@ from models.model_meta import ModelMeta
 from models.reorg import ReorgMove, ReorgPlan
 from models.document_link import DocumentLink
 from models.publieur import ProjetPublieur
-from models.publication import Publication
+from models.publication import DepotDocEtat, Publication
 from models.proposition_wiki import PropositionWiki
 from models.dossier import DossierThematique, Ressource
 from models.flux_rss import FluxRss, VeilleItem
@@ -40,13 +40,14 @@ from models.agenda import AgendaEvenement, AgendaPublication, AgendaSource  # no
 from models.taches import Tache, TacheListe  # noqa: E402 — listes de tâches (plan mails/agenda, D6)
 from models.rappels import RappelVocal  # noqa: E402 — rappels vocaux par HA (plan mails/agenda, D7)
 from models.briefing import Briefing, BriefingAcces  # noqa: E402 — briefing « tasse de café » (D8)
-from models.mail import MailCompte, MailListeExpediteur, MailMessage, MailModele, MailPiece, MailTriExemple  # noqa: E402 — boîtes mail (plan mails, étapes 13-14 ; PJ M5 ; modèles étape 16)
+from models.mail import MailCompte, MailLien, MailListeExpediteur, MailMessage, MailModele, MailPiece, MailTriExemple  # noqa: E402 — boîtes mail (plan mails, étapes 13-14 ; PJ M5 ; modèles étape 16)
 
 from models.plan_classement import PlanLot, PlanNoeud, PlanProposition, PlanRegle, PlanSaga  # noqa: E402 — plan de classement (Rangement)
 from models.rag_question import RagQuestion  # noqa: E402 — journal des questions (plan RAG, B2)
 from models.rag_retour import RagRetour  # noqa: E402 — retours 👍/👎 sur les réponses (plan RAG, B3)
 from models.fait_document import FaitDocument  # noqa: E402 — faits extraits par document, persistés (plan RAG, B6)
 from models.fusion import FusionFiche  # noqa: E402 — journal de la fusion home → homes (plan partages, étape 5)
+from models.regroupement import Regroupement  # noqa: E402 — regroupements de documents (déclare la table `regroupements`)
 
 __all__ = [
     "Utilisateur",
@@ -100,4 +101,30 @@ __all__ = [
     "RagRetour",
     "FaitDocument",
     "FusionFiche",
+    "Projet",
+    "ProjetResultat",
+    "Notification",
+    "NotificationPreference",
+    "ConsigneVersion",
+    "PropositionWiki",
+    "DavCompte",
+    "ContactCache",
+    "AgendaSource",
+    "AgendaPublication",
+    "AgendaEvenement",
+    "TacheListe",
+    "Tache",
+    "RappelVocal",
+    "Briefing",
+    "BriefingAcces",
+    "MailCompte",
+    "MailMessage",
+    "MailTriExemple",
+    "MailListeExpediteur",
+    "MailPiece",
+    "MailModele",
+    "MailLien",
+    "PlanSaga",
+    "Regroupement",
+    "DepotDocEtat",
 ]
