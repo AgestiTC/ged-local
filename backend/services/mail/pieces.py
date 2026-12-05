@@ -370,7 +370,7 @@ async def calculer(db, piece, compte, mail, *, texte: str, appel=None, lister=No
                  "mail": texte_mail(piece, mail)}
     fixe = prompts.rendre(CLE_PROMPT, texte="", **variables)
     budget = budget_documents(TEXTE_PLAFOND, tokens_reponse=TOKENS_REPONSE, texte_fixe=fixe, modele=modele)
-    prompt = prompts.rendre(CLE_PROMPT, texte=(texte or "(aucun texte lisible)")[:budget], **variables)
+    prompt = prompts.rendre_cadre(CLE_PROMPT, texte=(texte or "(aucun texte lisible)")[:budget], **variables)
     brut = lire_objet(await (appel or _appel_ollama)(prompt, modele), strict=False)
     prop = scan_proposition.valider_proposition(brut, proposables, destinations, nom_origine=piece.nom,
                                                 maintenant=maintenant)

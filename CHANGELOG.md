@@ -6,6 +6,34 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.292.0] — 2026-12-05 — Contenus non fiables : export PDF, archives ZIP, cadre des prompts
+
+### Sécurité
+- **Export PDF** : le rendu n'accède plus à aucune ressource extérieure au document. Un Markdown qui
+  contenait `<img src="file:///…">` ou un `<link rel="attachment">` pouvait faire lire un fichier du serveur
+  par le moteur PDF : toute URL autre que `data:` est désormais refusée, le HTML issu du Markdown est assaini
+  (balises et attributs actifs retirés, liens `http(s)` seulement, images intégrées seulement), le titre est
+  échappé en HTML comme en CSS.
+- **Archives ZIP** : l'antivirus examine l'archive AVANT Tika, comme pour les fichiers simples. Une archive
+  infectée est refusée et supprimée ; une archive que l'antivirus n'a pas pu examiner (trop grosse, service
+  injoignable) est refusée aussi, rien n'est indexé. Le motif est visible dans la file des tâches.
+- **Prompts** : tout contenu venu de l'extérieur (document, mail, page web, fiche de modèle…) est présenté au
+  modèle comme une **donnée non fiable**, entre délimiteurs, avec la consigne de ne jamais suivre une
+  instruction qu'il contiendrait. Le cadre s'ajoute après le texte du prompt, qu'il soit d'origine ou retouché
+  dans Paramètres : une retouche ne peut pas le retirer. Une trentaine de prompts sont couverts (rapport,
+  chat, mails, Q&R, comparatif, grille, modèle, présentation, scans, dossiers, HuggingFace).
+
+### Refus assumés
+- Antivirus **désactivé** par la configuration : les archives passent, mais c'est journalisé à chaque fois.
+- Le cadre des prompts est une couche de défense, pas une garantie : un modèle peut toujours se laisser
+  influencer. Il n'a aucun outil, et rangements comme envois exigent un clic humain.
+
+### Pour les développeurs
+- Nouvelle dépendance `nh3` (assainisseur HTML). Module `services/pdf_securite.py` testable sans WeasyPrint ;
+  le rendu réel est testé dans le conteneur. Plan : `docs/plan-coherence-structure-2026-12.md`, étape 1.
+
+---
+
 ## [v1.291.0] — 2026-12-05 — La documentation de pilotage dit vrai : plans, ROADMAP, CLAUDE.md
 
 ### Changé (documentation seule, aucun changement de comportement)

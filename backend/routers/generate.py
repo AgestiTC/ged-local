@@ -333,6 +333,11 @@ def _dates_doc(doc: Document) -> str:
     return f" ({' · '.join(parts)})" if parts else ""
 
 
+def _message_extraits_ged(contexte: str) -> str:
+    """Message système du chat GED : consigne + cadre « donnée non fiable » + extraits entre délimiteurs."""
+    return prompts.texte_cadre("chat.ged.extraits") + "\n\n" + prompts.encadrer_donnee(contexte, "extraits GED")
+
+
 def _construire_contexte(docs: list[Document], prompt: str, max_chars: int = 80000) -> str:
     """
     Construit le contexte LLM à partir des documents sélectionnés, dans `max_chars` caractères
@@ -343,6 +348,17 @@ def _construire_contexte(docs: list[Document], prompt: str, max_chars: int = 800
         marge=200, marque_budget="\n[... document tronqué ...]",
     )
     return f"{contexte_docs}\n\n--- Instruction ---\n{prompt}"
+
+
+def _construire_contexte_encadre(docs: list[Document], prompt: str, max_chars: int = 80000) -> str:
+    """
+    Comme `_construire_contexte` (inchangé : sortie figée par tests/test_contexte_ia.py), mais le bloc
+    des documents est placé entre délimiteurs « donnée non fiable » ; l'instruction reste HORS du bloc.
+    """
+    complet = _construire_contexte(docs, prompt, max_chars)
+    suffixe = f"\n\n--- Instruction ---\n{prompt}"
+    bloc = complet[: len(complet) - len(suffixe)] if complet.endswith(suffixe) else complet
+    return f"{prompts.encadrer_donnee(bloc, 'documents')}{suffixe}"
 
 
 async def _resoudre_modele(demande: str | None, usage: str = "rapport") -> str:
@@ -508,15 +524,16 @@ async def chat(body: ChatRequest, request: Request):
         from services import reponses_validees
         fiche = await reponses_validees.trouver_isole(derniere, journal_questions.auteur_de(request))
     if fiche:
-        messages = [{"role": "system", "content": prompts.rendre(
+        messages = [{"role": "system", "content": prompts.rendre_cadre(
             "chat.fiche_validee", date=_date_fr(fiche["date"]),
             sources=", ".join(str(s.get("nom") or "?") for s in fiche["sources"]) or "—",
-            question=fiche["question"][:500], reponse=fiche["reponse"][:_FICHE_MAX])}] + messages
+            question=prompts.encadrer_donnee(fiche["question"][:500], "question validée"),
+            reponse=prompts.encadrer_donnee(fiche["reponse"][:_FICHE_MAX], "réponse validée"))}] + messages
     if ctx.contexte:
-        messages = [{"role": "system", "content": prompts.texte("chat.ged.extraits") + ctx.contexte}] + messages
+        messages = [{"role": "system", "content": _message_extraits_ged(ctx.contexte)}] + messages
     elif ctx.documentaire and not fiche:
         # Question documentaire sans aucun extrait : on interdit d'inventer (étape 2 du plan).
-        messages = [{"role": "system", "content": prompts.texte("chat.ged.vide")}] + messages
+        messages = [{"role": "system", "content": prompts.texte_cadre("chat.ged.vide")}] + messages
         log.info("Chat — question documentaire sans extrait", mode=mode)
 
     if resolu.est_geco:   # 413 AVANT envoi ; le journal « sortie_geco » est écrit par l'envoi lui-même

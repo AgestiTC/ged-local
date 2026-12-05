@@ -7,6 +7,7 @@ prompt comme le `system` envoyés sont comparés, à l'octet près, à la captur
 migration (`tests/donnees/prompts_origine_a3c.json`).
 """
 import json
+import re
 import string
 from pathlib import Path
 
@@ -28,15 +29,36 @@ async def _rejoue() -> dict:
     return _REJOUE
 
 
+def _sans_cadre(texte: str | None) -> str | None:
+    """Retire le cadre « donnée non fiable » et les délimiteurs de contenu (étape 1, cohérence/structure)."""
+    if not texte:
+        return texte
+    t = texte.replace("\n\n" + prompts.CADRE_DONNEE, "")
+    if t == prompts.CADRE_DONNEE:
+        return ""
+    t = re.sub(r"<<<DEBUT_DONNEE [^>\n]*>>>\n", "", t)
+    return t.replace("\n<<<FIN_DONNEE>>>", "")
+
+
 async def test_la_capture_couvre_les_memes_scenarios():
     assert sorted(await _rejoue()) == sorted(_ORIGINE)
 
 
 @pytest.mark.parametrize("cle", sorted(_ORIGINE))
 async def test_prompt_et_system_identiques_a_l_octet_pres(cle):
+    # Étape 1 du plan cohérence/structure : le cadre « donnée non fiable » et les délimiteurs de contenu
+    # sont AJOUTÉS autour des textes d'origine, qui restent identiques à l'octet près une fois retirés.
     rejoue = await _rejoue()
-    assert rejoue[cle]["prompt"] == _ORIGINE[cle]["prompt"]
-    assert rejoue[cle]["system"] == _ORIGINE[cle]["system"]
+    assert _sans_cadre(rejoue[cle]["prompt"]) == _ORIGINE[cle]["prompt"]
+    assert (_sans_cadre(rejoue[cle]["system"]) or None) == (_ORIGINE[cle]["system"] or None)
+
+
+@pytest.mark.parametrize("cle", sorted(_ORIGINE))
+async def test_cadre_present_quand_la_cle_recoit_un_contenu_externe(cle):
+    rejoue = await _rejoue()
+    envoye = (rejoue[cle]["prompt"] or "") + (rejoue[cle]["system"] or "")
+    if capture.cle_registre(cle) in prompts.CLES_CONTENU_EXTERNE:
+        assert prompts.CADRE_DONNEE in envoye, cle
 
 
 @pytest.mark.parametrize("cle", sorted({capture.cle_registre(c) for c in _ORIGINE}))

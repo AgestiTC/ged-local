@@ -807,7 +807,7 @@ async def evaluer_critere(
     # Les consignes sont répétées APRÈS les documents : en cas de dépassement de contexte, Ollama
     # coupe le DÉBUT du prompt — ce qui a déjà vidé 1 220 enrichissements (16/09/2026).
     from services import prompts
-    prompt = prompts.rendre(   # registre (prompts A3c)
+    prompt = prompts.rendre_cadre(   # registre (prompts A3c)
         "grille.critere", candidat=candidat, libelle=critere.libelle, pieces=pieces, bloc_exigences=bloc_exigences,
         bloc_bareme=bloc_bareme, contexte=contexte, consigne_note=consigne_note.rstrip(),
         rappel_bareme=rappel_bareme, consigne_exigences=consigne_exigences,
