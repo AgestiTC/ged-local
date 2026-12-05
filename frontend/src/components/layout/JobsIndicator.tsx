@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Loader2, ListChecks, X, CheckCircle2, AlertCircle, Ban } from 'lucide-react'
 import { clsx } from 'clsx'
+import { Link } from 'react-router-dom'
 import { jobsApi, type JobInfo } from '../../api'
 import { useJobsStore, jobActif } from '../../stores/jobsStore'
 import { useToast } from '../common/Toast'
@@ -99,7 +100,7 @@ export default function JobsIndicator() {
   const [open, setOpen] = useState(false)
   // Compteurs RÉELS (COUNT en base) : la liste ci-dessous est plafonnée à 20 → sur un gros lot
   // elle sur-comptait (« 22 » = fenêtre, pas la réalité). Le badge s'appuie sur ces vrais totaux.
-  const [stats, setStats] = useState<{ running: number; pending: number }>({ running: 0, pending: 0 })
+  const [stats, setStats] = useState<{ running: number; pending: number; echecs: number }>({ running: 0, pending: 0, echecs: 0 })
   const toast = useToast()
   const prev = useRef<Map<string, string>>(new Map())
   const monte = useRef(true)
@@ -115,9 +116,10 @@ export default function JobsIndicator() {
       // derniers sur un gros lot → la mini-barre suit un job réel au lieu de rester à 0 %).
       const r = await jobsApi.summary()
       if (!monte.current) return
-      setStats({ running: r.en_cours, pending: r.en_attente })
+      setStats({ running: r.en_cours, pending: r.en_attente, echecs: r.echecs_recents })
       const byId = new Map<string, JobInfo>()
-      for (const j of [...r.actifs, ...r.derniers]) byId.set(j.id, { ...j, resultat: null })   // le résumé n'envoie pas `resultat`
+      for (const j of r.derniers) byId.set(j.id, { ...j, resultat: null })   // le résumé n'envoie pas `resultat` des derniers
+      for (const j of r.actifs) byId.set(j.id, j)
       const liste = [...byId.values()]
       // Toast de complétion : un job actif au tick précédent qui ne l'est plus.
       for (const j of liste) {
@@ -132,8 +134,10 @@ export default function JobsIndicator() {
     } catch { /* silencieux */ }
   }, [setJobs, toast])
 
-  // Se tait onglet caché ; ralentit (×4) quand plus rien ne tourne ni n'attend.
-  usePolling(poll, { intervalle: 2500, actif: stats.running + stats.pending > 0 })
+  // Se tait onglet caché ; ralentit (5 s) quand plus rien ne tourne ni n'attend ; relit aussitôt
+  // quand l'UI crée une tâche (`signalerNouveauJob`).
+  const signal = useJobsStore(s => s.signalNouveauJob)
+  usePolling(poll, { intervalle: 2500, intervalleAuRepos: 5000, actif: stats.running + stats.pending > 0, reveil: signal })
 
   const actifs = jobs.filter(j => jobActif(j.statut))
   const recents = jobs.filter(j => !jobActif(j.statut)).slice(0, 5)
@@ -188,6 +192,13 @@ export default function JobsIndicator() {
                 </span>
               )}
             </div>
+
+            {stats.echecs > 0 && (
+              <Link to="/logs" onClick={() => setOpen(false)}
+                className="block px-3 py-1.5 text-xs text-red-600 bg-red-50 hover:bg-red-100 border-b border-red-100">
+                {stats.echecs.toLocaleString('fr-FR')} échec{stats.echecs > 1 ? 's' : ''} ces 24 h — voir les journaux
+              </Link>
+            )}
 
             {actifs.length === 0 && recents.length === 0 && (
               <p className="px-3 py-5 text-xs text-gray-400 text-center">Aucune tâche récente</p>

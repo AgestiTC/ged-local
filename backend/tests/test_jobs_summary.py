@@ -42,15 +42,15 @@ class TestSummary:
         assert corps["en_cours"] == 2 and corps["en_attente"] == 3 and corps["echecs_recents"] == 1
 
     @pytest.mark.asyncio
-    async def test_cinq_derniers_du_plus_recent_au_plus_ancien(self, client, db_session):
+    async def test_dix_derniers_du_plus_recent_au_plus_ancien(self, client, db_session):
         await _ajouter(db_session, *[
-            Job(type="demo", statut="completed", created_at=T0 + timedelta(minutes=i)) for i in range(8)
+            Job(type="demo", statut="completed", created_at=T0 + timedelta(minutes=i)) for i in range(14)
         ])
         derniers = (await client.get("/api/jobs/summary")).json()["derniers"]
-        assert len(derniers) == 5
+        assert len(derniers) == 10
         dates = [d["created_at"] for d in derniers]
         assert dates == sorted(dates, reverse=True)
-        assert dates[0].startswith("2026-12-05T12:07")
+        assert dates[0].startswith("2026-12-05T12:13")
         for cle in ("id", "type", "statut", "created_at", "started_at", "progress"):
             assert cle in derniers[0]
 
@@ -59,7 +59,7 @@ class TestSummary:
         # Un job qui tourne depuis longtemps, noyé sous 10 récents : la mini-barre doit le suivre.
         await _ajouter(db_session,
                        Job(type="analyze", statut="running", created_at=T0 - timedelta(days=1), progress=40),
-                       *[Job(type="demo", statut="completed", created_at=T0 + timedelta(minutes=i)) for i in range(10)])
+                       *[Job(type="demo", statut="completed", created_at=T0 + timedelta(minutes=i)) for i in range(12)])
         corps = (await client.get("/api/jobs/summary")).json()
         assert all(d["statut"] == "completed" for d in corps["derniers"])
         assert [a["progress"] for a in corps["actifs"]] == [40]
@@ -77,9 +77,10 @@ class TestSummary:
         await _ajouter(db_session, Job(type="indexation", statut="running",
                                        parametres={"chemin": "/a/b", "secret": "x"}, resultat={"fuite": 1}))
         corps = (await client.get("/api/jobs/summary")).json()
-        assert "fuite" not in str(corps) and '"secret"' not in str(corps).replace("'", '"')
+        assert "secret" not in str(corps)
         assert corps["derniers"][0]["parametres"] == {"chemin": "/a/b"}
-        assert "resultat" not in corps["derniers"][0]
+        assert "resultat" not in corps["derniers"][0]          # omis pour les derniers…
+        assert corps["actifs"][0]["resultat"] == {"fuite": 1}  # …gardé pour les jobs en cours (temps restant)
 
     @pytest.mark.asyncio
     async def test_summary_n_est_pas_pris_pour_un_id(self, client):

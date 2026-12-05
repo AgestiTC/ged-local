@@ -10,6 +10,8 @@ import { type DossierSurveille, type PromptPreset, type Template } from '../../t
 import { apresEnregistrementSecrets } from '../../utils/secretsConfig'
 import { extractApiError } from './parametresUtils'
 
+// Les appels d'administration au montage (services, config, antivirus…) sont sûrs : /settings est réservé
+// aux administrateurs (`cheminReserveAdmin`, utils/acces.ts) — un rôle utilisateur n'ouvre jamais cette page.
 export function useParametres() {
 
   const toast = useToast()

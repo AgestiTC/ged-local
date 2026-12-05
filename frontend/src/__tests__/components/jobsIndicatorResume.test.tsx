@@ -5,6 +5,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 
 vi.unmock('react')
+vi.unmock('use-sync-external-store/shim/with-selector.js')
 
 const { summary, list, stats } = vi.hoisted(() => ({ summary: vi.fn(), list: vi.fn(), stats: vi.fn() }))
 vi.mock('../../api', () => ({ jobsApi: { summary, list, stats, cancel: vi.fn() } }))
@@ -14,6 +15,7 @@ vi.mock('../../components/common/Toast', () => ({
 
 import { createRoot, type Root } from 'react-dom/client'
 import { act } from 'react-dom/test-utils'
+import { signalerNouveauJob } from '../../stores/jobsStore'
 import JobsIndicator from '../../components/layout/JobsIndicator'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -61,7 +63,15 @@ describe('JobsIndicator', () => {
     await act(async () => { racine.render(<JobsIndicator />) })
     await act(async () => { await vi.advanceTimersByTimeAsync(2500) })
     expect(summary).toHaveBeenCalledTimes(1)
-    await act(async () => { await vi.advanceTimersByTimeAsync(7500) })
+    await act(async () => { await vi.advanceTimersByTimeAsync(2500) })
     expect(summary).toHaveBeenCalledTimes(2)
+  })
+
+  it("une tâche créée depuis l'UI déclenche un relevé immédiat", async () => {
+    summary.mockResolvedValue(resume({ en_cours: 0, en_attente: 0, derniers: [], actifs: [] }))
+    await act(async () => { racine.render(<JobsIndicator />) })
+    expect(summary).toHaveBeenCalledTimes(1)
+    await act(async () => { signalerNouveauJob() })
+    expect(summary).toHaveBeenCalledTimes(2)   // aucun temps ne s'est écoulé
   })
 })

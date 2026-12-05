@@ -49,10 +49,14 @@ def _job_dict(job: Job) -> dict:
 _CLES_LIBELLE = ("cible", "chemin", "partage")
 
 
-def _job_resume(job: Job) -> dict:
-    """Job allégé pour le badge : ni `resultat`, ni `parametres` complets (seulement de quoi nommer la tâche)."""
+def _job_resume(job: Job, avec_resultat: bool = False) -> dict:
+    """
+    Job allégé pour le badge : `parametres` réduits à de quoi nommer la tâche ; `resultat` seulement si demandé
+    (jobs en cours : il porte le compteur fait/total d'où se déduit le temps restant).
+    """
     d = _job_dict(job)
-    d.pop("resultat", None)
+    if not avec_resultat:
+        d.pop("resultat", None)
     p = d.pop("parametres", None) or {}
     d["parametres"] = {k: p[k] for k in _CLES_LIBELLE if isinstance(p.get(k), str)} or None
     return d
@@ -114,7 +118,7 @@ async def jobs_stats(db: AsyncSession = Depends(get_db)) -> dict:
 
 
 FENETRE_ECHECS = timedelta(hours=24)   # « échecs récents » = les dernières 24 h
-NB_DERNIERS = 5
+NB_DERNIERS = 10
 NB_ACTIFS_MAX = 8
 
 
@@ -122,7 +126,7 @@ NB_ACTIFS_MAX = 8
 async def jobs_summary(db: AsyncSession = Depends(get_db)) -> dict:
     """
     Résumé pour le badge « Tâches » de l'en-tête, en UN appel (remplace list + list + stats) :
-    compteurs RÉELS (COUNT groupé par statut, non plafonné), `derniers` = les 5 jobs les plus
+    compteurs RÉELS (COUNT groupé par statut, non plafonné), `derniers` = les 10 jobs les plus
     récents, `actifs` = jobs qui tournent (plus anciens que les derniers sur un gros lot : la
     mini-barre suit un job réel). Même règle d'accès que `GET /api/jobs`.
     """
@@ -150,7 +154,7 @@ async def jobs_summary(db: AsyncSession = Depends(get_db)) -> dict:
         "en_attente": par_statut.get("pending", 0),
         "echecs_recents": int(echecs),
         "derniers": [_job_resume(j) for j in derniers],
-        "actifs": [_job_resume(j) for j in actifs],
+        "actifs": [_job_resume(j, avec_resultat=True) for j in actifs],
     }
 
 

@@ -74,13 +74,9 @@ export default function WikiBooksPage() {
   const enEdition = editMode || busy || !!editLivre || !!editShelf || !!drag
   const enEditionRef = useRef(enEdition)
   enEditionRef.current = enEdition
-  const tick = () => { if (!enEditionRef.current && document.visibilityState === 'visible') recharger() }
+  // `usePolling` relit aussi au retour sur l'onglet (visibilitychange) : plus d'écouteur focus.
+  const tick = () => { if (!enEditionRef.current) return recharger() }
   usePolling(tick, { intervalle: REFRESH_MS, immediat: false })
-  useEffect(() => {
-    const auFocus = () => { if (!enEditionRef.current && document.visibilityState === 'visible') recharger() }
-    window.addEventListener('focus', auFocus)
-    return () => window.removeEventListener('focus', auFocus)
-  }, [recharger])
 
   const filtres = books.filter(b =>
     b.name.toLowerCase().includes(q.toLowerCase()) ||

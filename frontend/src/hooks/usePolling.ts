@@ -21,12 +21,14 @@ export interface OptionsPolling {
   desactive?: boolean
   /** Faux = pas d'appel au montage : le premier relevé a lieu à l'échéance. Défaut : vrai. */
   immediat?: boolean
+  /** Quand cette valeur change, un relevé a lieu aussitôt (ex. une tâche vient d'être créée). */
+  reveil?: unknown
 }
 
 export const FACTEUR_REPOS = 4
 
 export function usePolling(fn: () => unknown, options: OptionsPolling): void {
-  const { intervalle, intervalleAuRepos, actif = true, desactive = false, immediat = true } = options
+  const { intervalle, intervalleAuRepos, actif = true, desactive = false, immediat = true, reveil } = options
   const delai = actif ? intervalle : (intervalleAuRepos ?? intervalle * FACTEUR_REPOS)
 
   const derniere = useRef(fn)
@@ -35,6 +37,15 @@ export function usePolling(fn: () => unknown, options: OptionsPolling): void {
   const enCours = useRef(false)
   // Délai de la boucle précédente : un simple changement de rythme replanifie sans rappeler tout de suite.
   const delaiPrecedent = useRef<number | null>(null)
+
+  // Réveil : un changement de `reveil` (hors montage) déclenche un relevé immédiat.
+  const reveilPrecedent = useRef(reveil)
+  const relancer = useRef<() => void>(() => {})
+  useEffect(() => {
+    if (Object.is(reveilPrecedent.current, reveil)) return
+    reveilPrecedent.current = reveil
+    relancer.current()
+  }, [reveil])
 
   useEffect(() => {
     if (desactive) { delaiPrecedent.current = null; return }
@@ -59,12 +70,14 @@ export function usePolling(fn: () => unknown, options: OptionsPolling): void {
       void executer()
     }
 
+    relancer.current = () => { clearTimeout(minuterie); if (!enCours.current) void executer() }
     document.addEventListener('visibilitychange', auChangementDeVisibilite)
     const changementDeRythme = delaiPrecedent.current !== null && delaiPrecedent.current !== delai
     delaiPrecedent.current = delai
     if (changementDeRythme || enCours.current || !immediat) planifier(); else void executer()
     return () => {
       arrete = true
+      relancer.current = () => {}
       clearTimeout(minuterie)
       document.removeEventListener('visibilitychange', auChangementDeVisibilite)
     }

@@ -34,13 +34,9 @@ export default function MaintenanceSection({ ctx, nav }: { ctx: ParametresCtx; n
   const [analysingLot, setAnalysingLot] = useState(false)
   const [normalisant, setNormalisant] = useState(false)
   const [showAcronymes, setShowAcronymes] = useState(false)
-  // Accordéon des sous-blocs de « Sources & indexation » : chacun porte un formulaire différent,
-  // on n'en garde qu'UN ouvert à la fois (lisibilité). '' = tout replié.
-  // `?sous=scanners` ouvre directement une sous-section (ex. « Créer ce profil » depuis la page Scans).
   const [backuping, setBackuping] = useState(false)
   const [showBackups, setShowBackups] = useState(false)
 
-  // Tableau de bord : grille de cartes → clic = vue détail d'UNE section (master-détail)
   const rafraichirCompteurs = useCallback(() => documentsApi.maintenanceCounts().then(setCounts).catch(() => {}), [])
   const actifsMaintenance = (counts?.jobs_enrich ?? 0) + (counts?.jobs_analyze ?? 0)
   usePolling(rafraichirCompteurs, { intervalle: 60_000, desactive: actifsMaintenance === 0, immediat: false })

@@ -61,7 +61,7 @@ export default function NotificationsBell() {
   }, [])
 
   const charger = useCallback(() => {
-    notificationsApi.list(lettresMasquees())
+    return notificationsApi.list(lettresMasquees())
       .then(r => {
         setItems(r.notifications); setNonLues(r.non_lues); annoncer(r.notifications)
         // D9 : le ✉ de l'en-tête suit la cloche (mêmes relectures, pas d'interrogation de plus).

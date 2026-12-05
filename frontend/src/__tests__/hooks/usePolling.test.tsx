@@ -150,5 +150,15 @@ describe('usePolling', () => {
     await avancer(1000)
     expect(fn).toHaveBeenCalledTimes(1)
   })
-})
 
+  it("`reveil` : un changement déclenche un relevé immédiat, pas le montage", async () => {
+    const fn = vi.fn()
+    const rendre = (reveil: number) => act(async () => { racine.render(<Sonde fn={fn} options={{ intervalle: 60_000, reveil }} />) })
+    await rendre(0)
+    expect(fn).toHaveBeenCalledTimes(1)
+    await rendre(0)
+    expect(fn).toHaveBeenCalledTimes(1)
+    await rendre(1)
+    expect(fn).toHaveBeenCalledTimes(2)       // sans attendre l'intervalle
+  })
+})

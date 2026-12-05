@@ -268,7 +268,7 @@ export default function PiecesARanger({ compteId, onChange, onFermer }: PanneauP
   const [busy, setBusy] = useState(false)
 
   const charger = useCallback(() => {
-    mailApi.pieces({ compte_id: compteId || undefined, etat })
+    return mailApi.pieces({ compte_id: compteId || undefined, etat })
       .then(r => { setListe(r.pieces); setSures(r.sures) })
       .catch(e => { setListe([]); toast.error(extractApiError(e, 'Pièces jointes illisibles')) })
   }, [compteId, etat, toast])
@@ -276,7 +276,7 @@ export default function PiecesARanger({ compteId, onChange, onFermer }: PanneauP
 
   // Une proposition ou un rangement en route : on repasse toutes les 10 s, sans recharger la page.
   const attendre = liste ? enAttente(liste) : false
-  usePolling(() => { charger(); onChange() }, { intervalle: 10_000, desactive: !attendre, immediat: false })
+  usePolling(async () => { await charger(); onChange() }, { intervalle: 10_000, desactive: !attendre, immediat: false })
 
   const apres = () => { charger(); onChange() }
 
@@ -342,7 +342,7 @@ export default function PiecesARanger({ compteId, onChange, onFermer }: PanneauP
 export function PiecesDuMail({ mailId, onChange }: { mailId: string; onChange: () => void }) {
   const [liste, setListe] = useState<MailPiece[]>([])
   const charger = useCallback(() => {
-    mailApi.pieces({ mail_id: mailId }).then(r => setListe(r.pieces)).catch(() => setListe([]))
+    return mailApi.pieces({ mail_id: mailId }).then(r => setListe(r.pieces)).catch(() => setListe([]))
   }, [mailId])
   useEffect(() => { charger() }, [charger])
   const attendre = enAttente(liste)

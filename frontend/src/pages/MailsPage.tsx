@@ -146,7 +146,7 @@ export default function MailsPage() {
     }
   }, [filtre, compteId, recherche, categorie, sansLettres, toast])
 
-  const tout = useCallback(() => { chargerTableau(); chargerListe() }, [chargerTableau, chargerListe])
+  const tout = useCallback(async () => { await Promise.all([chargerTableau(), chargerListe()]) }, [chargerTableau, chargerListe])
 
   // Recherche : petite attente pour ne pas interroger à chaque touche.
   useEffect(() => {
