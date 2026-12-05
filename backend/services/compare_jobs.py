@@ -6,7 +6,7 @@ avait reçu la demande, avec son état dans un dict en mémoire. Le backend tour
 le suivi (SSE) ou le téléchargement arrivait une fois sur deux sur l'AUTRE process → « Job
 introuvable ». Désormais : tâche durable du worker, progression écrite dans `jobs.resultat["events"]`,
 relue par n'importe quel process. Le calcul (critères → groupes → synthèse) reste dans
-routers/compare.py ; ce module ne fait que l'orchestrer.
+services/compare_service.py ; ce module ne fait que l'orchestrer.
 
 Module séparé (comme regroupement_jobs.py), importé au démarrage par main.py et worker.py.
 """
@@ -37,7 +37,7 @@ def _cellules_en_texte(valeurs: dict) -> tuple[dict, int]:
     `ast.literal_eval` ne fait que LIRE un littéral — aucun code n'est exécuté.
     """
     import ast
-    from routers.compare import _en_cellule
+    from services.compare_service import _en_cellule
 
     sorties, nb = {}, 0
     for cle, v in valeurs.items():
@@ -57,7 +57,7 @@ def _cellules_en_texte(valeurs: dict) -> tuple[dict, int]:
 async def _recommandation(etat: dict, grille: dict | None, instructions: str | None,
                           model: str, ollama) -> dict | None:
     """Recommandation de l'IA d'après le tableau rempli (services/recommandation_comparatif.py)."""
-    from routers.compare import _construire_markdown
+    from services.compare_service import _construire_markdown
     from services.classement import calculer, classement_markdown
     from services.recommandation_comparatif import recommander
 
@@ -87,6 +87,87 @@ def _evt_critere_fait(nom: str, idx: int, total: int, titre: str, note, note_max
             "pas": faits, "pas_total": nb_criteres}
 
 
+async def _evaluer_par_grille(ctx: JobContext, nom: str, idx: int, total: int, grille, docs: list,
+                             instructions: str | None, model: str | None, ollama, causes: list[str],
+                             emettre, exigences_pour, budget_candidat: int) -> tuple[dict, bool]:
+    """
+    Évalue UN candidat sur une grille d'analyse : un appel par critère (avis + note), puis une seconde
+    chance pour les critères en échec. Renvoie `(ligne du tableau, ok)`. Mêmes événements, même ordre,
+    mêmes contrôles d'annulation que lorsque ce code vivait dans `handler_comparatif`.
+    """
+    from services.grille_analyse import (
+        AVIS_ECHEC_IA, echelle_critere, evaluer_critere, passages_pertinents, valeur_lisible,
+    )
+
+    # Grille d'analyse : UN appel par critère (avis + note), les pièces citées par le
+    # critère passant en tête du contexte. Plus long, mais chaque note est motivée.
+    valeurs, evaluations, nb_ok = {}, {}, 0
+    nb_criteres = len(grille.criteres)
+    for pas, critere in enumerate(grille.criteres):
+        if ctx.cancelled:
+            break
+        # `pas` / `pas_total` : la barre avance PAR CRITÈRE, pas seulement par candidat
+        # (elle restait à 0 % pendant tout le 1er candidat — demande du 01/10/2026).
+        await emettre({"groupe": nom, "statut": "running", "index": idx, "total": total,
+                       "message": f"{nom} — {critere.titre}", "pas": pas, "pas_total": nb_criteres})
+        contexte = await passages_pertinents(critere, docs, budget=budget_candidat)
+        note_max = echelle_critere(critere, grille)
+        avis, note, ok_c = await evaluer_critere(nom, critere, docs, instructions, model, ollama,
+                                                 contexte=contexte, note_max=note_max, bareme=grille.bareme,
+                                                 exigences=await exigences_pour(critere), causes=causes)
+        nb_ok += ok_c
+        evaluations[str(critere.ligne)] = {"avis": avis, "note": note}
+        valeurs[critere.titre] = valeur_lisible(avis, note, note_max)
+        await ctx.report(_pct_critere(idx, total, pas + 1, nb_criteres),
+                         f"Analyse de « {nom} » ({idx}/{total}) — critère {pas + 1}/{nb_criteres}")
+        await emettre(_evt_critere_fait(nom, idx, total, critere.titre, note, note_max, bool(ok_c),
+                                        pas + 1, nb_criteres))
+    # Seconde chance pour les critères en échec : le GPU est partagé, un pic de charge
+    # (504 de la passerelle après 300 s, le 01/10/2026) ne doit pas laisser une case vide.
+    for critere in grille.criteres:
+        ev = evaluations.get(str(critere.ligne)) or {}
+        if ctx.cancelled or ev.get("avis") != AVIS_ECHEC_IA:
+            continue
+        await emettre({"groupe": nom, "statut": "running", "index": idx, "total": total,
+                       "message": f"{nom} — {critere.titre} (nouvel essai)"})
+        contexte = await passages_pertinents(critere, docs, budget=budget_candidat)
+        avis, note, ok_c = await evaluer_critere(nom, critere, docs, instructions, model, ollama,
+                                                 contexte=contexte, note_max=echelle_critere(critere, grille), bareme=grille.bareme,
+                                                 exigences=await exigences_pour(critere), causes=causes)
+        if ok_c:
+            nb_ok += 1
+            evaluations[str(critere.ligne)] = {"avis": avis, "note": note}
+            valeurs[critere.titre] = valeur_lisible(avis, note, echelle_critere(critere, grille))
+            # Le critère repêché passe de « échec » à coché à l'écran.
+            await emettre(_evt_critere_fait(nom, idx, total, critere.titre, note,
+                                            echelle_critere(critere, grille), True,
+                                            nb_criteres, nb_criteres))
+    ok = nb_ok > 0
+    ligne = {"nom": nom, "valeurs": valeurs, "evaluations": evaluations}
+    return ligne, ok
+
+
+async def _echec_total(ollama, etat: dict, model: str | None, colonnes: list[str]) -> None:
+    """
+    Tous les groupes sont en échec : ce n'est pas un tableau, c'est un échec — on le dit. Lève toujours
+    `RuntimeError` avec la CAUSE, pas une supposition : le 04/11/2026, une IA INJOIGNABLE (ConnectTimeout)
+    s'affichait « réponses sans JSON exploitable — vérifier le modèle », ce qui envoyait chercher au
+    mauvais endroit.
+    """
+    from services import cause_echec_ia
+
+    if not await ollama.check_health():
+        raise RuntimeError("L'IA locale est injoignable (Ollama / AIGUILLEUR) : aucun groupe n'a pu "
+                           "être analysé. Vérifier que le PC de l'IA est allumé et joignable, puis relancer.")
+    cause = cause_echec_ia.cause_dominante(etat.get("causes_echec") or [])
+    if cause:
+        raise RuntimeError(f"Aucun groupe n'a pu être analysé — cause : {cause}. "
+                           f"(Modèle : {model or 'modèle par défaut'} ; {len(colonnes)} critère(s).)")
+    raise RuntimeError(f"L'IA ({model or 'modèle par défaut'}) a répondu mais n'a rien pu extraire pour "
+                       "aucun groupe (réponses sans JSON exploitable, ou délai dépassé quand le GPU est "
+                       "très chargé) — relancer, ou changer le modèle « rapport » dans les Paramètres")
+
+
 @register("comparatif")
 async def handler_comparatif(ctx: JobContext) -> dict:
     """
@@ -94,15 +175,12 @@ async def handler_comparatif(ctx: JobContext) -> dict:
     `model`, `instructions`, `synthese` (bool), `template_id` (repris au téléchargement),
     `grille` (services/grille_analyse.py — critères en lignes, évalués un par un).
     """
-    from routers.compare import (
+    from services.compare_service import (
         _analyser_groupe, _budget_analyse, _charger_documents, _contexte_documents, _deduire_colonnes,
         _part_lue, _synthetiser_ecarts,
     )
     from services.fiches_candidats import rediger_fiche
-    from services.grille_analyse import (
-        AVIS_ECHEC_IA, BUDGET_CRITERE, BUDGET_EXIGENCES, Grille, evaluer_critere, exigences_marche,
-        echelle_critere, passages_pertinents, valeur_lisible,
-    )
+    from services.grille_analyse import BUDGET_CRITERE, BUDGET_EXIGENCES, Grille, exigences_marche
     from services import cause_echec_ia
     from services.ollama_service import OllamaService
 
@@ -169,51 +247,9 @@ async def handler_comparatif(ctx: JobContext) -> dict:
         docs = await _charger_documents(list(g.get("document_ids") or []))
         causes: list[str] = []   # raisons LISIBLES des essais ratés (cause_echec_ia, 04/11/2026)
         if grille:
-            # Grille d'analyse : UN appel par critère (avis + note), les pièces citées par le
-            # critère passant en tête du contexte. Plus long, mais chaque note est motivée.
-            valeurs, evaluations, nb_ok = {}, {}, 0
-            nb_criteres = len(grille.criteres)
-            for pas, critere in enumerate(grille.criteres):
-                if ctx.cancelled:
-                    break
-                # `pas` / `pas_total` : la barre avance PAR CRITÈRE, pas seulement par candidat
-                # (elle restait à 0 % pendant tout le 1er candidat — demande du 01/10/2026).
-                await emettre({"groupe": nom, "statut": "running", "index": idx, "total": total,
-                               "message": f"{nom} — {critere.titre}", "pas": pas, "pas_total": nb_criteres})
-                contexte = await passages_pertinents(critere, docs, budget=budget_candidat)
-                note_max = echelle_critere(critere, grille)
-                avis, note, ok_c = await evaluer_critere(nom, critere, docs, instructions, model, ollama,
-                                                         contexte=contexte, note_max=note_max, bareme=grille.bareme,
-                                                         exigences=await exigences_pour(critere), causes=causes)
-                nb_ok += ok_c
-                evaluations[str(critere.ligne)] = {"avis": avis, "note": note}
-                valeurs[critere.titre] = valeur_lisible(avis, note, note_max)
-                await ctx.report(_pct_critere(idx, total, pas + 1, nb_criteres),
-                                 f"Analyse de « {nom} » ({idx}/{total}) — critère {pas + 1}/{nb_criteres}")
-                await emettre(_evt_critere_fait(nom, idx, total, critere.titre, note, note_max, bool(ok_c),
-                                                pas + 1, nb_criteres))
-            # Seconde chance pour les critères en échec : le GPU est partagé, un pic de charge
-            # (504 de la passerelle après 300 s, le 01/10/2026) ne doit pas laisser une case vide.
-            for critere in grille.criteres:
-                ev = evaluations.get(str(critere.ligne)) or {}
-                if ctx.cancelled or ev.get("avis") != AVIS_ECHEC_IA:
-                    continue
-                await emettre({"groupe": nom, "statut": "running", "index": idx, "total": total,
-                               "message": f"{nom} — {critere.titre} (nouvel essai)"})
-                contexte = await passages_pertinents(critere, docs, budget=budget_candidat)
-                avis, note, ok_c = await evaluer_critere(nom, critere, docs, instructions, model, ollama,
-                                                         contexte=contexte, note_max=echelle_critere(critere, grille), bareme=grille.bareme,
-                                                         exigences=await exigences_pour(critere), causes=causes)
-                if ok_c:
-                    nb_ok += 1
-                    evaluations[str(critere.ligne)] = {"avis": avis, "note": note}
-                    valeurs[critere.titre] = valeur_lisible(avis, note, echelle_critere(critere, grille))
-                    # Le critère repêché passe de « échec » à coché à l'écran.
-                    await emettre(_evt_critere_fait(nom, idx, total, critere.titre, note,
-                                                    echelle_critere(critere, grille), True,
-                                                    nb_criteres, nb_criteres))
-            ok = nb_ok > 0
-            ligne = {"nom": nom, "valeurs": valeurs, "evaluations": evaluations}
+            ligne, ok = await _evaluer_par_grille(
+                ctx, nom, idx, total, grille, docs, instructions, model, ollama, causes,
+                emettre, exigences_pour, budget_candidat)
         else:
             valeurs, ok = await _analyser_groupe(
                 nom_groupe=nom, docs=docs, colonnes=colonnes,
@@ -242,16 +278,7 @@ async def handler_comparatif(ctx: JobContext) -> dict:
     # La cause, pas une supposition : le 04/11/2026, une IA INJOIGNABLE (ConnectTimeout) s'affichait
     # « réponses sans JSON exploitable — vérifier le modèle », ce qui envoyait chercher au mauvais endroit.
     if etat["groupes_en_echec"] and len(etat["groupes_en_echec"]) == total:
-        if not await ollama.check_health():
-            raise RuntimeError("L'IA locale est injoignable (Ollama / AIGUILLEUR) : aucun groupe n'a pu "
-                               "être analysé. Vérifier que le PC de l'IA est allumé et joignable, puis relancer.")
-        cause = cause_echec_ia.cause_dominante(etat.get("causes_echec") or [])
-        if cause:
-            raise RuntimeError(f"Aucun groupe n'a pu être analysé — cause : {cause}. "
-                               f"(Modèle : {model or 'modèle par défaut'} ; {len(colonnes)} critère(s).)")
-        raise RuntimeError(f"L'IA ({model or 'modèle par défaut'}) a répondu mais n'a rien pu extraire pour "
-                           "aucun groupe (réponses sans JSON exploitable, ou délai dépassé quand le GPU est "
-                           "très chargé) — relancer, ou changer le modèle « rapport » dans les Paramètres")
+        await _echec_total(ollama, etat, model, colonnes)
 
     # Synthèse des écarts (facultative — le tableau reste exploitable si elle échoue)
     if p.get("synthese", True):
@@ -279,7 +306,7 @@ async def handler_comparatif_reparer(ctx: JobContext) -> dict:
     Le résultat de la comparaison est réécrit EN PLACE, avec `rev` + 1 : les exports (cache par
     `rev`) sont reconstruits au prochain téléchargement.
     """
-    from routers.compare import (
+    from services.compare_service import (
         _analyser_groupe, _budget_analyse, _charger_documents, _contexte_documents, _part_lue,
         _synthetiser_ecarts,
     )

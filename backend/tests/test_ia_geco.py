@@ -1216,7 +1216,7 @@ ROUTES_DIRECTES = {"chat", "criteres", "assistant_pieces", "assistant_question",
 def faux_travail(base_geco):
     """Neutralise ce qui n'est pas l'objet : mise en file, chargement de documents, recherche GED."""
     with patch("services.job_worker.enqueue", new=AsyncMock(return_value="job-1")) as enqueue, \
-            patch("routers.compare._charger_documents", new=AsyncMock(return_value=[_doc()])), \
+            patch("services.compare_service._charger_documents", new=AsyncMock(return_value=[_doc()])), \
             patch("routers.generate._recherche_mots_cles", new=AsyncMock(return_value=[])):
         yield SimpleNamespace(enqueue=enqueue)
 
@@ -1516,7 +1516,7 @@ class TestErreurGecoNonAvalee:
 
     @pytest.mark.asyncio
     async def test_deduire_colonnes_synthese_fiche_grille_recommandation(self):
-        from routers.compare import _analyser_groupe, _deduire_colonnes, _synthetiser_ecarts
+        from services.compare_service import _analyser_groupe, _deduire_colonnes, _synthetiser_ecarts
         from services.fiches_candidats import rediger_fiche
         from services.ollama_service import ErreurGeco
         from services.recommandation_comparatif import recommander
@@ -1615,7 +1615,7 @@ class TestErreurGecoNonAvalee:
                                       if r.url.path == CHEMIN_GECO else None)
         job = _job("comparatif", groupes=[{"nom": "A", "document_ids": []}, {"nom": "B", "document_ids": []}],
                    colonnes=["Prix"], synthese=False, fiches=False)
-        with patch("routers.compare._charger_documents", new=AsyncMock(return_value=[_doc()])):
+        with patch("services.compare_service._charger_documents", new=AsyncMock(return_value=[_doc()])):
             relu = await _lancer(db_session, job)
         assert relu.statut == "failed" and "n'est pas autorisée à sortir vers GECO" in relu.erreur
         assert len(reseau.geco) == 1

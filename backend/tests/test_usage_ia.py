@@ -175,7 +175,7 @@ async def test_rapport_envoie_usage_rapport_sur_la_requete(requetes, monkeypatch
 
     monkeypatch.setattr(rapport_jobs, "_charger_documents", aucun_document)
     monkeypatch.setattr(rapport_jobs, "_persister", rien)
-    monkeypatch.setattr("routers.generate._archiver_rapport", rien)   # importé dans le handler
+    monkeypatch.setattr("services.rapport_jobs._archiver_rapport", rien)   # importé dans le handler
 
     ctx = SimpleNamespace(job_id="job-fictif", cancelled=False, report=rien,
                           parametres={"prompt": "consigne fictive", "model": "modele-fictif"})

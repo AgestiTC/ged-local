@@ -43,7 +43,7 @@ class TestHandler:
         with patch("services.ollama_service.OllamaService", return_value=_ollama_stream("# Titre\n", "Corps.")), \
              patch.object(rapport_jobs, "_charger_documents", AsyncMock(return_value=[])), \
              patch.object(rapport_jobs, "_persister", AsyncMock()), \
-             patch("routers.generate._archiver_rapport", AsyncMock()) as archiver:
+             patch("services.rapport_jobs._archiver_rapport", AsyncMock()) as archiver:
             res = await rapport_jobs.handler_rapport(ctx)
 
         assert res["rapport"].startswith("# Titre\nCorps.")
@@ -56,7 +56,7 @@ class TestHandler:
              patch.object(rapport_jobs, "_charger_documents", AsyncMock(return_value=[])), \
              patch.object(rapport_jobs, "_PERSISTANCE_S", 0.0), \
              patch.object(rapport_jobs, "_persister", AsyncMock()) as persister, \
-             patch("routers.generate._archiver_rapport", AsyncMock()):
+             patch("services.rapport_jobs._archiver_rapport", AsyncMock()):
             await rapport_jobs.handler_rapport(_ctx())
         assert persister.await_args_list[-1].args[1] == "abc"
 

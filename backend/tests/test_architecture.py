@@ -22,19 +22,14 @@ DOSSIERS_METIER = ("services", "utils", "models", "connectors")
 EXCEPTIONS_SERVICES: frozenset = frozenset({
     ('services/agenda/jalons.py', 'routers.dossiers'),
     ('services/alertes_jalons.py', 'routers.dossiers'),
-    ('services/compare_jobs.py', 'routers.compare'),
     ('services/dossiers_ged.py', 'routers.documents'),
-    ('services/rapport_jobs.py', 'routers.generate'),
     ('services/rattrapage_nuit.py', 'routers.documents'),
-    ('services/regroupement_jobs.py', 'routers.generate'),
 })
 EXCEPTIONS_ROUTEURS: frozenset = frozenset({
-    ('routers/compare.py', 'routers.export'),
     ('routers/conges.py', 'routers.dossiers'),
     ('routers/emploi_domicile_contrats.py', 'routers.dossiers'),
     ('routers/emploi_domicile_journal.py', 'routers.emploi_domicile_contrats'),
     ('routers/emploi_domicile_visites.py', 'routers.dossiers'),
-    ('routers/templates.py', 'routers.export'),
 })
 
 
@@ -154,7 +149,7 @@ FICHIERS_TOUCHES = [
     "services/documents_maintenance.py", "services/jalons_planning.py", "services/agenda/vevent.py",
     "services/dossiers_thematiques.py", "services/mail/vues.py", "services/mail/proprietaire.py",
     "services/mail/originaux.py", "services/emploi_domicile/contrat_calcul.py",
-    "services/rapport_jobs.py", "utils/reponses_http.py",  # + compare_jobs.py au lot D (découpe)
+    "services/compare_jobs.py", "services/rapport_jobs.py", "utils/reponses_http.py",
     "routers/search.py", "routers/compare.py", "routers/generate.py", "routers/upload.py",
     "routers/sources.py", "routers/documents.py", "routers/dossiers.py", "routers/mail.py",
     "routers/mail_reponse.py", "routers/mail_depuis.py", "routers/auth.py", "routers/dav.py",

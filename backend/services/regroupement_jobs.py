@@ -27,7 +27,7 @@ log = get_logger(__name__)
 @avec_usage("rapport")
 async def handler_analyse_regroupement(ctx: JobContext) -> dict:
     """Paramètres : `regroupement_id` ; optionnels `prompt`, `model` (overrides)."""
-    from routers.generate import _construire_contexte_encadre
+    from services.generation_contexte import construire_contexte_encadre as _construire_contexte_encadre
     from services import prompts, runtime_config
     from services.ollama_service import OllamaService
 

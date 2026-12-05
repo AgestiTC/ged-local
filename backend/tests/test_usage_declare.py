@@ -17,9 +17,9 @@ from services.prompts import USAGES
 
 # (module, fonction, usage, interactive ?)
 ATTENDUS = [
-    ("routers.compare", "_deduire_colonnes", "analyse", True),
-    ("routers.compare", "_analyser_groupe", "analyse", True),
-    ("routers.compare", "_synthetiser_ecarts", "analyse", True),
+    ("services.compare_service", "_deduire_colonnes", "analyse", True),
+    ("services.compare_service", "_analyser_groupe", "analyse", True),
+    ("services.compare_service", "_synthetiser_ecarts", "analyse", True),
     ("routers.organize", "_proposer_dossiers", "analyse", True),
     ("routers.system", "_resume_ia", "resume", True),
     ("services.dossier_import", "parser_ressources", "analyse", True),
@@ -72,7 +72,7 @@ async def test_le_decorateur_pose_l_usage_le_temps_de_l_appel_seulement():
 
 @pytest.mark.asyncio
 async def test_un_vrai_envoi_part_avec_l_usage_analyse():
-    from routers.compare import _synthetiser_ecarts
+    from services.compare_service import _synthetiser_ecarts
 
     vu = []
 

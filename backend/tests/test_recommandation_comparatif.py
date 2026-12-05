@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from routers import compare
+from services import compare_service as compare
 from services import recommandation_comparatif as rc
 
 NOMS = ["Mutuelle Alpha", "Mutuelle Béta"]

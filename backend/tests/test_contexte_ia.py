@@ -14,7 +14,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from routers import compare, generate
+from services import compare_service as compare, generation_contexte
 from services import grille_analyse, template_filler
 
 _REF = json.loads((Path(__file__).parent / "donnees" / "contextes_origine_a2.json").read_text(encoding="utf-8"))
@@ -44,13 +44,13 @@ _DOCS = [_doc(s) for s in _REF["specs"]]
 def _sorties(monkeypatch) -> dict[str, str]:
     s: dict[str, str] = {}
     for b in _REF["budgets"]:
-        s[f"generate:{b}"] = generate._construire_contexte(_DOCS, "INSTRUCTION", max_chars=b)
+        s[f"generate:{b}"] = generation_contexte.construire_contexte(_DOCS, "INSTRUCTION", max_chars=b)
         s[f"compare:{b}"] = compare._contexte_documents(_DOCS, b)
         s[f"grille:{b}"] = grille_analyse._contexte(_DOCS, b)
         monkeypatch.setattr(template_filler, "MAX_CONTEXT_CHARS", b)
         s[f"template:{b}"] = template_filler._construire_contexte(_DOCS)
-    s["generate:defaut"] = generate._construire_contexte(_DOCS, "INSTRUCTION")
-    s["vides:generate"] = generate._construire_contexte([_DOCS[1], _DOCS[2]], "X", max_chars=500)
+    s["generate:defaut"] = generation_contexte.construire_contexte(_DOCS, "INSTRUCTION")
+    s["vides:generate"] = generation_contexte.construire_contexte([_DOCS[1], _DOCS[2]], "X", max_chars=500)
     s["vides:compare"] = compare._contexte_documents([_DOCS[1]], 500)
     s["vides:grille"] = grille_analyse._contexte([], 500)
     monkeypatch.setattr(template_filler, "MAX_CONTEXT_CHARS", 500)

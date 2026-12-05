@@ -11,7 +11,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from routers import compare
+from services import compare_service as compare
 from services import compare_jobs
 from services import grille_analyse as ga
 from tests.test_comparatif_rao import _grille_variante

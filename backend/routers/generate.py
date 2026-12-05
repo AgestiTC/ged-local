@@ -32,8 +32,8 @@ from logger import get_logger
 from models.document import Document
 from models.job import Job
 from services import audit, journal_questions, modeles_externes, prompts, runtime_config
+from services.generation_contexte import message_extraits_ged as _message_extraits_ged
 from services.ollama_service import ErreurGeco, OllamaService
-from utils.contexte_ia import assembler_documents
 
 log = get_logger(__name__)
 settings = get_settings()
@@ -320,47 +320,6 @@ class TemplateFillRequest(BaseModel):
     model: str | None = Field(default=None, description="Modèle Ollama")
 
 
-def _dates_doc(doc: Document) -> str:
-    """Suffixe « (créé le … · modifié le …) » pour l'en-tête d'un document dans le contexte LLM."""
-    from utils.file_utils import creation_date_from_tika
-
-    parts = []
-    creation = creation_date_from_tika(doc.tika_metadata)
-    if creation:
-        parts.append(f"créé le {creation[:10]}")
-    if doc.date_modification_fichier:
-        parts.append(f"modifié le {doc.date_modification_fichier.date().isoformat()}")
-    return f" ({' · '.join(parts)})" if parts else ""
-
-
-def _message_extraits_ged(contexte: str) -> str:
-    """Message système du chat GED : consigne + cadre « donnée non fiable » + extraits entre délimiteurs."""
-    return prompts.texte_cadre("chat.ged.extraits") + "\n\n" + prompts.encadrer_donnee(contexte, "extraits GED")
-
-
-def _construire_contexte(docs: list[Document], prompt: str, max_chars: int = 80000) -> str:
-    """
-    Construit le contexte LLM à partir des documents sélectionnés, dans `max_chars` caractères
-    (marge de 200 pour l'en-tête d'instruction), puis ajoute l'instruction.
-    """
-    contexte_docs = assembler_documents(
-        docs, max_chars, entete=lambda d: f"\n--- Document : {d.nom}{_dates_doc(d)} ---\n",
-        marge=200, marque_budget="\n[... document tronqué ...]",
-    )
-    return f"{contexte_docs}\n\n--- Instruction ---\n{prompt}"
-
-
-def _construire_contexte_encadre(docs: list[Document], prompt: str, max_chars: int = 80000) -> str:
-    """
-    Comme `_construire_contexte` (inchangé : sortie figée par tests/test_contexte_ia.py), mais le bloc
-    des documents est placé entre délimiteurs « donnée non fiable » ; l'instruction reste HORS du bloc.
-    """
-    complet = _construire_contexte(docs, prompt, max_chars)
-    suffixe = f"\n\n--- Instruction ---\n{prompt}"
-    bloc = complet[: len(complet) - len(suffixe)] if complet.endswith(suffixe) else complet
-    return f"{prompts.encadrer_donnee(bloc, 'documents')}{suffixe}"
-
-
 async def _resoudre_modele(demande: str | None, usage: str = "rapport") -> str:
     """Adaptateur : le NOM du modèle résolu (voir `_resoudre_complet`)."""
     return (await _resoudre_complet(demande, usage)).nom
@@ -421,44 +380,6 @@ async def _resoudre_courrier(demande: str | None) -> "modeles_externes.ModeleRes
     if (demande or "").strip():
         return await _resoudre_complet(demande)
     return await _auto_local("rapport")
-
-
-# Consigne système des rapports. Les modèles de RAISONNEMENT (Qwen3.6-35B) déversent sinon leur
-# « chain-of-thought » — souvent en anglais (« Here's a thinking process: 1. Analyze… ») — dans la
-# sortie. On leur impose une réponse directe, en français, sans préambule ni réflexion visible.
-def _bloc_sources(sources: list[dict] | None) -> str:
-    """Bloc Markdown « Sources » ajouté À LA FIN du rapport. Vide si aucun document."""
-    if not sources:
-        return ""
-    lignes = "\n".join(f"- {s.get('nom', '?')}" for s in sources)
-    n = len(sources)
-    return f"\n\n---\n\n**Sources** *({n} document{'s' if n > 1 else ''})* :\n{lignes}\n"
-
-
-def _titre_rapport(contenu: str, prompt: str) -> str:
-    """Titre de l'historique : 1er titre Markdown, sinon début du prompt, sinon générique."""
-    for ligne in contenu.split("\n"):
-        if ligne.strip().startswith("#"):
-            return ligne.lstrip("# ").strip()[:120]
-    if prompt.strip():
-        return prompt.strip()[:80]
-    return "Rapport"
-
-
-async def _archiver_rapport(titre: str, mode: str, prompt: str, modele: str,
-                            contenu: str, sources: list[dict] | None) -> None:
-    """Enregistre le rapport terminé dans l'historique persistant (table `rapports`)."""
-    from database import AsyncSessionLocal
-    from models.rapport import Rapport
-    try:
-        async with AsyncSessionLocal() as db:
-            db.add(Rapport(
-                titre=titre, mode=mode, prompt=prompt, modele=modele,
-                contenu=contenu, nb_caracteres=len(contenu), sources=sources or [],
-            ))
-            await db.commit()
-    except Exception as e:  # noqa: BLE001 — l'archivage ne doit jamais faire échouer la génération
-        log.warning("Archivage du rapport dans l'historique échoué", erreur=str(e))
 
 
 # La génération elle-même est le handler `rapport` du worker durable : services/rapport_jobs.py.

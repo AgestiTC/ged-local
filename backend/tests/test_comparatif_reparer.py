@@ -76,7 +76,7 @@ class TestReparation:
         ctx.parametres, ctx.cancelled, ctx.report = {"job_id": cible_id}, False, AsyncMock()
         fiche = {"resume": "r", "points_forts": ["p"], "points_faibles": [], "vigilance": []}
         with patch.object(compare_jobs, "AsyncSessionLocal", fabrique), \
-             patch("routers.compare._charger_documents", AsyncMock(return_value=[])), \
+             patch("services.compare_service._charger_documents", AsyncMock(return_value=[])), \
              patch.object(ga, "passages_pertinents", AsyncMock(return_value="OFFRE")), \
              patch.object(ga, "exigences_marche", AsyncMock(return_value=None)), \
              patch.object(ga, "evaluer_critere", AsyncMock(return_value=("Réévalué.", 11.0, True))), \
@@ -97,7 +97,7 @@ class TestReparation:
     @pytest.mark.asyncio
     async def test_sans_grille_candidat_reanalyse_et_cellules_remises_en_texte(self, test_engine):
         """02/11/2026 : sans grille, « Réparer » rendait 0/0/0 et laissait le candidat en échec."""
-        from routers import compare
+        from services import compare_service as compare
         fabrique = async_sessionmaker(test_engine, expire_on_commit=False)
         groupes = [
             {"nom": "Alpha", "fiche": {"resume": "r"}, "valeurs": {
@@ -119,10 +119,10 @@ class TestReparation:
         ctx.parametres, ctx.cancelled, ctx.report = {"job_id": cible_id}, False, AsyncMock()
         fiche = {"resume": "r", "points_forts": ["p"], "points_faibles": [], "vigilance": []}
         with patch.object(compare_jobs, "AsyncSessionLocal", fabrique), \
-             patch("routers.compare._charger_documents", AsyncMock(return_value=[])), \
-             patch("routers.compare._analyser_groupe",
+             patch("services.compare_service._charger_documents", AsyncMock(return_value=[])), \
+             patch("services.compare_service._analyser_groupe",
                    AsyncMock(return_value=({"Prix": "12 €", "Délai": "5 j"}, True))) as analyse, \
-             patch("routers.compare._synthetiser_ecarts", AsyncMock(return_value="nouvelle")), \
+             patch("services.compare_service._synthetiser_ecarts", AsyncMock(return_value="nouvelle")), \
              patch.object(fc, "rediger_fiche", AsyncMock(return_value=fiche)), \
              patch.object(compare_jobs, "_recommandation", AsyncMock(return_value=None)):
             bilan = await compare_jobs.handler_comparatif_reparer(ctx)
