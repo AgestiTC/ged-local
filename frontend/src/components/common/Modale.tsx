@@ -9,7 +9,7 @@
  *  - focus : si un élément du panneau l'a déjà pris (autoFocus), on n'y touche pas ; sinon premier
  *    élément focalisable, à défaut le panneau lui-même ; il est rendu à l'appelant à la fermeture.
  */
-import { useEffect, useId, useRef, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { X } from 'lucide-react'
 import clsx from 'clsx'
 
@@ -39,10 +39,24 @@ export interface ModaleProps {
 
 const LARGEURS: Record<LargeurModale, string> = { sm: 'max-w-sm', md: 'max-w-md', lg: 'max-w-lg', '2xl': 'max-w-2xl' }
 const Z: Record<number, string> = { 40: 'z-40', 50: 'z-50', 60: 'z-[60]' }
-const FOCALISABLES = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+const FOCALISABLES = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
 /** Modales ouvertes, la dernière est celle du dessus. */
 const pile: object[] = []
+
+/**
+ * Pour une fenêtre qui n'est pas une `Modale` (Confirmation…) mais doit se ranger dans la même pile
+ * d'Échap : renvoie `estDessus()`, à tester avant de réagir à Échap, pour qu'un seul Échap ne ferme
+ * que la fenêtre du dessus.
+ */
+export function useDessus(): () => boolean {
+  const [jeton] = useState(() => ({}))
+  useEffect(() => {
+    pile.push(jeton)
+    return () => { const i = pile.indexOf(jeton); if (i >= 0) pile.splice(i, 1) }
+  }, [jeton])
+  return () => pile[pile.length - 1] === jeton
+}
 
 export default function Modale({
   titre, etiquette, onFermer, occupe = false, role = 'dialog', disposition = 'centre', largeur = 'md',
@@ -53,11 +67,14 @@ export default function Modale({
   // Valeurs courantes lues par les écouteurs, sans les réabonner à chaque rendu.
   const courant = useRef({ onFermer, occupe })
   courant.current = { onFermer, occupe }
+  // Élément focalisé AVANT l'ouverture, lu pendant le rendu : à l'effet, un enfant autoFocus a déjà pris le focus.
+  const [avant] = useState(() => document.activeElement as HTMLElement | null)
+  // Le clic sur le fond ne ferme que si le mousedown l'a AUSSI visé (pas de fermeture en fin de sélection de texte).
+  const pressionFond = useRef(false)
 
   useEffect(() => {
     const jeton = {}
     pile.push(jeton)
-    const avant = document.activeElement as HTMLElement | null
     const el = panneau.current
     if (el && !el.contains(document.activeElement)) {
       const premier = el.querySelector<HTMLElement>(FOCALISABLES)
@@ -74,7 +91,7 @@ export default function Modale({
       if (i >= 0) pile.splice(i, 1)
       if (avant && document.contains(avant)) avant.focus()
     }
-  }, [])
+  }, [avant])
 
   // Piège Tab simple : on boucle entre le premier et le dernier élément focalisable du panneau.
   const surTab = (e: React.KeyboardEvent) => {
@@ -92,13 +109,14 @@ export default function Modale({
   return (
     <div
       className={clsx(
-        'fixed inset-0', Z[z], !/bg-/.test(classeFond ?? '') && 'bg-black/40',
+        'fixed inset-0', Z[z], !/(^|\s)bg-/.test(classeFond ?? '') && 'bg-black/40',
         disposition === 'centre' && 'flex items-center justify-center p-4',
         disposition === 'tiroir-droite' && 'flex justify-end',
         disposition === 'tiroir-gauche' && 'flex justify-start',
         classeFond,
       )}
-      onClick={e => { if (e.target === e.currentTarget) fermer() }}
+      onMouseDown={e => { pressionFond.current = e.target === e.currentTarget }}
+      onClick={e => { const ok = pressionFond.current && e.target === e.currentTarget; pressionFond.current = false; if (ok) fermer() }}
     >
       <div
         ref={panneau}
@@ -109,8 +127,8 @@ export default function Modale({
         tabIndex={-1}
         onKeyDown={surTab}
         className={clsx(
-          'bg-white shadow-xl focus:outline-none', tiroir ? 'overflow-hidden' : 'overflow-y-auto',
-          tiroir ? clsx('h-full flex flex-col', !/w-/.test(classePanneau ?? '') && 'w-80') : clsx('rounded-lg w-full max-h-[90vh]', LARGEURS[largeur]),
+          'bg-white shadow-xl focus:outline-none flex flex-col overflow-hidden',
+          tiroir ? clsx('h-full', !/(^|\s)w-/.test(classePanneau ?? '') && 'w-80') : clsx('rounded-lg w-full max-h-[90vh]', LARGEURS[largeur]),
           classePanneau,
         )}
       >
@@ -125,7 +143,7 @@ export default function Modale({
         ) : (
           <h2 id={idTitre} className="sr-only">{titre}</h2>
         )}
-        <div className={clsx(enTete && 'p-4', tiroir && 'flex-1 min-h-0 overflow-y-auto')}>{children}</div>
+        <div className={clsx('flex-1 min-h-0 overflow-y-auto', enTete && 'p-4')}>{children}</div>
         {actions && <div className="flex justify-end gap-2 px-4 py-3 border-t border-gray-100">{actions}</div>}
       </div>
     </div>

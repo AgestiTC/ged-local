@@ -9,6 +9,7 @@ vi.unmock('react')
 import { createRoot, type Root } from 'react-dom/client'
 import { act } from 'react-dom/test-utils'
 import Modale from '../../components/common/Modale'
+import { ConfirmationProvider, confirmerTexte } from '../../components/common/Confirmation'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -17,6 +18,11 @@ let racine: Root
 beforeEach(() => { hote = document.createElement('div'); document.body.appendChild(hote); racine = createRoot(hote) })
 afterEach(() => { act(() => racine.unmount()); hote.remove() })
 
+/** Un vrai clic sur le fond : mousedown PUIS click sur lui. */
+const clicFond = () => act(() => {
+  const fond = hote.querySelector('[role="dialog"]')!.parentElement as HTMLElement
+  fond.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); fond.click()
+})
 const echap = () => act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })) })
 
 describe('Modale', () => {
@@ -41,7 +47,7 @@ describe('Modale', () => {
     act(() => racine.render(<Modale titre="T" onFermer={f}><p id="dedans">corps</p></Modale>))
     echap(); expect(f).toHaveBeenCalledTimes(1)
     act(() => { (hote.querySelector('#dedans') as HTMLElement).click() }); expect(f).toHaveBeenCalledTimes(1)
-    act(() => { (hote.querySelector('[role="dialog"]')!.parentElement as HTMLElement).click() }); expect(f).toHaveBeenCalledTimes(2)
+    clicFond(); expect(f).toHaveBeenCalledTimes(2)
     act(() => { (hote.querySelector('button[aria-label="Fermer"]') as HTMLElement).click() }); expect(f).toHaveBeenCalledTimes(3)
   })
 
@@ -49,7 +55,7 @@ describe('Modale', () => {
     const f = vi.fn()
     act(() => racine.render(<Modale titre="T" occupe onFermer={f}>x</Modale>))
     echap()
-    act(() => { (hote.querySelector('[role="dialog"]')!.parentElement as HTMLElement).click() })
+    clicFond()
     expect(hote.querySelector('button[aria-label="Fermer"]')).toBeNull()
     expect(f).not.toHaveBeenCalled()
   })
@@ -78,5 +84,35 @@ describe('Modale', () => {
   it('actions : pied rendu', () => {
     act(() => racine.render(<Modale titre="T" onFermer={() => {}} actions={<button type="button" id="ok">OK</button>}>x</Modale>))
     expect(hote.querySelector('#ok')).not.toBeNull()
+  })
+
+  it("focus rendu au bouton d'ouverture même avec un champ autoFocus", () => {
+    const declencheur = document.createElement('button'); document.body.appendChild(declencheur); declencheur.focus()
+    act(() => racine.render(<Modale titre="T" onFermer={() => {}}><input id="auto" autoFocus /></Modale>))
+    expect((document.activeElement as HTMLElement).id).toBe('auto')
+    act(() => racine.render(<div />))
+    expect(document.activeElement).toBe(declencheur)
+    declencheur.remove()
+  })
+
+  it("un mousedown dans le panneau suivi d'un click sur le fond ne ferme pas", () => {
+    const f = vi.fn()
+    act(() => racine.render(<Modale titre="T" onFermer={f}><p id="dedans">x</p></Modale>))
+    const fond = hote.querySelector('[role="dialog"]')!.parentElement as HTMLElement
+    act(() => { (hote.querySelector('#dedans') as HTMLElement).dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); fond.click() })
+    expect(f).not.toHaveBeenCalled()
+  })
+
+  it('Confirmation ouverte au-dessus : un Échap ne ferme que la confirmation', async () => {
+    const f = vi.fn()
+    act(() => racine.render(<ConfirmationProvider><Modale titre="T" onFermer={f}>x</Modale></ConfirmationProvider>))
+    let reponse: boolean | null = null
+    await act(async () => { void confirmerTexte('Sûr ?').then(r => { reponse = r }) })
+    expect(document.querySelector('[role="alertdialog"]')).not.toBeNull()
+    await act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })) })
+    expect(reponse).toBe(false)
+    expect(f).not.toHaveBeenCalled()
+    echap()
+    expect(f).toHaveBeenCalledTimes(1)
   })
 })

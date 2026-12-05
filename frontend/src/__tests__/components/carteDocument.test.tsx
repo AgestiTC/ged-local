@@ -91,3 +91,14 @@ describe('CarteDocument', () => {
     expect(titres()).toEqual(['Fiche IA : résumé, catégorie, tags (éditables), entités'])
   })
 })
+
+describe('CarteDocument — clavier', () => {
+  it('carte résultat : Entrée ouvre, role=button et tabIndex posés', () => {
+    const ouvrir = vi.fn()
+    act(() => racine.render(<CarteDocument document={doc} variante="resultat" onOuvrir={ouvrir} />))
+    const c = hote.firstElementChild as HTMLElement
+    expect(c.getAttribute('role')).toBe('button'); expect(c.tabIndex).toBe(0)
+    act(() => { c.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })) })
+    expect(ouvrir).toHaveBeenCalledWith('d1')
+  })
+})

@@ -81,8 +81,9 @@ function BarreActions({ document: d, variante, actions }: { document: DocumentCa
       {d.wiki_url ? (
         // Carte « livre » (wiki) : on ouvre la page dans le wiki, pas de fichier à télécharger.
         <a href={d.wiki_url} target="_blank" rel="noopener noreferrer" title="Ouvrir la page dans le wiki"
+          aria-label={libelles ? undefined : 'Ouvrir dans le wiki'}
           className="flex items-center gap-1 text-xs px-2 py-1 text-blue-600 hover:bg-blue-50 rounded">
-          <BookOpen size={13} /> Ouvrir dans le wiki <ExternalLink size={11} className="text-blue-400" />
+          <BookOpen size={13} />{libelles && <> Ouvrir dans le wiki <ExternalLink size={11} className="text-blue-400" /></>}
         </a>
       ) : apercu && (
         <button type="button" onClick={apercu} title="Aperçu du fichier"
@@ -97,19 +98,19 @@ function BarreActions({ document: d, variante, actions }: { document: DocumentCa
         </button>
       )}
       {!d.wiki_url && telecharger && (
-        <button type="button" onClick={telecharger} title="Télécharger l'original"
+        <button type="button" onClick={telecharger} title="Télécharger l'original" aria-label="Télécharger l'original"
           className="flex items-center gap-1 text-xs px-2 py-1 text-gray-500 hover:bg-gray-50 rounded">
           <Download size={13} />
         </button>
       )}
       {!d.wiki_url && copier && (
-        <button type="button" onClick={copier} title="Copier le chemin (UNC)"
+        <button type="button" onClick={copier} title="Copier le chemin (UNC)" aria-label="Copier le chemin (UNC)"
           className="flex items-center gap-1 text-xs px-2 py-1 text-gray-500 hover:bg-gray-50 rounded">
           <Copy size={13} />
         </button>
       )}
       {!d.wiki_url && corbeille && (
-        <button type="button" onClick={corbeille} title="Déplacer vers la corbeille (À supprimer)"
+        <button type="button" onClick={corbeille} title="Déplacer vers la corbeille (À supprimer)" aria-label="Déplacer vers la corbeille"
           className="flex items-center gap-1 text-xs px-2 py-1 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded">
           <Trash2 size={13} />
         </button>
@@ -185,6 +186,12 @@ export default function CarteDocument({
   const tags = (meta?.tags ?? []).slice(0, 3)
   return (
     <div onClick={() => onOuvrir?.(d.id)}
+      // Carte cliquable = bouton pour le clavier : Entrée / Espace ouvrent, sauf depuis un contrôle interne.
+      role={onOuvrir ? 'button' : undefined} tabIndex={onOuvrir ? 0 : undefined}
+      onKeyDown={e => {
+        if (!onOuvrir || e.target !== e.currentTarget) return
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOuvrir(d.id) }
+      }}
       className={clsx('bg-white border rounded-lg p-3 cursor-pointer transition-all hover:shadow-sm',
         actif ? (violet ? 'border-violet-400 shadow-sm' : 'border-blue-400 shadow-sm')
           : (violet ? 'border-gray-200 hover:border-violet-300' : 'border-gray-200 hover:border-blue-300'),

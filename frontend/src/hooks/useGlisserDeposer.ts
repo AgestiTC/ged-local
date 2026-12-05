@@ -12,7 +12,7 @@
  *  - drop : remise à zéro, puis `onDeposer(élément)` ; un dépôt refusé remonte au parent.
  * Hors périmètre : dépôt de FICHIERS (react-dropzone, PhotoIntervenant).
  */
-import { useRef, useState, type DragEvent } from 'react'
+import { useEffect, useRef, useState, type DragEvent } from 'react'
 
 export const TYPE_GLISSE_DEFAUT = 'application/x-matotheque-glisse'
 
@@ -60,6 +60,17 @@ export function useGlisserDeposer<T>({ ecrire, lire, reconnait, actif = true }: 
   const prisRef = useRef<T | null>(null)
 
   const remettreAZero = () => { prisRef.current = null; setPris(null); setSurvol(null) }
+
+  // Si la source est démontée en plein glissé (liste rechargée…), son dragend ne part jamais : on
+  // écoute donc aussi la fin du glissé sur window, sinon `pris` resterait coincé.
+  const enCoursGlisse = pris !== null
+  useEffect(() => {
+    if (!enCoursGlisse) return
+    const fin = () => { prisRef.current = null; setPris(null); setSurvol(null) }
+    window.addEventListener('dragend', fin)
+    window.addEventListener('drop', fin)
+    return () => { window.removeEventListener('dragend', fin); window.removeEventListener('drop', fin) }
+  }, [enCoursGlisse])
 
   const source = (item: T, { arreterPropagation = false, desactive = false }: OptionsSource = {}): PropsSource => {
     if (!actif || desactive) return { draggable: false, onDragStart: () => {}, onDragEnd: () => {} }
