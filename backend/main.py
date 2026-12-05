@@ -141,18 +141,18 @@ async def lifespan(app: FastAPI):
     ollama_ok = await ollama.check_health()
 
     if tika_ok:
-        log.info("Tika disponible", url=tika.base_url, repli=tika.repli or None)
+        log.info("Tika disponible", url=runtime_config.sans_identifiants(tika.base_url), repli=runtime_config.sans_identifiants(tika.repli) if tika.repli else None)
     else:
-        log.warning("Tika NON disponible — extraction documentaire indisponible", url=tika.base_url)
+        log.warning("Tika NON disponible — extraction documentaire indisponible", url=runtime_config.sans_identifiants(tika.base_url))
 
     if ollama_ok:
         try:
             modeles = await ollama.list_models()
-            log.info("Ollama disponible", url=ollama.base_url, nb_modeles=len(modeles))
+            log.info("Ollama disponible", url=runtime_config.sans_identifiants(ollama.base_url), nb_modeles=len(modeles))
         except Exception:
-            log.info("Ollama disponible", url=ollama.base_url)
+            log.info("Ollama disponible", url=runtime_config.sans_identifiants(ollama.base_url))
     else:
-        log.warning("Ollama NON disponible — génération et embeddings indisponibles", url=ollama.base_url)
+        log.warning("Ollama NON disponible — génération et embeddings indisponibles", url=runtime_config.sans_identifiants(ollama.base_url))
 
     # Worker de tâches durables : par défaut dans l'API (mono-conteneur / tests). En déploiement,
     # RUN_WORKER=false → un conteneur `worker` DÉDIÉ l'exécute, ce qui isole l'API des traitements

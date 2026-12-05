@@ -190,10 +190,11 @@ def test_vision_model_a_pour_defaut_le_modele_ocr(monkeypatch):
     assert runtime_config.effective("vision_model") == "ocr-fictif:1b"
 
 
-def test_prewarm_actif_par_defaut_et_coupable_en_base():
-    assert runtime_config.prewarm_actif() is True
-    runtime_config._overrides["prewarm_enabled"] = "0"
+def test_prewarm_coupe_par_defaut_et_activable_en_base():
+    # Coupé par défaut depuis le 29/09/2026 (il causait les évictions nocturnes) ; la base peut le rallumer.
     assert runtime_config.prewarm_actif() is False
+    runtime_config._overrides["prewarm_enabled"] = "1"
+    assert runtime_config.prewarm_actif() is True
 
 
 @pytest.mark.asyncio

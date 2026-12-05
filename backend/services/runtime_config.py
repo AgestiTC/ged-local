@@ -253,7 +253,7 @@ _DEFAULTS = {
     # (plus de variable d'environnement : la base porte le choix). Réglable à chaud : sur un GPU PARTAGÉ (JARVIS/FOULEE), garder un modèle
     # épinglé prive les autres de VRAM ; si le modèle de rapport est petit (rechargement à froid rapide),
     # mieux vaut souvent le désactiver. Voir la note VRAM PC-GAME.
-    "prewarm_enabled": lambda: "1",
+    "prewarm_enabled": lambda: "0",   # coupé par défaut depuis le 29/09/2026 (évictions nocturnes) ; activable en base
     # Liens de la page Administration : JSON [{section, label, url}]. Gérés dans Paramètres.
     "admin_links": lambda: json.dumps([
         {"section": "Médical", "label": "Doctolib", "url": "https://www.doctolib.fr"},
@@ -480,7 +480,7 @@ _CLES_JOURNAL = ("tika_url", "tika_url_repli", "ollama_url", "ollama_direct_url"
                  "default_model", "vision_model")
 
 
-def _sans_identifiants(valeur: str) -> str:
+def sans_identifiants(valeur: str) -> str:
     """Retire le « utilisateur:mot-de-passe@ » d'une URL, pour qu'elle puisse être journalisée."""
     if "@" not in valeur or "://" not in valeur:
         return valeur
@@ -490,7 +490,7 @@ def _sans_identifiants(valeur: str) -> str:
         hote = p.hostname or ""
         if p.port:
             hote = f"{hote}:{p.port}"
-        return urlunsplit((p.scheme, hote, p.path, p.query, p.fragment))
+        return urlunsplit((p.scheme, hote, p.path, "", ""))   # ni query (jeton ?token=) ni fragment
     except ValueError:
         return "(url illisible)"
 
@@ -505,7 +505,7 @@ def resume_effectif() -> dict[str, dict[str, str]]:
         if cle in SECRET_KEYS:
             continue
         valeur = effective(cle)
-        resume[cle] = {"valeur": _sans_identifiants(valeur) if valeur.startswith(("http://", "https://")) else valeur,
+        resume[cle] = {"valeur": sans_identifiants(valeur) if valeur.startswith(("http://", "https://")) else valeur,
                        "source": "base" if _overrides.get(cle) else "défaut"}
     resume["modele_embeddings"] = {"valeur": modele_embeddings(),
                                    "source": "base" if usage_model("embeddings") else "défaut"}
