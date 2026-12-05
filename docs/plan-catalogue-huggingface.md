@@ -1,4 +1,5 @@
 # Plan — Page « Catalogue HuggingFace » (tuiles de modèles)
+> **État :** terminé — connecteur et jeton (v1.59.6), page HuggingFace en place au plus tard en v1.166.0 ; le connecteur est fusionné dans ce fichier.
 
 > Consigné le 01/07/2026, à la demande de l'utilisateur : une **page HuggingFace** avec un
 > **catalogue en tuiles** de modèles récents et maintenus, triés par catégorie, avec date,
@@ -97,3 +98,22 @@ Paramètres utiles : `pipeline_tag`, `sort=lastModified|downloads|likes`, `direc
 ## Statut
 
 - **À implémenter** (Phases 1→3). Rien encore codé — plan validé à cadrer avec l'utilisateur.
+
+## Connecteur et jeton HuggingFace (fusionné depuis plan-connecteur-huggingface)
+
+*Consigné le 01/07/2026 à la demande de l'utilisateur : pouvoir enregistrer des identifiants HuggingFace dans Paramètres, pour récupérer à terme des modèles gated ou privés et préparer des intégrations HF.*
+
+**Décision retenue** : trois clés de configuration, chiffrées comme le jeton BookStack (Fernet, via `runtime_config.SECRET_KEYS`, masquées en lecture) :
+
+| Clé | Type | Rôle |
+|---|---|---|
+| `huggingface_token` | secret chiffré | jeton d'accès `hf_…` (moyen recommandé) |
+| `huggingface_user` | texte | identifiant (optionnel, ancien) |
+| `huggingface_password` | secret chiffré | mot de passe (optionnel, ancien) |
+
+Édition dans Paramètres, section « HuggingFace », par `PUT /system/config`.
+
+**Nuance** : Ollama tourne sur l'hôte. Un `ollama pull hf.co/…` gated lit `HF_TOKEN` dans l'environnement d'Ollama, pas dans la configuration de Matothèque. Le coffre chiffré sert donc surtout aux appels faits par le backend (API HF avec `Authorization: Bearer`, téléchargement de fichiers GGUF).
+
+**État du connecteur** : stockage chiffré, section Paramètres et test de connexion livrés (v1.59.6 ; erreur du test rendue visible en v1.60.1).
+**Reste, non fait** : le helper qui pousse `HF_TOKEN` vers Ollama (à étudier selon l'hôte Windows), et l'interface de recherche et de téléchargement des modèles HF.

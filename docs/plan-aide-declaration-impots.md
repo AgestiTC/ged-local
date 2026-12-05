@@ -1,13 +1,12 @@
 # Plan — Administration › « Aide à la déclaration d'impôts »
-
-> **État au 18/11/2026** : **livré** en v1.91.0 (cases et millésimes), complété en v1.99.0 et v1.102.0 (le journal alimente la déclaration).
+> **État :** terminé (v1.102.0) — cases et millésimes livrés en v1.91.0, journal alimentant la déclaration en v1.102.0.
 
 > Branche `Nounou`. Référencé depuis [ROADMAP.md](../ROADMAP.md). Demandé le 09/09/2026, en
 > conséquence directe du module [emploi à domicile](plan-nounou.md) : employer une assistante
 > maternelle ou une aide ménagère ouvre droit à un crédit d'impôt, et Matothèque détient déjà
 > de quoi le justifier.
 >
-> **État : lots 1, 1 bis, 2 et la datation des pièces codés le 09/09/2026** (registre, vue par
+> *Point d'étape (09/09/2026) : lots 1, 1 bis, 2 et la datation des pièces codés* (registre, vue par
 > case, questions de résolution, contributeur `ged-pieces`, bouton « Dater ») — 24 tests dédiés,
 > suite complète au vert. Restent les lots 3 (contributeur `emploi-domicile`) et 4 (export PDF,
 > rappel annuel).

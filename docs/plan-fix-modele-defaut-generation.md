@@ -1,10 +1,9 @@
 # Plan de correction — « Modèle IA (mixtral) » casse la génération par défaut
-
-> **État au 18/11/2026** : **corrigé le 17/07/2026** (ROADMAP « Session 2026-07-17 »). Le statut « plan (non appliqué) » ci-dessous est historique.
+> **État :** abandonné — remplacé : correction faite le 17/07/2026 hors de ce plan (ROADMAP « Session 2026-07-17 ») ; conservé pour mémoire.
 
 > **Origine** : retour user 17/07 (capture étapes ③/④ de la page « Créer »).
 > **Gravité** : 🔴 **bloquant** — une fonction principale de l'appli échoue sur une page fraîche.
-> **Statut** : plan (non appliqué). Trace : ROADMAP § « Session 2026-07-17 — Q&R : la page Créer ».
+> *Origine* : plan, non appliqué à l'époque. Trace : ROADMAP § « Session 2026-07-17 — Q&R : la page Créer ».
 
 ---
 

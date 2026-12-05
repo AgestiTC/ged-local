@@ -46,7 +46,7 @@ async def resumer_ressource(r: Ressource) -> str:
 
     if texte:
         prompt = prompts.rendre("dossier.resume_condense.utilisateur", texte=texte[:6000])
-        system = prompts.texte("dossier.resume_condense")
+        system = prompts.texte_cadre("dossier.resume_condense")
     else:
         # Régime DESCRIPTION : uniquement les métadonnées connues, rien d'autre.
         label = _LABELS.get(r.type, r.type)
@@ -56,7 +56,7 @@ async def resumer_ressource(r: Ressource) -> str:
         if r.note:
             lignes.append(f"Note existante : {r.note}")
         prompt = prompts.rendre("dossier.resume_decrit.utilisateur", fiche="\n".join(lignes))
-        system = prompts.texte("dossier.resume_decrit")
+        system = prompts.texte_cadre("dossier.resume_decrit")
 
     resume = (await OllamaService().generate(prompt=prompt, model=modele, system=system)).strip()
     log.info("Résumé IA généré", ressource=str(r.id), condense=bool(texte), modele=modele,

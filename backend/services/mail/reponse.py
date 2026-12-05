@@ -283,7 +283,8 @@ async def rediger(entetes: dict, *, personne: str, consigne: str | None, appel=N
     if est_geco(modele):
         raise ErreurReponse("L'usage « rapport » désigne un modèle GECO : un mail ne part jamais vers GECO. "
                             "Choisissez un modèle local pour cet usage, ou écrivez la réponse vous-même.")
-    prompt = prompts.rendre(CLE_PROMPT, personne=personne or "la personne", mail=texte_pour_ia(entetes),
+    prompt = prompts.rendre_cadre(CLE_PROMPT, personne=personne or "la personne",
+                                  mail=prompts.encadrer_donnee(texte_pour_ia(entetes), "mail"),
                             consigne=(consigne or "").strip()[:1000] or "(aucune : réponds simplement et poliment)")
     try:
         texte = nettoyer_redaction(await (appel or _appel_ollama)(prompt, modele), personne)

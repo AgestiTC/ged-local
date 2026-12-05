@@ -133,7 +133,7 @@ def construire_prompt(nom: str, valeurs: dict[str, str], instructions: str | Non
     evaluation = "\n".join(lignes)
     contexte = (f"\nContexte donné par l'analyste (pour le fond, pas pour le format) :\n"
                 f"{instructions.strip()[:MAX_CHARS_CONSIGNES]}\n") if instructions and instructions.strip() else ""
-    return prompts.rendre("comparatif.fiche", nom=nom, evaluation=evaluation, contexte=contexte,   # registre (A3c)
+    return prompts.rendre_cadre("comparatif.fiche", nom=nom, evaluation=evaluation, contexte=contexte,   # registre (A3c)
                           max_puces=MAX_PUCES)
 
 

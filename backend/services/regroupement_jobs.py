@@ -27,7 +27,7 @@ log = get_logger(__name__)
 @avec_usage("rapport")
 async def handler_analyse_regroupement(ctx: JobContext) -> dict:
     """Paramètres : `regroupement_id` ; optionnels `prompt`, `model` (overrides)."""
-    from routers.generate import _construire_contexte
+    from routers.generate import _construire_contexte_encadre
     from services import prompts, runtime_config
     from services.ollama_service import OllamaService
 
@@ -62,9 +62,10 @@ async def handler_analyse_regroupement(ctx: JobContext) -> dict:
         # caractères pour un contexte de 16 384 tokens, et une réponse sans plafond.
         from services.rapport_jobs import TOKENS_RAPPORT_MAX
         from utils.contexte_ia import budget_documents
-        prompt_complet = _construire_contexte(docs, consigne, max_chars=budget_documents(
+        prompt_complet = _construire_contexte_encadre(docs, consigne, max_chars=budget_documents(
             80_000, tokens_reponse=TOKENS_RAPPORT_MAX, texte_fixe=consigne or "", modele=model))
-        rendu = await OllamaService().generate(prompt_complet, model=model, num_predict=TOKENS_RAPPORT_MAX)
+        rendu = await OllamaService().generate(prompt_complet, model=model, num_predict=TOKENS_RAPPORT_MAX,
+                                               system=prompts.CADRE_DONNEE)   # documents = données non fiables
 
         rg.dernier_rendu = rendu
         rg.dernier_modele = model

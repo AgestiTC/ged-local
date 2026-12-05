@@ -1,7 +1,7 @@
 /**
  * Tests — documentStore (Zustand)
  * =================================
- * Teste la sélection, la désélection, toggleSelect, selectAll, deselectAll.
+ * Teste la sélection, la désélection, toggleSelect, deselectAll.
  * Les appels API sont mockés avec vi.mock.
  */
 
@@ -11,14 +11,9 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 vi.mock('../../api', () => ({
   documentsApi: {
     list: vi.fn().mockResolvedValue({ documents: [], total: 0, page: 1, pages: 1 }),
-    delete: vi.fn().mockResolvedValue(undefined),
   },
   extractApi: {
-    getJobStatus: vi.fn().mockResolvedValue({ statut: 'completed' }),
     relancer: vi.fn().mockResolvedValue({ job_id: 'job-123' }),
-  },
-  uploadApi: {
-    uploadFiles: vi.fn().mockResolvedValue({ jobs: [] }),
   },
 }))
 
@@ -40,7 +35,6 @@ describe('documentStore — sélection', () => {
       page: 1,
       loading: false,
       error: null,
-      uploadJobs: [],
     })
   })
 
@@ -68,15 +62,6 @@ describe('documentStore — sélection', () => {
     expect(useDocumentStore.getState().selectedIds.has('doc-2')).toBe(false)
   })
 
-  it('selectAll — sélectionne tous les documents chargés', () => {
-    useDocumentStore.getState().selectAll()
-    const ids = useDocumentStore.getState().selectedIds
-    expect(ids.size).toBe(3)
-    expect(ids.has('doc-1')).toBe(true)
-    expect(ids.has('doc-2')).toBe(true)
-    expect(ids.has('doc-3')).toBe(true)
-  })
-
   it('deselectAll — vide la sélection', () => {
     useDocumentStore.setState({ selectedIds: new Set(['doc-1', 'doc-2', 'doc-3']) })
     useDocumentStore.getState().deselectAll()
@@ -99,7 +84,6 @@ describe('documentStore — fetchDocuments', () => {
       page: 1,
       loading: false,
       error: null,
-      uploadJobs: [],
     })
   })
 
@@ -146,55 +130,10 @@ describe('documentStore — fetchDocuments', () => {
   })
 })
 
-describe('documentStore — deleteDocument', () => {
-  beforeEach(() => {
-    useDocumentStore.setState({
-      documents: DOCS,
-      selectedIds: new Set(['doc-1']),
-      total: 3,
-      page: 1,
-      loading: false,
-      error: null,
-      uploadJobs: [],
-    })
-  })
-
-  it('retire le document de la liste et de la sélection', async () => {
-    await useDocumentStore.getState().deleteDocument('doc-1')
-
-    const state = useDocumentStore.getState()
-    expect(state.documents.find(d => d.id === 'doc-1')).toBeUndefined()
-    expect(state.selectedIds.has('doc-1')).toBe(false)
-    expect(state.total).toBe(2)
-  })
-
-  it('laisse intacts les autres documents', async () => {
-    await useDocumentStore.getState().deleteDocument('doc-1')
-
-    const state = useDocumentStore.getState()
-    expect(state.documents.find(d => d.id === 'doc-2')).toBeDefined()
-    expect(state.documents.find(d => d.id === 'doc-3')).toBeDefined()
-  })
-})
-
-describe('documentStore — uploadJobs', () => {
-  beforeEach(() => {
-    useDocumentStore.setState({
-      documents: [],
-      selectedIds: new Set(),
-      total: 0,
-      page: 1,
-      loading: false,
-      error: null,
-      uploadJobs: [
-        { fichier: 'a.pdf', statut: 'completed' },
-        { fichier: 'b.pdf', statut: 'running' },
-      ],
-    })
-  })
-
-  it('clearUploadJobs vide la liste', () => {
-    useDocumentStore.getState().clearUploadJobs()
-    expect(useDocumentStore.getState().uploadJobs).toHaveLength(0)
+describe('documentStore — relaunchExtraction', () => {
+  it('appelle extractApi.relancer sans suivi', async () => {
+    const { extractApi } = await import('../../api')
+    await useDocumentStore.getState().relaunchExtraction('doc-1')
+    expect(extractApi.relancer).toHaveBeenCalledWith('doc-1')
   })
 })

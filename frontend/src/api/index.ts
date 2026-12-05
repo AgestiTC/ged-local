@@ -12,7 +12,6 @@ import type {
   DocumentVersion,
   DossierSurveille,
   GenerateReportRequest,
-  Job,
   MetadonneeIA,
   ChampCorrigeable,
   PromptPreset,
@@ -249,8 +248,6 @@ export const jobsApi = {
   /** « Continuer » : part au prochain créneau GPU libre, devant tout le reste (tâches de « Créer »). */
   prioriser: (id: string) =>
     apiClient.post<{ job_id: string; prioritaire: boolean }>(`/jobs/${id}/prioriser`).then(r => r.data),
-  demo: (etapes = 5) =>
-    apiClient.post<{ job_id: string; statut: string }>('/jobs/demo', { etapes }).then(r => r.data),
   purgeCount: (days = 365) =>
     apiClient.get<{ total_termines: number; anciens: number; days: number }>('/jobs/purge/count', { params: { days } }).then(r => r.data),
   purge: (scope: 'all' | 'older_than' = 'older_than', days = 365) =>
@@ -415,9 +412,6 @@ export const linksApi = {
   forDocument: (id: string) =>
     apiClient.get<{ liens: DocumentLink[]; nb: number }>(`/links/document/${id}`).then(r => r.data),
 
-  createManual: (source_document_id: string, cible_document_id: string, type_lien = 'manuel') =>
-    apiClient.post<DocumentLink>('/links', { source_document_id, cible_document_id, type_lien }).then(r => r.data),
-
   validate: (id: string) => apiClient.post<DocumentLink>(`/links/${id}/validate`).then(r => r.data),
   reject: (id: string) => apiClient.post<DocumentLink>(`/links/${id}/reject`).then(r => r.data),
   remove: (id: string) => apiClient.delete<{ supprime: boolean }>(`/links/${id}`).then(r => r.data),
@@ -440,28 +434,13 @@ export const uploadApi = {
       },
     }).then(r => r.data)
   },
-
-  uploadZip: (file: File) => {
-    const form = new FormData()
-    form.append('file', file)
-    return apiClient.post<{ fichier: string; job_id: string; statut: string }>(
-      '/upload/zip', form,
-      { headers: { 'Content-Type': 'multipart/form-data' } }
-    ).then(r => r.data)
-  },
 }
 
 // ─── Extraction ──────────────────────────────────────────────────────────────
 
 export const extractApi = {
-  getJobStatus: (jobId: string) =>
-    apiClient.get<Job & { parametres?: unknown; resultat?: unknown }>(`/extract/status/${jobId}`).then(r => r.data),
-
   relancer: (documentId: string) =>
     apiClient.post<{ document_id: string; job_id: string; statut: string }>(`/extract/${documentId}`).then(r => r.data),
-
-  listJobs: (params?: { statut?: string; type?: string; limit?: number }) =>
-    apiClient.get<{ total: number; jobs: Job[] }>('/extract/jobs', { params }).then(r => r.data),
 }
 
 // ─── Génération ──────────────────────────────────────────────────────────────
@@ -477,11 +456,6 @@ export interface GenerateResponse {
 export const generateApi = {
   startReport: (request: GenerateReportRequest) =>
     apiClientLong.post<GenerateResponse>('/generate/report', request).then(r => r.data),
-
-  getStatus: (jobId: string) =>
-    apiClient.get<{ job_id: string; statut: string; nb_chars_generes: number; erreur?: string }>(
-      `/generate/status/${jobId}`
-    ).then(r => r.data),
 
   /** Retourne l'URL SSE pour EventSource (relative si VITE_API_URL vide → proxy nginx) */
   getStreamUrl: (jobId: string) => {
@@ -542,8 +516,6 @@ export const rapportsApi = {
     apiClient.get<{ total: number; rapports: RapportResume[] }>('/rapports', { params: { limit } }).then(r => r.data),
   get: (id: string) =>
     apiClient.get<RapportDetail>(`/rapports/${id}`).then(r => r.data),
-  remove: (id: string) =>
-    apiClient.delete<{ supprimes: number }>(`/rapports/${id}`).then(r => r.data),
   // Suppression en lot : une sélection d'ids, ou tout l'historique (tout=true).
   removeMany: (ids: string[], tout = false) =>
     apiClient.post<{ supprimes: number }>('/rapports/delete', { ids, tout }).then(r => r.data),
@@ -666,19 +638,9 @@ export const searchApi = {
 
 // ─── Dossiers ────────────────────────────────────────────────────────────────
 
-export interface BrowseResponse {
-  chemin_actuel: string
-  chemin_parent: string | null
-  dossiers: Array<{ nom: string; chemin: string; type: 'dossier' }>
-  fichiers: Array<{ nom: string; chemin: string; type: 'fichier'; extension: string; taille_octets: number }>
-}
-
 export const foldersApi = {
   list: () =>
     apiClient.get<{ dossiers: DossierSurveille[] }>('/folders').then(r => r.data),
-
-  add: (data: { chemin: string; nom_affichage?: string; recursive?: boolean; extensions_filtrees?: string[]; intervalle_scan_secondes?: number }) =>
-    apiClient.post<DossierSurveille>('/folders', data).then(r => r.data),
 
   update: (id: string, data: Partial<DossierSurveille>) =>
     apiClient.put<DossierSurveille>(`/folders/${id}`, data).then(r => r.data),
@@ -688,9 +650,6 @@ export const foldersApi = {
 
   scan: (id: string) =>
     apiClient.post(`/folders/${id}/scan`).then(r => r.data),
-
-  browse: (path: string) =>
-    apiClient.get<BrowseResponse>('/folders/browse', { params: { path } }).then(r => r.data),
 }
 
 // ─── Templates ───────────────────────────────────────────────────────────────
@@ -706,9 +665,6 @@ export const templatesApi = {
       headers: { 'Content-Type': 'multipart/form-data' },
     }).then(r => r.data)
   },
-
-  get: (id: string) =>
-    apiClient.get<Template>(`/templates/${id}`).then(r => r.data),
 
   delete: (id: string) =>
     apiClient.delete(`/templates/${id}`).then(r => r.data),
@@ -1584,44 +1540,6 @@ export const corbeilleApi = {
     apiClientLong.post<{ nom: string; chemin_origine: string }>(
       `/corbeille/${corbeilleId}/restaurer`
     ).then(r => r.data),
-
-  liste: () =>
-    apiClient.get<{ elements: Array<{ id: string; nom: string; chemin_origine: string; chemin_corbeille: string; date: string }> }>(
-      '/corbeille'
-    ).then(r => r.data.elements),
-}
-
-// ─── Réorganisation d'arborescence (IA) ───────────────────────────────────────
-
-export interface OrganizeDoc { id: string; nom: string; categorie?: string; chemin_actuel?: string }
-export interface OrganizeFolder { dossier: string; nb: number; documents: OrganizeDoc[] }
-export interface OrganizeProposal {
-  criteres: string; consigne: string | null
-  nb_documents: number; nb_dossiers: number; arborescence: OrganizeFolder[]
-}
-
-export interface OrganizePlan { nb_dossiers: number; nb_documents: number; arborescence: OrganizeFolder[]; peut_annuler?: boolean
-  /** false (défaut depuis le 13/10/2026) : le déplacement physique est confié à l'application « Rangement ». */
-  application_physique?: boolean }
-
-export interface OrganizeMove { id: string; nom: string; source: string; dest: string | null; taille?: number; warn: string | null }
-export interface OrganizeDryRun { total: number; a_deplacer: number; ignores: number; volume: number; moves: OrganizeMove[] }
-export interface OrganizeScope { consigne?: string; inclure_annee?: boolean; source_id?: string; chemin_prefixe?: string }
-
-export const organizeApi = {
-  propose: (opts: OrganizeScope = {}) =>
-    apiClientLong.post<OrganizeProposal>('/organize/propose', {
-      consigne: opts.consigne,
-      inclure_annee: opts.inclure_annee ?? true,
-      source_id: opts.source_id,
-      chemin_prefixe: opts.chemin_prefixe,
-    }).then(r => r.data),
-  getPlan: () =>
-    apiClient.get<OrganizePlan>('/organize/plan').then(r => r.data),
-  movePlan: (document_ids: string[], dossier_cible: string) =>
-    apiClient.post<{ deplaces: number; dossier_cible: string }>('/organize/plan/move', { document_ids, dossier_cible }).then(r => r.data),
-  dryRun: () =>
-    apiClientLong.post<OrganizeDryRun>('/organize/apply/dry-run').then(r => r.data),
 }
 
 // ─── BookStack (publication wiki) ─────────────────────────────────────────────
@@ -2646,9 +2564,6 @@ export interface ContenuEmploiDomicile {
 }
 
 export const emploiDomicileApi = {
-  profils: () =>
-    apiClient.get<{ profils: ProfilEmploi[] }>('/emploi-domicile/profils').then(r => r.data),
-
   /** Tout l'onglet en un appel : l'écran n'a rien à recomposer. */
   fiches: (profil?: string) =>
     apiClient.get<ContenuEmploiDomicile>('/emploi-domicile/fiches',
@@ -2776,9 +2691,6 @@ export const visitesApi = {
     apiClient.post<Entretien>(`/emploi-domicile/entretiens/${entretienId}/reponse`,
       { cle, avis, texte }).then(r => r.data),
 
-  supprimerEntretien: (id: string) =>
-    apiClient.delete(`/emploi-domicile/entretiens/${id}`).then(r => r.data),
-
   /**
    * Dépose le portrait. **Envoi séparé de la saisie** : au bout d'un VPN mobile, une photo
    * qui échoue ne doit jamais emporter les champs déjà remplis.
@@ -2885,9 +2797,6 @@ export const contratExtrasApi = {
   deposer: (contratId: string) =>
     apiClient.post<{ document_id: string; nom: string; chemin: string; octets: number }>(
       `/emploi-domicile/contrats/${contratId}/deposer`).then(r => r.data),
-
-  retirerDeGed: (contratId: string) =>
-    apiClient.delete(`/emploi-domicile/contrats/${contratId}/deposer`).then(r => r.data),
 
   /** Ce qui sort réellement du compte. Aucun taux inventé : tout vient d'un document. */
   cout: (contratId: string) =>
@@ -3261,9 +3170,7 @@ export const scanApi = {
   // Range d'un clic les propositions sûres (toujours un geste de l'utilisateur) ; `ids` = celles affichées.
   rangerSures: (ids: string[]) =>
     apiClient.post<{ jobs: { scan_id: string; job_id: string }[]; ignores: number }>('/scan/ranger-sures', { ids }).then(r => r.data),
-  detail: (id: string) => apiClient.get<ScanItem>(`/scan/${id}`).then(r => r.data),
   pageUrl: (id: string, n: number) => `/api/scan/${id}/pages/${n}`,
-  proposer: (id: string) => apiClient.post<{ proposition: ScanProposition | null }>(`/scan/${id}/proposer`).then(r => r.data.proposition),
   ranger: (id: string, body: { profil_id?: string | null; nom?: string | null; dossier?: string | null }) =>
     apiClient.post<{ scan_id: string; job_id: string }>(`/scan/${id}/ranger`, body).then(r => r.data),
   retirer: (id: string) => apiClient.delete(`/scan/${id}`).then(r => r.data),

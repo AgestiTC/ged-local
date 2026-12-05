@@ -1,13 +1,12 @@
 # Plan — Onglet « Nounou » du dossier « Devenir parent »
-
-> **État au 18/11/2026** : **livré** : phases 1 à 5 (v1.92.0 → v1.105.0, « le module emploi à domicile, au complet »). Le statut « à coder » ci-dessous est historique.
+> **État :** terminé (v1.105.0) — phases 1 à 5 (v1.92.0 → v1.105.0).
 
 > Plan de conception (**à coder**), branche `Nounou`. Référencé depuis
 > [ROADMAP.md](../ROADMAP.md). But : accompagner **le seul acte où un parent devient
 > employeur** — recruter une assistante maternelle, l'interroger, la contracter, la
 > déclarer — sans quitter Matothèque et sans sortir sur Internet.
 >
-> **État : phase 1 codée** (fiches + checklist, onglet « Nounou », capacité `modules` sur le
+> *Point d'étape : phase 1 codée* (fiches + checklist, onglet « Nounou », capacité `modules` sur le
 > dossier). Restent les phases 2 (fiche intervenant + photo), 3 (contrat), 4 (déclarer) et 5
 > (profil `aide_domicile`).
 >

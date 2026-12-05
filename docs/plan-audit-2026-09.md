@@ -1,4 +1,5 @@
 # Plan d'audit — Matothèque v1.113.0 (28/09/2026)
+> **État :** terminé (v1.123.0) — constats de l'audit traités de v1.118.0 à v1.123.0 ; l'audit suivant est plan-coherence-structure-2026-12.
 
 Audit **en lecture seule** : aucun agent ne modifie le code. Chaque constat donne un fichier et
 une ligne, une gravité (CRITIQUE / HAUTE / MOYENNE / BASSE), et un **scénario d'échec concret**

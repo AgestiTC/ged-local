@@ -1,4 +1,5 @@
 # Plan — Connecteurs cloud multi-comptes (lecture + indexation)
+> **État :** dormant depuis le 23/07/2026 — connecteurs Google Drive (v1.31.0) et WebDAV (v1.34.0) livrés en lecture ; multi-comptes et Synology Drive non faits.
 
 > Objectif (demande user 12/07) : interconnecter Matothèque avec **Dropbox, Google Drive,
 > Synology Drive, OneDrive…** en **LECTURE**, avec la possibilité d'enregistrer **plusieurs

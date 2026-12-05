@@ -1,8 +1,7 @@
 # Plan — Authentification par personne (SSO du NAS, OpenID Connect)
+> **État :** terminé (v1.162.0) — SSO du NAS activé en production le 11/11/2026 (étapes 0 à 6 : v1.145.0 → v1.154.0).
 
-> **État au 20/11/2026** : **codé et ACTIVÉ en prod** : étapes 0 à 6 (v1.145.0 → v1.154.0), réglages SSO en v1.162.0, authentification activée le 11/11/2026. Les jetons n8n ne sont plus à créer : **n8n est retiré** de la Matothèque en v1.197.0 (jetons révoqués, rattrapage de nuit dans le worker). Reste : l'échec intermittent du banc e2e. Le statut « rien n'est codé » ci-dessous date du 31/10.
-
-> **Statut : plan, rien n'est codé** (31/10/2026). Décidé avec l'utilisateur : **un identifiant
+> *Origine (31/10/2026) :* plan. Décidé avec l'utilisateur : **un identifiant
 > par personne**, servi par le **SSO Server du NAS Synology DS923+** en **OpenID Connect**.
 > Réponse au point ouvert de la ROADMAP « Authentification de l'API — à décider » (18/09/2026),
 > devenu prioritaire après l'incident Gitea du 31/10/2026 (une application sans authentification

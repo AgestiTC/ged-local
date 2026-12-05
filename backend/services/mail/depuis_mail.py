@@ -189,7 +189,7 @@ async def proposer(entetes: dict, quoi: str, *, objet: str | None, aujourd_hui: 
     if est_geco(modele):
         return sans_ia(f"L'usage « {USAGE_MODELE} » désigne un modèle GECO : un mail ne part jamais vers GECO. "
                        "Complétez à la main.")
-    prompt = prompts.rendre(CLES[quoi], aujourdhui=aujourdhui_lisible(jour), mail=texte_pour_ia(entetes)[:TEXTE_MAX])
+    prompt = prompts.rendre_cadre(CLES[quoi], aujourdhui=aujourdhui_lisible(jour), mail=texte_pour_ia(entetes)[:TEXTE_MAX])
     try:
         brut = await (appel or _appel_ollama)(CLES[quoi], prompt, modele)
     except Exception as e:  # noqa: BLE001 — l'IA muette ne bloque pas : on saisit soi-même

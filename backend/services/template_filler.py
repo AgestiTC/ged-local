@@ -163,7 +163,7 @@ class TemplateFiller:
         contexte = _construire_contexte(docs, budget)
 
         # 5. Demander au LLM les valeurs
-        prompt = prompts.rendre("modele.remplissage", contexte=contexte, **consigne)
+        prompt = prompts.rendre_cadre("modele.remplissage", contexte=contexte, **consigne)
         reponse = await self.ollama.generate(prompt, model=model_utilise, num_predict=tokens_reponse)
         valeurs = lire_objet(reponse)
         if valeurs is None:

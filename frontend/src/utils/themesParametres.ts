@@ -10,21 +10,14 @@
  * en proposer un nouveau ici plutôt que de forcer un classement bancal.
  */
 
-export type ThemeParametres =
-  | 'documents' | 'ia' | 'communication' | 'personnel' | 'integrations' | 'securite' | 'systeme'
+import { THEMES, type ThemeId } from './themes'
+
+export type ThemeParametres = ThemeId
 
 export interface ThemeInfo { id: ThemeParametres | 'autres'; libelle: string }
 
-// L'ordre de ce tableau est l'ordre d'affichage des thèmes.
-export const THEMES_PARAMETRES: readonly ThemeInfo[] = [
-  { id: 'documents',     libelle: 'Documents' },
-  { id: 'ia',            libelle: 'Intelligence artificielle' },
-  { id: 'communication', libelle: 'Communication' },
-  { id: 'personnel',     libelle: 'Personnel & foyer' },
-  { id: 'integrations',  libelle: 'Intégrations' },
-  { id: 'securite',      libelle: 'Sécurité & accès' },
-  { id: 'systeme',       libelle: 'Système' },
-]
+// Partagé avec le menu principal (utils/themes.ts) : l'ordre est l'ordre d'affichage des thèmes.
+export const THEMES_PARAMETRES: readonly ThemeInfo[] = THEMES.map(t => ({ id: t.id, libelle: t.libelle }))
 
 // Filet de sécurité : une section au thème inconnu reste visible, en dernier, plutôt que
 // de disparaître du tableau de bord.

@@ -12,7 +12,7 @@ Effet **borné** : le score est multiplié au plus par 1 ± `BORNE` (un retour n
 un document, et ne change pas le gate de pertinence). **Réversible** : rien n'est écrit sur les
 documents, l'ajustement est recalculé à chaque recherche ; effacer une question ou son retour l'annule.
 **Éteint par défaut** (`rag_apprentissage`) : le plan ne le garde que si la mesure B0 montre un gain
-(`python -m utils.mesure_rag_processus jeu.json --apprentissage`).
+(`python -m outils.mesure_rag_processus jeu.json --apprentissage`).
 
 Vecteur d'une question jugée : calculé en tâche de fond après le retour, et repris par le worker
 (`completer_vecteurs`) pour ceux qui manquent ou dont le modèle d'embeddings a changé. On garde le

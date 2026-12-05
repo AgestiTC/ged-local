@@ -1,10 +1,7 @@
 # Plan — Gestion des partages NAS dans la GED
+> **État :** terminé (v1.289.0) — étape 8 faite le 05/12/2026 : le NAS est lu avec le compte svc-ged, contrôle à blanc identique.
 
-> **État au 04/12/2026** : étape 1 ✅ (relevé contradictoire, § 5 bis), étape 2 ✅ (conception arrêtée, § 6). Rien n'est encore codé.
->
-> *18/11/2026* : **en pause**, rien n'est codé. Entre-temps, le Rangement est passé par SMB avec son propre compte `svc-rangement` ([plan-rangement-sources-smb.md](plan-rangement-sources-smb.md)) : à relire avant de reprendre.
-
-> **Statut** : réflexion, rien n'est codé (13/11/2026). Demande de Thomas : (1) voir ce qui est
+> *Origine (13/11/2026) :* réflexion. Demande de Thomas : (1) voir ce qui est
 > indexé aujourd'hui et le résumer ; (2) prévoir comment récupérer ces informations dans une
 > indexation organisée partage par partage.
 >

@@ -6,6 +6,110 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.293.0] — 2026-12-05 — Moins de code mort, un registre des modèles complet
+
+### Changé
+- **Frontend allégé** : sept composants jamais affichés (anciens explorateur de fichiers, zone de dépôt,
+  navigateur de catégories, barre de recherche, presets de prompt), quatre hooks et leurs tests, la chaîne
+  d'upload d'un store qui n'était plus appelée, et une quinzaine de méthodes d'API sans appelant sont
+  retirés. Aucun écran ne change ; le bundle perd quelques kilo-octets.
+- **Relancer l'extraction** d'une fiche ne tente plus de suivre le job depuis l'écran : l'avancement se lit
+  dans la file des tâches, comme pour les autres traitements.
+- **Deux routes sans client** sont retirées : la navigation dans un connecteur cloud et la purge de
+  l'historique des rapports. La synchronisation d'une seule liste de tâches reste et est documentée.
+
+### Corrigé
+- **Registre des modèles** : la table des regroupements n'était connue de la création du schéma que par un
+  effet de bord d'import. `models/__init__.py` exporte désormais tous les modèles et un test le vérifie dans
+  un processus neuf.
+
+### Pour les développeurs
+- `python scripts/exports_inutilises.py` liste les exports du frontend jamais importés (tient lieu de knip,
+  sortie 1 si la liste n'est pas vide ; `--types`, `--methodes` pour le détail). Les outils de mesure du RAG
+  passent de `backend/utils/` à `backend/outils/`. Plan : `docs/plan-coherence-structure-2026-12.md`, étape 10.
+
+---
+
+## [v1.292.0] — 2026-12-05 — Contenus non fiables : export PDF, archives ZIP, cadre des prompts
+
+### Sécurité
+- **Export PDF** : le rendu n'accède plus à aucune ressource extérieure au document. Un Markdown qui
+  contenait `<img src="file:///…">` ou un `<link rel="attachment">` pouvait faire lire un fichier du serveur
+  par le moteur PDF : toute URL autre que `data:` est désormais refusée, le HTML issu du Markdown est assaini
+  (balises et attributs actifs retirés, liens `http(s)` seulement, images intégrées seulement), le titre est
+  échappé en HTML comme en CSS.
+- **Archives ZIP** : l'antivirus examine l'archive AVANT Tika, comme pour les fichiers simples. Une archive
+  infectée est refusée et supprimée ; une archive que l'antivirus n'a pas pu examiner (trop grosse, service
+  injoignable) est refusée aussi, rien n'est indexé. Le motif est visible dans la file des tâches.
+- **Prompts** : tout contenu venu de l'extérieur (document, mail, page web, fiche de modèle…) est présenté au
+  modèle comme une **donnée non fiable**, entre délimiteurs, avec la consigne de ne jamais suivre une
+  instruction qu'il contiendrait. Le cadre s'ajoute après le texte du prompt, qu'il soit d'origine ou retouché
+  dans Paramètres : une retouche ne peut pas le retirer. Une trentaine de prompts sont couverts (rapport,
+  chat, mails, Q&R, comparatif, grille, modèle, présentation, scans, dossiers, HuggingFace).
+
+### Refus assumés
+- Antivirus **désactivé** par la configuration : les archives passent, mais c'est journalisé à chaque fois.
+- Le cadre des prompts est une couche de défense, pas une garantie : un modèle peut toujours se laisser
+  influencer. Il n'a aucun outil, et rangements comme envois exigent un clic humain.
+
+### Pour les développeurs
+- Nouvelle dépendance `nh3` (assainisseur HTML). Module `services/pdf_securite.py` testable sans WeasyPrint ;
+  le rendu réel est testé dans le conteneur. Plan : `docs/plan-coherence-structure-2026-12.md`, étape 1.
+
+---
+
+## [v1.291.0] — 2026-12-05 — La documentation de pilotage dit vrai : plans, ROADMAP, CLAUDE.md
+
+### Changé (documentation seule, aucun changement de comportement)
+- **Chaque plan** (`docs/plan-*.md`) commence par une ligne « État : terminé vX / en cours / dormant / abandonné ».
+  Sept plans qui affirmaient « rien n'est codé » pour des fonctions en production sont corrigés ; les doublons
+  sont fusionnés (connecteur HuggingFace → catalogue, logs-historique → observabilité, `PLAN-bookstak.md` →
+  `docs/plan-bookstack-socle.md`). `docs/README.md` indexe les plans par thème ; `scripts/verifier-plans.py`
+  échoue si un plan perd sa ligne d'état.
+- **ROADMAP rangée par thème** (Créer, Documents & GED, IA, Rangement, Communication, Personnel & foyer,
+  Intégrations, Sécurité & accès, Système), quatre blocs par thème (Fait / En cours / À faire / Idées), les
+  décisions tranchées en une ligne chacune. Les 47 comptes rendus de séance partent intacts dans
+  `docs/roadmap-archive.md` ; `scripts/compter_roadmap.py` prouve qu'aucune case n'est perdue.
+- **CLAUDE.md** décrit l'application d'aujourd'hui : les modules par thème tels que le menu les range, les
+  sources de vérité (modèles, `init-db.sql`, OpenAPI, `acces.py`) à la place de listes périmées, le flux
+  d'extraction réel (synchro par profil, ClamAV, Tika principal et repli, jobs durables), le compose réel avec
+  le worker, et les règles qui ne vivaient qu'en mémoire (jamais `/v1` d'Ollama, vitest depuis PowerShell,
+  rangements par Thomas, interdiction `services → routers`).
+- **README.md** réécrit au nom de Matothèque (plus de DocFlow, mixtral ni n8n).
+
+### Requalifications assumées dans la ROADMAP
+- SMTP (9 cases de septembre) → fait v1.232/v1.262 ; Mailjet → en cours ; « Regroupement par dossier source »
+  → fait v1.272.0 ; étape 19 des mails → fait v1.277.0.
+
+---
+
+## [v1.290.0] — 2026-12-05 — Le menu rangé par thèmes, comme Paramètres
+
+### Changé
+- **Menu principal par thèmes** : Créer, puis des groupes repliables **Documents** (GED, Scans, Regroupements,
+  Liens, Doublons, Rangement), **Communication** (Mails, Agenda, Tâches, Contacts), **Personnel & foyer**
+  (Dossiers et leur arbre), **Intégrations** (Wiki, HuggingFace) et **Administration** (Administration,
+  Journaux, Paramètres). Le groupe de la page ouverte est toujours déplié ; les autres gardent le choix de
+  chacun. Les libellés sont ceux des thèmes de Paramètres.
+- **Journaux** a enfin une entrée de menu (admin) : il n'était atteignable que depuis Paramètres.
+- **Réception des docs** garde un seul nom et une seule place (Intégrations › Wiki), avec ou sans BookStack.
+- Paramètres : **HuggingFace** passe dans Intégrations, **Demandes Mise à jour internet** dans Sécurité & accès.
+- Le lien vers le dossier « Devenir parent » depuis Paramètres est construit depuis les dossiers existants ;
+  s'il n'est pas installé, c'est dit, au lieu d'un lien mort.
+
+### Refus assumés
+- La page **Administration** reste ouverte au rôle utilisateur : elle porte l'aide à la déclaration
+  (décision v1.147.0). Doublons et Rangement restent réservés aux admins, dans le groupe Documents.
+- Le pied de menu « Ollama · Tika · pgvector », texte figé sans lien avec l'état réel, est retiré : les
+  voyants de l'en-tête font foi.
+
+### Pour les développeurs
+- Le menu est une donnée pure (`components/layout/menuDefinition.ts`) testée contre les routes d'`App.tsx` :
+  une route sans entrée ou une entrée sans route fait échouer la suite. Les 7 thèmes vivent dans
+  `utils/themes.ts`, partagé avec Paramètres. Plan : `docs/plan-coherence-structure-2026-12.md`, étape 7.
+
+---
+
 ## [v1.289.0] — 2026-12-05 — Un traitement par partage : tout, texte sans IA, ou catalogue seul
 
 ### Ajouté

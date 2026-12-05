@@ -405,7 +405,7 @@ async def trier(compte_id, *, appel=None) -> dict:
         categories = texte_categories()
         bilan = {"tries": 0, "proposes": 0, "echecs": 0}
         for m in lot:
-            prompt = prompts.rendre(CLE_PROMPT, categories=categories, exemples=exemples,
+            prompt = prompts.rendre_cadre(CLE_PROMPT, categories=categories, exemples=exemples,
                                     mail=texte_mail(m, c.adresse), texte=textes.get(m.id) or "(texte non lu)")
             try:
                 tri = lire_tri_ia(lire_objet(await (appel or _appel_ollama)(prompt, modele), strict=False))

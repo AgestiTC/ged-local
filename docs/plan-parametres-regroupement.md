@@ -1,4 +1,5 @@
 # Plan — Paramètres : regrouper les sections par thème
+> **État :** terminé (v1.239.0) — Paramètres rangés en 7 thèmes.
 
 > 25/11/2026 · base = `gitea/main` v1.236.0 (`frontend/src/pages/SettingsPage.tsx`, `SETTINGS_SECTIONS`).
 > La branche `feat/ia-geco` est en retard (19 sections) : **travailler dans un worktree neuf tiré de `gitea/main`**.

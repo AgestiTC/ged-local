@@ -276,7 +276,7 @@ async def apprendre(chemin: Path, ollama, model: str, db=None) -> tuple[Grille |
         rappel = ""
         for essai in range(1, ESSAIS + 1):
             try:
-                reponse = await ollama.generate(prompts.rendre("grille.structure", feuille=ws.title, plan=plan,
+                reponse = await ollama.generate(prompts.rendre_cadre("grille.structure", feuille=ws.title, plan=plan,
                                                                rappel=rappel),
                                                 model=model, format="json", num_predict=2_000)
             except Exception as e:  # noqa: BLE001

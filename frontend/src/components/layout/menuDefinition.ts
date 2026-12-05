@@ -1,0 +1,114 @@
+/**
+ * Définition du menu principal — donnée PURE (plan cohérence, étape 7)
+ * ====================================================================
+ * Le menu suit les thèmes de Paramètres (utils/themes.ts). Cette définition n'a aucune dépendance
+ * à React : un test la compare aux routes de App.tsx (chaque page a son entrée, chaque entrée sa page).
+ * Sidebar.tsx n'a plus qu'à la dessiner.
+ *
+ * Un seul nom par page : `/doc-applications` s'appelle « Réception des docs » partout, sous Intégrations › Wiki.
+ */
+import {
+  BookOpen, BookText, BookUser, Boxes, CalendarDays, CheckSquare, Copy, FolderOpen, HardDrive, Layers,
+  LayoutGrid, Library, Link2, Mail, Notebook, PenSquare, ScanLine, ScrollText, Settings, Upload, Wrench,
+  type LucideIcon,
+} from 'lucide-react'
+import { themeParId } from '../../utils/themes'
+
+/** Ce qui conditionne l'affichage : rôle et services configurés. */
+export interface ContexteMenu {
+  admin: boolean
+  bookstack: boolean       // BookStack configuré (lien du wiki connu)
+  huggingface: boolean     // jeton HuggingFace présent
+  pageAdmin: boolean       // liens d'administration ou aide à la déclaration disponibles
+}
+
+export interface SousEntree { to: string; label: string; Icon: LucideIcon; bookstack?: boolean; titre?: string }
+
+export interface EntreeMenu {
+  id: string
+  to: string
+  label: string
+  Icon: LucideIcon
+  /** Réservée aux admins : doit rester alignée sur CHEMINS_ADMIN (utils/acces.ts) — un test le vérifie. */
+  admin?: boolean
+  condition?: 'huggingface' | 'pageAdmin'
+  /** Liens de l'entrée dépliable (Wiki). */
+  sousEntrees?: SousEntree[]
+}
+
+export interface GroupeMenu {
+  id: string
+  libelle: string
+  Icon: LucideIcon
+  /** Groupe sans en-tête ni repli : l'entrée est directement au premier niveau (Créer). */
+  seul?: boolean
+  entrees: EntreeMenu[]
+}
+
+const theme = (id: Parameters<typeof themeParId>[0]) => {
+  const t = themeParId(id)
+  return { libelle: t.libelle, Icon: t.Icon }
+}
+
+export const MENU: readonly GroupeMenu[] = [
+  { id: 'creer', libelle: 'Créer', Icon: PenSquare, seul: true, entrees: [
+    { id: 'creer', to: '/', label: 'Créer', Icon: PenSquare },
+  ] },
+  { id: 'documents', ...theme('documents'), entrees: [
+    { id: 'ged', to: '/ged', label: 'GED', Icon: FolderOpen },
+    { id: 'scans', to: '/scans', label: 'Scans', Icon: ScanLine },
+    { id: 'regroupements', to: '/regroupements', label: 'Regroupements', Icon: Layers },
+    { id: 'liens', to: '/liens', label: 'Liens', Icon: Link2 },
+    { id: 'doublons', to: '/doublons', label: 'Doublons', Icon: Copy, admin: true },
+    { id: 'rangement', to: '/rangement', label: 'Rangement', Icon: HardDrive, admin: true },
+  ] },
+  { id: 'communication', ...theme('communication'), entrees: [
+    { id: 'mails', to: '/mails', label: 'Mails', Icon: Mail },
+    { id: 'agenda', to: '/agenda', label: 'Agenda', Icon: CalendarDays },
+    { id: 'taches', to: '/taches', label: 'Tâches', Icon: CheckSquare },
+    { id: 'contacts', to: '/contacts', label: 'Contacts', Icon: BookUser },
+  ] },
+  { id: 'personnel', ...theme('personnel'), entrees: [
+    { id: 'dossiers', to: '/dossiers', label: 'Dossiers', Icon: Notebook },
+  ] },
+  { id: 'integrations', ...theme('integrations'), entrees: [
+    // Sans BookStack, seule « Réception des docs » subsiste : elle ne dépend pas du wiki pour recevoir.
+    { id: 'wiki', to: '/wiki/livres', label: 'Wiki', Icon: BookOpen, sousEntrees: [
+      { to: '/wiki/livres', label: 'Liste des livres', Icon: Library, bookstack: true },
+      { to: '/wiki', label: 'Publier', Icon: Upload, bookstack: true },
+      { to: '/doc-applications', label: 'Réception des docs', Icon: BookText,
+        titre: 'Docs déposées par les applications : publication dans le wiki, versions' },
+    ] },
+    { id: 'huggingface', to: '/huggingface', label: 'HuggingFace', Icon: Boxes, admin: true, condition: 'huggingface' },
+  ] },
+  { id: 'administration', libelle: 'Administration', Icon: Wrench, entrees: [
+    // Ouverte au rôle utilisateur : la page porte l'aide à la déclaration (décision v1.147.0, MLB y accède).
+    { id: 'admin', to: '/admin', label: 'Administration', Icon: LayoutGrid, condition: 'pageAdmin' },
+    { id: 'logs', to: '/logs', label: 'Journaux', Icon: ScrollText, admin: true },
+    { id: 'settings', to: '/settings', label: 'Paramètres', Icon: Settings, admin: true },
+  ] },
+]
+
+/** Entrées d'un groupe visibles dans ce contexte (rôle, services). Un groupe vide n'est pas dessiné. */
+export function entreesVisibles(groupe: GroupeMenu, ctx: ContexteMenu): EntreeMenu[] {
+  return groupe.entrees
+    .filter(e => (ctx.admin || !e.admin) && (!e.condition || ctx[e.condition]))
+    .map(e => e.sousEntrees ? { ...e, sousEntrees: e.sousEntrees.filter(s => ctx.bookstack || !s.bookstack) } : e)
+    .filter(e => !e.sousEntrees || e.sousEntrees.length > 0)
+}
+
+/** Tous les chemins que le menu propose (entrées + sous-entrées) — pour comparer aux routes. */
+export function cheminsDuMenu(): string[] {
+  return MENU.flatMap(g => g.entrees.flatMap(e => e.sousEntrees ? e.sousEntrees.map(s => s.to) : [e.to]))
+}
+
+/** Une entrée est active sur son chemin et sous ses sous-routes (« / » exclu : il ne couvrirait tout). */
+export function cheminActif(pathname: string, to: string): boolean {
+  return pathname === to || (to !== '/' && pathname.startsWith(to + '/'))
+}
+
+/** La page courante dépend-elle de cette entrée ? (Wiki : toutes ses pages ; Dossiers : tous les dossiers.) */
+export function entreeContient(e: EntreeMenu, pathname: string): boolean {
+  if (e.sousEntrees) return e.sousEntrees.some(s => cheminActif(pathname, s.to)) || pathname.startsWith('/wiki')
+  return cheminActif(pathname, e.to)
+}

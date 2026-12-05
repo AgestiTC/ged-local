@@ -1,5 +1,5 @@
 """Indicateurs de mesure de la récupération (plan prompts/RAG, étape B0)."""
-from utils.mesure_rag import mesurer, rangs
+from outils.mesure_rag import mesurer, rangs
 
 R = [{"id": "a", "nom": "Facture EDF.pdf"}, {"id": "b", "nom": "Bail.pdf"}, {"id": "c", "nom": "Note.docx"}]
 

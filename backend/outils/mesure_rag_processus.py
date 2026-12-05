@@ -5,7 +5,7 @@ Mesure B0 « en processus » (plan prompts + RAG) — sans HTTP ni jeton d'autom
 monte le code d'une branche) : appelle la route de recherche comme le ferait
 `GET /api/search?type=hybrid&limit=20`, en lecture seule.
 
-    python -m utils.mesure_rag_processus /tmp/jeu.json [--fusion rrf] > mesure.json
+    python -m outils.mesure_rag_processus /tmp/jeu.json [--fusion rrf] > mesure.json
 
 Les embeddings des questions sont calculés D'ABORD, avec un délai long, et placés dans le cache
 de la recherche : la mesure juge le CLASSEMENT, pas la latence d'Ollama. (Relevé du 19/11/2026 :
@@ -28,7 +28,7 @@ async def mesurer_jeu(jeu: dict, fusion: str | None = None, limite: int = 20,
     from routers import search as recherche
     from services import fusion_recherche, runtime_config
     from services.ollama_service import OllamaService
-    from utils.mesure_rag import mesurer
+    from outils.mesure_rag import mesurer
 
     async with AsyncSessionLocal() as db:
         await runtime_config.load(db, journal=False)     # adresse d'Ollama / de l'AIGUILLEUR en base

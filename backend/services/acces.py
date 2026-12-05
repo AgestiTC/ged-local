@@ -219,7 +219,7 @@ REGLES: list[tuple[str, str, str]] = [
 
     # — Rapports, prompts, templates, consignes : lecture = utilisateur ; modification = admin —
     ("GET", "/api/rapports", UTILISATEUR), ("GET", "/api/rapports/{rapport_id}", UTILISATEUR),
-    ("*", "/api/rapports/*", ADMIN),                       # purge / suppression de l'historique — prudence
+    ("*", "/api/rapports/*", ADMIN),                       # suppression de l'historique — prudence
     ("GET", "/api/prompts", UTILISATEUR), ("POST", "/api/prompts/relire", UTILISATEUR),
     ("*", "/api/prompts", ADMIN), ("*", "/api/prompts/*", ADMIN),   # gestion des presets (Paramètres) — prudence
     ("GET", "/api/templates", UTILISATEUR), ("GET", "/api/templates/*", UTILISATEUR),

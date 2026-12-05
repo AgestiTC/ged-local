@@ -1,8 +1,7 @@
 # PLAN — Publication centralisée de la documentation vers BookStack
+> **État :** en cours (reste : lot 4, convention propagée par _modele ; lot 5, branchement Sapyn — hors GED-LOCAL). Lots 1 à 3 et 1b codés en v1.57.0 et déployés.
 
-> **État au 18/11/2026** : lots 1 à 3 **déployés** depuis longtemps ; la passerelle publie aussi la doc déposée par le cockpit (v1.192.0) et sert aux propositions de correction (v1.193.0 → v1.195.0). Lots 4 et 5 : hors GED-LOCAL.
-
-> **Statut (MAJ 2026-08-26) : Lots 1→3 + Lot 1b (étagères) + bandeau §6.3 CODÉS (v1.57.0, branche
+> *Mise à jour du 26/08/2026 :* Lots 1→3 + Lot 1b (étagères) + bandeau §6.3 CODÉS (v1.57.0, branche
 > `feat/zip-contenu`).** Lot 1b : la passerelle rattache les livres du manifeste à une étagère
 > (`etagere:` du manifeste), et le menu Wiki regroupe les livres par étagère. Bandeau §6.3 : chaque
 > page publiée est préfixée d'un avertissement « générée automatiquement — ne pas éditer à la main ».
@@ -13,7 +12,7 @@
 > C'est ici que le travail se fait (lots 1 à 3), donc ici que le plan vit.
 > Exemplaire unique : il n'en reste **aucune copie** dans `_modele/`.
 >
-> **Suite directe de [`../PLAN-bookstak.md`](../PLAN-bookstak.md)** : ce
+> **Suite directe de [`plan-bookstack-socle.md`](plan-bookstack-socle.md)** : ce
 > dernier a livré la publication *depuis Matothèque*. Celui-ci ouvre la même
 > plomberie *aux autres projets du workspace*. La table `publications` de son
 > § 6 (backlog Lot 2) devient ici le **lot 1**, sur le chemin critique.
@@ -101,7 +100,7 @@ faire tourner et révoquer. Ça ne tient pas.
 | Compte de service dédié | ✅ en place | `Support-matotheque` (Editor + rôle « API Matotheque » limité à `access-api`) |
 | **Surveillance de dossiers** | ✅ livré | `backend/routers/folders.py` + `services/folder_watcher.py` — chemin, récursif, filtre d'extensions, intervalle de scan |
 | Indexation du wiki **vers** la GED | ✅ livré | `backend/services/wiki_jobs.py` (job `index_wiki`) |
-| Table `publications` (traçabilité) | ❌ **backlog Lot 2** | `PLAN-bookstak.md` § 6 — c'est précisément la pièce qui manque |
+| Table `publications` (traçabilité) | ❌ **backlog Lot 2** | `plan-bookstack-socle.md` § 6 — c'est précisément la pièce qui manque |
 | Étagères (shelves) | ✅ Lot 1b fait (v1.57.0) | lister / créer / rattacher + regroupement menu Wiki |
 | **Authentification entrante de l'API** | ❌ **absente** | aucune garde sur les routers — l'appli est pensée 100 % locale |
 
@@ -189,7 +188,7 @@ une décision de sécurité. Quelques exemples réels, pris ce matin :
 | `sapyn/docs/nginx-security-roadmap.md` | failles connues et non encore corrigées |
 | `sapyn/AUDIT-2026-07-31.md` | 50 constats de sécurité, dont des trous ouverts |
 | `sapyn/PLAN-CORRECTION-AUDIT-2026-07-31.md` | ce qui n'est **pas encore** corrigé, et où |
-| `../PLAN-bookstak.md` | un **token_id BookStack en clair** (ligne 62) |
+| `plan-bookstack-socle.md` | un **token_id BookStack en clair** (ligne 62) |
 
 Un scan aveugle publierait la liste des faiblesses non corrigées d'une appli
 exposée sur Internet, et un identifiant d'API.
@@ -338,7 +337,7 @@ la publication suivante — sans comprendre pourquoi.
 | Lot | Contenu | Faisabilité | Dépend de |
 |---|---|---|---|
 | ~~0~~ | ~~Jeton d'écriture dédié Sapyn~~ | ❌ **abandonné** (décision 26/08) | — |
-| **1** | Table `publications` dans GED-LOCAL | ✅ facile | déjà spécifiée au Lot 2 de `PLAN-bookstak.md` |
+| **1** | Table `publications` dans GED-LOCAL | ✅ facile | déjà spécifiée au Lot 2 de `plan-bookstack-socle.md` |
 | **2** | Authentification entrante de l'API GED-LOCAL | ⚠️ **prérequis de sécurité** | à concevoir (jeton par projet, en base, haché) |
 | **3** | Endpoint passerelle `POST /api/wiki-publish` | ✅ facile | réutilise `ensure_book` / `ensure_chapter` / `update_page` livrés |
 | **4** | Convention `.claude/wiki.yml` + propagation par `_modele` | ✅ moyen | le mécanisme `propagate` existe |
@@ -398,7 +397,7 @@ conception, à traiter au moment du lot concerné :
    seule habilitée à éditer ce fichier.
 
 Et un point sans rapport avec le plan, mais trouvé en l'écrivant :
-**`../PLAN-bookstak.md` ligne 62 contient un `token_id` BookStack en
+**`plan-bookstack-socle.md` ligne 62 contient un `token_id` BookStack en
 clair**, dans un fichier versionné. Ce n'est pas le secret, mais la règle du
 workspace est « aucun secret en clair » — à regarder indépendamment.
 
@@ -409,8 +408,8 @@ workspace est « aucun secret en clair » — à regarder indépendamment.
 | Fait | Où | Vérifié le |
 |---|---|---|
 | BookStack en écriture, helpers idempotents | `backend/services/bookstack_service.py` | 2026-08-26 |
-| Compte `Support-matotheque`, Editor + API | `../PLAN-bookstak.md` § 4 | 2026-08-26 |
-| Table `publications` non faite | `../PLAN-bookstak.md` § 6 | 2026-08-26 |
+| Compte `Support-matotheque`, Editor + API | `plan-bookstack-socle.md` § 4 | 2026-08-26 |
+| Table `publications` non faite | `plan-bookstack-socle.md` § 6 | 2026-08-26 |
 | Surveillance de dossiers livrée, `.md` non indexé | `backend/routers/folders.py` | 2026-08-26 |
 | Pas d'authentification entrante | recherche sur `backend/` — aucune garde sur les routers | 2026-08-26 |
 | Publieur Sapyn idempotent par titre | `sapyn/_local-dev/scripts/push_docs_bookstack.py` | 2026-08-26 |
