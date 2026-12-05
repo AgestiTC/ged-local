@@ -1,10 +1,5 @@
 # Plan — Brancher le Rangement sur les Sources SMB existantes
-
-> **Statut** : plan écrit le 14/11/2026 ; étapes 1 à 7 livrées (v1.179.0 à v1.183.0) ; **étape 8 faite le 15/11/2026** (v1.184.0 outil de bascule, v1.184.1 correctif « @… ») : les trois emplacements de la prod lisent le NAS par SMB, les montages sont retirés (compose, fstab, `mp1`/`mp2` en attente du prochain redémarrage du LXC 102). Demande de Thomas : « idéalement, brancher
-> le Rangement à ce qui existe » — déclarer depuis l'interface les dossiers à inventorier et ranger,
-> sans figer un montage par partage dans le PVE et le compose.
-> Lié à : [plan-integration-rangement-mails.md](plan-integration-rangement-mails.md) (décision n° 5),
-> [plan-partages-nas.md](plan-partages-nas.md) (une entrée par partage sous la source).
+> **État :** terminé (v1.184.1) — étapes 1 à 8.
 
 ## 1. Point de départ
 

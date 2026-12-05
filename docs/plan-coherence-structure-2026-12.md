@@ -1,6 +1,7 @@
 # Plan — Cohérence, structure, sécurité et performance (audit du 05/12/2026)
+> **État :** en cours (étape 4 en cours ; lots A à E, étapes 1 à 3 et 5 à 17, à faire). Code audité : v1.289.0.
 
-> **État : plan écrit, rien n'est codé.** Branche `audit/structure-2026-12` (worktree `c:/tmp/ged-audit`),
+> Branche `audit/structure-2026-12` (worktree `c:/tmp/ged-audit`),
 > code audité = `main` Gitea **v1.289.0**. Cinq relectures en lecture seule (frontend/menus, backend/modules,
 > sécurité, plans/ROADMAP, performance) ont produit les constats ci-dessous ; chaque étape les cite
 > (`fichier:ligne`). Les commandes `/orchestrate` par étape sont en fin de document.

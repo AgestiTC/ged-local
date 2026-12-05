@@ -6,6 +6,31 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.291.0] — 2026-12-05 — La documentation de pilotage dit vrai : plans, ROADMAP, CLAUDE.md
+
+### Changé (documentation seule, aucun changement de comportement)
+- **Chaque plan** (`docs/plan-*.md`) commence par une ligne « État : terminé vX / en cours / dormant / abandonné ».
+  Sept plans qui affirmaient « rien n'est codé » pour des fonctions en production sont corrigés ; les doublons
+  sont fusionnés (connecteur HuggingFace → catalogue, logs-historique → observabilité, `PLAN-bookstak.md` →
+  `docs/plan-bookstack-socle.md`). `docs/README.md` indexe les plans par thème ; `scripts/verifier-plans.py`
+  échoue si un plan perd sa ligne d'état.
+- **ROADMAP rangée par thème** (Créer, Documents & GED, IA, Rangement, Communication, Personnel & foyer,
+  Intégrations, Sécurité & accès, Système), quatre blocs par thème (Fait / En cours / À faire / Idées), les
+  décisions tranchées en une ligne chacune. Les 47 comptes rendus de séance partent intacts dans
+  `docs/roadmap-archive.md` ; `scripts/compter_roadmap.py` prouve qu'aucune case n'est perdue.
+- **CLAUDE.md** décrit l'application d'aujourd'hui : les modules par thème tels que le menu les range, les
+  sources de vérité (modèles, `init-db.sql`, OpenAPI, `acces.py`) à la place de listes périmées, le flux
+  d'extraction réel (synchro par profil, ClamAV, Tika principal et repli, jobs durables), le compose réel avec
+  le worker, et les règles qui ne vivaient qu'en mémoire (jamais `/v1` d'Ollama, vitest depuis PowerShell,
+  rangements par Thomas, interdiction `services → routers`).
+- **README.md** réécrit au nom de Matothèque (plus de DocFlow, mixtral ni n8n).
+
+### Requalifications assumées dans la ROADMAP
+- SMTP (9 cases de septembre) → fait v1.232/v1.262 ; Mailjet → en cours ; « Regroupement par dossier source »
+  → fait v1.272.0 ; étape 19 des mails → fait v1.277.0.
+
+---
+
 ## [v1.290.0] — 2026-12-05 — Le menu rangé par thèmes, comme Paramètres
 
 ### Changé

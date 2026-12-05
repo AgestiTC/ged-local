@@ -1,12 +1,6 @@
 # Plan — Réorganisation du NAS-MATO (partages, comptes, groupes, homes)
-
-> **Statut** : proposition, rien n'est appliqué. Relevé fait le 13/11/2026 en lecture seule
-> (annexe A, 1 339 lignes) sur DSM **7.4.1**, volume Btrfs de 21 To **rempli à 82 %**.
-> Point de vue : architecture et administration système. Le pendant côté GED est
-> `docs/plan-partages-nas.md` (décisions P1 à P8) : les deux avancent ensemble, voir le § 8.
->
-> **Reste à relever** (annexe B) : volumes par partage et par home, instantanés, détail des
-> 17 tâches planifiées, tâches Hyper Backup, chemins du NAS utilisés par les piles Docker.
+> **État :** terminé (v1.289.0) — réalisé via plan-partages-nas : fusion home → homes/Tom (04/12/2026), bascule svc-ged (05/12/2026).
+> **Réalisé via [plan-partages-nas.md](plan-partages-nas.md)** : la fusion `home` → `homes/Tom` a été appliquée en production le 04/12/2026 (étape 5 de ce plan-là, outil en v1.287.0), et la source GED lit désormais le NAS avec le compte `svc-ged` depuis le 05/12/2026 (étape 8). Ce document reste le relevé d'origine : ne pas le réappliquer sans relire plan-partages-nas.
 
 ---
 

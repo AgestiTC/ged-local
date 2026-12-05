@@ -1,12 +1,5 @@
 # Plan — Un seul explorateur de dossiers (maquette A)
-
-> **Statut : ✅ étapes 1 à 5 livrées en v1.272.0 (29/11/2026)** — maquettes B, C et Doublons pour plus tard. *(Avant : plan écrit, rien n'est codé)* (demande de Thomas le 28/11/2026 : « unifier la navigation
-> des dossiers… dans Rangement j'aime bien le rendu visuel de la colonne de droite, à garder »).
-> Maquettes : <https://claude.ai/artifact/NgXTuya5kQLHYnvPeoVWFg> — **Thomas a choisi la maquette A**.
-> Format pensé pour `/ecc:plan-orchestrate docs/plan-explorateur-dossiers.md` : une étape = un
-> objectif, des fichiers, des tests, un critère de fin.
->
-> ⚠️ **Partir de `main`** : le module Rangement (`CarteInventaire.tsx`) n'existe pas sur `feat/ia-geco`.
+> **État :** terminé (v1.272.0) — étapes 1 à 5 ; maquettes B, C et Doublons reportées.
 
 ## Constat (relevé du 28/11/2026)
 

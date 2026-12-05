@@ -1,7 +1,5 @@
 # Plan — séries imbriquées, bouton « Renommer » depuis la Carte, saisie de dossier (Rangement)
-
-> **État (24/11/2026)** : étapes 0 à 3 codées sur `feat/rangement-series-imbriquees` (tests verts) ;
-> étape 4 = revue + vérification dans l'appli, puis livraison.
+> **État :** terminé (v1.216.0).
 
 > Demande de Thomas, 24/11/2026. Constat : sur Rangement › Carte, le panneau « Noms de fichiers »
 > affiche 489 mal nommés dans `Series/NCIS`, mais rien n'y mène au renommage (Plan de classement).

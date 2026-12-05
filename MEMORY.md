@@ -1,4 +1,4 @@
-# MEMORY.md — DocFlow AI
+# MEMORY.md — Matothèque
 
 ## Identité du projet
 

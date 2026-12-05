@@ -1,19 +1,52 @@
 # CLAUDE.md — Projet Matothèque (repo AgestiTC/ged-local · ex-« DocFlow AI »)
 
 > **Nommage** : marque produit = **Matothèque** · repo Git = `AgestiTC/ged-local` ·
-> identifiants techniques (DB, images GHCR) restés `docflow-*`. Aligné sur le modèle
+> identifiants techniques (base, images `docflow-*` du registre Gitea) restés `docflow-*`. Aligné sur le modèle
 > docker AgestiTC. Plan & avancement : [ROADMAP.md](ROADMAP.md).
 
 ## 🎯 Vue d'ensemble du projet
 
-**Matothèque** est une plateforme locale de gestion documentaire intelligente composée de deux modules principaux :
+**Matothèque** est une application **locale** de gestion documentaire et d'assistance du foyer : GED et
+recherche hybride (plein texte + sémantique), rapports rédigés par une IA locale (Ollama), sources NAS/SMB,
+doublons, antivirus, mails, agendas, contacts, tâches et dossiers du foyer. Elle tourne sur le LXC « docker ».
 
-1. **Rapports** — Génération automatique de rapports/classements (libre, template, comparatif) à partir de documents (PDF, PPTX, PPSX, DOCX, XLSX, ZIP…) via IA locale
-2. **GED** — Gestion Électronique de Documents locale avec recherche hybride (full-text + sémantique)
+Le menu, Paramètres et la ROADMAP partagent les mêmes **thèmes** (`frontend/src/utils/themes.ts`). Les modules
+ci-dessous suivent le menu de la v1.290.0 (`frontend/src/components/layout/menuDefinition.ts`). `*` = administrateur.
+Le renvoi « §n » désigne la section n de l'index [docs/README.md](docs/README.md), qui recense les plans par thème.
 
-S'y ajoutent : **Sources NAS/SMB** (indexer les partages), **Doublons** (détection + quarantaine),
-**Antivirus** (ClamAV à l'indexation), **Administration des modèles IA**. Le tout **local par
-défaut**, IA via Ollama.
+### Créer
+- **Créer** (`/`) : rapports rédigés, remplissage de modèle .docx, courrier, classement, tableau comparatif (Excel),
+  tuto wiki, « Créer une musique », « Créer une vidéo » (modes de `components/reports/OutputMode.tsx`). Présentations
+  (`routers/presentations.py`, visionneuse `/presentation/:id`) et projets (`routers/projets.py`) s'y rattachent. §1
+
+### Documents
+- **GED** (`/ged`) : recherche hybride, navigation, fiches, versions. §2
+- **Scans** (`/scans`), **Regroupements** (`/regroupements`), **Liens** (`/liens`). §2
+- **Doublons\*** (`/doublons`) : détection et quarantaine ; une copie est une fiche liée (`doublon_de`). §2
+- **Rangement\*** (`/rangement`) : inventaire du NAS et plans de rangement, exécutés depuis l'application et l'agent de
+  poste (`agent/`, Go). §4
+
+### Communication
+- **Mails** (`/mails`, `/mails/boites`) : boîtes, relève, réponse, pièces jointes rangées en GED. §5
+- **Agenda** (`/agenda`) : agendas CalDAV et iCal, jalons. §5
+- **Tâches** (`/taches`), **Contacts** (`/contacts`). §5
+
+### Personnel & foyer
+- **Dossiers** (`/dossiers`, `/dossiers/:slug`) : « Devenir parent », « Mon bébé », « Employer chez soi » (emploi à
+  domicile, profils CESU), congés (`services/conges/`), fiscalité (`services/fiscalite/`), maison et Home Assistant
+  (`routers/maison.py`), briefing du jour (`routers/briefing.py`), podcasts (ressources de type `podcast`). §6
+
+### Intégrations
+- **Wiki** (`/wiki/livres`, `/wiki`) : livres BookStack, publication. §7
+- **Réception des docs** (`/doc-applications`) : docs déposées par les applications. §7
+- **HuggingFace\*** (`/huggingface`, si un jeton est présent). §7
+- **Connecteurs cloud** (Google Drive, WebDAV, Synology : `routers/connectors.py`) et **reMarkable** : comptes réglés
+  dans Paramètres. §7
+
+### Administration
+- **Administration** (`/admin`) : liens d'administration et aide à la déclaration (visible au rôle utilisateur). §9
+- **Journaux\*** (`/logs`) : journal de l'application. §9
+- **Paramètres\*** (`/settings`) : réglages par thème. §9
 
 > **Une seule sortie de contenu vers Internet existe : l'IA GECO** *(v1.168.0)*. Bouton
 > « IA LOCAL / IA GECO » de l'en-tête, **éteint par défaut**, réservé à l'**administrateur**
@@ -25,6 +58,7 @@ défaut**, IA via Ollama.
 
 ---
 
+
 ## 🏗️ Stack technique
 
 ### Infrastructure existante (déjà installée)
@@ -33,7 +67,6 @@ défaut**, IA via Ollama.
 |-----------|------|----------------|
 | **Ollama** | Serveur LLM local | `http://localhost:11434` |
 | **Apache Tika** | Extraction de texte/métadonnées de tous formats | `http://localhost:9998` |
-| **Open-WebUI** | Chat IA (usage séparé, pas dans ce projet) | `http://localhost:3000` |
 
 ### Modèles Ollama disponibles
 
@@ -48,7 +81,7 @@ défaut**, IA via Ollama.
 | `llama3.1:latest` (8B, 4,9 Go) | **Modèle par défaut** : chat, enrichissement, résumés. **Plus épinglé depuis le 09/10/2026** (`ollama_pinned_model` vide) : JARVIS est passé sur `ministral-3:14b` le 01/10, et l'épinglage évinçait son vrai modèle. | ✅ |
 | `qwen2.5vl:7b` (6,0 Go) | **Vision** (`vision_model`) : description d'images, OCR de secours. Supprimé par erreur le 15/09 → **vision en panne, sans message** ; réinstallé. | ✅ |
 | `qwen3-embedding:8b` (4,7 Go, 4096d) | **Embeddings GED** — cœur de la recherche sémantique. | ✅ |
-| `nomic-embed-text:latest` (274 Mo) | **Repli** des embeddings (`OLLAMA_MODEL_EMBEDDING_FALLBACK`) — compte comme utilisé. | ✅ |
+| `nomic-embed-text:latest` (274 Mo) | **Pas de repli des vecteurs** : `services/embedding_service.py` refuse de basculer dessus (autres dimensions, autre espace). Le réglage `OLLAMA_MODEL_EMBEDDING_FALLBACK` (`config.py` : `ollama_model_embedding_fallback`) n'est lu que par le diagnostic. À garder installé. | ✅ |
 | `qwen3.6-uncensored:35b-a3b-q4` (MoE 34.7B, 8/256 experts actifs, Q4_K_M, 22 Go) | Non câblé dans Matothèque (usage direct hors app). Déborde de la VRAM mais reste à **25,3 tok/s** : un MoE n'active qu'une fraction de ses poids. | ➖ |
 
 > **Un dense de 27B et plus ne tient pas** sur 16 Go (~16,5 Gio de poids) : viser un MoE, ou du
@@ -60,7 +93,7 @@ défaut**, IA via Ollama.
 > silence. *Paramètres › Services & modèles IA › **Mettre à jour le tableau*** recalcule le
 > tableau comparatif et les recommandations par usage depuis les modèles réellement installés.
 
-> **🔀 Passerelle IA locale (partagée, à venir)** — Ollama est **mutualisé** avec d'autres projets
+> **🔀 Passerelle IA locale (partagée)** — Ollama est **mutualisé** avec d'autres projets
 > (ex. FOULEE, cf. [[ollama-partage-foulee-convention]]). Plutôt que chaque app réimplémente routage /
 > fallback / keep-alive / file GPU, une **passerelle IA locale** centralisera « quel modèle, pourquoi »,
 > la **priorité GPU** (interactif > batch) et l'**observabilité** — tout en **garantissant le 100 % local**
@@ -69,15 +102,17 @@ défaut**, IA via Ollama.
 > la logique de routage (`runtime_config.model_for` + fallback famille) sert de **blueprint**, en sera le
 > **1ᵉʳ client**. Conception détaillée : **[docs/passerelle-ia-locale.md](docs/passerelle-ia-locale.md)**.
 
-### Stack à mettre en place
+### Stack en place
 
 | Composant | Rôle |
 |-----------|------|
-| **PostgreSQL 16 + pgvector** | Base de données : documents, métadonnées, embeddings vectoriels |
-| **FastAPI (Python 3.11+)** | API backend / orchestrateur |
-| **React 18 + TypeScript + Vite** | Interface web |
-| **TailwindCSS** | Styling |
-| **Docker Compose** | Déploiement de l'ensemble |
+| **PostgreSQL 16 + pgvector** (`pgvector/pgvector:pg16`) | Base : documents, métadonnées, embeddings, file de jobs, configuration |
+| **FastAPI 0.111 (Python 3.11) + SQLAlchemy 2.0 async** | API (`uvicorn --workers 2`) et worker dédié (`worker.py`) |
+| **React 18 + TypeScript + Vite 5** | Interface web (`frontend/`) |
+| **TailwindCSS 3, Zustand 4, TanStack Query 5** | Style, état, appels API |
+| **Apache Tika 4.0.0-full** | Extraction de texte, OCR fra+eng |
+| **ClamAV** | Antivirus à l'indexation |
+| **Docker Compose** | Déploiement (cf. section Services) |
 
 ---
 
@@ -130,468 +165,177 @@ défaut**, IA via Ollama.
 ```
 
 ---
-
 ## 📁 Structure du projet
 
-```
-matothèque/   (repo AgestiTC/ged-local · marque « Matothèque » · images GHCR docflow-*)
-├── VERSION                       # source de vérité version (→ /api/version)
-├── docker-compose.yml            # PROD : init + postgres + tika + clamav 🆕 + backend + frontend
-├── docker-compose.dev.yml        # DEV « tout en conteneurs » (Dockerfile.dev + hot-reload) 🆕
-├── docker-compose.nas.yml        # déploiement NAS (images GHCR)
-├── CLAUDE.md · MEMORY.md · README.md · README-UTILISATEUR.md 🆕 · DEVELOPMENT.md 🆕 · ROADMAP.md 🆕 · CHANGELOG.md
-├── .claude/hooks/                # hooks versionnés : session-start-pull / security-check / end-warn 🆕
-├── .github/                      # CI : build-push (tag-driven + verify) · security-audit · dependabot 🆕
-├── scripts/                      # release · check-image-ready · validate · security-audit (.ps1) 🆕 · init-db.sql · seed-prompts.json
-│
-├── backend/                      # API FastAPI
-│   ├── Dockerfile · Dockerfile.dev 🆕 · requirements.txt
-│   ├── main.py · config.py · database.py · logger.py
-│   ├── models/                   # SQLAlchemy : document, metadata, embedding, version, template, job, prompt, folder
-│   │   ├── config.py             # 🆕 config en base (URLs services, modèle par défaut)
-│   │   └── source.py             # 🆕 sources de fichiers (local | smb, identifiants chiffrés)
-│   ├── services/                 # tika, ollama, extraction, embedding, search, report_generator, template_filler, export, folder_watcher, ged
-│   │   ├── crypto.py             # 🆕 Fernet — chiffrement des secrets en base
-│   │   ├── runtime_config.py     # 🆕 surcharge de config à chaud (base > env)
-│   │   ├── smb_service.py        # 🆕 client SMB (pysmb) : partages / browse / fetch
-│   │   ├── duplicate_service.py  # 🆕 détection de doublons (scan disque)
-│   │   └── clamav_service.py     # 🆕 antivirus (scan à l'indexation)
-│   ├── routers/                  # extract, generate, documents, search, export, folders, templates, upload, prompts, compare
-│   │   ├── sources.py            # 🆕 /api/sources (CRUD, test, shares, browse, index)
-│   │   ├── duplicates.py         # 🆕 /api/duplicates (scan, quarantine)
-│   │   └── system.py             # 🆕 /api/version · /api/logs/tail · /api/system/{config,models,services,test}
-│   ├── utils/ (chunker, file_utils, hash_utils) · tests/ · alembic/
-│
-├── frontend/                     # React 18 + Vite + Tailwind
-│   ├── Dockerfile · Dockerfile.dev 🆕 · vite.config.ts · .env.development 🆕
-│   └── src/
-│       ├── api/ (client.ts · index.ts : documents, sources 🆕, duplicates 🆕, system 🆕, …)
-│       ├── components/
-│       │   ├── layout/ · files/ · reports/ (+ GroupBuilder, CompareProgress) · common/
-│       │   └── ged/ (SearchBar, DocumentCard, TagManager, CategoryBrowser, VersionHistory, SourcesManager 🆕)
-│       ├── hooks/ · stores/ (Zustand) · types/
-│       └── pages/ (ReportsPage · GEDPage · SettingsPage · DuplicatesPage 🆕)
-│
-├── storage/ (documents, uploads, exports, templates, tika-config) · data/ (postgres, clamav 🆕)
-└── ant-tool/   (gitignoré — prototype PowerShell de référence, cf. docs/plan-reorganisation-arborescence.md)
-```
+**Source de vérité : le dépôt**, pas cette liste. Comptes relevés sur le code v1.290.0 (05/12/2026) :
+60 routeurs, 96 modules de services au premier niveau (176 fichiers sous-paquets compris), 48 fichiers de
+modèles, 26 pages.
 
-> 🆕 = ajouté depuis la refonte Matothèque (sources NAS/SMB, antivirus, doublons, admin modèles,
-> docker de dev, alignement modèle AgestiTC). Détail des chantiers : [ROADMAP.md](ROADMAP.md).
+```
+matothèque/   (repo AgestiTC/ged-local · marque « Matothèque » · images docflow-* sur le registre Gitea)
+├── VERSION                       # version de l'application (→ /api/version)
+├── docker-compose.yml            # compose de référence : init, postgres, tika, clamav, backend, worker, frontend
+├── docker-compose.proxmox.yml    # PROD (LXC « docker ») : images Gitea, worker dédié, mot de passe DB en fichier
+├── docker-compose.dev.yml        # DEV « tout en conteneurs » (hot-reload)
+├── docker-compose.nas.yml        # déploiement NAS
+├── CLAUDE.md · MEMORY.md · README.md · README-UTILISATEUR.md · DEVELOPMENT.md · ROADMAP.md · CHANGELOG.md
+├── .claude/                      # commandes, skills, hooks (session-start-pull, security-check, session-end-warn)
+├── .github/                      # workflows GitHub : vestige, le registre est Gitea (cf. Déploiement)
+├── agent/                        # agent de poste (Go) du Rangement : inventaire, empreintes, service Windows
+├── scripts/                      # deployer, verifier-deploiement, release, validate, security-audit, e2e-modules/, e2e-auth/
+├── docs/                         # plans (index : docs/README.md), roadmap-archive.md, api.md
+├── storage/ · secrets/ · data/ · logs/   # exécution : contenus ignorés par git (storage/, secrets/)
+│
+├── backend/                      # API FastAPI + worker
+│   ├── main.py · worker.py · config.py · database.py · logger.py
+│   ├── models/                   # 48 fichiers SQLAlchemy (document, metadonnees, embedding, job, source, config, mail, rangement…)
+│   ├── services/                 # logique métier : 96 modules + sous-paquets
+│   │   ├── acces.py · jetons_api.py            # contrôle d'accès, jetons d'automates
+│   │   ├── job_worker.py · job_handlers.py     # file de jobs en base, handlers
+│   │   ├── extraction.py · tika_service.py · clamav_service.py · embedding_service.py · ollama_service.py
+│   │   ├── sync_service.py · sources_partages.py · runtime_config.py
+│   │   └── agenda/ conges/ connectors/ contacts/ dav/ emploi_domicile/ fiscalite/ mail/ rangement/ taches/
+│   ├── routers/                  # 60 routeurs, préfixe /api (liste exacte : ce dossier et /api/docs)
+│   ├── utils/                    # chunker, hash_utils, vectors, json_ia… · outils/ (CLI : auth, fusion_partages, rangement_smb)
+│   ├── alembic/                  # 8 révisions, non jouées en prod (cf. Schéma) · tests/ (pytest)
+│
+└── frontend/src/                 # React 18 + TypeScript + Vite + Tailwind
+    ├── App.tsx (routes) · components/layout/menuDefinition.ts (menu par thèmes)
+    ├── api/ · hooks/ (8) · stores/ (Zustand, 13) · types/ · __tests__/ (vitest)
+    ├── pages/                    # 26 pages
+    ├── components/               # 20 dossiers : admin, agenda, auth, briefing, common, contacts, dossiers, explorateur,
+    │                             # files, ged, ia, layout, logs, mails, rangement, reports, settings, taches, wiki
+    └── utils/                    # 41 modules : themes, acces, uuid, clipboard, commandeIndisponible…
+```
 
 ---
 
 ## 🗄️ Schéma de base de données
 
-### PostgreSQL + pgvector
+**Source de vérité** : `backend/models/` (SQLAlchemy) et `scripts/init-db.sql` (8 tables de départ). Il n'y a pas
+de DDL à recopier ici. Au démarrage, `database.py` crée les tables manquantes (`create_all`) et ajoute les colonnes
+à chaud (`ALTER TABLE … ADD COLUMN IF NOT EXISTS`, verrou court). **Alembic** (`backend/alembic/`, 8 révisions, la
+dernière du 07/09/2026) n'est pas joué par la prod : aucun compose de prod ne lance `alembic upgrade head`.
 
-```sql
--- Activer pgvector
-CREATE EXTENSION IF NOT EXISTS vector;
-CREATE EXTENSION IF NOT EXISTS pg_trgm; -- Pour la recherche full-text rapide
+Décompte : **85 tables** = 76 modèles ORM + 9 tables `inv_*` créées en SQL brut (`models/inventaire.py`).
 
--- Table principale des documents
-CREATE TABLE documents (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    chemin TEXT NOT NULL,                    -- Chemin absolu du fichier source
-    nom TEXT NOT NULL,                       -- Nom du fichier
-    extension TEXT NOT NULL,                 -- pdf, docx, pptx, xlsx, zip...
-    type_mime TEXT,                          -- Retourné par Tika
-    hash_sha256 TEXT NOT NULL,              -- Pour déduplication et versioning
-    taille_octets BIGINT,
-    date_import TIMESTAMPTZ DEFAULT NOW(),
-    date_modification_fichier TIMESTAMPTZ,  -- Date de modif du fichier source
-    date_derniere_extraction TIMESTAMPTZ,
-    texte_extrait TEXT,                     -- Texte brut extrait par Tika
-    tika_metadata JSONB,                    -- Métadonnées brutes Tika (JSON)
-    statut TEXT DEFAULT 'pending',          -- pending, extracted, enriched, error
-    erreur TEXT,                            -- Message d'erreur si échec
-    source TEXT DEFAULT 'watch',            -- watch (dossier surveillé), upload, drag_drop
-    created_at TIMESTAMPTZ DEFAULT NOW(),
-    updated_at TIMESTAMPTZ DEFAULT NOW()
-);
-
-CREATE INDEX idx_documents_hash ON documents(hash_sha256);
-CREATE INDEX idx_documents_chemin ON documents(chemin);
-CREATE INDEX idx_documents_statut ON documents(statut);
-CREATE INDEX idx_documents_nom_trgm ON documents USING gin(nom gin_trgm_ops);
-CREATE INDEX idx_documents_texte_fts ON documents USING gin(to_tsvector('french', texte_extrait));
-
--- Métadonnées enrichies par l'IA
-CREATE TABLE metadonnees_ia (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    document_id UUID REFERENCES documents(id) ON DELETE CASCADE,
-    categorie TEXT,                          -- Catégorie déterminée par le LLM
-    sous_categorie TEXT,
-    tags TEXT[],                             -- Tags extraits par le LLM
-    resume TEXT,                             -- Résumé auto-généré
-    langue TEXT,                             -- Langue détectée
-    entites JSONB,                          -- Entités extraites : {personnes:[], dates:[], lieux:[], organisations:[]}
-    mots_cles TEXT[],                       -- Mots-clés extraits
-    niveau_confidentialite TEXT DEFAULT 'normal', -- normal, confidentiel, restreint
-    modele_utilise TEXT,                    -- Nom du modèle Ollama utilisé
-    created_at TIMESTAMPTZ DEFAULT NOW(),
-    UNIQUE(document_id)
-);
-
-CREATE INDEX idx_meta_categorie ON metadonnees_ia(categorie);
-CREATE INDEX idx_meta_tags ON metadonnees_ia USING gin(tags);
-
--- Embeddings vectoriels pour la recherche sémantique
-CREATE TABLE embeddings (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    document_id UUID REFERENCES documents(id) ON DELETE CASCADE,
-    chunk_index INTEGER NOT NULL,           -- Index du chunk dans le document
-    chunk_text TEXT NOT NULL,               -- Texte du chunk
-    embedding vector(4096),                 -- Vecteur (qwen3-embedding:8b = 4096 dims)
-    modele_embedding TEXT DEFAULT 'qwen3-embedding:8b',
-    created_at TIMESTAMPTZ DEFAULT NOW()
-);
-
-CREATE INDEX idx_embeddings_document ON embeddings(document_id);
--- ⚠️ pgvector n'indexe PAS au-delà de 2000 dims (HNSW comme ivfflat) : la colonne 4096d n'est pas
--- indexée. La recherche passe par `embedding_small` (préfixe Matryoshka 1024d, index HNSW créé
--- à chaud par job_worker.py), avec repli sur un scan complet 4096d tant que l'index n'est pas prêt.
-
--- Historique des versions de documents
-CREATE TABLE versions (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    document_id UUID REFERENCES documents(id) ON DELETE CASCADE,
-    numero_version INTEGER NOT NULL,
-    hash_sha256 TEXT NOT NULL,
-    taille_octets BIGINT,
-    date_detection TIMESTAMPTZ DEFAULT NOW(),
-    diff_resume TEXT,                       -- Résumé des changements par le LLM
-    chemin_archive TEXT                     -- Chemin vers la version archivée si conservée
-);
-
-CREATE INDEX idx_versions_document ON versions(document_id);
-
--- Templates de documents (pour le remplissage)
-CREATE TABLE templates (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    nom TEXT NOT NULL,
-    description TEXT,
-    type TEXT NOT NULL,                     -- docx, pdf
-    chemin_fichier TEXT NOT NULL,           -- Chemin vers le fichier template
-    champs JSONB,                          -- Liste des champs à remplir [{nom, type, description}]
-    created_at TIMESTAMPTZ DEFAULT NOW(),
-    updated_at TIMESTAMPTZ DEFAULT NOW()
-);
-
--- Prompts pré-enregistrés
-CREATE TABLE prompts_presets (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    nom TEXT NOT NULL,
-    description TEXT,
-    prompt_text TEXT NOT NULL,
-    categorie TEXT,                         -- rapport, classement, extraction, analyse
-    modele_prefere TEXT,                    -- Modèle Ollama recommandé
-    created_at TIMESTAMPTZ DEFAULT NOW()
-);
-
--- File d'attente des jobs
-CREATE TABLE jobs (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    type TEXT NOT NULL,                     -- extraction, enrichissement, rapport, embedding
-    statut TEXT DEFAULT 'pending',          -- pending, running, completed, failed
-    document_id UUID REFERENCES documents(id),
-    parametres JSONB,                       -- Paramètres du job
-    resultat JSONB,                         -- Résultat du job
-    erreur TEXT,
-    created_at TIMESTAMPTZ DEFAULT NOW(),
-    started_at TIMESTAMPTZ,
-    completed_at TIMESTAMPTZ
-);
-
-CREATE INDEX idx_jobs_statut ON jobs(statut);
-CREATE INDEX idx_jobs_type ON jobs(type);
-
--- Dossiers surveillés
-CREATE TABLE dossiers_surveilles (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    chemin TEXT NOT NULL UNIQUE,
-    nom_affichage TEXT,
-    actif BOOLEAN DEFAULT true,
-    recursive BOOLEAN DEFAULT true,         -- Surveiller les sous-dossiers
-    extensions_filtrees TEXT[],             -- Filtrer par extension (null = tout)
-    intervalle_scan_secondes INTEGER DEFAULT 300,  -- 5 min par défaut
-    dernier_scan TIMESTAMPTZ,
-    created_at TIMESTAMPTZ DEFAULT NOW()
-);
-```
+Invariants à ne pas casser :
+- **`documents`** : `hash_sha256` est **non unique** (index `idx_documents_hash`). Une copie = une fiche, liée par
+  `doublon_de` (texte et métadonnées repris, pas les embeddings). Statuts : `pending`, `extracted`, `enriched`,
+  `error`, `catalogued`, `absent`. Texte plafonné à `extraction.TEXTE_MAX` = 800 000 caractères : au-delà, la colonne
+  `tsv` (tsvector **générée**, français, 1 Mo) fait échouer l'INSERT.
+- **`embeddings`** : `embedding` = `HALFVEC(4096)` (demi-précision depuis le 29/09/2026), **non indexé** : pgvector
+  n'indexe pas au-delà de 2000 dimensions. `embedding_small` = `HALFVEC(1024)`, préfixe Matryoshka : c'est lui que
+  l'index HNSW `idx_embeddings_small_hnsw` indexe, créé à chaud par le worker. Tant qu'il n'existe pas, la recherche
+  repasse sur un scan 4096d. Un document n'a que les vecteurs d'un seul modèle (`qwen3-embedding:8b`).
+- **`jobs`** : file durable. Un worker prend un job `pending` par `SELECT … FOR UPDATE SKIP LOCKED`, FIFO par classe
+  (`gpu`, `io`, `fond`) et par priorité de type (`job_worker.priorite`). Un job `running` orphelin est remis en attente.
+- **`config`** : valeurs en base qui surchargent l'environnement (`services/runtime_config.py` : base > env).
+- **`sources` / `source_partages`** : `usage` = `ged` ou `rangement` (une source du Rangement ne sert jamais à la GED) ;
+  profil par partage (`complet`, `sans_ia`, `catalogue`, `services/sources_partages.py`).
+- **`inv_*`** : SQL brut, hors ORM (`models/inventaire.py`).
 
 ---
 
-## 🔌 API Endpoints détaillés
+## 🔌 API
 
-### Extraction & Upload
-
-```
-POST   /api/upload                    # Upload fichier(s) — supporte multipart + drag & drop
-POST   /api/upload/folder             # Upload dossier complet (drag & drop dossier)
-POST   /api/upload/zip                # Upload ZIP → extraction automatique
-POST   /api/extract/{document_id}     # Relancer l'extraction d'un document
-GET    /api/extract/status/{job_id}   # Statut d'un job d'extraction
-```
-
-### Documents (CRUD)
-
-```
-GET    /api/documents                 # Liste documents (pagination, filtres)
-GET    /api/documents/{id}            # Détail d'un document
-GET    /api/documents/{id}/text       # Texte extrait
-GET    /api/documents/{id}/metadata   # Métadonnées IA
-GET    /api/documents/{id}/versions   # Historique versions
-DELETE /api/documents/{id}            # Supprimer un document de l'index
-```
-
-### Génération de rapports
-
-```
-POST   /api/generate/report           # Générer un rapport libre
-  Body: {
-    document_ids: string[],           # Documents sélectionnés
-    prompt: string,                   # Prompt utilisateur
-    model: string,                    # Modèle Ollama (vide = « Auto » : usage_models.rapport)
-    output_format: "markdown" | "text"
-  }
-
-POST   /api/generate/fill-template    # Remplir un template
-  Body: {
-    document_ids: string[],
-    template_id: string,
-    instructions: string,             # Instructions supplémentaires
-    model: string
-  }
-
-GET    /api/generate/status/{job_id}  # Statut de la génération
-GET    /api/generate/stream/{job_id}  # Stream SSE du rapport en cours
-```
-
-### Export
-
-```
-POST   /api/export/pdf                # Exporter en PDF
-  Body: { content: string, title: string }
-
-POST   /api/export/docx               # Exporter en DOCX
-  Body: { content: string, title: string }
-```
-
-### Recherche (GED)
-
-```
-GET    /api/search?q=...&type=hybrid  # Recherche hybride (full-text + sémantique)
-GET    /api/search?q=...&type=text    # Recherche full-text uniquement
-GET    /api/search?q=...&type=semantic # Recherche sémantique uniquement
-GET    /api/search/tags               # Liste tous les tags
-GET    /api/search/categories         # Liste toutes les catégories
-```
-
-### Dossiers surveillés
-
-```
-GET    /api/folders                    # Liste dossiers surveillés
-POST   /api/folders                   # Ajouter un dossier à surveiller
-PUT    /api/folders/{id}              # Modifier config surveillance
-DELETE /api/folders/{id}              # Retirer un dossier
-POST   /api/folders/{id}/scan         # Forcer un scan immédiat
-GET    /api/folders/browse?path=...   # Naviguer dans le système de fichiers
-```
-
-### Templates
-
-```
-GET    /api/templates                 # Liste templates disponibles
-POST   /api/templates                 # Upload nouveau template
-GET    /api/templates/{id}            # Détail template + champs détectés
-DELETE /api/templates/{id}            # Supprimer template
-```
-
-### Prompts pré-enregistrés
-
-```
-GET    /api/prompts                   # Liste prompts presets
-POST   /api/prompts                   # Créer un preset
-PUT    /api/prompts/{id}              # Modifier
-DELETE /api/prompts/{id}              # Supprimer
-```
+- Toutes les routes sont sous **`/api`** (`main.py`, `API_PREFIX`). Documentation OpenAPI : **`/api/docs`** (et
+  `/api/redoc`, `/api/openapi.json`), **réservée aux administrateurs**. Le détail des routes n'est pas recopié ici :
+  la référence est `docs/api.md` et OpenAPI (501 décorateurs de route relevés dans `backend/routers/` le 05/12/2026).
+- **Contrôle d'accès central** : `backend/services/acces.py`, middleware branché sur toute l'application.
+  `REGLES` = (méthode, chemin, rôle) ; la **première** règle qui correspond gagne. Une route qu'aucune règle ne couvre
+  est traitée comme admin (échec fermé) et fait échouer `tests/test_auth_protection.py`. Une erreur de lecture de
+  l'identité répond 503, jamais « ouvert ». Les écritures avec cookie de session passent par le contrôle CSRF. La
+  liste des routes sans session est une liste blanche de chemins **exacts**, jamais par préfixe.
+- **Rôles** : `admin` et `utilisateur`. L'utilisateur atteint la GED, la recherche, Créer, Dossiers et le wiki. Sont
+  réservés à l'admin : configuration, suppressions définitives, journaux, identifiants, sources, maintenance et données
+  personnelles sensibles. Le contrôle est désactivé par défaut (`oidc_service.auth_active()`) : comportement historique.
+- **Jetons d'automates** (en-tête `Authorization: Bearer`, `services/jetons_api.py`), chacun plafonné :
+  - jeton d'automate admin (`/api/auth/jetons`) : jamais vers la fiscalité, l'emploi à domicile, les congés, la maison
+    ni l'authentification (`INTERDIT_AUX_JETONS`) ;
+  - jeton de **poste** (agent Go du Rangement) : n'atteint que `/api/agent/*` ;
+  - jeton **personnel** du briefing (Home Assistant, `routers/briefing.py`) : ne lit que le briefing de sa personne ;
+  - jeton de **projet** de la passerelle wiki (`/api/passerelle/publish`, `routers/passerelle.py`), sans cookie donc sans CSRF.
 
 ---
 
-## 🖥️ Spécifications de l'interface web
+## 🖥️ Interface web
 
-### Page Rapports (page principale)
-
-**Layout :** 3 colonnes responsive → sidebar gauche (fichiers) + centre (prompt + config) + droite (résultat)
-
-**Colonne gauche — Sélection de fichiers :**
-- Arborescence des dossiers surveillés avec cases à cocher
-- Indicateur de statut par fichier : ● vert (indexé), ● orange (en cours), ● rouge (erreur), ● gris (non indexé)
-- Barre de recherche rapide pour filtrer les fichiers
-- **Zone drag & drop** en haut : glisser-déposer fichiers, dossiers entiers, ou ZIP
-  - Accepte : `.pdf`, `.docx`, `.pptx`, `.ppsx`, `.xlsx`, `.zip`
-  - Feedback visuel : bordure en pointillés qui s'illumine au survol
-  - Barre de progression pour l'upload et l'extraction
-  - Pour les ZIP : extraction automatique, affichage du contenu après extraction
-  - Pour les dossiers : récursion automatique, affichage de l'arborescence
-- Multi-sélection avec Ctrl+clic et Shift+clic
-- Bouton "Tout sélectionner" / "Tout désélectionner"
-
-**Colonne centrale — Configuration :**
-- Sélecteur de mode : "Rapport libre" | "Remplir un template" | "Classement/Tri"
-- Éditeur de prompt (textarea redimensionnable avec coloration syntaxique basique)
-- Dropdown prompts pré-enregistrés avec bouton "Sauvegarder ce prompt"
-- Sélecteur de modèle Ollama (dropdown avec indication de taille/vitesse)
-- Si mode "Template" : zone d'upload du template DOCX/PDF + prévisualisation des champs détectés
-- **Bouton "Générer"** (gros, bien visible, en bas)
-- Indicateur de tokens estimés / temps estimé
-
-**Colonne droite — Résultat :**
-- Prévisualisation du rapport en markdown rendu
-- Barre d'outils : "Exporter PDF" | "Exporter DOCX" | "Copier" | "Régénérer"
-- Édition inline du résultat avant export
-- Historique des rapports précédents (accordéon)
-
-### Page GED
-
-**Layout :** Barre de recherche en haut + grille de résultats
-
-- **Barre de recherche unifiée** : texte libre → recherche hybride (full-text + sémantique)
-- Filtres latéraux : par catégorie, tags, type de fichier, date, dossier source
-- **Grille de résultats** : cartes de documents avec miniature, titre, catégorie, tags, score de pertinence
-- **Fiche document** (panneau latéral ou modal) : prévisualisation, métadonnées complètes, résumé IA, tags éditables, historique des versions, bouton "Utiliser dans un rapport"
-- **Zone drag & drop** globale pour ajouter des documents à la GED
-- Statistiques : nombre de documents, répartition par catégorie, espace utilisé
-
-### Page Paramètres
-
-- Gestion des dossiers surveillés (ajouter/retirer/configurer)
-- Configuration des modèles Ollama (modèle par défaut, paramètres)
-- Gestion des prompts pré-enregistrés
-- Gestion des templates
-- Statistiques système (espace disque, nombre de documents, état des services)
-- URLs des services (Tika, Ollama, PostgreSQL)
-- Test de connexion pour chaque service
+- **Menu par thèmes** : `components/layout/menuDefinition.ts` (donnée pure) ; `Sidebar.tsx` la dessine. Le test
+  `__tests__/components/sidebarRoutes.test.ts` vérifie que chaque route de `App.tsx` a une entrée de menu, que chaque
+  entrée mène à une route, et que `CHEMINS_ADMIN` (`utils/acces.ts`) = exactement les pages réservées.
+- **Thèmes** : `utils/themes.ts` est la constante partagée des 7 thèmes (Documents, Intelligence artificielle,
+  Communication, Personnel & foyer, Intégrations, Sécurité & accès, Système). Paramètres s'appuie dessus
+  (`utils/themesParametres.ts`). **Règle** : toute nouvelle section de Paramètres porte un thème, sinon on en propose un
+  (test `__tests__/utils/themesParametres.test.ts`).
+- **Explorateur de dossiers unique** : `components/explorateur/ExplorateurDossiers.tsx`, maquette A (fil d'Ariane,
+  part en %, colonnes). GED › Dossiers, Sources › Indexés et Rangement › Carte le réutilisent avec leurs colonnes et
+  leur sélection en props. Tout nouveau parcours de dossiers le reprend : pas d'arbre de plus.
+- **Helpers obligatoires** : `utils/uuid.ts` (`uuid()`) et `utils/clipboard.ts` (`copierTexte()`). Ne jamais appeler
+  `crypto.randomUUID` ni `navigator.clipboard` directement (cf. Pièges : contexte HTTP).
+- **Commande sans donnée** : elle reste visible et grisée, avec le texte qui dit ce qui manque
+  (`utils/commandeIndisponible.ts`). Jamais masquée.
+- **Confirmation** : `components/common/Confirmation.tsx` (`useConfirmation()`), à la place de `window.confirm`.
 
 ---
 
 ## 🔄 Flux de traitement des documents
 
-### Flux d'extraction (quand un fichier est détecté ou uploadé)
+### Entrées
+- **Sources** (NAS/SMB, dossiers, connecteurs) : synchro par le worker (handler `sync_source`, `services/sync_service.py`).
+  Chaque partage a un **profil** (`services/sources_partages.py`) : `complet` (texte, IA, vecteurs), `sans_ia` (texte par
+  Tika, aucune IA), `catalogue` (nom, taille, date, sans lire le fichier). Partage non réglé : `complet`.
+- **Upload et glisser-déposer** (`/api/upload`, ZIP, dossiers), **scans** (`scan_capture`, `scan_finaliser`,
+  `scan_ranger`), **pièces jointes** de mails rangées (`services/mail/pieces.py`).
+- **Rattrapage de nuit** (`services/rattrapage_nuit.py`, 02:00 par défaut) : reprend, par paquets bornés (100 par
+  défaut), les erreurs, les analyses IA et les vecteurs manquants.
 
-```
-1. Fichier détecté (synchro d'une Source par le worker) ou uploadé (API upload / drag & drop)
-   │
-2. Calcul hash SHA256
-   │ → Si hash existe déjà → vérifier si même chemin (doublon) ou nouveau chemin (copie)
-   │
-3. Insertion dans `documents` (statut = 'pending')
-   │
-4. Création job d'extraction (table `jobs`)
-   │   → L'IA est faite ensuite par TROIS jobs chaînés, un modèle chacun : `ia_contenu` (vision,
-   │     seulement si Tika ne rend pas de texte), `ia_enrich` (étape 7), `ia_embed` (étape 8).
-   │     Chaque job met le suivant en file ; le worker vide une étape avant de passer à l'autre.
-   │
-5. Appel Tika Server :
-   │   PUT http://tika:9998/rmeta/text  (avec le fichier)
-   │   → Récupère texte + métadonnées complètes
-   │   → Si ZIP : Tika extrait chaque fichier du ZIP individuellement
-   │
-6. Stockage texte_extrait + tika_metadata dans `documents`
-   │   → Statut = 'extracted'
-   │
-7. Enrichissement IA (Ollama) :
-   │   → Prompt système : "Analyse ce document et retourne un JSON avec :
-   │     categorie, sous_categorie, tags[], resume, langue, entites, mots_cles"
-   │   → Modèle : usage « enrichissement » (llama3.1 par défaut), repli même famille ;
-   │     une réponse SANS catégorie est un échec (nouvel essai, puis modèle suivant)
-   │   → Stockage dans `metadonnees_ia`
-   │
-8. Génération embeddings :
-   │   → Découpage en chunks (500 tokens, overlap 50)
-   │   → Par paquets de 32 chunks : POST http://ollama:11434/api/embed
-   │     avec modèle qwen3-embedding:8b (pas de modèle de secours : un document n'a jamais de
-   │     vecteurs de deux modèles)
-   │   → Stockage dans `embeddings`
-   │
-9. Statut final = 'enriched'
-```
+### Traitement d'un fichier
+1. **Hash SHA256.** Un hash déjà connu donne une copie : nouvelle fiche liée par `doublon_de`.
+2. **Antivirus** ClamAV à l'indexation (`services/clamav_service.py`) ; un fichier non scanné est marqué `non_scanne`.
+3. **Extraction Tika** (`services/tika_service.py`) : principal `tika_url` (PC-GAME), repli `tika_url_repli` (LXC), **sur
+   échec de connexion uniquement**. Une extraction à la fois par processus (`tika_concurrence`). Statut `extracted`.
+   Pour un ZIP, Tika extrait chaque fichier via `/rmeta`.
+4. **IA en trois jobs chaînés**, un modèle par job, et chaque job met le suivant en file :
+   `ia_contenu` (vision, seulement si Tika ne rend pas de texte) → `ia_enrich` (usage « enrichissement », repli même
+   famille ; une réponse **sans catégorie** est un échec) → `ia_embed`.
+5. **Vecteurs** : morceaux de 500 tokens, overlap 50, envoyés par paquets de 32 à `/api/embed` (`qwen3-embedding:8b`,
+   aucun repli). Statut final `enriched`.
+6. Incident passager (délai dépassé, 504) : `EchecPassager`, le job est **reporté**, pas rejoué tout de suite.
 
-### Flux de génération de rapport
+### Jobs durables
+Le worker est un process dédié (`worker.py`, service `worker`) ; l'API tourne avec `RUN_WORKER=false` et ne fait
+qu'enfiler. Les handlers s'enregistrent par `@job_worker.register("type")` (`services/job_handlers.py` et modules
+métier). Concurrence par classe (`gpu`, `io`, `fond`). L'état vit en base, jamais en mémoire (`uvicorn --workers 2`).
 
-```
-1. Utilisateur sélectionne des documents + écrit un prompt
-   │
-2. API récupère les textes extraits des documents sélectionnés
-   │
-3. Construction du contexte :
-   │   "Voici les documents à analyser :
-   │    --- Document 1 : {nom} ---
-   │    {texte_extrait (tronqué si nécessaire)}
-   │    --- Document 2 : {nom} ---
-   │    {texte_extrait}
-   │    ...
-   │    --- Instruction ---
-   │    {prompt utilisateur}"
-   │
-4. Job durable `rapport` (worker, prioritaire sur les lots) → Ollama en streaming (usage
-   « rapport » ou modèle choisi), texte partiel écrit en base, relu par le flux SSE
-   │   → SSE vers le frontend pour affichage progressif
-   │
-5. Rapport stocké en mémoire (pas en DB sauf si sauvegarde demandée)
-   │
-6. Export : markdown → PDF (via weasyprint) ou DOCX (via python-docx)
-```
+### Génération de rapport
+1. Sélection de documents et consigne ; l'API lit les textes extraits (les copies sont exclues).
+2. Job durable `rapport`, prioritaire sur les lots : streaming Ollama (usage `rapport` ou modèle choisi), texte partiel
+   écrit en base.
+3. Le flux SSE `/api/generate/stream/{job_id}` relit la **base** : aucun état partagé entre processus.
+4. Export : markdown → PDF (weasyprint) ou DOCX (python-docx).
 
 ---
 
-## ⚙️ Configuration Docker Compose
+## ⚙️ Services et déploiement (Docker Compose)
 
-```yaml
-# docker-compose.yml — Structure attendue
-services:
-  # PostgreSQL avec pgvector
-  postgres:
-    image: pgvector/pgvector:pg16
-    ports: ["5432:5432"]
-    volumes:
-      - pgdata:/var/lib/postgresql/data
-      - ./scripts/init-db.sql:/docker-entrypoint-initdb.d/init.sql
-    environment:
-      POSTGRES_DB: docflow
-      POSTGRES_USER: docflow
-      POSTGRES_PASSWORD: ${DB_PASSWORD}
+Services de `docker-compose.yml` (compose de référence) : `init` (busybox : crée les dossiers de stockage, uid 10001),
+`postgres` (`pgvector/pgvector:pg16`, `scripts/init-db.sql` au premier démarrage), `tika` (`apache/tika:4.0.0-full`,
+OCR fra+eng), `clamav` (antivirus), `backend` (FastAPI, `RUN_WORKER` réglable), `worker` (`python worker.py`) et
+`frontend` (nginx). `docker-compose.proxmox.yml` reprend ces services sans `init`, avec le mot de passe DB en fichier
+secret et ClamAV désactivé par défaut (profil `antivirus`).
 
-  # Backend FastAPI
-  backend:
-    build: ./backend
-    ports: ["8000:8000"]
-    volumes:
-      - ./storage:/app/storage
-      - ${DOCUMENTS_ROOT}:/app/documents:ro  # Dossiers à surveiller (lecture seule)
-    environment:
-      DATABASE_URL: postgresql://docflow:${DB_PASSWORD}@postgres:5432/docflow
-      TIKA_URL: http://tika:9998
-      OLLAMA_URL: http://host.docker.internal:11434  # Ollama tourne sur l'hôte
-    depends_on: [postgres]
-
-  # Frontend React
-  frontend:
-    build: ./frontend
-    ports: ["3001:80"]
-    depends_on: [backend]
-
-  # Tika (déjà existant, ajouter au compose si pas encore fait)
-  tika:
-    image: apache/tika:latest
-    ports: ["9998:9998"]
-```
-
-**Note :** Ollama tourne déjà sur l'hôte, pas besoin de l'inclure dans le compose. Le backend y accède via `host.docker.internal` ou l'IP de l'hôte.
+- **Prod** : LXC « docker » (`192.168.42.83`), `/opt/docflow`, compose `docker-compose.proxmox.yml`, images
+  `git.agesti.fr/agestitc/docflow-{backend,frontend}`. Ports : frontend `3003`, backend `8008` (`FRONTEND_PORT` et
+  `BACKEND_PORT` du `.env` ; défauts du compose : 3003 et 8000). En déploiement, `RUN_WORKER=false` et le worker
+  dédié exécute les jobs.
+- **Dev** : `docker-compose.dev.yml` (tout en conteneurs, hot-reload ; backend `8000`, frontend `5174`).
+- **Ollama** : hors compose. Son adresse est une valeur **en base** (`ollama_url`, Paramètres › Services & modèles IA),
+  qui désigne l'AIGUILLEUR depuis la bascule du 28/09/2026. Pas de `OLLAMA_URL` à régler en prod.
+- **n8n** : retiré le 18/11/2026 (v1.197.0) ; la synchro des Sources et le rattrapage de nuit l'ont remplacé.
 
 ---
+
 
 ## 📝 Règles de développement
 
@@ -599,7 +343,7 @@ services:
 
 - Python 3.11+ avec type hints partout
 - FastAPI avec Pydantic v2 pour la validation
-- SQLAlchemy 2.0 (style async) + Alembic pour les migrations
+- SQLAlchemy 2.0 (style async). Schéma à chaud par `database.py` ; Alembic existe mais n'est pas joué en prod (cf. Schéma)
 - Gestion d'erreurs centralisée avec des exceptions custom
 - Logging structuré (JSON) avec `structlog`
 - Tous les appels à Tika et Ollama doivent être async (httpx)
@@ -729,43 +473,14 @@ base, elles, s'ajoutent seules au démarrage du backend (`database.py`, migratio
 c'est ce qui rend `docker compose pull` suffisant côté schéma.
 
 ---
+## 🚀 Feuille de route
 
-## 🚀 Phases de développement
-
-### Phase 1 — Fondation (semaines 1-3)
-1. `docker-compose.yml` avec PostgreSQL/pgvector
-2. Backend FastAPI : squelette + modèles DB + migrations
-3. Service Tika : client + tests avec chaque format
-4. Service Ollama : client LLM + client embeddings
-5. Pipeline d'extraction complet (fichier → texte → métadonnées → embeddings)
-6. API upload avec support drag & drop (multipart)
-7. ~~Workflow n8n : surveillance de dossiers~~ → synchro des Sources par le worker ; **n8n retiré le 18/11/2026** (v1.197.0), remplacé par le rattrapage de nuit
-
-### Phase 2 — Interface & Rapports (semaines 4-6)
-1. Frontend : setup Vite + React + Tailwind
-2. Composant DropZone (drag & drop fichiers/dossiers/ZIP)
-3. Navigateur de fichiers avec arborescence
-4. Éditeur de prompt + sélecteur de modèle
-5. Pipeline de génération de rapports (API + streaming SSE)
-6. Prévisualisation + export PDF/DOCX
-7. Gestion des templates (upload + remplissage)
-
-### Phase 3 — GED (semaines 7-9)
-1. Recherche hybride (full-text + vectorielle)
-2. Interface GED : recherche + filtres + grille
-3. Fiche document avec métadonnées éditables
-4. Classement automatique à l'import
-5. Gestion des versions
-6. Détection de doublons
-
-### Phase 4 — Polish (semaine 10)
-1. Page paramètres
-2. Gestion d'erreurs robuste
-3. Tests end-to-end
-4. Documentation utilisateur
-5. Optimisations performances
+Les phases d'origine (plan initial en semaines) ne sont plus tenues ici : elles sont archivées dans
+`docs/roadmap-archive.md`. L'avancement, rangé par thème (Fait · En cours · À faire · Idées), est dans
+[ROADMAP.md](ROADMAP.md).
 
 ---
+
 
 ## 🐛 Points d'attention / Pièges connus
 
@@ -881,3 +596,20 @@ c'est ce qui rend `docker compose pull` suffisant côté schéma.
 - **Drag & drop de dossiers** : Le drag & drop de dossiers dans un navigateur nécessite l'API `DataTransferItem.webkitGetAsEntry()`. Ce n'est pas standard mais supporté par Chrome, Edge, Firefox. Prévoir un fallback avec `<input webkitdirectory>`.
 - **Encodage** : Tika gère bien l'encodage mais vérifier les fichiers XLSX avec du contenu non-UTF8.
 - **Templates DOCX** : Utiliser `docxtpl` (basé sur Jinja2). Les champs dans le template doivent être marqués avec `{{ champ }}`. Le LLM doit retourner un JSON avec les valeurs de chaque champ.
+
+- **Ollama : jamais `/v1/*`** *(règle de mémoire)* : sur `/v1/*`, `num_ctx` et `keep_alive` sont perdus en silence.
+  Rester sur `/api/*`. Seule exception : un modèle GECO (`geco/<id>`) passe par `/v1/chat/completions` de l'AIGUILLEUR
+  (`services/ollama_service.py`).
+- **Vitest d'un worktree : lancer depuis PowerShell** (`C:\`) ; depuis Bash, vitest échoue au hasard via la jonction
+  `node_modules`. **Retirer la jonction `node_modules` avant `deployer.ps1`** (trois récidives, la dernière le 28/11/2026).
+- **SQLite en CI** : un `uuid.UUID` natif n'est pas accepté au binding SQLAlchemy sous SQLite (95 tests KO). Binder
+  `str(uuid)` ; `tests/conftest.py` fait déjà la conversion.
+- **Rangements physiques = Thomas, depuis l'application.** Aucun script de session ne déplace ni ne range un fichier du
+  NAS. `/organize/apply` est retiré (`routers/organize.py`) : seul le Rangement déplace, et c'est Thomas qui range.
+- **Règle d'architecture** : aucun `import` de `services` vers `routers`, ni de `routers` vers `routers`. Mesure du
+  05/12/2026 : 28 et 25 imports de ce type existent encore. Le test `tests/test_architecture.py` qui les interdira vient
+  avec l'étape 11 de `docs/plan-coherence-structure-2026-12.md`.
+- **Worktree GED-LOCAL principal : il peut être très en retard sur `main`.** Toujours partir de `gitea/main`
+  (`git fetch gitea`), jamais de l'état local.
+- **Sessions concurrentes** : plusieurs sessions écrivent dans le même dépôt. Jamais `git add -A` (ni `git add .`) ;
+  relire le `VERSION` de `gitea/main` avant toute release.
