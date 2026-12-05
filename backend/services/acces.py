@@ -406,7 +406,7 @@ async def signaler_auth_eteinte(db) -> bool:
         type="auth_eteinte", cle="auth-eteinte", titre="Authentification éteinte",
         contenu=("L'authentification est éteinte : toute l'API est ouverte à quiconque joint le serveur. "
                  "Activez-la dans Paramètres › Authentification."),
-        lien="/settings"))
+        lien="/settings?section=set-authentification"))
     await db.commit()
     return True
 

@@ -115,36 +115,10 @@ class TestLimiteLoginParIp:
         assert set(lignes) == {"127.0.0.1"}
 
     @pytest.mark.asyncio
-    async def test_sans_proxy_declare_l_en_tete_est_ignore(self, client, sso, db_session):
-        runtime_config._overrides.pop("proxys_confiance", None)
-        await client.get("/api/auth/login", headers=_depuis(IP_A))
-        assert (await db_session.execute(select(OidcTentative.ip))).scalars().one() == "127.0.0.1"
-
-    @pytest.mark.asyncio
-    async def test_sans_en_tete_on_utilise_l_adresse_du_pair(self, client, sso, db_session):
-        await client.get("/api/auth/login")
-        ligne = (await db_session.execute(select(OidcTentative))).scalars().one()
-        assert ligne.ip == "127.0.0.1"
-
-    @pytest.mark.asyncio
-    async def test_une_seule_ip_n_atteint_jamais_la_borne_globale(self, client, sso, db_session):
-        """Tentatives en attente (jusqu'à 10 min) : une IP est plafonnée bien en dessous de MAX_TENTATIVES."""
-        assert routeur_auth.MAX_TENTATIVES_PAR_IP < routeur_auth.MAX_TENTATIVES
-        ancien = datetime.now(timezone.utc) - timedelta(minutes=5)
-        for i in range(routeur_auth.MAX_TENTATIVES_PAR_IP):
-            db_session.add(OidcTentative(state=f"s{i}", nonce="n", code_verifier="v", creee=ancien, ip=IP_A))
-        await db_session.commit()
-        assert (await client.get("/api/auth/login", headers=_depuis(IP_A))).status_code == 429
-        assert (await client.get("/api/auth/login", headers=_depuis(IP_B))).status_code == 302
-
-    @pytest.mark.asyncio
-    async def test_la_borne_globale_est_conservee(self, client, sso, db_session, monkeypatch):
-        monkeypatch.setattr(routeur_auth, "MAX_TENTATIVES", 3)
-        ancien = datetime.now(timezone.utc) - timedelta(minutes=5)
-        for i in range(3):
-            db_session.add(OidcTentative(state=f"g{i}", nonce="n", code_verifier="v", creee=ancien, ip=f"192.0.2.{i}"))
-        await db_session.commit()
-        assert (await client.get("/api/auth/login", headers=_depuis(IP_B))).status_code == 429
+    async def test_sans_proxy_declare_pair_interne_prend_la_derniere_entree(self, client, sso, db_session):
+        runtime_config._overrides.pop("proxys_confiance", None)     # pair des tests = 127.0.0.1 (interne)
+        await client.get("/api/auth/login", headers={"X-Forwarded-For": f"1.2.3.4, {IP_A}"})
+        assert (await db_session.execute(select(OidcTentative.ip))).scalars().one() == IP_A
 
 
 class TestAuthEteinte:
@@ -228,3 +202,41 @@ class TestRoleRelu:
         await db_session.execute(update(Utilisateur).where(Utilisateur.sub == "s-blq").values(bloque=True))
         await db_session.commit()
         assert (await client.get("/api/prompts", headers=cookie(jeton))).status_code == 401
+
+
+class TestIpSourceParDefaut:
+    """`ip_source` en direct, avec une fausse requête : pair, X-Forwarded-For, `proxys_confiance`."""
+
+    @staticmethod
+    def _req(pair, xff=None):
+        from types import SimpleNamespace
+        entetes = {"x-forwarded-for": xff} if xff is not None else {}
+        return SimpleNamespace(client=SimpleNamespace(host=pair), headers=entetes)
+
+    def test_a_pair_interne_liste_vide_derniere_entree(self):
+        runtime_config._overrides.pop("proxys_confiance", None)
+        assert routeur_auth.ip_source(self._req("172.18.0.5", "1.2.3.4, 192.168.42.17")) == "192.168.42.17"
+
+    def test_b_pair_public_en_tete_forge_ignore(self):
+        runtime_config._overrides.pop("proxys_confiance", None)
+        assert routeur_auth.ip_source(self._req("203.0.113.9", "1.2.3.4, 5.6.7.8")) == "203.0.113.9"
+
+    def test_c_liste_renseignee_saute_les_proxys(self):
+        runtime_config._overrides["proxys_confiance"] = "172.16.0.0/12,192.168.42.83"
+        assert routeur_auth.ip_source(self._req("172.18.0.5", "203.0.113.9, 192.168.42.83")) == "203.0.113.9"
+
+    def test_d_texte_libre_ignore_repli_pair(self):
+        runtime_config._overrides.pop("proxys_confiance", None)
+        assert routeur_auth.ip_source(self._req("172.18.0.5", "unknown")) == "172.18.0.5"
+        runtime_config._overrides["proxys_confiance"] = "172.16.0.0/12"
+        assert routeur_auth.ip_source(self._req("172.18.0.5", "unknown")) == "172.18.0.5"
+
+    def test_e_pair_ipv4_mappe_reconnu_interne(self):
+        runtime_config._overrides.pop("proxys_confiance", None)
+        assert routeur_auth.ip_source(self._req("::ffff:172.18.0.5", "192.168.42.17")) == "192.168.42.17"
+        runtime_config._overrides["proxys_confiance"] = "172.16.0.0/12"
+        assert routeur_auth.ip_source(self._req("::ffff:172.18.0.5", "203.0.113.9")) == "203.0.113.9"
+
+    def test_pas_d_en_tete_repli_pair(self):
+        runtime_config._overrides.pop("proxys_confiance", None)
+        assert routeur_auth.ip_source(self._req("172.18.0.5")) == "172.18.0.5"

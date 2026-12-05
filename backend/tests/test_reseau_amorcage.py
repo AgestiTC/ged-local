@@ -89,3 +89,33 @@ async def test_liste_deja_renseignee_non_touchee(db_session):
     assert await ra.amorcer(db_session) == []
     assert await _valeur(db_session, "reseau_hotes_autorises") == "nas.maison"
     assert await _valeur(db_session, ra.DRAPEAU) == "1"
+
+
+@pytest.mark.asyncio
+async def test_resolution_qui_depasse_le_delai_hote_quand_meme_ajoute(db_session, monkeypatch):
+    import time
+    from services import destination_publique as dp
+    monkeypatch.setattr(ra, "DELAI_HOTE_S", 0.05)
+
+    def lent(hote, port):
+        time.sleep(0.3)
+        return {"93.184.216.34"}
+    monkeypatch.setattr(dp, "_resoudre_sync", lent)
+    db_session.add(_boite("nas.maison"))
+    await db_session.commit()
+    assert "nas.maison" in await ra.amorcer(db_session)
+    assert await _valeur(db_session, ra.DRAPEAU) == "1"
+    assert "nas.maison" in (await _valeur(db_session, "reseau_hotes_autorises"))
+
+
+@pytest.mark.asyncio
+async def test_resolution_qui_leve_timeout_hote_quand_meme_ajoute(db_session, monkeypatch):
+    from services import destination_publique as dp
+
+    def echec(hote, port):
+        raise TimeoutError("dns")
+    monkeypatch.setattr(dp, "_resoudre_sync", echec)
+    db_session.add(_boite("nas.maison"))
+    await db_session.commit()
+    assert "nas.maison" in await ra.amorcer(db_session)
+    assert await _valeur(db_session, ra.DRAPEAU) == "1"

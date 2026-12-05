@@ -8,7 +8,9 @@ première fois on y inscrit les hôtes non publics déjà enregistrés. Une seul
 Paramètres › Authentification. Ne touche jamais à une liste déjà renseignée.
 """
 
+import asyncio
 import ipaddress
+import time
 from urllib.parse import urlsplit
 
 from sqlalchemy import select
@@ -31,10 +33,14 @@ def _hote_de_url(url: str | None) -> str | None:
         return None
 
 
-def est_non_public(hote: str) -> bool:
-    """Vrai si l'hôte est une IP non publique, ou un nom qui résout (ou ne résout pas) vers le LAN.
-    Un nom qui résout vers une adresse publique n'est pas retenu ; un nom introuvable l'est (prudence :
-    mieux vaut autoriser un hôte déjà configuré que casser sa synchro au déploiement)."""
+DELAI_HOTE_S = 3.0        # résolution d'un nom
+DELAI_TOTAL_S = 15.0      # plafond de tout l'amorçage : le démarrage ne doit pas attendre un DNS muet
+
+
+async def est_non_public(hote: str, delai: float = DELAI_HOTE_S) -> bool:
+    """Vrai si l'hôte est une IP non publique, ou un nom qui résout (ou ne peut pas être résolu à temps)
+    vers le LAN. Un nom qui résout vers une adresse publique n'est pas retenu ; un nom introuvable ou trop
+    lent l'est (prudence : l'admin l'a configuré, mieux vaut ne rien casser au déploiement)."""
     from services import destination_publique as dp
     h = dp._normaliser(hote)
     if not h:
@@ -44,7 +50,10 @@ def est_non_public(hote: str) -> bool:
     except ValueError:
         pass
     try:
-        adresses = dp._resoudre_sync(h, 443)
+        adresses = await asyncio.wait_for(asyncio.to_thread(dp._resoudre_sync, h, 443), delai)
+    except (TimeoutError, asyncio.TimeoutError):
+        log.warning("Amorçage réseau : résolution trop lente, hôte inscrit sans vérification", hote=h)
+        return True
     except OSError:
         return True
     return any(not dp._publique(ipaddress.ip_address(a)) for a in adresses)
@@ -88,9 +97,16 @@ async def amorcer(db: AsyncSession) -> list[str] | None:
         await db.commit()      # liste déjà renseignée par l'admin : on n'y touche pas
         return []
     ajoutes: list[str] = []
+    fin = time.monotonic() + DELAI_TOTAL_S
     for h in await _hotes_enregistres(db):
         h = h.strip().lower()
-        if h and h not in ajoutes and est_non_public(h):
+        if not h or h in ajoutes:
+            continue
+        reste = fin - time.monotonic()
+        if reste <= 0:
+            log.warning("Amorçage réseau : plafond de durée atteint, hôte inscrit sans vérification", hote=h)
+            ajoutes.append(h)
+        elif await est_non_public(h, min(DELAI_HOTE_S, reste)):
             ajoutes.append(h)
     if ajoutes:
         if actuelle is None:
