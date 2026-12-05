@@ -405,6 +405,12 @@ async def _cosinus_pour(q: str, doc_ids: list[str], db: AsyncSession) -> dict[st
     return {str(row[0]): float(row[1]) for row in result.fetchall()}
 
 
+# Voisins demandés à la 1ʳᵉ passe ANN, et `hnsw.ef_search` (pgvector : maximum 1000) : il doit être ≥ à la sonde,
+# sinon l'index s'arrête à 200 résultats alors que la requête en attend 400 (étape 15).
+PROBE_ANN = 400
+EF_SEARCH = min(1000, max(PROBE_ANN, 200))
+
+
 async def _recherche_semantique(q: str, db: AsyncSession, limit: int = 20, *,
                                 categorie: str | None = None,
                                 extension: str | None = None,
@@ -444,14 +450,15 @@ async def _recherche_semantique(q: str, db: AsyncSession, limit: int = 20, *,
     if not filtre_e and qsmall is not None:
         qs = "[" + ",".join(str(v) for v in qsmall) + "]"
         try:
-            await db.execute(text("SET LOCAL hnsw.ef_search = 200"))
+            # ef_search < LIMIT : l'index ne renvoie QUE ef_search voisins, pas les 400 demandés.
+            await db.execute(text(f"SET LOCAL hnsw.ef_search = {EF_SEARCH}"))
             rows = (await db.execute(text("""
                 SELECT document_id, (embedding_small <=> CAST(:qs AS vector)) AS dist
                 FROM embeddings
                 WHERE embedding_small IS NOT NULL
                 ORDER BY dist
                 LIMIT :probe
-            """), {"qs": qs, "probe": 400})).fetchall()
+            """), {"qs": qs, "probe": PROBE_ANN})).fetchall()
             for did, dist in rows:
                 sim = 1.0 - float(dist)
                 if sim > scores.get(did, -2.0):

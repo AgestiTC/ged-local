@@ -29,6 +29,7 @@ from logger import get_logger
 from models.document import Document
 from models.source import USAGE_GED, USAGES, USAGE_RANGEMENT, Source
 from services import crypto, smb_service
+from utils.sql_like import commence_par
 
 log = get_logger(__name__)
 router = APIRouter()
@@ -403,7 +404,7 @@ async def _controler_usage(db: AsyncSession, src: Source, usage: str) -> None:
             Source.type == "smb", Source.hote == src.hote, Source.usage == USAGE_GED,
             Source.id != src.id).limit(1))).first()
         docs = (await db.execute(select(Document.id).where(
-            Document.chemin.like(f"smb://{src.hote}/%")).limit(1))).first()
+            commence_par(Document.chemin, f"smb://{src.hote}/")).limit(1))).first()
         if docs and not autres:
             raise HTTPException(status_code=409, detail="Des documents de la GED se lisent avec cette source "
                                                         "(c'est la seule pour ce serveur) : elle ne peut pas "
@@ -838,7 +839,7 @@ async def indexed_tree(source_id: str, db: AsyncSession = Depends(get_db)) -> di
     prefix = _prefixe_source(src)
     base = prefix.rstrip("/")
     chemins = (await db.execute(
-        select(Document.chemin).where(Document.chemin.like(prefix.replace("%", "") + "%"))
+        select(Document.chemin).where(commence_par(Document.chemin, prefix))
     )).scalars().all()
 
     direct: dict[str, int] = defaultdict(int)
@@ -906,7 +907,7 @@ async def list_absents(source_id: str, db: AsyncSession = Depends(get_db)) -> di
     rows = (await db.execute(
         select(Document.id, Document.nom, Document.chemin, Document.date_modification_fichier)
         .where(Document.statut == "absent",
-               Document.chemin.like(prefix.replace("%", "") + "%"))
+               commence_par(Document.chemin, prefix))
         .order_by(Document.chemin)
     )).all()
     docs = [{"id": str(r.id), "nom": r.nom, "chemin": r.chemin,
@@ -926,8 +927,7 @@ async def purge_absents(source_id: str, body: PurgeAbsentsRequest,
     """Retire de l'index les documents `absent` sélectionnés (ou tous). Ne touche à aucun fichier."""
     src = await _get(db, source_id)
     prefix = _prefixe_source(src)
-    base = select(Document).where(Document.statut == "absent",
-                                  Document.chemin.like(prefix.replace("%", "") + "%"))
+    filtre = (Document.statut == "absent") & commence_par(Document.chemin, prefix)
     if not body.tout:
         try:
             uids = [uuid.UUID(i) for i in body.ids]
@@ -935,13 +935,13 @@ async def purge_absents(source_id: str, body: PurgeAbsentsRequest,
             raise HTTPException(status_code=400, detail="ID invalide")
         if not uids:
             return {"retires": 0}
-        base = base.where(Document.id.in_(uids))
-    docs = (await db.execute(base)).scalars().all()
-    for d in docs:
-        await db.delete(d)
+        filtre = filtre & Document.id.in_(uids)
+    # DELETE en masse (dépendances comprises), sans charger les documents : voir services/desindexation.py.
+    from services import desindexation
+    retires = await desindexation.retirer_selection(db, filtre)
     await db.flush()
-    log.info("Purge des absents", source=src.libelle, retires=len(docs), tout=body.tout)
-    return {"retires": len(docs)}
+    log.info("Purge des absents", source=src.libelle, retires=retires, tout=body.tout)
+    return {"retires": retires}
 
 
 @router.get("/sources/{source_id}/browse", tags=["Sources"])
