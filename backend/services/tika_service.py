@@ -14,6 +14,7 @@ Pour les ZIP : /rmeta retourne un document par fichier dans le ZIP.
 
 import asyncio
 from collections.abc import AsyncIterator
+from contextlib import AbstractAsyncContextManager
 from pathlib import Path
 
 import httpx
@@ -79,7 +80,7 @@ def _verrou_local() -> asyncio.Semaphore:
     return _verrous[boucle]
 
 
-def _verrou_tika():
+def _verrou_tika() -> AbstractAsyncContextManager[None]:
     """Contexte d'une extraction : place dans le verrou PARTAGÉ (tous processus) + sémaphore local."""
     return verrou_partage.verrou("tika", max(1, settings.tika_concurrence),
                                  attente_max_s=ATTENTE_MAX_S, local=_verrou_local())

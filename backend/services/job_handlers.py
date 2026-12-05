@@ -318,8 +318,11 @@ async def handler_extraction(ctx: JobContext) -> dict:
     if ctx.cancelled:
         return {"annule": True}
     await ctx.report(progress=5, message=f"Extraction de « {fichier.name} »…")
-    return await extraction_factory.extraire_fichier(
+    resultat = await extraction_factory.extraire_fichier(
         fichier, p.get("source") or "upload", p.get("folder_tag"))
+    # Annulation demandée pendant l'extraction : la fiche existe déjà (commit fait), on le dit au worker
+    # (statut `cancelled`) en gardant le résultat ; l'extraction elle-même n'est pas interruptible.
+    return {"annule": True, **resultat} if ctx.cancelled else resultat
 
 
 @register("reprise_texte")

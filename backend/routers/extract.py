@@ -87,7 +87,7 @@ async def relancer_extraction(
 
     # Job durable (worker), lié au document : survit au redémarrage.
     job_id = await job_worker.enqueue(
-        db, "extraction", {"fichier": doc.chemin, "source": doc.source, "relance": True}, document_id=doc.id)
+        db, "extraction", {"fichier": doc.chemin, "source": doc.source}, document_id=doc.id)
 
     # Remettre le document en pending pour forcer le retraitement
     # (les métadonnées et embeddings existants sont remplacés par le pipeline)

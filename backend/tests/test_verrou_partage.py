@@ -117,6 +117,106 @@ async def test_verrou_indisponible_n_est_pas_retente_par_tika(monkeypatch, tmp_p
     assert appels == 1
 
 
+# ─── Moteur simulé : pool saturé, annulation pendant l'ouverture ─────────────
+
+class _ConnFausse:
+    def __init__(self, obtenu=True):
+        self.obtenu, self.fermee, self.rollbacks = obtenu, False, 0
+
+    async def execute(self, *_a, **_k):
+        from unittest.mock import MagicMock
+        r = MagicMock()
+        r.scalar.return_value = self.obtenu
+        return r
+
+    async def rollback(self):
+        self.rollbacks += 1
+
+    async def close(self):
+        self.fermee = True
+
+
+@pytest.mark.asyncio
+async def test_pool_sature_n_est_pas_un_fail_open(monkeypatch):
+    """`sqlalchemy.exc.TimeoutError` = pas de connexion libre : on réessaie, on ne passe PAS sans verrou."""
+    from sqlalchemy.exc import TimeoutError as PoolSature
+    conn = _ConnFausse()
+    essais = []
+
+    class Moteur:
+        async def connect(self):
+            essais.append(1)
+            if len(essais) == 1:
+                raise PoolSature("QueuePool limit")
+            return conn
+
+    async def _sans_attente(_s):
+        return None
+
+    monkeypatch.setattr(verrou_partage, "_moteur_partage", lambda: Moteur())
+    monkeypatch.setattr(verrou_partage.asyncio, "sleep", _sans_attente)
+    async with verrou("tika", 1, attente_max_s=30, local=asyncio.Semaphore(1)):
+        assert len(essais) == 2 and not conn.fermee   # verrou pris au 2e tour, connexion tenue
+    assert conn.fermee and conn.rollbacks == 1
+
+
+@pytest.mark.asyncio
+async def test_pool_sature_jusqu_a_l_echeance_leve_verrou_indisponible(monkeypatch):
+    from sqlalchemy.exc import TimeoutError as PoolSature
+
+    class Moteur:
+        async def connect(self):
+            raise PoolSature("QueuePool limit")
+
+    monkeypatch.setattr(verrou_partage, "_moteur_partage", lambda: Moteur())
+    with pytest.raises(VerrouIndisponible):
+        async with verrou("tika", 1, attente_max_s=0.2, local=asyncio.Semaphore(1)):
+            pytest.fail("ne doit pas entrer sans verrou")
+
+
+@pytest.mark.asyncio
+async def test_annulation_pendant_l_ouverture_rend_la_connexion(monkeypatch):
+    conn = _ConnFausse()
+    ouverte = asyncio.Event()
+
+    class Moteur:
+        async def connect(self):
+            ouverte.set()
+            await asyncio.sleep(0.2)   # la connexion arrive APRÈS l'annulation
+            return conn
+
+    monkeypatch.setattr(verrou_partage, "_moteur_partage", lambda: Moteur())
+
+    async def attendre():
+        async with verrou("tika", 1, attente_max_s=30, local=asyncio.Semaphore(1)):
+            pytest.fail("ne doit pas entrer")
+
+    tache = asyncio.create_task(attendre())
+    await ouverte.wait()
+    tache.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await tache
+    await asyncio.sleep(0.4)
+    assert conn.fermee and conn.rollbacks == 1
+
+
+@pytest.mark.asyncio
+async def test_verrou_tika_transmet_ressource_places_et_attente(monkeypatch):
+    from config import get_settings
+    from services import tika_service
+    recu = {}
+
+    def espion(ressource, places, *, attente_max_s, local):
+        recu.update(ressource=ressource, places=places, attente_max_s=attente_max_s, local=local)
+        return "contexte"
+
+    monkeypatch.setattr(verrou_partage, "verrou", espion)
+    assert tika_service._verrou_tika() == "contexte"
+    assert recu["ressource"] == "tika" and recu["attente_max_s"] == 1800 == tika_service.ATTENTE_MAX_S
+    assert recu["places"] == max(1, get_settings().tika_concurrence)
+    assert isinstance(recu["local"], asyncio.Semaphore)
+
+
 # ─── PostgreSQL réel : deux moteurs = deux processus ─────────────────────────
 
 @pytest_asyncio.fixture
@@ -228,3 +328,32 @@ async def test_pg_deux_places_deux_entrent_pas_trois(deux_moteurs, monkeypatch):
     a, _ = deux_moteurs
     _utiliser(monkeypatch, a)
     assert await _pic(4, places=2, places_locales=4) == 2
+
+
+@postgres_only
+@pytest.mark.asyncio
+async def test_pg_pool_reellement_sature_puis_annulation_sans_fuite(monkeypatch):
+    """Pool d'UNE connexion tenue par ailleurs : TimeoutError réel → attente, pas de fail-open ; après
+    `cancel()`, plus aucune connexion sortie du pool."""
+    moteur = create_async_engine(URL, pool_size=1, max_overflow=0, pool_timeout=0.2)
+    monkeypatch.setattr(verrou_partage, "_moteur_partage", lambda: moteur)
+    try:
+        async with moteur.connect() as occupee:
+            await occupee.execute(text("SELECT 1"))
+            with pytest.raises(VerrouIndisponible):
+                async with verrou("tika", 1, attente_max_s=1.0, local=asyncio.Semaphore(1)):
+                    pytest.fail("ne doit pas entrer sans verrou")
+
+            async def attendre():
+                async with verrou("tika", 1, attente_max_s=30, local=asyncio.Semaphore(1)):
+                    pytest.fail("ne doit pas entrer")
+
+            tache = asyncio.create_task(attendre())
+            await asyncio.sleep(0.3)
+            tache.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await tache
+        await asyncio.sleep(0.5)
+        assert moteur.pool.checkedout() == 0
+    finally:
+        await moteur.dispose()

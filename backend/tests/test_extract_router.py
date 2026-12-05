@@ -190,7 +190,7 @@ class TestRelancerExtraction:
         job = (await db_session.execute(select(Job))).scalars().one()
         assert resp.json()["job_id"] == str(job.id)
         assert job.type == "extraction" and job.statut == "pending" and job.document_id == doc.id
-        assert job.parametres["fichier"] == str(chemin) and job.parametres["relance"] is True
+        assert job.parametres["fichier"] == str(chemin)
 
     @pytest.mark.asyncio
     async def test_relance_fichier_source_manquant(self, client, db_session):

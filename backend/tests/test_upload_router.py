@@ -239,7 +239,11 @@ class TestUploadFiles:
         from sqlalchemy import select
         from models.job import Job
 
-        with patch("routers.upload._sauvegarder_fichier", new_callable=AsyncMock) as mock_save,              patch("routers.upload.settings") as mock_settings,              patch.object(BackgroundTasks, "add_task") as espion:
+        with (
+            patch("routers.upload._sauvegarder_fichier", new_callable=AsyncMock) as mock_save,
+            patch("routers.upload.settings") as mock_settings,
+            patch.object(BackgroundTasks, "add_task") as espion,
+        ):
             mock_settings.storage_uploads = str(tmp_path)
             mock_save.return_value = tmp_path / "doc.pdf"
             async with client as c:
@@ -322,7 +326,11 @@ class TestUploadZipDurable:
         from sqlalchemy import select
         from models.job import Job
 
-        with patch("routers.upload._sauvegarder_fichier", new_callable=AsyncMock) as mock_save,              patch("routers.upload.settings") as mock_settings,              patch.object(BackgroundTasks, "add_task") as espion:
+        with (
+            patch("routers.upload._sauvegarder_fichier", new_callable=AsyncMock) as mock_save,
+            patch("routers.upload.settings") as mock_settings,
+            patch.object(BackgroundTasks, "add_task") as espion,
+        ):
             mock_settings.storage_uploads = str(tmp_path)
             mock_save.return_value = tmp_path / "archive.zip"
             async with client as c:

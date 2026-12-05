@@ -18,13 +18,13 @@ Aucun envoi réseau externe : le seul flux part vers TON serveur de transcriptio
 from __future__ import annotations
 
 import asyncio
+from contextlib import AbstractAsyncContextManager
 from pathlib import Path
 
 import httpx
 
 from logger import get_logger
-from services import crypto, http_partage, runtime_config
-from services.verrou_partage import VerrouIndisponible
+from services import crypto, http_partage, runtime_config, verrou_partage
 from utils.erreurs import motif
 
 log = get_logger(__name__)
@@ -54,9 +54,13 @@ class TranscriptionError(RuntimeError):
 _verrous: dict[int, asyncio.Semaphore] = {}
 
 
-def _verrou_transcription():
-    from services import verrou_partage
-    return verrou_partage.verrou("transcription", 1, attente_max_s=3600, local=_verrou_local())
+# Attente maximale d'une place de transcription (secondes) : au-delà, `VerrouIndisponible`.
+ATTENTE_MAX_S = 3600
+
+
+def _verrou_transcription() -> AbstractAsyncContextManager[None]:
+    """Contexte d'une transcription : l'unique place partagée (tous processus) + le sémaphore local."""
+    return verrou_partage.verrou("transcription", 1, attente_max_s=ATTENTE_MAX_S, local=_verrou_local())
 
 
 def _verrou_local() -> asyncio.Semaphore:
@@ -132,7 +136,7 @@ async def transcribe(file_path: str | Path) -> str:
                 files = {"file": (p.name, fh, _content_type(ext))}
                 async with http_partage.vue("transcription", timeout=_TIMEOUT, headers=_headers()) as client:
                     r = await client.post(f"{base}/v1/audio/transcriptions", data=data, files=files)
-    except VerrouIndisponible as exc:
+    except verrou_partage.VerrouIndisponible as exc:
         raise TranscriptionError(f"Transcription occupée : {exc}") from exc
     except httpx.HTTPError as exc:
         raise TranscriptionError(f"Serveur de transcription injoignable : {motif(exc)}") from exc

@@ -26,7 +26,16 @@ Limites assumées
 - Fail-open : si la base est injoignable au moment de prendre le verrou, on poursuit avec le seul
   verrou local (la même base est de toute façon nécessaire au job ; une panne de base ne doit pas
   figer l'indexation en plus).
+- Base injoignable (OperationalError, InterfaceError, OSError…) : fail-open ci-dessus. En revanche un POOL
+  SATURÉ (`sqlalchemy.exc.TimeoutError`) n'est PAS une panne : c'est « pas de connexion libre », donc
+  « place occupée » — on attend et on réessaie jusqu'à l'échéance (puis `VerrouIndisponible`). Le
+  fail-open n'a jamais lieu quand Tika est le plus chargé.
 - SQLite (tests, mono-processus) : pas de verrou partagé, le sémaphore local suffit.
+
+Consommation de connexions (pool PAR processus) : somme des budgets des classes du worker (gpu + io +
+fond + depot) + verrous tenus (≤ `places`) + sessions de l'API ≤ `db_pool_size` + `db_max_overflow`. Un
+verrou tenu garde SA connexion pendant tout le bloc (jusqu'à 10 min pour Tika) ; une tâche qui attend
+ne garde une connexion que le temps d'un essai.
 """
 from __future__ import annotations
 
@@ -36,6 +45,8 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from sqlalchemy import text
+from sqlalchemy.exc import TimeoutError as PoolSature
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from logger import get_logger
 
@@ -52,13 +63,13 @@ class VerrouIndisponible(RuntimeError):
     """La ressource est restée occupée au-delà de `attente_max_s` : ne PAS réessayer à l'aveugle."""
 
 
-def _moteur_partage():
+def _moteur_partage() -> AsyncEngine | None:
     """Moteur PostgreSQL de l'application, ou None (SQLite : pas de verrou partagé). Point de patch des tests."""
     from database import engine
     return engine if engine.dialect.name.startswith("postgres") else None
 
 
-async def _fermer(conn) -> None:
+async def _fermer(conn: AsyncConnection) -> None:
     """Rollback (libère le verrou transactionnel) puis fermeture, à l'abri d'une annulation. Ne lève jamais."""
     async def _liberer() -> None:
         try:
@@ -72,14 +83,38 @@ async def _fermer(conn) -> None:
         log.warning("Libération du verrou partagé incomplète", erreur=str(e))
 
 
-async def _acquerir(moteur, ressource: str, places: int, attente_max_s: float):
+_en_fermeture: set[asyncio.Task] = set()   # références gardées : une tâche sans référence peut être ramassée
+
+
+async def _ouvrir(moteur: AsyncEngine) -> AsyncConnection:
+    """Ouvre une connexion SANS la perdre si l'appelant est annulé pendant l'attente : la connexion sortie
+    du pool est alors rendue (rollback + fermeture) dès qu'elle arrive, au lieu d'attendre le ramasse-miettes."""
+    tache = asyncio.ensure_future(moteur.connect())
+    try:
+        return await asyncio.shield(tache)
+    except asyncio.CancelledError:
+        def _rendre(t: asyncio.Future) -> None:
+            if t.cancelled() or t.exception() is not None:
+                return
+            suite = asyncio.ensure_future(_fermer(t.result()))
+            _en_fermeture.add(suite)
+            suite.add_done_callback(_en_fermeture.discard)
+        if tache.done():
+            _rendre(tache)
+        else:
+            tache.add_done_callback(_rendre)
+        raise
+
+
+async def _acquerir(moteur: AsyncEngine, ressource: str, places: int,
+                    attente_max_s: float) -> AsyncConnection | None:
     """Connexion tenant une place, ou None si la base est injoignable (fail-open). Lève `VerrouIndisponible`."""
     echeance = asyncio.get_running_loop().time() + attente_max_s
     base = RESSOURCES[ressource] * 1000
     while True:
-        conn = None
+        conn: AsyncConnection | None = None
         try:
-            conn = await moteur.connect()
+            conn = await _ouvrir(moteur)
             for place in range(places):
                 obtenu = (await conn.execute(
                     text("SELECT pg_try_advisory_xact_lock(CAST(:c AS integer), CAST(:o AS integer))"),
@@ -90,13 +125,17 @@ async def _acquerir(moteur, ressource: str, places: int, attente_max_s: float):
             if conn is not None:
                 await _fermer(conn)
             raise
-        except Exception as e:  # noqa: BLE001 — fail-open documenté en tête de module
+        except PoolSature:
+            # Pool saturé : pas une panne, une place « occupée » — on attend et on réessaie plus bas.
+            log.warning("Verrou partagé : pool de connexions saturé, nouvel essai", ressource=ressource)
+        except Exception as e:  # noqa: BLE001 — base injoignable : fail-open documenté en tête de module
             log.warning("Verrou partagé indisponible — poursuite avec le seul verrou local",
                         ressource=ressource, erreur=str(e))
             if conn is not None:
                 await _fermer(conn)
             return None
-        await _fermer(conn)   # aucune place : on rend la connexion pendant l'attente
+        if conn is not None:
+            await _fermer(conn)   # aucune place : on rend la connexion pendant l'attente
         if asyncio.get_running_loop().time() >= echeance:
             raise VerrouIndisponible(f"{ressource} occupé depuis {int(attente_max_s // 60)} min")
         await asyncio.sleep(0.5 + random.random() * 0.5)
