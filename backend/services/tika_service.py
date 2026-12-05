@@ -21,7 +21,7 @@ from tenacity import retry, retry_if_not_exception_type, stop_after_attempt, wai
 
 from config import get_settings
 from logger import get_logger
-from services import http_partage
+from services import http_partage, verrou_partage
 
 log = get_logger(__name__)
 settings = get_settings()
@@ -54,22 +54,35 @@ async def _stream_file(path: Path, chunk: int = _CHUNK) -> AsyncIterator[bytes]:
 # et 3 essais. Chaque délai dépassé renvoyait le MÊME fichier pendant que Tika travaillait encore
 # sur l'envoi précédent : 300 documents en erreur « ReadTimeout », et côté Tika 4
 # `CLIENT_UNAVAILABLE_WITHIN_MS`. Trois règles, donc :
-#   1. un nombre borné d'extractions à la fois par processus (`tika_concurrence`) — l'attente se
-#      fait ICI, sans limite, et non dans Tika qui refuse au bout d'un moment ;
+#   1. un nombre borné d'extractions à la fois (`tika_concurrence`), AU TOTAL tous processus confondus
+#      (verrou consultatif en base, `verrou_partage` — étape 12 : avant, « par processus », donc jusqu'à
+#      3 envois avec 2 workers API + 1 worker) — l'attente se fait ICI (30 min au plus), et non dans
+#      Tika qui refuse au bout d'un moment ;
 #   2. un délai de lecture à la mesure d'un gros scan (`TIKA_TIMEOUT_MS`, 10 min par défaut) ;
-#   3. JAMAIS de nouvel essai sur un délai dépassé : ce serait doubler une charge déjà trop forte.
-_PAS_DE_NOUVEL_ESSAI = retry_if_not_exception_type(httpx.TimeoutException)
+#   3. JAMAIS de nouvel essai sur un délai dépassé : ce serait doubler une charge déjà trop forte —
+#      ni sur un verrou resté occupé (`VerrouIndisponible` : 30 min d'attente, en redemander 3 fois
+#      ferait 1 h 30 de file pour rien).
+_PAS_DE_NOUVEL_ESSAI = retry_if_not_exception_type((httpx.TimeoutException, verrou_partage.VerrouIndisponible))
+
+# Attente maximale d'une place Tika (secondes), au-delà : `VerrouIndisponible` (le job échoue, lisiblement).
+ATTENTE_MAX_S = 1800
 
 _verrous: dict[int, asyncio.Semaphore] = {}
 
 
-def _verrou_tika() -> asyncio.Semaphore:
+def _verrou_local() -> asyncio.Semaphore:
     """Sémaphore du processus, créé dans la boucle qui s'en sert (une par worker / par test)."""
     boucle = id(asyncio.get_running_loop())
     if boucle not in _verrous:
         _verrous.clear()                       # boucle précédente terminée : son verrou ne sert plus
         _verrous[boucle] = asyncio.Semaphore(max(1, settings.tika_concurrence))
     return _verrous[boucle]
+
+
+def _verrou_tika():
+    """Contexte d'une extraction : place dans le verrou PARTAGÉ (tous processus) + sémaphore local."""
+    return verrou_partage.verrou("tika", max(1, settings.tika_concurrence),
+                                 attente_max_s=ATTENTE_MAX_S, local=_verrou_local())
 
 
 # ─── Tika principal (PC-GAME) et repli (LXC) ─────────────────────────────────

@@ -17,7 +17,7 @@ Garde-fous :
     écarté : un fichier vraiment illisible n'est pas repris chaque nuit ;
   - les tâches enfilées sont des LOTS : elles respectent la pause IA et la plage horaire des tâches
     de fond, et passent après « Créer » ;
-  - Tika n'est pas engorgé : une extraction à la fois par processus (`tika_concurrence`).
+  - Tika n'est pas engorgé : `tika_concurrence` extraction(s) à la fois AU TOTAL, tous processus (verrou en base).
 
 Passage : une fois par nuit, à `rattrapage_nuit_heure` (« 02:00 » par défaut, heure de Paris), dans une
 fenêtre de `FENETRE_H` heures. Pour le couper : plafond à 0 (un réglage vidé revient à son défaut) — un worker redémarré à 10 h ne lance pas le
