@@ -102,7 +102,7 @@ class TestPrioriteMotsCles:
         recuperer = AsyncMock(return_value=[PAIE])
         with patch("services.qa_service.comprendre", AsyncMock(return_value=INTENT)), \
              patch("services.qa_service.recuperer", recuperer), \
-             patch("routers.search.search", AsyncMock(side_effect=RuntimeError("panne"))), \
+             patch("services.search_service.rechercher", AsyncMock(side_effect=RuntimeError("panne"))), \
              patch("routers.generate.OllamaService", _OllamaFactice):
             r = await client.post("/api/generate/chat", json={
                 "messages": [{"role": "user", "content": "Quel est la licence de Thomas ?"}],

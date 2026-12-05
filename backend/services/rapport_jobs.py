@@ -37,6 +37,41 @@ SYSTEMES_PERMIS = frozenset({"rapport.systeme", "courrier.systeme"})
 _PERSISTANCE_S = 1.0
 
 
+def _bloc_sources(sources: list[dict] | None) -> str:
+    """Bloc Markdown « Sources » ajouté À LA FIN du rapport. Vide si aucun document."""
+    if not sources:
+        return ""
+    lignes = "\n".join(f"- {s.get('nom', '?')}" for s in sources)
+    n = len(sources)
+    return f"\n\n---\n\n**Sources** *({n} document{'s' if n > 1 else ''})* :\n{lignes}\n"
+
+
+def _titre_rapport(contenu: str, prompt: str) -> str:
+    """Titre de l'historique : 1er titre Markdown, sinon début du prompt, sinon générique."""
+    for ligne in contenu.split("\n"):
+        if ligne.strip().startswith("#"):
+            return ligne.lstrip("# ").strip()[:120]
+    if prompt.strip():
+        return prompt.strip()[:80]
+    return "Rapport"
+
+
+async def _archiver_rapport(titre: str, mode: str, prompt: str, modele: str,
+                            contenu: str, sources: list[dict] | None) -> None:
+    """Enregistre le rapport terminé dans l'historique persistant (table `rapports`)."""
+    from database import AsyncSessionLocal
+    from models.rapport import Rapport
+    try:
+        async with AsyncSessionLocal() as db:
+            db.add(Rapport(
+                titre=titre, mode=mode, prompt=prompt, modele=modele,
+                contenu=contenu, nb_caracteres=len(contenu), sources=sources or [],
+            ))
+            await db.commit()
+    except Exception as e:  # noqa: BLE001 — l'archivage ne doit jamais faire échouer la génération
+        log.warning("Archivage du rapport dans l'historique échoué", erreur=str(e))
+
+
 async def _persister(job_id: str, rapport: str) -> None:
     async with AsyncSessionLocal() as db:
         job = await db.get(Job, uuid.UUID(job_id))
@@ -64,9 +99,7 @@ async def _charger_documents(ids: list[str]) -> list[Document]:
 @register("rapport")
 async def handler_rapport(ctx: JobContext) -> dict:
     """Paramètres : `prompt`, `model`, `document_ids`, `mode`, `sources` [{id, nom}]."""
-    from routers.generate import (
-        _archiver_rapport, _bloc_sources, _construire_contexte_encadre, _titre_rapport,
-    )
+    from services.generation_contexte import construire_contexte_encadre as _construire_contexte_encadre
     from services import prompts
     from services.ollama_service import OllamaService, usage_ia
 

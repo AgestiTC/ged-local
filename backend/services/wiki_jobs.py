@@ -39,7 +39,7 @@ def _html_to_text(h: str) -> str:
 @register("index_wiki")
 async def handler_index_wiki(ctx: JobContext) -> dict:
     """Indexe toutes les pages des livres BookStack (catégorie « livre »)."""
-    from routers.upload import _get_extraction_service
+    from services.extraction_factory import creer_service_extraction as _get_extraction_service
     from services.bookstack_service import BookStackService
 
     svc = BookStackService()

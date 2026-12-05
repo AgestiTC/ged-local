@@ -80,7 +80,10 @@ def passage_du(maintenant: datetime, heure_min: int | None, dernier: datetime | 
 
 def _selecteurs():
     """Sélecteurs déjà utilisés par les boutons de Paramètres › Maintenance (une seule définition)."""
-    from routers.documents import _a_reenrichir, _a_vectoriser, _en_echec_repete, _scope_filter, _select_leger
+    from services.documents_maintenance import (
+        a_reenrichir as _a_reenrichir, a_vectoriser as _a_vectoriser, en_echec_repete as _en_echec_repete,
+        scope_filter as _scope_filter, select_leger as _select_leger,
+    )
     return {
         "erreurs": _select_leger().where(_scope_filter("erreurs")).where(Document.doublon_de.is_(None)),
         "analyse_ia": _a_reenrichir().where(~Document.id.in_(_en_echec_repete())),

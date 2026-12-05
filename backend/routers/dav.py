@@ -11,7 +11,7 @@ import uuid
 from datetime import datetime, timezone
 from urllib.parse import urlsplit
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -20,19 +20,11 @@ from database import get_db
 from logger import get_logger
 from models.dav import DavCompte
 from services import crypto
+from services.acces import exiger_utilisateur
 from services.dav import client as dav
 
 router = APIRouter()
 log = get_logger(__name__)
-
-
-def exiger_utilisateur(request: Request):
-    """La personne connectée, ou 409 : un agenda est personnel, il faut savoir à qui il est."""
-    qui = getattr(request.state, "utilisateur", None)
-    if qui is None:
-        raise HTTPException(status_code=409, detail=(
-            "Connectez-vous : les agendas et contacts sont personnels (authentification requise)."))
-    return qui
 
 
 def _url(v: str | None) -> str | None:

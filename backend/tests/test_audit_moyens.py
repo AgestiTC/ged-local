@@ -61,8 +61,8 @@ def test_sous_chemin_garde_la_forme_d_origine(tmp_path):
 async def test_la_recherche_ne_rapatrie_pas_le_texte(client):
     texte, sens = AsyncMock(return_value=[]), AsyncMock(return_value=[])
     async with client as c:
-        with patch("routers.search._recherche_fulltext", texte), \
-             patch("routers.search._recherche_semantique", sens):
+        with patch("services.search_service._recherche_fulltext", texte), \
+             patch("services.search_service._recherche_semantique", sens):
             await c.get("/api/search", params={"q": "facture"})
     assert texte.await_args.kwargs["charger_texte"] is False
     assert sens.await_args.kwargs["charger_texte"] is False

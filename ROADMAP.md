@@ -612,7 +612,8 @@ Déploiement, sauvegardes, journaux, performance, paramètres, cohérence du cod
   - [ ] 10 bis (reste, signalé par la relecture) : `documentStore.fetchDocuments/documents/total/page/loading/error` sans appelant ; 11 exports superflus et 8 types jamais importés (`scripts/exports_inutilises.py --types`) ; `try/catch` sur « Relancer l'extraction » ; commentaires e2e périmés (DropZone, FileExplorer, mixtral) ; routes backend sans client UI à documenter dans docs/api.md (upload/zip, jobs/demo, links POST, generate/status, extract/jobs, extract/status, folders POST)
 
 **Lot D — Backend : architecture en couches**
-- [ ] 11. Le métier sort des routeurs (29 imports `services → routers`, 12 `routers → routers`), test d'architecture
+- [x] 11. Le métier sort des routeurs (27 imports `services → routers`, 23 `routers → routers`), test d'architecture à exceptions vides — **v1.302.0**
+  - [ ] 11 bis : `HTTPException` levées depuis des services (proprietaire, originaux, dossiers_thematiques, acces) → exceptions métier ; `_progression` lu par job_handlers → `lire_progression()` ; `_marquer_job_echoue` avale sans journal ; reste de métier dans documents.py (`_calcul_purge`), sources.py (`_resoudre_perimetre`), auth.py (`_login`, `_callback`), dossiers.py (sérialiseurs) → étape 14
 - [ ] 12. L'extraction passe par le worker durable ; verrou Tika partagé entre processus ; une seule liste de handlers
 - [x] 13. Une seule source de configuration (`settings.ollama_*`, `os.environ`, `whisper-1` en dur, champs morts) — **v1.296.0** (bug du barème corrigé ; reste : constante `_OCR_MODEL` en dur dans extraction.py, garde « modèle de vision absent du parc » dans le diagnostic)
 - [ ] 14. Monolithes découpés : `init_db` 459 l. → migrations numérotées 🧑‍⚖️, `job_worker` → `scheduler/`, `system.py`, `documents.py`

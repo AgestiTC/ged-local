@@ -9,8 +9,8 @@ import pytest
 from models.document import Document
 from models.publication import Publication
 from models.regle_classement import RegleClassement
-from routers.doc_applications import ids_publies_dans_wiki
-from routers.search import recherche_hybride
+from services.doc_applications import ids_publies_dans_wiki
+from services.search_service import recherche_hybride
 
 PREFIXE = "smb://192.168.42.200/Partage-Nas-Mato/[GED]/Docs-applications"
 
@@ -45,7 +45,7 @@ async def test_seuls_les_md_publies_sont_ecartes(db_session):
 async def test_recherche_hybride_ecarte_seulement_si_demande():
     a, b = SimpleNamespace(id="a"), SimpleNamespace(id="b")
     trouves = [(a, None, 0.9), (b, None, 0.8)]
-    with patch("routers.search._recherche_fulltext", AsyncMock(return_value=trouves)):
+    with patch("services.search_service._recherche_fulltext", AsyncMock(return_value=trouves)):
         h = await recherche_hybride("composeur", None, type="text", mesurer_cosinus=False)
         assert [d.id for d, _m, _s in h.candidats] == ["a", "b"], "la GED, sans exclusion, voit tout"
         h = await recherche_hybride("composeur", None, type="text", mesurer_cosinus=False, exclure={"a"})

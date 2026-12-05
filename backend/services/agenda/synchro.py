@@ -246,7 +246,7 @@ def occurrences_tolerantes(objets: list[dict], debut: datetime, fin: datetime, h
 
 async def hrefs_connus(db, source) -> dict[str, str]:
     """UID → adresse CalDAV de ce que MATOTHÈQUE a écrit dans cet agenda : les rendez-vous créés ici (copie
-    locale précédente) et les jalons publiés (`jalon-<id>@matotheque`, cf. `routers.dossiers._vevent`)."""
+    locale précédente) et les jalons publiés (`jalon-<id>@matotheque`, cf. `services.agenda.vevent.vevent`)."""
     from models.agenda import AgendaEvenement, AgendaPublication
     connus: dict[str, str] = {}
     for uid, href in (await db.execute(select(AgendaEvenement.uid, AgendaEvenement.href).where(

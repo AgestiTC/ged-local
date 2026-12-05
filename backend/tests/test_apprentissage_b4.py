@@ -87,7 +87,7 @@ class TestReglage:
 
     @pytest.mark.asyncio
     async def test_eteint_aucune_lecture_ni_embedding(self):
-        with patch("routers.search._embed_query", AsyncMock()) as emb:
+        with patch("services.search_service.embed_query", AsyncMock()) as emb:
             assert await ap.votes_pour("question fictive", db=None) == {}
         emb.assert_not_awaited()
 
@@ -99,14 +99,14 @@ def _doc(did):
 
 
 async def _chercher(db, q="licence athlétisme Léa"):
-    from routers import search as recherche
+    from services import search_service as recherche
     hyb = recherche.Hybride(candidats=[(_doc(DOC_B), None, 0.80), (_doc(DOC_A), None, 0.78), (_doc(DOC_C), None, 0.5)],
                             cos_abs={DOC_A: 0.9, DOC_B: 0.9, DOC_C: 0.9}, ids_texte={DOC_A, DOC_B, DOC_C})
     with (patch.object(recherche, "recherche_hybride", AsyncMock(return_value=hyb)),
-          patch.object(recherche, "_embed_query", AsyncMock(return_value=V_PROCHE)),
+          patch.object(recherche, "embed_query", AsyncMock(return_value=V_PROCHE)),
           patch("services.runtime_config.usage_model", lambda u: "emb-fictif"),
           patch.object(recherche, "_doc_resultat", lambda d, m, s: {"id": str(d.id), "score": round(s, 4)})):
-        return await recherche.search(q=q, type="hybrid", limit=20, offset=0, categorie=None, extension=None,
+        return await recherche.rechercher(q=q, type="hybrid", limit=20, offset=0, categorie=None, extension=None,
                                       inclure_non_pertinents=False, db=db)
 
 

@@ -5,7 +5,7 @@ from io import BytesIO
 import openpyxl
 import pytest
 
-from routers import compare
+from services import compare_service as compare
 from services import classement as cl
 from services import grille_analyse as ga
 

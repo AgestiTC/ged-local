@@ -220,7 +220,7 @@ class TestGenerationStatus:
 class TestConstruireContexte:
     def test_contexte_simple(self):
         """Vérifie que le contexte inclut le texte du document et l'instruction."""
-        from routers.generate import _construire_contexte
+        from services.generation_contexte import construire_contexte as _construire_contexte
         from models.document import Document
 
         doc = Document(nom="test.pdf", texte_extrait="Contenu important du document.")
@@ -232,7 +232,7 @@ class TestConstruireContexte:
 
     def test_document_sans_texte_ignore(self):
         """Un document sans texte extrait est ignoré silencieusement."""
-        from routers.generate import _construire_contexte
+        from services.generation_contexte import construire_contexte as _construire_contexte
         from models.document import Document
 
         doc_vide = Document(nom="vide.pdf", texte_extrait=None)
@@ -246,7 +246,7 @@ class TestConstruireContexte:
 
     def test_troncature_si_trop_long(self):
         """Un texte trop long doit être tronqué avec le marqueur [...] ."""
-        from routers.generate import _construire_contexte
+        from services.generation_contexte import construire_contexte as _construire_contexte
         from models.document import Document
 
         texte_long = "A" * 100_000
@@ -259,7 +259,7 @@ class TestConstruireContexte:
 
     def test_plusieurs_documents(self):
         """Plusieurs documents doivent tous apparaître dans le contexte."""
-        from routers.generate import _construire_contexte
+        from services.generation_contexte import construire_contexte as _construire_contexte
         from models.document import Document
 
         docs = [

@@ -3,7 +3,7 @@ servi avec la cloche (/api/notifications). Données fictives."""
 import pytest
 
 from models.mail import MailMessage
-from routers.mail import compteurs_entete
+from services.mail.vues import compteurs_entete
 from tests.test_mail_releve import CAMILLE, DOMINIQUE, _boite, _en_tant_que, client  # noqa: F401 — fixture
 
 

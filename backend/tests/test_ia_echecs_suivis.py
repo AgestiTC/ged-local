@@ -154,7 +154,7 @@ async def _lancer_analyze(doc: Document, a_du_texte: bool):
     with patch.object(job_handlers, "AsyncSessionLocal", return_value=cm), \
          patch.object(job_handlers, "_resoudre_fichier", new=AsyncMock(return_value=("/tmp/f", lambda: None))), \
          patch.object(job_handlers, "enfiler_suivant", new=suite), \
-         patch("routers.upload._get_extraction_service", return_value=service):
+         patch("services.extraction_factory.creer_service_extraction", return_value=service):
         resultat = await job_handlers.handler_analyze(ctx)
     return resultat, suite
 

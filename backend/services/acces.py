@@ -37,15 +37,18 @@ from datetime import datetime, timedelta, timezone
 from urllib.parse import urlsplit
 from uuid import UUID
 
-from fastapi import Request
+from fastapi import Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.routing import Match
 
 from config import get_settings
 from logger import get_logger
 from models.config import Config
-from services import jetons_api, oidc_service, runtime_config
+from database import get_db
+from models.auth import Utilisateur
+from services import jetons_api, oidc_service, runtime_config, session_auth
 
 log = get_logger(__name__)
 
@@ -495,12 +498,11 @@ def invalider_utilisateur(utilisateur_id) -> None:
 
 async def _utilisateur_de_session(request: Request, db):
     """L'utilisateur de la session du cookie (cache puis base), ou None."""
-    from routers import auth as auth_router
-    jeton = request.cookies.get(auth_router.COOKIE)
+    jeton = request.cookies.get(session_auth.COOKIE)
     empreinte = oidc_service.hacher_jeton(jeton) if jeton else None
     if empreinte is not None and (user := _lire_session_cache(empreinte)) is not None:
         return user
-    courante = await auth_router._session_valide(request, db)
+    courante = await session_auth.session_valide(request, db)   # par attribut : le test d'échec fermé patche ce nom
     user = courante[1] if courante else None
     if user is not None and empreinte is not None:
         # Copie détachée : l'objet SQLAlchemy appartient à la session de CETTE requête (qui se ferme).
@@ -648,3 +650,39 @@ async def _executer_et_tracer(request: Request, call_next, methode: str, modele:
         await audit.emit("ecriture", "success", acteur="api", cible=request.scope["path"],
                          message=f"{methode} {modele}", detail={"code": rep.status_code})
     return rep
+
+
+# ─── Dépendances FastAPI (sorties des routeurs, étape 11 lot C) ───────────────
+# Deux objets DISTINCTS : les tests surchargent `exiger_utilisateur` (agendas/contacts) et
+# `exiger_utilisateur_mail` (boîtes mail) séparément.
+
+def exiger_utilisateur(request: Request):
+    """La personne connectée, ou 409 : un agenda est personnel, il faut savoir à qui il est."""
+    qui = getattr(request.state, "utilisateur", None)
+    if qui is None:
+        raise HTTPException(status_code=409, detail=(
+            "Connectez-vous : les agendas et contacts sont personnels (authentification requise)."))
+    return qui
+
+
+def exiger_utilisateur_mail(request: Request):
+    """La personne connectée, ou 409 : une boîte mail est personnelle."""
+    qui = getattr(request.state, "utilisateur", None)
+    if qui is None:
+        raise HTTPException(status_code=409, detail=(
+            "Connectez-vous : les boîtes mail sont personnelles (authentification requise)."))
+    return qui
+
+
+async def admin_identifie(request: Request, db: AsyncSession = Depends(get_db)) -> Utilisateur:
+    """
+    Acteur de ces routes : un ADMIN identifié par SA session. Le middleware laisse tout passer quand
+    l'authentification est éteinte ou suspendue (accès de secours) ; ces routes-ci exigent en plus une
+    identité, pour que le journal sache QUI agit et que l'auto-blocage soit détectable.
+    """
+    user = await session_auth.utilisateur_courant(request, db)
+    if user is None:
+        raise HTTPException(401, "Authentification requise")
+    if user.role != ADMIN:
+        raise HTTPException(403, "Réservé aux administrateurs")
+    return user

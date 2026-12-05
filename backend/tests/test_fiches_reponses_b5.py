@@ -133,7 +133,7 @@ async def _fiche_en_base(db, correction=None, avis="utile") -> tuple[str, str]:
 
 
 def _vecteur(v):
-    return (patch("routers.search._embed_query", AsyncMock(return_value=v)),
+    return (patch("services.search_service.embed_query", AsyncMock(return_value=v)),
             patch("services.runtime_config.usage_model", lambda u: "emb-fictif"))
 
 
@@ -173,7 +173,7 @@ class TestTrouver:
 
     @pytest.mark.asyncio
     async def test_sans_aucune_fiche_aucun_embedding(self, db_session):
-        with patch("routers.search._embed_query", AsyncMock()) as emb:
+        with patch("services.search_service.embed_query", AsyncMock()) as emb:
             assert await rv.trouver("Question fictive ?", db_session) is None
         emb.assert_not_awaited()
 

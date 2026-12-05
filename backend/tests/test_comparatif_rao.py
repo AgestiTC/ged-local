@@ -15,7 +15,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import openpyxl
 import pytest
 
-from routers import compare
+from config import get_settings
+from services import compare_service as compare
 from services import compare_jobs, fiches_candidats as fc
 from services import grille_analyse as ga
 
@@ -217,7 +218,7 @@ class TestFiches:
 class TestPromptAnalyse:
     @pytest.mark.asyncio
     async def test_tient_dans_num_ctx_et_consignes_en_tete_et_en_fin(self, monkeypatch):
-        monkeypatch.setattr(compare.settings, "ollama_num_ctx", 16384)
+        monkeypatch.setattr(get_settings(), "ollama_num_ctx", 16384)
         colonnes = [f"Critère {i}" for i in range(25)]
         consignes = "Tu es ingénieur territorial. " * 60          # ≈ 1 700 caractères
         docs = [SimpleNamespace(nom=f"offre{i}.pdf", texte_extrait="mot " * 50_000) for i in range(3)]

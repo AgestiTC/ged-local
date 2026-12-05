@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from database import get_db
 from logger import get_logger
 from models.rappels import RappelVocal
-from routers.dav import exiger_utilisateur
+from services.acces import exiger_utilisateur
 from services import maison_service, rappels_vocaux
 
 log = get_logger(__name__)

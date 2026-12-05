@@ -13,7 +13,7 @@ import pytest
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from models.job import Job
-from routers import compare
+from services import compare_service as compare
 from services import compare_jobs
 
 COLONNES = ["Prix", "Délai"]

@@ -7,7 +7,6 @@ enregistrée que si IMAP (et SMTP s'il est rempli) répond. Mot de passe chiffr�
 """
 from __future__ import annotations
 
-import uuid
 from datetime import datetime, timezone
 from typing import Literal
 
@@ -21,7 +20,12 @@ from database import get_db
 from logger import get_logger
 from models.mail import MailCompte
 from services import crypto
+from services.acces import exiger_utilisateur_mail as exiger_utilisateur
 from services.mail import connexion, fournisseurs
+from services.mail.proprietaire import la_mienne as _la_mienne, message_a_moi as _message_a_moi
+from services.mail.vues import (
+    STATUTS, message_dict as _message_dict, noms_utilisateurs as _noms,
+    sans_lettres_info, statut_effectif, vue_indesirables, vue_principale)
 from services.mail import oauth_microsoft as msoauth
 
 router = APIRouter()
@@ -29,15 +33,6 @@ log = get_logger(__name__)
 
 Chiffrement = Literal["ssl", "starttls"]
 HOTE = r"^[A-Za-z0-9.-]+$"
-
-
-def exiger_utilisateur(request: Request):
-    """La personne connectée, ou 409 : une boîte mail est personnelle."""
-    qui = getattr(request.state, "utilisateur", None)
-    if qui is None:
-        raise HTTPException(status_code=409, detail=(
-            "Connectez-vous : les boîtes mail sont personnelles (authentification requise)."))
-    return qui
 
 
 class CompteIn(BaseModel):
@@ -78,16 +73,6 @@ def _dict(c: MailCompte) -> dict:
         "verifie_le": c.verifie_le.isoformat() if c.verifie_le else None, "erreur": c.erreur,
         "derniere_releve": c.derniere_releve.isoformat() if c.derniere_releve else None,
     }
-
-
-async def _la_mienne(db: AsyncSession, cid: str, qui) -> MailCompte:
-    try:
-        c = await db.get(MailCompte, uuid.UUID(cid))
-    except ValueError:
-        c = None
-    if c is None or str(c.utilisateur_id) != str(qui.id):
-        raise HTTPException(status_code=404, detail="Boîte introuvable")
-    return c
 
 
 def _mdp_application(cle: str) -> bool:
@@ -267,36 +252,6 @@ async def relever_maintenant(cid: str, db: AsyncSession = Depends(get_db), qui=D
     return {"en_file": True, "job_id": job_id}
 
 
-STATUTS = ("a_traiter", "a_repondre", "traite")
-
-
-def vue_principale(MailMessage):
-    """La vue principale de « Mes mails » : la réception SANS les indésirables (M2), plus les mails du
-    dossier Spam que l'utilisateur (ou l'IA) a jugés sains — un faux positif du fournisseur s'y retrouve."""
-    from sqlalchemy import and_, or_
-    return or_(and_(MailMessage.dossier == "INBOX", MailMessage.indesirable.is_not(True)),
-               and_(MailMessage.dossier == "Spam", MailMessage.indesirable.is_(False)))
-
-
-def vue_indesirables(MailMessage):
-    """La tuile « Indésirables » (M2) : tout mail jugé indésirable, et le dossier Spam pas encore jugé."""
-    from sqlalchemy import and_, or_
-    return or_(MailMessage.indesirable.is_(True),
-               and_(MailMessage.dossier == "Spam", MailMessage.indesirable.is_(None)))
-
-
-def statut_effectif(MailMessage):
-    """Le statut affiché (M4) : celui posé à la main, sinon celui PROPOSÉ par une règle ou l'IA locale."""
-    from sqlalchemy import func as _func
-    return _func.coalesce(MailMessage.statut, MailMessage.statut_propose)
-
-
-def sans_lettres_info(MailMessage):
-    """Vue principale SANS les lettres d'info (M6, au choix de la personne) : une catégorie vide reste visible."""
-    from sqlalchemy import or_
-    return or_(MailMessage.categorie.is_(None), MailMessage.categorie != "lettres_info")
-
-
 def _filtre_messages(q, MailMessage, statut: str | None, non_lus: bool, recherche: str | None,
                      indesirables: bool = False, categorie: str | None = None, sans_lettres: bool = False):
     """Filtres de la liste « Mes mails » : statut affiché (posé, sinon proposé — M4), « sans », « proposes »
@@ -325,35 +280,6 @@ def _filtre_messages(q, MailMessage, statut: str | None, non_lus: bool, recherch
     return q
 
 
-async def _noms(db: AsyncSession, ids: set) -> dict:
-    from models.auth import Utilisateur
-    ids = {i for i in ids if i}
-    if not ids:
-        return {}
-    rows = (await db.execute(select(Utilisateur.id, Utilisateur.nom, Utilisateur.identifiant)
-                             .where(Utilisateur.id.in_(ids)))).all()
-    return {i: (nom or ident or "?") for i, nom, ident in rows}
-
-
-def _message_dict(m, noms: dict) -> dict:
-    return {
-        "id": str(m.id), "compte_id": str(m.compte_id), "expediteur": m.expediteur, "expediteur_nom": m.expediteur_nom,
-        "destinataires": m.destinataires, "objet": m.objet, "date": m.date.isoformat() if m.date else None,
-        "lu": m.lu, "a_pj": m.a_pj, "taille": m.taille, "statut": m.statut,
-        # Nombre de vraies pièces jointes (M1, BODYSTRUCTURE) ; None = mail relevé avant M1 (icône seule).
-        "nb_pj": len(m.pieces) if isinstance(m.pieces, list) else None,
-        "statut_par": noms.get(m.statut_par) if m.statut_par else None,
-        "statut_le": m.statut_le.isoformat() if m.statut_le else None,
-        # Tri (M3+) : catégorie de la liste fermée, et pourquoi (affiché au survol).
-        "categorie": m.categorie, "tri_raison": m.tri_raison, "categorie_par": m.categorie_par,
-        # Statut PROPOSÉ (M4) par une règle ou l'IA, distinct du statut posé à la main.
-        "statut_propose": m.statut_propose,
-        "desinscription": bool(m.abonnement),
-        # Indésirables (M2) : verdict, qui l'a rendu, pourquoi ; et le dossier (réception ou Spam du fournisseur).
-        "dossier": m.dossier, "indesirable": m.indesirable, "indesirable_par": m.indesirable_par,
-        "indesirable_raison": m.indesirable_raison}
-
-
 @router.get("/mail/messages", tags=["Mails"])
 async def lister_messages(compte_id: str | None = None, statut: str | None = None, non_lus: bool = False,
                           q: str | None = None, limite: int = 100, decalage: int = 0, indesirables: bool = False,
@@ -379,33 +305,6 @@ async def lister_messages(compte_id: str | None = None, statut: str | None = Non
     from services.mail import depuis_mail
     liens = await depuis_mail.liens_par_mail(db, [m.id for m in rows])
     return {"total": total, "messages": [{**_message_dict(m, noms), "liens": liens.get(str(m.id), [])} for m in rows]}
-
-
-def prioritaire_non_traite(MailMessage):
-    """D9 : un mail de la catégorie « Prioritaire » dont le statut affiché (posé, sinon proposé) n'est pas « traité »."""
-    effectif = statut_effectif(MailMessage)
-    return (MailMessage.categorie == "prioritaire") & (effectif.is_(None) | (effectif != "traite"))
-
-
-async def compteurs_entete(db: AsyncSession, utilisateur_id, sans_lettres: bool = False) -> dict:
-    """Le ✉ de l'en-tête (D9), servi avec la cloche : mes boîtes, mes non-lus, mes prioritaires non traités.
-
-    Deux requêtes légères, pour ne pas ajouter d'interrogation à l'en-tête : la cloche est déjà relue
-    chaque minute. Mêmes règles que les tuiles de « Mes mails » (vue principale, lettres d'info au choix)."""
-    from sqlalchemy import case, func as _func
-    from models.mail import MailMessage
-    mes = select(MailCompte.id).where(MailCompte.utilisateur_id == utilisateur_id)
-    boites = int((await db.execute(select(_func.count()).select_from(mes.subquery()))).scalar() or 0)
-    if not boites:
-        return {"boites": 0, "non_lus": 0, "prioritaires": 0}
-    vue = vue_principale(MailMessage)
-    if sans_lettres:
-        vue = vue & sans_lettres_info(MailMessage)
-    non_lus, prioritaires = (await db.execute(select(
-        _func.sum(case((MailMessage.lu.is_(False), 1), else_=0)),
-        _func.sum(case((prioritaire_non_traite(MailMessage), 1), else_=0)),
-    ).where(MailMessage.compte_id.in_(mes), vue))).one()
-    return {"boites": boites, "non_lus": int(non_lus or 0), "prioritaires": int(prioritaires or 0)}
 
 
 @router.get("/mail/tableau", tags=["Mails"])
@@ -475,20 +374,6 @@ async def tableau(compte_id: str | None = None, sans_lettres: bool = False, db: 
         "categories": categories,
         "fenetre_jours": max((c.fenetre_jours for c in boites), default=7),
     }
-
-
-async def _message_a_moi(db: AsyncSession, mid: str, qui):
-    """Le message et sa boîte — 404 s'il n'est pas dans une boîte de l'utilisateur."""
-    import uuid as _uuid
-    from models.mail import MailMessage
-    try:
-        m = await db.get(MailMessage, _uuid.UUID(mid))
-    except ValueError:
-        m = None
-    c = await db.get(MailCompte, m.compte_id) if m else None
-    if m is None or c is None or c.utilisateur_id != qui.id:
-        raise HTTPException(404, "Mail introuvable")
-    return m, c
 
 
 class LotIn(BaseModel):

@@ -1123,7 +1123,7 @@ async def _planifier_syncs() -> int:
       une rafale de re-planifications au tick suivant.
     """
     from models.source import USAGE_GED, Source
-    from routers.sources import _scopes_indexes
+    from services.sources_partages import scopes_source as _scopes_indexes
     from services import sources_partages
 
     declenchees = 0

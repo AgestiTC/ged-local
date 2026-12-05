@@ -6,6 +6,30 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.302.0] — 2026-12-05 — Le métier sort des routeurs
+
+### Changé (architecture, aucun changement d'écran)
+- La logique métier que les tâches de fond rappelaient depuis la couche HTTP vit désormais dans des
+  **services** : recherche (`search_service`), extraction (`extraction_factory`, `indexation_sources`),
+  session et accès (`session_auth`, `acces.exiger_utilisateur`, `admin_identifie`), mails (`mail/vues`,
+  `proprietaire`, `originaux`), contexte de génération (`generation_contexte`), comparatif
+  (`compare_service`), maintenance des documents (`documents_maintenance`), planning des dossiers
+  (`jalons_planning`, `agenda/vevent`, `dossiers_thematiques`), calcul des contrats (`contrat_calcul`).
+  27 imports `services → routers` et 23 `routers → routers` disparaissent ; les routeurs ne font plus que
+  du HTTP (`routers/search.py` passe de 740 à 70 lignes).
+- **`tests/test_architecture.py`** interdit tout retour en arrière : aucun import de `routers` depuis
+  `services`, `utils`, `models` ou le worker ; aucun routeur n'importe un autre routeur ; graphe d'import
+  vérifié dans un processus neuf ; aucune fonction de plus de 150 lignes dans les fichiers touchés.
+- `handler_comparatif` découpé (179 → 125 lignes), même séquence d'événements.
+
+### Pour les développeurs
+- Déplacements purs (noms conservés, seuls `embed_query`, `sur_postgres`, `utc`, `noms_utilisateurs`,
+  `message_dict`, `index_local/index_smb` perdent leur `_`). Les tests patchent désormais les services
+  (`services.extraction_factory.creer_service_extraction`, `services.search_service.*`,
+  `services.compare_service._*`, `services.rapport_jobs._archiver_rapport`…). Plan : étape 11.
+
+---
+
 ## [v1.301.0] — 2026-12-05 — Une carte, une fenêtre, un format de taille
 
 ### Changé

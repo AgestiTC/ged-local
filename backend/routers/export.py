@@ -10,30 +10,18 @@ Endpoints :
 
 from datetime import datetime
 from io import BytesIO
-from urllib.parse import quote
 
 from docx import Document as DocxDocument
 from docx.shared import Pt
 from fastapi import APIRouter, HTTPException
-from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
 from logger import get_logger
 from services.export_service import rendre_pdf
+from utils.reponses_http import fichier_reponse as _fichier_reponse
 
 log = get_logger(__name__)
 router = APIRouter()
-
-
-def _fichier_reponse(data: bytes, nom_fichier: str, media_type: str) -> Response:
-    """
-    Renvoie des octets en pièce jointe téléchargeable, SANS écrire sur disque.
-    Évite toute dépendance aux droits du montage `storage/exports` (le conteneur tourne en
-    uid 10001 ; un montage root donnait « Permission denied » au `doc.save()`). `filename*`
-    encode l'UTF-8 pour les accents.
-    """
-    dispo = f"attachment; filename*=UTF-8''{quote(nom_fichier)}"
-    return Response(content=data, media_type=media_type, headers={"Content-Disposition": dispo})
 
 
 # Feuille de style du PDF — rendu « document » soigné (typographie, titres à accent,

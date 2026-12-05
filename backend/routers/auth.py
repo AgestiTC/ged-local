@@ -11,7 +11,7 @@ import hmac
 import ipaddress
 import re
 import secrets
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta
 from urllib.parse import urlencode, urlsplit
 
 from typing import Literal
@@ -28,22 +28,15 @@ from database import get_db
 from logger import get_logger
 from models.auth import JetonApi, OidcTentative, SessionAuth, Utilisateur
 from services import acces, audit, jetons_api, oidc_service, runtime_config
+from services.acces import admin_identifie
 from services.oidc_service import OidcError
+from services.session_auth import COOKIE, utc as _utc, utilisateur_courant
 
 log = get_logger(__name__)
 router = APIRouter()
 
-COOKIE = "matotheque_session"
 COOKIE_NAVIGATEUR = "matotheque_oidc"   # lie le state au navigateur qui a lancé la connexion
 TENTATIVE_TTL = timedelta(minutes=10)
-MAJ_ACTIVITE = timedelta(minutes=1)   # au plus une écriture d'activité par minute et par session
-
-
-def _utc(dt: datetime | None) -> datetime | None:
-    """SQLite rend des dates naïves : on les lit comme UTC."""
-    if dt is not None and dt.tzinfo is None:
-        return dt.replace(tzinfo=timezone.utc)
-    return dt
 
 
 def _https(request: Request) -> bool:
@@ -62,45 +55,6 @@ async def _utilisateur_par_sub(db: AsyncSession, emetteur: str, sub: str) -> Uti
 
 
 # ─── Session courante (réutilisée par l'étape 2) ──────────────────────────────
-
-async def _session_valide(request: Request, db: AsyncSession) -> tuple[SessionAuth, Utilisateur] | None:
-    """Session du cookie si elle est valide ; sinon (expirée, compte bloqué) la supprime."""
-    jeton = request.cookies.get(COOKIE)
-    if not jeton:
-        return None
-    sid = oidc_service.hacher_jeton(jeton)
-    # Une seule lecture jointe ; mises à jour et suppressions en SQL direct : pas d'erreur si un
-    # logout (autre worker) a supprimé la session entre-temps.
-    ligne = (await db.execute(
-        select(SessionAuth, Utilisateur).join(Utilisateur, Utilisateur.id == SessionAuth.utilisateur_id)
-        .where(SessionAuth.id == sid)
-        # Rôle et blocage relus de la TABLE à chaque requête, jamais d'une copie déjà chargée par la session.
-        .execution_options(populate_existing=True))).first()
-    if ligne is None:
-        return None
-    sess, user = ligne
-    now = oidc_service.maintenant()
-    derniere = _utc(sess.derniere_activite)
-    inactif = now - derniere > timedelta(seconds=oidc_service.inactivite_s())
-    if inactif or now >= _utc(sess.expire_max) or user.bloque:
-        await db.execute(delete(SessionAuth).where(SessionAuth.id == sid)
-                         .execution_options(synchronize_session=False))
-        await db.commit()
-        return None
-    if now - derniere >= MAJ_ACTIVITE:
-        # Conditionnel : si un autre process vient de la rafraîchir, on n'écrit pas deux fois.
-        await db.execute(update(SessionAuth).where(
-            SessionAuth.id == sid, SessionAuth.derniere_activite < now - MAJ_ACTIVITE)
-            .values(derniere_activite=now).execution_options(synchronize_session=False))
-        await db.commit()
-    return sess, user
-
-
-async def utilisateur_courant(request: Request, db: AsyncSession = Depends(get_db)) -> Utilisateur | None:
-    """Dépendance FastAPI : l'utilisateur de la session, ou None (ne lève jamais)."""
-    r = await _session_valide(request, db)
-    return r[1] if r else None
-
 
 # ─── Routes ───────────────────────────────────────────────────────────────────
 
@@ -445,20 +399,6 @@ async def me(request: Request, response: Response, db: AsyncSession = Depends(ge
 
 # ─── Gestion des personnes (Paramètres › Utilisateurs, admins) ────────────────
 # Pas de création de compte : les comptes viennent du SSO. Ici : voir, couper les sessions, bloquer.
-
-async def admin_identifie(request: Request, db: AsyncSession = Depends(get_db)) -> Utilisateur:
-    """
-    Acteur de ces routes : un ADMIN identifié par SA session. Le middleware laisse tout passer quand
-    l'authentification est éteinte ou suspendue (accès de secours) ; ces routes-ci exigent en plus une
-    identité, pour que le journal sache QUI agit et que l'auto-blocage soit détectable.
-    """
-    user = await utilisateur_courant(request, db)
-    if user is None:
-        raise HTTPException(401, "Authentification requise")
-    if user.role != acces.ADMIN:
-        raise HTTPException(403, "Réservé aux administrateurs")
-    return user
-
 
 def _nom_affiche(user: Utilisateur) -> str:
     return user.identifiant or user.nom or "inconnu"

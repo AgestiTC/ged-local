@@ -13,8 +13,6 @@ Gère les sources de fichiers (local monté ou SMB distant) et leur exploration.
   POST   /sources/perimetre     → synchroniser / indexer UN dossier (clic droit dans l'arbre)
 """
 
-import asyncio
-import os
 import uuid
 from pathlib import Path
 
@@ -24,48 +22,15 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from database import AsyncSessionLocal, get_db
+from database import get_db
 from logger import get_logger
 from models.document import Document
 from models.source import USAGE_GED, USAGES, USAGE_RANGEMENT, Source
-from services import crypto, smb_service
+from services import crypto, smb_service, sources_partages
 from utils.sql_like import commence_par
 
 log = get_logger(__name__)
 router = APIRouter()
-
-# Progression d'une indexation EN COURS, par JOB — canal INTERNE au process worker : la tâche
-# `_index_*` y compte ses fichiers, le handler (même process) le recopie en base toutes les
-# secondes. ⚠️ Ne JAMAIS le lire depuis une route : l'API tourne dans d'autres process, qui
-# ne voient pas ce dict (la barre restait figée sur « énumération 0/0 » — audit 28/09/2026,
-# H3). La route lit la table `jobs`. Clé par job et non par source : deux jobs d'une même
-# source cumulaient leurs compteurs (« 40047/34290 »).
-_progression: dict[str, dict] = {}
-
-
-def _prog_demarrer(cle: str) -> None:
-    _progression[cle] = {"en_cours": True, "phase": "enumeration", "total": 0, "fait": 0}
-
-
-def _prog_trouves(cle: str, trouves: int) -> None:
-    """Pendant le parcours SMB au fil de l'eau : fichiers vus jusqu'ici (le total n'est pas connu)."""
-    if cle in _progression:
-        _progression[cle]["trouves"] = trouves
-
-
-def _prog_total(cle: str, total: int) -> None:
-    if cle in _progression:
-        _progression[cle].update({"phase": "indexation", "total": total})
-
-
-def _prog_tick(cle: str) -> None:
-    if cle in _progression:
-        _progression[cle]["fait"] += 1
-
-
-def _prog_fin(cle: str) -> None:
-    if cle in _progression:
-        _progression[cle].update({"en_cours": False, "phase": "termine"})
 
 
 class SourceIn(BaseModel):
@@ -84,161 +49,6 @@ class IndexRequest(BaseModel):
     partage: str | None = None              # requis pour SMB
     recursive: bool = True
 
-
-def _dt_utc(epoch: float | None):
-    """Epoch SMB (flottant) → datetime UTC, ou None si le serveur ne la fournit pas."""
-    from datetime import datetime, timezone
-    if not epoch:
-        return None
-    try:
-        return datetime.fromtimestamp(float(epoch), tz=timezone.utc)
-    except (OSError, OverflowError, ValueError):
-        return None
-
-
-def _extraction_service():
-    """Construit le pipeline d'extraction (mêmes services que le scan de dossiers)."""
-    from services.embedding_service import EmbeddingService
-    from services.extraction import ExtractionService
-    from services.ollama_service import OllamaService
-    from services.tika_service import TikaService
-    ollama = OllamaService()
-    return ExtractionService(TikaService(), ollama, EmbeddingService(ollama))
-
-
-async def _index_local(chemin_base, chemin, recursive, cle_progression=None):
-    """`cle_progression` : clé du job dans `_progression` (canal interne au worker)."""
-    from services.folder_watcher import _est_cache, media_a_cataloguer
-    from services import runtime_config
-    exts = runtime_config.effective_extensions()
-    service = _extraction_service()
-    from utils.file_utils import sous_chemin
-    cible = sous_chemin(chemin_base, chemin)   # refuse un `..` qui sortirait de la source
-
-    # Parcours du système de fichiers (stat sur chaque entrée) déporté en thread :
-    # sur un gros arbre, le rglob synchrone bloquerait l'event loop au démarrage.
-    def _lister_fichiers() -> list[Path]:
-        it = cible.rglob("*") if recursive else cible.iterdir()
-        return [f for f in it if f.is_file() and not _est_cache(f)
-                and f.suffix.lstrip(".").lower() in exts]
-
-    fichiers = await asyncio.to_thread(_lister_fichiers)
-    # `media_a_cataloguer` (≠ `in MEDIA_EXTENSIONS`) route l'AUDIO vers le pipeline complet
-    # (→ transcription) dès qu'un serveur de transcription est configuré ; sinon catalogue léger.
-    nb_media = sum(1 for f in fichiers if media_a_cataloguer(f.suffix))
-    log.info("Indexation source locale", chemin=str(cible), nb=len(fichiers), nb_media_catalogue=nb_media)
-    if cle_progression:
-        _prog_total(cle_progression, len(fichiers))
-    try:
-        for f in fichiers:
-            async with AsyncSessionLocal() as db:
-                try:
-                    if media_a_cataloguer(f.suffix):
-                        # Média (hors audio transcriptible) : catalogue léger (pas de Tika/IA/embeddings)
-                        await service.catalogue_media(chemin=str(f), nom=f.name, taille=f.stat().st_size, source="watch", db=db)
-                    else:
-                        await service.process_file(f, source="watch", db=db)
-                    await db.commit()
-                except Exception as e:
-                    log.error("Erreur indexation", fichier=str(f), erreur=str(e))
-            if cle_progression:
-                _prog_tick(cle_progression)
-            await asyncio.sleep(0)  # rendre la main à l'event loop entre deux fichiers
-    finally:
-        if cle_progression:
-            _prog_fin(cle_progression)
-
-
-async def _index_smb(hote, partage, chemin, identifiant, secret, domaine, cle_progression=None,
-                     cancel_event=None):
-    from services import runtime_config
-    from services.folder_watcher import media_a_cataloguer
-    service = _extraction_service()
-    # Les fichiers arrivent AU FIL du parcours (`FluxFichiersSMB`, 25/11/2026) : la première fiche
-    # est créée dès le premier fichier vu, au lieu d'attendre l'énumération de tout l'arbre
-    # (plusieurs minutes sans rien sur un gros `home`). Tant que le parcours tourne, la phase
-    # reste « enumeration » avec `trouves`/`fait` ; à sa fin, le total est posé et la barre
-    # devient un pourcentage. `cancel_event` arrête aussi le parcours (thread non interruptible).
-    from utils.file_utils import chemin_partage
-    flux = smb_service.FluxFichiersSMB(hote, partage, chemin_partage(chemin), identifiant, secret,
-                                       domaine, runtime_config.effective_extensions(),
-                                       cancel_event=cancel_event)
-    try:
-        taille_max = int(float(runtime_config.effective("index_taille_max_mo") or 2048)) * 1024 * 1024
-    except (TypeError, ValueError):
-        taille_max = 2048 * 1024 * 1024
-    log.info("Indexation source SMB — au fil du parcours", hote=hote, partage=partage)
-    nb, nb_media, total_pose = 0, 0, False
-
-    def _suivre() -> None:
-        """Recopie l'état du parcours dans le compteur du job."""
-        nonlocal total_pose
-        if not cle_progression or total_pose:
-            return
-        if flux.parcours_fini:
-            _prog_total(cle_progression, flux.trouves)
-            if flux.illisibles and cle_progression in _progression:
-                # Remontés dans le résultat du job : « N dossier(s) non lu(s) », avec les premiers nommés.
-                _progression[cle_progression]["illisibles"] = flux.illisibles
-            total_pose = True
-        else:
-            _prog_trouves(cle_progression, flux.trouves)
-
-    try:
-        async for entry in flux:
-            _suivre()
-            nb += 1
-            rel, taille = entry["rel"], entry["taille"]
-            chemin_doc = f"smb://{hote}/{partage}{rel}"
-            ext = Path(rel).suffix.lstrip(".").lower()
-            try:
-                if media_a_cataloguer(ext) or taille > taille_max:
-                    # Médias (hors audio transcriptible) : catalogue léger (nom/taille) SANS fetch ni
-                    # Tika/IA/embeddings. L'audio, lui, part dans le `else` → fetch + transcription.
-                    # Fichiers TROP VOLUMINEUX : idem — on les référence sans les rapatrier. Un ZIP de
-                    # 8,9 Go téléchargé en /tmp avait saturé le disque du LXC et bloqué PostgreSQL
-                    # (incident 21/07). Seuil = `index_taille_max_mo`.
-                    if media_a_cataloguer(ext):
-                        nb_media += 1
-                    else:
-                        log.warning("Fichier trop volumineux — référencé sans extraction",
-                                    fichier=rel, octets=taille, max_octets=taille_max)
-                    async with AsyncSessionLocal() as db:
-                        await service.catalogue_media(chemin=chemin_doc, nom=Path(rel).name, taille=taille,
-                                                      source="watch", date_modification=_dt_utc(entry.get("mtime")), db=db)
-                        await db.commit()
-                else:
-                    # Documents : pipeline complet (fetch temp → extraction → IA → embeddings).
-                    # `chemin_logique` fait enregistrer le chemin smb:// dès l'insertion : la
-                    # détection de version compare alors au BON chemin (avant, on corrigeait le
-                    # chemin après coup et un fichier modifié créait une ligne en double).
-                    tmp = None
-                    try:
-                        tmp = await smb_service.fetch_to_temp(hote, partage, rel, identifiant, secret, domaine)
-                        async with AsyncSessionLocal() as db:
-                            await service.process_file(
-                                Path(tmp), source="watch", db=db,
-                                chemin_logique=chemin_doc,
-                                mtime_fichier=_dt_utc(entry.get("mtime")),
-                            )
-                            await db.commit()
-                    finally:
-                        if tmp and os.path.exists(tmp):
-                            os.unlink(tmp)
-            except Exception as e:
-                log.error("Erreur indexation SMB", fichier=rel, erreur=str(e))
-            finally:
-                if cle_progression:
-                    _prog_tick(cle_progression)
-                await asyncio.sleep(0)  # rendre la main à l'event loop entre deux fichiers
-        _suivre()   # parcours vide ou fini sans nouveau fichier : poser le total quand même
-        log.info("Indexation source SMB terminée", hote=hote, partage=partage, nb=nb,
-                 nb_media_catalogue=nb_media, nb_dossiers_illisibles=len(flux.illisibles))
-    except smb_service.WalkAnnule:
-        log.info("Énumération SMB annulée", hote=hote, partage=partage, nb_deja_traites=nb)
-    finally:
-        if cle_progression:
-            _prog_fin(cle_progression)
 
 
 def _to_dict(s: Source) -> dict:
@@ -310,7 +120,7 @@ async def dossiers_surveilles(db: AsyncSession = Depends(get_db)) -> dict:
         reglages = src.sync_dossiers or {}
         if not (src.sync_intervalle_minutes or 0) > 0 and not reglages:
             continue
-        for sc in await _scopes_indexes(db, src):
+        for sc in await sources_partages.scopes_source(db, src):
             minutes = intervalle_dossier(cle_dossier(sc["partage"], sc["chemin"]),
                                          src.sync_intervalle_minutes, reglages)
             if minutes > 0:
@@ -334,7 +144,7 @@ async def lire_sync_dossiers(source_id: str, db: AsyncSession = Depends(get_db))
     reglages = src.sync_dossiers or {}
     etats = await etats_synchro(db, str(src.id))
     dossiers = []
-    for sc in await _scopes_indexes(db, src):
+    for sc in await sources_partages.scopes_source(db, src):
         cle = cle_dossier(sc["partage"], sc["chemin"])
         dernier, actif = etats.get(cle, (None, False))
         dossiers.append({
@@ -539,20 +349,6 @@ async def index_source(
             "source": src.libelle, "chemin": body.chemin}
 
 
-async def _scopes_indexes(db: AsyncSession, src: Source) -> list[dict]:
-    """
-    Périmètres à re-scanner : les dossiers de 1er niveau qui contiennent DÉJÀ des documents.
-    On ne parcourt pas les partages entiers ni les dossiers vides — ciblage du travail réel,
-    et un job par périmètre (donc parallélisables et annulables séparément).
-    """
-    if src.type == "local":
-        return [{"chemin": "/", "partage": None, "recursive": True}]
-    # Plan partages, étape 4a : les dossiers indexés des partages SUIVIS par CETTE source (avant : tout
-    # l'index de l'hôte — une seconde source du même NAS aurait tout re-parcouru avec son propre compte).
-    from services import sources_partages
-    return await sources_partages.scopes_indexes(db, src)
-
-
 @router.post("/sources/{source_id}/sync", tags=["Sources"])
 async def sync_source(source_id: str, db: AsyncSession = Depends(get_db)) -> dict:
     """
@@ -568,11 +364,10 @@ async def sync_source(source_id: str, db: AsyncSession = Depends(get_db)) -> dic
 
     if src.type == "smb":
         # Racine de chaque partage suivi lue sur le NAS : nouveaux dossiers, fichiers de racine, panne.
-        from services import sources_partages
         scopes = await sources_partages.perimetres_source(db, src)
         await db.commit()
     else:
-        scopes = await _scopes_indexes(db, src)
+        scopes = await sources_partages.scopes_source(db, src)
     if not scopes:
         return {"job_ids": [], "nb": 0,
                 "message": "Rien à synchroniser : aucun partage suivi par cette source ne répond, "
@@ -602,7 +397,6 @@ def _smb_ged(src: Source) -> Source:
 async def lister_partages(source_id: str, db: AsyncSession = Depends(get_db)) -> dict:
     """Chaque partage de la source — suivi ou non, fiches, volume, dernière synchro, panne. Le NAS est
     interrogé (10 s au plus) ; injoignable, la liste vient des réglages et de l'index."""
-    from services import sources_partages
     src = _smb_ged(_pour_la_ged(await _get(db, source_id)))
     return await sources_partages.tableau_partages(db, src)
 
@@ -618,7 +412,6 @@ class PartageReglage(BaseModel):
 async def regler_partage(source_id: str, body: PartageReglage, db: AsyncSession = Depends(get_db)) -> dict:
     """Suivre / ne plus suivre un partage, régler sa fréquence ou son profil de traitement. Ne plus suivre
     arrête ses synchros sans retirer ses fiches ; changer de profil ne retraite rien de déjà indexé."""
-    from services import sources_partages
     src = _smb_ged(_pour_la_ged(await _get(db, source_id)))
     try:
         sp = await sources_partages.regler_partage(
@@ -638,7 +431,7 @@ class PartageSync(BaseModel):
 @router.post("/sources/{source_id}/partages/sync", tags=["Sources"])
 async def synchroniser_partage(source_id: str, body: PartageSync, db: AsyncSession = Depends(get_db)) -> dict:
     """Synchronise UN partage suivi (sa racine relue sur le NAS, puis un job par dossier)."""
-    from services import job_worker, sources_partages
+    from services import job_worker
     src = _smb_ged(_pour_la_ged(await _get(db, source_id)))
     scopes = await sources_partages.perimetres_source(db, src, seulement=body.partage)
     await db.commit()
@@ -761,7 +554,7 @@ async def reindex_source(source_id: str, db: AsyncSession = Depends(get_db)) -> 
 
     from services import job_worker
 
-    scopes = await _scopes_indexes(db, src)
+    scopes = await sources_partages.scopes_source(db, src)
     if not scopes:
         return {"job_ids": [], "nb": 0, "message": "Rien d'indexé à ré-scanner pour cette source."}
 

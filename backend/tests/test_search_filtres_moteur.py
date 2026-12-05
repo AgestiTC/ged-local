@@ -20,7 +20,7 @@ import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
 
-from routers import search as search_mod
+from services import search_service as search_mod
 
 
 def _doc(doc_id: str, score: float, categorie: str | None = "facture", extension: str = "pdf"):
@@ -87,8 +87,8 @@ async def test_les_filtres_descendent_dans_les_deux_recherches(client):
     texte = AsyncMock(return_value=[])
     sens = AsyncMock(return_value=[])
     async with client as c:
-        with patch("routers.search._recherche_fulltext", texte), \
-             patch("routers.search._recherche_semantique", sens):
+        with patch("services.search_service._recherche_fulltext", texte), \
+             patch("services.search_service._recherche_semantique", sens):
             await c.get("/api/search", params={"q": "facture", "categorie": "Impôts",
                                                "extension": "pdf"})
     for appel in (texte, sens):
@@ -104,9 +104,9 @@ async def test_les_resultats_filtres_en_sql_ne_sont_pas_refiltres(client):
     document sans métadonnées IA).
     """
     async with client as c:
-        with patch("routers.search._recherche_fulltext",
+        with patch("services.search_service._recherche_fulltext",
                    AsyncMock(return_value=[_doc("a", 0.9, categorie=None)])), \
-             patch("routers.search._recherche_semantique", AsyncMock(return_value=[])):
+             patch("services.search_service._recherche_semantique", AsyncMock(return_value=[])):
             r = (await c.get("/api/search", params={"q": "facture", "type": "text",
                                                     "extension": "pdf"})).json()
     assert [x["id"] for x in r["resultats"]] == ["a"]
@@ -117,8 +117,8 @@ async def test_les_resultats_filtres_en_sql_ne_sont_pas_refiltres(client):
 @pytest.mark.asyncio
 async def test_moteur_indisponible_est_signale_en_hybride(client):
     async with client as c:
-        with patch("routers.search._recherche_fulltext", AsyncMock(return_value=[_doc("t", 0.5)])), \
-             patch("routers.search._recherche_semantique", AsyncMock(return_value=[])):
+        with patch("services.search_service._recherche_fulltext", AsyncMock(return_value=[_doc("t", 0.5)])), \
+             patch("services.search_service._recherche_semantique", AsyncMock(return_value=[])):
             r = (await c.get("/api/search", params={"q": "facture"})).json()
     assert r["moteur_semantique"] == "indisponible"
     assert r["repli_texte"] is False                    # l'hybride montre déjà le texte
@@ -129,8 +129,8 @@ async def test_moteur_indisponible_est_signale_en_hybride(client):
 async def test_mode_semantique_sans_moteur_retombe_sur_le_texte_et_le_dit(client):
     """Avant : « 0 résultat », lu « ce document n'existe pas »."""
     async with client as c:
-        with patch("routers.search._recherche_fulltext", AsyncMock(return_value=[_doc("t", 0.5)])), \
-             patch("routers.search._recherche_semantique", AsyncMock(return_value=[])):
+        with patch("services.search_service._recherche_fulltext", AsyncMock(return_value=[_doc("t", 0.5)])), \
+             patch("services.search_service._recherche_semantique", AsyncMock(return_value=[])):
             r = (await c.get("/api/search", params={"q": "facture", "type": "semantic"})).json()
     assert r["moteur_semantique"] == "indisponible" and r["repli_texte"] is True
     assert [x["id"] for x in r["resultats"]] == ["t"]
@@ -143,8 +143,8 @@ async def test_moteur_qui_a_tourne_sans_rien_trouver_n_est_pas_indisponible(clie
     from services import runtime_config
     search_mod._EMBED_CACHE[(runtime_config.usage_model("embeddings") or "", "facture")] = [0.1]
     async with client as c:
-        with patch("routers.search._recherche_fulltext", AsyncMock(return_value=[])), \
-             patch("routers.search._recherche_semantique", AsyncMock(return_value=[])):
+        with patch("services.search_service._recherche_fulltext", AsyncMock(return_value=[])), \
+             patch("services.search_service._recherche_semantique", AsyncMock(return_value=[])):
             r = (await c.get("/api/search", params={"q": "facture", "type": "semantic"})).json()
     assert r["moteur_semantique"] == "ok" and r["repli_texte"] is False
     assert r["total"] == 0
@@ -153,8 +153,8 @@ async def test_moteur_qui_a_tourne_sans_rien_trouver_n_est_pas_indisponible(clie
 @pytest.mark.asyncio
 async def test_moteur_ok_quand_il_rend_des_resultats(client):
     async with client as c:
-        with patch("routers.search._recherche_fulltext", AsyncMock(return_value=[])), \
-             patch("routers.search._recherche_semantique", AsyncMock(return_value=[_doc("s", 0.9)])):
+        with patch("services.search_service._recherche_fulltext", AsyncMock(return_value=[])), \
+             patch("services.search_service._recherche_semantique", AsyncMock(return_value=[_doc("s", 0.9)])):
             r = (await c.get("/api/search", params={"q": "facture"})).json()
     assert r["moteur_semantique"] == "ok"
 
@@ -162,7 +162,7 @@ async def test_moteur_ok_quand_il_rend_des_resultats(client):
 @pytest.mark.asyncio
 async def test_mode_texte_n_utilise_pas_le_moteur(client):
     async with client as c:
-        with patch("routers.search._recherche_fulltext", AsyncMock(return_value=[])), \
-             patch("routers.search._recherche_semantique", AsyncMock(return_value=[])):
+        with patch("services.search_service._recherche_fulltext", AsyncMock(return_value=[])), \
+             patch("services.search_service._recherche_semantique", AsyncMock(return_value=[])):
             r = (await c.get("/api/search", params={"q": "facture", "type": "text"})).json()
     assert r["moteur_semantique"] == "non_utilise" and r["repli_texte"] is False

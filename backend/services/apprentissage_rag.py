@@ -133,8 +133,8 @@ async def votes_pour(question: str | None, db) -> dict[str, float]:
         retours = await _retours_vectorises(db)
         if not retours:
             return {}
-        from routers.search import _embed_query   # même cache que la recherche : souvent déjà calculé
-        vecteur = await _embed_query(question)
+        from services.search_service import embed_query   # même cache que la recherche : souvent déjà calculé
+        vecteur = await embed_query(question)
         if not vecteur:
             return {}
         return votes(vecteur[:DIMENSIONS], retours)

@@ -144,14 +144,14 @@ def _wiki(livres, chapitres):
 
 def _comparatif_criteres(instructions):
     async def f():
-        from routers.compare import _deduire_colonnes
+        from services.compare_service import _deduire_colonnes
         await _deduire_colonnes(_DOCS, instructions, "modele-test", FauxOllama())
     return f
 
 
 def _comparatif_colonnes(instructions, exigences):
     async def f():
-        from routers.compare import _analyser_groupe
+        from services.compare_service import _analyser_groupe
         await _analyser_groupe("Société Alpha", _DOCS, ["Prix", "Délai", "Garantie"], instructions,
                                "modele-test", FauxOllama(), exigences=exigences)
     return f
@@ -165,7 +165,7 @@ _GROUPES = [
 
 def _comparatif_ecarts(instructions):
     async def f():
-        from routers.compare import _synthetiser_ecarts
+        from services.compare_service import _synthetiser_ecarts
         await _synthetiser_ecarts(["Prix", "Délai"], _GROUPES, instructions, "modele-test", FauxOllama())
     return f
 

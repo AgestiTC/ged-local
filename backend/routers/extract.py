@@ -102,8 +102,8 @@ async def relancer_extraction(
     await db.flush()
     job_id = str(job.id)
 
-    # Lancer en arrière-plan (réimporte depuis upload pour ne pas dupliquer la logique)
-    from routers.upload import _lancer_extraction_background
+    # Lancer en arrière-plan (la logique vit dans `services.extraction_factory`)
+    from services.extraction_factory import executer_extraction_fichier as _lancer_extraction_background
     background_tasks.add_task(
         _lancer_extraction_background,
         file_path,

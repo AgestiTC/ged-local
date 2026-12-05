@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import httpx
 import pytest
 
-from routers import compare
+from services import compare_service as compare
 from services import compare_jobs, cause_echec_ia as d
 
 

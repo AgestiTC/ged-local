@@ -12,7 +12,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import httpx
 import pytest
 
-from routers import compare
+from services import compare_service as compare
 from services import rapport_jobs
 from services.ollama_service import OllamaService
 
@@ -77,7 +77,7 @@ class TestRapport:
         with patch("services.ollama_service.OllamaService", return_value=o), \
              patch.object(rapport_jobs, "_charger_documents", AsyncMock(return_value=[])), \
              patch.object(rapport_jobs, "_persister", AsyncMock()), \
-             patch("routers.generate._archiver_rapport", AsyncMock()):
+             patch("services.rapport_jobs._archiver_rapport", AsyncMock()):
             await rapport_jobs.handler_rapport(ctx)
         assert recu["num_predict"] == rapport_jobs.TOKENS_RAPPORT_MAX == 4096
 
@@ -160,7 +160,7 @@ class TestRapportTientDansLeContexte:
         with patch("services.ollama_service.OllamaService", return_value=o), \
              patch.object(rapport_jobs, "_charger_documents", AsyncMock(return_value=[gros])), \
              patch.object(rapport_jobs, "_persister", AsyncMock()), \
-             patch("routers.generate._archiver_rapport", AsyncMock()), \
+             patch("services.rapport_jobs._archiver_rapport", AsyncMock()), \
              patch("services.runtime_config.num_ctx", return_value=16384):
             await rapport_jobs.handler_rapport(ctx)
         assert len(recu["prompt"]) < 35_000                       # avant : jusqu'à 80 000

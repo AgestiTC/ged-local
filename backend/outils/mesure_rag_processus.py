@@ -25,7 +25,7 @@ import time
 async def mesurer_jeu(jeu: dict, fusion: str | None = None, limite: int = 20,
                       apprentissage: bool | None = None) -> dict:
     from database import AsyncSessionLocal
-    from routers import search as recherche
+    from services import search_service as recherche
     from services import fusion_recherche, runtime_config
     from services.ollama_service import OllamaService
     from outils.mesure_rag import mesurer
@@ -46,8 +46,8 @@ async def mesurer_jeu(jeu: dict, fusion: str | None = None, limite: int = 20,
     cas, debut = [], time.monotonic()
     for q in jeu["questions"]:
         async with AsyncSessionLocal() as db:
-            rep = await recherche.search(q=q["question"], type="hybrid", limit=limite, offset=0, categorie=None,
-                                         extension=None, inclure_non_pertinents=False, db=db)
+            rep = await recherche.rechercher(q=q["question"], type="hybrid", limit=limite, offset=0, categorie=None,
+                                             extension=None, inclure_non_pertinents=False, db=db)
         cas.append({"id": q["id"], "attendus": q["attendus"], "moteur": rep.get("moteur_semantique"),
                     "resultats": [{"id": r.get("id"), "nom": r.get("nom")} for r in rep["resultats"]]})
     mesure = mesurer(cas)
@@ -61,7 +61,7 @@ async def mesurer_jeu(jeu: dict, fusion: str | None = None, limite: int = 20,
 def main() -> None:
     p = argparse.ArgumentParser(description="Mesure B0 en processus (lecture seule)")
     p.add_argument("jeu", help="fichier du jeu de questions de référence")
-    p.add_argument("--fusion", help="ponderee | rrf (défaut : celle de routers/search.py)")
+    p.add_argument("--fusion", help="ponderee | rrf (défaut : celle de services/search_service.py)")
     p.add_argument("--limite", type=int, default=20)
     g = p.add_mutually_exclusive_group()
     g.add_argument("--apprentissage", dest="apprentissage", action="store_const", const=True,

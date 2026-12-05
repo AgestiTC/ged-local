@@ -60,8 +60,9 @@ def _uuids(valeurs) -> list[uuid.UUID]:
 async def jalons_a_publier(db, dossiers) -> dict[uuid.UUID, str]:
     """{jalon_id: VCALENDAR} des jalons à date précise des dossiers donnés."""
     from models.jalon import Jalon
-    # Le format d'un jalon en VEVENT vit avec les dossiers (export .ics) : une seule écriture des règles.
-    from routers.dossiers import _ancre_courante, _date_prevue, _vevent
+    # Le format d'un jalon en VEVENT vit dans `services/agenda/vevent.py` (export .ics) : une seule écriture des règles.
+    from services.agenda.vevent import vevent as _vevent
+    from services.jalons_planning import ancre_courante as _ancre_courante, date_prevue as _date_prevue
 
     ids = _uuids(dossiers)
     if not ids:

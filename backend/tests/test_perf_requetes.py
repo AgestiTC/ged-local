@@ -92,9 +92,9 @@ def test_plus_de_length_coalesce_texte_extrait():
         assert "func.length(func.coalesce(Document.texte_extrait" not in src, str(p)
 
 
-@pytest.mark.parametrize("nom", ["_a_reenrichir", "_a_vectoriser", "_texte_dormant"])
+@pytest.mark.parametrize("nom", ["a_reenrichir", "a_vectoriser", "texte_dormant"])
 def test_selecteurs_de_lot_sans_texte(nom):
-    from routers import documents
+    from services import documents_maintenance as documents
     sql = str(getattr(documents, nom)().compile(dialect=postgresql.dialect()))
     entete = sql.split("FROM")[0]
     assert "texte_extrait" not in entete and "tika_metadata" not in entete, nom
@@ -103,9 +103,9 @@ def test_selecteurs_de_lot_sans_texte(nom):
 
 
 def test_scope_filter_sans_texte_extrait():
-    from routers import documents
+    from services import documents_maintenance as documents
     for scope in ("images", "media", "erreurs", "empty", "enriched_empty", "all"):
-        sql = str(sa.select(Document.id).where(documents._scope_filter(scope)).compile(
+        sql = str(sa.select(Document.id).where(documents.scope_filter(scope)).compile(
             dialect=postgresql.dialect()))
         assert _sans_lecture_du_texte(sql), scope
 
@@ -353,7 +353,7 @@ async def test_remplissage_texte_len_par_lots_sur_la_cle(monkeypatch):
 # ── Recherche sémantique : ef_search ≥ sonde ─────────────────────────────────────────────
 
 async def test_ef_search_au_moins_la_sonde(monkeypatch):
-    from routers import search
+    from services import search_service as search
 
     vues: list[str] = []
 
@@ -372,7 +372,7 @@ async def test_ef_search_au_moins_la_sonde(monkeypatch):
     async def _emb(q):
         return [0.1] * 4096
 
-    monkeypatch.setattr(search, "_embed_query", _emb)
+    monkeypatch.setattr(search, "embed_query", _emb)
     await search._recherche_semantique("bonjour", _Db(), limit=20)
     import re
     ef = [int(m.group(1)) for s in vues for m in [re.search(r"hnsw\.ef_search\s*=\s*(\d+)", s)] if m]

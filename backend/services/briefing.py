@@ -299,7 +299,7 @@ async def collecter(db: AsyncSession, utilisateur_id: uuid.UUID, jour: date) -> 
     from models.contacts import ContactCache
     from models.mail import MailCompte, MailMessage
     from models.taches import Tache, TacheListe
-    from routers.mail import vue_principale
+    from services.mail.vues import vue_principale
     from services.agenda import anniversaires
     from services.taches.alertes import JOURS_RETARD, jour_local
 

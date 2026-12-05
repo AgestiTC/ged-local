@@ -26,7 +26,7 @@ from models.dav import DavCompte
 from models.dossier import DossierThematique
 from models.jalon import Jalon
 from models.mail import MailCompte
-from routers.dav import exiger_utilisateur
+from services.acces import exiger_utilisateur
 from services import crypto
 from services.agenda import anniversaires, ical, synchro
 from services.dav import carnet

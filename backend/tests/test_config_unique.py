@@ -234,7 +234,7 @@ async def appli(db_session):
 @pytest.mark.asyncio
 async def test_bareme_enregistre_puis_relu(appli):
     """Régression : les clés bareme_* étaient acceptées puis ignorées (absentes de _DEFAULTS)."""
-    from routers.emploi_domicile_contrats import _bareme
+    from services.emploi_domicile.contrat_calcul import bareme as _bareme
     async with AsyncClient(transport=ASGITransport(app=appli), base_url="http://test") as c:
         r = await c.put("/api/system/config", json={"bareme_smic_horaire": "11,88",
                                                     "bareme_minimum_garanti": "4,22",

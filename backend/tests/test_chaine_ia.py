@@ -162,7 +162,7 @@ def faux_service(texte="Texte fictif extrait.", infecte=False):
 
 async def lancer_contenu(type_job, doc_id, service, **params):
     with patch.object(job_handlers, "_resoudre_fichier", new=AsyncMock(return_value=("/tmp/f", lambda: None))), \
-         patch("routers.upload._get_extraction_service", return_value=service):
+         patch("services.extraction_factory.creer_service_extraction", return_value=service):
         return await jw._HANDLERS[type_job](ctx_pour(type_job, doc_id, **params))
 
 
@@ -542,7 +542,7 @@ class TestRepriseTexte:
                                                                            mock_embedding_service):
         doc = await creer_doc(fabrique, texte="", tika_metadata={"tk:content": "Texte dormant fictif."})
         service = ExtractionService(mock_tika, mock_ollama, mock_embedding_service)
-        with patch("routers.upload._get_extraction_service", return_value=service):
+        with patch("services.extraction_factory.creer_service_extraction", return_value=service):
             r = await jw._HANDLERS["reprise_texte"](ctx_pour("reprise_texte", doc))
         assert r["ok"] is True and r["job_suivant"]
         mock_ollama.generate.assert_not_awaited()                  # aucune IA dans cette étape
@@ -557,7 +557,7 @@ class TestRepriseTexte:
     async def test_rien_a_reprendre(self, fabrique, mock_tika, mock_ollama, mock_embedding_service):
         doc = await creer_doc(fabrique, texte="déjà là", tika_metadata={"tk:content": "autre"})
         service = ExtractionService(mock_tika, mock_ollama, mock_embedding_service)
-        with patch("routers.upload._get_extraction_service", return_value=service):
+        with patch("services.extraction_factory.creer_service_extraction", return_value=service):
             r = await jw._HANDLERS["reprise_texte"](ctx_pour("reprise_texte", doc))
         assert r["rien_a_reprendre"] is True and await jobs(fabrique, "ia_enrich") == []
 

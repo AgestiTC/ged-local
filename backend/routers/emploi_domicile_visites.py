@@ -591,7 +591,10 @@ async def poser_au_planning(eid: str, db: AsyncSession = Depends(get_db)) -> dic
     d'inventer un jour.
     """
     from models.jalon import Jalon
-    from routers.dossiers import _ancre_courante, _mois_depuis_date, _serialiser_jalon
+    from services.jalons_planning import (
+        ancre_courante as _ancre_courante, mois_depuis_date as _mois_depuis_date,
+        serialiser_jalon as _serialiser_jalon,
+    )
 
     e = await _get_entretien(db, eid)
     if e.date_prevue is None:

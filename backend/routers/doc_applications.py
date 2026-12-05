@@ -99,35 +99,6 @@ async def doc_applications(db: AsyncSession = Depends(get_db)) -> dict:
     return {"applications": applications, "jours_sans_depot": JOURS_SANS_DEPOT}
 
 
-async def ids_publies_dans_wiki(db: AsyncSession) -> set:
-    """
-    Plan doc-applis, étape 3 (D4 revue le 03/12/2026, validée par Thomas) : les fiches GED des `.md`
-    déposés QUI ONT LEUR PAGE dans le wiki. Les questions IA les écartent — le wiki, réindexé chaque nuit,
-    répond déjà, une seule fois. La GED, elle, les garde (versions, supervision, recherche à l'écran), et
-    un PDF ou un `.md` pas encore publié reste interrogeable. Requêtes bornées à la zone de dépôt.
-    """
-    from models.publication import Publication
-    from services.docs_cockpit import EXT_MD, PREFIXE_CLE_MD
-
-    publiees = {(p.projet, p.cle) for p in (await db.execute(
-        select(Publication).where(Publication.cle.like(_like(PREFIXE_CLE_MD), escape="\\")))).scalars().all()}
-    if not publiees:
-        return set()
-    regles = (await db.execute(select(RegleClassement).where(
-        RegleClassement.actif.is_(True), RegleClassement.tag_depuis_sous_dossier.is_(True)))).scalars().all()
-    ids: set = set()
-    for regle in regles:
-        docs = (await db.execute(select(Document.id, Document.chemin, Document.nom).where(
-            Document.chemin.like(_like(regle.prefixe_chemin), escape="\\")))).all()
-        for did, chemin, nom in docs:
-            if not (nom or "").casefold().endswith(EXT_MD):
-                continue
-            appli = sous_dossier(chemin, regle.prefixe_chemin)
-            if appli and (appli, PREFIXE_CLE_MD + nom.rsplit(".", 1)[0].casefold()) in publiees:
-                ids.add(did)
-    return ids
-
-
 async def publications_et_etats(db: AsyncSession, applications: list[dict]) -> None:
     """Plan doc-applis, étape 2 (supervision) : chaque `.md` porte le lien de SA page BookStack et la date
     de publication ; chaque appli, l'état de son dernier relevé (publié, ou en attente avec le motif).

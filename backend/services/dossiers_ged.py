@@ -18,10 +18,14 @@ décompresser des centaines de milliers de caractères.
 """
 from __future__ import annotations
 
+import re
+
 from sqlalchemy import and_, case, func, literal, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.document import Document
+from models.source import Source
+from utils.sql_like import motif_like
 
 FICHIERS_MAX = 500
 EN_COURS = ("pending", "extracted")
@@ -56,12 +60,86 @@ def _dict_compteurs(r) -> dict:
             "en_cours": int(r.en_cours or 0), "erreurs": int(r.erreurs or 0)}
 
 
+def racine_chemin(ch: str) -> str:
+    """
+    Racine d'un chemin de document = premier niveau navigable.
+      - `smb://192.168.42.200/home/x.pdf`  → `smb://192.168.42.200`  (les partages en dessous)
+      - `synology://<sid>/rest`            → `synology://<sid>`
+      - `wiki://<pageid>`                  → `wiki://`  (tous les docs wiki regroupés)
+      - `/app/documents/x.pdf` (local)     → `/app/documents` (1er segment absolu)
+    """
+    if ch.startswith("wiki://"):
+        return "wiki://"
+    m = re.match(r"^([a-z0-9]+://[^/]+)", ch)
+    if m:
+        return m.group(1)
+    # Chemin local absolu : on garde le 1er segment comme racine.
+    reste = ch.lstrip("/").split("/", 1)[0]
+    return "/" + reste if reste else "/"
+
+
+# Nom d'usage des schémas de chemin, pour nommer une racine dont la source a disparu.
+SERVICES = {"gdrive": "Google Drive", "synology": "Synology", "webdav": "WebDAV",
+            "remarkable": "reMarkable", "smb": "Partage réseau"}
+
+
+_EST_UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", re.I)
+
+
+def label_noeud(chemin: str, prefixe: str, libelles: dict[str, str] | None = None) -> str:
+    """
+    Libellé lisible d'un nœud : dernier segment du chemin.
+
+    **Les racines réseau sont traduites en nom de source** quand on le connaît. Sans ça,
+    l'arborescence affichait `a1618c1a-3e14-4953-b3e6-445e428f65c1` — l'identifiant interne
+    du connecteur — là où l'utilisateur attend « Google Drive (…) ». Les libellés existent
+    en base depuis toujours : c'est seulement la traduction qui manquait.
+
+    Vaut aussi pour SMB : « NAS-MATO » se lit mieux qu'une adresse IP, et c'est le nom que
+    l'utilisateur a lui-même donné à sa source.
+    """
+    if chemin == "wiki://":
+        return "Wiki"
+    if "://" in chemin and chemin.count("/") == 2:
+        schema, hote = chemin.split("://", 1)     # « 192.168.42.200 » ou un UUID de source
+        connu = (libelles or {}).get(hote)
+        if connu:
+            return connu
+        # Source disparue : ses documents restent indexés, mais plus aucun libellé ne les
+        # nomme. Laisser l'UUID brut serait le pire des deux mondes — illisible ET muet sur
+        # la raison. On dit le service et on dit que la source n'existe plus, ce qui rend
+        # l'arbitrage possible : réindexer sous une nouvelle source, ou purger.
+        if _EST_UUID.match(hote):
+            return f"{SERVICES.get(schema, schema)} (source supprimée)"
+        return hote
+    return chemin.rstrip("/").rsplit("/", 1)[-1] or chemin
+
+
+async def libelles_sources(db: AsyncSession) -> dict[str, str]:
+    """
+    Table de traduction « racine technique → nom donné par l'utilisateur ».
+
+    Indexée à la fois par l'**identifiant** de la source (les connecteurs cloud écrivent
+    `gdrive://<uuid>/…`) et par son **hôte** (SMB écrit `smb://<ip>/…`) : les deux formes se
+    rencontrent dans `documents.chemin`, et une seule table les couvre.
+    """
+    lignes = (await db.execute(select(Source.id, Source.libelle, Source.hote))).all()
+    table: dict[str, str] = {}
+    for ident, libelle, hote in lignes:
+        if not libelle:
+            continue
+        table[str(ident)] = libelle
+        if hote:
+            table[hote] = libelle
+    return table
+
+
 def _filtre_originaux():
     return and_(Document.chemin.isnot(None), Document.chemin != "", Document.doublon_de.is_(None))
 
 
 def _racine_sql(d: str):
-    """Même découpe que `routers.documents._racine_chemin`, en SQL :
+    """Même découpe que `racine_chemin`, en SQL :
     `smb://hote/…` → `smb://hote` ; `wiki://…` → `wiki://` ; `/app/documents/…` → `/app`."""
     ch = Document.chemin
     p = _pos(d, ch, "://")
@@ -85,9 +163,8 @@ def prefixe_de(chemin: str) -> str:
 
 def fil(chemin: str, libelles: dict[str, str]) -> list[dict]:
     """Fil d'Ariane, de la racine (nommée comme sa source) jusqu'au dossier courant. PURE."""
-    from routers.documents import _label_noeud, _racine_chemin
-    racine = _racine_chemin(chemin)
-    etapes = [{"libelle": _label_noeud(racine, "", libelles), "chemin": racine}]
+    racine = racine_chemin(chemin)
+    etapes = [{"libelle": label_noeud(racine, "", libelles), "chemin": racine}]
     courant = racine
     for seg in [s for s in chemin[len(racine):].split("/") if s]:
         courant = prefixe_de(courant) + seg
@@ -97,13 +174,12 @@ def fil(chemin: str, libelles: dict[str, str]) -> list[dict]:
 
 async def emplacements(db: AsyncSession) -> dict:
     """Les racines, avec leurs compteurs, les plus fournies d'abord."""
-    from routers.documents import _label_noeud, _libelles_sources
     d = _dialecte(db)
     racine = _racine_sql(d).label("racine")
     lignes = (await db.execute(
         select(racine, *_compteurs(d)).where(_filtre_originaux()).group_by(racine))).all()
-    libelles = await _libelles_sources(db)
-    sortie = [{"chemin": r.racine, "libelle": _label_noeud(r.racine, "", libelles), **_dict_compteurs(r)}
+    libelles = await libelles_sources(db)
+    sortie = [{"chemin": r.racine, "libelle": label_noeud(r.racine, "", libelles), **_dict_compteurs(r)}
               for r in lignes if r.racine]
     sortie.sort(key=lambda e: (-e["documents"], e["libelle"].lower()))
     totaux = {k: sum(e[k] for e in sortie) for k in ("documents", "sans_texte", "en_cours", "erreurs")}
@@ -112,10 +188,9 @@ async def emplacements(db: AsyncSession) -> dict:
 
 async def niveau(db: AsyncSession, chemin: str) -> dict:
     """Contenu direct de `chemin` : sous-dossiers comptés, fichiers du niveau, fil d'Ariane, totaux."""
-    from routers.documents import _libelles_sources, _motif_like
     d = _dialecte(db)
     pre = prefixe_de(chemin)
-    sous = and_(_filtre_originaux(), Document.chemin.like(_motif_like(pre), escape="\\"))
+    sous = and_(_filtre_originaux(), Document.chemin.like(motif_like(pre), escape="\\"))
     reste = func.substr(Document.chemin, len(pre) + 1)
     barre = _pos(d, reste, "/")
 
@@ -137,5 +212,5 @@ async def niveau(db: AsyncSession, chemin: str) -> dict:
     totaux = _dict_compteurs(totaux_r)
     nb_fichiers = totaux["documents"] - sum(x["documents"] for x in dossiers)
     totaux.update({"dossiers": len(dossiers), "fichiers": nb_fichiers})
-    return {"chemin": chemin, "fil": fil(chemin, await _libelles_sources(db)), "totaux": totaux,
+    return {"chemin": chemin, "fil": fil(chemin, await libelles_sources(db)), "totaux": totaux,
             "dossiers": dossiers, "fichiers": fichiers, "reste_fichiers": max(0, nb_fichiers - len(fichiers))}

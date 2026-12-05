@@ -17,9 +17,10 @@ from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from database import get_db
-from routers.mail import _message_a_moi, exiger_utilisateur
-from routers.mail_reponse import _brut
+from services.acces import exiger_utilisateur_mail as exiger_utilisateur
 from services.mail import depuis_mail, reponse
+from services.mail.originaux import lire_original as _brut
+from services.mail.proprietaire import message_a_moi as _message_a_moi
 
 router = APIRouter()
 

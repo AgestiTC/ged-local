@@ -591,7 +591,7 @@ class TestSeulLIaEstReportee:
 
         service = ExtractionService(tika, MagicMock(), None)
         with patch.object(clamav_service, "scan_file", sain), \
-             patch("routers.upload._get_extraction_service", return_value=service), \
+             patch("services.extraction_factory.creer_service_extraction", return_value=service), \
              patch.object(job_handlers, "_resoudre_fichier", AsyncMock(return_value=(Path(fichier), lambda: None))):
             await executer(fabrique, jid, job_handlers.handler_ia_contenu, "ia_contenu")
         j = await lire(fabrique, jid)

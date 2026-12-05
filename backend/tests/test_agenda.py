@@ -326,10 +326,10 @@ async def _dossier_avec_jalons(db):
 class TestJalonsPublies:
     @pytest.mark.asyncio
     async def test_publication_mise_a_jour_et_retrait(self, client, db_session, faux, monkeypatch):
-        import routers.dossiers as dossiers
+        from services import jalons_planning
         monkeypatch.setattr(synchro, "fenetre", lambda maintenant=None: (datetime(2026, 11, 1, tzinfo=UTC),
                                                                          datetime(2027, 3, 1, tzinfo=UTC)))
-        monkeypatch.setattr(dossiers, "_ancre_courante", lambda *a: date(2027, 2, 10))
+        monkeypatch.setattr(jalons_planning, "ancre_courante", lambda *a: date(2027, 2, 10))
         app, c = client
         camille = await _personne(db_session, "Camille")
         compte = await _compte(db_session, camille)

@@ -24,7 +24,7 @@ log = get_logger(__name__)
 @register("index_connector")
 async def handler_index_connector(ctx: JobContext) -> dict:
     """Indexe (récursivement) un compte connecteur. Paramètres : `source_id`, `chemin` (racine)."""
-    from routers.upload import _get_extraction_service
+    from services.extraction_factory import creer_service_extraction as _get_extraction_service
     from services import runtime_config
     from services.connectors import get_connector
     from services.folder_watcher import media_a_cataloguer

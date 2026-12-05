@@ -175,7 +175,7 @@ class TestJob:
         with patch("services.ollama_service.OllamaService", return_value=_ollama(vu)), \
              patch.object(rapport_jobs, "_charger_documents", AsyncMock(return_value=[])), \
              patch.object(rapport_jobs, "_persister", AsyncMock()), \
-             patch("routers.generate._archiver_rapport", AsyncMock()) as archiver:
+             patch("services.rapport_jobs._archiver_rapport", AsyncMock()) as archiver:
             res = await rapport_jobs.handler_rapport(ctx)
         assert "certificat-fictif.pdf" not in res["rapport"]
         assert vu["system"] == prompts.texte_cadre("courrier.systeme")
@@ -188,7 +188,7 @@ class TestJob:
         with patch("services.ollama_service.OllamaService", return_value=_ollama(vu)), \
              patch.object(rapport_jobs, "_charger_documents", AsyncMock(return_value=[])), \
              patch.object(rapport_jobs, "_persister", AsyncMock()), \
-             patch("routers.generate._archiver_rapport", AsyncMock()):
+             patch("services.rapport_jobs._archiver_rapport", AsyncMock()):
             await rapport_jobs.handler_rapport(_ctx(systeme_cle="qa.extraire"))
         assert vu["system"] == prompts.texte_cadre("rapport.systeme")
 

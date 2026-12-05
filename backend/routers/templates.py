@@ -25,6 +25,7 @@ from config import get_settings
 from database import get_db
 from logger import get_logger
 from models.template import Template
+from utils.reponses_http import fichier_reponse
 
 log = get_logger(__name__)
 settings = get_settings()
@@ -229,8 +230,7 @@ async def telecharger_template(template_id: str, db: AsyncSession = Depends(get_
         "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
         "pdf": "application/pdf",
     }.get(template.type, "application/octet-stream")
-    from routers.export import _fichier_reponse
-    return _fichier_reponse(chemin.read_bytes(), chemin.name, media)
+    return fichier_reponse(chemin.read_bytes(), chemin.name, media)
 
 
 @router.get("/templates/{template_id}/apercu")

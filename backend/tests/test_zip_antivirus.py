@@ -124,17 +124,17 @@ class _SessionFausse:
 async def _lancer(archive, erreur, monkeypatch):
     import uuid
     from types import SimpleNamespace
-    from routers import upload
+    from services import extraction_factory as upload
 
     job = SimpleNamespace(statut="pending", erreur=None, started_at=None, completed_at=None, resultat=None)
     appels: list = []
     service = MagicMock()
     service.process_zip = AsyncMock(side_effect=erreur)
-    monkeypatch.setattr(upload, "_get_extraction_service", lambda: service)
+    monkeypatch.setattr(upload, "creer_service_extraction", lambda: service)
     monkeypatch.setattr("database.AsyncSessionLocal", lambda: _SessionFausse(job, appels))
     erreurs_journal = MagicMock()
     monkeypatch.setattr(upload.log, "error", erreurs_journal)
-    await upload._lancer_extraction_background(archive, "upload", str(uuid.uuid4()))
+    await upload.executer_extraction_fichier(archive, "upload", str(uuid.uuid4()))
     return job, appels, erreurs_journal
 
 

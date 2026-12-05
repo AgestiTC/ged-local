@@ -97,7 +97,7 @@ def alerte(j: JalonADater, aujourdhui: date) -> Evenement | None:
 async def _jalons_ouverts(db: AsyncSession) -> list[JalonADater]:
     from models.dossier import DossierThematique
     from models.jalon import Jalon
-    from routers.dossiers import _ancre_courante, _date_prevue
+    from services.jalons_planning import ancre_courante as _ancre_courante, date_prevue as _date_prevue
 
     ancre = _ancre_courante()
     lignes = (await db.execute(

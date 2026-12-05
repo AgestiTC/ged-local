@@ -4,7 +4,7 @@ Q&R — Service « Poser une question » (E8, Phase 1 MVP « emploi »)
 Répond à une question en langage naturel sur la GED, avec raisonnement entités + dates :
   ① COMPRENDRE  (LLM json) : question → {intent, personnes, organisations, période, type_piece}
   ② RÉCUPÉRER   : recherche par SIGNAUX (pas la phrase brute) — c'est ce qui fait échouer
-                  l'Hybride sur une question (gate de pertinence). Réutilise routers/search.
+                  l'Hybride sur une question (gate de pertinence). Réutilise services/search_service.
   ③ EXTRAIRE    (LLM json, mis en cache) : pour chaque candidat → {employeur, salarié, période}
   ④ AGRÉGER     (fonctions pures) : employeur-à-une-date · durée = min/max des paies
   ⑤ RÉPONDRE    : **gabarit déterministe** (aucune invention) — la réponse ne cite QUE des faits
@@ -114,13 +114,13 @@ async def recuperer(intent: dict, db) -> list[dict]:
     Recherche hybride sur les requêtes-signaux, union des candidats, top N. Renvoie des **dicts
     plats** (détachés de la session) pour pouvoir fermer la session avant l'extraction LLM.
     """
-    from routers.search import recherche_hybride
+    from services.search_service import recherche_hybride
 
     scores: dict[str, float] = {}
     cos_abs: dict[str, float] = {}     # cosinus ABSOLU (0-1) → % de pertinence affichable, non relatif
     infos: dict[str, dict] = {}
     # Plan doc-applis, étape 3 : un doc d'appli déjà publié dans le wiki n'est pas cité une 2ᵉ fois.
-    from routers.doc_applications import ids_publies_dans_wiki
+    from services.doc_applications import ids_publies_dans_wiki
     exclure = await ids_publies_dans_wiki(db)
     for req in requetes_recherche(intent):
         # La recherche de la GED (plan RAG, B1). Pas de mesure de cosinus en plus : le mode
