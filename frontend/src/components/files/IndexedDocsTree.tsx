@@ -6,6 +6,7 @@
  * Le filtre bascule sur une recherche PLATE transverse (comportement de l'ancien picker).
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { formatOctets } from '../../utils/format'
 import { FileText, Loader2, RefreshCw, Search } from 'lucide-react'
 import { clsx } from 'clsx'
 import { documentsApi, sourcesApi, suivreJob, extractApiError, type TreeFile } from '../../api'
@@ -17,11 +18,6 @@ import { useNiveaux } from '../explorateur/useNiveaux'
 import type { Colonne, LigneDossier, SourceExplorateur } from '../explorateur/types'
 import type { Document } from '../../types'
 
-function formatBytes(n?: number) {
-  if (!n) return ''
-  if (n < 1024 * 1024) return `${(n / 1024).toFixed(0)} Ko`
-  return `${(n / 1024 / 1024).toFixed(1)} Mo`
-}
 
 /** Une ligne : un dossier (poids = nombre de documents) ou un fichier (`fichier` renseigné). */
 type LigneDocs = LigneDossier & { nb: number; fichier?: TreeFile }
@@ -229,7 +225,7 @@ export default function IndexedDocsTree({ onDossierCoche }: Props = {}) {
   const colonnes: Colonne<LigneDocs>[] = [
     { cle: 'documents', titre: 'Documents', rendu: l => (l.est_dossier ? l.nb : null) },
     { cle: 'type', titre: 'Type · taille', alignement: 'gauche', rendu: l => (l.fichier
-      ? `${l.fichier.extension.toUpperCase()} · ${formatBytes(l.fichier.taille_octets)}` : null) },
+      ? `${l.fichier.extension.toUpperCase()} · ${formatOctets(l.fichier.taille_octets, { absent: '' })}` : null) },
     { cle: 'actions', titre: 'Actions', rendu: l => (l.est_dossier ? (
       // Même menu que l'ancien clic droit, mais VISIBLE : un clic droit ne se devine pas (ni ne se fait sur tablette).
       <button type="button" title="Synchroniser ou réindexer ce dossier"
@@ -307,7 +303,7 @@ export default function IndexedDocsTree({ onDossierCoche }: Props = {}) {
                 <FileText size={12} className="text-gray-400 mt-0.5 shrink-0" />
                 <div className="flex-1 min-w-0">
                   <p className="truncate font-medium text-gray-700">{d.nom}</p>
-                  <p className="text-gray-400">{d.extension.toUpperCase()} · {formatBytes(d.taille_octets)}</p>
+                  <p className="text-gray-400">{d.extension.toUpperCase()} · {formatOctets(d.taille_octets, { absent: '' })}</p>
                 </div>
               </div>
             ))}

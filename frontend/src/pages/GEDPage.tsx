@@ -3,58 +3,32 @@
  * Barre de recherche + filtres + grille de résultats + panneau détail
  */
 import { useEffect, useRef, useState } from 'react'
-import { Search, X, Tag, FolderOpen, FolderTree, FileText, List, Eye, Download, Copy, Trash2, FolderMinus, Loader2, MonitorPlay, ChevronDown, BookOpen, ExternalLink, Sparkles, Layers, SlidersHorizontal } from 'lucide-react'
+import { Search, X, FolderOpen, FolderTree, List, Trash2, FolderMinus, Loader2, MonitorPlay, ChevronDown, Sparkles, Layers, SlidersHorizontal } from 'lucide-react'
 import { clsx } from 'clsx'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useGEDStore } from '../stores/gedStore'
 import { useDocumentStore } from '../stores/documentStore'
 import { useGedSelection } from '../stores/gedSelectionStore'
-import DocumentCard from '../components/ged/DocumentCard'
+import FicheDocument from '../components/ged/FicheDocument'
 import DocumentPreview from '../components/ged/DocumentPreview'
 import AllDocumentsView, { type QuickFilter, type Mode } from '../components/ged/AllDocumentsView'
 import DossiersGED from '../components/ged/DossiersGED'
 import LoadingSpinner from '../components/common/LoadingSpinner'
 import FileIA from '../components/common/FileIA'
 import { refusEnvoiIa } from '../utils/gardeEnvoiIa'
-import { documentsApi, corbeilleApi, presentationsApi, suivreJob, assistantApi, regroupementsApi, type PieceProposee, type Etiquette, type QAReponse, type QADocument } from '../api'
+import { documentsApi, corbeilleApi, presentationsApi, suivreJob, assistantApi, regroupementsApi, type PieceProposee, type QAReponse, type QADocument } from '../api'
 import AnswerCard from '../components/ged/AnswerCard'
 import { useToast } from '../components/common/Toast'
 import { copierTexte } from '../utils/clipboard'
 import type { SearchType, Document } from '../types'
-
-function formatBytes(n?: number) {
-  if (!n) return ''
-  if (n < 1024 * 1024) return `${(n / 1024).toFixed(0)} Ko`
-  return `${(n / 1024 / 1024).toFixed(1)} Mo`
-}
+import Modale from '../components/common/Modale'
+import CarteDocument from '../components/ged/CarteDocument'
 
 const SEARCH_TYPES: { value: SearchType; label: string }[] = [
   { value: 'hybrid', label: 'Hybride' },
   { value: 'text', label: 'Texte' },
   { value: 'semantic', label: 'Sémantique' },
 ]
-
-const ETIQUETTES: Record<Etiquette, { label: string; classe: string }> = {
-  elevee: { label: 'Élevée', classe: 'bg-green-50 text-green-700' },
-  moyenne: { label: 'Moyenne', classe: 'bg-amber-50 text-amber-700' },
-  faible: { label: 'Faible', classe: 'bg-gray-100 text-gray-500' },
-}
-
-/**
- * Pertinence d'un résultat, en clair. On affiche une ÉTIQUETTE plutôt que le % : ce dernier
- * est normalisé par le meilleur du lot, donc le premier résultat vaut toujours ~100 % même
- * quand il est hors-sujet — un chiffre plus trompeur qu'informatif. Le % reste en info-bulle.
- */
-function BadgePertinence({ etiquette, pct }: { etiquette?: Etiquette; pct: number }) {
-  if (!etiquette) return <span className="text-xs text-blue-600 font-semibold shrink-0">{pct}%</span>
-  const { label, classe } = ETIQUETTES[etiquette]
-  return (
-    <span className={clsx('text-xs font-medium px-1.5 py-0.5 rounded-full shrink-0', classe)}
-      title={`Pertinence ${label.toLowerCase()} — score relatif au lot : ${pct} %`}>
-      {label}
-    </span>
-  )
-}
 
 export default function GEDPage() {
   const {
@@ -257,54 +231,27 @@ export default function GEDPage() {
       toast.error('Assistant indisponible (Ollama ?)')
     } finally { setAnswerLoading(false) }
   }
+  // Aperçu d'un fichier depuis une carte (les cartes d'assistant n'ont pas de chemin : l'API le retrouve par l'id).
+  const apercuDe = (d: { id: string; nom: string; extension: string }, chemin_copie = '') =>
+    () => setPreview({ id: d.id, nom: d.nom, extension: d.extension, chemin: '', chemin_copie } as Document)
+  const basculerFiche = (id: string) => setSelectedDocId(id === selectedDocId ? null : id)
+
   // Carte allégée pour une pièce proposée (le shape assistant n'a pas résumé/tags/chemin).
   const carteProposition = (d: PieceProposee['documents'][number]) => (
-    <div key={d.id}
-      onClick={() => setSelectedDocId(d.id === selectedDocId ? null : d.id)}
-      className={clsx('bg-white border rounded-lg p-3 cursor-pointer transition-all hover:shadow-sm',
-        d.id === selectedDocId ? 'border-blue-400 shadow-sm' : 'border-gray-200 hover:border-blue-300')}>
-      <div className="flex items-start gap-2 mb-2">
-        <input type="checkbox" checked={selection.has(d.id)} onClick={e => e.stopPropagation()}
-          onChange={() => selection.toggle(d.id)} className="w-4 h-4 accent-amber-600 mt-0.5 shrink-0"
-          aria-label={`Sélectionner ${d.nom}`} />
-        <FileText size={15} className="text-gray-400 mt-0.5 shrink-0" />
-        <div className="flex-1 min-w-0">
-          <p className="text-sm font-medium text-gray-800 truncate" title={d.nom}>{d.nom}</p>
-          <p className="text-xs text-gray-400">{(d.extension || '').toUpperCase()}{d.categorie ? ` · ${d.categorie}` : ''}</p>
-        </div>
-        <BadgePertinence etiquette={d.etiquette} pct={Math.round(d.score * 100)} />
-      </div>
-      <div className="flex items-center gap-1 pt-2 border-t border-gray-100" onClick={e => e.stopPropagation()}>
-        <button type="button" title="Aperçu du fichier"
-          onClick={() => setPreview({ id: d.id, nom: d.nom, extension: d.extension, chemin: '', chemin_copie: '' } as Document)}
-          className="flex items-center gap-1 text-xs px-2 py-1 text-blue-600 hover:bg-blue-50 rounded">
-          <Eye size={13} /> Aperçu
-        </button>
-        <button type="button" title="Fiche IA" onClick={() => setSelectedDocId(d.id)}
-          className="flex items-center gap-1 text-xs px-2 py-1 text-violet-600 hover:bg-violet-50 rounded">
-          <FileText size={13} /> Fiche
-        </button>
-        <button type="button" title="Télécharger" onClick={() => telecharger(d.id, d.nom)}
-          className="flex items-center gap-1 text-xs px-2 py-1 text-gray-500 hover:bg-gray-50 rounded">
-          <Download size={13} />
-        </button>
-      </div>
-    </div>
+    <CarteDocument key={d.id} variante="resultat" document={d}
+      sousTitre={`${(d.extension || '').toUpperCase()}${d.categorie ? ` · ${d.categorie}` : ''}`}
+      score={{ pct: Math.round(d.score * 100), etiquette: d.etiquette }}
+      actif={d.id === selectedDocId} onOuvrir={basculerFiche}
+      selectionne={selection.has(d.id)} onBasculerSelection={selection.toggle}
+      actions={{ apercu: apercuDe(d), fiche: () => setSelectedDocId(d.id), telecharger: () => telecharger(d.id, d.nom) }} />
   )
 
   // Carte d'un document JUSTIFICATIF de réponse Q&R : mêmes pictogrammes (Aperçu / Fiche /
   // Télécharger) que les autres cartes, mais affiche l'employeur + la période extraits (pas un %).
   const carteJustificatif = (d: QADocument) => (
-    <div key={d.id}
-      onClick={() => setSelectedDocId(d.id === selectedDocId ? null : d.id)}
-      className={clsx('bg-white border rounded-lg p-3 cursor-pointer transition-all hover:shadow-sm',
-        d.id === selectedDocId ? 'border-violet-400 shadow-sm' : 'border-gray-200 hover:border-violet-300')}>
-      <div className="flex items-start gap-2 mb-2">
-        <FileText size={15} className="text-gray-400 mt-0.5 shrink-0" />
-        <div className="flex-1 min-w-0">
-          <p className="text-sm font-medium text-gray-800 truncate" title={d.nom}>{d.nom}</p>
-          <p className="text-xs text-gray-400">{(d.extension || '').toUpperCase()}{d.categorie ? ` · ${d.categorie}` : ''}</p>
-        </div>
+    <CarteDocument key={d.id} variante="resultat" accent="violet" document={d}
+      sousTitre={`${(d.extension || '').toUpperCase()}${d.categorie ? ` · ${d.categorie}` : ''}`}
+      badge={(
         <div className="flex items-center gap-1.5 shrink-0 text-xs">
           {d.employeur && <span className="text-gray-500">{d.employeur}</span>}
           {d.periode && <span className="px-1.5 py-0.5 rounded bg-violet-50 text-violet-600">{d.periode}</span>}
@@ -312,23 +259,9 @@ export default function GEDPage() {
             <span className="px-1.5 py-0.5 rounded bg-gray-100 text-gray-500">{d.pertinence} %</span>
           )}
         </div>
-      </div>
-      <div className="flex items-center gap-1 pt-2 border-t border-gray-100" onClick={e => e.stopPropagation()}>
-        <button type="button" title="Aperçu du fichier"
-          onClick={() => setPreview({ id: d.id, nom: d.nom, extension: d.extension, chemin: '', chemin_copie: '' } as Document)}
-          className="flex items-center gap-1 text-xs px-2 py-1 text-blue-600 hover:bg-blue-50 rounded">
-          <Eye size={13} /> Aperçu
-        </button>
-        <button type="button" title="Fiche IA" onClick={() => setSelectedDocId(d.id)}
-          className="flex items-center gap-1 text-xs px-2 py-1 text-violet-600 hover:bg-violet-50 rounded">
-          <FileText size={13} /> Fiche
-        </button>
-        <button type="button" title="Télécharger" onClick={() => telecharger(d.id, d.nom)}
-          className="flex items-center gap-1 text-xs px-2 py-1 text-gray-500 hover:bg-gray-50 rounded">
-          <Download size={13} />
-        </button>
-      </div>
-    </div>
+      )}
+      actif={d.id === selectedDocId} onOuvrir={basculerFiche}
+      actions={{ apercu: apercuDe(d), fiche: () => setSelectedDocId(d.id), telecharger: () => telecharger(d.id, d.nom) }} />
   )
 
   // ── Gate de pertinence (backend) ────────────────────────────────────────────
@@ -378,81 +311,16 @@ export default function GEDPage() {
   }
 
   const carteResultat = (r: (typeof results)[number]) => (
-    <div
-      key={r.id}
-      onClick={() => setSelectedDocId(r.id === selectedDocId ? null : r.id)}
-      className={clsx(
-        'bg-white border rounded-lg p-3 cursor-pointer transition-all hover:shadow-sm',
-        r.id === selectedDocId ? 'border-blue-400 shadow-sm' : 'border-gray-200 hover:border-blue-300',
-        // Proposé malgré le gate → atténué, pour qu'il ne se confonde pas avec un vrai résultat.
-        r.pertinent === false && 'opacity-60 border-dashed',
-      )}
-    >
-      <div className="flex items-start gap-2 mb-2">
-        <input type="checkbox" checked={selection.has(r.id)} onClick={e => e.stopPropagation()}
-          onChange={() => selection.toggle(r.id)} className="w-4 h-4 accent-amber-600 mt-0.5 shrink-0"
-          aria-label={`Sélectionner ${r.nom}`} />
-        <FileText size={15} className="text-gray-400 mt-0.5 shrink-0" />
-        <div className="flex-1 min-w-0">
-          <p className="text-sm font-medium text-gray-800 truncate" title={r.nom}>{r.nom}</p>
-          <p className="text-xs text-gray-400">{r.extension.toUpperCase()} · {formatBytes(r.taille_octets)}</p>
-        </div>
-        <BadgePertinence etiquette={r.etiquette} pct={pct(r)} />
-      </div>
-
-      {r.metadonnees_ia.resume && (
-        <p className="text-xs text-gray-600 line-clamp-2 mb-2 leading-relaxed">{r.metadonnees_ia.resume}</p>
-      )}
-
-      <div className="flex flex-wrap gap-1">
-        {r.metadonnees_ia.categorie && (
-          <span className="text-xs px-1.5 py-0.5 bg-blue-50 text-blue-700 rounded-full flex items-center gap-1">
-            <FolderOpen size={9} />{r.metadonnees_ia.categorie}
-          </span>
-        )}
-        {r.metadonnees_ia.tags.slice(0, 3).map(tag => (
-          <span key={tag} className="text-xs px-1.5 py-0.5 bg-gray-100 text-gray-600 rounded-full flex items-center gap-1">
-            <Tag size={9} />{tag}
-          </span>
-        ))}
-      </div>
-
-      <div className="flex items-center gap-1 mt-2 pt-2 border-t border-gray-100" onClick={e => e.stopPropagation()}>
-        {r.wiki_url ? (
-          // Carte « livre » (wiki) : on ouvre la page dans le wiki, pas de fichier à télécharger.
-          <>
-            <a href={r.wiki_url} target="_blank" rel="noopener noreferrer" title="Ouvrir la page dans le wiki"
-              className="flex items-center gap-1 text-xs px-2 py-1 text-blue-600 hover:bg-blue-50 rounded">
-              <BookOpen size={13} /> Ouvrir dans le wiki <ExternalLink size={11} className="text-blue-400" />
-            </a>
-            <button type="button" title="Fiche IA" onClick={() => setSelectedDocId(r.id)}
-              className="flex items-center gap-1 text-xs px-2 py-1 text-violet-600 hover:bg-violet-50 rounded">
-              <FileText size={13} /> Fiche
-            </button>
-          </>
-        ) : (
-          <>
-            <button type="button" title="Aperçu du fichier"
-              onClick={() => setPreview({ id: r.id, nom: r.nom, extension: r.extension, chemin: '', chemin_copie: r.chemin_copie } as Document)}
-              className="flex items-center gap-1 text-xs px-2 py-1 text-blue-600 hover:bg-blue-50 rounded">
-              <Eye size={13} /> Aperçu
-            </button>
-            <button type="button" title="Fiche IA" onClick={() => setSelectedDocId(r.id)}
-              className="flex items-center gap-1 text-xs px-2 py-1 text-violet-600 hover:bg-violet-50 rounded">
-              <FileText size={13} /> Fiche
-            </button>
-            <button type="button" title="Télécharger" onClick={() => telecharger(r.id, r.nom)}
-              className="flex items-center gap-1 text-xs px-2 py-1 text-gray-500 hover:bg-gray-50 rounded">
-              <Download size={13} />
-            </button>
-            <button type="button" title="Copier le chemin (UNC)" onClick={() => copierChemin(r.chemin_copie)}
-              className="flex items-center gap-1 text-xs px-2 py-1 text-gray-500 hover:bg-gray-50 rounded">
-              <Copy size={13} />
-            </button>
-          </>
-        )}
-      </div>
-    </div>
+    <CarteDocument key={r.id} variante="resultat" document={r}
+      score={{ pct: pct(r), etiquette: r.etiquette }}
+      actif={r.id === selectedDocId} onOuvrir={basculerFiche}
+      selectionne={selection.has(r.id)} onBasculerSelection={selection.toggle}
+      actions={{
+        apercu: apercuDe(r, r.chemin_copie),
+        fiche: () => setSelectedDocId(r.id),
+        telecharger: () => telecharger(r.id, r.nom),
+        copier: () => copierChemin(r.chemin_copie),
+      }} />
   )
 
   // Contenu des filtres (catégories + tags) — partagé entre l'aside bureau et le tiroir mobile.
@@ -546,17 +414,11 @@ export default function GEDPage() {
 
       {/* Tiroir de filtres sur mobile (< md) : ouvert par le bouton « Filtres » de la barre de recherche. */}
       {filtresOpen && (
-        <div className="fixed inset-0 z-40 md:hidden" onClick={() => setFiltresOpen(false)}>
-          <div className="absolute inset-0 bg-black/40" />
-          <aside className="absolute left-0 top-0 h-full w-64 max-w-[80%] bg-white shadow-xl p-3 overflow-y-auto flex flex-col gap-4"
-            onClick={e => e.stopPropagation()}>
-            <div className="flex items-center justify-between">
-              <span className="text-sm font-semibold text-gray-700 flex items-center gap-1.5"><SlidersHorizontal size={15} /> Filtres</span>
-              <button type="button" onClick={() => setFiltresOpen(false)} className="p-1 text-gray-400 hover:text-gray-700"><X size={16} /></button>
-            </div>
-            {filtresContenu}
-          </aside>
-        </div>
+        <Modale titre="Filtres" etiquette="Filtres" onFermer={() => setFiltresOpen(false)}
+          disposition="tiroir-gauche" z={40} classeFond="md:hidden" classePanneau="w-64 max-w-[80%]"
+          icone={<SlidersHorizontal size={15} className="text-gray-600" />}>
+          <div className="flex flex-col gap-4">{filtresContenu}</div>
+        </Modale>
       )}
 
       {/* ── Zone principale ──────────────────────────────── */}
@@ -951,7 +813,7 @@ export default function GEDPage() {
       {/* ── Panneau latéral fiche document ───────────────── */}
       {selectedDocId && (
         <div className="w-80 shrink-0 overflow-hidden border-l border-gray-200">
-          <DocumentCard
+          <FicheDocument
             documentId={selectedDocId}
             onClose={() => setSelectedDocId(null)}
             onUseInReport={handleUseInReport}
@@ -965,53 +827,47 @@ export default function GEDPage() {
 
       {/* Création d'un regroupement depuis la sélection */}
       {regroupNom !== null && (
-        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4" onClick={() => !creatingRegroup && setRegroupNom(null)}>
-          <div className="bg-white rounded-lg shadow-xl max-w-md w-full p-5" onClick={e => e.stopPropagation()}>
-            <h2 className="text-lg font-bold mb-2 flex items-center gap-2"><Layers size={18} className="text-blue-600" /> Nouveau regroupement</h2>
-            <p className="text-sm text-gray-600 mb-3">
-              <strong>{selection.ids.size}</strong> document(s) seront regroupés pour une <strong>analyse IA réutilisable</strong>
-              (consigne + modèle propres au groupe, rendu exportable).
-            </p>
-            <input type="text" autoFocus value={regroupNom} onChange={e => setRegroupNom(e.target.value)}
-              onKeyDown={e => { if (e.key === 'Enter') creerRegroupement() }}
-              placeholder="Nom du regroupement (ex. Devis chantier 2026)"
-              className="w-full text-sm border border-gray-200 rounded-lg px-3 py-2 mb-4 focus:outline-none focus:ring-2 focus:ring-blue-400" />
-            <div className="flex justify-end gap-2">
-              <button type="button" onClick={() => setRegroupNom(null)} disabled={creatingRegroup}
-                className="px-3 py-2 text-sm rounded-lg border border-gray-300 hover:bg-gray-50 disabled:opacity-50">Annuler</button>
-              <button type="button" onClick={creerRegroupement} disabled={creatingRegroup || !regroupNom.trim()}
-                className="flex items-center gap-2 px-4 py-2 text-white text-sm rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-50">
-                {creatingRegroup ? <Loader2 size={16} className="animate-spin" /> : <Layers size={16} />} Créer
-              </button>
-            </div>
-          </div>
-        </div>
+        <Modale titre="Nouveau regroupement" onFermer={() => setRegroupNom(null)} occupe={creatingRegroup}
+          icone={<Layers size={18} className="text-blue-600" />}
+          actions={<>
+            <button type="button" onClick={() => setRegroupNom(null)} disabled={creatingRegroup}
+              className="px-3 py-2 text-sm rounded-lg border border-gray-300 hover:bg-gray-50 disabled:opacity-50">Annuler</button>
+            <button type="button" onClick={creerRegroupement} disabled={creatingRegroup || !regroupNom.trim()}
+              className="flex items-center gap-2 px-4 py-2 text-white text-sm rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-50">
+              {creatingRegroup ? <Loader2 size={16} className="animate-spin" /> : <Layers size={16} />} Créer
+            </button>
+          </>}>
+          <p className="text-sm text-gray-600 mb-3">
+            <strong>{selection.ids.size}</strong> document(s) seront regroupés pour une <strong>analyse IA réutilisable</strong>
+            (consigne + modèle propres au groupe, rendu exportable).
+          </p>
+          <input type="text" autoFocus value={regroupNom} onChange={e => setRegroupNom(e.target.value)}
+            onKeyDown={e => { if (e.key === 'Enter') creerRegroupement() }}
+            placeholder="Nom du regroupement (ex. Devis chantier 2026)"
+            className="w-full text-sm border border-gray-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-400" />
+        </Modale>
       )}
 
       {/* Confirmation action de masse */}
       {bulkAction && (
-        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4" onClick={() => !bulkBusy && setBulkAction(null)}>
-          <div className="bg-white rounded-lg shadow-xl max-w-md w-full p-5" onClick={e => e.stopPropagation()}>
-            <h2 className="text-lg font-bold mb-2 flex items-center gap-2">
-              {bulkAction === 'corbeille' ? <Trash2 size={18} className="text-red-600" /> : <FolderMinus size={18} className="text-gray-600" />}
-              {bulkAction === 'corbeille' ? 'Déplacer vers la corbeille' : 'Retirer de l\'index'}
-            </h2>
-            <p className="text-sm text-gray-600 mb-4">
-              <strong>{selection.ids.size}</strong> fichier(s) vont être {bulkAction === 'corbeille'
-                ? <>déplacés vers <strong>A-SUPPRIMER-MATOTEQUE</strong> (les fichiers ne sont <strong>pas supprimés</strong>, restaurables)</>
-                : <>retirés de l'index (les <strong>fichiers du NAS ne sont pas touchés</strong>)</>}.
-            </p>
-            <div className="flex justify-end gap-2">
-              <button type="button" onClick={() => setBulkAction(null)} disabled={bulkBusy}
-                className="px-3 py-2 text-sm rounded-lg border border-gray-300 hover:bg-gray-50 disabled:opacity-50">Annuler</button>
-              <button type="button" onClick={confirmerBulk} disabled={bulkBusy}
-                className={clsx('flex items-center gap-2 px-4 py-2 text-white text-sm rounded-lg disabled:opacity-50',
-                  bulkAction === 'corbeille' ? 'bg-red-600 hover:bg-red-700' : 'bg-gray-800 hover:bg-gray-900')}>
-                {bulkBusy ? <Loader2 size={16} className="animate-spin" /> : null} Confirmer
-              </button>
-            </div>
-          </div>
-        </div>
+        <Modale titre={bulkAction === 'corbeille' ? 'Déplacer vers la corbeille' : 'Retirer de l\'index'}
+          onFermer={() => setBulkAction(null)} occupe={bulkBusy}
+          icone={bulkAction === 'corbeille' ? <Trash2 size={18} className="text-red-600" /> : <FolderMinus size={18} className="text-gray-600" />}
+          actions={<>
+            <button type="button" onClick={() => setBulkAction(null)} disabled={bulkBusy}
+              className="px-3 py-2 text-sm rounded-lg border border-gray-300 hover:bg-gray-50 disabled:opacity-50">Annuler</button>
+            <button type="button" onClick={confirmerBulk} disabled={bulkBusy}
+              className={clsx('flex items-center gap-2 px-4 py-2 text-white text-sm rounded-lg disabled:opacity-50',
+                bulkAction === 'corbeille' ? 'bg-red-600 hover:bg-red-700' : 'bg-gray-800 hover:bg-gray-900')}>
+              {bulkBusy ? <Loader2 size={16} className="animate-spin" /> : null} Confirmer
+            </button>
+          </>}>
+          <p className="text-sm text-gray-600">
+            <strong>{selection.ids.size}</strong> fichier(s) vont être {bulkAction === 'corbeille'
+              ? <>déplacés vers <strong>A-SUPPRIMER-MATOTEQUE</strong> (les fichiers ne sont <strong>pas supprimés</strong>, restaurables)</>
+              : <>retirés de l'index (les <strong>fichiers du NAS ne sont pas touchés</strong>)</>}.
+          </p>
+        </Modale>
       )}
     </div>
   )

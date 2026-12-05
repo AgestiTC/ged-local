@@ -17,11 +17,7 @@ import { systemApi } from '../../api'
 import { useToast } from '../common/Toast'
 import { OptionsModeles } from '../common/OptionsModeles'
 import { libelleAuto } from '../../utils/iaDestination'
-
-function sizeLabel(bytes: number) {
-  if (!bytes) return ''
-  return ` · ${(bytes / 1e9).toFixed(1).replace('.', ',')} Go`
-}
+import { formatOctets } from '../../utils/format'
 
 /**
  * Nom court pour la colonne étroite (le nom complet reste en infobulle) : sans l'organisation
@@ -99,7 +95,7 @@ export default function ModelSelector({ modeles, externes, defaut, autoInternet,
         )}
         <OptionsModeles modeles={modeles} externes={externes}
           filtre={m => !estEmbedding(m.name) || m.name === model}
-          libelle={m => `${nomCourt(m.name)}${sizeLabel(m.size)}`} />
+          libelle={m => `${nomCourt(m.name)}${m.size ? ` · ${formatOctets(m.size, { base: 1000 })}` : ''}`} />
       </select>
       <ModelReadyBadge />
       <button

@@ -6,24 +6,14 @@
  *  - signe moins typographique (U+2212) : « −3 Mo ».
  */
 
-const UNITES = ['o', 'Ko', 'Mo', 'Go', 'To', 'Po']
+import { formatOctets } from './format'
+
 export const ESPACE_FINE = '\u202f'
 export const MOINS = '\u2212'
 export const INCONNU = '—'
 
-export function tailleLisible(octets?: number | null): string {
-  if (octets === null || octets === undefined) return INCONNU
-  let valeur = octets
-  let unite = 0
-  while (valeur >= 1024 && unite < UNITES.length - 1) {
-    valeur /= 1024
-    unite += 1
-  }
-  if (unite === 0) return `${Math.trunc(valeur)} o`
-  let texte = valeur.toFixed(1).replace('.', ',')
-  if (texte.endsWith(',0')) texte = texte.slice(0, -2)
-  return `${texte} ${UNITES[unite]}`
-}
+/** Même fonction que partout ailleurs (utils/format.ts) — nom conservé pour les écrans Rangement. */
+export { formatOctets as tailleLisible } from './format'
 
 export function nombre(n?: number | null): string {
   if (n === null || n === undefined) return INCONNU
@@ -34,7 +24,7 @@ export function nombre(n?: number | null): string {
 export function variation(octets?: number | null): string {
   if (octets === null || octets === undefined) return INCONNU
   if (octets === 0) return '='
-  return (octets > 0 ? '+' : MOINS) + tailleLisible(Math.abs(octets))
+  return (octets > 0 ? '+' : MOINS) + formatOctets(Math.abs(octets))
 }
 
 /** « 42 % » — espace insécable : le signe ne part jamais seul à la ligne. */

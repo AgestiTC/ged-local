@@ -14,13 +14,6 @@ export function extractApiError(e: unknown): string {
 }
 
 
-export function formatBytes(octets: number): string {
-  if (octets < 1024) return `${octets} o`
-  if (octets < 1024 * 1024) return `${(octets / 1024).toFixed(0)} Ko`
-  if (octets < 1024 * 1024 * 1024) return `${(octets / (1024 * 1024)).toFixed(1)} Mo`
-  return `${(octets / (1024 * 1024 * 1024)).toFixed(2)} Go`
-}
-
 export const STATUT_LABELS: Record<string, { label: string; color: string }> = {
   enriched: { label: 'Enrichis', color: 'text-green-600 bg-green-50' },
   extracted: { label: 'Extraits', color: 'text-blue-600 bg-blue-50' },

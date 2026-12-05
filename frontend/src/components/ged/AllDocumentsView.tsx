@@ -6,7 +6,7 @@
  * copier le chemin (UNC). Les groupes se chargent à l'ouverture (lazy).
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { FileText, FolderOpen, Eye, Download, Copy, ChevronRight, ChevronDown, Tag as TagIcon, X, Sparkles, Trash2, Loader2, Undo2, LayoutGrid, List as ListIcon } from 'lucide-react'
+import { FolderOpen, ChevronRight, ChevronDown, Tag as TagIcon, X, Trash2, Loader2, Undo2, LayoutGrid, List as ListIcon } from 'lucide-react'
 import { clsx } from 'clsx'
 import { documentsApi, corbeilleApi, type GroupBy, type DocumentGroup } from '../../api'
 import { copierTexte } from '../../utils/clipboard'
@@ -14,16 +14,12 @@ import { useGedSelection } from '../../stores/gedSelectionStore'
 import { useToast } from '../common/Toast'
 import LoadingSpinner from '../common/LoadingSpinner'
 import DocumentPreview from './DocumentPreview'
-import DocumentCard from './DocumentCard'
+import FicheDocument from './FicheDocument'
 import type { Document } from '../../types'
+import Modale from '../common/Modale'
+import CarteDocument from './CarteDocument'
 
 const PAGE = 30
-
-function formatBytes(n?: number) {
-  if (!n) return ''
-  if (n < 1024 * 1024) return `${(n / 1024).toFixed(0)} Ko`
-  return `${(n / 1024 / 1024).toFixed(1)} Mo`
-}
 
 export type Mode = 'none' | GroupBy
 
@@ -310,24 +306,22 @@ export default function AllDocumentsView({ filter = null, onClearFilter, groupBy
 
       {/* Confirmation « déplacer vers la corbeille » (Annuler / Confirmer) */}
       {corbeilleCible && (
-        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4" onClick={() => !corbeilleEnCours && setCorbeilleCible(null)}>
-          <div className="bg-white rounded-lg shadow-xl max-w-md w-full p-5" onClick={e => e.stopPropagation()}>
-            <h2 className="text-lg font-bold mb-2 flex items-center gap-2"><Trash2 size={18} className="text-red-600" /> Déplacer vers la corbeille</h2>
-            <p className="text-sm text-gray-600 mb-4">
-              <strong className="break-all">{corbeilleCible.nom}</strong> va être déplacé dans le dossier
-              <strong> A-SUPPRIMER-MATOTEQUE</strong> sur la source. Le fichier n'est <strong>pas supprimé</strong> —
-              tu pourras l'annuler / le restaurer.
-            </p>
-            <div className="flex justify-end gap-2">
-              <button type="button" onClick={() => setCorbeilleCible(null)} disabled={corbeilleEnCours}
-                className="px-3 py-2 text-sm rounded-lg border border-gray-300 hover:bg-gray-50 disabled:opacity-50">Annuler</button>
-              <button type="button" onClick={confirmerCorbeille} disabled={corbeilleEnCours}
-                className="flex items-center gap-2 px-4 py-2 bg-red-600 text-white text-sm rounded-lg hover:bg-red-700 disabled:opacity-50">
-                {corbeilleEnCours ? <Loader2 size={16} className="animate-spin" /> : <Trash2 size={16} />} Confirmer
-              </button>
-            </div>
-          </div>
-        </div>
+        <Modale titre="Déplacer vers la corbeille" onFermer={() => setCorbeilleCible(null)} occupe={corbeilleEnCours}
+          icone={<Trash2 size={18} className="text-red-600" />}
+          actions={<>
+            <button type="button" onClick={() => setCorbeilleCible(null)} disabled={corbeilleEnCours}
+              className="px-3 py-2 text-sm rounded-lg border border-gray-300 hover:bg-gray-50 disabled:opacity-50">Annuler</button>
+            <button type="button" onClick={confirmerCorbeille} disabled={corbeilleEnCours}
+              className="flex items-center gap-2 px-4 py-2 bg-red-600 text-white text-sm rounded-lg hover:bg-red-700 disabled:opacity-50">
+              {corbeilleEnCours ? <Loader2 size={16} className="animate-spin" /> : <Trash2 size={16} />} Confirmer
+            </button>
+          </>}>
+          <p className="text-sm text-gray-600">
+            <strong className="break-all">{corbeilleCible.nom}</strong> va être déplacé dans le dossier
+            <strong> A-SUPPRIMER-MATOTEQUE</strong> sur la source. Le fichier n'est <strong>pas supprimé</strong> —
+            tu pourras l'annuler / le restaurer.
+          </p>
+        </Modale>
       )}
 
       {/* Bandeau d'annulation après déplacement */}
@@ -343,11 +337,10 @@ export default function AllDocumentsView({ filter = null, onClearFilter, groupBy
 
       {/* Tiroir fiche IA (résumé, catégorie, entités, tags éditables) */}
       {fiche && (
-        <div className="fixed inset-0 z-40 flex justify-end bg-black/30" onClick={() => setFiche(null)}>
-          <div className="w-[380px] max-w-full h-full bg-white shadow-xl" onClick={e => e.stopPropagation()}>
-            <DocumentCard documentId={fiche} onClose={() => setFiche(null)} />
-          </div>
-        </div>
+        <Modale titre="Fiche du document" etiquette="Fiche du document" onFermer={() => setFiche(null)}
+          disposition="tiroir-droite" z={40} enTete={false} classeFond="bg-black/30" classePanneau="w-[380px] max-w-full">
+          <FicheDocument documentId={fiche} onClose={() => setFiche(null)} />
+        </Modale>
       )}
     </div>
   )
@@ -363,84 +356,19 @@ interface GridHandlers {
   onCorbeille: (d: Document) => void
 }
 
-/** Barre d'actions d'un document (réutilisée carte + ligne). */
-function DocActions({ d, h, showLabels }: { d: Document; h: GridHandlers; showLabels?: boolean }) {
-  return (
-    <>
-      <button type="button" onClick={() => h.onPreview(d)} title="Aperçu du fichier"
-        className="flex items-center gap-1 text-xs px-2 py-1 text-blue-600 hover:bg-blue-50 rounded">
-        <Eye size={13} />{showLabels && ' Aperçu'}
-      </button>
-      <button type="button" onClick={() => h.onFiche(d.id)} title="Fiche IA : résumé, catégorie, tags (éditables), entités"
-        className="flex items-center gap-1 text-xs px-2 py-1 text-violet-600 hover:bg-violet-50 rounded">
-        <Sparkles size={13} />{showLabels && ' Fiche'}
-      </button>
-      <button type="button" onClick={() => h.onDownload(d)} title="Télécharger l'original"
-        className="flex items-center gap-1 text-xs px-2 py-1 text-gray-500 hover:bg-gray-50 rounded">
-        <Download size={13} />
-      </button>
-      <button type="button" onClick={() => h.onCopy(d)} title="Copier le chemin (UNC)"
-        className="flex items-center gap-1 text-xs px-2 py-1 text-gray-500 hover:bg-gray-50 rounded">
-        <Copy size={13} />
-      </button>
-      <button type="button" onClick={() => h.onCorbeille(d)} title="Déplacer vers la corbeille (À supprimer)"
-        className="flex items-center gap-1 text-xs px-2 py-1 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded">
-        <Trash2 size={13} />
-      </button>
-    </>
-  )
-}
-
 function Grid({ docs, vue, ...h }: { docs: Document[]; vue: 'cartes' | 'liste' } & GridHandlers) {
   const sel = useGedSelection()
-  // ── Vue liste (lignes compactes) ──
-  if (vue === 'liste') {
-    return (
-      <div className="border border-gray-200 rounded-lg bg-white divide-y divide-gray-100">
-        {docs.map(d => (
-          <div key={d.id} className={clsx('flex items-center gap-2 px-3 py-1.5', sel.has(d.id) ? 'bg-amber-50' : 'hover:bg-gray-50')}>
-            <input type="checkbox" checked={sel.has(d.id)} onChange={() => sel.toggle(d.id)}
-              className="w-4 h-4 accent-amber-600 shrink-0" aria-label={`Sélectionner ${d.nom}`} />
-            <FileText size={14} className="text-gray-400 shrink-0" />
-            <span className="text-sm text-gray-800 truncate flex-1 min-w-0" title={d.nom}>{d.nom}</span>
-            {d.metadonnees_ia?.categorie && (
-              <span className="hidden md:inline text-xs px-1.5 py-0.5 bg-blue-50 text-blue-700 rounded-full shrink-0">{d.metadonnees_ia.categorie}</span>
-            )}
-            <span className="text-xs text-gray-400 shrink-0 w-28 text-right">{d.extension.toUpperCase()} · {formatBytes(d.taille_octets)}</span>
-            <div className="flex items-center gap-0.5 shrink-0"><DocActions d={d} h={h} /></div>
-          </div>
-        ))}
-      </div>
-    )
-  }
-
-  // ── Vue cartes ──
-  return (
-    <div className="grid gap-2 grid-cols-1 md:grid-cols-2 xl:grid-cols-3">
-      {docs.map(d => (
-        <div key={d.id} className={clsx('bg-white border rounded-lg p-3 hover:shadow-sm transition-all',
-          sel.has(d.id) ? 'border-amber-300 ring-1 ring-amber-200' : 'border-gray-200 hover:border-blue-300')}>
-          <div className="flex items-start gap-2 mb-2">
-            <input type="checkbox" checked={sel.has(d.id)} onChange={() => sel.toggle(d.id)}
-              className="w-4 h-4 accent-amber-600 mt-0.5 shrink-0" aria-label={`Sélectionner ${d.nom}`} />
-            <FileText size={15} className="text-gray-400 mt-0.5 shrink-0" />
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-medium text-gray-800 truncate" title={d.nom}>{d.nom}</p>
-              <p className="text-xs text-gray-400">{d.extension.toUpperCase()} · {formatBytes(d.taille_octets)}</p>
-            </div>
-          </div>
-          {d.metadonnees_ia?.categorie && (
-            <span className="inline-flex items-center gap-1 text-xs px-1.5 py-0.5 bg-blue-50 text-blue-700 rounded-full mb-2">
-              <FolderOpen size={9} />{d.metadonnees_ia.categorie}
-            </span>
-          )}
-          <div className="flex items-center gap-1 pt-1 border-t border-gray-100">
-            <DocActions d={d} h={h} showLabels />
-          </div>
-        </div>
-      ))}
-    </div>
-  )
+  const cartes = docs.map(d => (
+    <CarteDocument key={d.id} document={d} variante={vue === 'liste' ? 'liste' : 'grille'}
+      selectionne={sel.has(d.id)} onBasculerSelection={sel.toggle}
+      actions={{
+        apercu: () => h.onPreview(d), fiche: () => h.onFiche(d.id), telecharger: () => h.onDownload(d),
+        copier: () => h.onCopy(d), corbeille: () => h.onCorbeille(d),
+      }} />
+  ))
+  // Vue liste : lignes compactes dans un conteneur à séparateurs ; vue cartes : grille.
+  if (vue === 'liste') return <div className="border border-gray-200 rounded-lg bg-white divide-y divide-gray-100">{cartes}</div>
+  return <div className="grid gap-2 grid-cols-1 md:grid-cols-2 xl:grid-cols-3">{cartes}</div>
 }
 
 function ChargerPlus({ loading, onClick, label }: { loading: boolean; onClick: () => void; label: string }) {

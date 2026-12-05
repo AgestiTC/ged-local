@@ -13,6 +13,7 @@
  * l'IA GECO active est rappelée. `pied` le remplace.
  */
 import { useEffect, useRef, type ReactNode } from 'react'
+import { useDessus } from './Modale'
 import { useIaDestinationStore } from '../../stores/iaDestinationStore'
 import type { EtatIa } from '../../utils/iaDestination'
 
@@ -56,13 +57,14 @@ export function ConfirmationSortieInternet({ titre, message, pied, occupe, onAnn
   const ouvertA = useRef(Date.now())
   const fenetre = useRef<HTMLDivElement>(null)
   const annuler = useRef<HTMLButtonElement>(null)
+  const estDessus = useDessus()   // pile d'Échap partagée avec les modales
 
   useEffect(() => {
     ouvertA.current = Date.now()
     const precedent = document.activeElement as HTMLElement | null   // rendu au déclencheur à la fermeture
     annuler.current?.focus()                      // focus initial : « Annuler »
     const surTouche = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { e.preventDefault(); onAnnuler(); return }
+      if (e.key === 'Escape') { if (estDessus()) { e.preventDefault(); onAnnuler() } return }
       if (e.key !== 'Tab' || !fenetre.current) return
       const el = [...fenetre.current.querySelectorAll<HTMLElement>(FOCALISABLES)]
       if (el.length === 0) return

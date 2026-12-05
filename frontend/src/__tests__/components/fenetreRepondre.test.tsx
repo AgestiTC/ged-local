@@ -161,7 +161,7 @@ describe('FenetreRepondre', () => {
       entree.dispatchEvent(new Event('change', { bubbles: true }))
     })
     expect(hote.textContent).toContain('note.txt')
-    expect(hote.textContent).toContain('au plus 10,0 Mo depuis le poste')
+    expect(hote.textContent).toContain('au plus 10 Mo depuis le poste')
     await act(async () => { saisir(champ('Texte du mail'), 'Oui.') })
     expect(bouton('Envoyer maintenant')!.disabled).toBe(true)
     await act(async () => { (hote.querySelector('[aria-label="Retirer gros.zip"]') as HTMLButtonElement).click() })

@@ -19,7 +19,8 @@ import { useJobsStore, jobActif } from '../../stores/jobsStore'
 import { usePolling } from '../../hooks/usePolling'
 import { confirmerTexte } from '../common/Confirmation'
 import { SANS_SOURCE } from '../../utils/commandeIndisponible'
-import { extractApiError, formatBytes } from './parametresUtils'
+import { extractApiError } from './parametresUtils'
+import { formatOctets } from '../../utils/format'
 import type { ParametresCtx, ParametresNav } from './useParametres'
 
 export default function MaintenanceSection({ ctx, nav }: { ctx: ParametresCtx; nav: ParametresNav }) {
@@ -115,7 +116,7 @@ export default function MaintenanceSection({ ctx, nav }: { ctx: ParametresCtx; n
     setBackuping(true)
     try {
       const r = await systemApi.backupDb()
-      toast.success(`Sauvegarde créée (${(r.taille_octets / 1024 / 1024).toFixed(0)} Mo)`)
+      toast.success(`Sauvegarde créée (${formatOctets(r.taille_octets)})`)
       systemApi.listBackups().then(setBackups).catch(() => {})
     } catch (e) {
       toast.error(extractApiError(e))
@@ -461,7 +462,7 @@ export default function MaintenanceSection({ ctx, nav }: { ctx: ParametresCtx; n
                     ? `${dryRunDoublons.nb_a_supprimer} doublon(s) dans ${dryRunDoublons.nb_groupes} groupe(s)`
                     : 'Aucun doublon détecté ✓'}
                   {(dryRunDoublons.octets_recuperables ?? 0) > 0 &&
-                    ` · ${((dryRunDoublons.octets_recuperables ?? 0) / 1024 / 1024).toFixed(1)} Mo récupérables`}
+                    ` · ${formatOctets(dryRunDoublons.octets_recuperables ?? 0)} récupérables`}
                 </p>
                 <button type="button" onClick={() => setDryRunDoublons(null)} className="text-gray-400 hover:text-gray-600"><X size={14} /></button>
               </div>
@@ -524,7 +525,7 @@ export default function MaintenanceSection({ ctx, nav }: { ctx: ParametresCtx; n
             <p className="text-xs text-gray-400 mt-0.5">
               Dump PostgreSQL (documents, métadonnées IA, embeddings, plans, journaux) dans
               <strong> storage/backups/</strong>. Restauration via <code className="text-[11px]">pg_restore</code> (documentée).
-              {backups.length > 0 && <> Dernière : <strong>{new Date(backups[0].date).toLocaleString('fr-FR')}</strong> ({(backups[0].taille_octets / 1024 / 1024).toFixed(0)} Mo) · {backups.length} sauvegarde(s).</>}
+              {backups.length > 0 && <> Dernière : <strong>{new Date(backups[0].date).toLocaleString('fr-FR')}</strong> ({formatOctets(backups[0].taille_octets)}) · {backups.length} sauvegarde(s).</>}
             </p>
           </div>
           <button
@@ -654,7 +655,7 @@ export default function MaintenanceSection({ ctx, nav }: { ctx: ParametresCtx; n
                     {backups.map(b => (
                       <tr key={b.fichier} className="border-b border-gray-50 hover:bg-gray-50">
                         <td className="py-1.5 pr-3 font-mono text-gray-700 truncate max-w-[16rem]" title={b.fichier}>{b.fichier}</td>
-                        <td className="py-1.5 pr-3 text-right text-gray-600 whitespace-nowrap">{formatBytes(b.taille_octets)}</td>
+                        <td className="py-1.5 pr-3 text-right text-gray-600 whitespace-nowrap">{formatOctets(b.taille_octets)}</td>
                         <td className="py-1.5 pr-3 text-gray-500 whitespace-nowrap">{b.date ? new Date(b.date).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : '—'}</td>
                         <td className="py-1.5 pr-3 font-mono text-gray-400 truncate max-w-[14rem]" title={b.dossier}>{b.dossier ?? '—'}</td>
                         <td className="py-1.5 text-right">

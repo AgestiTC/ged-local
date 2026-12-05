@@ -5,7 +5,7 @@
  * Le filtrage est CLIENT : un dossier tient dans la centaine d'entrées, inutile de
  * faire un aller-retour réseau par clic. Backend : /api/dossiers/{slug}.
  */
-import { useEffect, useMemo, useRef, useState, type DragEvent as RDragEvent } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import {
   ArrowLeft, Baby, BookOpen, CalendarDays, Cast, Check, CheckCircle2, ChevronDown, Clapperboard, Copy,
@@ -36,6 +36,10 @@ import {
   estGlisseSection, libelleAnalyse, lireDestination, memoriserDestination, messageImport,
   questionDeplacerSection, TYPE_GLISSE_SECTION,
 } from '../utils/dossierSections'
+import { useGlisserDeposer } from '../hooks/useGlisserDeposer'
+
+/** Ce qu'on glisse : une ressource (par son id) ou une section entière (par son groupe). */
+type Glisse = { nature: 'ressource'; id: string } | { nature: 'section'; groupe: string }
 
 /** Valeur de la liste « Ranger dans » qui ouvre la création d'un sous-dossier. */
 const NOUVEAU_SOUS_DOSSIER = '__nouveau__'
@@ -231,9 +235,8 @@ export default function DossierDetailPage() {
   // Renommer (le dossier ouvert, ou un sous-dossier depuis sa carte) : slug du dossier en cours d'édition.
   const [renomme, setRenomme] = useState<string | null>(null)
 
-  // Déplacer une SECTION entière : menu ouvert pour cette section, ou section en cours de glissé.
+  // Déplacer une SECTION entière : menu ouvert pour cette section (le glissé vit dans useGlisserDeposer).
   const [deplaceGroupe, setDeplaceGroupe] = useState<string | null>(null)
-  const [dragGroupe, setDragGroupe] = useState<string | null>(null)
 
   // Sections pliables — repliées par défaut à l'ouverture d'un dossier.
   const [replie, setReplie] = useState<Set<string>>(new Set())
@@ -316,13 +319,28 @@ export default function DossierDetailPage() {
   useEffect(() => { setDestination(lireDestination(slug, cibles.map(c => c.slug))) }, [slug, cibles])
   const titreDe = (s: string) => (s === slug ? dossier?.titre : cibles.find(c => c.slug === s)?.titre) ?? s
 
-  // Glisser-déposer : la carte (ou la section) en cours de drag + le dossier survolé (cible).
-  const [dragRid, setDragRid] = useState<string | null>(null)
-  const [dropCible, setDropCible] = useState<string | null>(null)
-  const glisseEnCours = Boolean(dragRid || dragGroupe)
+  // Glisser-déposer : une ressource (par son id) OU une section entière (par son groupe) se dépose
+  // sur un sous-dossier ou sur le parent du fil d'Ariane. La donnée est écrite dans le DataTransfer
+  // (sections : type dédié) pour qu'un glissé venu d'un autre onglet reste reconnu.
+  const glisse = useGlisserDeposer<Glisse>({
+    ecrire: (dt, it) => {
+      if (it.nature === 'section') dt.setData(TYPE_GLISSE_SECTION, it.groupe)
+      else dt.setData('text/plain', it.id)
+    },
+    lire: dt => {
+      const groupe = dt.getData(TYPE_GLISSE_SECTION)
+      if (groupe) return { nature: 'section', groupe }
+      const id = dt.getData('text/plain')
+      return id ? { nature: 'ressource', id } : null
+    },
+    reconnait: estGlisseSection,
+  })
+  const glisseEnCours = glisse.enCours
+  const groupeGlisse = glisse.pris?.nature === 'section' ? glisse.pris.groupe : null
+  const ressourceGlissee = glisse.pris?.nature === 'ressource' ? glisse.pris.id : null
 
   const moveTo = async (rid: string, cibleSlug: string) => {
-    setDeplaceId(null); setDropCible(null); setDragRid(null)
+    setDeplaceId(null)
     try {
       await dossiersApi.moveRessource(rid, cibleSlug)
       const cible = cibles.find(c => c.slug === cibleSlug)
@@ -333,7 +351,7 @@ export default function DossierDetailPage() {
 
   // Déplace TOUTE une section (archivées comprises), après confirmation.
   const deplacerSection = async (groupe: string, cibleSlug: string) => {
-    setDeplaceGroupe(null); setDropCible(null); setDragGroupe(null)
+    setDeplaceGroupe(null)
     if (!dossier || !cibleSlug) return
     const nb = dossier.ressources.filter(r => (r.groupe?.trim() || 'Sans groupe') === groupe).length
     if (!await confirmerTexte(questionDeplacerSection(groupe, nb, titreDe(cibleSlug)), 'Déplacer')) return
@@ -345,20 +363,9 @@ export default function DossierDetailPage() {
     } catch { toast.error('Déplacement de la section impossible.') }
   }
 
-  // Handlers de dépôt réutilisables (sous-dossiers + parent du fil d'Ariane) : une ressource OU une section.
-  const dropProps = (cibleSlug: string) => ({
-    onDragOver: (e: RDragEvent) => {
-      if (dragRid || dragGroupe || estGlisseSection(e.dataTransfer.types)) { e.preventDefault(); setDropCible(cibleSlug) }
-    },
-    onDragLeave: () => setDropCible(c => (c === cibleSlug ? null : c)),
-    onDrop: (e: RDragEvent) => {
-      e.preventDefault()
-      const groupe = e.dataTransfer.getData(TYPE_GLISSE_SECTION) || dragGroupe
-      if (groupe) { deplacerSection(groupe, cibleSlug); return }
-      const rid = e.dataTransfer.getData('text/plain') || dragRid
-      if (rid) moveTo(rid, cibleSlug)
-    },
-  })
+  // Dépôt réutilisable (sous-dossiers + parent du fil d'Ariane) : une ressource OU une section.
+  const deposerSur = (cibleSlug: string) => glisse.cible(cibleSlug,
+    it => { if (it.nature === 'section') deplacerSection(it.groupe, cibleSlug); else moveTo(it.id, cibleSlug) })
 
   const charger = () => {
     setLoading(true)
@@ -631,9 +638,9 @@ export default function DossierDetailPage() {
             {dossier.parent && (
               <>
                 <span className="text-gray-300">/</span>
-                <Link to={`/dossiers/${dossier.parent.slug}`} {...dropProps(dossier.parent.slug)}
+                <Link to={`/dossiers/${dossier.parent.slug}`} {...deposerSur(dossier.parent.slug)}
                   className={clsx('hover:text-gray-700 rounded px-1',
-                    dropCible === dossier.parent.slug ? 'ring-2 ring-emerald-300 bg-emerald-50 text-emerald-700'
+                    glisse.survol === dossier.parent.slug ? 'ring-2 ring-emerald-300 bg-emerald-50 text-emerald-700'
                       : glisseEnCours ? 'bg-emerald-50/40' : '')}>
                   {glisseEnCours ? `↰ ${dossier.parent.titre}` : dossier.parent.titre}</Link>
               </>
@@ -715,14 +722,14 @@ export default function DossierDetailPage() {
                     enregistrer={enregistrerTitre(s.slug)} onFermer={() => setRenomme(null)} />
                 </div>
               ) : (
-                <Link key={s.id} to={`/dossiers/${s.slug}`} {...dropProps(s.slug)}
+                <Link key={s.id} to={`/dossiers/${s.slug}`} {...deposerSur(s.slug)}
                   className={clsx('group/carte relative border rounded-md p-2.5 transition-colors',
-                    dropCible === s.slug ? 'border-emerald-400 ring-2 ring-emerald-300 bg-emerald-50'
+                    glisse.survol === s.slug ? 'border-emerald-400 ring-2 ring-emerald-300 bg-emerald-50'
                       : glisseEnCours ? 'border-dashed border-emerald-300 bg-emerald-50/30'
                       : 'border-gray-200 hover:border-blue-300 hover:bg-blue-50/40')}>
                   <div className="text-sm font-medium text-gray-800 truncate pr-6">{s.titre}</div>
                   <div className="text-[11px] text-gray-400">
-                    {glisseEnCours ? (dragGroupe ? `Déposer la section « ${dragGroupe} » ici` : 'Déposer ici') : (<>
+                    {glisseEnCours ? (groupeGlisse ? `Déposer la section « ${groupeGlisse} » ici` : 'Déposer ici') : (<>
                       {s.nb_ressources} ressource{s.nb_ressources > 1 ? 's' : ''}
                       {s.nb_sous_dossiers > 0 && <> · {s.nb_sous_dossiers} sous-dossier{s.nb_sous_dossiers > 1 ? 's' : ''}</>}
                     </>)}
@@ -978,16 +985,11 @@ export default function DossierDetailPage() {
         {sections.map(({ groupe, items }) => {
           const ouvert = estOuvert(groupe)
           return (
-          <section key={groupe} className={clsx(dragGroupe === groupe && 'opacity-40')}>
+          <section key={groupe} className={clsx(groupeGlisse === groupe && 'opacity-40')}>
             <div className="group/section flex items-center gap-1 mb-2">
               {/* Poignée : glisser TOUTE la section sur un sous-dossier ou le parent du fil d'Ariane. */}
               {cibles.length > 0 && (
-                <span draggable
-                  onDragStart={e => {
-                    e.dataTransfer.setData(TYPE_GLISSE_SECTION, groupe); e.dataTransfer.effectAllowed = 'move'
-                    setDragGroupe(groupe)
-                  }}
-                  onDragEnd={() => { setDragGroupe(null); setDropCible(null) }}
+                <span {...glisse.source({ nature: 'section', groupe })}
                   title="Glisser toute la section vers un sous-dossier"
                   className="shrink-0 cursor-grab active:cursor-grabbing text-gray-300 hover:text-gray-500 md:opacity-0 md:group-hover/section:opacity-100">
                   <GripVertical size={13} />
@@ -1033,12 +1035,10 @@ export default function DossierDetailPage() {
               {items.map(r => {
                 const { label, Icon } = meta(r.type)
                 return (
-                  <li key={r.id} className={clsx('px-4 py-3 group', !r.active && 'opacity-50', dragRid === r.id && 'opacity-40')}>
+                  <li key={r.id} className={clsx('px-4 py-3 group', !r.active && 'opacity-50', ressourceGlissee === r.id && 'opacity-40')}>
                     <div className="flex items-start gap-2">
                       {/* Poignée de glisser-déposer → déposer la carte sur un sous-dossier ou le parent. */}
-                      <span draggable
-                        onDragStart={e => { e.dataTransfer.setData('text/plain', r.id); e.dataTransfer.effectAllowed = 'move'; setDragRid(r.id) }}
-                        onDragEnd={() => { setDragRid(null); setDropCible(null) }}
+                      <span {...glisse.source({ nature: 'ressource', id: r.id })}
                         title="Glisser vers un dossier"
                         className="mt-0.5 shrink-0 cursor-grab active:cursor-grabbing text-gray-300 hover:text-gray-500">
                         <GripVertical size={14} />

@@ -14,14 +14,9 @@ import {
 } from '../../api/documentsErreurs'
 import { confirmerTexte } from '../common/Confirmation'
 import { useToast } from '../common/Toast'
+import { formatOctets } from '../../utils/format'
 
 const PAGE = 100
-
-function taille(o: number | null): string {
-  if (o == null) return ''
-  if (o < 1e6) return `${Math.max(1, Math.round(o / 1e3))} Ko`
-  return `${(o / 1e6).toFixed(1).replace('.', ',')} Mo`
-}
 
 /** Chemin lisible : on retire le schéma et l'hôte du NAS, qui n'apprennent rien. */
 export function cheminLisible(chemin: string): string {
@@ -51,7 +46,7 @@ function ListeGroupe({ filtre }: { filtre: FiltreErreurs }) {
           <li key={d.id} className="px-2 py-1.5 flex items-baseline gap-2" title={d.erreur ?? ''}>
             <span className="font-medium text-gray-700 shrink-0 max-w-[40%] truncate">{d.nom}</span>
             <span className="text-gray-400 truncate flex-1">{cheminLisible(d.chemin)}</span>
-            <span className="text-gray-400 shrink-0">{taille(d.taille_octets)}</span>
+            <span className="text-gray-400 shrink-0">{formatOctets(d.taille_octets, { absent: '' })}</span>
           </li>
         ))}
       </ul>

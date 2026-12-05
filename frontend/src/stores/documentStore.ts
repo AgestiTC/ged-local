@@ -15,6 +15,7 @@ interface DocumentState {
   page: number
   loading: boolean
   error: string | null
+  /** Sélection de la page Créer (rapport). Fusion avec gedSelectionStore écartée : voir plan étape 9. */
   selectedIds: Set<string>
   /**
    * Métadonnées des documents cochés depuis l'ARBRE (page Créer), qui ne passent jamais par

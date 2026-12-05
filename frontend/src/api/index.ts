@@ -3252,6 +3252,8 @@ export interface NouveauJeton {
 }
 
 export const authApi = {
+  /** URL de base de l'API (« /api » ou celle du .env) : l'écran de connexion en tire l'adresse du lien OIDC. */
+  urlBase: (): string => apiClient.defaults.baseURL ?? '/api',
   me: () => apiClient.get<AuthEtat>('/auth/me').then(r => r.data),
   logout: () => apiClient.post<{ deconnecte: boolean; end_session_endpoint: string | null }>('/auth/logout').then(r => r.data),
   utilisateurs: () => apiClient.get<{ utilisateurs: PersonneAuth[] }>('/auth/utilisateurs').then(r => r.data.utilisateurs),
