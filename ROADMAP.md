@@ -293,7 +293,7 @@ fiches absentes à regarder avant toute purge. Compte NAS dédié **`SVR-GED`** 
   13/11 puis **complété le 04/12** (plan § 5 bis) : 7 dossiers et 13 PDF de racine jamais découverts
   (`Partage-Nas-Mato`, `music`, `Scan`), `Scans_Epson` disparu du NAS, toutes les synchros en échec
   dues à 2 causes (racine de `photo`, `Scans_Epson`), compte `svc-ged` trouvé et ses droits relevés.
-- [ ] **Droits du compte `svc-ged`** *(Thomas, dans DSM — le compte existe déjà, nommé `svc-ged` et non
+- [x] **Droits du compte `svc-ged`** *(Thomas, dans DSM, faits le 05/12/2026 ; `docker` refusé par un « Pas d'accès » explicite, qui l'emporte sur les droits « everyone » du partage)* *(Thomas, dans DSM — le compte existe déjà, nommé `svc-ged` et non
   `SVR-GED`)* : lecture sur `homes` (avec `Tom`, `tclement`, `MLB`, `admin`, `julie`), `music`, `photo`,
   `Scan`, `Formation` ; **retirer** la lecture sur `docker` ; écriture limitée à `Scan` et à la corbeille.
   Ne basculer NAS-MATO dessus qu'**après** l'étape 5.
@@ -311,7 +311,11 @@ fiches absentes à regarder avant toute purge. Compte NAS dédié **`SVR-GED`** 
   `home` n'est plus suivi. Outil v1.287.0.)*
 - [x] **Étape 6 — Paramètres › Sources : un bloc par partage.** *(v1.288.0, 04/12 : tableau par partage sous chaque source, suivi / fréquence / synchroniser un partage, pannes en rouge.)*
 - [x] **Étape 7 — Profil de traitement par partage** (tout traiter, catalogue seul, sans IA) *(05/12/2026, v1.289.0)* : colonne « Traitement » du tableau des partages ; lu par la synchro, le pipeline et les rattrapages d'IA (« Relancer l'IA », nuit) ; changer de profil ne retraite rien. `music` en « Texte sans IA » (P4).
-- [ ] **Étape 8 — Vérification sur copie de prod, bascule, documentation.**
+- [x] **Étape 8 — Vérification, bascule, documentation** *(05/12/2026)* : contrôle à blanc avant bascule, `svc-ged` voit
+  exactement les mêmes fichiers que `Tom` sur les 7 partages (546 000 fichiers, dont 502 119 dans `homes`, aucun
+  dossier illisible), écrit dans `Scan`, est refusé sur `docker` ; source GED NAS-MATO basculée sur `svc-ged`
+  (retour arrière : `/app/storage/retour-arriere-svc-ged.json`) ; synchro de contrôle : 31 dossiers, 228 606
+  inchangés, **0 disparu, 0 échec**, 5 nouveaux ; synchros sur 24 h : 0 % de tâches en échec (16 % avant).
 - [x] **Purger 193 fiches absentes de `Partage-Nas-Mato`** *(accord de Thomas, faite le 04/12 : 193 retirées de l'index, aucun fichier touché)* :
   tranché sur les chiffres le 04/12, les 191 de `[MaTo]/Dossier mariage` sont des doublons périmés (les
   photos ont été déplacées dans `Photos-Mathilde/qualité Google/` et y sont déjà indexées, rien n'est

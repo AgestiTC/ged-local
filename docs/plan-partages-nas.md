@@ -514,6 +514,30 @@ et après, puis livrer. Mettre à jour le guide utilisateur, `CLAUDE.md` et la R
 - **Acceptation** : compteurs par partage identiques avant et après, hors `home` ; taux d'échec des
   synchros mesuré sur 24 h et comparé aux 16 % d'aujourd'hui ; documentation à jour.
 
+> ✅ **Faite le 05/12/2026, en prod** (les étapes 3 à 7 y étaient déjà jouées ; la copie de base n'avait plus d'objet,
+> on a contrôlé à blanc sur le NAS lui-même, sans rien écrire en base) :
+>
+> 1. **Droits DSM de `svc-ged`** (Thomas) : lecture sur `Associations`, `Formation`, `music`, `Partage-Nas-Mato`,
+>    `photo`, `homes` + chacun de `Tom`, `tclement`, `MLB`, `admin`, `julie` ; lecture/écriture sur `Scan` (seul
+>    endroit où la GED écrit : profil de scan FACTURE → `Scan/facture`, pièces jointes de mails rangées sous les
+>    dossiers des profils) ; **« Pas d'accès » sur `docker`** — retirer `svc-ged` de la liste ne suffisait pas, il
+>    lisait encore par les droits « everyone » du partage. Corbeille de la GED : utilisable sur `Scan` seulement,
+>    assumé (les suppressions passent par le Rangement, compte `svc-rangement` ; dernier usage le 02/07).
+> 2. **Contrôle à blanc** : chaque partage suivi parcouru avec `Tom` puis avec `svc-ged` (identifiants de la source
+>    « Docs-application ») : **mêmes fichiers partout** (`homes` 502 119, `music` 39 435, `photo` 2 603,
+>    `Partage-Nas-Mato` 1 786, `Scan` 44, …), aucun dossier illisible ; écriture + suppression d'un fichier jetable
+>    dans `Scan` OK ; `docker` refusé.
+> 3. **Bascule** : la source GED « NAS-MATO » (`3c160b0c…`) prend l'identifiant et le secret chiffré de `svc-ged`.
+>    Ancien réglage et compteurs d'avant gardés dans `/app/storage/retour-arriere-svc-ged.json` (retour arrière =
+>    remettre ces trois champs).
+> 4. **Synchro de contrôle** : 31 dossiers, 228 606 fichiers inchangés, **0 disparu, 0 échec**, 5 nouveaux
+>    (`homes/Tom`, arrivés entre-temps). Compteurs par partage identiques (homes 185 699 → 185 704).
+>    Synchros des 24 dernières heures : 828 tâches, **0 en échec** (16 % au relevé du 13/11) ; 12 fichiers isolés
+>    en échec dans 6 d'entre elles.
+>
+> Hors périmètre, à décider : la source « Docs-application » (`svc-ged` aussi) garde sa place ; `Scans_Epson`,
+> disparu du NAS, est encore marqué suivi (en panne, signalé, sans effet).
+
 ## 7. Risques
 
 - **Marquer des fiches « absentes » en masse** pendant la bascule. Parade : le garde-fou existant,

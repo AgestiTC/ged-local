@@ -810,6 +810,11 @@ c'est ce qui rend `docker compose pull` suffisant côté schéma.
   recherche refuse — visible seulement sur PostgreSQL, d'où l'intérêt de `/verify`. Le texte d'un
   document est **plafonné à 800 000 caractères** (`extraction.TEXTE_MAX`) : au-delà, la colonne
   `tsv` (1 Mo) fait échouer l'INSERT.
+- **Le NAS est lu avec le compte `svc-ged`** *(05/12/2026, plan partages NAS étape 8)* : lecture sur les
+  partages suivis (et dossier par dossier dans `homes`), écriture sur `Scan` seulement, `docker` refusé.
+  Suivre un nouveau partage = d'abord lui donner la lecture dans DSM, sinon il passe « en panne ». Une
+  fonction qui écrit ailleurs que dans `Scan` (corbeille de la GED…) échoue : les déplacements et
+  suppressions de fichiers relèvent du Rangement (`svc-rangement`).
 - **Tika principal = PC-GAME, repli = LXC** *(v1.134.0, 09/10/2026)* : `tika_url` =
   `http://192.168.42.130:9997` (conteneur `matotheque-tika`, 6 cœurs / 6 Go), `tika_url_repli` =
   `http://tika:9998`. Même scan : 19 s contre 169 s. Bascule sur échec de CONNEXION uniquement.
