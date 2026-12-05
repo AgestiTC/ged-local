@@ -279,4 +279,7 @@ class TestB2ApercuInline:
         if not chemin.exists():
             pytest.skip("frontend/ absent du conteneur de test")
         conf = chemin.read_text(encoding="utf-8")
-        assert "add_header X-Content-Type-Options nosniff always;" in conf
+        # posé dans security-headers.conf, inclus par le serveur et par chaque location
+        entetes = (chemin.parent / "security-headers.conf").read_text(encoding="utf-8")
+        assert "add_header X-Content-Type-Options nosniff always;" in entetes
+        assert "include /etc/nginx/security-headers.conf;" in conf

@@ -3,9 +3,10 @@
 # ============================================================
 
 # --- Framework web ---
-fastapi==0.111.0
+fastapi==0.136.3                 # 🔴 NE PAS monter à 0.137+ : le routeur n'y est plus aplati (_IncludedRouter) et services/acces.py (contrôle des rôles) lit app.router.routes. Corrige CVE-2024-47874 et suivantes via Starlette ci-dessous
+starlette==1.10.0                # épinglé : correctifs de sécurité 2026 (>= 1.3.1) ; 0.136 accepte toute version >= 0.46
 uvicorn[standard]==0.47.0
-python-multipart==0.0.9          # Upload fichiers multipart
+python-multipart==0.0.34         # >= 0.0.18 (CVE-2024-53981) et correctifs 2026 — Upload fichiers multipart
 
 # --- Base de données ---
 sqlalchemy[asyncio]==2.0.30
@@ -14,7 +15,7 @@ alembic==1.13.1                  # Migrations DB
 pgvector==0.3.2                  # Support vecteurs pgvector
 
 # --- Validation & configuration ---
-pydantic==2.7.1
+pydantic==2.14.4                # exigé par fastapi 0.136 (>= 2.9) ; version alignée sur le banc de test
 pydantic-settings==2.3.0         # Config depuis .env
 
 # --- Clients HTTP async ---
@@ -29,11 +30,11 @@ python-docx==1.1.2               # Lecture/écriture DOCX
 docxtpl==0.17.0                  # Remplissage templates DOCX (Jinja2)
 python-pptx==0.6.23              # Génération PPTX (présentations / diaporamas)
 openpyxl==3.1.5                  # Lecture/écriture XLSX (tableaux comparatifs) — 🔴 était utilisé sans être déclaré
-weasyprint==62.3                 # Export PDF depuis HTML/Markdown
-pydyf==0.10.0                    # 🔴 ÉPINGLÉ : pydyf 0.11+ casse WeasyPrint 62.3 ("'super' object has no attribute 'transform'")
-markdown==3.6                    # Conversion Markdown → HTML
+weasyprint==70.0                 # Export PDF depuis HTML/Markdown
+pydyf==0.13.0                   # exigé par WeasyPrint 70 (>= 0.11). L'ancien pin 0.10 ne valait que pour WeasyPrint 62.3
+markdown==3.8.1                    # Conversion Markdown → HTML
 nh3==0.3.8                      # Assainissement du HTML issu du Markdown avant WeasyPrint (export PDF)
-pymupdf==1.24.9                  # Rastérisation PDF → image (OCR des PDF scannés via vision)
+pymupdf==1.26.7                  # Rastérisation PDF → image (OCR des PDF scannés via vision)
 
 # --- Utilitaires ---
 python-magic==0.4.27             # Détection type MIME
@@ -42,19 +43,12 @@ tenacity==8.3.0                  # Retry avec backoff
 python-dateutil==2.9.0
 
 # --- Sécurité / sources réseau ---
-cryptography==42.0.8             # Fernet : chiffrement des identifiants en base
+cryptography==51.0.1            # Fernet : chiffrement des identifiants en base
 pysmb==1.2.10                    # Client SMB : lister partages + parcourir + lire (sources NAS)
 clamd==1.0.2                     # Client ClamAV (scan antivirus des fichiers à l'indexation)
 
-# --- Tests ---
-pytest==8.2.0
-pytest-asyncio==0.23.7
-pytest-cov==5.0.0
-pytest-timeout==2.4.0
-httpx                            # Client de test FastAPI
-aiosqlite==0.20.0                # Driver SQLite async pour les tests
 
-# --- Dev ---
-ruff==0.4.4                      # Linter + formatter
-mypy==1.10.0                     # Type checking
-markdownify==0.13.1   # wiki : page HTML → Markdown pour proposer une modification
+# --- Wiki ---
+markdownify==0.14.1             # wiki : page HTML → Markdown pour proposer une modification
+
+# Outils de test / dev : voir requirements-dev.txt (absents de l'image de production).

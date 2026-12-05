@@ -64,6 +64,23 @@ jobs:
               title, body, labels: ['security', 'automated']
             });
 
+  npm-audit:
+    name: Audit deps frontend (npm audit, production)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      # --omit=dev : seules les dépendances embarquées dans le bundle servi comptent ;
+      # échoue (code ≠ 0) sur une vulnérabilité de niveau high ou critical.
+      - name: npm audit --omit=dev
+        working-directory: frontend
+        run: npm audit --omit=dev --audit-level=high
+
   docker-scout:
     name: Scan image backend (docker scout)
     runs-on: ubuntu-latest
