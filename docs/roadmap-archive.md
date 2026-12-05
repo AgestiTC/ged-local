@@ -3062,3 +3062,41 @@ Le détail des versions est tenu dans [CHANGELOG.md](../CHANGELOG.md).
 Chaque release passe par `scripts/release.ps1 -Version X.Y.Z -Message "…"`
 (bump `VERSION` + tag `vX.Y.Z`), puis `scripts/deployer.ps1` construit les images, les pousse au registre
 **Gitea** et déploie sur le LXC — le tag seul ne construit rien (GHCR abandonné).
+
+---
+
+## Archive — phases de développement d'origine (plan initial, en semaines)
+
+### Phase 1 — Fondation (semaines 1-3)
+1. `docker-compose.yml` avec PostgreSQL/pgvector
+2. Backend FastAPI : squelette + modèles DB + migrations
+3. Service Tika : client + tests avec chaque format
+4. Service Ollama : client LLM + client embeddings
+5. Pipeline d'extraction complet (fichier → texte → métadonnées → embeddings)
+6. API upload avec support drag & drop (multipart)
+7. ~~Workflow n8n : surveillance de dossiers~~ → synchro des Sources par le worker ; **n8n retiré le 18/11/2026** (v1.197.0), remplacé par le rattrapage de nuit
+
+### Phase 2 — Interface & Rapports (semaines 4-6)
+1. Frontend : setup Vite + React + Tailwind
+2. Composant DropZone (drag & drop fichiers/dossiers/ZIP)
+3. Navigateur de fichiers avec arborescence
+4. Éditeur de prompt + sélecteur de modèle
+5. Pipeline de génération de rapports (API + streaming SSE)
+6. Prévisualisation + export PDF/DOCX
+7. Gestion des templates (upload + remplissage)
+
+### Phase 3 — GED (semaines 7-9)
+1. Recherche hybride (full-text + vectorielle)
+2. Interface GED : recherche + filtres + grille
+3. Fiche document avec métadonnées éditables
+4. Classement automatique à l'import
+5. Gestion des versions
+6. Détection de doublons
+
+### Phase 4 — Polish (semaine 10)
+1. Page paramètres
+2. Gestion d'erreurs robuste
+3. Tests end-to-end
+4. Documentation utilisateur
+5. Optimisations performances
+
