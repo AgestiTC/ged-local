@@ -6,6 +6,30 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.293.0] — 2026-12-05 — Moins de code mort, un registre des modèles complet
+
+### Changé
+- **Frontend allégé** : sept composants jamais affichés (anciens explorateur de fichiers, zone de dépôt,
+  navigateur de catégories, barre de recherche, presets de prompt), quatre hooks et leurs tests, la chaîne
+  d'upload d'un store qui n'était plus appelée, et une quinzaine de méthodes d'API sans appelant sont
+  retirés. Aucun écran ne change ; le bundle perd quelques kilo-octets.
+- **Relancer l'extraction** d'une fiche ne tente plus de suivre le job depuis l'écran : l'avancement se lit
+  dans la file des tâches, comme pour les autres traitements.
+- **Deux routes sans client** sont retirées : la navigation dans un connecteur cloud et la purge de
+  l'historique des rapports. La synchronisation d'une seule liste de tâches reste et est documentée.
+
+### Corrigé
+- **Registre des modèles** : la table des regroupements n'était connue de la création du schéma que par un
+  effet de bord d'import. `models/__init__.py` exporte désormais tous les modèles et un test le vérifie dans
+  un processus neuf.
+
+### Pour les développeurs
+- `python scripts/exports_inutilises.py` liste les exports du frontend jamais importés (tient lieu de knip,
+  sortie 1 si la liste n'est pas vide ; `--types`, `--methodes` pour le détail). Les outils de mesure du RAG
+  passent de `backend/utils/` à `backend/outils/`. Plan : `docs/plan-coherence-structure-2026-12.md`, étape 10.
+
+---
+
 ## [v1.292.0] — 2026-12-05 — Contenus non fiables : export PDF, archives ZIP, cadre des prompts
 
 ### Sécurité

@@ -247,6 +247,7 @@ async def retirer_liste(lid: str, db: AsyncSession = Depends(get_db), qui=Depend
 
 @router.post("/taches/listes/{lid}/synchroniser", tags=["Tâches"])
 async def synchroniser_liste(lid: str, db: AsyncSession = Depends(get_db), qui=Depends(exiger_utilisateur)) -> dict:
+    """Synchronise une seule liste ; l'UI passe par /taches/synchroniser ; gardé pour un client futur."""
     li = await _la_mienne(db, lid, qui)
     lid_ = li.id
     erreur = await _synchro_immediate(db, li)
