@@ -82,7 +82,14 @@ FOND_TYPES: frozenset[str] = frozenset({"inventaire_scan", "inventaire_nuit", "i
                                        "inventaire_envoi", "inventaire_copies",
                                        "rangement_appliquer", "rangement_annuler", "rangement_retirer_vides"})
 CONCURRENCE_FOND = 1
-CLASSES: tuple[str, ...] = ("gpu", "io", "fond")
+
+# Classe « dépôt » (étape 12 du plan cohérence-structure) : l'extraction d'un fichier déposé ou relancé
+# depuis l'écran (upload, ZIP, « Relancer »). Elle a SA place (2) : un utilisateur qui dépose un fichier
+# n'attend pas derrière les 3 synchros NAS de la classe `io`, et ne leur prend pas leurs places. Pas de
+# réglage : Tika est de toute façon borné par le verrou partagé (`verrou_partage`, `tika_concurrence`).
+DEPOT_TYPES: frozenset[str] = frozenset({"extraction"})
+CONCURRENCE_DEPOT = 2
+CLASSES: tuple[str, ...] = ("gpu", "io", "fond", "depot")
 
 # Tâches de FOND qui passent par Tika (25/11/2026) : tant que le Tika principal (PC-GAME) ne répond
 # pas et qu'un repli est réglé, le worker ne les DÉMARRE pas — elles attendent en file, sans échouer,
@@ -94,10 +101,13 @@ TIKA_FOND_TYPES: frozenset[str] = frozenset({"sync_source", "indexation", "index
 
 
 def classe_tache(type_job: str) -> str:
-    """Classe d'une tâche pour le budget de concurrence : 'gpu' (Ollama), 'fond' (inventaire) ou 'io'.
+    """Classe d'une tâche pour le budget de concurrence : 'gpu' (Ollama), 'fond' (inventaire), 'depot'
+    (extraction d'un fichier déposé) ou 'io'.
     Fonction PURE."""
     if type_job in GPU_TYPES:
         return "gpu"
+    if type_job in DEPOT_TYPES:
+        return "depot"
     return "fond" if type_job in FOND_TYPES else "io"
 
 
@@ -116,6 +126,7 @@ INTERACTIF_TYPES: frozenset[str] = frozenset({
     "scan_proposition_direct",   # dossier proposé à l'ouverture de la boîte : l'utilisateur attend
     "briefing",                  # tasse de café (D8) : demandé à l'écran, ou prêt pour le réveil
     "mail_pj_direct", "mail_pj_ranger",   # « Reproposer » / « Ranger » une pièce jointe de mail (M5)
+    "extraction",                # fichier déposé / « Relancer » : l'utilisateur attend sa fiche
 })
 
 
@@ -301,7 +312,7 @@ async def _gerer_incident_passager(job_id: str, type_job: str, exc: BaseExceptio
 
 # Budget de slots par classe — DÉFAUTS (surchargés à chaud par la config, cf. `_budget`).
 CONCURRENCE_PAR_CLASSE: dict[str, int] = {"gpu": CONCURRENCE_GPU, "io": CONCURRENCE_IO,
-                                          "fond": CONCURRENCE_FOND}
+                                          "fond": CONCURRENCE_FOND, "depot": CONCURRENCE_DEPOT}
 
 # Borne de sécurité : même si un utilisateur saisit 999 dans les Paramètres, on ne dépasse pas
 # (protège la VRAM / le pool de connexions Postgres). Minimum 1 (0 gèlerait la file).
@@ -315,6 +326,8 @@ def _budget(classe: str) -> int:
     defaut = CONCURRENCE_PAR_CLASSE.get(classe, 1)
     if classe == "fond":   # pas de réglage : un parcours du NAS à la fois, toujours
         return CONCURRENCE_FOND
+    if classe == "depot":  # pas de réglage non plus : Tika est borné à part (verrou partagé)
+        return CONCURRENCE_DEPOT
     cle = "concurrence_gpu" if classe == "gpu" else "concurrence_io"
     try:
         v = int(float(runtime_config.effective(cle) or defaut))
@@ -531,6 +544,13 @@ async def _run(job_id: str) -> None:
             await _apres(ctx, "completed", resultat if isinstance(resultat, dict) else None, None)
             await audit.emit(ctx.type, "success", acteur="worker", correlation_id=cid, cible=cible,
                              duree_ms=_ms(), detail=resultat if isinstance(resultat, dict) else None)
+    except classement_echecs.EchecAttendu as e:
+        # Refus attendu (ex. archive refusée par l'antivirus) : `failed` avec le motif, sans trace d'erreur.
+        log.warning("Job refusé", job_id=job_id, type=ctx.type, motif=str(e))
+        await _finaliser(job_id, "failed", erreur=str(e))
+        await _apres(ctx, "failed", None, str(e))
+        await audit.emit(ctx.type, "error", acteur="worker", correlation_id=cid, cible=cible,
+                         duree_ms=_ms(), message=str(e))
     except Exception as e:  # noqa: BLE001 — un job qui échoue ne doit pas tuer le worker
         # Incident passager d'une étape IA : report (ou abandon lisible), pas un échec brut.
         suite = await _gerer_incident_passager(job_id, ctx.type, e, ctx.cancelled)
@@ -1395,42 +1415,57 @@ async def _rattrapage_scheduler() -> None:
         await asyncio.sleep(TICK_RATTRAPAGE_S)
 
 
+async def reprendre_orphelins() -> tuple[int, int]:
+    """
+    Remet en attente les jobs restés `running` après un crash. Renvoie (remis, abandonnés).
+
+    PostgreSQL : sous verrou d'avis TRANSACTIONNEL — un seul process (API ou worker) fait la reprise.
+    SQLite (tests, mono-processus) : sans verrou. Au-delà de `MAX_REPRISES`, le job est déclaré
+    `failed` au lieu d'être relancé en boucle (un job qui fait tomber le worker le bloquerait).
+    """
+    async with AsyncSessionLocal() as db:
+        # Verrou TRANSACTIONNEL : libéré par le commit. L'ancienne version prenait un verrou de
+        # session puis committait avant de le relâcher — l'`unlock` tombait sur une autre
+        # connexion du pool et le verrou FUYAIT, si bien que les démarrages suivants sautaient
+        # définitivement la reprise (« déléguée à un autre worker » alors qu'il n'y en avait pas).
+        if db.bind.dialect.name.startswith("postgres"):
+            got = (await db.execute(text("SELECT pg_try_advisory_xact_lock(:k)"), {"k": _REPRISE_LOCK})).scalar()
+        else:
+            got = True
+        if not got:
+            log.info("Reprise des orphelins déléguée à un autre worker (verrou déjà pris)")
+            return 0, 0
+        morts = await db.execute(
+            update(Job).where(Job.statut == "running", Job.reprises >= MAX_REPRISES)
+            .values(statut="failed", completed_at=_now(),
+                    erreur=f"Abandonné après {MAX_REPRISES} reprises (job instable)")
+        )
+        res = await db.execute(
+            update(Job).where(Job.statut == "running")
+            .values(statut="pending", started_at=None, progress=0,
+                    annulation_demandee=False, reprises=Job.reprises + 1)
+        )
+        await db.commit()
+        remis, abandonnes = res.rowcount or 0, morts.rowcount or 0
+        if remis:
+            log.warning("Jobs orphelins remis en attente au démarrage", nb=remis, abandonnes=abandonnes)
+        return remis, abandonnes
+
+
 async def start() -> None:
     """Démarre le worker : reprise des jobs orphelins puis lancement de la boucle."""
     global _worker_task, _backup_task, _sync_task, _prewarm_task, _matryoshka_task, _notif_task, _inventaire_task
     global _requetes_task
     global _jalons_task
     global _docs_cockpit_task, _rattrapage_task
+    # Les handlers d'abord : une seule liste de modules (API et worker), cf. `jobs_registry`.
+    from services import jobs_registry
+    jobs_registry.charger_handlers()
     # Reprise : jobs restés 'running' après un crash → remis 'pending'.
     # ⚠️ En prod l'API tourne avec plusieurs process uvicorn (`--workers`), donc plusieurs boucles
     # worker. On protège la reprise par un **verrou d'avis Postgres** : UN SEUL process remet les
     # orphelins au démarrage (sinon double reset concurrent / risque de ré-injection d'un job en cours).
-    async with AsyncSessionLocal() as db:
-        # Verrou TRANSACTIONNEL : libéré par le commit. L'ancienne version prenait un verrou de
-        # session puis committait avant de le relâcher — l'`unlock` tombait sur une autre
-        # connexion du pool et le verrou FUYAIT, si bien que les démarrages suivants sautaient
-        # définitivement la reprise (« déléguée à un autre worker » alors qu'il n'y en avait pas).
-        got = (await db.execute(text("SELECT pg_try_advisory_xact_lock(:k)"), {"k": _REPRISE_LOCK})).scalar()
-        if got:
-            # Jobs fantômes : au-delà de MAX_REPRISES tentatives de reprise, on déclare le job
-            # `failed` au lieu de le relancer indéfiniment (un job qui crashe le worker à chaque
-            # exécution le bloquerait sinon en boucle). Sinon : running→pending, reprises + 1.
-            morts = await db.execute(
-                update(Job).where(Job.statut == "running", Job.reprises >= MAX_REPRISES)
-                .values(statut="failed", completed_at=_now(),
-                        erreur=f"Abandonné après {MAX_REPRISES} reprises (job instable)")
-            )
-            res = await db.execute(
-                update(Job).where(Job.statut == "running")
-                .values(statut="pending", started_at=None, progress=0,
-                        annulation_demandee=False, reprises=Job.reprises + 1)
-            )
-            await db.commit()
-            if res.rowcount:
-                log.warning("Jobs orphelins remis en attente au démarrage", nb=res.rowcount,
-                            abandonnes=morts.rowcount or 0)
-        else:
-            log.info("Reprise des orphelins déléguée à un autre worker (verrou déjà pris)")
+    await reprendre_orphelins()
     # Nettoie les temporaires laissés par un arrêt brutal précédent (fetch SMB interrompu).
     purger_temporaires()
     _worker_task = asyncio.create_task(_worker_loop())

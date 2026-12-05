@@ -12,7 +12,7 @@ Endpoints :
 import uuid
 from pathlib import Path
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -20,6 +20,7 @@ from database import get_db
 from logger import get_logger
 from models.document import Document
 from models.job import Job
+from services import job_worker
 
 log = get_logger(__name__)
 router = APIRouter()
@@ -59,7 +60,6 @@ async def get_job_status(
 @router.post("/extract/{document_id}")
 async def relancer_extraction(
     document_id: str,
-    background_tasks: BackgroundTasks,
     db: AsyncSession = Depends(get_db),
 ):
     """
@@ -85,31 +85,15 @@ async def relancer_extraction(
             detail=f"Fichier source introuvable : {doc.chemin}",
         )
 
-    # Créer un nouveau job
-    job = Job(
-        type="extraction",
-        statut="pending",
-        document_id=doc.id,
-        parametres={"fichier": doc.chemin, "source": doc.source, "relance": True},
-    )
-    db.add(job)
+    # Job durable (worker), lié au document : survit au redémarrage.
+    job_id = await job_worker.enqueue(
+        db, "extraction", {"fichier": doc.chemin, "source": doc.source, "relance": True}, document_id=doc.id)
 
     # Remettre le document en pending pour forcer le retraitement
-    # On supprime d'abord les métadonnées et embeddings existants
-    # (la cascade FK s'en charge)
+    # (les métadonnées et embeddings existants sont remplacés par le pipeline)
     doc.statut = "pending"
     doc.erreur = None
-    await db.flush()
-    job_id = str(job.id)
-
-    # Lancer en arrière-plan (la logique vit dans `services.extraction_factory`)
-    from services.extraction_factory import executer_extraction_fichier as _lancer_extraction_background
-    background_tasks.add_task(
-        _lancer_extraction_background,
-        file_path,
-        doc.source,
-        job_id,
-    )
+    await db.commit()   # visible du worker avant la réponse
 
     log.info("Relance extraction", doc_id=document_id, job_id=job_id)
     return {

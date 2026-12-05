@@ -6,22 +6,21 @@ Supporte : fichiers individuels, dossiers (webkitdirectory), ZIP.
 
 Flux :
   1. Sauvegarde le fichier dans storage/uploads/
-  2. Crée un job en DB
-  3. Lance l'extraction en tâche de fond (BackgroundTasks)
+  2. Enfile un job durable `extraction` (classe « dépôt » du worker) — il survit au redémarrage
+  3. Répond tout de suite ; le worker extrait (Tika, antivirus, catalogage) puis l'IA suit en jobs d'étape
 """
 
 import uuid
 from pathlib import Path
 
 import aiofiles
-from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from config import get_settings
 from database import get_db
 from logger import get_logger
-from models.job import Job
-from services.extraction_factory import executer_extraction_fichier as _lancer_extraction_background
+from services import job_worker
 
 log = get_logger(__name__)
 settings = get_settings()
@@ -69,14 +68,13 @@ async def _sauvegarder_fichier(upload: UploadFile, dest_dir: Path) -> Path:
 
 @router.post("/upload")
 async def upload_files(
-    background_tasks: BackgroundTasks,
     files: list[UploadFile] = File(...),
     folder_tag: str | None = Form(default=None),
     db: AsyncSession = Depends(get_db),
 ):
     """
     Upload un ou plusieurs fichiers (PDF, DOCX, PPTX, PPSX, XLSX, ZIP).
-    Déclenche l'extraction en arrière-plan.
+    Enfile l'extraction dans le worker (job durable).
     Retourne immédiatement les IDs de jobs pour suivi.
     """
     if not files:
@@ -107,24 +105,9 @@ async def upload_files(
             jobs_crees.append({"fichier": upload.filename, "statut": "erreur", "raison": str(e)})
             continue
 
-        # Créer le job en DB
-        job = Job(
-            type="extraction",
-            statut="pending",
-            parametres={"fichier": str(file_path), "source": "upload"},
-        )
-        db.add(job)
-        await db.flush()
-        job_id = str(job.id)
-
-        # Lancer l'extraction en arrière-plan
-        background_tasks.add_task(
-            _lancer_extraction_background,
-            file_path,
-            "upload",
-            job_id,
-            folder_tag,
-        )
+        # Job durable : le worker extrait ; le dossier d'origine voyage dans les paramètres.
+        job_id = await job_worker.enqueue(db, "extraction", {
+            "fichier": str(file_path), "source": "upload", "folder_tag": folder_tag})
 
         log.info("Upload accepté", fichier=file_path.name, job_id=job_id)
         jobs_crees.append({
@@ -133,12 +116,13 @@ async def upload_files(
             "statut": "en_attente",
         })
 
+    # Validé AVANT de répondre : le worker (autre process) doit voir les jobs dès que le client les connaît.
+    await db.commit()
     return {"jobs": jobs_crees}
 
 
 @router.post("/upload/zip")
 async def upload_zip(
-    background_tasks: BackgroundTasks,
     file: UploadFile = File(...),
     db: AsyncSession = Depends(get_db),
 ):
@@ -156,21 +140,9 @@ async def upload_zip(
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Erreur sauvegarde : {e}")
 
-    job = Job(
-        type="extraction",
-        statut="pending",
-        parametres={"fichier": str(file_path), "source": "upload", "type": "zip"},
-    )
-    db.add(job)
-    await db.flush()
-    job_id = str(job.id)
-
-    background_tasks.add_task(
-        _lancer_extraction_background,
-        file_path,
-        "upload",
-        job_id,
-    )
+    job_id = await job_worker.enqueue(db, "extraction", {
+        "fichier": str(file_path), "source": "upload", "type": "zip"})
+    await db.commit()   # visible du worker avant la réponse
 
     log.info("Upload ZIP accepté", fichier=file_path.name, job_id=job_id)
     return {"fichier": file.filename, "job_id": job_id, "statut": "en_attente"}
