@@ -45,7 +45,19 @@ export type ModeSelection = 'aucune' | 'multiple'
 /** Sélection multiple : les chemins cochés, gérés par l'écran. */
 export interface Selection {
   choisis: ReadonlySet<string>
+  /** Lignes à moitié cochées (dossier dont une partie seulement est choisie) : case « indéterminée ». */
+  partiels?: ReadonlySet<string>
   onChanger: (choisis: Set<string>) => void
+}
+
+/**
+ * Source de données d'un explorateur à chargement paresseux (consommée par `useNiveaux`).
+ * `enfants('')` = la racine ; sinon le contenu du dossier `chemin`. Les lignes arrivent SANS `pourcent` :
+ * le hook le calcule sur le niveau.
+ */
+export interface SourceExplorateur<L extends LigneDossier> {
+  racine: EtapeFil
+  enfants: (chemin: string) => Promise<Omit<L, 'pourcent'>[]>
 }
 
 /** Un emplacement, en carte dans la colonne de gauche. */
