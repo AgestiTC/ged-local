@@ -47,10 +47,11 @@ async def test_toutes_les_sources_sont_collectees_et_les_hotes_publics_ignores(d
         AgendaSource(utilisateur_id=UID, type="caldav", libelle="c", url="https://192.168.42.11/dav/",
                      url_lecture_chiffree=crypto.encrypt("http://10.0.0.8/b.ics")),
     ])
-    db_session.add(Config(cle="bookstack_url", valeur="http://192.168.42.20:6875"))
+    db_session.add(Config(cle="bookstack_url", valeur="http://192.168.42.20:6875"))   # hors garde : pas amorcé
     await db_session.commit()
     ajoutes = await ra.amorcer(db_session)
-    assert set(ajoutes) == {"192.168.42.10", "10.0.0.7", "192.168.42.11", "10.0.0.8", "192.168.42.20"}
+    assert set(ajoutes) == {"192.168.42.10", "10.0.0.7", "192.168.42.11", "10.0.0.8"}
+    assert "192.168.42.20" not in ajoutes
     assert "imap.exemple.test" not in ajoutes
 
 

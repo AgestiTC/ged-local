@@ -76,11 +76,8 @@ async def _hotes_enregistres(db: AsyncSession) -> list[str]:
         for c in (chiffree, lecture):
             if c:
                 hotes.append(_hote_de_url(crypto.decrypt(c)) or "")
-    bs = (await db.execute(select(Config.valeur).where(Config.cle == "bookstack_url"))).scalar_one_or_none()
-    if bs is None:
-        from config import get_settings
-        bs = get_settings().bookstack_url
-    hotes.append(_hote_de_url(bs) or "")
+    # L'hôte BookStack n'est PAS amorcé : bookstack_service n'est pas derrière le garde (URL d'admin),
+    # et l'inscrire élargirait la liste blanche pour les iCal et flux RSS (relecture sécurité, B3).
     return hotes
 
 
