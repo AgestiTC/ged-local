@@ -7,15 +7,10 @@ import { History, ChevronDown, ChevronRight } from 'lucide-react'
 import { documentsApi } from '../../api'
 import type { DocumentVersion as Version } from '../../types'
 import LoadingSpinner from '../common/LoadingSpinner'
+import { formatOctets } from '../../utils/format'
 
 interface Props {
   documentId: string
-}
-
-function formatBytes(n?: number) {
-  if (!n) return '—'
-  if (n < 1024 * 1024) return `${(n / 1024).toFixed(0)} Ko`
-  return `${(n / 1024 / 1024).toFixed(1)} Mo`
 }
 
 export default function VersionHistory({ documentId }: Props) {
@@ -66,7 +61,7 @@ export default function VersionHistory({ documentId }: Props) {
                 </span>
               </div>
               <div className="text-gray-400 font-mono truncate" title={v.hash_sha256}>
-                {v.hash_sha256.slice(0, 12)}… · {formatBytes(v.taille_octets)}
+                {v.hash_sha256.slice(0, 12)}… · {formatOctets(v.taille_octets)}
               </div>
               {v.diff_resume && (
                 <p className="text-gray-600 mt-0.5 italic">{v.diff_resume}</p>

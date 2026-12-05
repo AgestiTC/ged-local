@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { citer, dateCourte, libelleStatut, lienRepondre, lienTransferer, nomAffiche, prefixer, remplirModele, tailleLisible } from './mails'
+import { citer, dateCourte, libelleStatut, lienRepondre, lienTransferer, nomAffiche, prefixer, remplirModele } from './mails'
 
 describe('écran Mes mails', () => {
   it('dit qui a posé le statut', () => {
@@ -30,14 +30,11 @@ describe('écran Mes mails', () => {
     expect(decodeURIComponent(t.split('body=')[1])).toContain('De : Alice <alice@exemple.test>')
   })
 
-  it('affiche dates et tailles courtes', () => {
+  it('affiche les dates courtes', () => {
     const maintenant = new Date('2026-11-25T15:00:00')
     expect(dateCourte('2026-11-25T09:05:00', maintenant)).toMatch(/09:05/)
     expect(dateCourte('2026-11-20T09:05:00', maintenant)).toMatch(/20 nov/)
     expect(dateCourte(null)).toBe('')
-    expect(tailleLisible(512)).toBe('512 o')
-    expect(tailleLisible(2048)).toBe('2 Ko')
-    expect(tailleLisible(3 * 1024 * 1024)).toBe('3,0 Mo')
   })
 })
 

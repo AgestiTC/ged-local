@@ -37,12 +37,13 @@ import { useToast } from '../components/common/Toast'
 import SeparateurVolets, { useLargeurVolet } from '../components/common/SeparateurVolets'
 import {
   STATUTS_MAIL, dateCourte, lettresMasquees, libelleCategorie, libelleStatut, masquerLettres,
-  origineTri, statutAffiche, tailleLisible,
+  origineTri, statutAffiche,
 } from '../utils/mails'
 import type { BornesVolet } from '../utils/volets'
 import { lienAideWiki } from '../utils/aideWiki'
 import { useAuthStore } from '../stores/authStore'
 import { useMailsEnteteStore } from '../stores/mailsEnteteStore'
+import { formatOctets } from '../utils/format'
 
 // Page d'aide du wiki (livre Matothèque › Utilisation), trouvée par son titre exact (M7).
 // Texte source : docs/aide/mails-tri-pj.md.
@@ -594,7 +595,7 @@ function CorpsMail({ c }: { c: MailLecture['contenu'] }) {
         <div className="px-4 py-2 border-t border-gray-100 flex flex-wrap gap-2">
           {c.pieces.map((p, i) => (
             <span key={`${p.nom}-${i}`} className="flex items-center gap-1 text-xs px-2 py-1 rounded-md bg-gray-50 border border-gray-200 text-gray-600">
-              <Paperclip size={11} /> {p.nom} <span className="text-gray-400">{tailleLisible(p.taille)}</span>
+              <Paperclip size={11} /> {p.nom} <span className="text-gray-400">{formatOctets(p.taille, { absent: '' })}</span>
             </span>
           ))}
         </div>

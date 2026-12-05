@@ -13,6 +13,7 @@ import JournalQuestions from '../components/ia/JournalQuestions'
 import IAEchecs from '../components/logs/IAEchecs'
 import { jobsApi, logsApi, type JobInfo, type LogsDiagnostic } from '../api'
 import { useToast } from '../components/common/Toast'
+import { formatOctets } from '../utils/format'
 
 const LABEL: Record<string, string> = {
   enrich: 'Analyse IA', analyze: 'Analyse du contenu', extraction: 'Analyse complète',
@@ -159,7 +160,7 @@ export default function LogsPage() {
                 {diag.conseil && <p>{diag.conseil}</p>}
                 <p className="text-[11px] text-red-600 font-mono">
                   {diag.erreur_handler ? `handler : ${diag.erreur_handler} · ` : ''}
-                  {diag.existe ? `fichier présent (${((diag.taille_octets ?? 0) / 1024).toFixed(0)} Ko)` : 'fichier absent'}
+                  {diag.existe ? `fichier présent (${formatOctets(diag.taille_octets ?? 0)})` : 'fichier absent'}
                   {diag.erreur ? ` · ${diag.erreur}` : ''}
                 </p>
               </div>
@@ -174,7 +175,7 @@ export default function LogsPage() {
                 {logs.join('\n')}
               </pre>
               <p className="text-[10px] text-gray-400">
-                {logs.length} ligne(s) · source <span className="font-mono">{diag?.existe ? `${((diag.taille_octets ?? 0) / 1024 / 1024).toFixed(1)} Mo` : '—'}</span>
+                {logs.length} ligne(s) · source <span className="font-mono">{diag?.existe ? formatOctets(diag.taille_octets ?? 0) : '—'}</span>
                 {' '}· rotation automatique (10 Mo × 3)
               </p>
             </>

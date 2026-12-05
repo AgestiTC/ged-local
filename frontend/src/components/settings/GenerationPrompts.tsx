@@ -16,6 +16,7 @@ import RelirePromptButton from '../reports/RelirePromptButton'
 import { type PromptPreset } from '../../types'
 import { extractApiError, CATEGORIES_PROMPT, PROMPT_VIDE, type PromptFormData } from './parametresUtils'
 import type { ParametresCtx, ParametresNav } from './useParametres'
+import { formatOctets } from '../../utils/format'
 
 export default function GenerationPrompts({ ctx, nav }: { ctx: ParametresCtx; nav: ParametresNav }) {
   const { models, externes, prompts, setPrompts, templates, setTemplates } = ctx
@@ -220,7 +221,7 @@ export default function GenerationPrompts({ ctx, nav }: { ctx: ParametresCtx; na
                 <option value={promptForm.modele_prefere}>{promptForm.modele_prefere} (non installé)</option>
               )}
               <OptionsModeles modeles={models} externes={externes}
-                libelle={m => `${m.name}${m.size ? ` — ${(m.size / 1e9).toFixed(1)} Go` : ''}`} />
+                libelle={m => `${m.name}${m.size ? ` — ${formatOctets(m.size, { base: 1000 })}` : ''}`} />
             </select>
             <p className="text-[11px] text-gray-400 mt-1">
               Appliqué automatiquement quand ce prompt est choisi dans « Prompts pré-enregistrés ».

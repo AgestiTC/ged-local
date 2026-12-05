@@ -12,8 +12,7 @@
  */
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { CheckCircle2, KeyRound, LogIn, Power, Save } from 'lucide-react'
-import { apiClient } from '../../api/client'
-import { systemApi, type ConfigUpdate, type SystemConfig } from '../../api'
+import { authApi, systemApi, type ConfigUpdate, type SystemConfig } from '../../api'
 import { useAuthStore } from '../../stores/authStore'
 import { urlConnexion } from '../../utils/acces'
 import { useToast } from '../common/Toast'
@@ -131,7 +130,7 @@ export default function AuthentificationAdmin() {
 
   const { pathname, search, protocol } = window.location
   const { url: lienConnexion, versRouteTls } = urlConnexion({
-    baseApi: apiClient.defaults.baseURL ?? '/api', adresseConnexion, protocole: protocol, pathname, search,
+    baseApi: authApi.urlBase(), adresseConnexion, protocole: protocol, pathname, search,
   })
 
   return (

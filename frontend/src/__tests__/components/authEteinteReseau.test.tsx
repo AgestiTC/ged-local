@@ -7,7 +7,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 vi.unmock('react')
 
 const api = vi.hoisted(() => ({
-  authApi: { me: vi.fn(), logout: vi.fn() },
+  authApi: { me: vi.fn(), logout: vi.fn(), urlBase: vi.fn(() => '/api') },
   systemApi: { getConfig: vi.fn(), updateConfig: vi.fn() },
 }))
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn() }))

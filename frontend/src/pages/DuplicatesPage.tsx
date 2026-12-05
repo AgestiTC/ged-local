@@ -24,13 +24,7 @@ import { useToast } from '../components/common/Toast'
 import type { Document } from '../types'
 import { confirmerTexte } from '../components/common/Confirmation'
 import { SANS_SOURCE } from '../utils/commandeIndisponible'
-
-function formatBytes(n?: number) {
-  if (!n || n <= 0) return '0 o'
-  const u = ['o', 'Ko', 'Mo', 'Go', 'To']
-  const i = Math.floor(Math.log(n) / Math.log(1024))
-  return `${(n / 1024 ** i).toFixed(i ? 1 : 0)} ${u[i]}`
-}
+import { formatOctets } from '../utils/format'
 
 export default function DuplicatesPage() {
   const toast = useToast()
@@ -206,7 +200,7 @@ function IndexedDuplicates({ toast }: { toast: ReturnType<typeof useToast> }) {
         <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 mb-4 text-sm text-blue-800 flex flex-wrap gap-x-6 gap-y-1">
           <span><strong>{data.nb_groupes}</strong> groupe(s)</span>
           <span><strong>{data.nb_fichiers}</strong> fichier(s) en double</span>
-          <span>Espace récupérable : <strong>{formatBytes(data.octets_recuperables)}</strong></span>
+          <span>Espace récupérable : <strong>{formatOctets(data.octets_recuperables, { absent: '0 o' })}</strong></span>
         </div>
       )}
 
@@ -256,7 +250,7 @@ function IndexedDuplicates({ toast }: { toast: ReturnType<typeof useToast> }) {
                     {f.garder && <span className="text-[10px] px-1.5 py-0.5 bg-green-100 text-green-700 rounded-full shrink-0">à garder</span>}
                   </div>
                   <span className="text-xs text-gray-500 font-mono truncate max-w-[12rem]" title={f.chemin}>{f.source}</span>
-                  <span className="text-xs text-gray-400 text-right shrink-0 w-20">{formatBytes(f.taille_octets)}</span>
+                  <span className="text-xs text-gray-400 text-right shrink-0 w-20">{formatOctets(f.taille_octets, { absent: '0 o' })}</span>
                   <div className="justify-self-end flex items-center gap-1">
                     <button type="button" title="Aperçu du fichier"
                       onClick={e => { e.stopPropagation(); ouvrirApercu(f.id) }}
@@ -280,7 +274,7 @@ function IndexedDuplicates({ toast }: { toast: ReturnType<typeof useToast> }) {
       {data && selected.size > 0 && (
         <div className="fixed bottom-0 left-0 md:left-52 right-0 bg-white border-t border-gray-200 px-3 sm:px-6 py-3 flex items-center justify-between shadow-lg z-30">
           <span className="text-sm text-gray-600">
-            <strong>{selected.size}</strong> fichier(s) · {formatBytes(octetsSelection)}
+            <strong>{selected.size}</strong> fichier(s) · {formatOctets(octetsSelection, { absent: '0 o' })}
           </span>
           <button type="button" onClick={() => setConfirmOpen(true)}
             className="flex items-center gap-2 px-4 py-2 bg-red-600 text-white text-sm rounded-lg hover:bg-red-700">
@@ -380,11 +374,11 @@ function DiskDuplicates({ toast }: { toast: ReturnType<typeof useToast> }) {
       {data && (
         <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 mb-4 text-sm text-blue-800 flex flex-wrap gap-x-6 gap-y-1">
           <span><strong>{data.nb_groupes}</strong> groupe(s) de copies</span>
-          <span>Espace occupé en trop : <strong>{formatBytes(data.octets_recuperables)}</strong></span>
+          <span>Espace occupé en trop : <strong>{formatOctets(data.octets_recuperables, { absent: '0 o' })}</strong></span>
           <span>{data.nb_emplacements ?? 0} emplacement(s) inventorié(s)</span>
           <span>
             Dernière recherche : {passe ? <>{dateHeure(passe.fin ?? passe.debut)} — {STATUTS_PASSE[passe.statut] ?? passe.statut}
-              {passe.octets_lus ? <> ({formatBytes(passe.octets_lus)} lus)</> : null}</> : 'jamais'}
+              {passe.octets_lus ? <> ({formatOctets(passe.octets_lus, { absent: '0 o' })} lus)</> : null}</> : 'jamais'}
           </span>
         </div>
       )}
@@ -416,7 +410,7 @@ function DiskDuplicates({ toast }: { toast: ReturnType<typeof useToast> }) {
         {data?.groupes.map(g => (
           <div key={g.hash} className="border border-gray-200 rounded-lg overflow-hidden">
             <div className="bg-gray-50 px-4 py-2 text-xs text-gray-500 flex justify-between">
-              <span>{g.fichiers.length} copies · {formatBytes(g.taille_octets)} chacune</span>
+              <span>{g.fichiers.length} copies · {formatOctets(g.taille_octets, { absent: '0 o' })} chacune</span>
               <span className="font-mono">#{g.hash.slice(0, 10)}</span>
             </div>
             <ul className="divide-y divide-gray-100">
@@ -504,7 +498,7 @@ function BlurryImages({ toast }: { toast: ReturnType<typeof useToast> }) {
                   <p className="text-xs text-gray-400 truncate">{im.relatif}</p>
                 </div>
                 <span className="text-xs text-amber-600 shrink-0" title="Variance du Laplacien (plus c'est bas, plus c'est flou)">netteté {im.nettete}</span>
-                <span className="text-xs text-gray-400 shrink-0 w-16 text-right">{formatBytes(im.taille_octets)}</span>
+                <span className="text-xs text-gray-400 shrink-0 w-16 text-right">{formatOctets(im.taille_octets, { absent: '0 o' })}</span>
               </li>
             ))}
           </ul>

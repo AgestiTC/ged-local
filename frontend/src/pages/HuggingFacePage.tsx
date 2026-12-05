@@ -12,6 +12,7 @@ import { huggingfaceApi, systemApi, type HfModel, type HfModelDetail, type HfCat
 import { useToast } from '../components/common/Toast'
 import { copierTexte } from '../utils/clipboard'
 import { grouperModeles } from '../utils/modeles'
+import { formatOctets } from '../utils/format'
 
 const CATEGORIES: { key: NonNullable<HfCatalogParams['category']>; label: string; desc: string }[] = [
   { key: 'llm', label: 'Raisonnement / LLM', desc: 'Modèles de génération de texte : rapports, résumés, classification, chat, raisonnement.' },
@@ -30,11 +31,6 @@ function fmtNb(n: number): string {
   if (n >= 1e3) return `${(n / 1e3).toFixed(0)}k`
   return String(n)
 }
-function fmtSize(b: number): string {
-  if (!b) return ''
-  return b >= 1e9 ? `${(b / 1e9).toFixed(1)} Go` : `${Math.round(b / 1e6)} Mo`
-}
-
 export default function HuggingFacePage() {
   const toast = useToast()
   const [loaded, setLoaded] = useState(false)          // consentement d'accès Internet donné
@@ -258,7 +254,7 @@ export default function HuggingFacePage() {
                     </div>
                     <div className="text-[11px] text-gray-400 flex items-center gap-2 flex-wrap">
                       <span className="px-1.5 py-0.5 rounded bg-gray-100 text-gray-500">Ollama local</span>
-                      {m.size ? <span>{fmtSize(m.size)}</span> : null}
+                      {m.size ? <span>{formatOctets(m.size, { absent: '', base: 1000 })}</span> : null}
                     </div>
                   </div>
                 ))}

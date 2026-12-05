@@ -19,6 +19,7 @@ import {
 import { useToast } from '../common/Toast'
 import { confirmerTexte } from '../common/Confirmation'
 import { remplirModele } from '../../utils/mails'
+import { formatOctets } from '../../utils/format'
 
 /** Pièces ajoutées depuis le poste : au plus 10 Mo (le proxy TLS refuse les envois plus lourds). */
 export const AJOUT_MAX = 10 * 1024 * 1024
@@ -41,10 +42,6 @@ const TITRES: Record<ModeRedaction, { libelle: string; Icone: typeof Reply }> = 
   tous: { libelle: 'Répondre à tous', Icone: ReplyAll },
   transferer: { libelle: 'Transférer', Icone: Forward },
   nouveau: { libelle: 'Nouveau mail', Icone: Mail },
-}
-
-export function taille(o: number): string {
-  return o < 1024 * 1024 ? `${Math.max(1, Math.round(o / 1024))} Ko` : `${(o / 1024 / 1024).toFixed(1).replace('.', ',')} Mo`
 }
 
 export default function FenetreRepondre({ cible, onFermer, onEnvoye }: Props) {
@@ -277,14 +274,14 @@ export default function FenetreRepondre({ cible, onFermer, onEnvoye }: Props) {
               {piecesOrigine.length > 0 && (
                 <label className="flex items-start gap-2 text-xs text-gray-700">
                   <input type="checkbox" checked={garderPj} onChange={e => setGarderPj(e.target.checked)} className="mt-0.5" />
-                  <span>Joindre les pièces du mail transféré : {piecesOrigine.map(p => `${p.nom} (${taille(p.taille)})`).join(', ')}</span>
+                  <span>Joindre les pièces du mail transféré : {piecesOrigine.map(p => `${p.nom} (${formatOctets(p.taille, { absent: '' })})`).join(', ')}</span>
                 </label>
               )}
               {fichiers.length > 0 && (
                 <ul className="flex flex-wrap gap-1.5" aria-label="Pièces ajoutées">
                   {fichiers.map((f, i) => (
                     <li key={`${f.name}-${i}`} className="flex items-center gap-1 text-xs bg-gray-100 rounded-full pl-2 pr-1 py-0.5">
-                      <Paperclip size={11} className="text-gray-400" /> {f.name} <span className="text-gray-400">{taille(f.size)}</span>
+                      <Paperclip size={11} className="text-gray-400" /> {f.name} <span className="text-gray-400">{formatOctets(f.size, { absent: '' })}</span>
                       <button type="button" onClick={() => setFichiers(prev => prev.filter((_, j) => j !== i))}
                         aria-label={`Retirer ${f.name}`} className="p-0.5 text-gray-400 hover:text-red-600"><X size={11} /></button>
                     </li>
@@ -299,7 +296,7 @@ export default function FenetreRepondre({ cible, onFermer, onEnvoye }: Props) {
                 <input ref={choixFichiers} type="file" multiple hidden onChange={e => ajouter(e.target.files)} />
                 {fichiers.length > 0 && (
                   <span className={tropLourd ? 'text-xs text-red-700' : 'text-xs text-gray-400'}>
-                    {taille(poidsAjout)} ajoutés{tropLourd ? ` — au plus ${taille(AJOUT_MAX)} depuis le poste` : ''}
+                    {formatOctets(poidsAjout, { absent: '' })} ajoutés{tropLourd ? ` — au plus ${formatOctets(AJOUT_MAX, { absent: '' })} depuis le poste` : ''}
                   </span>
                 )}
               </div>
