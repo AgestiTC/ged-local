@@ -687,7 +687,8 @@ class ExtractionService:
         return None
 
     async def _fiche_a_traiter(self, file_path: Path, source: str, db: AsyncSession, hash_sha256: str,
-                               chemin_absolu: str, nom_fichier: str, mtime_fichier: datetime | None):
+                               chemin_absolu: str, nom_fichier: str,
+                               mtime_fichier: datetime | None) -> tuple[str | None, Document, Version | None, str | None]:
         """
         Fiche à traiter : nouvelle version d'une fiche au MÊME chemin, ou nouvelle fiche (statut `pending`).
         Rend `(id_deja_traite, doc, version_archivee, ancien_resume)` ; `id_deja_traite` est non nul quand le
@@ -774,8 +775,8 @@ class ExtractionService:
             await regles_classement.appliquer(db, doc, regle)
 
     async def _extraire_et_orienter(self, doc: Document, doc_id: str, file_path: Path, chemin_absolu: str,
-                                    nom_fichier: str, db: AsyncSession, differer_ia: bool, version_archivee,
-                                    ancien_resume) -> bool:
+                                    nom_fichier: str, db: AsyncSession, differer_ia: bool,
+                                    version_archivee: Version | None, ancien_resume: str | None) -> bool:
         """Antivirus, extraction, transcription puis aiguillage de l'IA. Rend True si le traitement s'arrête
         là (fichier infecté ou nul : l'appelant renvoie l'id sans flush final ni journal de fin)."""
         if await self._antivirus_ou_nul(doc, doc_id, file_path, db):
@@ -851,7 +852,8 @@ class ExtractionService:
         return texte
 
     async def _orienter_ia(self, doc: Document, doc_id: str, nom_fichier: str, texte: str, ia_permise: bool,
-                           differer_ia: bool, version_archivee, ancien_resume, db: AsyncSession) -> None:
+                           differer_ia: bool, version_archivee: Version | None, ancien_resume: str | None,
+                           db: AsyncSession) -> None:
         """5-7. Aiguille l'IA : coupée par le profil du partage, repoussée en jobs d'étape, ou immédiate."""
         if texte.strip() and not ia_permise:
             doc.statut = "extracted"
@@ -1175,7 +1177,7 @@ class ExtractionService:
                 break
         return data, modele
 
-    async def _classement_final(self, doc: Document, data: dict, existing_meta, db: AsyncSession) -> dict:
+    async def _classement_final(self, doc: Document, data: dict, existing_meta: MetadonneeIA | None, db: AsyncSession) -> dict:
         """Tags finaux, catégorie (liste fermée, règle `fixe` comprise) et sous-catégorie à écrire."""
         tags_existants = existing_meta.tags or [] if existing_meta else []
         tags_ia = data.get("tags") or []
@@ -1205,8 +1207,8 @@ class ExtractionService:
             categorie, sous_categorie, tags_finaux = impose["categorie"], impose["sous_categorie"], impose["tags"]
         return {"categorie": categorie, "origine": origine, "sous_categorie": sous_categorie, "tags": tags_finaux}
 
-    async def _ecrire_metadonnees(self, doc: Document, data: dict, modele: str, classement: dict, existing_meta,
-                                  db: AsyncSession) -> MetadonneeIA:
+    async def _ecrire_metadonnees(self, doc: Document, data: dict, modele: str, classement: dict,
+                                  existing_meta: MetadonneeIA | None, db: AsyncSession) -> MetadonneeIA:
         """Écrit (ou met à jour) la fiche IA, sans écraser les champs corrigés à la main."""
         categorie, origine = classement["categorie"], classement["origine"]
         sous_categorie, tags_finaux = classement["sous_categorie"], classement["tags"]

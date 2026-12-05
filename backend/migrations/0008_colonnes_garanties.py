@@ -4,15 +4,19 @@ contente pas d'un essai « reportable ». On regarde d'abord le catalogue (sans 
 EXCLUSIVE aux démarrages suivants — puis on insiste (nouveaux essais si le verrou n'est pas obtenu).
 Les tables sont toutes tentées ; un échec fait reporter la migration, rejouée au démarrage suivant.
 """
+from typing import TYPE_CHECKING
 
 from migrations import MigrationReportee
+
+if TYPE_CHECKING:
+    from migrations._contexte import Contexte
 
 NOM = "0008_colonnes_garanties"
 DESCRIPTION = "Colonnes garanties : doublon_de, texte_len, reprises des jobs, mails, agenda, scans, RAG"
 POSTGRES_SEULEMENT = True
 
 
-async def appliquer(ctx) -> None:
+async def appliquer(ctx: "Contexte") -> None:
     echecs: list[MigrationReportee] = []
 
     async def garantir(table: str, colonnes: dict[str, str]) -> None:

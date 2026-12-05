@@ -292,21 +292,18 @@ class TestGardeFou:
     @pytest.mark.asyncio
     @pytest.mark.parametrize("vide", [None, "", "   "])
     async def test_auto_passe_sans_appel(self, vide):
-        from services import modeles_externes
         with patch("services.modeles_externes.OllamaService") as ollama:
             await _exiger(vide)
         ollama.assert_not_called()
 
     @pytest.mark.asyncio
     async def test_modele_installe_accepte(self):
-        from services import modeles_externes
         with patch("services.modeles_externes.OllamaService", return_value=_ollama_fictif()):
             await _exiger("ministral-3:14b")
 
     @pytest.mark.asyncio
     async def test_modele_inconnu_refuse_400_en_francais(self):
         from fastapi import HTTPException
-        from services import modeles_externes
         with patch("services.modeles_externes.OllamaService", return_value=_ollama_fictif()):
             with pytest.raises(HTTPException) as exc:
                 await _exiger("modele-fantome:7b")
@@ -329,7 +326,6 @@ class TestGardeFou:
     @pytest.mark.asyncio
     async def test_ollama_injoignable_laisse_passer_un_modele_inconnu(self):
         """Pas de faux « modèle inconnu » : l'erreur « IA injoignable » existante prendra le relais."""
-        from services import modeles_externes
         with patch("services.modeles_externes.OllamaService", return_value=_ollama_fictif(panne=True)):
             await _exiger("modele-fantome:7b")
 
@@ -402,7 +398,6 @@ class TestGardeFou:
     ])
     async def test_nom_sans_tag_vaut_latest(self, installe, demande):
         """Ollama sert `nom` comme `nom:latest` : le refuser serait un faux « non installé »."""
-        from services import modeles_externes
         with patch("services.modeles_externes.OllamaService",
                    return_value=_ollama_fictif(installes=[installe])):
             await _exiger(demande)
@@ -411,7 +406,6 @@ class TestGardeFou:
     async def test_un_autre_tag_reste_refuse(self):
         from fastapi import HTTPException
 
-        from services import modeles_externes
         with patch("services.modeles_externes.OllamaService",
                    return_value=_ollama_fictif(installes=["llama3.1:latest"])):
             with pytest.raises(HTTPException) as exc:

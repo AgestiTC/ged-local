@@ -2,6 +2,10 @@
 Colonnes ajoutées à chaud : boîtes mail (OAuth, relève incrémentale, signature), messages (suivi),
 comptes DAV (contacts) et agenda (jalons publiés, participants).
 """
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from migrations._contexte import Contexte
 
 NOM = "0004_colonnes_mails_dav_agenda"
 DESCRIPTION = "Colonnes mail_comptes, mail_messages, dav_comptes, agenda_sources, agenda_evenements"
@@ -31,6 +35,6 @@ DDL = (
 )
 
 
-async def appliquer(ctx) -> None:
+async def appliquer(ctx: "Contexte") -> None:
     """Une transaction par instruction : le report de l'une n'empêche pas les autres."""
     await ctx.ddl_unitaires(list(DDL))

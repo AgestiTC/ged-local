@@ -23,6 +23,7 @@ usage « vision » pointant vers un modèle supprimé.
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from datetime import datetime
 
@@ -178,7 +179,7 @@ def _taille_q4(m: dict) -> float | None:
     return round(m["taille_go"] * _BITS_Q4_K_M / bits, 1) if bits else None
 
 
-def _epingle_de(modele_epingle: str):
+def _epingle_de(modele_epingle: str) -> Callable[[str], bool]:
     """Fonction `nom -> bool` : ce modèle est-il l'épinglé partagé (comparaison sur le nom sans étiquette) ?"""
     epingle = (modele_epingle or "").split(":")[0].lower()
 
@@ -230,7 +231,7 @@ def _regle_capacites(usages: dict[str, str], par_nom: dict) -> list[Constat]:
     return constats
 
 
-def _regle_epingle(modele_epingle: str, par_nom: dict, est_epingle) -> list[Constat]:
+def _regle_epingle(modele_epingle: str, par_nom: dict, est_epingle: Callable[[str], bool]) -> list[Constat]:
     """3. Le modèle épinglé partagé (JARVIS / Home Assistant) doit exister."""
     constats: list[Constat] = []
     if modele_epingle and not any(est_epingle(n) for n in par_nom):
@@ -285,7 +286,7 @@ def _regles_par_modele(m: dict, vram_go: float) -> list[Constat]:
     return constats
 
 
-def _regles_charges(faits: dict, par_nom: dict, num_ctx: int, est_epingle) -> list[Constat]:
+def _regles_charges(faits: dict, par_nom: dict, num_ctx: int, est_epingle: Callable[[str], bool]) -> list[Constat]:
     """7. Modèles chargés : offload, contexte, épinglage."""
     constats: list[Constat] = []
     for c in faits.get("charges", []):
@@ -334,7 +335,7 @@ def _regles_charges(faits: dict, par_nom: dict, num_ctx: int, est_epingle) -> li
     return constats
 
 
-def _regle_inutilises(usages: dict[str, str], modeles: list[dict], est_epingle) -> list[Constat]:
+def _regle_inutilises(usages: dict[str, str], modeles: list[dict], est_epingle: Callable[[str], bool]) -> list[Constat]:
     """8. Modèles installés qu'aucun usage de Matothèque n'appelle."""
     constats: list[Constat] = []
     utilises = set(usages.values())

@@ -4,15 +4,19 @@ tables réécrites en masse ; au défaut de 20 % de lignes mortes, le nettoyage 
 (vacuum) et 1 % (analyze). On lit `reloptions` d'abord : une fois posé, plus aucun verrou (le SET prend
 SHARE UPDATE EXCLUSIVE, sans bloquer les lectures).
 """
+from typing import TYPE_CHECKING
 
 from sqlalchemy import text
+
+if TYPE_CHECKING:
+    from migrations._contexte import Contexte
 
 NOM = "0007_autovacuum"
 DESCRIPTION = "Autovacuum plus fréquent sur documents et embeddings"
 POSTGRES_SEULEMENT = True
 
 
-async def appliquer(ctx) -> None:
+async def appliquer(ctx: "Contexte") -> None:
     try:
         async with ctx.moteur.connect() as conn:
             deja = {r[0] for r in await conn.execute(text(

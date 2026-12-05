@@ -16,6 +16,8 @@ de son corps = une NOUVELLE migration (`CREATE OR REPLACE FUNCTION`), pas une re
 Pas de verrou d'avis interne : le verrou global du lanceur (`pg_advisory_lock(461203880)`) sérialise déjà
 les processus (l'ancien 771038 entrait en collision avec le verrou des requêtes du worker).
 """
+from typing import TYPE_CHECKING
+
 import time
 
 from sqlalchemy import text
@@ -24,6 +26,9 @@ from logger import get_logger
 from migrations import MigrationReportee
 
 log = get_logger(__name__)
+
+if TYPE_CHECKING:
+    from migrations._contexte import Contexte
 
 NOM = "0011_metadonnees_ia_tsv"
 DESCRIPTION = "metadonnees_ia.tsv : fonction, déclencheur, index GIN, remplissage par lots"
@@ -53,7 +58,7 @@ FN_TSV = """
 """
 
 
-async def appliquer(ctx) -> None:
+async def appliquer(ctx: "Contexte") -> None:
     try:
         async with ctx.moteur.begin() as conn:
             await conn.execute(text(FN_TSV))   # fonction idempotente (sûre en concurrence)

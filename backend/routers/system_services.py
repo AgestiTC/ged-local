@@ -6,6 +6,7 @@ Le cache AIGUILLEUR reste une variable de module, par processus (comme avant).
 """
 
 import asyncio
+from collections.abc import Awaitable, Callable
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException
@@ -423,7 +424,7 @@ async def _tester_huggingface(overrides: dict) -> dict:
         return {"service": "huggingface", "ok": False, "erreur": str(exc)}
 
 
-_TESTEURS = {
+_TESTEURS: dict[str, Callable[[dict], Awaitable[dict]]] = {
     "tika": _tester_tika,
     "ollama": _tester_ollama,
     "ollama_direct": _tester_ollama_direct,

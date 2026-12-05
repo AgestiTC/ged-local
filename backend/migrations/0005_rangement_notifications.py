@@ -2,8 +2,12 @@
 Rangement et cloche : journal des déplacements (origine, dossier, annulation, `document_id` nullable et
 clé étrangère `ON DELETE SET NULL`), notifications par personne ou par rôle (+ 2 index), propositions du plan.
 """
+from typing import TYPE_CHECKING
 
 from sqlalchemy import text
+
+if TYPE_CHECKING:
+    from migrations._contexte import Contexte
 
 NOM = "0005_rangement_notifications"
 DESCRIPTION = "Colonnes reorg_moves, notifications, plan_propositions (+ index, clé étrangère)"
@@ -61,7 +65,7 @@ async def _document_id_deja_nullable(ctx) -> bool:
     return nullable == "YES"
 
 
-async def appliquer(ctx) -> None:
+async def appliquer(ctx: "Contexte") -> None:
     """Une transaction par instruction : le report de l'une n'empêche pas les autres."""
     sqls = list(DDL)
     if await _document_id_deja_nullable(ctx):

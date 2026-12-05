@@ -4,6 +4,10 @@ historique d'un doc, compteur d'échecs répétés) SANS index ; la boucle du wo
 `created_at` sans index non plus. Table de quelques milliers de lignes : un CREATE INDEX simple tient sous
 le `lock_timeout` ; s'il est reporté, la migration sera rejouée au prochain démarrage.
 """
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from migrations._contexte import Contexte
 
 NOM = "0006_index_jobs"
 DESCRIPTION = "Quatre index sur jobs"
@@ -21,6 +25,6 @@ DDL = (
 )
 
 
-async def appliquer(ctx) -> None:
+async def appliquer(ctx: "Contexte") -> None:
     """Une transaction par instruction : le report de l'une n'empêche pas les autres."""
     await ctx.ddl_unitaires(list(DDL))

@@ -5,16 +5,21 @@ EXCLUSIVE que la 1ʳᵉ fois (colonne absente), plus jamais ensuite → redémar
 `lock_timeout` en dernier recours ; ANALYZE seulement si on a créé quelque chose. Un échec LÈVE
 (`MigrationReportee`) : la migration n'est pas enregistrée et repasse au démarrage suivant.
 """
+from typing import TYPE_CHECKING
+
 from sqlalchemy import text
 
 from migrations import MigrationReportee
+
+if TYPE_CHECKING:
+    from migrations._contexte import Contexte
 
 NOM = "0010_documents_tsv"
 DESCRIPTION = "documents.tsv (colonne générée) + index GIN, retrait de l'ancien index fts_nom"
 POSTGRES_SEULEMENT = True
 
 
-async def appliquer(ctx) -> None:
+async def appliquer(ctx: "Contexte") -> None:
     try:
         async with ctx.moteur.begin() as conn:
             await conn.execute(text("SET LOCAL lock_timeout = '4s'"))

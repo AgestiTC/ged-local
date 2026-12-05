@@ -83,11 +83,17 @@ PLANIFICATEURS: tuple[Planificateur, ...] = (
 def lancer(handlers) -> dict[str, asyncio.Task]:
     """Démarre les planificateurs applicables (handlers = noms de types enregistrés) ; rend leurs tâches par nom."""
     taches: dict[str, asyncio.Task] = {}
-    for p in PLANIFICATEURS:
-        if p.exige_handler is not None and p.exige_handler not in handlers:
-            continue
-        coro = p.fabrique(taches.get(p.apres)) if p.apres else p.fabrique()
-        taches[p.nom] = asyncio.create_task(coro, name=f"planificateur:{p.nom}")
+    try:
+        for p in PLANIFICATEURS:
+            if p.exige_handler is not None and p.exige_handler not in handlers:
+                continue
+            coro = p.fabrique(taches.get(p.apres)) if p.apres else p.fabrique()
+            taches[p.nom] = asyncio.create_task(coro, name=f"planificateur:{p.nom}")
+    except Exception:
+        # Une fabrique paresseuse a échoué (ImportError…) : rien ne doit rester orphelin.
+        for tache in taches.values():
+            tache.cancel()
+        raise
     return taches
 
 
@@ -95,9 +101,8 @@ async def arreter(taches: dict[str, asyncio.Task]) -> None:
     """Annule TOUTES les tâches des planificateurs et attend leur fin."""
     for tache in taches.values():
         tache.cancel()
-    for tache in taches.values():
-        try:
-            await tache
-        except asyncio.CancelledError:
-            pass
+    resultats = await asyncio.gather(*taches.values(), return_exceptions=True)
+    for nom, res in zip(taches, resultats):
+        if isinstance(res, Exception):
+            log.warning("Planificateur terminé en erreur", planificateur=nom, erreur=str(res) or type(res).__name__)
     taches.clear()

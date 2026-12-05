@@ -20,17 +20,21 @@ log = get_logger(__name__)
 
 
 class Contexte:
+    """Moteur, fabrique de sessions, catalogue lu avant d'agir et gestes de DDL sûrs (cf. docstring du module)."""
+
     def __init__(self, moteur, fabrique, postgres: bool) -> None:
         self.moteur = moteur
         self.fabrique = fabrique
         self.postgres = postgres
         self.colonnes: set[tuple[str, str]] = set()   # (table, colonne) existantes
         self.index: set[str] = set()                  # noms d'index existants
+        self.lisible = True                           # False si la dernière lecture du catalogue a échoué
 
     async def catalogue(self) -> None:
         """Relit ce qui existe DÉJÀ (aucun verrou) : sans ce filtre, ~60 `ADD COLUMN IF NOT EXISTS` — tous des
         no-op depuis longtemps — demandaient chacun un verrou exclusif (backend > 30 s à démarrer, 09/10/2026)."""
         self.colonnes, self.index = set(), set()
+        self.lisible = True
         if not self.postgres:
             return
         try:
@@ -41,10 +45,13 @@ class Contexte:
                 self.index = {r[0] for r in await conn.execute(text(
                     "SELECT indexname FROM pg_indexes WHERE schemaname = current_schema()"))}
         except Exception as e:  # noqa: BLE001 — catalogue illisible : on rejoue tout, comme avant
+            self.lisible = False
             log.warning("Catalogue illisible — migrations rejouées sans filtre", erreur=str(e) or type(e).__name__)
 
     async def ddl(self, sqls: list[str], *, timeout: str = "4s") -> None:
         """Les instructions NON déjà appliquées, dans UNE transaction sous `lock_timeout`. Lève `MigrationReportee`."""
+        if not re.fullmatch(r"\d+(ms|s)", timeout):
+            raise ValueError(f"délai de verrou invalide : {timeout!r}")
         sqls = [s for s in sqls if not deja_applique(s, self.colonnes, self.index)]
         if not sqls:
             return

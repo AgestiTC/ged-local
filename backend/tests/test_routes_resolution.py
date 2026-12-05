@@ -42,6 +42,11 @@ def test_il_y_a_des_routes_a_verifier():
     assert len(_cas()) > 200
 
 
+def test_nombre_de_routes_fige():
+    from main import app
+    assert len(app.router.routes) == 506, "mettre à jour ce nombre après un ajout/une suppression volontaire de route"
+
+
 def test_chaque_route_se_resout_vers_elle_meme():
     from main import app
     from services import acces

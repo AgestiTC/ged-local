@@ -3,6 +3,10 @@ Colonnes ajoutées à chaud aux tables antérieures : sources (synchro, usage), 
 reprises, progression), audit, embeddings (Matryoshka), ressources, documents, SSO, modèles IA, versions,
 dossiers surveillés. `create_all` ne fait que CREATE TABLE : c'est ici que ces colonnes se rattrapent.
 """
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from migrations._contexte import Contexte
 
 NOM = "0002_colonnes_sources_jobs_ged"
 DESCRIPTION = "Colonnes sources, jobs, audit, embeddings, ressources, documents, model_meta, versions"
@@ -45,6 +49,6 @@ DDL = (
 )
 
 
-async def appliquer(ctx) -> None:
+async def appliquer(ctx: "Contexte") -> None:
     """Une transaction par instruction : le report de l'une n'empêche pas les autres."""
     await ctx.ddl_unitaires(list(DDL))

@@ -338,3 +338,57 @@ def test_postgres_base_vide_puis_v1_302_simulee(base_postgres_jetable):
     # Base ancienne : tout ce qui manquait est rétabli.
     assert s["ancienne_rejouees"] == 13
     assert all(s["restaure"].values()), s["restaure"]
+
+
+# ─── Verrou global et catalogue illisible (SQLite, connexion factice) ─────────────────────
+
+class _Conn:
+    def __init__(self, reponses):
+        self.reponses = list(reponses)
+        self.appels = 0
+
+    async def execute(self, *_a, **_k):
+        self.appels += 1
+        valeur = self.reponses.pop(0) if self.reponses else False
+        return types.SimpleNamespace(scalar=lambda: valeur)
+
+
+async def test_prendre_verrou_obtenu_au_deuxieme_essai(monkeypatch):
+    monkeypatch.setattr(migrations, "PAS_VERROU_S", 0)
+    conn = _Conn([False, True])
+    assert await migrations._prendre_verrou(conn) is True and conn.appels == 2
+
+
+async def test_prendre_verrou_jamais_obtenu(monkeypatch):
+    monkeypatch.setattr(migrations, "ATTENTE_VERROU_S", 0)
+    assert await migrations._prendre_verrou(_Conn([])) is False
+
+
+async def test_0012_leve_si_le_catalogue_est_illisible():
+    import importlib
+    m = importlib.import_module("migrations.0012_source_partages_decouverte")
+    ctx = types.SimpleNamespace(lisible=False, colonnes=set())
+    with pytest.raises(migrations.MigrationReportee):
+        await m.appliquer(ctx)
+
+
+async def test_0012_non_enregistree_si_catalogue_illisible(banc, monkeypatch):
+    import importlib
+    m = importlib.import_module("migrations.0012_source_partages_decouverte")
+    moteur, fabrique = banc
+    monkeypatch.setattr(migrations, "lister", lambda: [m])
+    monkeypatch.setattr(m, "POSTGRES_SEULEMENT", False)
+    from migrations._contexte import Contexte
+
+    async def illisible(self):
+        self.lisible = False
+    monkeypatch.setattr(Contexte, "catalogue", illisible)
+    assert await migrations.appliquer_migrations(moteur, fabrique) == []
+    assert await _enregistrees(fabrique) == []
+
+
+async def test_delai_de_verrou_invalide_refuse():
+    from migrations._contexte import Contexte
+    ctx = Contexte(None, None, True)
+    with pytest.raises(ValueError):
+        await ctx.ddl(["SELECT 1"], timeout="4s; DROP")

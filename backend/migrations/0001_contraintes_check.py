@@ -5,6 +5,10 @@ On ne les recrée QUE si leur définition en base diffère (audit du 28/09/2026,
 chaque démarrage, par chacun des 3 process ; l'ADD revalide toute la table sous verrou exclusif, même quand
 la contrainte est identique. Le catalogue est lu avant d'agir (`ctx.check_conforme`).
 """
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from migrations._contexte import Contexte
 
 NOM = "0001_contraintes_check"
 DESCRIPTION = "CHECK documents (statut, source), templates (type), jobs (statut)"
@@ -20,7 +24,7 @@ def _en_sql(valeurs) -> str:
     return ",".join(f"'{v}'" for v in valeurs)   # constantes internes
 
 
-async def appliquer(ctx) -> None:
+async def appliquer(ctx: "Contexte") -> None:
     echecs = []
 
     async def refaire(table: str, nom: str, valeurs, sqls: list[str]) -> None:

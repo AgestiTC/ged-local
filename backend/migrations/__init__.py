@@ -14,6 +14,9 @@ fois : 2 API + le worker démarrent ensemble). Une migration qui réussit est en
 journalisée, on passe à la suivante, et elle est rejouée au démarrage suivant. Chaque migration doit donc
 être idempotente et lire le catalogue avant d'agir (aucun verrou exclusif inutile sur les tables chaudes).
 
+Les migrations sont INDÉPENDANTES : une qui échoue n'empêche pas les suivantes ; une migration qui dépend
+d'une précédente teste son prérequis.
+
 Pour changer le schéma : ajouter un fichier `NNNN_….py` ; ne JAMAIS modifier une migration déjà jouée.
 `scripts/init-db.sql` est conservé : il amorce les bases neuves (extensions + tables de base) ; le schéma
 courant est tenu par ce dossier.

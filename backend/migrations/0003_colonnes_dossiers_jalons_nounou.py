@@ -2,6 +2,10 @@
 Colonnes ajoutées à chaud : jalons (rendez-vous pris, personne concernée), dossiers thématiques
 (hiérarchie, modules), intervenants de l'emploi à domicile (portrait, identité chiffrée, disponibilités).
 """
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from migrations._contexte import Contexte
 
 NOM = "0003_colonnes_dossiers_jalons_nounou"
 DESCRIPTION = "Colonnes jalons, dossiers_thematiques, emploi_domicile_intervenants"
@@ -43,6 +47,6 @@ DDL = (
 )
 
 
-async def appliquer(ctx) -> None:
+async def appliquer(ctx: "Contexte") -> None:
     """Une transaction par instruction : le report de l'une n'empêche pas les autres."""
     await ctx.ddl_unitaires(list(DDL))
