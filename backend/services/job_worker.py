@@ -1264,6 +1264,10 @@ async def _requetes_scheduler() -> None:
     if _matryoshka_task is not None:
         await asyncio.wait({_matryoshka_task})
     await _preparer_requetes()
+    # Boîte à scans : les documents arrivés sous la boîte par le watcher ou un dépôt direct (hors synchro et
+    # capture) sont rattachés une fois au démarrage du worker, puis à chaque synchro de source.
+    from services import scan_service
+    await scan_service.rattacher_boite_en_tache_de_fond()
 
 
 async def _matryoshka_scheduler() -> None:

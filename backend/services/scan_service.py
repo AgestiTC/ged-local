@@ -21,6 +21,8 @@ testable sans NAS.
 
 from __future__ import annotations
 
+import time
+
 import os
 import re
 import shutil
@@ -395,7 +397,9 @@ async def rattacher_nouveaux(db: AsyncSession) -> int:
     docs = (await db.execute(
         select(*colonnes).where(commence_par(Document.chemin, prefixe + "/"), Document.id.not_in(deja))
     )).all()
-    if not docs:
+    global _DERNIER_REPLI_LOWER
+    if not docs and time.monotonic() - _DERNIER_REPLI_LOWER > REPLI_LOWER_INTERVALLE_S:
+        _DERNIER_REPLI_LOWER = time.monotonic()   # au plus une fois par heure : c'est un parcours complet de `chemin`
         # SMB ne distingue pas la casse (« scan » = « Scan ») mais le chemin enregistré reprend le nom du
         # partage tel qu'il a été indexé : une casse différente dans la configuration donnerait une boîte
         # silencieusement vide. Repli INSENSIBLE à la casse (sans index) — acceptable ici : hors requête
@@ -411,6 +415,12 @@ async def rattacher_nouveaux(db: AsyncSession) -> int:
         await db.flush()
         log.info("Boîte à scans — nouveaux rattachés", nb=len(docs), prefixe=prefixe)
     return len(docs)
+
+
+# Repli insensible à la casse de `rattacher_nouveaux` : parcours séquentiel de `documents.chemin` (~550 000 lignes
+# en prod), donc au plus une fois par heure par processus (il ne tourne que dans le worker).
+_DERNIER_REPLI_LOWER: float = -10**9
+REPLI_LOWER_INTERVALLE_S = 3600.0
 
 
 async def rattacher_boite_en_tache_de_fond() -> int:

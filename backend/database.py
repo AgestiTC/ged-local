@@ -760,7 +760,7 @@ async def remplir_texte_len(lot: int | None = None, pause: float | None = None) 
     apres = None
     restant = None
     while True:
-        if lot is None and (runtime_config.effective("texte_len_remplissage") or "0").strip() not in ("1", "oui", "true"):
+        if lot is None and (runtime_config.effective("texte_len_remplissage") or "0").strip().lower() not in ("1", "oui", "true", "on", "yes"):
             log.info("Remplissage de texte_len arrêté (texte_len_remplissage=0)", remplies=total)
             return total
         n = lot if lot is not None else _entier("texte_len_lot", 1000)

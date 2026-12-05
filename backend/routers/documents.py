@@ -345,7 +345,7 @@ async def documents_tree(
         rows = (await db.execute(
             select(Document.id, Document.nom, Document.extension, Document.statut,
                    Document.taille_octets, Document.chemin, Document.doublon_de,
-                   func.coalesce(Document.texte_len, 0).label("texte_longueur"))
+                   _LONGUEUR_TEXTE.label("texte_longueur"))   # NULL = inconnue → repli octet_length, jamais « vide »
             .where(Document.chemin.in_(fichiers_chemins))
         )).all()
         fichiers = [
