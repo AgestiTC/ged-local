@@ -49,7 +49,7 @@ async def _hybride(piece: str, db: AsyncSession) -> list[dict]:
     pièce, même quand le corpus n'en contient aucun (cf. `services/pertinence.py`). Une pièce
     peut donc légitimement ressortir sans document.
     """
-    from routers.search import recherche_hybride
+    from services.search_service import recherche_hybride
     from services import pertinence
 
     h = await recherche_hybride(piece, db, limit=10, charger_texte=False)

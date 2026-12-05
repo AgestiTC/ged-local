@@ -67,7 +67,7 @@ class TestRechercheHybride:
         }
 
     async def _lancer(self, signaux, **kw):
-        from routers import search
+        from services import search_service as search
         with patch.multiple(search, **signaux):
             return await search.recherche_hybride("question fictive", db=None, **kw)
 
@@ -89,7 +89,7 @@ class TestRechercheHybride:
 
     @pytest.mark.asyncio
     async def test_appoint_borne(self, signaux):
-        from routers import search
+        from services import search_service as search
         await self._lancer(signaux, fusion="rrf", limit=200)
         assert signaux["_recherche_nom"].await_args.kwargs["limit"] == search.LIMITE_APPOINT
         assert signaux["_recherche_fulltext"].await_args.kwargs["limit"] == 200
@@ -107,14 +107,14 @@ class TestRechercheHybride:
         assert ids(h.candidats) == ["t"] and h.moteur_semantique == "non_utilise"
 
     def test_rrf_par_defaut(self):
-        from routers import search
+        from services import search_service as search
         assert search.FUSION_DEFAUT == F.RRF
 
 
 @pytest.mark.asyncio
 async def test_signaux_d_appoint_muets_hors_postgres():
     """pg_trgm et tsquery n'existent pas sous SQLite : les deux signaux rendent [] sans erreur."""
-    from routers import search
+    from services import search_service as search
     db = SimpleNamespace(bind=SimpleNamespace(dialect=SimpleNamespace(name="sqlite")))
     assert await search._recherche_nom("x", db) == []
     assert await search._recherche_meta_ou("x", db) == []

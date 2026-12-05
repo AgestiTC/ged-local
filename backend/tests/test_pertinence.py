@@ -168,8 +168,8 @@ class TestSearchPertinence:
     async def test_aucun_document_pertinent_quand_le_lexical_est_vide(self, client):
         """« dossier de mariage » : cosinus 0.657 mais 0 match → nb_pertinents = 0."""
         async with client as c:
-            with patch("routers.search._recherche_fulltext", AsyncMock(return_value=[])), \
-                 patch("routers.search._recherche_semantique",
+            with patch("services.search_service._recherche_fulltext", AsyncMock(return_value=[])), \
+                 patch("services.search_service._recherche_semantique",
                        AsyncMock(return_value=[_doc("a", 0.657), _doc("b", 0.62)])):
                 resp = await c.get("/api/search", params={"q": "dossier de mariage"})
 
@@ -186,8 +186,8 @@ class TestSearchPertinence:
         """Cosinus entre SEUIL_BAS et SEUIL_HAUT + match lexical → pertinent (étiquette moyenne)."""
         docs = [_doc("a", 0.68)]   # 0.65 <= 0.68 < 0.72
         async with client as c:
-            with patch("routers.search._recherche_fulltext", AsyncMock(return_value=docs)), \
-                 patch("routers.search._recherche_semantique", AsyncMock(return_value=docs)):
+            with patch("services.search_service._recherche_fulltext", AsyncMock(return_value=docs)), \
+                 patch("services.search_service._recherche_semantique", AsyncMock(return_value=docs)):
                 resp = await c.get("/api/search", params={"q": "contrat"})   # 1 seul terme → moyenne
 
         data = resp.json()
@@ -198,8 +198,8 @@ class TestSearchPertinence:
     async def test_requete_multi_termes_avec_match_est_elevee(self, client):
         docs = [_doc("a", 0.68)]
         async with client as c:
-            with patch("routers.search._recherche_fulltext", AsyncMock(return_value=docs)), \
-                 patch("routers.search._recherche_semantique", AsyncMock(return_value=docs)):
+            with patch("services.search_service._recherche_fulltext", AsyncMock(return_value=docs)), \
+                 patch("services.search_service._recherche_semantique", AsyncMock(return_value=docs)):
                 resp = await c.get("/api/search", params={"q": "licence athlétisme thomas"})
 
         data = resp.json()
@@ -210,8 +210,8 @@ class TestSearchPertinence:
     async def test_un_terme_avec_match_reste_moyenne(self, client):
         docs = [_doc("a", 0.68)]
         async with client as c:
-            with patch("routers.search._recherche_fulltext", AsyncMock(return_value=docs)), \
-                 patch("routers.search._recherche_semantique", AsyncMock(return_value=docs)):
+            with patch("services.search_service._recherche_fulltext", AsyncMock(return_value=docs)), \
+                 patch("services.search_service._recherche_semantique", AsyncMock(return_value=docs)):
                 resp = await c.get("/api/search", params={"q": "facture"})
 
         assert resp.json()["resultats"][0]["etiquette"] == "moyenne"
@@ -219,8 +219,8 @@ class TestSearchPertinence:
     @pytest.mark.asyncio
     async def test_cosinus_eleve_est_etiquete_elevee(self, client):
         async with client as c:
-            with patch("routers.search._recherche_fulltext", AsyncMock(return_value=[])), \
-                 patch("routers.search._recherche_semantique",
+            with patch("services.search_service._recherche_fulltext", AsyncMock(return_value=[])), \
+                 patch("services.search_service._recherche_semantique",
                        AsyncMock(return_value=[_doc("a", 0.933)])):
                 resp = await c.get("/api/search", params={"q": "attestation assurance"})
 
@@ -233,8 +233,8 @@ class TestSearchPertinence:
     async def test_inclure_non_pertinents_reproduit_le_comportement_historique(self, client):
         """Filet de sécurité : rien n'est masqué quand on neutralise le gate."""
         async with client as c:
-            with patch("routers.search._recherche_fulltext", AsyncMock(return_value=[])), \
-                 patch("routers.search._recherche_semantique",
+            with patch("services.search_service._recherche_fulltext", AsyncMock(return_value=[])), \
+                 patch("services.search_service._recherche_semantique",
                        AsyncMock(return_value=[_doc("a", 0.51)])):
                 resp = await c.get("/api/search", params={
                     "q": "recette tarte", "inclure_non_pertinents": "true",
@@ -249,9 +249,9 @@ class TestSearchPertinence:
     async def test_mode_texte_est_permissif(self, client):
         """Sans mesure sémantique, un match lexical suffit — et `pertinence` reste absente."""
         async with client as c:
-            with patch("routers.search._recherche_fulltext",
+            with patch("services.search_service._recherche_fulltext",
                        AsyncMock(return_value=[_doc("a", 0.9), _doc("b", 0.1)])), \
-                 patch("routers.search._recherche_semantique", AsyncMock(return_value=[])):
+                 patch("services.search_service._recherche_semantique", AsyncMock(return_value=[])):
                 resp = await c.get("/api/search", params={"q": "facture", "type": "text"})
 
         data = resp.json()
@@ -270,8 +270,8 @@ class TestSearchPertinence:
         # 25 non-pertinents (cosinus faible, aucun match lexical) devant 2 pertinents.
         docs = [_doc(f"faible{i}", 0.50) for i in range(25)] + [_doc("fort", 0.95)]
         async with client as c:
-            with patch("routers.search._recherche_fulltext", AsyncMock(return_value=[])), \
-                 patch("routers.search._recherche_semantique", AsyncMock(return_value=docs)):
+            with patch("services.search_service._recherche_fulltext", AsyncMock(return_value=[])), \
+                 patch("services.search_service._recherche_semantique", AsyncMock(return_value=docs)):
                 resp = await c.get("/api/search", params={"q": "facture", "limit": 20})
 
         data = resp.json()
@@ -284,8 +284,8 @@ class TestSearchPertinence:
         """Le compteur doit répondre pour la recherche entière, sinon la page 1 décide seule."""
         docs = [_doc(f"d{i}", 0.95) for i in range(30)]
         async with client as c:
-            with patch("routers.search._recherche_fulltext", AsyncMock(return_value=[])), \
-                 patch("routers.search._recherche_semantique", AsyncMock(return_value=docs)):
+            with patch("services.search_service._recherche_fulltext", AsyncMock(return_value=[])), \
+                 patch("services.search_service._recherche_semantique", AsyncMock(return_value=docs)):
                 resp = await c.get("/api/search", params={"q": "facture", "limit": 20})
 
         data = resp.json()

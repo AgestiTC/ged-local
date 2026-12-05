@@ -155,11 +155,11 @@ def test_valeur_lisible():
 
 async def test_passages_repli_sans_vecteurs(monkeypatch):
     """Embedding indisponible → None : l'évaluation retombe sur le début des pièces citées."""
-    import routers.search as rs
+    from services import search_service as rs
 
     async def _aucun(q):
         return None
-    monkeypatch.setattr(rs, "_embed_query", _aucun)
+    monkeypatch.setattr(rs, "embed_query", _aucun)
     assert await ga.passages_pertinents(CRITERE, [SimpleNamespace(id="x", nom="a.pdf")]) is None
 
 

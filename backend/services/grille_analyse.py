@@ -629,13 +629,13 @@ async def passages_pertinents(critere: Critere, docs: list, budget: int = BUDGET
     from sqlalchemy import text
 
     from database import AsyncSessionLocal
-    from routers.search import _embed_query
+    from services.search_service import embed_query
     from utils.vectors import matryoshka_prefix
 
     if not docs:
         return None
     requete = f"{critere.libelle}\n{critere.documents}"[:4000]
-    vecteur = matryoshka_prefix(await _embed_query(requete))
+    vecteur = matryoshka_prefix(await embed_query(requete))
     if vecteur is None:
         return None
     noms = {str(d.id): d.nom for d in docs}

@@ -56,8 +56,8 @@ class TestSearchPagination:
         mock_results = _make_mock_docs(5)
 
         async with client as c:
-            with patch("routers.search._recherche_fulltext", AsyncMock(return_value=mock_results)), \
-                 patch("routers.search._recherche_semantique", AsyncMock(return_value=[])):
+            with patch("services.search_service._recherche_fulltext", AsyncMock(return_value=mock_results)), \
+                 patch("services.search_service._recherche_semantique", AsyncMock(return_value=[])):
                 resp = await c.get("/api/search", params={"q": "test", "type": "text"})
 
         assert resp.status_code == 200
@@ -73,8 +73,8 @@ class TestSearchPagination:
         mock_results = _make_mock_docs(5)
 
         async with client as c:
-            with patch("routers.search._recherche_fulltext", AsyncMock(return_value=mock_results)), \
-                 patch("routers.search._recherche_semantique", AsyncMock(return_value=[])):
+            with patch("services.search_service._recherche_fulltext", AsyncMock(return_value=mock_results)), \
+                 patch("services.search_service._recherche_semantique", AsyncMock(return_value=[])):
                 resp = await c.get("/api/search", params={"q": "test", "type": "text", "limit": 20})
 
         data = resp.json()
@@ -87,8 +87,8 @@ class TestSearchPagination:
         mock_results = _make_mock_docs(30)  # 30 résultats, limit = 20
 
         async with client as c:
-            with patch("routers.search._recherche_fulltext", AsyncMock(return_value=mock_results)), \
-                 patch("routers.search._recherche_semantique", AsyncMock(return_value=[])):
+            with patch("services.search_service._recherche_fulltext", AsyncMock(return_value=mock_results)), \
+                 patch("services.search_service._recherche_semantique", AsyncMock(return_value=[])):
                 resp = await c.get("/api/search", params={"q": "test", "type": "text", "limit": 20})
 
         data = resp.json()
@@ -103,13 +103,13 @@ class TestSearchPagination:
 
         async with client as c:
             # Page 1 : offset=0
-            with patch("routers.search._recherche_fulltext", AsyncMock(return_value=mock_results)), \
-                 patch("routers.search._recherche_semantique", AsyncMock(return_value=[])):
+            with patch("services.search_service._recherche_fulltext", AsyncMock(return_value=mock_results)), \
+                 patch("services.search_service._recherche_semantique", AsyncMock(return_value=[])):
                 resp1 = await c.get("/api/search", params={"q": "test", "type": "text", "limit": 20, "offset": 0})
 
             # Page 2 : offset=20
-            with patch("routers.search._recherche_fulltext", AsyncMock(return_value=mock_results)), \
-                 patch("routers.search._recherche_semantique", AsyncMock(return_value=[])):
+            with patch("services.search_service._recherche_fulltext", AsyncMock(return_value=mock_results)), \
+                 patch("services.search_service._recherche_semantique", AsyncMock(return_value=[])):
                 resp2 = await c.get("/api/search", params={"q": "test", "type": "text", "limit": 20, "offset": 20})
 
         data1 = resp1.json()
@@ -137,8 +137,8 @@ class TestSearchPagination:
         mock_results = _make_mock_docs(3)
 
         async with client as c:
-            with patch("routers.search._recherche_fulltext", AsyncMock(return_value=mock_results)), \
-                 patch("routers.search._recherche_semantique", AsyncMock(return_value=[])):
+            with patch("services.search_service._recherche_fulltext", AsyncMock(return_value=mock_results)), \
+                 patch("services.search_service._recherche_semantique", AsyncMock(return_value=[])):
                 resp = await c.get("/api/search", params={"q": "test", "type": "text"})
 
         assert resp.json()["offset"] == 0
@@ -149,12 +149,12 @@ class TestSearchPagination:
         mock_results = _make_mock_docs(25)
 
         async with client as c:
-            with patch("routers.search._recherche_fulltext", AsyncMock(return_value=mock_results)), \
-                 patch("routers.search._recherche_semantique", AsyncMock(return_value=[])):
+            with patch("services.search_service._recherche_fulltext", AsyncMock(return_value=mock_results)), \
+                 patch("services.search_service._recherche_semantique", AsyncMock(return_value=[])):
                 resp1 = await c.get("/api/search", params={"q": "test", "type": "text", "limit": 20, "offset": 0})
 
-            with patch("routers.search._recherche_fulltext", AsyncMock(return_value=mock_results)), \
-                 patch("routers.search._recherche_semantique", AsyncMock(return_value=[])):
+            with patch("services.search_service._recherche_fulltext", AsyncMock(return_value=mock_results)), \
+                 patch("services.search_service._recherche_semantique", AsyncMock(return_value=[])):
                 resp2 = await c.get("/api/search", params={"q": "test", "type": "text", "limit": 20, "offset": 20})
 
         assert resp1.json()["total"] == resp2.json()["total"] == 25
@@ -191,8 +191,8 @@ class TestSearchFiltersWithPagination:
             return [t for t in mock_results if not categorie or t[1].categorie == categorie]
 
         async with client as c:
-            with patch("routers.search._recherche_fulltext", side_effect=fulltext_filtre), \
-                 patch("routers.search._recherche_semantique", AsyncMock(return_value=[])):
+            with patch("services.search_service._recherche_fulltext", side_effect=fulltext_filtre), \
+                 patch("services.search_service._recherche_semantique", AsyncMock(return_value=[])):
                 resp = await c.get("/api/search", params={
                     "q": "test", "type": "text",
                     "categorie": "rapport",

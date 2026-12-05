@@ -26,14 +26,14 @@ async def meilleurs_passages(question: str, doc_ids: list[str], par_document: in
     from sqlalchemy import text
 
     from database import AsyncSessionLocal
-    from routers.search import _embed_query, _sur_postgres
+    from services.search_service import embed_query, sur_postgres
     from utils.vectors import matryoshka_prefix
 
     try:
         async with AsyncSessionLocal() as db:
-            if not _sur_postgres(db):
+            if not sur_postgres(db):
                 return {}
-            vecteur = matryoshka_prefix(await _embed_query(question[:4000]))
+            vecteur = matryoshka_prefix(await embed_query(question[:4000]))
             if vecteur is None:
                 return {}
             qs = "[" + ",".join(str(v) for v in vecteur) + "]"

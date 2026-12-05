@@ -211,16 +211,16 @@ async def _recherche_mots_cles(question: str, nb: int) -> list[dict]:
     les signaux de `qa_service` prend le relais.
     """
     from database import AsyncSessionLocal
-    from routers.search import search
+    from services import search_service
 
     requete = _requete_mots_cles(question)
     if not requete:
         return []
     try:
         async with AsyncSessionLocal() as db:
-            rep = await search(q=requete, type="hybrid", limit=nb, offset=0, categorie=None,
-                               extension=None, inclure_non_pertinents=False, question=question,
-                               sans_docs_wiki=True, db=db)
+            rep = await search_service.rechercher(
+                q=requete, type="hybrid", limit=nb, offset=0, categorie=None, extension=None,
+                inclure_non_pertinents=False, question=question, sans_docs_wiki=True, db=db)
             pertinents = [r for r in rep.get("resultats", []) if r.get("pertinent")][:nb]
             if not pertinents:
                 return []

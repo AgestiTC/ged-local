@@ -142,8 +142,8 @@ async def trouver(question: str | None, db, qui: str | None = None) -> dict | No
         )).all()
         if not lignes:
             return None
-        from routers.search import _embed_query
-        vecteur = await _embed_query(question)
+        from services.search_service import embed_query
+        vecteur = await embed_query(question)
         if not vecteur:
             return None
         vecteur = vecteur[:apprentissage_rag.DIMENSIONS]

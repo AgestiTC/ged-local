@@ -353,7 +353,7 @@ async def test_remplissage_texte_len_par_lots_sur_la_cle(monkeypatch):
 # ── Recherche sémantique : ef_search ≥ sonde ─────────────────────────────────────────────
 
 async def test_ef_search_au_moins_la_sonde(monkeypatch):
-    from routers import search
+    from services import search_service as search
 
     vues: list[str] = []
 
@@ -372,7 +372,7 @@ async def test_ef_search_au_moins_la_sonde(monkeypatch):
     async def _emb(q):
         return [0.1] * 4096
 
-    monkeypatch.setattr(search, "_embed_query", _emb)
+    monkeypatch.setattr(search, "embed_query", _emb)
     await search._recherche_semantique("bonjour", _Db(), limit=20)
     import re
     ef = [int(m.group(1)) for s in vues for m in [re.search(r"hnsw\.ef_search\s*=\s*(\d+)", s)] if m]
