@@ -85,6 +85,19 @@ async def relancer_extraction(
             detail=f"Fichier source introuvable : {doc.chemin}",
         )
 
+    # Garde anti double-clic : une extraction déjà en file (ou en cours) pour ce document est réutilisée.
+    existant = (await db.execute(
+        select(Job.id).where(Job.type == "extraction", Job.document_id == doc.id,
+                             Job.statut.in_(("pending", "running"))).order_by(Job.created_at).limit(1)
+    )).scalar_one_or_none()
+    if existant is not None:
+        return {
+            "document_id": document_id,
+            "job_id": str(existant),
+            "statut": "en_attente",
+            "message": f"Extraction de '{doc.nom}' déjà en file",
+        }
+
     # Job durable (worker), lié au document : survit au redémarrage.
     job_id = await job_worker.enqueue(
         db, "extraction", {"fichier": doc.chemin, "source": doc.source}, document_id=doc.id)

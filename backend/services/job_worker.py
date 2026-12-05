@@ -1419,6 +1419,14 @@ async def reprendre_orphelins() -> tuple[int, int]:
     """
     Remet en attente les jobs restés `running` après un crash. Renvoie (remis, abandonnés).
 
+    ⚠️ HYPOTHÈSE : UN SEUL processus worker actif à la fois (le conteneur `worker` dédié, ou l'API avec
+    `RUN_WORKER=true` — jamais les deux). Le verrou d'avis protège de la concurrence, PAS de la
+    succession : un second processus qui démarre plus tard remettrait en attente des jobs réellement en
+    cours dans le premier (double traitement, usure de `MAX_REPRISES`). Aucun signal par job n'est
+    exploitable pour l'éviter : `jobs` n'a pas de date de dernière activité, et le battement du worker
+    (`battement_worker`) est global — s'y fier empêcherait aussi la reprise après un crash suivi d'un
+    redémarrage immédiat (battement encore récent).
+
     PostgreSQL : sous verrou d'avis TRANSACTIONNEL — un seul process (API ou worker) fait la reprise.
     SQLite (tests, mono-processus) : sans verrou. Au-delà de `MAX_REPRISES`, le job est déclaré
     `failed` au lieu d'être relancé en boucle (un job qui fait tomber le worker le bloquerait).

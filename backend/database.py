@@ -42,6 +42,13 @@ def parametres_moteur(cfg) -> dict:
         kwargs["pool_size"] = cfg.db_pool_size
         kwargs["max_overflow"] = cfg.db_max_overflow
         kwargs["pool_pre_ping"] = True  # Vérifier la connexion avant chaque utilisation
+        if "asyncpg" in cfg.database_url:
+            # Keepalive TCP côté serveur : une connexion tenue longtemps SANS trafic (verrou Tika partagé,
+            # jusqu'à 10 min ; transcription, 1 h) ne doit pas être coupée par un pare-feu / conntrack
+            # intermédiaire (le LXC et la base sont sur des réseaux Docker distincts). Réglages
+            # utilisateur de PostgreSQL, posés au démarrage de la session.
+            kwargs["connect_args"] = {"server_settings": {
+                "tcp_keepalives_idle": "60", "tcp_keepalives_interval": "10", "tcp_keepalives_count": "5"}}
     return kwargs
 
 

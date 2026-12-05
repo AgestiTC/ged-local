@@ -6,6 +6,11 @@ d'un fichier. Étape 12 : plus de BackgroundTask — `extraire_fichier` est appe
 durable `extraction` (`job_handlers.handler_extraction`), exécuté par le worker ; le statut du job, les
 reprises après crash et les échecs sont gérés par `job_worker`, pas ici.
 
+Coût connu : la session `AsyncSessionLocal` de `extraire_fichier` reste ouverte pendant l'attente du
+verrou Tika et l'appel Tika (`process_file` / `process_zip` exigent la session dès le départ pour
+dédoublonner par hash), en plus de la connexion tenue par le verrou : 2 connexions par job d'extraction,
+bornées par `CONCURRENCE_DEPOT` (2) → au plus 4 connexions pour la classe dépôt.
+
 Cible de patch unique pour les tests : `services.extraction_factory.creer_service_extraction`.
 Les imports de services lourds restent DANS la fonction (pas de cycle au chargement).
 """

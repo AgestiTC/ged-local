@@ -670,3 +670,10 @@ class TestReportAtomique:
             await db.commit()
         assert await jw._gerer_incident_passager(jid, "ia_embed", PASSAGER_FICTIF(), False) == "ignore"
         assert (await lire(fabrique, jid)).statut == "cancelled"
+
+
+class TestHypotheseUnSeulWorker:
+    def test_l_hypothese_est_documentee_en_tete_de_reprendre_orphelins(self):
+        """Pas de signal par job pour distinguer un orphelin d'un job en cours ailleurs : l'hypothèse
+        « un seul processus worker » doit rester écrite là où on est tenté de la contourner."""
+        assert "UN SEUL processus worker" in jw.reprendre_orphelins.__doc__
