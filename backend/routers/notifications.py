@@ -73,7 +73,7 @@ async def lister(request: Request, limite: int = Query(default=30, ge=1, le=200)
     qui = _qui(request)
     mails = None
     if qui is not None:
-        from routers.mail import compteurs_entete
+        from services.mail.vues import compteurs_entete
         try:
             mails = await compteurs_entete(db, qui.id, sans_lettres)
         except Exception as exc:  # noqa: BLE001 — le compteur des mails ne doit jamais faire taire la cloche

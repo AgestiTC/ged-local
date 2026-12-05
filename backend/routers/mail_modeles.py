@@ -19,7 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from database import get_db
 from models.mail import MailModele
-from routers.mail import exiger_utilisateur
+from services.acces import exiger_utilisateur_mail as exiger_utilisateur
 from services.mail import modeles
 
 router = APIRouter()

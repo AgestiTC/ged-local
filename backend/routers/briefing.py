@@ -30,7 +30,7 @@ from database import get_db
 from logger import get_logger
 from models.briefing import BriefingAcces
 from models.rappels import RappelVocal
-from routers.dav import exiger_utilisateur
+from services.acces import exiger_utilisateur
 from services import briefing, jetons_api, rappels_vocaux
 
 log = get_logger(__name__)

@@ -20,10 +20,8 @@ DOSSIERS_METIER = ("services", "utils", "models", "connectors")
 
 # (fichier relatif, module routeur importé) encore tolérés — à vider d'ici le lot F.
 EXCEPTIONS_SERVICES: frozenset = frozenset({
-    ('services/acces.py', 'routers.auth'),
     ('services/agenda/jalons.py', 'routers.dossiers'),
     ('services/alertes_jalons.py', 'routers.dossiers'),
-    ('services/briefing.py', 'routers.mail'),
     ('services/compare_jobs.py', 'routers.compare'),
     ('services/dossiers_ged.py', 'routers.documents'),
     ('services/rapport_jobs.py', 'routers.generate'),
@@ -31,24 +29,11 @@ EXCEPTIONS_SERVICES: frozenset = frozenset({
     ('services/regroupement_jobs.py', 'routers.generate'),
 })
 EXCEPTIONS_ROUTEURS: frozenset = frozenset({
-    ('routers/agenda.py', 'routers.dav'),
-    ('routers/briefing.py', 'routers.dav'),
     ('routers/compare.py', 'routers.export'),
     ('routers/conges.py', 'routers.dossiers'),
-    ('routers/contacts.py', 'routers.dav'),
-    ('routers/contacts.py', 'routers.mail'),
     ('routers/emploi_domicile_contrats.py', 'routers.dossiers'),
     ('routers/emploi_domicile_journal.py', 'routers.emploi_domicile_contrats'),
     ('routers/emploi_domicile_visites.py', 'routers.dossiers'),
-    ('routers/inventaire.py', 'routers.auth'),
-    ('routers/mail_depuis.py', 'routers.mail'),
-    ('routers/mail_depuis.py', 'routers.mail_reponse'),
-    ('routers/mail_modeles.py', 'routers.mail'),
-    ('routers/mail_pieces.py', 'routers.mail'),
-    ('routers/mail_reponse.py', 'routers.mail'),
-    ('routers/notifications.py', 'routers.mail'),
-    ('routers/rappels.py', 'routers.dav'),
-    ('routers/taches.py', 'routers.dav'),
     ('routers/templates.py', 'routers.export'),
 })
 

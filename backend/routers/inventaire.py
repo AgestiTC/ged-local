@@ -25,7 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from database import get_db
 from logger import get_logger
 from models.auth import Utilisateur
-from routers.auth import admin_identifie
+from services.acces import admin_identifie
 from services import job_worker, runtime_config
 from services.rangement import agent as agent_poste
 from services.rangement import carte, emplacement_smb, postes, reglages, service

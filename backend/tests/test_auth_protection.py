@@ -478,8 +478,8 @@ class TestEchecFerme:
         async def boom(*a, **k):
             raise RuntimeError("base indisponible")
 
-        from routers import auth as auth_router
-        monkeypatch.setattr(auth_router, "_session_valide", boom)
+        from services import session_auth
+        monkeypatch.setattr(session_auth, "session_valide", boom)
         for chemin in ("/api/prompts", "/api/system/config"):
             r = await client.get(chemin, headers=cookie(jeton))
             assert r.status_code in (401, 503), chemin
@@ -501,8 +501,8 @@ class TestEchecFerme:
         async def boom(*a, **k):
             raise RuntimeError("x")
 
-        from routers import auth as auth_router
-        monkeypatch.setattr(auth_router, "_session_valide", boom)
+        from services import session_auth
+        monkeypatch.setattr(session_auth, "session_valide", boom)
         assert (await client.get("/healthz")).status_code == 200
         assert (await client.get("/api/version")).status_code == 200
 

@@ -19,7 +19,7 @@ from database import get_db
 from logger import get_logger
 from models.mail import MailCompte, MailMessage, MailPiece
 from models.scan import ScanProfil
-from routers.mail import exiger_utilisateur
+from services.acces import exiger_utilisateur_mail as exiger_utilisateur
 from services import scan_proposition, scan_service
 from services.mail import pieces
 

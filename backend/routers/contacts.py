@@ -21,7 +21,7 @@ from database import get_db
 from logger import get_logger
 from models.contacts import ContactCache
 from models.dav import DavCompte
-from routers.dav import exiger_utilisateur
+from services.acces import exiger_utilisateur
 from services import crypto
 from services.contacts import doublons, liens, synchro
 from services.dav import carnet, vcard
@@ -158,7 +158,7 @@ async def liens_du_contact(cid: str, db: AsyncSession = Depends(get_db), qui=Dep
     from models.dossier import DossierThematique
     from models.emploi_domicile import Intervenant
     from models.mail import MailCompte, MailMessage
-    from routers.mail import vue_principale
+    from services.mail.vues import vue_principale
 
     c, _compte = await _le_mien(db, cid, qui)
     cle = liens.cles(c.emails, c.telephones)
