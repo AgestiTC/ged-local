@@ -45,8 +45,9 @@ export default function SmbFolderPicker({ source, onPick, onClose, libelleBouton
         fil={fil}
         onAller={aller}
         actions={choix && (
-          <button type="button" onClick={() => onPick(choix[0], choix[1], choix[2])}
-            className="flex items-center gap-1 shrink-0 text-xs px-2.5 py-1 rounded-md bg-blue-600 text-white hover:bg-blue-700">
+          <button type="button" onClick={() => onPick(choix[0], choix[1], choix[2])} disabled={chargement}
+            title={chargement ? 'Chargement en cours…' : undefined}
+            className="flex items-center gap-1 shrink-0 text-xs px-2.5 py-1 rounded-md bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50 disabled:cursor-wait">
             <Check size={13} /> {libelleBouton}
           </button>
         )}

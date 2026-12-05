@@ -173,7 +173,7 @@ export default function PartagesSource({ source }: { source: Source }) {
             <p className="text-xs text-amber-700 mb-1">{tableau.erreur_nas} La liste vient des réglages et de l'index.</p>
           )}
           <TableauDossiers<LignePartage>
-            lignes={lignes} colonnes={colonnes} compact titrePart="Part des fiches"
+            lignes={lignes} colonnes={colonnes} compact titrePart="Part des fiches" texteVide="Aucun partage connu pour cette source."
             sousNom={l => {
               const p = l.p
               const enPanne = p.suivi && p.etat === 'injoignable'
