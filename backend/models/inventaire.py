@@ -8,7 +8,7 @@ dans la base de Matothèque (plan `docs/plan-integration-rangement-mails.md`, é
 sur des index partiels, un index `text_pattern_ops`, un index couvrant (`INCLUDE`), des unicités
 sur expression et des réglages de stockage — rien de cela ne s'exprime sous SQLite, où tourne la
 suite de tests. Les tables ne sont donc PAS dans `Base.metadata` : `create_all` les ignore, et
-c'est `appliquer_schema` (appelée par `database.init_db`, PostgreSQL seulement) qui les crée.
+c'est `appliquer_schema` (appelée au démarrage par `migrations.permanentes`, PostgreSQL seulement) qui les crée.
 La logique se teste avec le dépôt en mémoire (`tests/fakes/depot_memoire.py`), les requêtes sur
 un vrai PostgreSQL (`tests/test_inventaire_depot.py`, variable `INVENTAIRE_TEST_DATABASE_URL`).
 

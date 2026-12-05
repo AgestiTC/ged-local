@@ -2,7 +2,7 @@
 Sauvegarde de la base — pg_dump (manuel + AUTO planifié par le worker).
 =======================================================================
 Crée un dump PostgreSQL (format custom `-Fc`) dans `storage/backups/` (monté hors conteneur
-via `BACKUP_DIR`). L'auto est planifié dans `job_worker._backup_scheduler`.
+via `BACKUP_DIR`). L'auto est planifié dans `scheduler.sauvegarde._backup_scheduler`.
 
 RESTAURATION — depuis la v1.228.0 (25/11/2026), l'image embarque `postgresql-client-16`, la même
 version majeure que le serveur : un dump récent se restaure par le conteneur *postgres* lui-même :

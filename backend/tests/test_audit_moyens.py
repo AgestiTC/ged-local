@@ -121,7 +121,7 @@ async def test_upload_au_dela_du_plafond_refuse_sans_rien_laisser(client, tmp_pa
     ("ftp://nas.maison.fr", True),
 ])
 def test_sonde_de_liens_bornee(url, refuse):
-    from routers.system import _cible_interdite
+    from routers.system_internet import _cible_interdite
     assert (_cible_interdite(url) is not None) is refuse
 
 

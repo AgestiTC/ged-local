@@ -110,7 +110,7 @@ async def dossiers_surveilles(db: AsyncSession = Depends(get_db)) -> dict:
     sous la forme de chemins d'arbre. Sert à poser le même repère visuel dans chaque explorateur
     (« Parcourir », « Dossiers indexés »…) sans que chacun refasse le calcul.
     """
-    from services.job_worker import cle_dossier, intervalle_dossier
+    from services.scheduler.synchro import cle_dossier, intervalle_dossier
 
     sources = (await db.execute(
         select(Source).where(Source.actif.is_(True), Source.type.in_(("smb", "local")), Source.usage == USAGE_GED)
@@ -136,7 +136,7 @@ async def lire_sync_dossiers(source_id: str, db: AsyncSession = Depends(get_db))
     son réglage propre (`minutes`, null = suit la source), l'intervalle réellement appliqué et la
     date de sa dernière synchro. Sert au réglage dans « Dossiers indexés ».
     """
-    from services.job_worker import cle_dossier, etats_synchro, intervalle_dossier
+    from services.scheduler.synchro import cle_dossier, etats_synchro, intervalle_dossier
 
     src = await _get(db, source_id)
     if src.type not in ("smb", "local"):       # connecteurs cloud : pas de synchro par dossier

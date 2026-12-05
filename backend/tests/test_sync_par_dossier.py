@@ -14,7 +14,7 @@ from httpx import ASGITransport, AsyncClient
 
 from models.document import Document
 from models.source import Source
-from services.job_worker import cle_dossier, dossiers_dus, intervalle_dossier
+from services.scheduler.synchro import cle_dossier, dossiers_dus, intervalle_dossier
 
 MAINTENANT = datetime(2026, 10, 9, 12, 0, tzinfo=timezone.utc)
 SCOPES = [{"partage": "home", "chemin": "/[02-données]"},

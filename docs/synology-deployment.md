@@ -193,9 +193,7 @@ Les 4 conteneurs doivent passer au vert : `postgres` → `tika` → `backend` �
 
 **Container Manager** → `docflow_backend` → **Terminal** :
 
-```bash
-alembic upgrade head
-```
+Le schéma se met à jour seul au démarrage du backend (`backend/migrations/`).
 
 ---
 
@@ -224,7 +222,7 @@ docker push git.agesti.fr/tclement/docflow-frontend:latest
 ```
 Puis sur le NAS : **Container Manager** → **Projet** → `docflow` → **Arrêter** → **Mettre à jour** → **Démarrer**.
 
-Si une migration est nécessaire : Terminal `docflow_backend` → `alembic upgrade head`.
+Les migrations de schéma sont jouées seules au démarrage du backend.
 
 ---
 
@@ -307,7 +305,7 @@ chmod 700 /volume1/docker/docflow/data/postgres/
 1. **Container Manager** → **Projet** → `docflow` → **Arrêter**
 2. **File Station** → Vider `data/postgres/` et `storage/uploads/`
 3. **Démarrer** le projet
-4. Terminal `docflow_backend` → `alembic upgrade head`
+4. Le backend recrée le schéma seul au démarrage
 
 ---
 

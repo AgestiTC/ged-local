@@ -35,8 +35,8 @@ class TestMotif:
 @pytest.mark.asyncio
 async def test_la_liste_des_modeles_dit_pourquoi_ollama_est_injoignable(client):
     """La route ne renvoie plus « Ollama injoignable : » tout court."""
-    from routers import system
-    with patch.object(system, "OllamaService") as ollama:
+    from routers import system_modeles
+    with patch.object(system_modeles, "OllamaService") as ollama:
         ollama.return_value.list_models_detailed = AsyncMock(side_effect=httpx.ConnectTimeout(""))
         r = await client.get("/api/system/models")
     assert r.status_code == 503

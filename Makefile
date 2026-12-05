@@ -7,7 +7,7 @@
         up down logs logs-backend logs-frontend build restart \
         test test-backend test-frontend test-frontend-coverage \
         test-e2e test-e2e-ui test-e2e-mocked \
-        migrate migrate-create migrate-history migrate-current migrate-downgrade \
+        migrate \
         dev dev-backend dev-frontend install install-playwright \
         lint lint-backend lint-frontend format format-backend typecheck \
         seed shell-backend shell-db health \
@@ -106,25 +106,9 @@ test-e2e-mocked: ## Lance uniquement les tests E2E mockés (sans backend)
 
 # ── Base de données ───────────────────────────────────────────────────────────
 
-migrate: ## Applique les migrations Alembic en attente
+migrate: ## Joue les migrations numérotées en attente (backend/migrations/)
 	@echo "$(BLUE)▶ Migration base de données$(RESET)"
-	$(BACKEND) alembic upgrade head
-
-migrate-create: ## Crée une nouvelle migration (usage: make migrate-create MSG="description")
-	@if [ -z "$(MSG)" ]; then \
-		echo "Erreur : fournir un message avec MSG=\"description\""; \
-		exit 1; \
-	fi
-	$(BACKEND) alembic revision --autogenerate -m "$(MSG)"
-
-migrate-history: ## Affiche l'historique des migrations
-	$(BACKEND) alembic history --verbose
-
-migrate-current: ## Affiche la migration courante
-	$(BACKEND) alembic current
-
-migrate-downgrade: ## Annule la dernière migration
-	$(BACKEND) alembic downgrade -1
+	$(BACKEND) python -c "import asyncio; from database import init_db; asyncio.run(init_db())"
 
 # ── Développement ─────────────────────────────────────────────────────────────
 

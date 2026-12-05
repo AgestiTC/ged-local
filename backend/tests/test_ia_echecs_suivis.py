@@ -15,7 +15,7 @@ import pytest
 from models.document import Document
 from models.job import Job
 from models.metadata import MetadonneeIA
-from routers.documents import ECHECS_ENRICH_MAX
+from services.job_handlers import ECHECS_ENRICH_MAX
 from services import diagnostic_ia as diag
 from services import job_handlers
 from config import get_settings
@@ -81,7 +81,7 @@ class TestJournalEchecsRepetes:
     async def test_lot_journalise_les_ecartes(self, client, db_session):
         await _base(db_session, {"jamais.pdf": 0, "chronique.pdf": ECHECS_ENRICH_MAX})
         with patch("services.job_worker.enqueue", new=AsyncMock()), \
-             patch("routers.documents.log") as log:
+             patch("routers.documents_maintenance.log") as log:
             await client.post("/api/documents/reenrich-batch")
 
         kwargs = log.warning.call_args.kwargs
@@ -93,7 +93,7 @@ class TestJournalEchecsRepetes:
     async def test_rien_a_ecarter_rien_a_journaliser(self, client, db_session):
         await _base(db_session, {"jamais.pdf": 0, "une-fois.pdf": 1})
         with patch("services.job_worker.enqueue", new=AsyncMock()), \
-             patch("routers.documents.log") as log:
+             patch("routers.documents_maintenance.log") as log:
             await client.post("/api/documents/reenrich-batch")
         log.warning.assert_not_called()
 

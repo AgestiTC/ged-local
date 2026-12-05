@@ -31,7 +31,7 @@ from routers import mail_reponse as mail_reponse_router
 from routers import mail_depuis as mail_depuis_router
 from routers import mail_modeles as mail_modeles_router
 from routers import documents_erreurs as documents_erreurs_router
-from routers import assistant, audit, briefing, bookstack, compare, conges, connectors, corbeille, documents, dossiers, duplicates, emploi_domicile, emploi_domicile_contrats, emploi_domicile_journal, emploi_domicile_visites, export, extract, fiscalite, folders, generate, huggingface, jobs, links, maison, musique, organize, passerelle, projets, video, presentations, prompts, rapports, regroupements, scan, search, sources, system, templates, upload, wiki
+from routers import assistant, audit, briefing, bookstack, compare, conges, connectors, corbeille, documents, documents_explorateur, documents_maintenance, dossiers, dossiers_planning, dossiers_veille, duplicates, emploi_domicile, emploi_domicile_contrats, emploi_domicile_journal, emploi_domicile_visites, export, extract, fiscalite, folders, generate, huggingface, jobs, links, maison, musique, organize, passerelle, projets, video, presentations, prompts, rapports, regroupements, scan, search, sources, system, system_ia, system_modeles, system_services, system_internet, system_logs, templates, upload, wiki
 from services.ollama_service import ErreurGeco, OllamaService
 from services.tika_service import TikaService
 
@@ -316,6 +316,10 @@ app.include_router(auth.router,       prefix=API_PREFIX, tags=["Authentification
 app.include_router(compare.router,    prefix=API_PREFIX, tags=["Comparatif"])
 app.include_router(upload.router,     prefix=API_PREFIX, tags=["Upload"])
 app.include_router(extract.router,    prefix=API_PREFIX, tags=["Extraction"])
+# ⚠️ ORDRE : les routes fixes (/documents/tree, /dossiers, /groups, /stats, /purge-duplicates…) AVANT
+# `documents`, dont `/documents/{document_id}` les avalerait (garde-fou : tests/test_routes_resolution.py).
+app.include_router(documents_explorateur.router, prefix=API_PREFIX, tags=["Documents"])
+app.include_router(documents_maintenance.router, prefix=API_PREFIX, tags=["Documents"])
 app.include_router(documents.router,  prefix=API_PREFIX, tags=["Documents"])
 app.include_router(duplicates.router, prefix=API_PREFIX, tags=["Doublons"])
 app.include_router(links.router,      prefix=API_PREFIX, tags=["Liens"])
@@ -334,6 +338,8 @@ app.include_router(sources.router,    prefix=API_PREFIX, tags=["Sources"])
 app.include_router(connectors.router, prefix=API_PREFIX, tags=["Connecteurs"])
 app.include_router(regroupements.router, prefix=API_PREFIX, tags=["Regroupements"])
 app.include_router(dossiers.router,    prefix=API_PREFIX, tags=["Dossiers"])
+app.include_router(dossiers_veille.router,   prefix=API_PREFIX, tags=["Dossiers"])
+app.include_router(dossiers_planning.router, prefix=API_PREFIX, tags=["Dossiers"])
 app.include_router(maison.router,     prefix=API_PREFIX, tags=["Maison"])
 app.include_router(fiscalite.router,  prefix=API_PREFIX, tags=["Fiscalité"])
 app.include_router(emploi_domicile.router, prefix=API_PREFIX, tags=["Emploi à domicile"])
@@ -349,6 +355,11 @@ app.include_router(bookstack.router,  prefix=API_PREFIX, tags=["BookStack"])
 app.include_router(wiki.router,       prefix=API_PREFIX, tags=["Wiki"])
 app.include_router(prompts_systeme.router, prefix=API_PREFIX, tags=["Prompts système"])
 app.include_router(system.router,     prefix=API_PREFIX, tags=["Système"])
+app.include_router(system_ia.router, prefix=API_PREFIX, tags=["Système"])
+app.include_router(system_modeles.router, prefix=API_PREFIX, tags=["Système"])
+app.include_router(system_services.router, prefix=API_PREFIX, tags=["Système"])
+app.include_router(system_internet.router, prefix=API_PREFIX, tags=["Système"])
+app.include_router(system_logs.router, prefix=API_PREFIX, tags=["Système"])
 app.include_router(jobs.router,       prefix=API_PREFIX, tags=["Jobs"])
 app.include_router(huggingface.router, prefix=API_PREFIX, tags=["HuggingFace"])
 app.include_router(passerelle.router, prefix=API_PREFIX, tags=["Passerelle"])

@@ -6,6 +6,48 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.304.0] — 2026-12-05 — Monolithes découpés, migrations numérotées
+
+### Changé (architecture, aucun changement d'écran, aucun chemin d'API modifié)
+- **Le schéma de base est tenu par des migrations numérotées** (`backend/migrations/0001_…` à `0013_…`,
+  table `schema_migrations`) à la place des 494 lignes rejouées à chaque démarrage par `init_db`, et
+  **Alembic est retiré** (jamais utilisé en pratique). Au premier démarrage, les 13 migrations tournent une fois
+  sur la base existante : elles lisent le catalogue et ne font **aucun ALTER ni CREATE INDEX** (mesuré 0,45 s) ;
+  ensuite plus rien. Un seul processus migre à la fois (verrou en base, 150 s d'attente au plus, les autres
+  démarrent sans bloquer) ; une migration qui échoue n'est pas enregistrée et repart au démarrage suivant.
+  Le remplissage du `tsv` des métadonnées est borné à 30 s par démarrage (résumable).
+- **Le worker est découpé** : `services/scheduler/` porte les 14 planificateurs dans une liste ordonnée (une
+  fabrique par fichier), `services/job_politique.py` la politique pure (classes, budgets, priorités) et
+  `services/purges.py` les purges ; `job_worker.py` passe de 1 579 à 728 lignes. Correction au passage :
+  l'arrêt du worker oubliait d'annuler les planificateurs mails, contacts, agendas et tâches ; il les
+  annule tous désormais. Le verrou d'avis des requêtes préparées passe de 771038 à 771039
+  (il partageait sa clé avec l'ancienne migration du `tsv`).
+- **Routeurs découpés à plat** : `system.py` (1 485 l.) → `system.py` + `system_ia`, `system_modeles`,
+  `system_services` (testeurs en table), `system_internet`, `system_logs` ; `documents.py` →
+  `documents_explorateur` + `documents_maintenance` + CRUD ; `dossiers.py` → `dossiers` + `dossiers_veille` +
+  `dossiers_planning`. Les 506 routes sont identiques (OpenAPI comparé avant/après).
+- **Quatre fonctions de plus de 150 lignes découpées** à comportement identique : `extraction.process_file`,
+  `_enrich_sans_usage`, le générateur de contrat (sortie figée octet pour octet par 5 fichiers de référence
+  fictifs) et `diagnostic_ia.analyser`.
+- **Deux gardes de non-régression** : `tests/test_routes_resolution.py` (chaque route résout vers elle-même,
+  nombre figé) et `tests/test_longueur_fonctions.py` (plafonds 800 l./fichier, 150 l./fonction, avec cliquet
+  sur les 6 fichiers encore tolérés : extraction, grille_analyse, job_handlers, ollama_service,
+  routers/inventaire, routers/emploi_domicile_visites).
+
+### Après déploiement
+- Rien à faire. Contrôle possible : journaux du backend au démarrage (13 lignes « Migration appliquée »,
+  aucun ALTER) et `SELECT nom, duree_ms FROM schema_migrations`. Toute future modification du schéma = un
+  nouveau fichier `backend/migrations/NNNN_….py` (plus de DDL dans `database.py`).
+- `scripts/init-db.sql` reste monté comme amorce des bases neuves ; le schéma courant est tenu par les migrations.
+
+### Pour les développeurs
+- Les tests patchent désormais `routers.system_modeles.*`, `routers.system_services.*`,
+  `routers.documents_maintenance.*`, `services.scheduler.synchro.*`, `services.scheduler.requetes.*`,
+  `services.purges.*`. `job_worker` ré-exporte la politique (`classe_tache`, `CONCURRENCE_*`, `priorite`…).
+  `make migrate` lance `init_db`. Plan : étape 14, fin de l'épic (restent les « bis »).
+
+---
+
 ## [v1.303.0] — 2026-12-05 — L'extraction passe par le worker durable
 
 ### Changé

@@ -20,7 +20,7 @@
 #
 # Démarrage :
 #   docker compose -f docker-compose.proxmox.yml up -d
-#   docker exec docflow_backend alembic upgrade head
+#   (le schéma se met à jour seul au démarrage du backend : backend/migrations/)
 #
 # Clé Fernet en SECRET Docker (OPTIONNEL, recommandé) — sans lui, la clé reste dans storage/.secret.key
 # (repli, écrite en 0600), donc dans le MÊME volume que les sauvegardes. Procédure de migration, à faire

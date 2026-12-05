@@ -11,7 +11,6 @@ python-multipart==0.0.34         # >= 0.0.18 (CVE-2024-53981) et correctifs 2026
 # --- Base de données ---
 sqlalchemy[asyncio]==2.0.30
 asyncpg==0.29.0                  # Driver PostgreSQL async
-alembic==1.13.1                  # Migrations DB
 pgvector==0.3.2                  # Support vecteurs pgvector
 
 # --- Validation & configuration ---

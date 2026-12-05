@@ -39,7 +39,6 @@ docker login git.agesti.fr                   # user AgestiTC + token read:packag
 
 # Démarrage
 docker compose -f docker-compose.proxmox.yml up -d
-docker exec docflow_backend alembic upgrade head    # migrations (1re fois)
 ```
 
 Accès : `http://<IP-VM>:3003` (app) · `http://<IP-VM>:8000/docs` (API).
@@ -88,8 +87,8 @@ docker compose -f docker-compose.proxmox.yml pull
 docker compose -f docker-compose.proxmox.yml up -d
 ```
 
-> Le schéma est créé/complété par le backend au démarrage (`create_all`). **Ne pas lancer
-> `alembic upgrade`** : les migrations sont vestigiales et échoueraient (`relation ... already exists`).
+> Le schéma est créé/complété par le backend au démarrage (`create_all`, puis les migrations numérotées
+> de `backend/migrations/`) : aucune commande de migration à lancer.
 
 > Prérequis : les images `git.agesti.fr/agestitc/docflow-{backend,frontend}` doivent
 > exister dans le registre Gitea — build/push manuel depuis Windows

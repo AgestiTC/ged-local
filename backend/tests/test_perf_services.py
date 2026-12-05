@@ -30,8 +30,8 @@ async def _lent_ok(*_a, **_k) -> str:
 async def test_les_sondes_de_services_partent_en_parallele():
     from main import app
 
-    with patch("routers.system.TikaService.check_health", _lent_true), \
-         patch("routers.system._etat_service", _lent_ok), \
+    with patch("routers.system_services.TikaService.check_health", _lent_true), \
+         patch("routers.system_services._etat_service", _lent_ok), \
          patch("services.clamav_service.check_health", _lent_true), \
          patch("services.bookstack_service.BookStackService.configured", True), \
          patch("services.bookstack_service.BookStackService.check_health", _lent_true), \
@@ -59,9 +59,9 @@ async def test_une_sonde_bloquee_ne_condamne_pas_les_autres(monkeypatch):
         await asyncio.sleep(30)
         return True
 
-    monkeypatch.setattr("routers.system.SONDE_DELAI_MAX_S", 0.5)
-    with patch("routers.system.TikaService.check_health", _lent_true), \
-         patch("routers.system._etat_service", _lent_ok), \
+    monkeypatch.setattr("routers.system_services.SONDE_DELAI_MAX_S", 0.5)
+    with patch("routers.system_services.TikaService.check_health", _lent_true), \
+         patch("routers.system_services._etat_service", _lent_ok), \
          patch("services.clamav_service.check_health", _lent_true), \
          patch("services.bookstack_service.BookStackService.configured", True), \
          patch("services.bookstack_service.BookStackService.check_health", _lent_true), \
@@ -121,7 +121,7 @@ async def test_conservation_du_journal_d_audit(db_session, test_engine, monkeypa
     from sqlalchemy.ext.asyncio import async_sessionmaker
 
     from models.audit import AuditEvent
-    from services import job_worker, runtime_config
+    from services import purges, runtime_config
 
     maintenant = datetime.now(timezone.utc)
     for age in (1, 29, 45):
@@ -130,9 +130,9 @@ async def test_conservation_du_journal_d_audit(db_session, test_engine, monkeypa
     await db_session.commit()
 
     monkeypatch.setitem(runtime_config._overrides, "audit_retention_jours", jours)
-    with patch("services.job_worker.AsyncSessionLocal",
+    with patch("services.purges.AsyncSessionLocal",
                async_sessionmaker(test_engine, expire_on_commit=False)):
-        supprimes = await job_worker._purger_audit_ancien()
+        supprimes = await purges.purger_audit_ancien()
 
     reste = (await db_session.execute(select(func.count()).select_from(AuditEvent))).scalar_one()
     assert reste == restants and supprimes == 3 - restants
@@ -143,7 +143,7 @@ async def test_la_sonde_ollama_se_nomme_aupres_de_la_passerelle(monkeypatch):
     """Sans `X-AI-Project`, l'AIGUILLEUR comptait 518 sondes anonymes par nuit (29/09/2026)."""
     import httpx
 
-    from routers.system import _etat_service
+    from routers.system_services import _etat_service
     from services.ollama_service import entetes_projet
 
     monkeypatch.setattr(get_settings(), "ai_project", "ged-local")

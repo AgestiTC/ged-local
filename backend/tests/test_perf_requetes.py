@@ -281,12 +281,16 @@ def test_index_lourds_declares():
 
 def test_aucun_index_non_concurrent_nouveau_au_demarrage():
     """Les index de l'étape 15 sont créés par le worker (CONCURRENTLY), jamais par `init_db`."""
-    src = (RACINE / "database.py").read_text(encoding="utf-8")
-    for nom in ("idx_jobs_pending_ordre", "idx_documents_date_import", "idx_documents_nom_trgm",
-                "idx_embeddings_small_a_remplir", "idx_reorg_moves_document"):
-        for ligne in src.splitlines():
-            if nom in ligne and "CREATE" in ligne:
-                assert "CONCURRENTLY" in ligne, ligne
+    sources = [RACINE / "database.py", *sorted((RACINE / "migrations").glob("*.py"))]
+    for fichier in sources:
+        src = fichier.read_text(encoding="utf-8")
+        if fichier.name == "database.py":
+            continue   # INDEX_LOURDS y vit : ses lignes sont CONCURRENTLY, vérifiées par le test voisin
+        for nom in ("idx_jobs_pending_ordre", "idx_documents_date_import", "idx_documents_nom_trgm",
+                    "idx_embeddings_small_a_remplir", "idx_reorg_moves_document"):
+            for ligne in src.splitlines():
+                if nom in ligne and "CREATE" in ligne:
+                    assert "CONCURRENTLY" in ligne, (fichier.name, ligne)
 
 
 def test_index_fk_vers_documents_declares():
@@ -298,7 +302,7 @@ def test_index_fk_vers_documents_declares():
 
 
 def test_colonne_texte_len_garantie():
-    src = (RACINE / "database.py").read_text(encoding="utf-8")
+    src = (RACINE / "migrations" / "0008_colonnes_garanties.py").read_text(encoding="utf-8")
     assert '"texte_len"' in src
 
 
@@ -401,7 +405,7 @@ def test_reglages_texte_len_par_defaut():
 async def test_preparer_requetes_s_abstient_sans_le_verrou(monkeypatch):
     from types import SimpleNamespace
     import database
-    from services import job_worker
+    from services.scheduler import requetes
 
     class _Res:
         def scalar(self):
@@ -421,11 +425,11 @@ async def test_preparer_requetes_s_abstient_sans_le_verrou(monkeypatch):
     async def _interdit(*a, **k):
         raise AssertionError("travail lancé sans le verrou")
 
-    monkeypatch.setattr(job_worker, "engine", SimpleNamespace(dialect=SimpleNamespace(name="postgresql")))
-    monkeypatch.setattr(job_worker, "AsyncSessionLocal", lambda: _Session())
+    monkeypatch.setattr(requetes, "engine", SimpleNamespace(dialect=SimpleNamespace(name="postgresql")))
+    monkeypatch.setattr(requetes, "AsyncSessionLocal", lambda: _Session())
     monkeypatch.setattr(database, "creer_index_lourds", _interdit)
     monkeypatch.setattr(database, "remplir_texte_len", _interdit)
-    await job_worker._preparer_requetes()
+    await requetes._preparer_requetes()
 
 
 async def test_texte_len_inconnu_compte_quand_meme_comme_avec_texte(client, db_session):

@@ -23,6 +23,7 @@ usage « vision » pointant vers un modèle supprimé.
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from datetime import datetime
 
@@ -178,24 +179,18 @@ def _taille_q4(m: dict) -> float | None:
     return round(m["taille_go"] * _BITS_Q4_K_M / bits, 1) if bits else None
 
 
-def analyser(faits: dict, usages: dict[str, str], vram_go: float, modele_epingle: str = "",
-             num_ctx: int = 0) -> list[Constat]:
-    """
-    Applique les règles et rend les constats, du plus grave au moins grave.
-
-    `usages` : {usage: modèle} tel que Matothèque le résout réellement (`model_for`).
-    `vram_go` : VRAM du GPU, saisie par l'utilisateur (Ollama ne l'expose pas).
-    `num_ctx` : contexte que Matothèque envoie à chaque génération (`OLLAMA_NUM_CTX`, 0 = aucun).
-    """
-    constats: list[Constat] = []
-    modeles: list[dict] = faits.get("modeles", [])
-    par_nom = {m["nom"]: m for m in modeles}
+def _epingle_de(modele_epingle: str) -> Callable[[str], bool]:
+    """Fonction `nom -> bool` : ce modèle est-il l'épinglé partagé (comparaison sur le nom sans étiquette) ?"""
     epingle = (modele_epingle or "").split(":")[0].lower()
 
     def _est_epingle(nom: str) -> bool:
         return bool(epingle) and nom.split(":")[0].lower() == epingle
+    return _est_epingle
 
-    # 1. Un usage pointe vers un modèle absent — ce qui a cassé la vision le 15/09/2026.
+
+def _regle_usages_absents(usages: dict[str, str], par_nom: dict, modeles: list[dict]) -> list[Constat]:
+    """1. Un usage pointe vers un modèle absent — ce qui a cassé la vision le 15/09/2026."""
+    constats: list[Constat] = []
     for usage, nom in sorted(usages.items()):
         if not nom or nom in par_nom:
             continue
@@ -213,8 +208,12 @@ def analyser(faits: dict, usages: dict[str, str], vram_go: float, modele_epingle
                 f"« {nom} » n'est plus installé et aucun modèle de la même famille ne peut le "
                 f"remplacer : cet usage échoue.",
                 f"Réinstaller « {nom} » ou choisir un autre modèle pour « {usage} ».", nom))
+    return constats
 
-    # 2. Un usage pointe vers un modèle qui n'a pas la capacité requise.
+
+def _regle_capacites(usages: dict[str, str], par_nom: dict) -> list[Constat]:
+    """2. Un usage pointe vers un modèle qui n'a pas la capacité requise."""
+    constats: list[Constat] = []
     for usage, nom in usages.items():
         m = par_nom.get(nom)
         if not m or not m["analyse_complete"]:
@@ -229,57 +228,67 @@ def analyser(faits: dict, usages: dict[str, str], vram_go: float, modele_epingle
                 "critique", "Usage « embeddings » : modèle inadapté",
                 f"« {nom} » n'est pas un modèle d'embeddings : la recherche sémantique ne peut pas "
                 f"fonctionner.", "Choisir un modèle d'embeddings (qwen3-embedding, nomic-embed…).", nom))
+    return constats
 
-    # 3. Le modèle épinglé partagé (JARVIS / Home Assistant) doit exister.
-    if modele_epingle and not any(_est_epingle(n) for n in par_nom):
+
+def _regle_epingle(modele_epingle: str, par_nom: dict, est_epingle: Callable[[str], bool]) -> list[Constat]:
+    """3. Le modèle épinglé partagé (JARVIS / Home Assistant) doit exister."""
+    constats: list[Constat] = []
+    if modele_epingle and not any(est_epingle(n) for n in par_nom):
         constats.append(Constat(
             "critique", "Modèle épinglé absent",
             f"« {modele_epingle} » est déclaré comme modèle partagé épinglé, mais il n'est pas "
             f"installé : les services qui s'appuient dessus (JARVIS) ne répondent plus.",
             f"Réinstaller « {modele_epingle} » ou corriger OLLAMA_PINNED_MODEL.", modele_epingle))
+    return constats
 
-    for m in modeles:
-        if not m["analyse_complete"]:
-            continue
-        nom, taille = m["nom"], m["taille_go"]
 
-        # 4. Import sans template de chat : le modèle reçoit du texte brut.
-        if not _est_embedding(m) and not m["template_ok"]:
+def _regles_par_modele(m: dict, vram_go: float) -> list[Constat]:
+    """4 à 6, pour UN modèle complètement analysé : template de chat, quantisation, taille face à la VRAM."""
+    constats: list[Constat] = []
+    nom, taille = m["nom"], m["taille_go"]
+
+    # 4. Import sans template de chat : le modèle reçoit du texte brut.
+    if not _est_embedding(m) and not m["template_ok"]:
+        constats.append(Constat(
+            "important", "Importé sans template de chat",
+            f"« {nom} » n'a ni RENDERER/PARSER ni TEMPLATE réel : il reçoit la conversation en "
+            f"texte brut, sans balises de tour ni tokens d'arrêt. Réponses dégradées, arrêts "
+            f"hasardeux — invisible dans un test de débit.",
+            "Recréer le modèle (ollama create) en reprenant RENDERER/PARSER et les PARAMETER du "
+            "modèle officiel de la même famille.", nom))
+
+    # 5. Quantisation lourde sur un modèle qui déborde de la VRAM.
+    q4 = _taille_q4(m)
+    if q4 is not None and taille > vram_go * 0.9:
+        constats.append(Constat(
+            "important", f"Quantisation {m['quantisation']} trop lourde",
+            f"« {nom} » pèse {taille} Go en {m['quantisation']} pour {vram_go:g} Go de VRAM. "
+            f"En Q4_K_M il pèserait ~{q4} Go : moins de couches sur le CPU, nettement plus "
+            f"rapide, pour une perte de qualité faible.",
+            "Installer la variante Q4_K_M du même modèle, la valider, puis supprimer celle-ci.", nom))
+
+    # 6. Taille du modèle face à la VRAM : fatal pour un dense, acceptable pour un MoE.
+    if taille > vram_go:
+        if m["moe"]:
+            actifs = f", {m['experts_actifs']} experts actifs sur {m['experts']}" if m["experts"] else ""
             constats.append(Constat(
-                "important", "Importé sans template de chat",
-                f"« {nom} » n'a ni RENDERER/PARSER ni TEMPLATE réel : il reçoit la conversation en "
-                f"texte brut, sans balises de tour ni tokens d'arrêt. Réponses dégradées, arrêts "
-                f"hasardeux — invisible dans un test de débit.",
-                "Recréer le modèle (ollama create) en reprenant RENDERER/PARSER et les PARAMETER du "
-                "modèle officiel de la même famille.", nom))
-
-        # 5. Quantisation lourde sur un modèle qui déborde de la VRAM.
-        q4 = _taille_q4(m)
-        if q4 is not None and taille > vram_go * 0.9:
+                "info", "MoE plus gros que la VRAM",
+                f"« {nom} » ({taille} Go{actifs}) déborde sur le CPU. C'est un MoE : seule une "
+                f"petite partie des poids travaille à chaque token, l'offload reste supportable.",
+                "Rien d'obligatoire. Activer XMP/EXPO sur la RAM accélère les couches déportées.", nom))
+        else:
             constats.append(Constat(
-                "important", f"Quantisation {m['quantisation']} trop lourde",
-                f"« {nom} » pèse {taille} Go en {m['quantisation']} pour {vram_go:g} Go de VRAM. "
-                f"En Q4_K_M il pèserait ~{q4} Go : moins de couches sur le CPU, nettement plus "
-                f"rapide, pour une perte de qualité faible.",
-                "Installer la variante Q4_K_M du même modèle, la valider, puis supprimer celle-ci.", nom))
+                "important", "Modèle dense plus gros que la VRAM",
+                f"« {nom} » ({taille} Go, dense) ne tient pas dans {vram_go:g} Go : toutes ses "
+                f"couches travaillent à chaque token, celles déportées sur CPU ralentissent tout.",
+                f"Préférer un modèle dense de moins de ~{vram_go * 0.75:.0f} Go ou un MoE.", nom))
+    return constats
 
-        # 6. Taille du modèle face à la VRAM : fatal pour un dense, acceptable pour un MoE.
-        if taille > vram_go:
-            if m["moe"]:
-                actifs = f", {m['experts_actifs']} experts actifs sur {m['experts']}" if m["experts"] else ""
-                constats.append(Constat(
-                    "info", "MoE plus gros que la VRAM",
-                    f"« {nom} » ({taille} Go{actifs}) déborde sur le CPU. C'est un MoE : seule une "
-                    f"petite partie des poids travaille à chaque token, l'offload reste supportable.",
-                    "Rien d'obligatoire. Activer XMP/EXPO sur la RAM accélère les couches déportées.", nom))
-            else:
-                constats.append(Constat(
-                    "important", "Modèle dense plus gros que la VRAM",
-                    f"« {nom} » ({taille} Go, dense) ne tient pas dans {vram_go:g} Go : toutes ses "
-                    f"couches travaillent à chaque token, celles déportées sur CPU ralentissent tout.",
-                    f"Préférer un modèle dense de moins de ~{vram_go * 0.75:.0f} Go ou un MoE.", nom))
 
-    # 7. Modèles chargés : offload, contexte, épinglage.
+def _regles_charges(faits: dict, par_nom: dict, num_ctx: int, est_epingle: Callable[[str], bool]) -> list[Constat]:
+    """7. Modèles chargés : offload, contexte, épinglage."""
+    constats: list[Constat] = []
     for c in faits.get("charges", []):
         m = par_nom.get(c["nom"], {})
         if c["part_gpu"] < 100:
@@ -302,7 +311,7 @@ def analyser(faits: dict, usages: dict[str, str], vram_go: float, modele_epingle
         # appel — et, si c'est le modèle épinglé partagé, rechargé encore par l'autre client.
         if (num_ctx and c["contexte"] and c["contexte"] != num_ctx
                 and not _est_embedding(m or {"capacites": [], "nom": c["nom"]})):
-            if _est_epingle(c["nom"]):
+            if est_epingle(c["nom"]):
                 constats.append(Constat(
                     "important", "Contexte du modèle partagé différent de Matothèque",
                     f"« {c['nom']} » est chargé avec {c['contexte']} tokens de contexte ; Matothèque "
@@ -317,16 +326,20 @@ def analyser(faits: dict, usages: dict[str, str], vram_go: float, modele_epingle
                     f"{num_ctx}. Il sera rechargé au prochain appel de Matothèque.",
                     f"Aligner OLLAMA_CONTEXT_LENGTH (machine Ollama) et OLLAMA_NUM_CTX "
                     f"(Matothèque, {num_ctx}).", c["nom"]))
-        if c["permanent"] and not _est_epingle(c["nom"]):
+        if c["permanent"] and not est_epingle(c["nom"]):
             constats.append(Constat(
                 "conseil", "Modèle maintenu en mémoire en permanence",
                 f"« {c['nom']} » a été chargé avec keep_alive -1 : il garde {c['taille_go']} Go "
                 f"réservés même inutilisé.",
                 "Identifier le client qui l'épingle, ou le décharger (keep_alive 0).", c["nom"]))
+    return constats
 
-    # 8. Modèles installés qu'aucun usage de Matothèque n'appelle.
+
+def _regle_inutilises(usages: dict[str, str], modeles: list[dict], est_epingle: Callable[[str], bool]) -> list[Constat]:
+    """8. Modèles installés qu'aucun usage de Matothèque n'appelle."""
+    constats: list[Constat] = []
     utilises = set(usages.values())
-    inutiles = [m for m in modeles if m["nom"] not in utilises and not _est_epingle(m["nom"])]
+    inutiles = [m for m in modeles if m["nom"] not in utilises and not est_epingle(m["nom"])]
     if inutiles:
         liste = ", ".join(f"{m['nom']} ({m['taille_go']} Go)" for m in inutiles)
         constats.append(Constat(
@@ -334,6 +347,31 @@ def analyser(faits: dict, usages: dict[str, str], vram_go: float, modele_epingle
             f"{liste}. Ollama est partagé : un autre service (Open WebUI, agents, Home Assistant) "
             f"s'en sert peut-être.",
             "Vérifier les autres clients d'Ollama avant de supprimer quoi que ce soit."))
+    return constats
+
+
+def analyser(faits: dict, usages: dict[str, str], vram_go: float, modele_epingle: str = "",
+             num_ctx: int = 0) -> list[Constat]:
+    """
+    Applique les règles et rend les constats, du plus grave au moins grave.
+
+    `usages` : {usage: modèle} tel que Matothèque le résout réellement (`model_for`).
+    `vram_go` : VRAM du GPU, saisie par l'utilisateur (Ollama ne l'expose pas).
+    `num_ctx` : contexte que Matothèque envoie à chaque génération (`OLLAMA_NUM_CTX`, 0 = aucun).
+    """
+    modeles: list[dict] = faits.get("modeles", [])
+    par_nom = {m["nom"]: m for m in modeles}
+    est_epingle = _epingle_de(modele_epingle)
+
+    # Ordre d'ajout 1 → 8 : le tri final est STABLE, il départage les constats de même niveau.
+    constats: list[Constat] = _regle_usages_absents(usages, par_nom, modeles)
+    constats += _regle_capacites(usages, par_nom)
+    constats += _regle_epingle(modele_epingle, par_nom, est_epingle)
+    for m in modeles:
+        if m["analyse_complete"]:
+            constats += _regles_par_modele(m, vram_go)
+    constats += _regles_charges(faits, par_nom, num_ctx, est_epingle)
+    constats += _regle_inutilises(usages, modeles, est_epingle)
 
     constats.sort(key=lambda c: NIVEAUX.index(c.niveau))
     return constats

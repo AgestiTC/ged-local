@@ -26,7 +26,7 @@ from services import runtime_config
 
 RACINE = Path(__file__).resolve().parent.parent
 ARBRE = [p for p in RACINE.rglob("*.py")
-         if not {"tests", "alembic", "venv", ".venv", "node_modules", "__pycache__"} & set(p.relative_to(RACINE).parts)]
+         if not {"tests", "venv", ".venv", "node_modules", "__pycache__"} & set(p.relative_to(RACINE).parts)]
 
 
 def _source(p: Path) -> str:
