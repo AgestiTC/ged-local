@@ -27,7 +27,9 @@ class TestClasseTache:
 
     def test_budgets_par_classe_coherents(self):
         assert jw.CONCURRENCE_PAR_CLASSE == {"gpu": jw.CONCURRENCE_GPU, "io": jw.CONCURRENCE_IO,
-                                             "fond": jw.CONCURRENCE_FOND}
+                                             "fond": jw.CONCURRENCE_FOND,
+                                             "depot": jw.CONCURRENCE_DEPOT}
+        assert jw.classe_tache("extraction") == "depot" and jw._budget("depot") == jw.CONCURRENCE_DEPOT
         assert jw.CONCURRENCE_GPU >= 1 and jw.CONCURRENCE_IO >= 1
         # Capacité totale = somme des budgets (rétro-compat du log de démarrage).
         assert jw.CONCURRENCE == jw.CONCURRENCE_GPU + jw.CONCURRENCE_IO

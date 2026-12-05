@@ -38,27 +38,7 @@ async def main() -> None:
     except Exception as e:  # noqa: BLE001 — non bloquant
         log.warning("Config runtime non chargée (worker)", erreur=str(e))
 
-    # Enregistrer les handlers réels (@register) PUIS démarrer la boucle.
-    from services import job_handlers  # noqa: F401
-    from services import connector_jobs  # noqa: F401 — handler index_connector
-    from services import regroupement_jobs  # noqa: F401 — handler analyse_regroupement
-    from services import compare_jobs  # noqa: F401 — handler comparatif
-    from services import rapport_jobs  # noqa: F401 — handler rapport
-    from services import wiki_jobs  # noqa: F401 — handler index_wiki
-    from services import musique_jobs  # noqa: F401 — handler musique
-    from services import video_jobs  # noqa: F401 — handler video
-    from services import idees_evolution  # noqa: F401 — handler idees_evolution (cloche)
-    from services.rangement import jobs as _inventaire_jobs  # noqa: F401 — inventaire_scan/nuit/import
-    from services import docs_cockpit  # noqa: F401 — docs du cockpit → BookStack
-    from services import rattrapage_nuit  # noqa: F401 — rattrapage de nuit (erreurs, IA, vecteurs)
-    from services.mail import releve as _mail_releve  # noqa: F401 — relève des boîtes mail (étape 14)
-    from services.mail import indesirables as _mail_indesirables  # noqa: F401 — mails douteux, IA locale (M2)
-    from services.mail import tri as _mail_tri  # noqa: F401 — catégorie et statut proposés, IA locale (M4)
-    from services.mail import pieces as _mail_pieces  # noqa: F401 — pièces jointes rangées, IA locale (M5)
-    from services.contacts import synchro as _contacts_synchro  # noqa: F401 — synchro des carnets (D4)
-    from services.agenda import synchro as _agenda_synchro  # noqa: F401 — synchro des agendas (D5)
-    from services.taches import synchro as _taches_synchro  # noqa: F401 — synchro des listes de tâches (D6)
-    from services import briefing as _briefing  # noqa: F401 — briefing « tasse de café », IA locale (D8)
+    # Les handlers sont enregistrés par `job_worker.start()` (liste unique : services/jobs_registry.py).
     from services import job_worker
     await job_worker.start()
     log.info("Worker dédié prêt — en attente de jobs",

@@ -34,6 +34,14 @@ _MOTIFS_REESSAYER = ("reessaie plus tard", "réessaie plus tard", "reessayez plu
                      "retry later", "try again later", "retry-after")
 
 
+class EchecAttendu(Exception):
+    """
+    Refus ATTENDU d'un traitement (ex. archive ZIP refusée par l'antivirus), déjà décrit en clair.
+    Le worker marque le job `failed` avec ce message, sans trace d'erreur ni report : ce n'est ni une
+    panne ni un incident passager. Distinct d'`EchecPassager` (qui, lui, est reporté).
+    """
+
+
 class EchecPassager(Exception):
     """
     Incident passager d'un appel IA, déjà décrit en clair. C'est la SEULE exception que le worker reporte

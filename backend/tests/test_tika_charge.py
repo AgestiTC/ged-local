@@ -17,6 +17,13 @@ from services import tika_service
 from services.tika_service import TikaService
 
 
+@pytest.fixture(autouse=True)
+def _sans_verrou_partage(monkeypatch):
+    """Ces tests visent le verrou LOCAL : pas de verrou consultatif PostgreSQL (étape 12)."""
+    from services import verrou_partage
+    monkeypatch.setattr(verrou_partage, "_moteur_partage", lambda: None)
+
+
 @pytest.fixture
 def fichier(tmp_path):
     f = tmp_path / "scan.pdf"

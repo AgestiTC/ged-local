@@ -92,6 +92,22 @@ class TestRoutes:
         assert corps["nb_devant"] == 1 and corps["peut_prioriser"] is True
 
     @pytest.mark.asyncio
+    async def test_file_de_la_classe_depot_ne_melange_pas_les_autres_io(self, client, db_session):
+        """Étape 12 : une extraction n'est comptée qu'avec les extractions (budget 2, classe `depot`)."""
+        io = Job(type="sync_source", statut="running", started_at=datetime.now(timezone.utc))
+        ext = Job(type="extraction", statut="running", started_at=datetime.now(timezone.utc))
+        moi = Job(type="extraction", statut="pending")
+        await _ajouter(db_session, io, ext, moi)
+        corps = (await client.get(f"/api/jobs/{moi.id}/file")).json()
+        assert [l["type"] for l in corps["en_cours"]] == ["extraction"]
+        assert corps["budget"] == job_worker.CONCURRENCE_DEPOT
+        # et réciproquement : une synchro ne voit pas les extractions
+        autre = Job(type="sync_source", statut="pending")
+        await _ajouter(db_session, autre)
+        corps_io = (await client.get(f"/api/jobs/{autre.id}/file")).json()
+        assert "extraction" not in [l["type"] for l in corps_io["en_cours"]]
+
+    @pytest.mark.asyncio
     async def test_pause_dite_pour_un_lot(self, client, db_session):
         (lot,) = await _ajouter(db_session, Job(type="analyze", statut="pending"))
         with patch.object(runtime_config, "ia_en_pause", return_value=True):
