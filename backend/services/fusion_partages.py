@@ -178,10 +178,8 @@ async def _etat(db: AsyncSession, ids: list) -> dict:
     """Pour chaque fiche : texte ?, fiche IA ? (corrigée à la main ?), nb de vecteurs, de versions."""
     etat = {i: {"texte": False, "ia": False, "ia_manuelle": False, "vecteurs": 0, "versions": 0,
                 "statut": None, "doublon_de": None} for i in ids}
-    # Lecture par identifiants (quelques lignes) et décision de fusion : on ne se fie pas à une taille inconnue
-    # (NULL, base pas encore remplie) — on retombe alors sur le texte lui-même.
-    a_texte = or_(Document.texte_len > 0, and_(Document.texte_len.is_(None), Document.texte_extrait.isnot(None),
-                                                 Document.texte_extrait != ""))
+    # `texte_len` quand il est connu, sinon la taille lue dans l'en-tête TOAST (jamais le texte décompressé).
+    a_texte = func.coalesce(Document.texte_len, func.octet_length(Document.texte_extrait), 0) > 0
     for i, statut, dd, t in (await db.execute(
             select(Document.id, Document.statut, Document.doublon_de, a_texte).where(Document.id.in_(ids)))).all():
         etat[i].update(statut=statut, doublon_de=dd, texte=bool(t))

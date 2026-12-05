@@ -39,7 +39,7 @@ def _pos(d: str, chaine, motif):
 def _longueur_texte(d: str):
     """Taille du texte d'après `texte_len` (tenue à jour à l'écriture) : plus de lecture ni de décompression de
     `texte_extrait` sur toute la table. `d` reste en paramètre : même signature pour les deux moteurs."""
-    return Document.texte_len
+    return func.coalesce(Document.texte_len, func.octet_length(Document.texte_extrait), 0)
 
 
 def _compteurs(d: str) -> list:

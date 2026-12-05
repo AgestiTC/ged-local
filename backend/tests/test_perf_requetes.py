@@ -3,6 +3,7 @@ Plan cohérence-structure, étape 15 — requêtes : texte_len, lots sans texte,
 Les requêtes émises sont capturées (listener SQLAlchemy) ou compilées pour PostgreSQL.
 """
 import pathlib
+import re
 import uuid
 
 import pytest
@@ -51,6 +52,11 @@ def requetes(test_engine):
     event.remove(test_engine.sync_engine, "before_cursor_execute", _ecoute)
 
 
+def _sans_lecture_du_texte(sql: str) -> bool:
+    """Vrai si `texte_extrait` n'apparaît que dans `octet_length(...)` (taille TOAST, sans décompression)."""
+    return "texte_extrait" not in re.sub(r"octet_length\(\s*documents\.texte_extrait\s*\)", "", sql)
+
+
 def _doc(i: int, texte: str | None = "du texte", **kw) -> Document:
     return Document(chemin=f"/d/f{i}.pdf", nom=f"f{i}.pdf", extension="pdf", hash_sha256=f"{i:064d}",
                     statut=kw.pop("statut", "extracted"), texte_extrait=texte, **kw)
@@ -93,7 +99,7 @@ def test_selecteurs_de_lot_sans_texte(nom):
     entete = sql.split("FROM")[0]
     assert "texte_extrait" not in entete and "tika_metadata" not in entete, nom
     assert "length(coalesce" not in sql.lower().replace("  ", " ")
-    assert "texte_extrait" not in sql, nom   # le filtre passe par texte_len
+    assert _sans_lecture_du_texte(sql), nom   # le filtre passe par texte_len / octet_length
 
 
 def test_scope_filter_sans_texte_extrait():
@@ -101,7 +107,7 @@ def test_scope_filter_sans_texte_extrait():
     for scope in ("images", "media", "erreurs", "empty", "enriched_empty", "all"):
         sql = str(sa.select(Document.id).where(documents._scope_filter(scope)).compile(
             dialect=postgresql.dialect()))
-        assert "texte_extrait" not in sql, scope
+        assert _sans_lecture_du_texte(sql), scope
 
 
 async def test_reenrich_batch_ne_charge_pas_le_texte(client, db_session, requetes):
@@ -114,7 +120,7 @@ async def test_reenrich_batch_ne_charge_pas_le_texte(client, db_session, requete
     assert r.json()["enqueued"] == 30
     selects = [s for s in requetes if s.lstrip().upper().startswith("SELECT") and "FROM documents" in s]
     assert selects, "aucune requête sur documents capturée"
-    assert all("texte_extrait" not in s and "tika_metadata" not in s for s in selects), selects
+    assert all(_sans_lecture_du_texte(s) and "tika_metadata" not in s for s in selects), selects
 
 
 async def test_embed_batch_et_analyze_batch_ne_chargent_pas_le_texte(client, db_session, requetes):
@@ -126,7 +132,7 @@ async def test_embed_batch_et_analyze_batch_ne_chargent_pas_le_texte(client, db_
     assert (await client.post("/api/documents/embed-batch")).status_code == 200
     assert (await client.post("/api/documents/analyze-batch?scope=empty")).status_code == 200
     selects = [s for s in requetes if "FROM documents" in s and s.lstrip().upper().startswith("SELECT")]
-    assert selects and all("texte_extrait" not in s and "tika_metadata" not in s for s in selects), selects
+    assert selects and all(_sans_lecture_du_texte(s) and "tika_metadata" not in s for s in selects), selects
 
 
 async def test_compteurs_maintenance_sans_length_texte(client, db_session, requetes):
@@ -142,7 +148,7 @@ async def test_compteurs_maintenance_sans_length_texte(client, db_session, reque
     assert j["sans_texte"] == 2
     assert j["enrich_total"] == 1
     for s in requetes:
-        assert "texte_extrait" not in s, s
+        assert _sans_lecture_du_texte(s), s
 
 
 async def test_arborescence_texte_longueur_via_texte_len(client, db_session, requetes):
@@ -154,22 +160,22 @@ async def test_arborescence_texte_longueur_via_texte_len(client, db_session, req
     fichiers = r.json().get("fichiers") or []
     if fichiers:
         assert fichiers[0]["texte_longueur"] == 4 and fichiers[0]["exploitable"] is True
-    assert all("texte_extrait" not in s for s in requetes)
+    assert all(_sans_lecture_du_texte(s) for s in requetes)
 
 
 def test_rattrapage_et_wiki_sans_charger_le_texte():
     from services import rattrapage_nuit
     for volet, stmt in rattrapage_nuit._selecteurs().items():
         sql = str(stmt.compile(dialect=postgresql.dialect()))
-        assert "texte_extrait" not in sql and "tika_metadata" not in sql, volet
+        assert _sans_lecture_du_texte(sql) and "tika_metadata" not in sql, volet
     src = (RACINE / "services/wiki_jobs.py").read_text(encoding="utf-8")
     assert "defer(Document.texte_extrait" in src or "load_only" in src
 
 
 def test_dossiers_ged_longueur_via_texte_len():
     from services import dossiers_ged
-    assert "texte_extrait" not in str(dossiers_ged._compteurs("postgresql")[1].compile(
-        dialect=postgresql.dialect()))
+    assert _sans_lecture_du_texte(str(dossiers_ged._compteurs("postgresql")[1].compile(
+        dialect=postgresql.dialect())))
 
 
 # ── suppressions en masse ────────────────────────────────────────────────────────────────
@@ -186,7 +192,7 @@ async def test_purge_absents_supprime_en_sql_sans_charger_les_documents(client, 
     r = await client.post(f"/api/sources/{src.id}/purge-absents", json={"tout": True})
     assert r.status_code == 200, r.text
     assert r.json()["retires"] == 3
-    assert not any("texte_extrait" in s for s in requetes), requetes
+    assert all(_sans_lecture_du_texte(s) for s in requetes), requetes
     restants = (await db_session.execute(sa.select(sa.func.count()).select_from(Document))).scalar()
     assert restants == 1
 
@@ -204,7 +210,7 @@ async def test_retrait_dossier_surveille_supprime_en_sql(client, db_session, req
     assert r.json()["documents_supprimes"] == 1          # `_` pris littéralement
     restants = (await db_session.execute(sa.select(Document.chemin))).scalars().all()
     assert restants == ["/d/01Xx/b.pdf"]
-    assert not any("texte_extrait" in s for s in requetes)
+    assert all(_sans_lecture_du_texte(s) for s in requetes)
 
 
 # ── GET /api/documents : total approché sans filtre ──────────────────────────────────────
@@ -273,10 +279,22 @@ def test_index_lourds_declares():
         assert "CONCURRENTLY IF NOT EXISTS" in sql and n in sql
 
 
-def test_index_jobs_pour_la_reclamation():
+def test_aucun_index_non_concurrent_nouveau_au_demarrage():
+    """Les index de l'étape 15 sont créés par le worker (CONCURRENTLY), jamais par `init_db`."""
     src = (RACINE / "database.py").read_text(encoding="utf-8")
-    assert "idx_jobs_pending_ordre" in src
-    assert "coalesce(pas_avant, created_at)" in src and "WHERE statut = 'pending'" in src
+    for nom in ("idx_jobs_pending_ordre", "idx_documents_date_import", "idx_documents_nom_trgm",
+                "idx_embeddings_small_a_remplir", "idx_reorg_moves_document"):
+        for ligne in src.splitlines():
+            if nom in ligne and "CREATE" in ligne:
+                assert "CONCURRENTLY" in ligne, ligne
+
+
+def test_index_fk_vers_documents_declares():
+    import database
+    ddl = dict(database.INDEX_LOURDS)
+    assert "reorg_moves (document_id)" in ddl["idx_reorg_moves_document"]
+    assert "document_links (cible_document_id)" in ddl["idx_document_links_cible"]
+    assert "emploi_domicile_contrats (document_id)" in ddl["idx_emploi_domicile_contrats_document"]
 
 
 def test_colonne_texte_len_garantie():
@@ -361,3 +379,62 @@ async def test_ef_search_au_moins_la_sonde(monkeypatch):
     assert ef, vues
     assert ef[0] >= search.PROBE_ANN >= 400
     assert ef[0] <= 1000          # plafond de pgvector
+
+
+async def test_remplissage_texte_len_arretable_depuis_la_base(monkeypatch):
+    import database
+    from types import SimpleNamespace
+    from services import runtime_config
+    runtime_config._overrides["texte_len_remplissage"] = "0"
+    monkeypatch.setattr(database, "engine", SimpleNamespace(dialect=SimpleNamespace(name="postgresql")))
+    monkeypatch.setattr(database, "AsyncSessionLocal", lambda: (_ for _ in ()).throw(AssertionError("session ouverte")))
+    assert await database.remplir_texte_len() == 0
+
+
+def test_reglages_texte_len_par_defaut():
+    from services import runtime_config
+    assert runtime_config.effective("texte_len_lot") == "1000"
+    assert runtime_config.effective("texte_len_pause_s") == "10"
+    assert runtime_config.effective("texte_len_remplissage") == "0"   # arrêté par défaut
+
+
+async def test_preparer_requetes_s_abstient_sans_le_verrou(monkeypatch):
+    from types import SimpleNamespace
+    import database
+    from services import job_worker
+
+    class _Res:
+        def scalar(self):
+            return False
+
+    class _Session:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *a):
+            return False
+
+        async def execute(self, stmt, params=None):
+            assert "pg_try_advisory_lock" in str(stmt)
+            return _Res()
+
+    async def _interdit(*a, **k):
+        raise AssertionError("travail lancé sans le verrou")
+
+    monkeypatch.setattr(job_worker, "engine", SimpleNamespace(dialect=SimpleNamespace(name="postgresql")))
+    monkeypatch.setattr(job_worker, "AsyncSessionLocal", lambda: _Session())
+    monkeypatch.setattr(database, "creer_index_lourds", _interdit)
+    monkeypatch.setattr(database, "remplir_texte_len", _interdit)
+    await job_worker._preparer_requetes()
+
+
+async def test_texte_len_inconnu_compte_quand_meme_comme_avec_texte(client, db_session):
+    """Fiche d'avant la colonne (texte_len NULL) : le compteur « avec texte » la compte, sans remplissage."""
+    d = _doc(1, "du vrai texte")
+    db_session.add(d)
+    db_session.add(_doc(2, ""))
+    await db_session.flush()
+    await db_session.execute(sa.update(Document).values(texte_len=None))
+    await db_session.commit()
+    j = (await client.get("/api/documents/maintenance/counts")).json()
+    assert j["enrich_total"] == 1 and j["reenrich"] == 1 and j["sans_texte"] == 1

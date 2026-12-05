@@ -358,10 +358,6 @@ async def init_db() -> None:
         # ouvert) : aucun index ne servait ce tri → parcours complet à chaque sondage, d'autant
         # plus lourd que l'historique n'est purgé qu'à la main (audit du 28/09/2026, M5).
         "CREATE INDEX IF NOT EXISTS idx_jobs_created ON jobs (created_at DESC)",
-        # Ordre de réclamation du worker (`job_worker._claim` : `pending` du type voulu, du plus ancien
-        # `coalesce(pas_avant, created_at)`). Partiel : la file ne contient que les `pending`, pas l'historique.
-        "CREATE INDEX IF NOT EXISTS idx_jobs_pending_ordre ON jobs (type, (coalesce(pas_avant, created_at))) "
-        "WHERE statut = 'pending'",
     ):
         await _migration([ddl])
 
@@ -688,6 +684,14 @@ INDEX_LOURDS: tuple[tuple[str, str], ...] = (
     ("idx_embeddings_small_a_remplir",
      "CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_embeddings_small_a_remplir ON embeddings (id) "
      "WHERE embedding_small IS NULL"),
+    # Clés étrangères vers `documents` sans index : chaque DELETE de document les parcourait en entier.
+    ("idx_reorg_moves_document",
+     "CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_reorg_moves_document ON reorg_moves (document_id)"),
+    ("idx_document_links_cible",
+     "CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_document_links_cible ON document_links (cible_document_id)"),
+    ("idx_emploi_domicile_contrats_document",
+     "CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_emploi_domicile_contrats_document "
+     "ON emploi_domicile_contrats (document_id)"),
 )
 
 
@@ -719,25 +723,55 @@ async def creer_index_lourds(noms: tuple[str, ...] | None = None) -> list[str]:
     return crees
 
 
-async def remplir_texte_len(lot: int = 5000, pause: float = 0.2) -> int:
+async def remplir_texte_len(lot: int | None = None, pause: float | None = None) -> int:
     """
-    Remplit `documents.texte_len` (taille du texte en octets) pour les lignes où elle est NULL, par lots de
-    `lot`, en parcourant la clé primaire (jamais deux fois la même ligne, pas de balayage répété). Rend le
-    nombre de lignes remplies. `octet_length` lit la taille dans l'en-tête TOAST : le texte n'est pas
-    décompressé. Pas de verrou de table ; `pause` laisse respirer le disque entre deux lots. Sans
-    PostgreSQL : ne fait rien. Repasse sans effet une fois tout rempli.
+    Remplit `documents.texte_len` (taille du texte en octets) pour les lignes où elle est NULL, en parcourant la
+    clé primaire (jamais deux fois la même ligne). Rend le nombre de lignes remplies. Sans PostgreSQL : rien.
+
+    LENT à dessein : chaque UPDATE n'est « HOT » que rarement et réécrit les deux index GIN (`tsv`, `fts`), soit
+    ~40-55 Ko de WAL par ligne. Réglages relus à CHAQUE lot (runtime_config, donc modifiables depuis la base) :
+    `texte_len_lot` (1000 par défaut), `texte_len_pause_s` (10 s) et `texte_len_remplissage`.
+    **ARRÊTÉ par défaut** (`texte_len_remplissage` = "0") : le remplissage de masse n'est PAS nécessaire à la
+    justesse des compteurs (ils retombent sur `octet_length(texte_extrait)` quand `texte_len` est NULL) et il pèse
+    en WAL/disque. L'admin le met à "1" en base après avoir vérifié l'espace disque ; les écritures neuves
+    renseignent la colonne quoi qu'il arrive.
+    `lot` / `pause` forcent les valeurs (tests). Avancement journalisé tous les 20 lots.
     """
     if not engine.dialect.name.startswith("postgres"):
         return 0
     import asyncio
+
+    from services import runtime_config
+
+    def _entier(cle: str, defaut: int) -> int:
+        try:
+            return max(1, int(float(runtime_config.effective(cle) or defaut)))
+        except (TypeError, ValueError):
+            return defaut
+
+    def _reel(cle: str, defaut: float) -> float:
+        try:
+            return max(0.0, float(runtime_config.effective(cle) or defaut))
+        except (TypeError, ValueError):
+            return defaut
+
     total = 0
+    nb_lots = 0
     apres = None
+    restant = None
     while True:
+        if lot is None and (runtime_config.effective("texte_len_remplissage") or "0").strip() not in ("1", "oui", "true"):
+            log.info("Remplissage de texte_len arrêté (texte_len_remplissage=0)", remplies=total)
+            return total
+        n = lot if lot is not None else _entier("texte_len_lot", 1000)
         async with AsyncSessionLocal() as db:
+            if restant is None and nb_lots == 0:
+                restant = (await db.execute(text(
+                    "SELECT count(*) FROM documents WHERE texte_len IS NULL"))).scalar() if lot is None else None
             ids = (await db.execute(text(
                 "SELECT id FROM documents WHERE texte_len IS NULL "
                 "AND (CAST(:apres AS uuid) IS NULL OR id > CAST(:apres AS uuid)) ORDER BY id LIMIT :n"),
-                {"apres": str(apres) if apres else None, "n": lot})).scalars().all()
+                {"apres": str(apres) if apres else None, "n": n})).scalars().all()
             if not ids:
                 return total
             await db.execute(text(
@@ -745,10 +779,14 @@ async def remplir_texte_len(lot: int = 5000, pause: float = 0.2) -> int:
                 "WHERE id = ANY(CAST(:ids AS uuid[])) AND texte_len IS NULL"), {"ids": [str(i) for i in ids]})
             await db.commit()
         total += len(ids)
+        nb_lots += 1
         apres = ids[-1]
-        if len(ids) < lot:
+        if nb_lots % 20 == 0:
+            log.info("Remplissage de texte_len", remplies=total, lots=nb_lots,
+                     restant_estime=max(0, restant - total) if restant is not None else None)
+        if len(ids) < n:
             return total
-        await asyncio.sleep(pause)
+        await asyncio.sleep(pause if pause is not None else _reel("texte_len_pause_s", 10.0))
 
 
 async def close_db() -> None:

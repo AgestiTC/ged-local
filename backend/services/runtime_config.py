@@ -203,6 +203,10 @@ _DEFAULTS = {
     # vide = coupé ; plafond = documents remis en file PAR VOLET et par nuit.
     "rattrapage_nuit_heure": lambda: "02:00",
     "rattrapage_nuit_plafond": lambda: "100",
+    # Remplissage de `documents.texte_len` (étape 15) : lent à dessein (réécrit les GIN, beaucoup de WAL).
+    "texte_len_lot": lambda: "1000",
+    "texte_len_pause_s": lambda: "10",
+    "texte_len_remplissage": lambda: "0",   # "0" = arrêté (défaut) ; "1" l'active
     # Réindexation automatique du wiki BookStack (03/12/2026) : chaque nuit à l'heure dite (Paris), si active.
     "wiki_reindex_actif": lambda: "true",
     "wiki_reindex_heure": lambda: "03:30",

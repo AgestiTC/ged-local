@@ -700,11 +700,13 @@ async def relancer_enrichissement(
 _ECARTES_DETAILLES = 50
 
 
-# Texte présent / absent d'après `texte_len` (taille tenue à jour à l'écriture) : aucune décompression de
-# `texte_extrait` (étape 15). Une taille INCONNUE (NULL, base pas encore remplie par `remplir_texte_len`) n'est
-# ni l'un ni l'autre : on sous-compte plutôt que d'enfiler à tort des documents qui ont du texte.
-_AVEC_TEXTE = Document.texte_len > 0
-_SANS_TEXTE = Document.texte_len == 0
+# Texte présent / absent d'après `texte_len` (taille tenue à jour à l'écriture), SANS décompression de
+# `texte_extrait` (étape 15). Quand `texte_len` est inconnu (NULL : fiche d'avant la colonne, le remplissage de
+# masse est facultatif), `octet_length(texte_extrait)` lit la taille dans l'en-tête TOAST sans décompresser :
+# les compteurs restent justes sans que le remplissage soit nécessaire.
+_LONGUEUR_TEXTE = func.coalesce(Document.texte_len, func.octet_length(Document.texte_extrait), 0)
+_AVEC_TEXTE = _LONGUEUR_TEXTE > 0
+_SANS_TEXTE = _LONGUEUR_TEXTE == 0
 
 
 def _select_leger():
