@@ -3210,7 +3210,7 @@ dossiers différents ; cible = la colonne de droite de Rangement › Carte, gén
 - [ ] 6. CLAUDE.md remis au niveau du code (modules par thème, sources de vérité, flux sans n8n, règles de mémoire)
 
 **Lot C — Frontend : navigation et modèles de vue**
-- [ ] 7. Menu principal par thèmes (comme Paramètres), Journaux visibles, un seul nom par page 🧑‍⚖️ menu cible à valider
+- [x] 7. Menu principal par thèmes (comme Paramètres), Journaux visibles, un seul nom par page — **v1.290.0** (menu cible du plan appliqué ; Administration reste ouverte aux utilisateurs)
 - [ ] 8. Un seul explorateur de dossiers (SmbFolderPicker, IndexedDocsTree, PartagesSource, IndexedFolders → maquette A)
 - [ ] 9. Une carte document, une confirmation, une fonction de taille, un helper glisser-déposer
 - [ ] 10. Code mort (7 composants, 4 hooks, chaîne d'upload, `organizeApi` + 15 méthodes), `models/__init__` complet, 2 endpoints sans client
