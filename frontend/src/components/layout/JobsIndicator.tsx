@@ -117,7 +117,7 @@ export default function JobsIndicator() {
       if (!monte.current) return
       setStats({ running: r.en_cours, pending: r.en_attente })
       const byId = new Map<string, JobInfo>()
-      for (const j of [...r.actifs, ...r.derniers]) byId.set(j.id, j)
+      for (const j of [...r.actifs, ...r.derniers]) byId.set(j.id, { ...j, resultat: null })   // le résumé n'envoie pas `resultat`
       const liste = [...byId.values()]
       // Toast de complétion : un job actif au tick précédent qui ne l'est plus.
       for (const j of liste) {

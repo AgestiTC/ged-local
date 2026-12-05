@@ -6,7 +6,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from models.job import Job
-from services.acces import ADMIN, UTILISATEUR, classer
+from services.acces import UTILISATEUR, classer
 from test_auth_protection import SYNC, auth_on, client, cookie, creer_session  # noqa: F401 — fixtures
 
 T0 = datetime(2026, 12, 5, 12, 0, tzinfo=timezone.utc)
@@ -65,9 +65,27 @@ class TestSummary:
         assert [a["progress"] for a in corps["actifs"]] == [40]
 
     @pytest.mark.asyncio
+    async def test_echec_sans_date_de_fin_compte_via_la_creation(self, client, db_session):
+        maintenant = datetime.now(timezone.utc)
+        await _ajouter(db_session,
+                       Job(type="rapport", statut="failed", completed_at=None, created_at=maintenant),
+                       Job(type="rapport", statut="failed", completed_at=None, created_at=maintenant - timedelta(days=5)))
+        assert (await client.get("/api/jobs/summary")).json()["echecs_recents"] == 1
+
+    @pytest.mark.asyncio
+    async def test_ni_resultat_ni_parametres_complets(self, client, db_session):
+        await _ajouter(db_session, Job(type="indexation", statut="running",
+                                       parametres={"chemin": "/a/b", "secret": "x"}, resultat={"fuite": 1}))
+        corps = (await client.get("/api/jobs/summary")).json()
+        assert "fuite" not in str(corps) and '"secret"' not in str(corps).replace("'", '"')
+        assert corps["derniers"][0]["parametres"] == {"chemin": "/a/b"}
+        assert "resultat" not in corps["derniers"][0]
+
+    @pytest.mark.asyncio
     async def test_summary_n_est_pas_pris_pour_un_id(self, client):
         # Ordre des routes : /jobs/summary ne doit pas tomber dans /jobs/{job_id} (400 « ID invalide »).
-        assert (await client.get("/api/jobs/summary")).status_code == 200
+        r = await client.get("/api/jobs/summary")
+        assert r.status_code == 200 and "en_cours" in r.json()
 
 
 class TestAcces:
@@ -79,4 +97,3 @@ class TestAcces:
         jeton = await creer_session(db_session, "utilisateur")
         r = await client.get("/api/jobs/summary", headers=cookie(jeton))
         assert r.status_code == 200, r.text
-        assert ADMIN != UTILISATEUR

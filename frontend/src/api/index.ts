@@ -201,13 +201,16 @@ export interface JobInfo {
   completed_at: string | null
 }
 
+export type JobResumeInfo = Omit<JobInfo, 'resultat'>
+
 /** Réponse de `GET /api/jobs/summary` : compteurs réels, 5 plus récents, et jobs qui tournent. */
 export interface JobsResume {
   en_cours: number
   en_attente: number
   echecs_recents: number
-  derniers: JobInfo[]
-  actifs: JobInfo[]
+  /** Allégés : pas de `resultat`, `parametres` réduits au libellé (cible / chemin / partage). */
+  derniers: JobResumeInfo[]
+  actifs: JobResumeInfo[]
 }
 
 /** Une tâche vue dans la file : type et avancement, jamais son contenu. */

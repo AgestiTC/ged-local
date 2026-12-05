@@ -16,7 +16,7 @@ from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
-from sqlalchemy import and_, case, delete, func, select
+from sqlalchemy import and_, delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from database import get_db
@@ -43,6 +43,19 @@ def _job_dict(job: Job) -> dict:
         "started_at": job.started_at.isoformat() if job.started_at else None,
         "completed_at": job.completed_at.isoformat() if job.completed_at else None,
     }
+
+
+# Clés de `parametres` utiles au libellé du badge (dossier / partage visé) ; tout le reste reste côté serveur.
+_CLES_LIBELLE = ("cible", "chemin", "partage")
+
+
+def _job_resume(job: Job) -> dict:
+    """Job allégé pour le badge : ni `resultat`, ni `parametres` complets (seulement de quoi nommer la tâche)."""
+    d = _job_dict(job)
+    d.pop("resultat", None)
+    p = d.pop("parametres", None) or {}
+    d["parametres"] = {k: p[k] for k in _CLES_LIBELLE if isinstance(p.get(k), str)} or None
+    return d
 
 
 def _refus_pilotage(request: Request, job: Job) -> str | None:
@@ -114,14 +127,18 @@ async def jobs_summary(db: AsyncSession = Depends(get_db)) -> dict:
     mini-barre suit un job réel). Même règle d'accès que `GET /api/jobs`.
     """
     depuis = datetime.now(tz=timezone.utc) - FENETRE_ECHECS
-    # Une requête : actifs par statut + échecs récents (CASE) ; compte groupé.
-    echec_recent = func.sum(case((and_(Job.statut == "failed", Job.completed_at >= depuis), 1), else_=0))
+    # Compte groupé : seulement les jobs actifs (running / pending).
     lignes = (await db.execute(
-        select(Job.statut, func.count(), echec_recent).where(
-            Job.statut.in_(("running", "pending", "failed"))).group_by(Job.statut)
+        select(Job.statut, func.count()).where(Job.statut.in_(("running", "pending"))).group_by(Job.statut)
     )).all()
-    par_statut = {statut: n for statut, n, _ in lignes}
-    echecs = sum(int(e or 0) for statut, _, e in lignes if statut == "failed")
+    par_statut = {statut: n for statut, n in lignes}
+    # Échecs récents : requête à part, bornée par la date de fin (ou de création si jamais renseignée).
+    echecs = (await db.execute(
+        select(func.count()).select_from(Job).where(
+            Job.statut == "failed",
+            or_(Job.completed_at >= depuis, and_(Job.completed_at.is_(None), Job.created_at >= depuis)),
+        )
+    )).scalar() or 0
     derniers = (await db.execute(
         select(Job).order_by(Job.created_at.desc()).limit(NB_DERNIERS)
     )).scalars().all()
@@ -131,9 +148,9 @@ async def jobs_summary(db: AsyncSession = Depends(get_db)) -> dict:
     return {
         "en_cours": par_statut.get("running", 0),
         "en_attente": par_statut.get("pending", 0),
-        "echecs_recents": echecs,
-        "derniers": [_job_dict(j) for j in derniers],
-        "actifs": [_job_dict(j) for j in actifs],
+        "echecs_recents": int(echecs),
+        "derniers": [_job_resume(j) for j in derniers],
+        "actifs": [_job_resume(j) for j in actifs],
     }
 
 
