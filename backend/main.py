@@ -159,17 +159,6 @@ async def lifespan(app: FastAPI):
     # lourds (une indexation ne peut plus geler les routes) et évite le double worker avec `--workers`.
     if settings.run_worker:
         try:
-            from services import job_handlers  # noqa: F401 — enregistre les handlers (@register)
-            from services import connector_jobs  # noqa: F401 — enregistre le handler index_connector
-            from services import regroupement_jobs  # noqa: F401 — enregistre analyse_regroupement
-            from services import compare_jobs  # noqa: F401 — enregistre comparatif
-            from services import rapport_jobs  # noqa: F401 — enregistre rapport
-            from services import wiki_jobs  # noqa: F401 — enregistre index_wiki
-            from services import musique_jobs  # noqa: F401 — enregistre musique
-            from services import video_jobs  # noqa: F401 — enregistre video
-            from services import idees_evolution  # noqa: F401 — enregistre idees_evolution
-            from services.rangement import jobs as _inventaire_jobs  # noqa: F401 — inventaire_scan/nuit/import
-            from services import docs_cockpit  # noqa: F401 — docs du cockpit → BookStack
             from services import job_worker
             await job_worker.start()
         except Exception as e:
