@@ -33,7 +33,7 @@ async def _synchro(distants, echouent):
          patch.object(sync_service, "_marquer_absents", AsyncMock(return_value=0)), \
          patch.object(sync_service, "_reactiver", AsyncMock(return_value=0)), \
          patch.object(sync_service, "_traiter_fichier", side_effect=traiter), \
-         patch("routers.sources._extraction_service", return_value=object()):
+         patch("services.extraction_factory.creer_service_extraction", return_value=object()):
         return await sync_service.synchroniser(src, None, "/", None)
 
 

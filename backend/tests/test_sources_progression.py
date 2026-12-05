@@ -17,7 +17,7 @@ import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
 
 from models.job import Job
-from routers import sources as sources_mod
+from services import indexation_sources as sources_mod
 
 SRC = str(uuid.uuid4())
 AUTRE = str(uuid.uuid4())

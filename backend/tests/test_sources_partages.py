@@ -180,7 +180,7 @@ async def test_synchro_de_la_racine_ne_lit_que_les_fichiers_de_racine():
          patch.object(sync_service, "_appliquer_deplacements", AsyncMock(return_value=0)), \
          patch.object(sync_service, "_marquer_absents", AsyncMock(return_value=0)), \
          patch.object(sync_service, "_reactiver", AsyncMock(return_value=0)), \
-         patch("routers.sources._extraction_service", return_value=object()):
+         patch("services.extraction_factory.creer_service_extraction", return_value=object()):
         recap = await sync_service.synchroniser(src, "photo", "/", None, recursif=False)
     lister_index.assert_awaited_once_with("smb://nas/photo/", directs=True)
     assert [c.args[4]["chemin"] for c in traiter.await_args_list] == ["smb://nas/photo/IMG.jpg"]

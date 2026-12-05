@@ -160,7 +160,7 @@ async def test_le_recap_de_synchro_distingue_copies_et_nouveautes():
          patch.object(sync_service, "_marquer_absents", AsyncMock(return_value=0)), \
          patch.object(sync_service, "_reactiver", AsyncMock(return_value=0)), \
          patch.object(sync_service, "_traiter_fichier", side_effect=traiter), \
-         patch("routers.sources._extraction_service", return_value=object()):
+         patch("services.extraction_factory.creer_service_extraction", return_value=object()):
         recap = await sync_service.synchroniser(src, None, "/", None)
 
     assert (recap["nouveaux"], recap["copies"], recap["traites"], recap["echecs"]) == (2, 8, 10, 0)

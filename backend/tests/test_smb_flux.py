@@ -13,8 +13,8 @@ from unittest.mock import patch
 import pytest
 from smb.smb_structs import OperationFailure
 
-from routers import sources as sources_mod
-from services import smb_service
+from services import extraction_factory, smb_service
+from services import indexation_sources as sources_mod
 
 
 def _parcours_pilote(fichiers, attendre_apres_premier: threading.Event | None = None,
@@ -131,10 +131,10 @@ class TestIndexation:
             with patch.object(smb_service, "_walk_files_sync",
                               _parcours_pilote(["/Tom/a.mkv", "/Tom/b.mkv"], attendre_apres_premier=vu,
                                                illisibles=["/Tom/Prive"])), \
-                 patch.object(sources_mod, "_extraction_service", return_value=service), \
+                 patch.object(extraction_factory, "creer_service_extraction", return_value=service), \
                  patch.object(sources_mod, "AsyncSessionLocal", _FausseSession), \
                  patch("services.folder_watcher.media_a_cataloguer", return_value=True):
-                await sources_mod._index_smb("nas", "homes", "/Tom", "u", "p", None, cle_progression=cle)
+                await sources_mod.index_smb("nas", "homes", "/Tom", "u", "p", None, cle_progression=cle)
             fin = sources_mod._progression[cle]
         finally:
             sources_mod._progression.pop(cle, None)
@@ -152,8 +152,8 @@ class TestIndexation:
         sources_mod._prog_demarrer(cle)
         try:
             with patch.object(smb_service, "_walk_files_sync", _parcours_pilote([])), \
-                 patch.object(sources_mod, "_extraction_service", return_value=_FauxService(lambda: None)):
-                await sources_mod._index_smb("nas", "homes", "/Tom", "u", "p", None, cle_progression=cle)
+                 patch.object(extraction_factory, "creer_service_extraction", return_value=_FauxService(lambda: None)):
+                await sources_mod.index_smb("nas", "homes", "/Tom", "u", "p", None, cle_progression=cle)
             fin = sources_mod._progression[cle]
         finally:
             sources_mod._progression.pop(cle, None)

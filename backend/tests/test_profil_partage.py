@@ -149,7 +149,7 @@ async def test_synchroniser_lit_le_profil_une_fois_et_le_transmet():
          patch.object(sync_service, "_reactiver", AsyncMock(return_value=0)), \
          patch.object(sync_service, "_profil_partage", AsyncMock(return_value="catalogue")) as profil, \
          patch.object(sync_service, "_traiter_fichier", side_effect=traiter), \
-         patch("routers.sources._extraction_service", return_value=object()):
+         patch("services.extraction_factory.creer_service_extraction", return_value=object()):
         await sync_service.synchroniser(src, None, "/", None)
     assert vus == [True] and profil.await_count == 1
 

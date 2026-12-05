@@ -19,7 +19,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from database import AsyncSessionLocal, get_db
+from database import get_db
 from logger import get_logger
 from models.corbeille import Corbeille
 from models.document import Document
@@ -31,15 +31,6 @@ log = get_logger(__name__)
 router = APIRouter()
 
 CORBEILLE_DIR = "A-SUPPRIMER-MATOTEQUE"
-
-
-def _extraction_service():
-    from services.embedding_service import EmbeddingService
-    from services.extraction import ExtractionService
-    from services.ollama_service import OllamaService
-    from services.tika_service import TikaService
-    ollama = OllamaService()
-    return ExtractionService(TikaService(), ollama, EmbeddingService(ollama))
 
 
 async def _source_smb(db: AsyncSession, hote: str, partage: str | None = None) -> Source | None:
@@ -118,7 +109,8 @@ async def lister_corbeille(db: AsyncSession = Depends(get_db)) -> dict:
 async def _reindexer(chemin_origine: str, source_id, db: AsyncSession) -> None:
     """Ré-indexe un fichier restauré (média = catalogue léger, sinon pipeline complet)."""
     from services.folder_watcher import media_a_cataloguer
-    service = _extraction_service()
+    from services.extraction_factory import creer_service_extraction
+    service = creer_service_extraction()
     ext = Path(chemin_origine).suffix.lstrip(".").lower()
 
     if chemin_origine.startswith("smb://"):

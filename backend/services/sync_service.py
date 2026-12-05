@@ -551,8 +551,8 @@ async def synchroniser(src, partage: str | None, chemin: str, secret: str | None
                 "revenus": nb_revenus, "inchanges": ecarts["inchanges"], "traites": 0,
                 "copies": 0, "echecs": 0, "fichiers_en_echec": [], "annule": False, **recap_illisibles}
 
-    from routers.sources import _extraction_service
-    service = _extraction_service()
+    from services.extraction_factory import creer_service_extraction
+    service = creer_service_extraction()
     catalogue_seul = bool(a_traiter) and await _profil_partage(src, partage) == PROFIL_CATALOGUE
 
     # Un fichier en échec n'arrête pas la synchro — mais il se COMPTE et se NOMME. Avant (audit

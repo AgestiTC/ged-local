@@ -303,7 +303,7 @@ async def handler_reprise_texte(ctx: JobContext) -> dict:
     pipeline — Tika 4). Aucun accès au fichier ni à Tika, et AUCUNE IA ici : l'enrichissement puis
     les embeddings suivent comme jobs d'étape (`ia_enrich` avec `embed`). Paramètre : `document_id`.
     """
-    from routers.upload import _get_extraction_service
+    from services.extraction_factory import creer_service_extraction as _get_extraction_service
 
     doc_id = _document_id(ctx)
     await ctx.report(20, "Reprise du texte…")
@@ -386,13 +386,13 @@ async def handler_indexation(ctx: JobContext) -> dict:
     """
     Indexe un dossier d'une source (local ou SMB) comme tâche durable. Le secret SMB est
     **déchiffré depuis la source** (jamais stocké dans le job). Réutilise la logique
-    `_index_local`/`_index_smb` (barre de progression mémoire UI inchangée) et **miroir** cette
+    `index_local`/`index_smb` (barre de progression mémoire UI inchangée) et **miroir** cette
     progression dans le job (progress + message), pour la visibilité/durabilité côté jobs.
     """
     import asyncio
 
     from models.source import Source
-    from routers import sources as srcmod
+    from services import indexation_sources as srcmod
     from services import crypto
 
     p = ctx.parametres
@@ -423,13 +423,13 @@ async def handler_indexation(ctx: JobContext) -> dict:
 
     if stype == "local":
         task = asyncio.create_task(
-            srcmod._index_local(chemin_base, p.get("chemin", "/"), p.get("recursive", True), cle)
+            srcmod.index_local(chemin_base, p.get("chemin", "/"), p.get("recursive", True), cle)
         )
     elif stype == "smb":
         if not p.get("partage"):
             raise ValueError("partage requis pour une source SMB")
         task = asyncio.create_task(
-            srcmod._index_smb(hote, p["partage"], p.get("chemin", "/"), identifiant, secret, domaine,
+            srcmod.index_smb(hote, p["partage"], p.get("chemin", "/"), identifiant, secret, domaine,
                               cle, cancel_event=cancel_event)
         )
     else:
@@ -607,7 +607,7 @@ async def handler_ia_contenu(ctx: JobContext) -> dict:
     Suite : `ia_enrich` (avec `embed`) s'il y a du texte, écrite dans la même transaction que le
     texte. Sans texte (photo, vidéo sans parole), rien à enrichir : ce n'est pas un échec.
     """
-    from routers.upload import _get_extraction_service
+    from services.extraction_factory import creer_service_extraction as _get_extraction_service
 
     doc_id = _document_id(ctx)
     await ctx.report(15, "Résolution du fichier…")

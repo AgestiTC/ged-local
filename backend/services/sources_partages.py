@@ -544,3 +544,16 @@ async def regler_partage(db: AsyncSession, src, partage: str, *, suivi: bool | N
     log.info("Partage réglé", source=src.libelle, partage=sp.partage, suivi=sp.suivi,
              intervalle=sp.intervalle_minutes, profil=sp.profil)
     return sp
+
+
+async def scopes_source(db: AsyncSession, src: Source) -> list[dict]:
+    """
+    Périmètres à re-scanner : les dossiers de 1er niveau qui contiennent DÉJÀ des documents.
+    On ne parcourt pas les partages entiers ni les dossiers vides — ciblage du travail réel,
+    et un job par périmètre (donc parallélisables et annulables séparément).
+    """
+    if src.type == "local":
+        return [{"chemin": "/", "partage": None, "recursive": True}]
+    # Plan partages, étape 4a : les dossiers indexés des partages SUIVIS par CETTE source (avant : tout
+    # l'index de l'hôte — une seconde source du même NAS aurait tout re-parcouru avec son propre compte).
+    return await scopes_indexes(db, src)

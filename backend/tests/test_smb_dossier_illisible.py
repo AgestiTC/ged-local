@@ -103,6 +103,6 @@ async def test_sans_dossier_non_lu_le_recapitulatif_ne_change_pas():
          patch.object(sync_service, "_reactiver", AsyncMock(return_value=0)), \
          patch.object(sync_service, "_traiter_fichier", AsyncMock(return_value=False)), \
          patch.object(sync_service, "_profil_partage", AsyncMock(return_value="complet")), \
-         patch("routers.sources._extraction_service", return_value=object()):
+         patch("services.extraction_factory.creer_service_extraction", return_value=object()):
         r = await sync_service.synchroniser(src, "homes", "/Tom", "p")
     assert "dossiers_illisibles" not in r and r["traites"] == 1
