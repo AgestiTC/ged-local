@@ -29,7 +29,7 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from config import get_settings
@@ -38,6 +38,7 @@ from models.document import Document
 from models.metadata import MetadonneeIA
 from models.reorg import ReorgMove
 from models.scan import MODELE_NOM_DEFAUT, Scan, ScanProfil
+from utils.sql_like import commence_par, motif_like
 from services import smb_chemins
 
 log = get_logger(__name__)
@@ -378,25 +379,52 @@ def boite_prefixe() -> str:
 async def rattacher_nouveaux(db: AsyncSession) -> int:
     """
     Les documents arrivés sous le dossier de la boîte (par synchro, watcher ou dépôt) qui
-    n'ont pas encore de ligne `scans` en reçoivent une. Idempotent, appelé à l'affichage.
+    n'ont pas encore de ligne `scans` en reçoivent une. Idempotent.
+
+    ⚠️ Plus appelé par `GET /scan/inbox` (toutes les 4 s, étape 15) : il tourne en tâche de fond, à la fin d'une
+    synchro de source et d'une capture (`rattacher_boite_en_tache_de_fond`).
     """
     prefixe = boite_prefixe()
     if not prefixe:
         return 0
     deja = select(Scan.document_id).where(Scan.document_id.is_not(None))
+    # Seulement l'identifiant et le statut : jamais le texte ni les métadonnées Tika de chaque fiche.
+    colonnes = (Document.id, Document.statut)
+    # LIKE sur préfixe échappé : servi par l'index `chemin text_pattern_ops` (l'ancien `ilike` parcourait toute
+    # la table à chaque ouverture).
     docs = (await db.execute(
-        # ILIKE : SMB ne distingue pas la casse (« scan » = « Scan ») mais le chemin enregistré
-        # reprend le nom du partage tel qu'il a été indexé ; une différence de casse dans la
-        # configuration de la boîte donnerait une boîte silencieusement vide.
-        select(Document).where(Document.chemin.ilike(prefixe + "/%"), Document.id.not_in(deja))
-    )).scalars().all()
-    for d in docs:
-        statut = "indexe" if d.statut in ("extracted", "enriched", "catalogued") else ("erreur" if d.statut == "error" else "recu")
-        db.add(Scan(document_id=d.id, statut=statut, origine="boite", nb_pages=0))
+        select(*colonnes).where(commence_par(Document.chemin, prefixe + "/"), Document.id.not_in(deja))
+    )).all()
+    if not docs:
+        # SMB ne distingue pas la casse (« scan » = « Scan ») mais le chemin enregistré reprend le nom du
+        # partage tel qu'il a été indexé : une casse différente dans la configuration donnerait une boîte
+        # silencieusement vide. Repli INSENSIBLE à la casse (sans index) — acceptable ici : hors requête
+        # utilisateur, une fois par synchro.
+        docs = (await db.execute(
+            select(*colonnes).where(func.lower(Document.chemin).like(motif_like(prefixe.lower() + "/"), escape="\\"),
+                                    Document.id.not_in(deja))
+        )).all()
+    for doc_id, doc_statut in docs:
+        statut = "indexe" if doc_statut in ("extracted", "enriched", "catalogued") else ("erreur" if doc_statut == "error" else "recu")
+        db.add(Scan(document_id=doc_id, statut=statut, origine="boite", nb_pages=0))
     if docs:
         await db.flush()
         log.info("Boîte à scans — nouveaux rattachés", nb=len(docs), prefixe=prefixe)
     return len(docs)
+
+
+async def rattacher_boite_en_tache_de_fond() -> int:
+    """`rattacher_nouveaux` dans sa propre session, pour les tâches du worker (fin de synchro, fin de capture).
+    Ne lève jamais : un rattachement raté ne doit pas faire échouer la synchro ; il repassera à la suivante."""
+    from database import AsyncSessionLocal
+    try:
+        async with AsyncSessionLocal() as db:
+            n = await rattacher_nouveaux(db)
+            await db.commit()
+            return n
+    except Exception as e:  # noqa: BLE001
+        log.warning("Boîte à scans — rattachement différé", erreur=str(e) or type(e).__name__)
+        return 0
 
 
 async def lister_boite(db: AsyncSession, tout: bool = False, limite: int = 200,

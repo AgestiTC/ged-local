@@ -12,6 +12,7 @@ import html as _html
 import re
 
 from sqlalchemy import delete, select
+from sqlalchemy.orm import defer
 
 from database import AsyncSessionLocal
 from logger import get_logger
@@ -81,7 +82,10 @@ async def handler_index_wiki(ctx: JobContext) -> dict:
             chemin = f"wiki://{pid}"
             h = hashlib.sha256(texte.encode("utf-8", "replace")).hexdigest()
             async with AsyncSessionLocal() as db:
-                doc = (await db.execute(select(Document).where(Document.chemin == chemin))).scalar_one_or_none()
+                # Le texte et les métadonnées Tika ne sont ni lus ni comparés ici (seulement le hash) : différés.
+                doc = (await db.execute(select(Document).options(
+                    defer(Document.texte_extrait), defer(Document.tika_metadata)
+                ).where(Document.chemin == chemin))).scalar_one_or_none()
                 if doc and doc.hash_sha256 == h:
                     inchanges += 1
                     continue
@@ -122,11 +126,12 @@ async def handler_index_wiki(ctx: JobContext) -> dict:
     presents = {f"wiki://{pid}" for _, pid, _ in pages}
     supprimes = 0
     async with AsyncSessionLocal() as db:
-        anciens = (await db.execute(select(Document).where(Document.source == "wiki"))).scalars().all()
-        for d in anciens:
-            if d.chemin not in presents:
-                await db.delete(d)
-                supprimes += 1
+        # Seulement id + chemin (jamais le texte de chaque page), puis DELETE en masse avec dépendances.
+        from services import desindexation
+        absents = [i for i, ch in (await db.execute(
+            select(Document.id, Document.chemin).where(Document.source == "wiki"))).all() if ch not in presents]
+        for debut in range(0, len(absents), 1000):
+            supprimes += await desindexation.retirer_selection(db, Document.id.in_(absents[debut:debut + 1000]))
         if supprimes:
             await db.commit()
 

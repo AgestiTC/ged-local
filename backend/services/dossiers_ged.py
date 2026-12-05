@@ -37,7 +37,9 @@ def _pos(d: str, chaine, motif):
 
 
 def _longueur_texte(d: str):
-    return func.octet_length(Document.texte_extrait) if d == "postgresql" else func.length(Document.texte_extrait)
+    """Taille du texte d'après `texte_len` (tenue à jour à l'écriture) : plus de lecture ni de décompression de
+    `texte_extrait` sur toute la table. `d` reste en paramètre : même signature pour les deux moteurs."""
+    return Document.texte_len
 
 
 def _compteurs(d: str) -> list:

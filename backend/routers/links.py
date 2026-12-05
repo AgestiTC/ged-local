@@ -22,6 +22,8 @@ from pydantic import BaseModel
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from utils.sql_like import commence_par
+
 from database import get_db
 from logger import get_logger
 from models.document import Document
@@ -86,8 +88,7 @@ async def scan_links(body: ScanRequest, db: AsyncSession = Depends(get_db)) -> d
         Document.id, Document.nom, Document.texte_extrait
     ).where(Document.texte_extrait.isnot(None))
     if body.prefixe and body.prefixe.strip():
-        like = body.prefixe.strip().rstrip("/") + "%"
-        stmt = stmt.where(Document.chemin.like(like))
+        stmt = stmt.where(commence_par(Document.chemin, body.prefixe.strip().rstrip("/")))
     stmt = stmt.limit(_SCAN_CAP)
     rows = (await db.execute(stmt)).all()
     docs = [{"id": r.id, "nom": r.nom, "texte": r.texte_extrait} for r in rows]

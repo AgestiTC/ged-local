@@ -1225,6 +1225,26 @@ async def _prewarm_scheduler() -> None:
 _MATRYOSHKA_LOCK = 771037  # clé de verrou d'avis dédiée au backfill/index Matryoshka (E7)
 
 
+async def _preparer_requetes() -> None:
+    """
+    Étape 15 (requêtes), en tâche de fond APRÈS le démarrage — jamais dans `init_db`, qui en serait retardé :
+      1. index lourds (`database.INDEX_LOURDS`, CONCURRENTLY) : tri par date d'import, nom trigramme, lignes
+         d'embeddings à remplir ;
+      2. remplissage de `documents.texte_len` (taille du texte) par lots de 5 000 pour les lignes d'avant la
+         colonne ; les écritures neuves la renseignent d'elles-mêmes (événement ORM).
+    Idempotent (repasse à vide une fois fait), non bloquant : une erreur est journalisée, jamais propagée.
+    """
+    import database
+    try:
+        crees = await database.creer_index_lourds()
+        remplies = await database.remplir_texte_len()
+        if crees or remplies:
+            log.info("Requêtes préparées", index_crees=crees, texte_len_remplis=remplies)
+    except Exception as e:  # noqa: BLE001 — ne jamais laisser ce préparatif tuer le worker
+        log.warning("Préparation des requêtes (index, texte_len) — échec non bloquant",
+                    erreur=str(e) or type(e).__name__)
+
+
 async def _matryoshka_scheduler() -> None:
     """
     Prépare la recherche sémantique accélérée (E7), **une seule fois**, en tâche de fond :
@@ -1237,6 +1257,7 @@ async def _matryoshka_scheduler() -> None:
     Après le 1ᵉ passage, les nouveaux embeddings sont déjà remplis à l'insertion → plus rien à faire.
     """
     await asyncio.sleep(20)  # laisse le démarrage se stabiliser
+    await _preparer_requetes()
     try:
         async with AsyncSessionLocal() as db:
             got = (await db.execute(text("SELECT pg_try_advisory_lock(:k)"), {"k": _MATRYOSHKA_LOCK})).scalar()

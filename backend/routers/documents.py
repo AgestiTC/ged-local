@@ -29,10 +29,11 @@ from typing import Literal
 from pydantic import BaseModel
 from sqlalchemy import func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import defer, selectinload
+from sqlalchemy.orm import defer, load_only, selectinload
 from starlette.background import BackgroundTask
 
 from database import get_db
+from utils.sql_like import motif_like as _motif_like
 from logger import get_logger
 from models.document import Document
 from models.job import Job
@@ -40,7 +41,7 @@ from models.metadata import MetadonneeIA
 from models.source import Source
 from models.version import Version
 from models.embedding import Embedding
-from services import corrections, sources_partages
+from services import comptage, corrections, sources_partages
 from services.extraction import MARQUE_ANCIEN_RESUME
 from services.job_handlers import ECHECS_ENRICH_MAX, TYPES_ENRICH
 
@@ -177,11 +178,12 @@ async def list_documents(
             stmt = stmt.join(MetadonneeIA).where(MetadonneeIA.categorie == categorie)
     if texte:
         # Uniquement les documents porteurs de texte (exclut les médias catalogués)
-        stmt = stmt.where(Document.texte_extrait.isnot(None)).where(Document.texte_extrait != "")
+        stmt = stmt.where(_AVEC_TEXTE)
 
-    # Total
-    count_stmt = select(func.count()).select_from(stmt.subquery())
-    total = (await db.execute(count_stmt)).scalar_one()
+    # Total : exact dès qu'un filtre est posé ; sans filtre, estimation du planificateur (un COUNT(*) complet
+    # parcourt toute la table à chaque page). `total_approx` le dit au frontend, qui l'affiche tel quel.
+    filtre_pose = any(v not in (None, "") for v in (statut, extension, source, q, tag, categorie, texte))
+    total, total_approx = await comptage.total_documents(db, stmt, filtre=filtre_pose)
 
     # Pagination
     offset = (page - 1) * page_size
@@ -191,6 +193,7 @@ async def list_documents(
 
     return {
         "total": total,
+        "total_approx": total_approx,
         "page": page,
         "page_size": page_size,
         "pages": (total + page_size - 1) // page_size,
@@ -271,11 +274,6 @@ async def _libelles_sources(db: AsyncSession) -> dict[str, str]:
     return table
 
 
-def _motif_like(prefixe: str) -> str:
-    """Préfixe échappé pour un LIKE (un chemin peut contenir `_` ou `%`)."""
-    return prefixe.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
-
-
 @router.get("/documents/tree")
 async def documents_tree(
     prefixe: str = Query(default="", description="Chemin parent à déplier ('' = racines)"),
@@ -297,7 +295,7 @@ async def documents_tree(
     if flat:
         stmt = select(Document.id, Document.nom).where(Document.chemin.isnot(None))
         if texte:
-            stmt = stmt.where(Document.texte_extrait.isnot(None)).where(Document.texte_extrait != "")
+            stmt = stmt.where(_AVEC_TEXTE)
         if prefixe:
             stmt = stmt.where(Document.chemin.like(_motif_like(prefixe), escape="\\"))
         rows = (await db.execute(stmt)).all()
@@ -308,7 +306,7 @@ async def documents_tree(
     # récupérés ensuite en une requête ciblée (peu de fichiers directs par dossier).
     stmt = select(Document.chemin).where(Document.chemin.isnot(None))
     if texte:
-        stmt = stmt.where(Document.texte_extrait.isnot(None)).where(Document.texte_extrait != "")
+        stmt = stmt.where(_AVEC_TEXTE)
     if prefixe:
         stmt = stmt.where(Document.chemin.like(_motif_like(prefixe), escape="\\"))
     chemins = (await db.execute(stmt)).scalars().all()
@@ -347,7 +345,7 @@ async def documents_tree(
         rows = (await db.execute(
             select(Document.id, Document.nom, Document.extension, Document.statut,
                    Document.taille_octets, Document.chemin, Document.doublon_de,
-                   func.length(func.coalesce(Document.texte_extrait, "")).label("texte_longueur"))
+                   func.coalesce(Document.texte_len, 0).label("texte_longueur"))
             .where(Document.chemin.in_(fichiers_chemins))
         )).all()
         fichiers = [
@@ -702,6 +700,27 @@ async def relancer_enrichissement(
 _ECARTES_DETAILLES = 50
 
 
+# Texte présent / absent d'après `texte_len` (taille tenue à jour à l'écriture) : aucune décompression de
+# `texte_extrait` (étape 15). Une taille INCONNUE (NULL, base pas encore remplie par `remplir_texte_len`) n'est
+# ni l'un ni l'autre : on sous-compte plutôt que d'enfiler à tort des documents qui ont du texte.
+_AVEC_TEXTE = Document.texte_len > 0
+_SANS_TEXTE = Document.texte_len == 0
+
+
+def _select_leger():
+    """`select(Document)` sans le texte ni les métadonnées Tika : les lots n'utilisent que id, nom, chemin et
+    updated_at, et chaque ligne pèse sinon jusqu'à 800 Ko. Lire un autre attribut lèverait (chargement différé
+    interdit en asynchrone) : charger explicitement ce qu'il faut."""
+    return select(Document).options(
+        load_only(Document.id, Document.nom, Document.chemin, Document.updated_at, Document.statut))
+
+
+def _compte(stmt):
+    """`SELECT count(*)` d'un sélecteur de lot, avec les mêmes jointures et filtres mais SANS la liste de colonnes
+    de `Document` (un `.subquery()` la porterait, texte compris)."""
+    return stmt.with_only_columns(func.count(Document.id), maintain_column_froms=True).order_by(None)
+
+
 def _en_echec_repete():
     """Sous-requête : ids des documents dont l'enrichissement a échoué au moins ECHECS_ENRICH_MAX fois."""
     return (
@@ -715,9 +734,9 @@ def _en_echec_repete():
 def _a_reenrichir():
     """Docs avec texte, non catalogués, SANS catégorie (jamais enrichis ou enrichis à vide)."""
     return (
-        select(Document)
+        _select_leger()
         .outerjoin(MetadonneeIA, MetadonneeIA.document_id == Document.id)
-        .where(func.length(func.coalesce(Document.texte_extrait, "")) > 0)
+        .where(_AVEC_TEXTE)
         .where(Document.statut != "catalogued")
         .where(Document.doublon_de.is_(None))      # une copie suit son original : pas de 2ᵉ analyse
         .where(MetadonneeIA.categorie.is_(None))   # pas de méta OU méta vide (sans catégorie)
@@ -757,8 +776,7 @@ async def relancer_enrichissement_lot(
         )).scalars().all()
         if ecartes:
             total = len(ecartes) if len(ecartes) <= _ECARTES_DETAILLES else (await db.execute(
-                select(func.count()).select_from(
-                    _a_reenrichir().where(Document.id.in_(_en_echec_repete())).subquery())
+                _compte(_a_reenrichir().where(Document.id.in_(_en_echec_repete())))
             )).scalar()
             log.warning("Documents en échec répété écartés de « Relancer l'IA »",
                         nb=total, seuil=ECHECS_ENRICH_MAX,
@@ -784,8 +802,8 @@ def _a_vectoriser():
     en_file = select(Job.document_id).where(
         Job.type == "ia_embed", Job.statut.in_(("pending", "running")), Job.document_id.isnot(None))
     return (
-        select(Document)
-        .where(func.length(func.coalesce(Document.texte_extrait, "")) > 0)
+        _select_leger()
+        .where(_AVEC_TEXTE)
         .where(Document.statut != "catalogued")
         .where(Document.doublon_de.is_(None))
         .where(sans_vecteurs)
@@ -820,8 +838,8 @@ async def relancer_embeddings_lot(
 def _texte_dormant():
     """Documents SANS texte dont les métadonnées Tika contiennent pourtant le contenu extrait."""
     from services.extraction import CLES_CONTENU_TIKA
-    return select(Document).where(
-        func.length(func.coalesce(Document.texte_extrait, "")) == 0,
+    return _select_leger().where(
+        _SANS_TEXTE,
         or_(*(Document.tika_metadata[cle].as_string().isnot(None) for cle in CLES_CONTENU_TIKA)),
     )
 
@@ -829,7 +847,7 @@ def _texte_dormant():
 @router.get("/documents/maintenance/texte-dormant")
 async def compter_texte_dormant(db: AsyncSession = Depends(get_db)):
     """Combien de documents ont du texte extrait par Tika mais jamais repris par le pipeline."""
-    total = (await db.execute(select(func.count()).select_from(_texte_dormant().subquery()))).scalar()
+    total = (await db.execute(_compte(_texte_dormant()))).scalar()
     return {"a_reprendre": int(total or 0)}
 
 
@@ -903,7 +921,7 @@ async def analyser_contenu(document_id: str, db: AsyncSession = Depends(get_db))
 def _scope_filter(scope: str):
     """Filtre SQL des candidats à l'analyse de contenu selon le scope."""
     from services.extraction import _IMAGE_EXTS
-    vide = func.length(func.coalesce(Document.texte_extrait, "")) == 0
+    vide = _SANS_TEXTE
     if scope == "images":
         # IMAGES cataloguées uniquement (décrites par l'IA vision) — évite de rapatrier vidéos/audio
         # (téléchargés pour rien, risque disque) que `media` inclurait.
@@ -949,7 +967,7 @@ async def analyser_contenu_lot(
         Job.document_id.isnot(None),
     )
     stmt = (
-        select(Document)
+        _select_leger()
         .where(_scope_filter(scope))
         .where(~Document.id.in_(deja_en_file))
     )
@@ -990,23 +1008,19 @@ async def compter_images_dossier(
 @router.get("/documents/maintenance/counts")
 async def compteurs_maintenance(db: AsyncSession = Depends(get_db)):
     """Compteurs réels pour les actions de maintenance (boutons Paramètres)."""
-    avec_texte = func.length(func.coalesce(Document.texte_extrait, "")) > 0
-    sans_texte = func.length(func.coalesce(Document.texte_extrait, "")) == 0
+    avec_texte = _AVEC_TEXTE
+    sans_texte = _SANS_TEXTE
 
     async def _count(cond):
         return (await db.execute(select(func.count()).select_from(Document).where(cond))).scalar() or 0
 
     # reenrich = docs avec texte, non catalogués, SANS catégorie (jamais enrichis ou enrichis à vide).
     # reenrich_echecs = la part de ceux-ci en échec répété, que le lot ne relance plus d'office.
-    a_reenrichir = _a_reenrichir().subquery()
-    reenrich = (await db.execute(select(func.count()).select_from(a_reenrichir))).scalar() or 0
+    reenrich = (await db.execute(_compte(_a_reenrichir()))).scalar() or 0
     reenrich_echecs = (await db.execute(
-        select(func.count()).select_from(a_reenrichir)
-        .where(a_reenrichir.c.id.in_(_en_echec_repete()))
-    )).scalar() or 0
+        _compte(_a_reenrichir().where(Document.id.in_(_en_echec_repete()))))).scalar() or 0
 
-    sans_embeddings = (await db.execute(
-        select(func.count()).select_from(_a_vectoriser().subquery()))).scalar() or 0
+    sans_embeddings = (await db.execute(_compte(_a_vectoriser()))).scalar() or 0
 
     from services.extraction import _IMAGE_EXTS
 

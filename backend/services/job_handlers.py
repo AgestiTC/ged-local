@@ -509,6 +509,9 @@ async def handler_sync_source(ctx: JobContext) -> dict:
 
     recap = await sync_service.synchroniser(src, p.get("partage"), p.get("chemin", "/"), secret, ctx,
                                             recursif=p.get("recursif", True))
+    # Documents arrivés dans la boîte à scans : rattachés ICI (étape 15), plus à chaque ouverture de la boîte.
+    from services import scan_service
+    await scan_service.rattacher_boite_en_tache_de_fond()
 
     # Récap consigné sur la source, **clé par périmètre** : l'UI affiche le dernier état connu
     # même sans avoir suivi les jobs. Écriture en un seul UPDATE (`||` sur le JSONB) car deux
@@ -722,6 +725,7 @@ async def handler_scan_capture(ctx: JobContext) -> dict:
         scan.erreur = None
         await db.commit()
     log.info("Scan — pages capturées", scan=scan_id, recues=len(docs), total=nb)
+    await scan_service.rattacher_boite_en_tache_de_fond()
     if finaliser:
         return await _finaliser_scan(ctx, scan_id)
     return {"scan_id": scan_id, "pages": nb, "finalise": False}

@@ -9,7 +9,7 @@ import uuid
 from datetime import datetime
 from typing import TYPE_CHECKING
 
-from sqlalchemy import BigInteger, DateTime, Index, Integer, String, Text
+from sqlalchemy import BigInteger, DateTime, Index, Integer, String, Text, event
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 from sqlalchemy.sql import func
@@ -46,6 +46,10 @@ class Document(Base):
     # en le signalant (cf. services/fiscalite/datation).
     annee_fiscale: Mapped[int | None] = mapped_column(Integer, comment="Année de revenus confirmée")
     texte_extrait: Mapped[str | None] = mapped_column(Text, comment="Texte brut extrait par Tika")
+    # Taille du texte en OCTETS, tenue à jour à chaque écriture de `texte_extrait` (événement ORM en bas de
+    # fichier) : les compteurs ne décompressent plus le texte (étape 15). 0 = pas de texte ; NULL = pas encore
+    # calculé (base d'avant la colonne, remplie par `database.remplir_texte_len`) — ne PAS le lire comme « vide ».
+    texte_len: Mapped[int | None] = mapped_column(Integer, comment="Taille de texte_extrait en octets (NULL = inconnue)")
     tika_metadata: Mapped[dict | None] = mapped_column(JSONB, comment="Métadonnées brutes Tika")
     statut: Mapped[str] = mapped_column(
         String(20),
@@ -83,3 +87,14 @@ class Document(Base):
         Index("idx_documents_chemin", "chemin"),
         Index("idx_documents_statut", "statut"),
     )
+
+
+def taille_texte(valeur) -> int:
+    """Taille en octets d'un texte (0 si absent) — même mesure que `octet_length` côté PostgreSQL."""
+    return len(valeur.encode("utf-8", "replace")) if isinstance(valeur, str) else 0
+
+
+@event.listens_for(Document.texte_extrait, "set")
+def _maj_texte_len(cible: Document, valeur, _ancienne, _initiateur) -> None:
+    """Toute écriture ORM de `texte_extrait` (extraction, reprise, wiki, copie…) met `texte_len` à jour."""
+    cible.texte_len = taille_texte(valeur)

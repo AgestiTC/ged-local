@@ -164,9 +164,7 @@ class Bilan:
         return {k: getattr(self, k) for k in self.__dataclass_fields__}
 
 
-def _like(p: str) -> str:
-    return p.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
-
+from utils.sql_like import motif_like as _like  # noqa: E402 — une seule définition (étape 15)
 
 async def _sous(db: AsyncSession, p: str) -> list[tuple]:
     """(id, chemin) des fiches sous un préfixe, casse ignorée (le NAS l'ignore aussi)."""
@@ -180,7 +178,10 @@ async def _etat(db: AsyncSession, ids: list) -> dict:
     """Pour chaque fiche : texte ?, fiche IA ? (corrigée à la main ?), nb de vecteurs, de versions."""
     etat = {i: {"texte": False, "ia": False, "ia_manuelle": False, "vecteurs": 0, "versions": 0,
                 "statut": None, "doublon_de": None} for i in ids}
-    a_texte = and_(Document.texte_extrait.isnot(None), Document.texte_extrait != "")
+    # Lecture par identifiants (quelques lignes) et décision de fusion : on ne se fie pas à une taille inconnue
+    # (NULL, base pas encore remplie) — on retombe alors sur le texte lui-même.
+    a_texte = or_(Document.texte_len > 0, and_(Document.texte_len.is_(None), Document.texte_extrait.isnot(None),
+                                                 Document.texte_extrait != ""))
     for i, statut, dd, t in (await db.execute(
             select(Document.id, Document.statut, Document.doublon_de, a_texte).where(Document.id.in_(ids)))).all():
         etat[i].update(statut=statut, doublon_de=dd, texte=bool(t))
@@ -229,7 +230,7 @@ async def _fusionner_paire(db: AsyncSession, a_id, g_id, reports: list[str], eta
     """Reporte, rattache, retire. Rend ce qui a bougé (compteurs). Ne valide pas la transaction."""
     bouge = {"vecteurs": 0, "statut": False, "copies": 0}
     if "texte" in reports:
-        champs = ("texte_extrait", "tika_metadata", "type_mime", "date_derniere_extraction", "hash_sha256")
+        champs = ("texte_extrait", "texte_len", "tika_metadata", "type_mime", "date_derniere_extraction", "hash_sha256")
         vals = (await db.execute(select(*[getattr(Document, c) for c in champs]).where(Document.id == a_id))).one()
         await db.execute(update(Document).where(Document.id == g_id).values(dict(zip(champs, vals))))
     if "ia" in reports:
