@@ -75,6 +75,32 @@ services:
       POSTGRES_USER: ${DB_USER:-docflow}
       POSTGRES_PASSWORD: ${DB_PASSWORD}
       PGDATA: /var/lib/postgresql/data/pgdata
+    # ── RÉGLAGES POSTGRESQL — À CHIFFRER (non appliqués : la RAM du LXC 102 n'est pas connue) ──
+    # PostgreSQL démarre avec des valeurs d'usine (shared_buffers 128 Mo, work_mem 4 Mo) pensées pour
+    # une machine minuscule. Relever `free -m` sur le LXC 102 (colonne « total »), décider de la part de
+    # RAM donnée à PostgreSQL (R_pg, en Mo), puis décommenter et remplacer les « ?? ».
+    # Règles de calcul :
+    #   shared_buffers       ≈ 25 % de R_pg
+    #   effective_cache_size ≈ 50 à 75 % de R_pg (indication au planificateur, ne réserve rien)
+    #   work_mem             = R_pg / (4 × connexions actives) — par opération de tri/jointure, et une
+    #                          requête en lance plusieurs : prudence (3 pools × 30 connexions max = 90)
+    #   maintenance_work_mem ≈ 5 % de R_pg, plafonné à 1 Go (VACUUM, création d'index HNSW)
+    #   max_connections      ≥ 3 × (DB_POOL_SIZE + DB_MAX_OVERFLOW) + marge ; 100 convient aux défauts 10/20
+    #   shm_size             ≥ shared_buffers + marge (le /dev/shm de 64 Mo de Docker fait planter
+    #                          PostgreSQL dès que shared_buffers le dépasse)
+    # Exemple de FORME seulement (valeurs d'illustration, à NE PAS reprendre telles quelles) :
+    # command: >
+    #   postgres
+    #   -c shared_buffers=??MB
+    #   -c effective_cache_size=??MB
+    #   -c work_mem=??MB
+    #   -c maintenance_work_mem=??MB
+    #   -c max_connections=100
+    # shm_size: ??mb
+    # Plafond mémoire du conteneur (même source : `free -m`) : un dépassement tue CE conteneur au lieu
+    # de geler tout le LXC (cf. Tika et ClamAV plus bas). R_pg + marge pour les connexions.
+    # mem_limit: ??g
+    # memswap_limit: ??g   # = mem_limit : pas de swap, un PostgreSQL qui swappe ralentit tout le LXC
     volumes:
       # Données PostgreSQL → hôte (JAMAIS dans le conteneur)
       - ./data/postgres:/var/lib/postgresql/data
@@ -150,6 +176,10 @@ services:
         APP_VERSION: ${APP_VERSION:-dev}
     container_name: docflow_backend
     restart: unless-stopped
+    # Plafond mémoire du backend (2 process uvicorn) — À CHIFFRER d'après `free -m` sur le LXC 102 (non
+    # appliqué). Somme des plafonds (postgres + worker + backend + tika + clamav) < RAM totale − marge OS.
+    # mem_limit: ??g
+    # memswap_limit: ??g
     ports:
       - "${BACKEND_PORT:-8000}:8000"
     environment:
@@ -226,6 +256,20 @@ services:
     container_name: docflow_worker
     restart: unless-stopped
     command: python worker.py
+    # Plafond mémoire du worker — À CHIFFRER d'après `free -m` sur le LXC 102 (non appliqué). Le worker
+    # porte les gros traitements (indexation, OCR en attente, rapports) : mesurer son pic (`docker stats`)
+    # pendant une indexation avant de fixer la valeur, sinon l'OOM le tuera en plein job.
+    # mem_limit: ??g
+    # memswap_limit: ??g
+    # Healthcheck du worker (étape 16) : il n'a pas de HTTP, sa boucle écrit un battement en base
+    # (`config.worker_battement`, toutes les 30 s) ; le script sort en erreur s'il a plus de 120 s ou
+    # s'il manque. Un handler qui bloque la boucle fait passer le conteneur « unhealthy ».
+    healthcheck:
+      test: ["CMD", "python", "-m", "outils.healthcheck_worker"]
+      interval: 60s
+      timeout: 15s
+      retries: 3
+      start_period: 120s
     environment:
       DATABASE_URL: postgresql+asyncpg://${DB_USER:-docflow}:${DB_PASSWORD}@postgres:5432/${DB_NAME:-docflow}
       TIKA_URL: http://tika:9998

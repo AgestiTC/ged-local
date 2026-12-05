@@ -338,6 +338,7 @@ async def _callback(request: Request, code: str, state: str, error: str, db: Asy
             await db.execute(delete(SessionAuth).where(SessionAuth.utilisateur_id == connu.id)
                              .execution_options(synchronize_session=False))
             await db.commit()
+            acces.invalider_utilisateur(connu.id)   # cache de session
             log.warning("Sessions supprimées : accès retiré", identifiant=connu.identifiant)
         return _erreur("acces_refuse")
 
@@ -364,6 +365,7 @@ async def _callback(request: Request, code: str, state: str, error: str, db: Asy
     user.email = oidc_service.texte_borne(claims.get("email"))
     user.groupes, user.role, user.derniere_connexion = oidc_service.groupes_a_stocker(groupes), role, now
     await db.flush()
+    acces.invalider_utilisateur(user.id)   # rôle/groupes relus du SSO : le cache de session repart de la base
 
     jeton = oidc_service.nouveau_jeton()
     db.add(SessionAuth(id=oidc_service.hacher_jeton(jeton), utilisateur_id=user.id, creee=now,
@@ -382,9 +384,11 @@ async def logout(request: Request, db: AsyncSession = Depends(get_db)) -> JSONRe
     """Supprime la session, efface le cookie, indique où clore la session côté SSO."""
     jeton = request.cookies.get(COOKIE)
     if jeton:
-        await db.execute(delete(SessionAuth).where(SessionAuth.id == oidc_service.hacher_jeton(jeton))
+        empreinte = oidc_service.hacher_jeton(jeton)
+        await db.execute(delete(SessionAuth).where(SessionAuth.id == empreinte)
                          .execution_options(synchronize_session=False))
         await db.commit()
+        acces.invalider_session(empreinte)   # cache de session : refus dès la requête suivante (ce process)
     fin = None
     if oidc_service.configure():
         try:
@@ -490,6 +494,7 @@ async def _revoquer_jetons_de(db: AsyncSession, utilisateur_id: UUID, par: str) 
 async def _couper_sessions(db: AsyncSession, utilisateur_id: UUID) -> int:
     res = await db.execute(delete(SessionAuth).where(SessionAuth.utilisateur_id == utilisateur_id)
                            .execution_options(synchronize_session=False))
+    acces.invalider_utilisateur(utilisateur_id)   # cache de session (blocage, coupure, fusion de comptes)
     return max(res.rowcount or 0, 0)
 
 

@@ -26,11 +26,24 @@ settings = get_settings()
 
 # --- Moteur async ---
 _is_sqlite = settings.database_url.startswith("sqlite")
-_engine_kwargs: dict = {"echo": settings.debug}
-if not _is_sqlite:
-    _engine_kwargs["pool_size"] = 10
-    _engine_kwargs["max_overflow"] = 20
-    _engine_kwargs["pool_pre_ping"] = True  # Vérifier la connexion avant chaque utilisation
+
+
+def parametres_moteur(cfg) -> dict:
+    """
+    Paramètres du moteur. Le pool est PAR PROCESSUS : 2 process API + 1 worker = 3 pools, donc au pire
+    3 × (`db_pool_size` + `db_max_overflow`) connexions ouvertes contre `max_connections` de PostgreSQL
+    (100 par défaut). 10 + 20 → 90 : sous la limite, avec une marge pour sauvegardes et psql. Si on
+    relève ces valeurs, relever `max_connections` côté PostgreSQL (docker-compose, bloc commenté).
+    """
+    kwargs: dict = {"echo": cfg.debug}
+    if not cfg.database_url.startswith("sqlite"):
+        kwargs["pool_size"] = cfg.db_pool_size
+        kwargs["max_overflow"] = cfg.db_max_overflow
+        kwargs["pool_pre_ping"] = True  # Vérifier la connexion avant chaque utilisation
+    return kwargs
+
+
+_engine_kwargs: dict = parametres_moteur(settings)
 
 engine = create_async_engine(settings.database_url, **_engine_kwargs)
 

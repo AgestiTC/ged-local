@@ -775,8 +775,12 @@ async def _worker_loop() -> None:
     en_cours: dict[asyncio.Task, str] = {}
     prochaine_relecture = 0.0
     tika_absent_avant = False   # pour ne journaliser que les CHANGEMENTS d'état du Tika principal
+    from services import battement_worker
     while True:
         try:
+            # Battement du healthcheck Docker : écrit PAR cette boucle (au plus toutes les 30 s), donc
+            # une boucle bloquée par un handler le laisse vieillir → conteneur « unhealthy ».
+            await battement_worker.tick()
             await _relire_annulations()   # propage les annulations demandées via la base
             # Relit la config toutes les ~10 s (pas à chaque tick : lecture DB) → un changement de
             # budget dans les Paramètres s'applique à chaud, sans redéploiement du worker.
