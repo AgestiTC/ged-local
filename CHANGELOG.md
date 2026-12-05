@@ -6,6 +6,76 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.299.0] — 2026-12-05 — Un worker surveillé, des connexions économisées
+
+### Changé
+- **Le worker a un battement** : il écrit l'heure toutes les 30 s ; Docker le déclare `unhealthy` si le battement
+  a plus de deux minutes (un handler qui bloque la boucle se voit enfin). L'écriture ne peut pas elle-même
+  bloquer le worker (délai de 10 s, verrou de 3 s).
+- **Contrôle d'accès** : la session est relue en base au plus toutes les 5 s par processus au lieu d'à chaque
+  requête (un onglet ouvert en interroge plusieurs par seconde). Déconnexion et blocage restent immédiats sur le
+  processus qui les traite ; l'autre peut servir jusqu'à 5 s de plus.
+- **Un client HTTP par service** (Ollama, Tika, Home Assistant, transcription, Voxtral) au lieu d'une connexion
+  neuve par appel ; fermé proprement à l'arrêt.
+- **Pool de base** réglable (`DB_POOL_SIZE` 5, `DB_MAX_OVERFLOW` 10 par défaut : 3 processus × 15 = 45 pour
+  100 connexions) ; autovacuum plus fréquent sur `documents` et `embeddings` (réglage par table posé au démarrage).
+- **nginx** : compression complète (vary, seuil, niveau, svg/json/polices), mise en tampon activée partout sauf
+  sur les quatre routes en flux (génération, comparatif, chat, pull de modèle), cartes de source non servies.
+
+### Étapes applicatives (Thomas)
+- **Réglages mémoire PostgreSQL et limites par conteneur** : laissés en blocs **commentés** dans les deux compose
+  avec la règle de calcul (shared_buffers ≈ 25 % de la RAM allouée à Postgres, effective_cache_size 50-75 %,
+  work_mem, maintenance_work_mem, shm_size, mem_limit, wal_compression, max_wal_size, random_page_cost si SSD).
+  Relever `free -m` sur le LXC 102, chiffrer, décommenter dans `/opt/docflow`, puis `docker compose up -d postgres`
+  (coupure de quelques dizaines de secondes, à planifier) et `docker compose restart backend worker frontend`.
+- Contrôler ensuite `docker compose ps` : le worker doit être `healthy` après la première minute.
+
+### Pour les développeurs
+- `services/battement_worker.py`, `outils/healthcheck_worker.py`, `services/http_partage.py` (client partagé,
+  `vue()` par appel), cache de session dans `services/acces.py` (TTL 5 s, coupé dans les tests par le conftest).
+  Plan : `docs/plan-coherence-structure-2026-12.md`, étape 16.
+
+---
+
+## [v1.298.0] — 2026-12-05 — Des requêtes qui ne décompressent plus 550 000 textes
+
+### Changé
+- **Compteurs de maintenance et filtres « avec / sans texte »** : ils lisaient la longueur du texte extrait de
+  chaque fiche, ce qui obligeait PostgreSQL à **décompresser tous les textes** (toutes les 15 s pendant un lot
+  IA). Ils lisent désormais `texte_len`, tenue à jour à chaque écriture, avec repli sur `octet_length` (lecture
+  de l'en-tête seulement) pour les fiches anciennes : mesuré de 417 ms à 2 ms pour 20 000 fiches.
+- **Lots sans texte** : « Relancer l'IA », les vecteurs manquants, l'analyse en lot, le rattrapage de nuit, le
+  wiki, les doublons et les purges ne chargent plus le texte des fiches qu'ils parcourent ; les suppressions en
+  masse passent par une seule requête par table au lieu d'une boucle.
+- **Liste GED** : sans filtre, le total est **estimé** (`total_approx`) au lieu d'un `COUNT(*)` complet ; tri
+  par date servi par un index.
+- **Boîte à scans** : le rattachement des nouveaux scans ne se fait plus à chaque ouverture (toutes les 4 s),
+  mais en fin de synchro, de capture et au démarrage du worker ; sa requête est servie par l'index des chemins.
+- **Recherche sémantique** : la première passe peut renvoyer les 400 voisins demandés (`ef_search` aligné).
+- **Index** créés par le worker sans bloquer (`CONCURRENTLY`) : date d'import, trigrammes du nom, vecteurs à
+  remplir, et les trois clés étrangères vers `documents` qui rendaient les suppressions en masse très lentes
+  (`reorg_moves`, `document_links`, contrats emploi à domicile).
+- Tout `LIKE` sur un chemin échappe `_` et `%` (`utils/sql_like.py`) : plus de dossier voisin touché.
+
+### Étapes applicatives
+- **Remplissage de `texte_len` pour les fiches existantes : ARRÊTÉ par défaut.** Il réécrit chaque ligne et
+  les deux index GIN (~40 à 55 Ko de journal par fiche). L'admin le lance quand le disque le permet : clé
+  `texte_len_remplissage` = `1` (lots `texte_len_lot` = 1000, pause `texte_len_pause_s` = 10 s, soit ≈ 2 h pour
+  550 000 fiches), puis `VACUUM (ANALYZE) documents`. Les compteurs sont justes sans lui.
+- Les index lourds se créent ~20 s après le démarrage du worker : ligne « Requêtes préparées » dans ses journaux.
+- Lancer une synchro de la source qui porte la boîte à scans si des scans attendaient hors synchro.
+
+### Refus assumés
+- L'index partiel sur la file des jobs proposé à l'audit n'est pas créé : l'ordre réel de réclamation ne
+  l'utiliserait pas (mesuré). La réclamation par type reste à concevoir.
+- Le repli insensible à la casse de la boîte à scans (parcours complet) ne tourne qu'une fois par heure.
+
+### Pour les développeurs
+- Règle ajoutée dans CLAUDE.md : jamais de `length(texte_extrait)`, lots via `_select_leger`, suppressions via
+  `desindexation.retirer_selection`, toute FK vers `documents` indexée. Plan : étape 15.
+
+---
+
 ## [v1.297.0] — 2026-12-05 — Des écrans qui se taisent quand rien ne bouge, Paramètres allégé
 
 ### Changé

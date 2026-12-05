@@ -15,6 +15,7 @@ Usage dans un router :
 import re
 from collections.abc import AsyncGenerator
 
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from config import get_settings
@@ -26,11 +27,25 @@ settings = get_settings()
 
 # --- Moteur async ---
 _is_sqlite = settings.database_url.startswith("sqlite")
-_engine_kwargs: dict = {"echo": settings.debug}
-if not _is_sqlite:
-    _engine_kwargs["pool_size"] = 10
-    _engine_kwargs["max_overflow"] = 20
-    _engine_kwargs["pool_pre_ping"] = True  # Vérifier la connexion avant chaque utilisation
+
+
+def parametres_moteur(cfg) -> dict:
+    """
+    Paramètres du moteur. Le pool est PAR PROCESSUS : 2 process API + 1 worker = 3 pools, donc au pire
+    3 × (`db_pool_size` + `db_max_overflow`) connexions ouvertes contre `max_connections` de PostgreSQL
+    (100 par défaut). 5 + 10 → 45 : large marge sous la limite (sauvegardes, psql, 2ᵉ pile de test). Si on
+    relève ces valeurs, relever `max_connections` côté PostgreSQL (docker-compose, bloc commenté) — ce réglage ne
+    s'applique qu'après un REDÉMARRAGE de la base.
+    """
+    kwargs: dict = {"echo": cfg.debug}
+    if not cfg.database_url.startswith("sqlite"):
+        kwargs["pool_size"] = cfg.db_pool_size
+        kwargs["max_overflow"] = cfg.db_max_overflow
+        kwargs["pool_pre_ping"] = True  # Vérifier la connexion avant chaque utilisation
+    return kwargs
+
+
+_engine_kwargs: dict = parametres_moteur(settings)
 
 engine = create_async_engine(settings.database_url, **_engine_kwargs)
 
@@ -365,6 +380,23 @@ async def init_db() -> None:
     ):
         await _migration([ddl])
 
+    # Autovacuum par table (étape 16) : `documents` (texte, tsv) et `embeddings` (vecteurs) sont de grosses
+    # tables réécrites en masse ; au défaut de 20 % de lignes mortes, le nettoyage arrive trop tard. 2 %
+    # (vacuum) et 1 % (analyze). PostgreSQL seulement ; on lit `reloptions` d'abord : une fois posé, plus
+    # aucun verrou aux démarrages suivants (le SET prend SHARE UPDATE EXCLUSIVE, sans bloquer les lectures).
+    if engine.dialect.name.startswith("postgres"):
+        try:
+            async with engine.connect() as conn:
+                deja = {r[0] for r in await conn.execute(text(
+                    "SELECT relname FROM pg_class WHERE relname IN ('documents', 'embeddings') "
+                    "AND reloptions @> ARRAY['autovacuum_vacuum_scale_factor=0.02']"))}
+        except Exception:  # noqa: BLE001 — catalogue illisible : on rejoue (idempotent)
+            deja = set()
+        for table in ("documents", "embeddings"):
+            if table not in deja:
+                await _migration([f"ALTER TABLE {table} SET (autovacuum_vacuum_scale_factor=0.02, "
+                                  f"autovacuum_analyze_scale_factor=0.01)"])
+
     # Colonne dont l'ABSENCE casserait TOUTES les lectures de `documents` (l'ORM la sélectionne) :
     # on ne se contente pas d'un essai « reportable ». On regarde d'abord le catalogue (sans
     # verrou) — donc aucun ACCESS EXCLUSIVE aux démarrages suivants — puis on insiste.
@@ -372,6 +404,10 @@ async def init_db() -> None:
         await garantir_colonnes(table, {colonne: type_sql})
 
     await _colonne_garantie("documents", "doublon_de", "UUID")
+    # Taille du texte en octets (étape 15) : l'ORM la sélectionne à chaque lecture de `documents`, donc
+    # GARANTIE. Ajout instantané (colonne nullable sans défaut) ; le REMPLISSAGE des ~550 000 lignes existantes
+    # n'a PAS lieu ici (il retarderait le démarrage) : `remplir_texte_len`, lancé par le worker en tâche de fond.
+    await _colonne_garantie("documents", "texte_len", "INTEGER")
     # Reprise différée d'un job IA en incident passager (plan lots IA, étape 5) : TOUT le code qui lit
     # `jobs` (l'ORM sélectionne chaque colonne du modèle) en dépend — sans elles, plus aucun job ne
     # démarre. On les GARANTIT donc (catalogue, puis nouveaux essais), en un seul ALTER, au lieu de les
@@ -674,6 +710,128 @@ async def _verifier_colonnes() -> None:
         )
     else:
         log.info("Schéma vérifié : toutes les colonnes des modèles existent en base")
+
+
+# ── Index lourds et remplissage, HORS du démarrage (étape 15) ────────────────────────────────────────
+# Sur ~550 000 fiches, un `CREATE INDEX` ordinaire verrouille les écritures le temps de la construction et ne
+# tient pas sous le `lock_timeout` des migrations de démarrage. `CONCURRENTLY` est interdit dans une
+# transaction : on procède comme l'index HNSW de `job_worker._matryoshka_scheduler` — connexion AUTOCOMMIT,
+# lancée par le WORKER en tâche de fond (jamais par le démarrage du backend). Idempotent (`IF NOT EXISTS`).
+INDEX_LOURDS: tuple[tuple[str, str], ...] = (
+    # Tri par défaut de la liste GED (`ORDER BY date_import DESC LIMIT n`).
+    ("idx_documents_date_import",
+     "CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_documents_date_import ON documents (date_import DESC)"),
+    # Recherche par nom (`ilike '%q%'`) : n'existait que dans scripts/init-db.sql, donc absent des bases
+    # créées autrement.
+    ("idx_documents_nom_trgm",
+     "CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_documents_nom_trgm ON documents USING gin (nom gin_trgm_ops)"),
+    # Backfill Matryoshka : retrouve les lignes sans `embedding_small` sans parcourir toute la table.
+    ("idx_embeddings_small_a_remplir",
+     "CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_embeddings_small_a_remplir ON embeddings (id) "
+     "WHERE embedding_small IS NULL"),
+    # Clés étrangères vers `documents` sans index : chaque DELETE de document les parcourait en entier.
+    ("idx_reorg_moves_document",
+     "CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_reorg_moves_document ON reorg_moves (document_id)"),
+    ("idx_document_links_cible",
+     "CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_document_links_cible ON document_links (cible_document_id)"),
+    ("idx_emploi_domicile_contrats_document",
+     "CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_emploi_domicile_contrats_document "
+     "ON emploi_domicile_contrats (document_id)"),
+)
+
+
+async def creer_index_lourds(noms: tuple[str, ...] | None = None) -> list[str]:
+    """Crée (CONCURRENTLY, AUTOCOMMIT) les index de `INDEX_LOURDS` qui manquent — tous, ou ceux de `noms`.
+    Rend les noms créés. Sans PostgreSQL : ne fait rien. Un échec est journalisé et n'arrête pas les autres
+    (un index CONCURRENTLY interrompu laisse un index INVALIDE : on le retire avant de le recréer)."""
+    if not engine.dialect.name.startswith("postgres"):
+        return []
+    crees: list[str] = []
+    autocommit = engine.execution_options(isolation_level="AUTOCOMMIT")
+    async with autocommit.connect() as conn:
+        for nom, ddl in INDEX_LOURDS:
+            if noms is not None and nom not in noms:
+                continue
+            try:
+                etat = (await conn.execute(text(
+                    "SELECT i.indisvalid FROM pg_class c JOIN pg_index i ON i.indexrelid = c.oid "
+                    "WHERE c.relname = :n AND c.relnamespace = current_schema()::regnamespace"), {"n": nom})).scalar()
+                if etat is True:
+                    continue
+                if etat is False:          # reste d'une construction interrompue
+                    await conn.execute(text(f"DROP INDEX CONCURRENTLY IF EXISTS {nom}"))
+                await conn.execute(text(ddl))
+                crees.append(nom)
+                log.info("Index créé", index=nom)
+            except Exception as e:  # noqa: BLE001 — non bloquant : reprise au prochain passage du worker
+                log.warning("Index lourd non créé", index=nom, erreur=str(e) or type(e).__name__)
+    return crees
+
+
+async def remplir_texte_len(lot: int | None = None, pause: float | None = None) -> int:
+    """
+    Remplit `documents.texte_len` (taille du texte en octets) pour les lignes où elle est NULL, en parcourant la
+    clé primaire (jamais deux fois la même ligne). Rend le nombre de lignes remplies. Sans PostgreSQL : rien.
+
+    LENT à dessein : chaque UPDATE n'est « HOT » que rarement et réécrit les deux index GIN (`tsv`, `fts`), soit
+    ~40-55 Ko de WAL par ligne. Réglages relus à CHAQUE lot (runtime_config, donc modifiables depuis la base) :
+    `texte_len_lot` (1000 par défaut), `texte_len_pause_s` (10 s) et `texte_len_remplissage`.
+    **ARRÊTÉ par défaut** (`texte_len_remplissage` = "0") : le remplissage de masse n'est PAS nécessaire à la
+    justesse des compteurs (ils retombent sur `octet_length(texte_extrait)` quand `texte_len` est NULL) et il pèse
+    en WAL/disque. L'admin le met à "1" en base après avoir vérifié l'espace disque ; les écritures neuves
+    renseignent la colonne quoi qu'il arrive.
+    `lot` / `pause` forcent les valeurs (tests). Avancement journalisé tous les 20 lots.
+    """
+    if not engine.dialect.name.startswith("postgres"):
+        return 0
+    import asyncio
+
+    from services import runtime_config
+
+    def _entier(cle: str, defaut: int) -> int:
+        try:
+            return max(1, int(float(runtime_config.effective(cle) or defaut)))
+        except (TypeError, ValueError):
+            return defaut
+
+    def _reel(cle: str, defaut: float) -> float:
+        try:
+            return max(0.0, float(runtime_config.effective(cle) or defaut))
+        except (TypeError, ValueError):
+            return defaut
+
+    total = 0
+    nb_lots = 0
+    apres = None
+    restant = None
+    while True:
+        if lot is None and (runtime_config.effective("texte_len_remplissage") or "0").strip().lower() not in ("1", "oui", "true", "on", "yes"):
+            log.info("Remplissage de texte_len arrêté (texte_len_remplissage=0)", remplies=total)
+            return total
+        n = lot if lot is not None else _entier("texte_len_lot", 1000)
+        async with AsyncSessionLocal() as db:
+            if restant is None and nb_lots == 0:
+                restant = (await db.execute(text(
+                    "SELECT count(*) FROM documents WHERE texte_len IS NULL"))).scalar() if lot is None else None
+            ids = (await db.execute(text(
+                "SELECT id FROM documents WHERE texte_len IS NULL "
+                "AND (CAST(:apres AS uuid) IS NULL OR id > CAST(:apres AS uuid)) ORDER BY id LIMIT :n"),
+                {"apres": str(apres) if apres else None, "n": n})).scalars().all()
+            if not ids:
+                return total
+            await db.execute(text(
+                "UPDATE documents SET texte_len = coalesce(octet_length(texte_extrait), 0) "
+                "WHERE id = ANY(CAST(:ids AS uuid[])) AND texte_len IS NULL"), {"ids": [str(i) for i in ids]})
+            await db.commit()
+        total += len(ids)
+        nb_lots += 1
+        apres = ids[-1]
+        if nb_lots % 20 == 0:
+            log.info("Remplissage de texte_len", remplies=total, lots=nb_lots,
+                     restant_estime=max(0, restant - total) if restant is not None else None)
+        if len(ids) < n:
+            return total
+        await asyncio.sleep(pause if pause is not None else _reel("texte_len_pause_s", 10.0))
 
 
 async def close_db() -> None:

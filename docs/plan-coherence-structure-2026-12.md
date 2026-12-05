@@ -479,6 +479,8 @@ index `documents(date_import DESC)`, index partiel `jobs` pour l'ordre de récla
 3. Les index sont créés par migration (base vide et base existante) ; recherche sémantique : la 1ʳᵉ passe
    renvoie jusqu'à 400 voisins.
 
+Reste (étape 15) : réclamation des jobs par type ou index adapté à l'ordre réel de `_claim` (un index partiel sur `coalesce(pas_avant, created_at)` n'a pas servi ce tri, retiré).
+
 ## Step 16 — Infra : PostgreSQL réglé, limites mémoire, healthcheck du worker, session en cache
 
 **Intent** : que le LXC ne gèle plus par manque de bornes, et que le backend ne refasse pas une requête

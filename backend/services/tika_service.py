@@ -21,6 +21,7 @@ from tenacity import retry, retry_if_not_exception_type, stop_after_attempt, wai
 
 from config import get_settings
 from logger import get_logger
+from services import http_partage
 
 log = get_logger(__name__)
 settings = get_settings()
@@ -146,9 +147,11 @@ class TikaService:
         repli = "" if self._imposee else (effective("tika_url_repli") or "").strip()
         self.repli = repli if repli and repli.rstrip("/") != self.base_url.rstrip("/") else ""
 
-    def _get_client(self, url: str | None = None) -> httpx.AsyncClient:
+    def _get_client(self, url: str | None = None) -> "http_partage.VueClient":
         """Retourne un client httpx configuré."""
-        return httpx.AsyncClient(
+        # Pool partagé (étape 16) : un client par processus, l'URL (principal ou repli) reste par appel.
+        return http_partage.vue(
+            "tika",
             base_url=url or self.base_url,
             # Seule la LECTURE peut être longue (OCR) ; un Tika injoignable doit se voir vite.
             timeout=httpx.Timeout(self.timeout, connect=CONNEXION_S),

@@ -343,6 +343,7 @@ _prewarm_task: asyncio.Task | None = None
 _notif_task: asyncio.Task | None = None   # bilan « idées d'évolution » (cloche)
 _jalons_task: asyncio.Task | None = None  # échéances du planning (cloche)
 _matryoshka_task: asyncio.Task | None = None
+_requetes_task: asyncio.Task | None = None   # index lourds + texte_len (étape 15)
 _inventaire_task: asyncio.Task | None = None   # tournée de nuit de l'inventaire (Rangement)
 _docs_cockpit_task: asyncio.Task | None = None   # relevé des docs déposées par le cockpit (BookStack)
 _rattrapage_task: asyncio.Task | None = None   # rattrapage de nuit (erreurs, analyse IA, vecteurs)
@@ -775,8 +776,12 @@ async def _worker_loop() -> None:
     en_cours: dict[asyncio.Task, str] = {}
     prochaine_relecture = 0.0
     tika_absent_avant = False   # pour ne journaliser que les CHANGEMENTS d'état du Tika principal
+    from services import battement_worker
     while True:
         try:
+            # Battement du healthcheck Docker : écrit PAR cette boucle (au plus toutes les 30 s), donc
+            # une boucle bloquée par un handler le laisse vieillir → conteneur « unhealthy ».
+            await battement_worker.tick()
             await _relire_annulations()   # propage les annulations demandées via la base
             # Relit la config toutes les ~10 s (pas à chaque tick : lecture DB) → un changement de
             # budget dans les Paramètres s'applique à chaud, sans redéploiement du worker.
@@ -1221,6 +1226,50 @@ async def _prewarm_scheduler() -> None:
 
 
 _MATRYOSHKA_LOCK = 771037  # clé de verrou d'avis dédiée au backfill/index Matryoshka (E7)
+_REQUETES_LOCK = 771038    # idem pour les index lourds et le remplissage de texte_len (étape 15)
+
+
+async def _preparer_requetes() -> None:
+    """
+    Étape 15 (requêtes), en tâche de fond APRÈS le démarrage — jamais dans `init_db`, qui en serait retardé :
+      1. index lourds (`database.INDEX_LOURDS`, CONCURRENTLY) ;
+      2. remplissage lent de `documents.texte_len` (réglable, cf. `database.remplir_texte_len`) ; les écritures
+         neuves la renseignent d'elles-mêmes (événement ORM).
+    Un verrou d'avis (`_REQUETES_LOCK`) tenu pendant tout le travail : un second worker qui ne l'obtient pas
+    s'abstient. Idempotent, non bloquant : une erreur est journalisée, jamais propagée.
+    """
+    import database
+    if not engine.dialect.name.startswith("postgres"):
+        return
+    try:
+        async with AsyncSessionLocal() as db:
+            got = (await db.execute(text("SELECT pg_try_advisory_lock(:k)"), {"k": _REQUETES_LOCK})).scalar()
+            if not got:
+                log.info("Préparation des requêtes (index, texte_len) déléguée à un autre worker (verrou pris)")
+                return
+            try:
+                crees = await database.creer_index_lourds()
+                remplies = await database.remplir_texte_len()
+                if crees or remplies:
+                    log.info("Requêtes préparées", index_crees=crees, texte_len_remplis=remplies)
+            finally:
+                await db.execute(text("SELECT pg_advisory_unlock(:k)"), {"k": _REQUETES_LOCK})
+                await db.commit()
+    except Exception as e:  # noqa: BLE001 — ne jamais laisser ce préparatif tuer le worker
+        log.warning("Préparation des requêtes (index, texte_len) — échec non bloquant",
+                    erreur=str(e) or type(e).__name__)
+
+
+async def _requetes_scheduler() -> None:
+    """Lance `_preparer_requetes` une fois le bloc Matryoshka/HNSW terminé (on ne le retarde pas)."""
+    await asyncio.sleep(20)
+    if _matryoshka_task is not None:
+        await asyncio.wait({_matryoshka_task})
+    await _preparer_requetes()
+    # Boîte à scans : les documents arrivés sous la boîte par le watcher ou un dépôt direct (hors synchro et
+    # capture) sont rattachés une fois au démarrage du worker, puis à chaque synchro de source.
+    from services import scan_service
+    await scan_service.rattacher_boite_en_tache_de_fond()
 
 
 async def _matryoshka_scheduler() -> None:
@@ -1276,10 +1325,17 @@ async def _matryoshka_scheduler() -> None:
                 "WHERE attrelid = 'embeddings'::regclass AND attname = 'embedding_small'"
             ))).scalar() or ""
             ops = "halfvec_cosine_ops" if type_col.startswith("halfvec") else "vector_cosine_ops"
-            await conn.execute(text(
-                "CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_embeddings_small_hnsw "
-                f"ON embeddings USING hnsw (embedding_small {ops})"
-            ))
+            # Construction HNSW (~550 000 lignes de 1024 d ≈ 2,2 Go) : sous 256 Mo (réglage global voulu) elle
+            # sortirait du cache mémoire et durerait des heures. Réglage de SESSION, rendu juste après (la
+            # connexion retourne au pool) ; AUTOCOMMIT l'autorise. À ajuster à la RAM du conteneur.
+            await conn.execute(text("SET maintenance_work_mem = '2GB'"))
+            try:
+                await conn.execute(text(
+                    "CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_embeddings_small_hnsw "
+                    f"ON embeddings USING hnsw (embedding_small {ops})"
+                ))
+            finally:
+                await conn.execute(text("RESET maintenance_work_mem"))
         log.info("Index HNSW embedding_small prêt (recherche sémantique accélérée)")
     except Exception as e:  # noqa: BLE001 — ne jamais laisser ce préparatif tuer le worker
         log.warning("Préparation recherche accélérée (Matryoshka) — échec non bloquant",
@@ -1342,6 +1398,7 @@ async def _rattrapage_scheduler() -> None:
 async def start() -> None:
     """Démarre le worker : reprise des jobs orphelins puis lancement de la boucle."""
     global _worker_task, _backup_task, _sync_task, _prewarm_task, _matryoshka_task, _notif_task, _inventaire_task
+    global _requetes_task
     global _jalons_task
     global _docs_cockpit_task, _rattrapage_task
     # Reprise : jobs restés 'running' après un crash → remis 'pending'.
@@ -1386,6 +1443,7 @@ async def start() -> None:
     # sans référence, une tâche asyncio peut être ramassée en cours de route, et `stop()` ne
     # l'interrompait pas (audit du 28/09/2026).
     _matryoshka_task = asyncio.create_task(_matryoshka_scheduler())
+    _requetes_task = asyncio.create_task(_requetes_scheduler())   # après Matryoshka, sous verrou d'avis
     # Tournée de nuit de l'inventaire : seulement là où ses tâches sont enregistrées (le worker).
     if "inventaire_nuit" in _HANDLERS:
         _inventaire_task = asyncio.create_task(_inventaire_scheduler())
@@ -1422,9 +1480,10 @@ async def start() -> None:
 async def stop() -> None:
     """Arrête proprement la boucle worker + les planificateurs (sauvegarde, synchro)."""
     global _worker_task, _backup_task, _sync_task, _prewarm_task, _matryoshka_task, _notif_task, _inventaire_task
+    global _requetes_task
     global _jalons_task
     global _docs_cockpit_task, _rattrapage_task
-    for tache in (_worker_task, _backup_task, _sync_task, _prewarm_task, _matryoshka_task, _notif_task,
+    for tache in (_worker_task, _backup_task, _sync_task, _prewarm_task, _matryoshka_task, _requetes_task, _notif_task,
                   _jalons_task, _inventaire_task, _docs_cockpit_task, _rattrapage_task):
         if tache:
             tache.cancel()
@@ -1437,6 +1496,7 @@ async def stop() -> None:
     _sync_task = None
     _prewarm_task = None
     _matryoshka_task = None
+    _requetes_task = None
     _notif_task = None
     _jalons_task = None
     _inventaire_task = None

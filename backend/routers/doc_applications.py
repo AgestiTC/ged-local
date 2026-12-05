@@ -26,10 +26,7 @@ router = APIRouter()
 JOURS_SANS_DEPOT = 90
 
 
-def _like(prefixe: str) -> str:
-    """Motif LIKE « commence par » : `%`, `_` et `\\` du préfixe pris littéralement."""
-    return prefixe.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
-
+from utils.sql_like import motif_like as _like  # noqa: E402 — une seule définition (étape 15)
 
 def _iso(d: datetime | None) -> str | None:
     return d.isoformat() if d else None
