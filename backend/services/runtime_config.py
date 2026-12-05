@@ -41,6 +41,13 @@ _DEFAULTS = {
     "auth_session_inactivite_heures": lambda: "12",
     "auth_session_max_jours": lambda: "7",
     "auth_active": lambda: "false",
+    # Liste blanche des hôtes du LAN que le serveur a le droit de joindre (iCal, IMAP/SMTP, CalDAV) :
+    # hôtes ou IP séparés par des virgules. Vide = tout le réseau local est refusé (anti-SSRF).
+    # Pas un secret : visible en clair dans Paramètres.
+    "reseau_hotes_autorises": lambda: "",
+    # Proxys (adresses ou réseaux CIDR) dont l'en-tête X-Forwarded-For est cru pour la limite de connexion
+    # par IP. Vide = on ne croit aucun en-tête : l'IP est celle du pair (le proxy, donc limite commune).
+    "proxys_confiance": lambda: "",
     # INTERNE (jamais exposée ni modifiable par l'API) : émetteur auquel le secret client est lié.
     # Un secret n'est envoyé qu'à l'émetteur pour lequel il a été saisi (anti-exfiltration).
     "oidc_secret_emetteur": lambda: "",

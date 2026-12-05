@@ -387,6 +387,30 @@ async def suspension_jusqua(db) -> datetime | None:
     return lire_echeance(valeur)
 
 
+# ─── Authentification éteinte : jamais en silence ─────────────────────────────
+
+ALERTE_AUTH_ETEINTE = "authentification éteinte"
+
+
+async def signaler_auth_eteinte(db) -> bool:
+    """
+    Au démarrage : si `auth_active` est faux, journalise un AVERTISSEMENT et notifie les administrateurs
+    (une notification non lue par clé : deux workers qui démarrent n'en font qu'une). Rend vrai si
+    l'authentification est éteinte. N'écrit rien et ne modifie rien d'autre : le défaut reste inchangé.
+    """
+    if oidc_service.auth_active():
+        return False
+    log.warning("Authentification ÉTEINTE (auth_active faux) : toute l'API est ouverte à qui joint le serveur")
+    from services.notifier import Evenement, notifier
+    await notifier(db, Evenement(
+        type="auth_eteinte", cle="auth-eteinte", titre="Authentification éteinte",
+        contenu=("L'authentification est éteinte : toute l'API est ouverte à quiconque joint le serveur. "
+                 "Activez-la dans Paramètres › Authentification."),
+        lien="/settings"))
+    await db.commit()
+    return True
+
+
 # ─── Le contrôle ──────────────────────────────────────────────────────────────
 
 def role_appelant(request: Request) -> tuple[str, str]:

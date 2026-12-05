@@ -8,6 +8,8 @@ pour l'étape 2. Les journaux ne contiennent jamais de jeton, de code ni de secr
 
 import hashlib
 import hmac
+import ipaddress
+import re
 import secrets
 from datetime import datetime, timedelta, timezone
 from urllib.parse import urlencode, urlsplit
@@ -71,7 +73,9 @@ async def _session_valide(request: Request, db: AsyncSession) -> tuple[SessionAu
     # logout (autre worker) a supprimé la session entre-temps.
     ligne = (await db.execute(
         select(SessionAuth, Utilisateur).join(Utilisateur, Utilisateur.id == SessionAuth.utilisateur_id)
-        .where(SessionAuth.id == sid))).first()
+        .where(SessionAuth.id == sid)
+        # Rôle et blocage relus de la TABLE à chaque requête, jamais d'une copie déjà chargée par la session.
+        .execution_options(populate_existing=True))).first()
     if ligne is None:
         return None
     sess, user = ligne
@@ -107,6 +111,51 @@ def _no_store(rep):
 
 
 MAX_TENTATIVES = 200   # connexions en cours simultanées (borne la table face à des appels en boucle)
+# Par IP : 20 démarrages de connexion par minute (fenêtre glissante, EN BASE : 2 workers), et au plus 50
+# en attente (TTL 10 min) — une seule IP ne peut donc jamais atteindre la borne globale.
+MAX_PAR_MINUTE_PAR_IP = 20
+FENETRE_IP = timedelta(minutes=1)
+MAX_TENTATIVES_PAR_IP = 50
+
+
+def _reseaux_de_confiance() -> list:
+    """Réglage `proxys_confiance` : adresses ou réseaux CIDR (virgules/espaces) des proxys qui posent `X-Forwarded-For`."""
+    brut = runtime_config.effective("proxys_confiance") or ""
+    reseaux = []
+    for morceau in re.split(r"[,;\s]+", brut):
+        if morceau:
+            try:
+                reseaux.append(ipaddress.ip_network(morceau, strict=False))
+            except ValueError:
+                log.warning("proxys_confiance : entrée ignorée (ni adresse ni réseau)", entree=morceau[:64])
+    return reseaux
+
+
+def _dans(adresse: str, reseaux: list) -> bool:
+    try:
+        ip = ipaddress.ip_address(adresse)
+    except ValueError:
+        return False
+    return any(ip in r for r in reseaux if r.version == ip.version)
+
+
+def ip_source(request: Request) -> str:
+    """
+    Adresse du client. `X-Forwarded-For` n'est cru QUE si le pair qui nous parle est un proxy déclaré
+    (`proxys_confiance`, vide par défaut) : un client qui forge l'en-tête n'est jamais cru. Dans ce cas on
+    lit l'en-tête de droite à gauche en sautant les proxys de confiance : la première adresse restante est
+    celle que le premier proxy a vue (ce qui est écrit plus à gauche par l'appelant ne compte pas).
+    Sinon, l'adresse du pair.
+    """
+    pair = (request.client.host if request.client else "")[:64]
+    reseaux = _reseaux_de_confiance()
+    if not reseaux or not _dans(pair, reseaux):
+        return pair
+    brut = [p.strip() for p in (request.headers.get("x-forwarded-for") or "").split(",") if p.strip()]
+    for candidate in reversed(brut):
+        if not _dans(candidate, reseaux):
+            return candidate[:64]
+    return pair
 
 
 @router.get("/auth/login")
@@ -154,6 +203,17 @@ async def _login(request: Request, retour: str, db: AsyncSession):
         (SessionAuth.expire_max < now)
         | (SessionAuth.derniere_activite < now - timedelta(seconds=oidc_service.inactivite_s())))
         .execution_options(synchronize_session=False))
+    ip = ip_source(request)
+    # Limite PAR IP d'abord : une IP qui insiste n'écrit rien de plus et ne bloque que ELLE-MÊME.
+    recentes = (await db.execute(select(func.count()).select_from(OidcTentative).where(
+        OidcTentative.ip == ip, OidcTentative.creee > now - FENETRE_IP))).scalar_one()
+    en_attente_ip = (await db.execute(select(func.count()).select_from(OidcTentative).where(
+        OidcTentative.ip == ip))).scalar_one()
+    if recentes >= MAX_PAR_MINUTE_PAR_IP or en_attente_ip >= MAX_TENTATIVES_PAR_IP:
+        await db.commit()
+        log.warning("Connexion SSO : trop de tentatives depuis une adresse", ip=ip)
+        return JSONResponse({"detail": "Trop de tentatives de connexion depuis cette adresse, réessayez dans une minute."},
+                            status_code=429)
     en_cours = (await db.execute(select(func.count()).select_from(OidcTentative))).scalar_one()
     if en_cours >= MAX_TENTATIVES:
         await db.commit()
@@ -162,7 +222,7 @@ async def _login(request: Request, retour: str, db: AsyncSession):
     verifier, challenge = oidc_service.pkce_paire()
     state, nonce = secrets.token_urlsafe(32), secrets.token_urlsafe(32)
     secret_nav = secrets.token_urlsafe(32)
-    db.add(OidcTentative(state=state, nonce=nonce, code_verifier=verifier, creee=now,
+    db.add(OidcTentative(state=state, nonce=nonce, code_verifier=verifier, creee=now, ip=ip,
                          retour=oidc_service.retour_sur(retour),
                          navigateur=hashlib.sha256(secret_nav.encode()).hexdigest()))
     await db.commit()
@@ -335,6 +395,10 @@ async def me(request: Request, response: Response, db: AsyncSession = Depends(ge
             "id": str(user.id), "identifiant": user.identifiant, "nom": user.nom, "email": user.email,
             "role": user.role},
     }
+    if not etat["auth_active"]:
+        # Pas une suspension (celle-ci garde `auth_active` vrai) : l'authentification est ÉTEINTE, l'API est
+        # ouverte à quiconque joint le serveur. L'interface l'affiche en bandeau rouge.
+        etat["alerte"] = acces.ALERTE_AUTH_ETEINTE
     if etat["auth_active"]:
         # Accès de secours en cours (commande sur le LXC) : l'interface l'affiche en bandeau.
         try:

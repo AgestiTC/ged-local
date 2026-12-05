@@ -277,7 +277,7 @@ const SETTINGS_SECTIONS: { id: string; groupe: ThemeParametres; title: string; I
     mots: 'terme grossesse naissance accouchement planning retroplanning jalons enfant devenir parent' },
   { id: 'set-logs', groupe: 'systeme',        title: 'Logs & historique',                Icon: FileText,      color: 'text-gray-600' },
   { id: 'set-authentification', groupe: 'securite', title: 'Authentification (SSO)',     Icon: KeyRound,      color: 'text-indigo-600',
-    mots: 'sso nas oidc openid connexion identifiant client secret émetteur issuer groupe activer éteindre sécurité' },
+    mots: 'sso nas oidc openid connexion identifiant client secret émetteur issuer groupe activer éteindre sécurité hôtes réseau local autorisés liste blanche ssrf imap caldav ical proxy confiance' },
   { id: 'set-utilisateurs', groupe: 'securite', title: 'Utilisateurs',                  Icon: Users,         color: 'text-indigo-600',
     mots: 'personnes comptes connexion sso nas groupe rôle bloquer déconnecter sessions authentification' },
   { id: 'set-apropos', groupe: 'systeme',     title: 'À propos',                         Icon: FileText,      color: 'text-gray-500' },

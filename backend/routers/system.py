@@ -120,6 +120,8 @@ class ConfigUpdate(BaseModel):
     mailjet_api_key: str | None = None
     ms_oauth_client_id: str | None = None
     mail_releve_minutes: str | None = None
+    proxys_confiance: str | None = None   # proxys dont X-Forwarded-For est cru (limite de connexion par IP)
+    reseau_hotes_autorises: str | None = None   # liste blanche LAN du garde anti-SSRF (admin)
     ms_oauth_tenant: str | None = None
     ms_oauth_client_secret: str | None = None
     ms_oauth_redirect_uri: str | None = None

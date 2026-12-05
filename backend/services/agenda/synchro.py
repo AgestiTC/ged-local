@@ -29,6 +29,7 @@ from services import crypto
 from services.agenda import ical
 from services.dav import carnet
 from services.dav.client import NS, ErreurDav, _message_erreur
+from services.destination_publique import MESSAGE_UNIFORME, DestinationInterdite, crochet_requete
 
 log = get_logger(__name__)
 
@@ -63,8 +64,10 @@ async def telecharger_ics(url: str) -> str:
     """Le contenu d'un abonnement iCal (GET, lecture seule)."""
     url = normaliser_url_ics(url)
     try:
+        # Garde anti-SSRF : rejoué à CHAQUE saut de redirection (un lien public ne mène pas au LAN).
         async with httpx.AsyncClient(timeout=DELAI_ICS_S, follow_redirects=True, transport=TRANSPORT,
-                                     headers={"User-Agent": "Matotheque-Agenda"}) as c:
+                                     headers={"User-Agent": "Matotheque-Agenda"},
+                                     event_hooks={"request": [crochet_requete]}) as c:
             async with c.stream("GET", url) as rep:
                 if rep.status_code == 404:
                     raise ErreurDav("Adresse introuvable : l'adresse secrète a peut-être été réinitialisée "
@@ -78,6 +81,9 @@ async def telecharger_ics(url: str) -> str:
                     lu.extend(morceau)
                     if len(lu) > TAILLE_ICS_MAX:
                         raise ErreurDav("Agenda trop volumineux.")
+    except DestinationInterdite as e:
+        log.warning("Abonnement iCal refusé par le garde réseau", motif=str(e))
+        raise ErreurDav(MESSAGE_UNIFORME) from e
     except httpx.HTTPError as e:
         raise ErreurDav(_message_erreur(e)) from e
     return bytes(lu).decode("utf-8", errors="replace")

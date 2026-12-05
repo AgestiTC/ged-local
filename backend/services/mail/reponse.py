@@ -25,6 +25,7 @@ from email.parser import BytesParser
 from email.utils import formataddr, formatdate, getaddresses, make_msgid, parseaddr
 
 from logger import get_logger
+from services.destination_publique import verifier_hote_sync
 
 log = get_logger(__name__)
 
@@ -347,6 +348,7 @@ def _envoyer_sync(smtp: tuple, verifier: bool, identifiant: str, secret: str, ms
                   expediteur: str) -> None:
     from services.mail import connexion
     hote, port, chiffrement = smtp
+    verifier_hote_sync(hote, int(port))   # garde anti-SSRF (liste blanche : reseau_hotes_autorises)
     ctx = connexion._contexte(verifier)
     if chiffrement == "ssl":
         s = smtplib.SMTP_SSL(hote, port, context=ctx, timeout=connexion.DELAI_S)

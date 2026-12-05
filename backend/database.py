@@ -232,6 +232,9 @@ async def init_db() -> None:
         "ALTER TABLE embeddings ADD COLUMN IF NOT EXISTS embedding_small halfvec(1024)",
         "ALTER TABLE ressources ADD COLUMN IF NOT EXISTS contenu TEXT",
         "ALTER TABLE documents ADD COLUMN IF NOT EXISTS antivirus TEXT",
+        # IP source d'une tentative de connexion SSO (limite par IP, étape 2 du plan cohérence/sécurité).
+        "ALTER TABLE oidc_tentatives ADD COLUMN IF NOT EXISTS ip TEXT NOT NULL DEFAULT ''",
+        "CREATE INDEX IF NOT EXISTS idx_oidc_tentatives_ip_creee ON oidc_tentatives (ip, creee)",
         # Année de revenus confirmée à la main (Administration → Aide à la déclaration) : la
         # date du fichier ne dit pas quand la dépense a eu lieu.
         "ALTER TABLE documents ADD COLUMN IF NOT EXISTS annee_fiscale INTEGER",
@@ -414,6 +417,15 @@ async def init_db() -> None:
     # où l'index B-tree ordinaire ne sert PAS un LIKE par préfixe : il faut `text_pattern_ops`.
     await _migration(["CREATE INDEX IF NOT EXISTS idx_documents_chemin_motif ON documents (chemin text_pattern_ops)"],
                      timeout="10s")
+
+    # Garde anti-SSRF (étape 2 du plan cohérence/sécurité) : on inscrit UNE fois, dans la liste blanche, les
+    # hôtes du LAN déjà configurés (boîtes, DAV, iCal, wiki) pour que le déploiement ne casse rien.
+    try:
+        from services import reseau_amorcage
+        async with AsyncSessionLocal() as db:
+            await reseau_amorcage.amorcer(db)
+    except Exception as e:
+        log.warning("Amorçage de la liste blanche réseau reporté", erreur=str(e) or type(e).__name__)
 
     # Recherche full-text : colonne `tsv` STOCKÉE (générée) sur documents → `ts_rank(tsv,…)` sans
     # recalcul (~20×). ⚠️ On VÉRIFIE le catalogue AVANT l'ALTER (lecture sans verrou) → on ne prend le

@@ -233,7 +233,8 @@ class TestParcours:
     @pytest.mark.asyncio
     async def test_me_sans_session(self, client):
         r = await client.get("/api/auth/me")
-        assert r.json() == {"auth_active": False, "adresse_connexion": "https://ged.tclement.fr", "wiki_url": "https://wiki.agesti.fr", "utilisateur": None}
+        assert r.json() == {"auth_active": False, "adresse_connexion": "https://ged.tclement.fr", "wiki_url": "https://wiki.agesti.fr", "utilisateur": None,
+                           "alerte": "authentification éteinte"}
 
 
 def _erreur_ou_none(r):
