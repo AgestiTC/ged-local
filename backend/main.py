@@ -32,6 +32,7 @@ from routers import mail_depuis as mail_depuis_router
 from routers import mail_modeles as mail_modeles_router
 from routers import documents_erreurs as documents_erreurs_router
 from routers import assistant, audit, briefing, bookstack, compare, conges, connectors, corbeille, documents, documents_explorateur, documents_maintenance, dossiers, dossiers_planning, dossiers_veille, duplicates, emploi_domicile, emploi_domicile_contrats, emploi_domicile_journal, emploi_domicile_visites, export, extract, fiscalite, folders, generate, huggingface, jobs, links, maison, musique, organize, passerelle, projets, video, presentations, prompts, rapports, regroupements, scan, search, sources, system, system_ia, system_modeles, system_services, system_internet, system_logs, templates, upload, wiki
+from services.erreurs_metier import ErreurMetier
 from services.ollama_service import ErreurGeco, OllamaService
 from services.tika_service import TikaService
 
@@ -228,6 +229,16 @@ async def http_error_handler(request: Request, exc: StarletteHTTPException):
     niveau("Erreur HTTP", path=str(request.url.path), methode=request.method,
            status=exc.status_code, detail=str(exc.detail)[:300])
     return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail})
+
+
+@app.exception_handler(ErreurMetier)
+async def erreur_metier_handler(request: Request, exc: ErreurMetier):
+    """Une règle métier refusée par un service (404, 403, 409…) : même réponse et même journal qu'une
+    `HTTPException`, sans que le service connaisse HTTP (voir services/erreurs_metier.py)."""
+    niveau = log.debug if exc.statut == 404 else log.warning
+    niveau("Erreur HTTP", path=str(request.url.path), methode=request.method,
+           status=exc.statut, detail=str(exc.detail)[:300])
+    return JSONResponse(status_code=exc.statut, content={"detail": exc.detail}, headers=exc.headers)
 
 
 @app.exception_handler(ErreurGeco)

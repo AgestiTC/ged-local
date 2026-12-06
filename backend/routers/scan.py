@@ -37,6 +37,7 @@ from models.document import Document
 from models.metadata import MetadonneeIA
 from models.scan import CLASSEMENTS, Scan, Scanner, ScanProfil
 from services import escl_client, runtime_config, scan_proposition, scan_service
+from services.erreurs_metier import ErreurMetier
 
 log = get_logger(__name__)
 router = APIRouter()
@@ -470,7 +471,7 @@ async def _second_avis_geco(db: AsyncSession, scan: Scan, consentement: bool) ->
     try:
         with resolu.sortie("/api/scan/proposer-ia"):
             prop = await scan_proposition.calculer(db, scan, modele_geco=resolu.nom)
-    except HTTPException:
+    except (HTTPException, ErreurMetier):   # 413 d'`exiger_taille` : tel quel
         raise
     except ErreurGeco as e:
         raise HTTPException(status_code=getattr(e, "status_code", 502) or 502, detail=str(e))

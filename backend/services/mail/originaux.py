@@ -5,8 +5,9 @@ Relit un mail en LECTURE SEULE sur le serveur IMAP (partagé par « répondre »
 """
 import asyncio
 
-from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
+
+from services.erreurs_metier import ServiceAmont
 
 
 async def lire_original(db: AsyncSession, compte, mail) -> bytes:
@@ -15,7 +16,7 @@ async def lire_original(db: AsyncSession, compte, mail) -> bytes:
     from services.mail import oauth_microsoft as msoauth
     from services.mail.releve import secret_de
     if mail.taille and mail.taille > lecture.TAILLE_MAX:
-        raise HTTPException(502, "Mail trop volumineux pour être relu.")
+        raise ServiceAmont("Mail trop volumineux pour être relu.")
     try:
         dossier = lecture.dossier_imap(compte, mail)
         secret = await secret_de(db, compte)
@@ -23,10 +24,10 @@ async def lire_original(db: AsyncSession, compte, mail) -> bytes:
             lecture._lire_plusieurs_sync, (compte.imap_hote, compte.imap_port, compte.imap_chiffrement),
             compte.imap_verifier_tls, compte.identifiant, secret, dossier, mail.uidvalidity, [mail.uid])
     except (lecture.ErreurLecture, msoauth.ErreurOAuth) as e:
-        raise HTTPException(502, str(e)) from e
+        raise ServiceAmont(str(e)) from e
     except Exception as e:  # noqa: BLE001 — tout échec IMAP devient un motif lisible
-        raise HTTPException(502, connexion.traduire(e, "IMAP")) from e
+        raise ServiceAmont(connexion.traduire(e, "IMAP")) from e
     brut = bruts.get(mail.uid)
     if brut is None:
-        raise HTTPException(502, "Ce mail n'est plus sur le serveur (supprimé ou déplacé).")
+        raise ServiceAmont("Ce mail n'est plus sur le serveur (supprimé ou déplacé).")
     return brut

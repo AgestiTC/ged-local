@@ -103,9 +103,43 @@ def test_exceptions_vides():
     assert not _paires_services() and not _paires_routeurs()
 
 
+# Fichiers de services autorisés à nommer HTTPException : VIDE. Un service lève une `ErreurMetier`
+# (services/erreurs_metier.py), traduite en réponse HTTP par UN gestionnaire de main.py.
+EXCEPTIONS_HTTPEXCEPTION: frozenset = frozenset()
+
+
+def _fichiers_services() -> list[Path]:
+    return sorted(f for f in (RACINE / "services").rglob("*.py"))
+
+
+def _nomme_httpexception(arbre: ast.AST) -> bool:
+    for n in ast.walk(arbre):
+        if isinstance(n, ast.Name) and n.id == "HTTPException":
+            return True
+        if isinstance(n, ast.Attribute) and n.attr == "HTTPException":
+            return True
+        if isinstance(n, (ast.ImportFrom, ast.Import)) and any(
+                a.name.split(".")[-1] == "HTTPException" for a in n.names):
+            return True
+    return False
+
+
+def test_aucun_httpexception_dans_les_services():
+    en_trop = sorted(_rel(f) for f in _fichiers_services()
+                     if _nomme_httpexception(ast.parse(f.read_text(encoding="utf-8")))
+                     and _rel(f) not in EXCEPTIONS_HTTPEXCEPTION)
+    assert not en_trop, f"HTTPException dans la logique métier (lever une ErreurMetier) : {en_trop}"
+
+
+def test_exceptions_httpexception_vides():
+    assert not EXCEPTIONS_HTTPEXCEPTION
+
+
 MODULES_SANS_ROUTEURS = [
+    "services.erreurs_metier", "services.documents_purge", "services.sources_perimetre", "services.auth_flux",
+    "services.dossiers_serialisation", "services.indexation_sources", "services.modeles_externes", "services.jetons_api",
     "services.search_service", "services.doc_applications", "services.extraction_factory",
-    "services.indexation_sources", "services.session_auth", "services.acces",
+    "services.session_auth", "services.acces",
     "services.compare_service", "services.generation_contexte", "services.documents_maintenance",
     "services.jalons_planning", "services.agenda.vevent", "services.dossiers_thematiques",
     "services.mail.vues", "services.mail.proprietaire", "services.mail.originaux",

@@ -100,3 +100,25 @@ async def test_action_inconnue_refusee(client, db_session):
         r = await c.post("/api/sources/perimetre",
                          json={"chemin": "smb://192.168.42.200/home", "action": "purge"})
     assert r.status_code == 422
+
+
+# ─── Le service (plan cohérence-structure, 11 bis) : `services/sources_perimetre.resoudre_perimetre` ───
+
+@pytest.mark.asyncio
+async def test_service_resout_smb_et_local(client, db_session):
+    from services.sources_perimetre import resoudre_perimetre
+    src, partage, chemin = await resoudre_perimetre(db_session, "smb://192.168.42.200/homes/Tom/")
+    assert (src.libelle, partage, chemin) == ("NAS-MATO", "homes", "/Tom")
+    src, partage, chemin = await resoudre_perimetre(db_session, "/app/documents/a/b")
+    assert (src.libelle, partage, chemin) == ("Local", None, "/a/b")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("chemin", ["smb://inconnu/x", "smb://192.168.42.200", "smb://192.168.42.200/x/../y",
+                                    "/ailleurs", "relatif/chemin"])
+async def test_service_refuse_en_erreur_metier_422(client, db_session, chemin):
+    from services.erreurs_metier import Invalide
+    from services.sources_perimetre import resoudre_perimetre
+    with pytest.raises(Invalide) as e:
+        await resoudre_perimetre(db_session, chemin)
+    assert e.value.statut == 422 and e.value.detail

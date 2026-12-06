@@ -89,18 +89,17 @@ async def poste_authentifie(request: Request) -> JetonApi:
     elle est éteinte, et un poste ne doit jamais pouvoir déposer d'inventaire sans jeton.
     Sans jeton ou jeton invalide = 401 ; jeton d'une autre portée = 403.
     """
-    from fastapi import HTTPException
-
     from database import get_db
+    from services.erreurs_metier import Interdit, NonAuthentifie
     clair = lire_bearer(request)
     if clair is None:
-        raise HTTPException(401, "Jeton de poste requis", headers={"WWW-Authenticate": "Bearer"})
+        raise NonAuthentifie("Jeton de poste requis", headers={"WWW-Authenticate": "Bearer"})
     fabrique = request.app.dependency_overrides.get(get_db, get_db)   # respecte les surcharges des tests
     async with asynccontextmanager(fabrique)() as db:
         jeton = await authentifier(db, clair)
     if jeton is None:
-        raise HTTPException(401, "Jeton invalide, expiré ou révoqué", headers={"WWW-Authenticate": "Bearer"})
+        raise NonAuthentifie("Jeton invalide, expiré ou révoqué", headers={"WWW-Authenticate": "Bearer"})
     if jeton.portee != PORTEE_AGENT:
-        raise HTTPException(403, "Réservé aux jetons de poste")
+        raise Interdit("Réservé aux jetons de poste")
     request.state.jeton = jeton
     return jeton
