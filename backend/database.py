@@ -176,6 +176,9 @@ INDEX_LOURDS: tuple[tuple[str, str], ...] = (
     # créées autrement.
     ("idx_documents_nom_trgm",
      "CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_documents_nom_trgm ON documents USING gin (nom gin_trgm_ops)"),
+    # Étiquettes des fiches IA (`tags @> …`) : n'existait que dans scripts/init-db.sql (la prod l'a déjà).
+    ("idx_meta_tags",
+     "CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_meta_tags ON metadonnees_ia USING gin (tags)"),
     # Backfill Matryoshka : retrouve les lignes sans `embedding_small` sans parcourir toute la table.
     ("idx_embeddings_small_a_remplir",
      "CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_embeddings_small_a_remplir ON embeddings (id) "

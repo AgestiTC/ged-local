@@ -54,5 +54,6 @@ class Embedding(Base):
 
     __table_args__ = (
         Index("idx_embeddings_document", "document_id"),
-        # Index IVFFlat créé via SQL dans init-db.sql (SQLAlchemy ne le supporte pas nativement)
+        # Pas d'index sur la colonne 4096d (limite pgvector de 2000 dimensions) : la recherche passe par
+        # `embedding_small` (HNSW, créé à chaud par le worker).
     )

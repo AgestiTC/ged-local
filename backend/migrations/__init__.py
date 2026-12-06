@@ -18,8 +18,8 @@ Les migrations sont INDÉPENDANTES : une qui échoue n'empêche pas les suivante
 d'une précédente teste son prérequis.
 
 Pour changer le schéma : ajouter un fichier `NNNN_….py` ; ne JAMAIS modifier une migration déjà jouée.
-`scripts/init-db.sql` est conservé : il amorce les bases neuves (extensions + tables de base) ; le schéma
-courant est tenu par ce dossier.
+`scripts/init-db.sql` ne crée plus que les extensions (étape 14 bis) : tables, index, déclencheurs et CHECK viennent
+de `create_all` et de ce dossier (0015 reprend ce que seul l'ancien script créait).
 """
 import asyncio
 import importlib

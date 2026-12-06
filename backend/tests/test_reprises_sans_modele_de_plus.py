@@ -183,8 +183,8 @@ class TestVisionSansRepliSurPassager:
 
     @pytest.mark.asyncio
     async def test_passager_a_mi_parcours_d_un_pdf_arrete_tout(self, candidats, tmp_path, monkeypatch):
-        from services import extraction
-        monkeypatch.setattr(extraction, "_rasteriser_pdf", lambda c, m: [b"p1", b"p2", b"p3"])
+        from services import extraction_ocr
+        monkeypatch.setattr(extraction_ocr, "_rasteriser_pdf", lambda c, m: [b"p1", b"p2", b"p3"])
         pdf = tmp_path / "scan-fictif.pdf"
         pdf.write_bytes(b"%PDF fictif")
         svc, generate = _service_llm("page 1", DELAI(), "page 3")
@@ -541,6 +541,7 @@ class TestAnnulationJamaisRejouee:
 
     def test_les_predicats_ignorent_ce_qui_n_est_pas_une_exception(self):
         import asyncio
+
         from services import ollama_service as o
         for pred in (o._rejouable, o._rejouable_par_paquet):
             assert pred(asyncio.CancelledError()) is False

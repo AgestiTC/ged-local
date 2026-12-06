@@ -23,7 +23,8 @@ from models.auth import Utilisateur
 from models.document import Document
 from models.job import Job
 from models.scan import Scan, ScanProfil
-from services import job_handlers, job_worker as jw, runtime_config
+from services import job_handlers, job_handlers_scan, runtime_config
+from services import job_worker as jw
 from services import scan_proposition as sp
 from services.job_worker import JobContext
 
@@ -227,7 +228,7 @@ def test_types_classes_gpu_et_direct_interactif():
 @pytest_asyncio.fixture
 async def fabrique(test_engine):
     f = async_sessionmaker(test_engine, expire_on_commit=False)
-    with patch.object(job_handlers, "AsyncSessionLocal", f), patch.object(jw, "AsyncSessionLocal", f):
+    with patch.object(job_handlers_scan, "AsyncSessionLocal", f), patch.object(jw, "AsyncSessionLocal", f):
         yield f
 
 
@@ -320,8 +321,11 @@ async def test_boite_et_reproposer_par_l_api(client, db_session):
 from unittest.mock import AsyncMock  # noqa: E402
 
 from models.metadata import MetadonneeIA  # noqa: E402
-from services import audit, modeles_externes  # noqa: E402
-from services import ollama_service  # noqa: E402
+from services import (  # noqa: E402
+    audit,
+    modeles_externes,
+    ollama_service,  # noqa: E402
+)
 
 GECO = "geco/modele-fictif"
 
@@ -457,7 +461,17 @@ async def test_proposer_ia_local_par_defaut_et_corps_invalide(client, db_session
 # (sortie ouverte par la route, destination relue « en base », journal `sortie_geco` avant envoi).
 
 from tests.test_ia_geco import (  # noqa: E402
-    CHEMIN_GECO, GECO as GECO_T, _faux_client, _liste_geco, _reponse_chat, _regler, acteur_admin, journal, mode_geco,
+    CHEMIN_GECO,
+    _faux_client,
+    _liste_geco,
+    _regler,
+    _reponse_chat,
+    acteur_admin,
+    journal,
+    mode_geco,
+)
+from tests.test_ia_geco import (
+    GECO as GECO_T,
 )
 
 _ = (acteur_admin, journal, mode_geco)   # fixtures importées pour ce module

@@ -10,28 +10,88 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from fastapi.exceptions import RequestValidationError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from config import get_settings
 from database import AsyncSessionLocal, close_db, init_db
 from logger import configure_logging, get_logger
-from routers import agent as agent_poste, auth, consignes, inventaire, notifications
-from routers import doc_applications, journal_questions, prompts_systeme, regles_classement
-from routers import dav as dav_router
-from routers import contacts as contacts_router
 from routers import agenda as agenda_router
-from routers import taches as taches_router
-from routers import rappels as rappels_router
+from routers import agent as agent_poste
+from routers import (
+    assistant,
+    audit,
+    auth,
+    bookstack,
+    briefing,
+    compare,
+    conges,
+    connectors,
+    consignes,
+    corbeille,
+    doc_applications,
+    documents,
+    documents_explorateur,
+    documents_maintenance,
+    dossiers,
+    dossiers_planning,
+    dossiers_veille,
+    duplicates,
+    emploi_domicile,
+    emploi_domicile_contrats,
+    emploi_domicile_journal,
+    emploi_domicile_visites,
+    export,
+    extract,
+    fiscalite,
+    folders,
+    generate,
+    huggingface,
+    inventaire,
+    inventaire_plan,
+    inventaire_rangement,
+    jobs,
+    journal_questions,
+    links,
+    maison,
+    musique,
+    notifications,
+    organize,
+    passerelle,
+    presentations,
+    projets,
+    prompts,
+    prompts_systeme,
+    rapports,
+    regles_classement,
+    regroupements,
+    scan,
+    search,
+    securite,
+    sources,
+    system,
+    system_ia,
+    system_internet,
+    system_logs,
+    system_modeles,
+    system_services,
+    templates,
+    upload,
+    video,
+    wiki,
+)
+from routers import contacts as contacts_router
+from routers import dav as dav_router
+from routers import documents_erreurs as documents_erreurs_router
 from routers import mail as mail_router
-from routers import mail_pieces as mail_pieces_router
-from routers import mail_reponse as mail_reponse_router
 from routers import mail_depuis as mail_depuis_router
 from routers import mail_modeles as mail_modeles_router
-from routers import documents_erreurs as documents_erreurs_router
-from routers import assistant, audit, briefing, bookstack, compare, conges, connectors, corbeille, documents, documents_explorateur, documents_maintenance, dossiers, dossiers_planning, dossiers_veille, duplicates, emploi_domicile, emploi_domicile_contrats, emploi_domicile_journal, emploi_domicile_visites, export, extract, fiscalite, folders, generate, huggingface, jobs, links, maison, musique, organize, passerelle, projets, video, presentations, prompts, rapports, regroupements, scan, search, securite, sources, system, system_ia, system_modeles, system_services, system_internet, system_logs, templates, upload, wiki
+from routers import mail_pieces as mail_pieces_router
+from routers import mail_reponse as mail_reponse_router
+from routers import rappels as rappels_router
+from routers import taches as taches_router
 from services.crypto import DETAIL_CLE_CHANGEE, CleChangee
 from services.erreurs_metier import ErreurMetier
 from services.ollama_service import ErreurGeco, OllamaService
@@ -55,6 +115,7 @@ async def _seed_prompts() -> None:
     Idempotent : n'insère rien si des prompts existent déjà.
     """
     from sqlalchemy import func, select
+
     from models.prompt import PromptPreset
 
     seed_file = Path(__file__).parent.parent / "scripts" / "seed-prompts.json"
@@ -304,7 +365,8 @@ app.add_middleware(
 # Paramètres elle-même). Ne lève jamais : un échec garde le cache.
 @app.middleware("http")
 async def reglages_frais(request: Request, call_next):
-    from services import prompts as registre_prompts, runtime_config
+    from services import prompts as registre_prompts
+    from services import runtime_config
     from services.ollama_service import priorite_ia
     await runtime_config.rafraichir_si_perime()
     # Prompts système modifiés depuis Paramètres › Prompts (A5) : même règle, au plus toutes les 2 s.
@@ -349,6 +411,8 @@ app.include_router(assistant.router,  prefix=API_PREFIX, tags=["Assistant"])
 app.include_router(briefing.router,   prefix=API_PREFIX, tags=["Briefing"])   # tasse de café (D8)
 app.include_router(organize.router,   prefix=API_PREFIX, tags=["Réorganisation"])
 app.include_router(inventaire.router, prefix=API_PREFIX, tags=["Inventaire"])
+app.include_router(inventaire_plan.router, prefix=API_PREFIX, tags=["Inventaire"])
+app.include_router(inventaire_rangement.router, prefix=API_PREFIX, tags=["Inventaire"])
 app.include_router(agent_poste.router, prefix=API_PREFIX, tags=["Agent de poste"])
 app.include_router(generate.router,   prefix=API_PREFIX, tags=["Génération"])
 app.include_router(export.router,     prefix=API_PREFIX, tags=["Export"])

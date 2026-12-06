@@ -22,7 +22,6 @@ from models.job import Job
 from services.classement_echecs import EchecPassager
 from services.extraction import ExtractionService
 
-
 # ─── C1 : jobs.essais / jobs.pas_avant sont GARANTIS, pas « reportables » ─────────────────
 
 class _Res:
@@ -137,23 +136,17 @@ class TestColonnesGaranties:
         assert "essais" in source and "NOT NULL DEFAULT 0" in source
 
 
-def _script_init_db() -> str:
-    from pathlib import Path
-    for parent in Path(__file__).resolve().parents:
-        candidat = parent / "scripts" / "init-db.sql"
-        if candidat.exists():
-            return candidat.read_text(encoding="utf-8")
-    return ""        # image de test sans le dossier scripts/ : le test correspondant est ignoré
-
-
-def test_init_db_sql_declare_les_colonnes_de_report():
-    sql = _script_init_db()
-    if not sql:
-        pytest.skip("scripts/init-db.sql absent de l'image de test")
-    bloc = sql[sql.index("CREATE TABLE IF NOT EXISTS jobs"):]
-    bloc = bloc[:bloc.index(");")]
-    assert re.search(r"essais\s+INTEGER\s+NOT NULL\s+DEFAULT 0", bloc)
-    assert re.search(r"pas_avant\s+TIMESTAMPTZ", bloc)
+def test_les_colonnes_de_report_viennent_du_modele_et_non_plus_d_init_db_sql():
+    """`scripts/init-db.sql` ne crée plus que les extensions (étape 14 bis) : une base neuve reçoit `jobs.essais`
+    / `jobs.pas_avant` de `create_all` (modèle) ; les bases anciennes, de la migration 0008."""
+    from models.job import Job as JobModele
+    colonnes = JobModele.__table__.c
+    # L'ancien script déclarait `essais INTEGER NOT NULL DEFAULT 0` et `pas_avant TIMESTAMPTZ`.
+    assert colonnes.essais.nullable is False
+    assert "INTEGER" in str(colonnes.essais.type).upper()
+    assert colonnes.essais.server_default is not None and str(colonnes.essais.server_default.arg) == "0"
+    assert colonnes.pas_avant.nullable is True
+    assert colonnes.pas_avant.type.timezone is True
 
 
 def test_aucune_lecture_des_colonnes_avant_init_db():

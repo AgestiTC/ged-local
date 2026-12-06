@@ -45,7 +45,7 @@ def test_tout_module_qui_enregistre_un_handler_est_dans_le_registre():
 
 
 def test_le_registre_ne_contient_pas_de_doublon():
-    assert len(set(jobs_registry.MODULES_HANDLERS)) == len(jobs_registry.MODULES_HANDLERS) == 20
+    assert len(set(jobs_registry.MODULES_HANDLERS)) == len(jobs_registry.MODULES_HANDLERS) == 21
 
 
 def test_charger_handlers_enregistre_tous_les_types():
@@ -53,3 +53,22 @@ def test_charger_handlers_enregistre_tous_les_types():
     assert types == sorted(job_worker._HANDLERS)
     for t in ("extraction", *MANQUANTS):
         assert t in job_worker._HANDLERS, t
+
+
+# Liste figée AVANT le découpage de job_handlers (étape 14 bis) : le découpage ne doit perdre aucun type.
+TYPES_ATTENDUS = [
+    'agenda_synchro', 'analyse_regroupement', 'analyze', 'briefing', 'comparatif', 'comparatif_reparer',
+    'contacts_synchro', 'demo', 'docs_cockpit', 'enrich', 'extraction', 'fill_template', 'ia_contenu',
+    'ia_embed', 'ia_enrich', 'idees_evolution', 'index_connector', 'index_wiki', 'indexation',
+    'inventaire_copies', 'inventaire_envoi', 'inventaire_import', 'inventaire_nuit', 'inventaire_scan',
+    'mail_indesirables', 'mail_pj', 'mail_pj_direct', 'mail_pj_ranger', 'mail_releve', 'mail_tri',
+    'musique', 'plan_propositions', 'plan_regles', 'plan_sagas', 'plan_sagas_ia', 'plan_titres_episodes',
+    'presentation', 'rangement_annuler', 'rangement_appliquer', 'rangement_retirer_vides', 'rapport',
+    'rattrapage_nuit', 'reprise_texte', 'scan_capture', 'scan_finaliser', 'scan_proposition',
+    'scan_proposition_direct', 'scan_ranger', 'sync_source', 'taches_synchro', 'video',
+]
+
+
+def test_la_liste_des_types_de_jobs_est_figee():
+    """Chaque type de job garde son handler : ni perdu, ni ajouté, par un découpage de module."""
+    assert jobs_registry.charger_handlers() == TYPES_ATTENDUS

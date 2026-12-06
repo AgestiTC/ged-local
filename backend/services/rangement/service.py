@@ -14,12 +14,15 @@ Porté de rangement (`app/inventaire/service.py`). Deux écarts de fond avec l'o
 """
 
 import posixpath
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
 
 from logger import get_logger
+from services.erreurs_metier import ErreurMetier
 from services.rangement.depot import Compteurs, Depot, DoublonRacine
 from services.rangement.erreurs import InventaireRefus
-from utils.fuseau import maintenant_local  # noqa: F401 — ré-export : les appelants importent d'ici
+from utils.fuseau import (
+    maintenant_local,  # noqa: F401 — ré-export : les appelants importent d'ici
+)
 
 log = get_logger(__name__)
 
@@ -117,3 +120,12 @@ def chemin_fichier_import(chemin: str, autorisee: str) -> str:
         return racine_normalisee(chemin, autorisee)
     except InventaireRefus as exc:
         raise InventaireRefus(f"Fichier refusé : {exc.message}", code="import_hors_perimetre") from None
+
+
+async def depot_de_requete() -> AsyncIterator[Depot]:
+    """Dépendance FastAPI des routeurs `/api/inventaire/*` : le dépôt, ou 503 (même corps que l'ancien
+    `HTTPException`, traduit par le gestionnaire d'`ErreurMetier` de `main.py`)."""
+    depot = fabrique()
+    if depot is None:
+        raise ErreurMetier("Base de l'inventaire indisponible (PostgreSQL requis).", 503)
+    yield depot
