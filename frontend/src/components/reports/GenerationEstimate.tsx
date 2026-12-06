@@ -47,7 +47,7 @@ export default function GenerationEstimate({
   // Les métadonnées des documents cochés viennent du registre `metaSelection`, alimenté par l'arbre
   // de la page Créer (sans lui : « 0 doc · 0 Ko » alors que plusieurs fichiers sont cochés).
   // Repli : un document coché sans métadonnées (coché depuis la GED ou l'assistant) compte quand même, à taille inconnue.
-  const selDocs: Array<{ taille_octets?: number; texte_longueur?: number }> = [...selectedIds].map(id => metaSelection[id] ?? {})
+  const selDocs: Array<{ taille_octets?: number | null; texte_longueur?: number | null }> = [...selectedIds].map(id => metaSelection[id] ?? {})
   const octets = selDocs.reduce((s, d) => s + (d.taille_octets || 0), 0)
 
   // Ce qui part au modèle, c'est le TEXTE EXTRAIT — pas le fichier. Compter les octets du
@@ -58,7 +58,7 @@ export default function GenerationEstimate({
   const caracteres = selDocs.reduce(
     (s, d) => s + (d.texte_longueur ?? (d.taille_octets || 0)), 0,
   )
-  const approximatif = selDocs.some(d => d.texte_longueur === undefined)
+  const approximatif = selDocs.some(d => d.texte_longueur == null)   // inconnue (undefined ou null)
   // ≈ 4 caractères par token (ordre de grandeur usuel en français).
   const tokens = Math.round((caracteres + prompt.length) / 4)
   const limite = fenetre(model)

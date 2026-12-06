@@ -10,7 +10,7 @@ const api = vi.hoisted(() => ({
   tree: vi.fn(), treeFlat: vi.fn(), list: vi.fn(), lancerDossier: vi.fn(), suivreJob: vi.fn(),
 }))
 vi.mock('../../api', () => ({
-  documentsApi: { tree: api.tree, treeFlat: api.treeFlat, list: api.list },
+  documentsApi: { tree: api.tree, treeFlatComplet: api.treeFlat, list: api.list },
   sourcesApi: { lancerDossier: api.lancerDossier },
   suivreJob: api.suivreJob,
   extractApi: {},
@@ -32,6 +32,7 @@ import { useDocumentStore } from '../../stores/documentStore'
 
 const fichier = (id: string, extra: Record<string, unknown> = {}) =>
   ({ id, nom: `${id}.pdf`, extension: 'pdf', statut: 'enriched', taille_octets: 2048, chemin: `/x/${id}.pdf`, texte_longueur: 100, ...extra })
+const plat = (fichiers: Array<Record<string, unknown>>, tronque = false) => ({ fichiers, tronque })
 const niveauRacine = {
   prefixe: '', dossiers: [{ chemin: 'smb://nas/homes', nom: 'homes', nb: 2 }],
   fichiers: [fichier('f1'), fichier('f2', { exploitable: false })],
@@ -53,7 +54,7 @@ beforeEach(() => {
   for (const f of [...Object.values(api), ...Object.values(toast)]) f.mockReset()
   api.tree.mockImplementation(async (prefixe: string) =>
     prefixe === '' ? niveauRacine : { prefixe, dossiers: [], fichiers: [fichier('f3')] })
-  api.treeFlat.mockResolvedValue([{ id: 'a', nom: 'a.pdf' }, { id: 'b', nom: 'b.pdf' }])
+  api.treeFlat.mockResolvedValue(plat([{ id: 'a', nom: 'a.pdf' }, { id: 'b', nom: 'b.pdf' }]))
   useDocumentStore.setState({ selectedIds: new Set(), metaSelection: {} })
   hote = document.createElement('div'); document.body.appendChild(hote); racine = createRoot(hote)
 })
@@ -119,6 +120,103 @@ describe('IndexedDocsTree', () => {
   it('mémorise la taille des fichiers chargés pour l’estimation du contexte', async () => {
     await monter()
     expect(useDocumentStore.getState().metaSelection.f1).toMatchObject({ nom: 'f1.pdf', taille_octets: 2048, texte_longueur: 100 })
+  })
+
+  it('cocher un dossier entier enregistre taille et longueur de texte de tous ses fichiers', async () => {
+    api.treeFlat.mockResolvedValue(plat([
+      { id: 'a', nom: 'a.pdf', taille_octets: 5000, texte_longueur: 300 },
+      { id: 'b', nom: 'b.pdf', taille_octets: 7000, texte_longueur: 0 },
+    ]))
+    await monter()
+    await cocher('Cocher homes')
+    expect(selection()).toEqual(['a', 'b'])
+    const meta = useDocumentStore.getState().metaSelection
+    expect(meta.a).toEqual({ nom: 'a.pdf', taille_octets: 5000, texte_longueur: 300 })
+    expect(meta.b).toEqual({ nom: 'b.pdf', taille_octets: 7000, texte_longueur: 0 })
+  })
+
+  it('le registre survit au changement de niveau (sélection faite ailleurs)', async () => {
+    await monter()
+    await cocher('Cocher f1.pdf')
+    await act(async () => { bouton('homes')!.click() })
+    await flush()
+    expect(selection()).toEqual(['f1'])
+    expect(useDocumentStore.getState().metaSelection.f1).toMatchObject({ taille_octets: 2048, texte_longueur: 100 })
+  })
+
+  it('cocher puis décocher un dossier vide la sélection mais garde le registre', async () => {
+    api.treeFlat.mockResolvedValue(plat([{ id: 'a', nom: 'a.pdf', taille_octets: 5000, texte_longueur: 300 }]))
+    await monter()
+    await cocher('Cocher homes')
+    expect(selection()).toEqual(['a'])
+    await cocher('Cocher homes')
+    expect(selection()).toEqual([])
+    expect(useDocumentStore.getState().metaSelection.a).toEqual({ nom: 'a.pdf', taille_octets: 5000, texte_longueur: 300 })
+    expect(api.treeFlat).toHaveBeenCalledTimes(1)   // la 2ᵉ fois, la liste vient du cache
+  })
+
+  it('course : un 2ᵉ clic pendant que la liste arrive est ignoré (ni appel en double, ni recochage)', async () => {
+    let fin: (v: unknown) => void = () => undefined
+    api.treeFlat.mockImplementation(() => new Promise(res => { fin = res }))
+    useDocumentStore.setState({ selectedIds: new Set(['a', 'b']) })   // le dossier est déjà coché
+    await monter()
+    await cocher('Cocher homes')       // veut décocher : liste lente
+    await cocher('Cocher homes')       // clic impatient
+    expect(api.treeFlat).toHaveBeenCalledTimes(1)
+    await act(async () => { fin(plat([{ id: 'a', nom: 'a.pdf' }, { id: 'b', nom: 'b.pdf' }])) })
+    await flush()
+    expect(selection()).toEqual([])
+    expect(api.treeFlat).toHaveBeenCalledTimes(1)
+  })
+
+  it('dossier trop gros : avertit mais coche quand même les documents reçus', async () => {
+    api.treeFlat.mockResolvedValue(plat([{ id: 'a', nom: 'a.pdf' }], true))
+    await monter()
+    await cocher('Cocher homes')
+    expect(selection()).toEqual(['a'])
+    expect(toast.info).toHaveBeenCalledWith(expect.stringContaining('Dossier trop gros'))
+  })
+
+  it('niveau tronqué : ligne « et d’autres fichiers » ; absente sinon', async () => {
+    await monter()
+    expect(hote.textContent).not.toContain("et d'autres fichiers")
+    api.tree.mockImplementation(async (prefixe: string) => ({ ...niveauRacine, prefixe, tronque: true }))
+    await act(async () => { hote.querySelector<HTMLButtonElement>('button[title="Actualiser"]')!.click() })
+    await flush()
+    expect(hote.textContent).toContain("et d'autres fichiers (affichage limité à 2 000)")
+  })
+
+  it('actualiser et changer le filtre « texte » vident le cache des listes récursives', async () => {
+    await monter()
+    await cocher('Cocher homes'); await cocher('Cocher homes')
+    expect(api.treeFlat).toHaveBeenCalledTimes(1)
+    await act(async () => { hote.querySelector<HTMLButtonElement>('button[title="Actualiser"]')!.click() })
+    await flush()
+    await cocher('Cocher homes')
+    expect(api.treeFlat).toHaveBeenCalledTimes(2)
+    await cocher('Cocher homes')
+    await act(async () => { hote.querySelector<HTMLInputElement>('label input[type="checkbox"]')!.click() })
+    await flush()
+    await cocher('Cocher homes')
+    expect(api.treeFlat).toHaveBeenCalledTimes(3)
+  })
+
+  it('une recherche plate coche un document et enregistre sa taille', async () => {
+    api.list.mockResolvedValue({ documents: [{ id: 'p1', nom: 'p1.pdf', extension: 'pdf', taille_octets: 4096 }] })
+    await monter()
+    vi.useFakeTimers()
+    try {
+      await act(async () => {
+        const champ = hote.querySelector<HTMLInputElement>('input[type="search"]')!
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(champ, 'p1')
+        champ.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+      await act(async () => { await vi.advanceTimersByTimeAsync(400) })
+    } finally { vi.useRealTimers() }
+    await flush()
+    await cocher('Sélectionner p1.pdf')
+    expect(selection()).toEqual(['p1'])
+    expect(useDocumentStore.getState().metaSelection.p1).toMatchObject({ nom: 'p1.pdf', taille_octets: 4096 })
   })
 
   it('l’interrupteur « Masquer les documents sans texte » relit l’arbre avec texte=true', async () => {

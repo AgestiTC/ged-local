@@ -60,6 +60,15 @@ describe('documentStore — sélection', () => {
 })
 
 describe('documentStore — registre de métadonnées', () => {
+  it('memoriserMeta n\'efface pas une valeur connue par une entrée plus pauvre', () => {
+    const { memoriserMeta } = useDocumentStore.getState()
+    memoriserMeta([{ id: 'd', nom: 'd.pdf', taille_octets: 10, texte_longueur: 4 }])
+    memoriserMeta([{ id: 'd', nom: 'd.pdf' }])
+    expect(useDocumentStore.getState().metaSelection.d).toEqual({ nom: 'd.pdf', taille_octets: 10, texte_longueur: 4 })
+    memoriserMeta([{ id: 'd', nom: 'd.pdf', texte_longueur: 9 }])
+    expect(useDocumentStore.getState().metaSelection.d?.texte_longueur).toBe(9)
+  })
+
   it('memoriserMeta garde nom, taille et longueur de texte par identifiant', () => {
     useDocumentStore.getState().memoriserMeta([{ id: 'doc-9', nom: 'x.pdf', taille_octets: 10, texte_longueur: 4 }])
     expect(useDocumentStore.getState().metaSelection['doc-9']).toEqual({ nom: 'x.pdf', taille_octets: 10, texte_longueur: 4 })
