@@ -1,5 +1,6 @@
 """Rangement — la musique par artiste et album (06/12/2026). Données fictives, aucun réseau."""
 
+import httpx
 import pytest
 from fakes.depot_memoire import DepotMemoire
 from sqlalchemy import select
@@ -7,10 +8,12 @@ from sqlalchemy import select
 from models.document import Document
 from models.job import Job
 from models.plan_classement import PlanAlbum, PlanProposition
-from services import job_worker, prompts
-from services.rangement import deplacements, musique, musique_plan, plan, service
+from services import job_worker, prompts, runtime_config
+from services.rangement import deplacements, musique, musique_plan, musique_plex, plan, service
+from services.rangement import plex as plex_client
 from services.rangement.depot import Element
 from services.rangement.musique import Piste
+from services.rangement.plex import BibliothequeMusique, PistePlex
 
 B = "Musiques"
 
@@ -328,3 +331,104 @@ async def test_routes(client, db_session, depot, emp):
     await db_session.commit()
     assert (await client.post(f"{u}/{emp.id}/accepter", json={"ids": [i]})).json()["acceptees"] == 1
     assert (await client.get(u, params={"emplacement_id": 999})).status_code == 404
+
+
+# ── Plex ──────────────────────────────────────────────────────────────────
+def _x(chemin, numero=1, titre="T", artiste="Air", album="Moon Safari", annee=1998, disque=1, **k):
+    base = {"album_id": "a", "identifiee": True, "morceau_identifie": True}
+    return PistePlex(f"/volume1/music/{chemin}", artiste, album, annee, disque, numero, titre, **(base | k))
+
+
+def _index(*xs):
+    return musique_plex.index([BibliothequeMusique(("/volume1/music/Musiques",), tuple(xs)),
+                               BibliothequeMusique(("/volume1/music/Livres Audio",), (_x("Livres Audio/l.mp3"),))], B)
+
+
+def test_plex_passe_avant_les_etiquettes():
+    ps = _album(f"{B}/x", 3, "Acdc/Acdc", "flic of")
+    plex = _index(*(_x(p.chemin, artiste="AC/DC", album="Flick of the Switch", annee=1983) for p in ps))
+    assert len(plex) == 3                                                        # les livres audio n'y sont pas
+    [p] = musique.analyser(musique_plex.completer(ps, plex), B).proposees
+    assert (_dest(p), p.source) == (f"{B}/AC-DC/Flick of the Switch (1983)", "plex")
+    # un album que Plex n'a pas reconnu : les étiquettes restent
+    flou = _index(*(_x(p.chemin, artiste="?", identifiee=False) for p in ps))
+    assert musique_plex.completer(ps, flou) == ps
+
+
+def test_plex_disques_et_compilation():
+    a, b = _album(f"{B}/x1", 3, "", ""), _album(f"{B}/x2", 3, "", "")
+    plex = _index(*(_x(p.chemin, disque=n) for n, g in ((1, a), (2, b)) for p in g))
+    r = musique.analyser(musique_plex.completer([*a, *b], plex), B).proposees
+    assert [_dest(p) for p in r] == [f"{B}/Air/Moon Safari (1998)/CD 1", f"{B}/Air/Moon Safari (1998)/CD 2"]
+    plex = _index(*(_x(p.chemin, artiste="Various Artists", album="Hits", artiste_piste=f"A{i}") for i, p in enumerate(a)))
+    [p] = musique.analyser(musique_plex.completer(a, plex), B).proposees
+    assert _dest(p) == f"{B}/Compilations/Hits (1998)"
+
+
+def test_noms_des_morceaux():
+    nom = musique_plex.nom_piste
+    assert nom(_x("a", 3, "Sexy Boy"), "mp3") == "03 - Sexy Boy.mp3"
+    assert nom(_x("a", 3, "Qui? / Moi", disque=2), "mp3", True) == "2-03 - Qui- - Moi.mp3"
+    assert nom(_x("a", 3, "T", artiste="Various Artists", artiste_piste="Eternal"), "flac") == "03 - Eternal - T.flac"
+    assert nom(_x("a", 0), "mp3") is None and nom(_x("a", morceau_identifie=False), "mp3") is None
+    d = f"{B}/Air/M"
+    plex = _index(_x(f"{d}/a.mp3", 1, "Un"), _x(f"{d}/b.mp3", 2, "Deux"), _x(f"{d}/c.mp3", 2, "Deux"),
+                  _x(f"{d}/d.mp3", 4, "Pris"))
+    r, conflits = musique_plex.renommages_du_dossier(d, ["a.mp3", "a.lrc", "b.mp3", "c.mp3", "d.mp3", "04 - Pris.mp3"], plex)
+    assert r == {"a.mp3": "01 - Un.mp3", "a.lrc": "01 - Un.lrc"} and conflits == 3
+
+
+async def test_titres_seulement_sur_les_albums_ranges(db_session, depot):
+    emp = await depot.creer_emplacement("Musique", "smb://192.0.2.1/music", source="smb", source_id="s",
+                                        partage="music", sous_dossier="/")
+    ranges = _album(f"{B}/Air/Moon Safari (1998)", 2, "Air", "Moon Safari", 1998)
+    await _poser(db_session, depot, emp, [*ranges, *_album(f"{B}/02. Rock/Moon", 3, "Air", "Autre", 1999)])
+    plex = _index(*(_x(p.chemin, i, f"T{i}") for i, p in enumerate(ranges, 1)),
+                  *(_x(f"{B}/02. Rock/Moon/0{i}.mp3", i) for i in (1, 2, 3)))
+    r = await musique_plex.proposer_titres(db_session, depot, emp, plex)
+    assert (r["dossiers"], r["proposees"]) == (1, 2)
+    props = (await db_session.execute(select(PlanProposition))).scalars().all()
+    assert {(p.chemin, p.nouveau_nom, p.statut) for p in props} == {
+        (ranges[0].chemin, "01 - T1.mp3", "proposee"), (ranges[1].chemin, "02 - T2.mp3", "proposee")}
+    props[0].statut = "validee"
+    await db_session.commit()
+    ops = await deplacements.apercu(db_session, depot, emp)
+    assert [(o["renommage"], o["dossier"]) for o in ops] == [(True, f"{B}/Air/Moon Safari (1998)")]
+    r = await musique_plex.proposer_titres(db_session, depot, emp, {})     # Plex ne connaît plus : l'ouverte part
+    assert r["retirees"] == 1
+
+
+async def test_route_titres_choisit_la_tache(client, db_session, depot, emp, monkeypatch):
+    lu = runtime_config.effective
+    monkeypatch.setattr(runtime_config, "effective", lambda c: "http://192.0.2.9:32400" if c == "plex_url" else lu(c))
+    assert (await client.post(f"/api/inventaire/plan/titres/{emp.id}")).status_code == 202
+    assert [j.type for j in (await db_session.execute(select(Job))).scalars()] == ["plan_musique_titres"]
+
+
+async def test_lecture_de_la_bibliotheque_plex():
+    def rep(req):
+        assert req.headers["X-Plex-Token"] == "j"
+        if req.url.path == "/library/sections":
+            return httpx.Response(200, json={"MediaContainer": {"Directory": [
+                {"key": "3", "type": "artist", "Location": [{"path": "/v/Livres Audio"}]},
+                {"key": "7", "type": "artist", "Location": [{"path": "/v/Musiques"}]}]}})
+        assert req.url.path == "/library/sections/7/all" and req.url.params["type"] == "10"
+        return httpx.Response(200, json={"MediaContainer": {"Metadata": [{
+            "title": "L’Été", "grandparentTitle": "Jean‐Jacques", "parentTitle": "X", "parentYear": 2001, "index": 5,
+            "guid": "local://1", "parentGuid": "plex://album/1", "Media": [{"Part": [{"file": "/v/Musiques/a.mp3"}]}]}]}})
+    async with httpx.AsyncClient(transport=httpx.MockTransport(rep)) as c:
+        [b] = await plex_client.bibliotheques_musique("http://p/", "j\n", "Musiques", c)
+    [p] = b.pistes
+    assert (p.artiste, p.titre, p.numero, p.identifiee, p.morceau_identifie) == ("Jean-Jacques", "L'Été", 5, True, False)
+
+
+def test_deux_exemplaires_du_meme_album_ne_se_melangent_pas():
+    a = _album(f"{B}/a", 3, "Air", "Moon", 1998, taille=90)
+    b = _album(f"{B}/b", 3, "Air", "Moon", 1998, taille=20)
+    r = {p.chemin: _dest(p) for p in musique.analyser([*a, *b], B).proposees}
+    assert r == {f"{B}/a": f"{B}/Air/Moon (1998)", f"{B}/b": f"{B}/Air/Moon (version 2) (1998)"}
+    # une fois rangés tous les deux, plus rien à proposer ; et le premier rangé garde sa place
+    range_a = _album(f"{B}/Air/Moon (1998)", 3, "Air", "Moon", 1998)
+    range_b = _album(f"{B}/Air/Moon (version 2) (1998)", 3, "Air", "Moon", 1998)
+    assert musique.analyser([*range_a, *range_b], B).proposees == []
+    assert [_dest(p) for p in musique.analyser([*range_a, *b], B).proposees] == [f"{B}/Air/Moon (version 2) (1998)"]

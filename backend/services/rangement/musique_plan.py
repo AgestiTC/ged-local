@@ -19,9 +19,10 @@ from models.document import Document
 from models.job import Job
 from models.plan_classement import PlanAlbum, PlanProposition
 from services.ollama_service import avec_usage
-from services.rangement import musique
+from services.rangement import musique, musique_plex
 from services.rangement.depot import Connu, Depot, Emplacement, chemin_enfant
 from services.rangement.musique import Piste, Proposee
+from services.rangement.musique_plex import Index
 from utils.sql_like import commence_par
 
 log = get_logger(__name__)
@@ -97,7 +98,8 @@ async def tache_en_attente(db: AsyncSession, emplacement_id: int, type_: str) ->
 # --------------------------------------------------------------------------- #
 # Calcul                                                                        #
 # --------------------------------------------------------------------------- #
-async def _analyser(db: AsyncSession, depot: Depot, emp: Emplacement) -> tuple[list[Proposee], musique.Analyse]:
+async def analyser_emplacement(db: AsyncSession, depot: Depot, emp: Emplacement,
+                               plex: Index | None = None) -> tuple[list[Proposee], musique.Analyse]:
     inventaire = dict(await depot.fichiers(emp.id, ""))
     if not inventaire:
         raise MusiqueRefus("cet emplacement n'a pas encore été scanné : lance un scan (Rangement › Carte)")
@@ -108,6 +110,8 @@ async def _analyser(db: AsyncSession, depot: Depot, emp: Emplacement) -> tuple[l
         if not references:
             raise MusiqueRefus("aucun emplacement de musique scanné pour comparer : déclare le partage « music »")
         return musique.copies(pistes, inventaire, None, references), musique.Analyse()
+    if plex:
+        pistes = musique_plex.completer(pistes, plex)
     copies = musique.copies(pistes, inventaire, base, set())
     a_part = {c.chemin for c in copies if c.fichiers is None}
     a_part |= {chemin_enfant(c.chemin, f) for c in copies if c.fichiers for f in c.fichiers}
@@ -116,10 +120,10 @@ async def _analyser(db: AsyncSession, depot: Depot, emp: Emplacement) -> tuple[l
     return copies, musique.analyser(pistes, base, existants, a_part)
 
 
-async def calculer(db: AsyncSession, depot: Depot, emp: Emplacement) -> dict:
-    """Recalcule les albums et les copies d'un emplacement, d'après les étiquettes puis les noms de dossier."""
+async def calculer(db: AsyncSession, depot: Depot, emp: Emplacement, plex: Index | None = None) -> dict:
+    """Recalcule les albums et les copies d'un emplacement, d'après Plex, les étiquettes puis les noms de dossier."""
     try:
-        copies, a = await _analyser(db, depot, emp)
+        copies, a = await analyser_emplacement(db, depot, emp, plex)
     except MusiqueRefus as exc:
         return {"statut": "ignore", "message": str(exc)}
     base = base_de(emp) or ""
@@ -133,7 +137,7 @@ async def calculer(db: AsyncSession, depot: Depot, emp: Emplacement) -> dict:
         dest = musique.destination(base, p.artiste, p.album, p.annee, p.compilation)
         if dest and dest.casefold() != dossier.casefold():
             a.proposees.append(p)
-    compte = await enregistrer(db, emp.id, [*copies, *a.proposees], ("etiquettes", "noms"))
+    compte = await enregistrer(db, emp.id, [*copies, *a.proposees], ("plex", "etiquettes", "noms"))
     log.info("Musique : albums calculés", emplacement_id=emp.id, albums=len(a.proposees), copies=len(copies), **compte)
     return {"statut": "termine", "albums": len(a.proposees), "copies": len(copies), "en_place": a.en_place,
             "personnelles": a.personnelles, "vrac": a.vrac, "a_identifier": reste, **compte}
@@ -176,10 +180,10 @@ async def enregistrer(db: AsyncSession, emplacement_id: int, proposees: list[Pro
 
 
 async def identifier_par_ia(db: AsyncSession, depot: Depot, emp: Emplacement, ia: ProposeurMusique,
-                            arret: Callable[[], bool] | None = None) -> dict:
+                            arret: Callable[[], bool] | None = None, plex: Index | None = None) -> dict:
     """L'IA locale, la nuit, pour les dossiers sans étiquettes dont le nom ne dit rien de sûr."""
     try:
-        _, a = await _analyser(db, depot, emp)
+        _, a = await analyser_emplacement(db, depot, emp, plex)
     except MusiqueRefus as exc:
         return {"statut": "ignore", "message": str(exc)}
     base = base_de(emp) or ""

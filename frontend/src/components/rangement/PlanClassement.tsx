@@ -22,6 +22,8 @@ import ChoixDossier from './ChoixDossier'
 import NomsPrevus from './NomsPrevus'
 import { SANS_DESTINATION } from '../../utils/commandeIndisponible'
 
+const LIGNES_PAR_PAGE = 300
+
 const LIBELLES_STATUT: Record<StatutProposition, string> = {
   proposee: 'À décider', validee: 'Validées', refusee: 'Refusées', en_place: 'Déjà bien placés', sans_place: 'Sans place',
 }
@@ -113,6 +115,9 @@ export default function PlanClassement() {
     return c
   }, [dansPerimetre])
   const visibles = dansPerimetre.filter(p => p.statut === filtre)
+  // Des milliers de renommages (musique) : on n'affiche que le début, le reste à la demande.
+  const [affichees, setAffichees] = useState(LIGNES_PAR_PAGE)
+  useEffect(() => setAffichees(LIGNES_PAR_PAGE), [choisi, filtre, dossier])
   // Renommages d'épisodes encore ouverts, par série (`Series/<série>/S01/…`) : ils n'ont pas de règle,
   // donc pas de « Valider ses propositions » — sans ce regroupement, un clic par fichier.
   const renommagesParSerie = useMemo(() => {
@@ -190,12 +195,12 @@ export default function PlanClassement() {
       )}
 
       {/* ── Propositions ──────────────────────────────────────────── */}
-      {emp && noeuds.length > 0 && (
+      {emp && (noeuds.length > 0 || nbRenommages > 0) && (
         <section className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-sm font-semibold text-gray-700">Où irait chaque grand dossier</h2>
+            <h2 className="text-sm font-semibold text-gray-700">{noeuds.length > 0 ? 'Où irait chaque grand dossier' : 'Renommages proposés'}</h2>
             <div className="flex gap-2">
-              <button type="button" disabled={occupe}
+              {noeuds.length > 0 && <><button type="button" disabled={occupe}
                 onClick={() => void calculer(true)}
                 className="flex items-center gap-1 text-sm px-3 py-1.5 bg-blue-600 text-white rounded hover:bg-blue-700 disabled:opacity-50">
                 <Sparkles size={15} /> Calculer (règles + IA)</button>
@@ -206,7 +211,7 @@ export default function PlanClassement() {
                 title="Propose de renommer les épisodes rangés en « Série - S01E01 - Titre », d'après Plex"
                 onClick={() => void action(() => planApi.titres(emp.id), 'Titres des épisodes demandés à Plex — ça se suit dans « Tâches ». Actualise ensuite.')}
                 className="flex items-center gap-1 text-sm px-3 py-1.5 border border-gray-300 rounded hover:bg-gray-50 disabled:opacity-50">
-                <Pencil size={15} /> Titres des épisodes (Plex)</button>
+                <Pencil size={15} /> Titres des épisodes (Plex)</button></>}
               <button type="button" onClick={() => void charger()} aria-label="Actualiser"
                 className="px-2 py-1.5 border border-gray-300 rounded hover:bg-gray-50"><RefreshCw size={15} /></button>
             </div>
@@ -243,16 +248,16 @@ export default function PlanClassement() {
           {filtre === 'proposee' && nbRenommages > 0 && (
             <div className="border border-blue-200 bg-blue-50/50 rounded-lg p-3 space-y-2 text-sm">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="font-medium text-gray-700">Renommages d'épisodes à décider : {nbRenommages}</p>
+                <p className="font-medium text-gray-700">Renommages à décider : {nbRenommages}</p>
                 <button type="button" disabled={occupe}
                   onClick={() => void (async () => {
-                    if (await confirmerTexte(`Valider les ${nbRenommages} renommages d'épisodes ? Rien n'est renommé avant « Ranger ce lot », et le lot s'annule d'un clic.`, 'Tout valider'))
+                    if (await confirmerTexte(`Valider les ${nbRenommages} renommages ? Rien n'est renommé avant « Ranger ce lot », et le lot s'annule d'un clic.`, 'Tout valider'))
                       validerRenommages()
                   })()}
                   className="flex items-center gap-1 text-xs px-2 py-1 bg-green-600 text-white rounded hover:bg-green-700 disabled:opacity-50">
                   <ListChecks size={13} /> Tout valider</button>
               </div>
-              <p className="text-xs text-gray-500">Conseil : valider une ou deux séries, ranger, vérifier dans Plex, puis le reste.</p>
+              <p className="text-xs text-gray-500">Conseil : en valider un ou deux, ranger, vérifier dans Plex, puis le reste.</p>
               <ul className="flex flex-wrap gap-1.5">
                 {renommagesParSerie.map(([serie, n]) => (
                   <li key={serie}>
@@ -269,7 +274,7 @@ export default function PlanClassement() {
             {dossier ? `Aucune proposition dans « ${dossier} » : lance un calcul pour ce dossier.` : 'Pas encore de propositions : lance un calcul.'}</p>}
           {dansPerimetre.length > 0 && visibles.length === 0 && <p className="text-sm text-gray-500">Rien dans cette catégorie.</p>}
           <ul className="space-y-2">
-            {visibles.map(p => (
+            {visibles.slice(0, affichees).map(p => (
               <li key={p.id} className="border border-gray-200 rounded-lg p-3 min-w-0">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm min-w-0">
                   <span className="font-mono text-xs truncate max-w-full" title={p.chemin}>{p.chemin}{p.contenu ? <span className="font-sans text-gray-500"> (son contenu)</span> : null}</span>
@@ -280,6 +285,7 @@ export default function PlanClassement() {
                 </div>
                 <p className="text-xs text-gray-500 mt-1">
                   {p.par === 'regle' ? 'Par une règle' : p.par === 'ia' ? "Proposé par l'IA" : p.par === 'humain' ? 'Décidé à la main'
+                    : p.par === 'plex' ? 'Par Plex' : p.par === 'musique' ? 'Album accepté'
                     : p.par === 'saga' ? 'Par une saga acceptée' : 'Aucune règle, pas d\'IA'}
                   {p.raison ? ` — ${p.raison}` : ''}
                   {p.par === 'ia' && p.confiance !== null ? ` (confiance ${Math.round(p.confiance * 100)}\u00a0%)` : ''}
@@ -310,6 +316,11 @@ export default function PlanClassement() {
               </li>
             ))}
           </ul>
+          {visibles.length > affichees && (
+            <button type="button" onClick={() => setAffichees(n => n + LIGNES_PAR_PAGE)}
+              className="text-xs px-2.5 py-1 border border-gray-300 rounded hover:bg-gray-50">
+              Afficher la suite ({visibles.length - affichees})</button>
+          )}
         </section>
       )}
 

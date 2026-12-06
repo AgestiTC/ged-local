@@ -42,4 +42,4 @@ Le genre reste une étiquette, pas un dossier : un artiste en traverse plusieurs
 | D1 | Structure | Artiste / Album (Année) |
 | D2 | Dossiers personnels (« Favoris », « Nostalgie »…) | les garder tels quels au début ; plus tard, des listes de lecture |
 | D3 | Copies identiques | quarantaine, en gardant l'exemplaire de `music/Musiques` |
-| D4 | Renommer les pistes « 01 - Titre » | plus tard : d'abord les dossiers |
+| D4 | Renommer les pistes « 01 - Titre » | **fait le 06/12/2026 (v1.310.0)** : d'abord les dossiers, puis *Titres des morceaux (Plex)* ; Plex passe aussi avant les étiquettes |

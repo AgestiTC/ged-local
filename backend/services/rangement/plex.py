@@ -148,6 +148,76 @@ async def bibliotheques_films(url: str, jeton: str, client: httpx.AsyncClient | 
             await client.aclose()
 
 
+@dataclass(frozen=True)
+class PistePlex:
+    fichier: str                      # chemin vu par Plex
+    artiste: str                      # artiste de l'ALBUM (« Various Artists » pour une compilation)
+    album: str
+    annee: int | None = None
+    disque: int = 0
+    numero: int = 0
+    titre: str = ""
+    artiste_piste: str = ""           # l'interprète, quand il diffère de celui de l'album
+    album_id: str = ""
+    identifiee: bool = False          # album reconnu par Plex (sinon il ne fait que recopier les étiquettes)
+    morceau_identifie: bool = False
+
+
+@dataclass(frozen=True)
+class BibliothequeMusique:
+    dossiers: tuple[str, ...]
+    pistes: tuple[PistePlex, ...]
+
+
+#: Plex écrit « Jean‐Jacques » et « L’Album » : les caractères du clavier, pour des noms de fichiers.
+_TYPO = str.maketrans({"\u2010": "-", "\u2011": "-", "\u2019": "'", "\u2018": "'", "\u201c": "'", "\u201d": "'", '"': "'"})
+
+
+def _clair(texte: Any) -> str:
+    return nfc(str(texte or "")).translate(_TYPO).strip()
+
+
+def _entier(brut: Any) -> int:
+    try:
+        return int(brut)
+    except (TypeError, ValueError):
+        return 0
+
+
+def _reconnu(guid: Any) -> bool:
+    return str(guid or "").startswith(("plex://", "mbid://"))
+
+
+async def bibliotheques_musique(url: str, jeton: str, dossier: str,
+                                client: httpx.AsyncClient | None = None) -> list[BibliothequeMusique]:
+    """Les bibliothèques de musique dont un dossier s'appelle `dossier` (« Musiques » : pas les livres audio)."""
+    base = url.rstrip("/")
+    propre = client is None
+    client = client or httpx.AsyncClient(timeout=DELAI)
+    try:
+        sections = await _json(client, f"{base}/library/sections", jeton)
+        sortie: list[BibliothequeMusique] = []
+        for d in sections.get("Directory") or []:
+            dossiers = tuple(nfc(str(loc.get("path") or "")) for loc in d.get("Location") or [] if loc.get("path"))
+            if d.get("type") != "artist" or not any(
+                    x.rstrip("/").rsplit("/", 1)[-1].casefold() == dossier.casefold() for x in dossiers):
+                continue
+            contenu = await _json(client, f"{base}/library/sections/{d.get('key')}/all", jeton, type=10)
+            pistes = [PistePlex(nfc(str(part["file"])), _clair(m.get("grandparentTitle")), _clair(m.get("parentTitle")),
+                                _entier(m.get("parentYear")) or None, _entier(m.get("parentIndex")),
+                                _entier(m.get("index")), _clair(m.get("title")), _clair(m.get("originalTitle")),
+                                str(m.get("parentRatingKey") or ""), _reconnu(m.get("parentGuid")),
+                                _reconnu(m.get("guid")))
+                      for m in contenu.get("Metadata") or [] for media in m.get("Media") or []
+                      for part in media.get("Part") or [] if part.get("file")]
+            sortie.append(BibliothequeMusique(dossiers, tuple(pistes)))
+        log.info("Plex lu (musique)", bibliotheques=len(sortie), pistes=sum(len(b.pistes) for b in sortie))
+        return sortie
+    finally:
+        if propre:
+            await client.aclose()
+
+
 def relatif(fichier: str, dossiers: tuple[str, ...], rubriques: dict[str, str]) -> str | None:
     """Chemin d'un fichier de Plex RELATIF à l'emplacement : la bibliothèque dont le dossier s'appelle
     comme une rubrique du plan (`/media/Series` ↔ rubrique `Series`) donne `Series/<reste>`.

@@ -157,7 +157,7 @@ export interface PlanProposition {
   noeud_id: number | null
   regle_id: number | null
   /** `saga` : film proposé dans le dossier d'une saga acceptée (plan sagas, étape 3). */
-  par: 'regle' | 'ia' | 'humain' | 'saga' | null
+  par: 'regle' | 'ia' | 'humain' | 'saga' | 'plex' | 'musique' | null
   raison: string | null
   confiance: number | null
   statut: StatutProposition
@@ -296,7 +296,7 @@ export interface LigneMusique {
   annee: number | null
   compilation: boolean
   destination: string
-  source: 'etiquettes' | 'noms' | 'ia'
+  source: 'plex' | 'etiquettes' | 'noms' | 'ia'
   confiance: number | null
   raison: string | null
   nb_pistes: number
