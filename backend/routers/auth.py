@@ -7,6 +7,7 @@ pour l'étape 2. Les journaux ne contiennent jamais de jeton, de code ni de secr
 """
 
 import ipaddress
+import json
 import re
 from datetime import timedelta
 from urllib.parse import urlencode, urlsplit
@@ -24,12 +25,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from database import get_db
 from logger import get_logger
 from models.auth import JetonApi, SessionAuth, Utilisateur
-from services import acces, audit, auth_flux, jetons_api, oidc_service, runtime_config
+from services import acces, audit, auth_flux, cles_acces, jetons_api, oidc_service, runtime_config
 from services.acces import admin_identifie
 from services.auth_flux import COOKIE_NAVIGATEUR, TENTATIVE_TTL, ErreurConnexion
-from services.erreurs_metier import ErreurMetier
+from services.erreurs_metier import ErreurMetier, TropVolumineux
 from services.oidc_service import OidcError
-from services.session_auth import COOKIE, utc as _utc, utilisateur_courant
+from services.session_auth import COOKIE, session_valide, utc as _utc, utilisateur_courant
 
 log = get_logger(__name__)
 router = APIRouter()
@@ -160,7 +161,11 @@ async def _callback(request: Request, code: str, state: str, error: str, db: Asy
             cookie_navigateur=request.cookies.get(COOKIE_NAVIGATEUR, ""))
     except ErreurConnexion as e:
         return _erreur(e.code)
-    rep = RedirectResponse(oidc_service.retour_sur(retour), status_code=302)
+    return _poser_session(request, RedirectResponse(oidc_service.retour_sur(retour), status_code=302), jeton)
+
+
+def _poser_session(request: Request, rep, jeton: str):
+    """Le cookie de session, identique pour le SSO et les clés d'accès."""
     rep.set_cookie(COOKIE, jeton, max_age=oidc_service.duree_max_s(), httponly=True,
                    samesite="lax", path="/", secure=_https(request))
     return rep
@@ -228,6 +233,128 @@ async def me(request: Request, response: Response, db: AsyncSession = Depends(ge
         if fin is not None:
             etat["suspension_jusqua"] = fin.isoformat()
     return etat
+
+
+# ─── Clés d'accès (passkeys) : connexion directe, et « Mes clés » de chacun ───
+# La logique (défis, vérification, règles) est dans services/cles_acces.py ; ici : IP, cookies, réponses.
+
+CORPS_CLE_MAX = 64 * 1024   # routes SANS session : un anonyme n'envoie pas un corps de 500 Mo
+
+
+async def _corps_borne(request: Request) -> dict:
+    """Corps JSON (objet) d'au plus 64 Ko ; illisible = vide, donc refusé plus loin."""
+    lu = bytearray()
+    async for morceau in request.stream():
+        lu.extend(morceau)
+        if len(lu) > CORPS_CLE_MAX:
+            raise TropVolumineux("Demande trop volumineuse.")
+    try:
+        corps = json.loads(lu or b"{}")
+    except (ValueError, RecursionError):
+        return {}
+    return corps if isinstance(corps, dict) else {}
+
+
+def _reponse_options(request: Request, options: dict, secret_nav: str) -> JSONResponse:
+    rep = JSONResponse({"publicKey": options})
+    # Jamais porté par une navigation inter-sites (contrairement au SSO) : `strict` suffit.
+    rep.set_cookie(cles_acces.COOKIE_NAVIGATEUR, secret_nav, max_age=int(cles_acces.DEFI_TTL.total_seconds()),
+                   httponly=True, samesite="strict", path="/api/auth", secure=_https(request))
+    return _no_store(rep)
+
+
+def _fin_defi(request: Request, rep):
+    """Le cookie du défi n'a servi qu'une fois : effacé quelle que soit l'issue."""
+    rep.delete_cookie(cles_acces.COOKIE_NAVIGATEUR, path="/api/auth", httponly=True, samesite="strict",
+                      secure=_https(request))
+    return _no_store(rep)
+
+
+async def session_personnelle(request: Request, db: AsyncSession = Depends(get_db)) -> tuple[SessionAuth, Utilisateur]:
+    """
+    La session de la PERSONNE (lue en base) : le middleware laisse tout passer quand l'authentification est
+    éteinte ou suspendue, une clé d'accès exige de savoir à qui elle est.
+    """
+    courante = await session_valide(request, db)
+    if courante is None or courante[1].role not in (acces.ADMIN, acces.UTILISATEUR):
+        raise HTTPException(401, "Authentification requise")
+    return courante
+
+
+@router.post("/auth/cle/options")
+async def options_connexion_cle(request: Request, db: AsyncSession = Depends(get_db)) -> JSONResponse:
+    """Démarre une connexion par clé d'accès : le défi (en base) et le cookie qui le lie à ce navigateur."""
+    retour = (await _corps_borne(request)).get("retour")
+    options, secret = await cles_acces.demarrer_connexion(
+        db, ip_source(request), retour if isinstance(retour, str) else "/")
+    return _reponse_options(request, options, secret)
+
+
+@router.post("/auth/cle/connexion")
+async def connexion_cle(request: Request, db: AsyncSession = Depends(get_db)) -> JSONResponse:
+    """Vérifie la réponse de la clé, ouvre la session et dit où revenir (chemin validé comme celui du SSO)."""
+    try:
+        corps = await _corps_borne(request)
+        jeton, retour = await cles_acces.terminer_connexion(
+            db, corps.get("credential"), request.cookies.get(cles_acces.COOKIE_NAVIGATEUR, ""))
+    except ErreurMetier as e:
+        return _fin_defi(request, JSONResponse({"detail": e.detail}, status_code=e.statut))
+    return _fin_defi(request, _poser_session(request, JSONResponse({"retour": oidc_service.retour_sur(retour)}), jeton))
+
+
+class CleNomIn(BaseModel):
+    nom: str = Field(min_length=1, max_length=cles_acces.NOM_MAX)
+
+
+class CleIn(CleNomIn):
+    credential: dict
+
+
+@router.get("/auth/cles")
+async def lister_cles(response: Response, courante=Depends(session_personnelle),
+                      db: AsyncSession = Depends(get_db)) -> dict:
+    """MES clés d'accès, et si cette session peut en ajouter une (ouverte par le SSO il y a peu)."""
+    _no_store(response)
+    sess, user = courante
+    return {"cles": [cles_acces.fiche(c) for c in await cles_acces.lister(db, user.id)],
+            "maximum": cles_acces.MAX_CLES, "ajout_possible": cles_acces.session_sso_recente(sess)}
+
+
+@router.post("/auth/cles/options")
+async def options_inscription_cle(request: Request, courante=Depends(session_personnelle),
+                                  db: AsyncSession = Depends(get_db)) -> JSONResponse:
+    """Démarre l'ajout d'une clé (session SSO de moins de 15 min exigée)."""
+    options, secret = await cles_acces.demarrer_inscription(db, *courante, ip_source(request))
+    return _reponse_options(request, options, secret)
+
+
+@router.post("/auth/cles", status_code=201)
+async def ajouter_cle(corps: CleIn, request: Request, courante=Depends(session_personnelle),
+                      db: AsyncSession = Depends(get_db)) -> JSONResponse:
+    """Vérifie la clé créée par l'appareil et l'enregistre."""
+    try:
+        cle = await cles_acces.terminer_inscription(
+            db, *courante, corps.credential, corps.nom, request.cookies.get(cles_acces.COOKIE_NAVIGATEUR, ""))
+    except ErreurMetier as e:
+        return _fin_defi(request, JSONResponse({"detail": e.detail}, status_code=e.statut))
+    return _fin_defi(request, JSONResponse(cles_acces.fiche(cle), status_code=201))
+
+
+@router.patch("/auth/cles/{cle_id}")
+async def renommer_cle(cle_id: UUID, corps: CleNomIn, response: Response, courante=Depends(session_personnelle),
+                       db: AsyncSession = Depends(get_db)) -> dict:
+    """Renomme une de MES clés."""
+    _no_store(response)
+    return cles_acces.fiche(await cles_acces.renommer(db, courante[1], cle_id, corps.nom))
+
+
+@router.delete("/auth/cles/{cle_id}")
+async def retirer_cle(cle_id: UUID, response: Response, courante=Depends(session_personnelle),
+                      db: AsyncSession = Depends(get_db)) -> dict:
+    """Retire une de MES clés (possible aussi depuis une session ouverte par une clé)."""
+    _no_store(response)
+    await cles_acces.retirer(db, courante[1], cle_id)
+    return {"retiree": True}
 
 
 # ─── Gestion des personnes (Paramètres › Utilisateurs, admins) ────────────────

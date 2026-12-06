@@ -4,7 +4,7 @@
  * dont elle a besoin dans `ctx`, et la page lui donne `nav` (ouverture, recherche, section active).
  */
 import { useState } from 'react'
-import { AlertTriangle, Bell, BookOpen, Bot, ChevronLeft, Database, CalendarDays, Inbox, Send, FileText, Globe, HardDrive, Landmark, MessageSquare, Cast, FileSignature, Search, ShieldCheck, UserRound, type LucideIcon, KeyRound, Users, SquareTerminal } from 'lucide-react'
+import { AlertTriangle, Bell, BookOpen, Bot, ChevronLeft, Database, CalendarDays, Inbox, Send, FileText, Globe, HardDrive, Landmark, MessageSquare, Cast, FileSignature, Search, ShieldCheck, UserRound, type LucideIcon, Fingerprint, KeyRound, Users, SquareTerminal } from 'lucide-react'
 import { PromptsSysteme } from '../components/settings/PromptsSysteme'
 import { clsx } from 'clsx'
 import { ConfirmationSortieInternet } from '../components/common/ConfirmationSortieInternet'
@@ -13,6 +13,7 @@ import NotificationsSettings from '../components/settings/NotificationsSettings'
 import ReglesNommage from '../components/rangement/ReglesNommage'
 import UtilisateursAdmin from '../components/settings/UtilisateursAdmin'
 import JetonsAdmin from '../components/settings/JetonsAdmin'
+import MesClesAcces from '../components/settings/MesClesAcces'
 import AuthentificationAdmin from '../components/settings/AuthentificationAdmin'
 import AgendasEtContacts from '../components/settings/AgendasEtContacts'
 import BoitesMail from '../components/settings/BoitesMail'
@@ -79,6 +80,8 @@ const SETTINGS_SECTIONS: { id: string; groupe: ThemeParametres; title: string; I
   { id: 'set-logs', groupe: 'systeme',        title: 'Logs & historique',                Icon: FileText,      color: 'text-gray-600' },
   { id: 'set-authentification', groupe: 'securite', title: 'Authentification (SSO)',     Icon: KeyRound,      color: 'text-indigo-600',
     mots: 'sso nas oidc openid connexion identifiant client secret émetteur issuer groupe activer éteindre sécurité hôtes réseau local autorisés liste blanche ssrf imap caldav ical proxy confiance' },
+  { id: 'set-cles-acces', groupe: 'securite', title: "Mes clés d'accès",           Icon: Fingerprint,   color: 'text-indigo-600',
+    mots: 'passkey clé accès empreinte visage code pin connexion webauthn sans mot de passe' },
   { id: 'set-utilisateurs', groupe: 'securite', title: 'Utilisateurs',                  Icon: Users,         color: 'text-indigo-600',
     mots: 'personnes comptes connexion sso nas groupe rôle bloquer déconnecter sessions authentification' },
   { id: 'set-apropos', groupe: 'systeme',     title: 'À propos',                         Icon: FileText,      color: 'text-gray-500' },
@@ -119,9 +122,9 @@ export default function SettingsPage() {
   // Sous-blocs de « Sources & indexation » en ACCORDÉON : ouvrir l'un referme les autres.
   const ouvrir = (id: string) => { setActive(id); setOpenMap(m => ({ ...m, [id]: true })) }
   const activeMeta = SETTINGS_SECTIONS.find(s => s.id === active)
-  // « Utilisateurs » n'existe que si l'authentification est active (sinon il n'y a personne à gérer).
+  // « Utilisateurs » et « Mes clés d'accès » n'existent que si l'authentification est active (sinon il n'y a personne à gérer).
   const authActive = useAuthStore(s => s.authActive)
-  const sectionsVisibles = SETTINGS_SECTIONS.filter(s => sectionMatch(s.id) && (s.id !== 'set-utilisateurs' || authActive))
+  const sectionsVisibles = SETTINGS_SECTIONS.filter(s => sectionMatch(s.id) && (authActive || (s.id !== 'set-utilisateurs' && s.id !== 'set-cles-acces')))
   // Ce que les sections lisent de la page (ouverture, recherche, section active).
   const nav: ParametresNav = { secProps, recherche, active, ouvrir }
   return (
@@ -249,6 +252,12 @@ export default function SettingsPage() {
       <CollapsibleSection {...secProps('set-authentification')} id="set-authentification" icon={<KeyRound size={16} className="text-indigo-600" />} title="Authentification (SSO)">
         {active === 'set-authentification' && <AuthentificationAdmin />}
       </CollapsibleSection>
+
+      {authActive && (
+        <CollapsibleSection {...secProps('set-cles-acces')} id="set-cles-acces" icon={<Fingerprint size={16} className="text-indigo-600" />} title="Mes clés d'accès">
+          {active === 'set-cles-acces' && <div className="pt-1"><MesClesAcces /></div>}
+        </CollapsibleSection>
+      )}
 
       {authActive && (
         <CollapsibleSection {...secProps('set-utilisateurs')} id="set-utilisateurs" icon={<Users size={16} className="text-indigo-600" />} title="Utilisateurs">

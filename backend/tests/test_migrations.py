@@ -197,7 +197,7 @@ async def main():
     async with moteur.connect() as c:
         sortie["nb_apres_second_init"] = await un(c, "SELECT count(*) FROM schema_migrations")
 
-    # Base « v1.302.0 » simulée : schéma complet, registre vide → les 15 migrations rejouent sans toucher au schéma.
+    # Base « v1.302.0 » simulée : schéma complet, registre vide → les 16 migrations rejouent sans toucher au schéma.
     async with moteur.begin() as c:
         await c.execute(text("DELETE FROM schema_migrations"))
     vus = []
@@ -227,6 +227,9 @@ async def main():
                     "DROP TRIGGER trg_meta_tsv ON metadonnees_ia", "ALTER TABLE metadonnees_ia DROP COLUMN tsv",
                     "ALTER TABLE documents DROP COLUMN tsv", "ALTER TABLE documents DROP COLUMN texte_len",
                     "ALTER TABLE reorg_moves ALTER COLUMN document_id SET NOT NULL",
+                    "ALTER TABLE sessions_auth DROP COLUMN methode",
+                    "ALTER TABLE utilisateurs DROP COLUMN derniere_connexion_sso",
+                    "INSERT INTO utilisateurs (id, emetteur, sub, role, bloque, premiere_connexion, derniere_connexion) VALUES (gen_random_uuid(), 'e', 's', 'utilisateur', false, now(), '2026-01-02 03:04:05+00')",
                     "DELETE FROM schema_migrations"):
             await c.execute(text(sql))
     sortie["ancienne_rejouees"] = len(await migrations.appliquer_migrations(moteur, fabrique))
@@ -240,8 +243,17 @@ async def main():
             "idx_documents_tsv": bool(await un(c, "SELECT 1 FROM pg_indexes WHERE indexname='idx_documents_tsv'")),
             "documents_statut_check": bool(await un(c, "SELECT 1 FROM pg_constraint WHERE conname='documents_statut_check'")),
             "trg_meta_tsv": bool(await un(c, "SELECT 1 FROM pg_trigger WHERE tgname='trg_meta_tsv'")),
+            "sessions_auth.methode": (await un(c, "SELECT column_default FROM information_schema.columns WHERE table_name='sessions_auth' AND column_name='methode'") or "").startswith("'sso'"),
+            "sso_repris": bool(await un(c, "SELECT derniere_connexion_sso = derniere_connexion FROM utilisateurs")),
             "reorg_document_id_nullable": await un(c, "SELECT is_nullable FROM information_schema.columns WHERE table_name='reorg_moves' AND column_name='document_id'") == "YES",
         }
+    # Rejeu de 0016 : une date vidée (accès retiré au NAS) ne doit JAMAIS revenir.
+    async with moteur.begin() as c:
+        await c.execute(text("UPDATE utilisateurs SET derniere_connexion_sso = NULL"))
+        await c.execute(text("DELETE FROM schema_migrations WHERE nom LIKE '0016%'"))
+    await migrations.appliquer_migrations(moteur, fabrique)
+    async with moteur.connect() as c:
+        sortie["sso_vide_reste_vide"] = await un(c, "SELECT count(*) FROM utilisateurs WHERE derniere_connexion_sso IS NULL") == 1
     # Verrou global tenu par un autre processus : abandon après ATTENTE_VERROU_S, sans lever, rien de joué.
     migrations.ATTENTE_VERROU_S, migrations.PAS_VERROU_S = 1.5, 0.5
     async with moteur.begin() as c:
@@ -324,29 +336,30 @@ def test_postgres_base_vide_puis_v1_302_simulee(base_postgres_jetable):
     s = json.loads([l for l in r.stdout.splitlines() if l.startswith("SORTIE:")][-1][len("SORTIE:"):])
     noms = [m.NOM for m in migrations.lister()]
 
-    # Base vide → create_all + 15 migrations = schéma complet.
-    assert s["registrees"] == sorted(noms) and len(noms) == 15
+    # Base vide → create_all + 16 migrations = schéma complet.
+    assert s["registrees"] == sorted(noms) and len(noms) == 16
     assert s["manquantes"] == []
     assert s["tsv_documents"] and s["tsv_meta"] and s["trigger"] and s["tables_inv"]
     assert s["index"] == ["idx_documents_chemin_motif", "idx_documents_tsv", "idx_jobs_created", "idx_meta_tsv"]
     assert s["checks"] == ["documents_source_check", "documents_statut_check", "jobs_statut_check",
                            "templates_type_check"]
     # Second démarrage : rien à rejouer.
-    assert s["second_passage"] == [] and s["nb_apres_second_init"] == 15
+    assert s["second_passage"] == [] and s["nb_apres_second_init"] == 16
 
-    # « v1.302.0 simulée » : les 15 rejouent, sans AUCUN ALTER / CREATE INDEX / DROP.
+    # « v1.302.0 simulée » : les 16 rejouent, sans AUCUN ALTER / CREATE INDEX / DROP.
     assert s["rejouees"] == sorted(noms)
     assert s["ddl_rejoue"] == []
     # Chaque migration, rejouée, ne fait aucun DDL.
     assert s["ddl_second"] == {}
-    # Verrou tenu par un autre : on saute sans lever ; une fois libéré, les 15 passent.
-    assert s["verrou_tenu"] == [] and s["apres_liberation"] == 15
+    # Verrou tenu par un autre : on saute sans lever ; une fois libéré, les 16 passent.
+    assert s["verrou_tenu"] == [] and s["apres_liberation"] == 16
     # Remplissage tsv borné : budget 0 → reporté (non enregistré, lignes encore sans tsv), puis terminé.
     assert s["budget_zero"] == [] and s["sans_tsv_apres_budget_zero"] == 1 and not s["enregistree_apres_budget_zero"]
     assert s["budget_normal"] == ["0011_metadonnees_ia_tsv"] and s["sans_tsv_final"] == 0
     # Base ancienne : tout ce qui manquait est rétabli.
-    assert s["ancienne_rejouees"] == 15
+    assert s["ancienne_rejouees"] == 16
     assert all(s["restaure"].values()), s["restaure"]
+    assert s["sso_vide_reste_vide"]
 
 
 # ─── Base vide SANS init-db.sql (étape 14 bis) ────────────────────────────────────────────────

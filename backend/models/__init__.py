@@ -33,7 +33,7 @@ from models.jalon import Jalon
 from models.emploi_domicile import Contrat, Entretien, Intervenant, MoisTravaille
 from models.scan import Scan, Scanner, ScanProfil
 from models.regle_classement import RegleClassement
-from models.auth import JetonApi, OidcTentative, SessionAuth, Utilisateur
+from models.auth import CleAcces, DefiWebauthn, JetonApi, OidcTentative, SessionAuth, Utilisateur
 from models.dav import DavCompte  # noqa: E402 — comptes CalDAV/CardDAV (plan mails/agenda, D1)
 from models.contacts import ContactCache  # noqa: E402 — copie locale des carnets (plan mails/agenda, D4)
 from models.agenda import AgendaEvenement, AgendaPublication, AgendaSource  # noqa: E402 — agenda unique (plan mails/agenda, D5)
@@ -52,7 +52,7 @@ from models.schema_migration import SchemaMigration  # noqa: E402 — registre d
 
 __all__ = [
     "Utilisateur",
-    "SessionAuth",
+    "CleAcces", "DefiWebauthn", "SessionAuth",
     "OidcTentative",
     "JetonApi",
     "Base",
