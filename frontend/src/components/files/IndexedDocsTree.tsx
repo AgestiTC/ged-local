@@ -9,7 +9,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { formatOctets } from '../../utils/format'
 import { FileText, Loader2, RefreshCw, Search } from 'lucide-react'
 import { clsx } from 'clsx'
-import { documentsApi, sourcesApi, suivreJob, extractApiError, type TreeFile } from '../../api'
+import { documentsApi, sourcesApi, suivreJob, extractApiError, type TreeFile, type FichierPlat } from '../../api'
 import { useDocumentStore } from '../../stores/documentStore'
 import { useToast } from '../common/Toast'
 import { RepereSurveille, useDossiersSurveilles } from '../../hooks/useDossiersSurveilles'
@@ -21,6 +21,9 @@ import type { Document } from '../../types'
 
 /** Une ligne : un dossier (poids = nombre de documents) ou un fichier (`fichier` renseigné). */
 type LigneDocs = LigneDossier & { nb: number; fichier?: TreeFile }
+
+// Plafond serveur de la liste récursive (`FICHIERS_PLAT_MAX`) : sert au message d'avertissement.
+const LIMITE_PLAT = 20000
 
 // Menu d'un dossier (icône de la colonne Actions).
 type MenuDossier = { x: number; y: number; chemin: string; nom: string }
@@ -42,8 +45,14 @@ export default function IndexedDocsTree({ onDossierCoche }: Props = {}) {
   const toast = useToast()
   const { selectedIds, selectMany, deselectMany, toggleSelect, isSelected, deselectAll, memoriserMeta } = useDocumentStore()
 
-  // ids de fichiers sous un dossier (récursif) — mémorisé pour cocher/décocher en cascade sans re-fetch.
-  const [flatCache, setFlatCache] = useState<Record<string, string[]>>({})
+  // Fichiers sous un dossier (récursif) — mémorisés pour cocher/décocher en cascade sans re-fetch.
+  // Un niveau dont les fichiers dépassent le plafond serveur (2 000) : on le dit sous le tableau.
+  const [niveauTronque, setNiveauTronque] = useState(false)
+  // Dossiers dont la case est en cours de traitement (liste récursive en route) : un 2ᵉ clic impatient est ignoré.
+  const enCours = useRef<Set<string>>(new Set())
+  // Numéro de génération du cache : une liste récursive arrivée APRÈS une invalidation est périmée, on ne la garde pas.
+  const generationCache = useRef(0)
+  const [flatCache, setFlatCache] = useState<Record<string, FichierPlat[]>>({})
 
   const [filter, setFilter] = useState('')
   const [flatDocs, setFlatDocs] = useState<Document[]>([])
@@ -63,6 +72,7 @@ export default function IndexedDocsTree({ onDossierCoche }: Props = {}) {
     racine: { libelle: 'Dossiers indexés', chemin: '' },
     enfants: async (prefixe: string) => {
       const d = await documentsApi.tree(prefixe, masquerSansTexte)
+      setNiveauTronque(!!d.tronque)
       // Les fichiers cochés ici ne transitent pas par `fetchDocuments` : on mémorise leur
       // taille pour que l'estimation du contexte ne les compte pas comme inexistants.
       memoriserMeta(d.fichiers.map(f => ({ id: f.id, nom: f.nom, taille_octets: f.taille_octets, texte_longueur: f.texte_longueur })))
@@ -78,7 +88,7 @@ export default function IndexedDocsTree({ onDossierCoche }: Props = {}) {
   })
 
   // Le filtre « texte » change les compteurs : les listes récursives mémorisées ne valent plus.
-  useEffect(() => { setFlatCache({}) }, [masquerSansTexte])
+  useEffect(() => { generationCache.current++; setFlatCache({}) }, [masquerSansTexte])
 
   const [menu, setMenu] = useState<MenuDossier | null>(null)
   const menuRef = useRef<HTMLDivElement>(null)
@@ -142,7 +152,7 @@ export default function IndexedDocsTree({ onDossierCoche }: Props = {}) {
 
   // Relecture SANS quitter le dossier où l'on est. Passe par une réf pour agir sur le niveau courant
   // quand la tâche se termine, pas sur celui du lancement.
-  const rafraichirEnPlace = () => { setFlatCache({}); recharger() }
+  const rafraichirEnPlace = () => { generationCache.current++; setFlatCache({}); recharger() }
   const rafraichirEnPlaceRef = useRef(rafraichirEnPlace)
   rafraichirEnPlaceRef.current = rafraichirEnPlace
 
@@ -161,18 +171,30 @@ export default function IndexedDocsTree({ onDossierCoche }: Props = {}) {
   }, [filter])
 
   // Récupère (et mémorise) les ids de tous les fichiers sous un dossier (récursif).
-  const idsSousDossier = async (chemin: string): Promise<string[]> => {
+  const fichiersSousDossier = async (chemin: string): Promise<FichierPlat[]> => {
     if (flatCache[chemin]) return flatCache[chemin]
-    const files = await documentsApi.treeFlat(chemin)
-    const ids = files.map(f => f.id)
-    setFlatCache(c => ({ ...c, [chemin]: ids }))
-    return ids
+    const generation = generationCache.current
+    const { fichiers, tronque } = await documentsApi.treeFlatComplet(chemin)
+    if (tronque) {
+      toast.info(`Dossier trop gros : seuls les ${LIMITE_PLAT.toLocaleString('fr-FR')} premiers documents ont été cochés`)
+    }
+    if (generation === generationCache.current) setFlatCache(c => ({ ...c, [chemin]: fichiers }))
+    return fichiers
+  }
+
+  // Recherche plate : le document coché arrive sans passer par l'arbre — on enregistre sa taille au passage.
+  const cocherPlat = (d: Document) => {
+    if (!isSelected(d.id)) memoriserMeta([{ id: d.id, nom: d.nom, taille_octets: d.taille_octets }])
+    toggleSelect(d.id)
   }
 
   // Case du dossier = CASCADE : coche tout son contenu ; re-cliquer décoche tout.
   const toggleDossier = async (chemin: string, nom: string) => {
+    if (enCours.current.has(chemin)) return
+    enCours.current.add(chemin)
     try {
-      const ids = await idsSousDossier(chemin)
+      const fichiers = await fichiersSousDossier(chemin)
+      const ids = fichiers.map(f => f.id)
       // Ce n'est pas une erreur : le dossier ne contient que des médias/scans sans texte
       // extrait. On l'explique (et la case se désactive ensuite, cf. `etatDossier`).
       if (ids.length === 0) {
@@ -180,15 +202,20 @@ export default function IndexedDocsTree({ onDossierCoche }: Props = {}) {
         return
       }
       if (ids.every(id => isSelected(id))) { deselectMany(ids); toast.success(`${ids.length} fichier(s) décoché(s)`) }
-      else if (!(await onDossierCoche?.(chemin, nom))) { selectMany(ids); toast.success(`${ids.length} fichier(s) coché(s)`) }
-    } catch { toast.error('Sélection du dossier impossible') }
+      else if (!(await onDossierCoche?.(chemin, nom))) {
+        // Registre des documents cochés : on garde taille et longueur de texte de CHAQUE fichier du dossier, pour que
+        // l'estimation du contexte reste juste quel que soit le niveau affiché ensuite.
+        memoriserMeta(fichiers)
+        selectMany(ids); toast.success(`${ids.length} fichier(s) coché(s)`)
+      }
+    } catch { toast.error('Sélection du dossier impossible') } finally { enCours.current.delete(chemin) }
   }
 
   // État visuel de la case d'un dossier. 'inconnu' = pas encore calculé (liste récursive paresseuse) → non coché.
   // 'inutilisable' = on SAIT qu'il n'y a rien de sélectionnable dessous (que des documents sans
   // texte) → case désactivée, pour ne pas proposer une action qui ne peut rien faire.
   const etatDossier = (chemin: string): 'plein' | 'partiel' | 'vide' | 'inconnu' | 'inutilisable' => {
-    const ids = flatCache[chemin]
+    const ids = flatCache[chemin]?.map(f => f.id)
     if (!ids) return 'inconnu'
     if (ids.length === 0) return 'inutilisable'
     const n = ids.filter(id => isSelected(id)).length
@@ -295,10 +322,10 @@ export default function IndexedDocsTree({ onDossierCoche }: Props = {}) {
             {flatLoading && <p className="text-xs text-gray-400 py-3 flex items-center gap-1"><Loader2 size={12} className="animate-spin" /> Recherche…</p>}
             {!flatLoading && flatDocs.length === 0 && <p className="text-xs text-gray-400 py-3 text-center">Aucun document pour « {filter} ».</p>}
             {flatDocs.map(d => (
-              <div key={d.id} onClick={() => toggleSelect(d.id)}
+              <div key={d.id} onClick={() => cocherPlat(d)}
                 className={clsx('flex items-start gap-2 py-1 px-1 rounded cursor-pointer text-xs',
                   isSelected(d.id) ? 'bg-blue-50' : 'hover:bg-gray-50')}>
-                <input type="checkbox" checked={isSelected(d.id)} onChange={() => toggleSelect(d.id)} onClick={e => e.stopPropagation()}
+                <input type="checkbox" checked={isSelected(d.id)} onChange={() => cocherPlat(d)} onClick={e => e.stopPropagation()}
                   className="w-3.5 h-3.5 accent-blue-600 mt-0.5 shrink-0" aria-label={`Sélectionner ${d.nom}`} />
                 <FileText size={12} className="text-gray-400 mt-0.5 shrink-0" />
                 <div className="flex-1 min-w-0">
@@ -330,6 +357,9 @@ export default function IndexedDocsTree({ onDossierCoche }: Props = {}) {
               texteVide: erreur ? extractApiError(erreur, "Chargement de l'arborescence impossible")
                 : courant ? 'Dossier vide.' : 'Aucun document indexé.',
             }} />
+        )}
+        {!filter.trim() && !racineVide && niveauTronque && (
+          <p className="text-xs text-gray-400 py-1.5 px-1">… et d'autres fichiers (affichage limité à 2 000)</p>
         )}
       </div>
 
