@@ -21,10 +21,10 @@ from dataclasses import dataclass
 from urllib.parse import urlsplit
 
 import httpx
-from fastapi import HTTPException
 
 from logger import get_logger
 from services import audit, runtime_config
+from services.erreurs_metier import ErreurMetier
 from services.ollama_service import (
     PLAFOND_GECO_OCTETS, OllamaService, authentification_en_base, destination_en_base, entetes_projet, est_geco,
     sortie_geco_autorisee,
@@ -223,8 +223,8 @@ async def _installes() -> list[str] | None:
 NOM_MODELE_MAX = 200
 
 
-def _refus(code: int, detail: str) -> HTTPException:
-    return HTTPException(status_code=code, detail=detail)
+def _refus(code: int, detail: str) -> ErreurMetier:
+    return ErreurMetier(detail, statut=code)
 
 
 MESSAGE_BOUTON = ("Les modèles GECO ne sont utilisables que lorsque le bouton « IA GECO » est activé "
@@ -395,7 +395,7 @@ def refuser_geco_enregistre(nom: str | None, quoi: str) -> None:
     comme pour `default_model` — sinon n'importe qui bloque l'objet pour tout le monde avec un nom `geco/…`.
     """
     if est_geco(nom):
-        raise HTTPException(status_code=422, detail=(
+        raise _refus(422, (
             f"{quoi} : « {(nom or '').strip()} » est un modèle GECO (IA externe). Un modèle enregistré reste "
             "un modèle MATO (Ollama local) ; l'IA GECO se choisit par le bouton « IA GECO » de l'en-tête."))
 
@@ -411,5 +411,5 @@ async def journaliser_bascule(ancienne: str, nouvelle: str, modele: str) -> None
 def exiger_taille(nb_octets: int) -> None:
     """Refuse en 413, AVANT envoi, une requête GECO de plus de 32 Mio (plafond de l'AIGUILLEUR)."""
     if nb_octets > PLAFOND_GECO_OCTETS:
-        raise HTTPException(status_code=413, detail="La demande dépasse 32 Mio : l'AIGUILLEUR la refuserait. "
+        raise _refus(413, "La demande dépasse 32 Mio : l'AIGUILLEUR la refuserait. "
                                                     "Réduisez le nombre ou la taille des documents.")

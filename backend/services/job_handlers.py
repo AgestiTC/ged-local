@@ -444,7 +444,7 @@ async def handler_indexation(ctx: JobContext) -> dict:
 
     # Compteurs de CE job (canal interne au worker, clé = job) — recopiés en base plus bas.
     cle = ctx.job_id
-    srcmod._prog_demarrer(cle)
+    srcmod.demarrer_progression(cle)
 
     # Drapeau d'annulation transmis à l'ÉNUMÉRATION SMB (thread non interruptible par task.cancel()).
     import threading
@@ -476,7 +476,7 @@ async def handler_indexation(ctx: JobContext) -> dict:
             task.cancel()
             annule = True
             break
-        prg = srcmod._progression.get(cle) or {}
+        prg = srcmod.lire_progression(cle)
         total, fait, phase = prg.get("total") or 0, prg.get("fait") or 0, prg.get("phase", "enumeration")
         if phase == "enumeration":
             # SMB au fil du parcours : on indexe déjà, sans connaître le total.
@@ -498,7 +498,7 @@ async def handler_indexation(ctx: JobContext) -> dict:
         annule = True
     finally:
         # Le compteur de ce job ne sert plus à personne : on le retire (sinon il s'accumule).
-        prg = srcmod._progression.pop(cle, None) or {}
+        prg = srcmod.lire_progression(cle, retirer=True)
     illisibles = prg.get("illisibles") or []
     log.info("Job indexation terminé", source_id=sid, annule=annule,
              total=prg.get("total"), fait=prg.get("fait"), nb_dossiers_illisibles=len(illisibles))

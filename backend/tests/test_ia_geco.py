@@ -22,7 +22,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import httpx
 import pytest
 import pytest_asyncio
-from fastapi import HTTPException
+from services.erreurs_metier import ErreurMetier
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker
@@ -319,7 +319,7 @@ class TestResolutionAuto:
         _regler(geco_modele="")
         from services import runtime_config
         runtime_config._overrides.pop("geco_modele", None)
-        with pytest.raises(HTTPException) as exc:
+        with pytest.raises(ErreurMetier) as exc:
             await _resoudre("")
         assert exc.value.status_code == 503 and "aucun modèle GECO" in exc.value.detail
 
@@ -328,7 +328,7 @@ class TestResolutionAuto:
         from services import modeles_externes
         with patch("services.modeles_externes.lire_externes",
                    AsyncMock(return_value=(modeles_externes.ETAT_INJOIGNABLE, []))):
-            with pytest.raises(HTTPException) as exc:
+            with pytest.raises(ErreurMetier) as exc:
                 await _resoudre(None)
         assert exc.value.status_code == 503
 
@@ -336,7 +336,7 @@ class TestResolutionAuto:
     @pytest.mark.parametrize("choisi", ["geco/disparu", EMBED])
     async def test_auto_mode_geco_modele_inutilisable_503(self, liste_ok, mode_geco, choisi):
         _regler(geco_modele=choisi)
-        with pytest.raises(HTTPException) as exc:
+        with pytest.raises(ErreurMetier) as exc:
             await _resoudre(None)
         assert exc.value.status_code == 503 and "n'est plus utilisable" in exc.value.detail
 
@@ -351,7 +351,7 @@ class TestResolutionAuto:
     async def test_auto_local_modele_geco_force_par_la_configuration_refuse_400(self, reglage):
         """Ligne `default_model` / `usage_models` écrite directement en base : « Auto » ne part jamais vers GECO."""
         _regler(**reglage)
-        with pytest.raises(HTTPException) as exc:
+        with pytest.raises(ErreurMetier) as exc:
             await _resoudre(None, "rapport")
         assert exc.value.status_code == 400 and "modèle GECO" in exc.value.detail
 
@@ -376,7 +376,7 @@ class TestResolutionExplicite:
     async def test_geco_explicite_refuse_en_mode_local_sans_rien_lire(self, liste_ok, acteur_admin):
         with patch("services.modeles_externes.lire_externes", new=AsyncMock()) as liste, \
                 patch("services.modeles_externes.OllamaService") as ollama:
-            with pytest.raises(HTTPException) as exc:
+            with pytest.raises(ErreurMetier) as exc:
                 await _resoudre(GECO)
         assert exc.value.status_code == 400
         assert "Les modèles GECO ne sont utilisables que lorsque le bouton « IA GECO » est activé" in exc.value.detail
@@ -396,7 +396,7 @@ class TestResolutionExplicite:
 
     @pytest.mark.asyncio
     async def test_geco_embeddings_refuse_400(self, liste_ok, mode_geco):
-        with pytest.raises(HTTPException) as exc:
+        with pytest.raises(ErreurMetier) as exc:
             await _resoudre(EMBED)
         assert exc.value.status_code == 400 and "embeddings" in exc.value.detail
 
@@ -432,13 +432,13 @@ class TestResolutionExplicite:
     @pytest.mark.asyncio
     async def test_nom_inconnu_400(self, liste_ok):
         with patch("services.modeles_externes.OllamaService", return_value=_ollama_fictif()):
-            with pytest.raises(HTTPException) as exc:
+            with pytest.raises(ErreurMetier) as exc:
                 await _resoudre("modele-fantome:7b")
         assert exc.value.status_code == 400 and "n'est pas installé" in exc.value.detail
 
     @pytest.mark.asyncio
     async def test_nom_geco_absent_de_la_liste_message_dedie_400(self, liste_ok, mode_geco):
-        with pytest.raises(HTTPException) as exc:
+        with pytest.raises(ErreurMetier) as exc:
             await _resoudre("geco/inconnu")
         assert exc.value.status_code == 400 and "n'est pas dans la liste des modèles GECO" in exc.value.detail
         assert "installé sur Ollama" not in exc.value.detail
@@ -447,21 +447,21 @@ class TestResolutionExplicite:
     async def test_prefixe_reserve_meme_si_installe_sur_ollama(self, liste_ok, mode_geco):
         with patch("services.modeles_externes.OllamaService",
                    return_value=_ollama_fictif(installes=["geco/trompeur:latest"])):
-            with pytest.raises(HTTPException) as exc:
+            with pytest.raises(ErreurMetier) as exc:
                 await _resoudre("geco/trompeur:latest")
         assert exc.value.status_code == 400
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize("nom", ["GECO/modele-fictif", " geco/modele-fictif", "ＧＥＣＯ/modele-fictif"])
     async def test_prefixe_normalise_unicode_et_casse_refuse_en_mode_local(self, nom, acteur_admin):
-        with pytest.raises(HTTPException) as exc:
+        with pytest.raises(ErreurMetier) as exc:
             await _resoudre(nom)
         assert exc.value.status_code == 400 and "bouton « IA GECO »" in exc.value.detail
 
     @pytest.mark.asyncio
     async def test_nom_de_la_liste_sans_prefixe_en_mode_geco_400(self, liste_ok, mode_geco):
         with patch("services.modeles_externes.OllamaService", return_value=_ollama_fictif()):
-            with pytest.raises(HTTPException) as exc:
+            with pytest.raises(ErreurMetier) as exc:
                 await _resoudre("sans-prefixe")
         assert exc.value.status_code == 400 and "préfixe" in exc.value.detail
 
@@ -472,7 +472,7 @@ class TestResolutionExplicite:
         appels: list = []
         with patch("services.modeles_externes.OllamaService", return_value=_ollama_fictif()), \
                 _faux_client(lambda r: (appels.append(r), _liste_geco("sans-prefixe"))[1]):
-            with pytest.raises(HTTPException) as exc:
+            with pytest.raises(ErreurMetier) as exc:
                 await _resoudre("sans-prefixe")
         assert exc.value.status_code == 400 and "n'est pas installé" in exc.value.detail
         assert appels == []
@@ -485,13 +485,13 @@ class TestResolutionDoute:
     async def test_liste_geco_injoignable_nom_geco_503(self, mode_geco):
         _regler(modeles_externes_url=URL_LISTE)
         with _faux_liste(exception=httpx.ConnectError("refusé")):
-            with pytest.raises(HTTPException) as exc:
+            with pytest.raises(ErreurMetier) as exc:
                 await _resoudre(GECO)
         assert exc.value.status_code == 503
 
     @pytest.mark.asyncio
     async def test_liste_geco_non_configuree_nom_geco_400(self, mode_geco):
-        with pytest.raises(HTTPException) as exc:
+        with pytest.raises(ErreurMetier) as exc:
             await _resoudre(GECO)
         assert exc.value.status_code == 400 and "pas configurée" in exc.value.detail
 
@@ -503,7 +503,7 @@ class TestResolutionDoute:
     @pytest.mark.asyncio
     async def test_ollama_muet_mode_geco_nom_simple_503(self, liste_ok, mode_geco):
         with patch("services.modeles_externes.OllamaService", return_value=_ollama_fictif(panne=True)):
-            with pytest.raises(HTTPException) as exc:
+            with pytest.raises(ErreurMetier) as exc:
                 await _resoudre("llama3.1")
         assert exc.value.status_code == 503
 
@@ -520,7 +520,7 @@ class TestResolutionDoute:
                 patch("services.modeles_externes.lire_externes",
                       AsyncMock(return_value=(modeles_externes.ETAT_INJOIGNABLE, []))):
             for demande in (GECO, "gpt-quelconque", None):
-                with pytest.raises(HTTPException) as exc:
+                with pytest.raises(ErreurMetier) as exc:
                     await _resoudre(demande)
                 assert exc.value.status_code == 503, demande
 
@@ -539,14 +539,14 @@ class TestReserveeAdministrateur:
     ])
     async def test_geco_explicite_403(self, request, acteur, message):
         request.getfixturevalue(acteur)
-        with pytest.raises(HTTPException) as exc:
+        with pytest.raises(ErreurMetier) as exc:
             await _resoudre(GECO)
         assert exc.value.status_code == 403 and message in exc.value.detail
 
     @pytest.mark.asyncio
     async def test_authentification_inactive_acteur_indetermine_403(self):
         """Aucune session (authentification inactive ou suspendue) : le doute refuse."""
-        with pytest.raises(HTTPException) as exc:
+        with pytest.raises(ErreurMetier) as exc:
             await _resoudre(GECO)
         assert exc.value.status_code == 403 and "réservée à l'administrateur" in exc.value.detail
 
@@ -1096,7 +1096,7 @@ class TestBarrieres:
     def test_plafond_route_413(self):
         from services import modeles_externes
         modeles_externes.exiger_taille(32 * 1024 * 1024)
-        with pytest.raises(HTTPException) as exc:
+        with pytest.raises(ErreurMetier) as exc:
             modeles_externes.exiger_taille(32 * 1024 * 1024 + 1)
         assert exc.value.status_code == 413
 
@@ -2002,12 +2002,12 @@ class TestAuthentificationEnVigueur:
 
 class TestModeleEnregistre:
     def test_refus_des_noms_geco_seulement(self):
-        from fastapi import HTTPException
+        from services.erreurs_metier import ErreurMetier
         from services.modeles_externes import refuser_geco_enregistre
         for nom in (None, "", "llama3.1:latest", "ministral-3:14b"):
             refuser_geco_enregistre(nom, "Modèle")
         for nom in (GECO, "  geco/autre ", "GECO/Majuscules"):
-            with pytest.raises(HTTPException) as exc:
+            with pytest.raises(ErreurMetier) as exc:
                 refuser_geco_enregistre(nom, "Modèle du regroupement")
             assert exc.value.status_code == 422 and "Modèle du regroupement" in exc.value.detail
 

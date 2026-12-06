@@ -168,7 +168,10 @@ class TestPosteAuthentifie:
     @pytest_asyncio.fixture
     async def mini(self, db_session):
         from database import get_db
+        import main
+        from services.erreurs_metier import ErreurMetier
         app = FastAPI()
+        app.add_exception_handler(ErreurMetier, main.erreur_metier_handler)   # le vrai gestionnaire de l'application
 
         async def override_get_db():
             yield db_session

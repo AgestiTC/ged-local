@@ -23,6 +23,18 @@ log = get_logger(__name__)
 _progression: dict[str, dict] = {}
 
 
+def demarrer_progression(cle: str) -> None:
+    """Ouvre le compteur du job `cle` (appelé par le handler, même process que la tâche d'indexation)."""
+    _prog_demarrer(cle)
+
+
+def lire_progression(cle: str, *, retirer: bool = False) -> dict:
+    """État du compteur du job `cle` (`{}` s'il n'existe pas), copié : l'appelant ne touche pas au canal.
+    `retirer=True` le supprime en le lisant (fin du job : sinon il s'accumule). Process worker SEUL."""
+    etat = _progression.pop(cle, None) if retirer else _progression.get(cle)
+    return dict(etat) if etat else {}
+
+
 def _prog_demarrer(cle: str) -> None:
     _progression[cle] = {"en_cours": True, "phase": "enumeration", "total": 0, "fait": 0}
 

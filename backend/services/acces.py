@@ -37,7 +37,7 @@ from datetime import datetime, timedelta, timezone
 from urllib.parse import urlsplit
 from uuid import UUID
 
-from fastapi import Depends, HTTPException, Request
+from fastapi import Depends, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -49,6 +49,7 @@ from models.config import Config
 from database import get_db
 from models.auth import Utilisateur
 from services import jetons_api, oidc_service, runtime_config, session_auth
+from services.erreurs_metier import Conflit, Interdit, NonAuthentifie
 
 log = get_logger(__name__)
 
@@ -660,7 +661,7 @@ def exiger_utilisateur(request: Request):
     """La personne connectée, ou 409 : un agenda est personnel, il faut savoir à qui il est."""
     qui = getattr(request.state, "utilisateur", None)
     if qui is None:
-        raise HTTPException(status_code=409, detail=(
+        raise Conflit((
             "Connectez-vous : les agendas et contacts sont personnels (authentification requise)."))
     return qui
 
@@ -669,7 +670,7 @@ def exiger_utilisateur_mail(request: Request):
     """La personne connectée, ou 409 : une boîte mail est personnelle."""
     qui = getattr(request.state, "utilisateur", None)
     if qui is None:
-        raise HTTPException(status_code=409, detail=(
+        raise Conflit((
             "Connectez-vous : les boîtes mail sont personnelles (authentification requise)."))
     return qui
 
@@ -682,7 +683,7 @@ async def admin_identifie(request: Request, db: AsyncSession = Depends(get_db)) 
     """
     user = await session_auth.utilisateur_courant(request, db)
     if user is None:
-        raise HTTPException(401, "Authentification requise")
+        raise NonAuthentifie("Authentification requise")
     if user.role != ADMIN:
-        raise HTTPException(403, "Réservé aux administrateurs")
+        raise Interdit("Réservé aux administrateurs")
     return user

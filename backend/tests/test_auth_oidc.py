@@ -539,7 +539,7 @@ class TestCourses:
     @pytest.mark.asyncio
     async def test_premiere_connexion_concurrente_meme_sub(self, client, idp, db_session, monkeypatch):
         """Une autre connexion crée la fiche entre notre lecture et notre insertion : pas de 500."""
-        from routers import auth as routeur
+        from services import auth_flux as routeur   # la lecture de fiche vit dans le service du flux SSO
         reel = routeur._utilisateur_par_sub
         appels = {"n": 0}
 
@@ -560,7 +560,7 @@ class TestCourses:
 
     @pytest.mark.asyncio
     async def test_course_concurrente_sur_compte_bloque_refusee(self, client, idp, monkeypatch):
-        from routers import auth as routeur
+        from services import auth_flux as routeur   # la lecture de fiche vit dans le service du flux SSO
         reel = routeur._utilisateur_par_sub
         appels = {"n": 0}
 
