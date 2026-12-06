@@ -11,6 +11,7 @@
  * confirmation de plus (décision R-2) et n'apparaît que si la boîte a un serveur d'envoi.
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
+import Modale from '../common/Modale'
 import { Forward, Loader2, Mail, Paperclip, PenLine, Reply, ReplyAll, Send, Sparkles, X } from 'lucide-react'
 import {
   extractApiError, mailApi, type MailCompte, type MailModele, type MailRedige, type MailReponsePrete, type MailResume,
@@ -22,7 +23,7 @@ import { remplirModele } from '../../utils/mails'
 import { formatOctets } from '../../utils/format'
 
 /** Pièces ajoutées depuis le poste : au plus 10 Mo (le proxy TLS refuse les envois plus lourds). */
-export const AJOUT_MAX = 10 * 1024 * 1024
+const AJOUT_MAX = 10 * 1024 * 1024
 
 export type CibleRedaction =
   | { mode: 'repondre' | 'tous' | 'transferer'; mail: MailResume }
@@ -187,15 +188,10 @@ export default function FenetreRepondre({ cible, onFermer, onEnvoye }: Props) {
   const ligne = 'grid grid-cols-[9.5rem_1fr] items-center gap-2'
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4"
-      onMouseDown={e => { if (e.target === e.currentTarget && !occupe) onFermer() }}>
-      <div role="dialog" aria-modal="true" aria-label={libelle}
-        className="w-full max-w-2xl max-h-[92vh] overflow-y-auto bg-white rounded-lg shadow-xl p-4 flex flex-col gap-3 text-sm">
-        <h2 className="text-lg font-semibold text-teal-700 flex items-center gap-2 min-w-0">
-          <Icone size={18} className="shrink-0" />
-          <span className="truncate">{libelle}{mail ? ` — ${pret?.objet ?? mail.objet ?? '(sans objet)'}` : ''}</span>
-        </h2>
-
+    <Modale titre={`${libelle}${mail ? ` — ${pret?.objet ?? mail.objet ?? '(sans objet)'}` : ''}`} etiquette={libelle}
+      onFermer={onFermer} occupe={occupe} largeur="2xl" classePanneau="text-sm"
+      icone={<Icone size={18} className="shrink-0 text-teal-700" />}>
+      <div className="flex flex-col gap-3">
         {mode === 'nouveau' && comptesEnvoi.length > 1 && (
           <label className={ligne}>
             <span className="font-semibold text-gray-700">De</span>
@@ -338,6 +334,6 @@ export default function FenetreRepondre({ cible, onFermer, onEnvoye }: Props) {
           </>
         )}
       </div>
-    </div>
+    </Modale>
   )
 }

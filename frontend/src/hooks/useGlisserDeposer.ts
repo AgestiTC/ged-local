@@ -16,7 +16,7 @@ import { useEffect, useRef, useState, type DragEvent } from 'react'
 
 export const TYPE_GLISSE_DEFAUT = 'application/x-matotheque-glisse'
 
-export interface OptionsGlisserDeposer<T> {
+interface OptionsGlisserDeposer<T> {
   /** Dépose la donnée dans le DataTransfer au dragstart (défaut : un marqueur interne). */
   ecrire?: (dt: DataTransfer, item: T) => void
   /** Relit l'élément depuis le DataTransfer quand rien n'a été pris dans CE hook (glissé venu d'ailleurs). */
@@ -27,14 +27,14 @@ export interface OptionsGlisserDeposer<T> {
   actif?: boolean
 }
 
-export interface OptionsSource {
+interface OptionsSource {
   /** Ne pas laisser le dragstart remonter à un parent lui aussi déplaçable. */
   arreterPropagation?: boolean
   /** Cet élément-ci n'est pas déplaçable (draggable=false, gestionnaires inertes). */
   desactive?: boolean
 }
 
-export interface OptionsCible<T> {
+interface OptionsCible<T> {
   /** Cette cible accepte-t-elle l'élément en cours ? (`null` = glissé étranger, non lu avant le drop.) */
   accepte?: (pris: T | null) => boolean
   arreterPropagation?: boolean
@@ -48,7 +48,7 @@ export interface PropsSource {
   onDragEnd: () => void
 }
 
-export interface PropsCible {
+interface PropsCible {
   onDragOver: (e: DragEvent<HTMLElement>) => void
   onDragLeave: (e: DragEvent<HTMLElement>) => void
   onDrop: (e: DragEvent<HTMLElement>) => void

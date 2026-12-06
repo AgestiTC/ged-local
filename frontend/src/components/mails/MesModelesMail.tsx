@@ -9,7 +9,8 @@
  * se suppriment. Marqueurs `[[PRENOM]]`… remplis à l'insertion ; un marqueur inconnu est refusé.
  */
 import { useEffect, useState } from 'react'
-import { FileText, Loader2, Plus, RotateCcw, Trash2, X } from 'lucide-react'
+import Modale from '../common/Modale'
+import { FileText, Loader2, Plus, RotateCcw, Trash2 } from 'lucide-react'
 import { extractApiError, mailApi, type MailModele, type MailModeles } from '../../api'
 import { useToast } from '../common/Toast'
 import { confirmerTexte } from '../common/Confirmation'
@@ -68,16 +69,8 @@ export default function MesModelesMail({ onFermer }: { onFermer: () => void }) {
 
   const champ = 'border border-gray-200 rounded-md px-2 py-1.5 text-sm'
   return (
-    <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4"
-      onMouseDown={e => { if (e.target === e.currentTarget && !enCours) onFermer() }}>
-      <div role="dialog" aria-modal="true" aria-label="Mes modèles de mail"
-        className="w-full max-w-2xl max-h-[92vh] overflow-y-auto bg-white rounded-lg shadow-xl p-4 flex flex-col text-sm">
-      <h2 className="text-lg font-semibold text-teal-700 flex items-center gap-2">
-        <FileText size={18} /> Mes modèles de mail
-        <button type="button" onClick={onFermer} aria-label="Fermer" className="ml-auto p-1 text-gray-400 hover:text-gray-700">
-          <X size={16} />
-        </button>
-      </h2>
+    <Modale titre="Mes modèles de mail" onFermer={onFermer} occupe={enCours} largeur="2xl"
+      icone={<FileText size={18} className="text-teal-700" />} classePanneau="text-sm">
       {indisponible && <p className="text-xs text-gray-500 mt-2">{indisponible}</p>}
       {!donnees && !indisponible && (
         <p className="text-xs text-gray-400 mt-2 flex items-center gap-1"><Loader2 size={12} className="animate-spin" /> Modèles…</p>
@@ -140,7 +133,6 @@ export default function MesModelesMail({ onFermer }: { onFermer: () => void }) {
         </div>
       )}
       </>}
-      </div>
-    </div>
+    </Modale>
   )
 }

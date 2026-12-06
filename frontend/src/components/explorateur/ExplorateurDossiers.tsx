@@ -12,7 +12,7 @@ import FilAriane from './FilAriane'
 import TableauDossiers from './TableauDossiers'
 import type { CarteEmplacement, Colonne, EtapeFil, LigneDossier, ModeSelection, Selection } from './types'
 
-export interface ProprietesTableau<L extends LigneDossier> {
+interface ProprietesTableau<L extends LigneDossier> {
   lignes: readonly L[]
   colonnes: Colonne<L>[]
   onFichier?: (ligne: L) => void

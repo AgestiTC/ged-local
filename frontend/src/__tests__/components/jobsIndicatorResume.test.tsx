@@ -74,4 +74,13 @@ describe('JobsIndicator', () => {
     await act(async () => { signalerNouveauJob() })
     expect(summary).toHaveBeenCalledTimes(2)   // aucun temps ne s'est écoulé
   })
+
+  it('le menu montre les 10 tâches récentes renvoyées par le serveur (pas 5)', async () => {
+    const recents = Array.from({ length: 10 }, (_, i) => job(`r${i}`, 'completed', 100))
+    summary.mockResolvedValue(resume({ en_cours: 0, en_attente: 0, derniers: recents, actifs: [] }))
+    await act(async () => { racine.render(<JobsIndicator />) })
+    await act(async () => { (hote.querySelector('button') as HTMLElement).click() })
+    const lignes = Array.from(hote.querySelectorAll('span')).filter(s => s.textContent === 'OK')
+    expect(lignes).toHaveLength(10)
+  })
 })

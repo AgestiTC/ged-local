@@ -15,10 +15,11 @@
  * (POST /api/consignes/{cle}/rendu) et le garde-fou est appliqué à l'enregistrement.
  */
 import { useCallback, useEffect, useState } from 'react'
-import { History, Loader2, Pencil, RotateCcw, Save, X } from 'lucide-react'
+import { History, Loader2, Pencil, RotateCcw, Save } from 'lucide-react'
 import { clsx } from 'clsx'
 import { consignesApi, type CleConsigne, type ConsigneDetail } from '../../api'
 import { useToast } from '../common/Toast'
+import Modale from '../common/Modale'
 import { confirmerTexte } from '../common/Confirmation'
 
 const ONGLETS: { cle: CleConsigne; libelle: string }[] = [
@@ -106,13 +107,8 @@ export default function ConsigneBaseModal({ onClose }: { onClose: () => void }) 
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4" onClick={onClose}>
-      <div className="bg-white rounded-xl shadow-xl w-full max-w-3xl max-h-[90vh] flex flex-col text-sm" onClick={e => e.stopPropagation()}>
-        <div className="flex items-center justify-between px-5 py-3 border-b border-gray-100">
-          <h2 className="font-semibold text-gray-800">📄 Consignes de base — documents de référence</h2>
-          <button type="button" onClick={onClose} aria-label="Fermer" className="text-gray-400 hover:text-gray-700"><X size={16} /></button>
-        </div>
-
+    <Modale titre="📄 Consignes de base — documents de référence" onFermer={onClose} largeur="3xl" corpsNu
+      classePanneau="text-sm">
         <div className="flex gap-1 px-5 pt-3">
           {ONGLETS.map(o => (
             <button key={o.cle} type="button" onClick={() => setOnglet(o.cle)}
@@ -210,7 +206,6 @@ export default function ConsigneBaseModal({ onClose }: { onClose: () => void }) 
             </>
           )}
         </div>
-      </div>
-    </div>
+    </Modale>
   )
 }

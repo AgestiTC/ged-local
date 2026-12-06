@@ -150,7 +150,7 @@ export function choixRangerDans(destination: string | null, noeuds: string[]): s
 export const CORBEILLE = '#recycle'
 
 /** Au-delà, on retape le nom de l'élément pour confirmer sa suppression (Thomas, 28/11/2026). */
-export const SEUIL_CONFIRMATION_OCTETS = 10 * 1024 ** 3
+const SEUIL_CONFIRMATION_OCTETS = 10 * 1024 ** 3
 
 export function estSuppression(destination: string | null | undefined): boolean {
   return (destination ?? '').replace(/^\/+|\/+$/g, '') === CORBEILLE

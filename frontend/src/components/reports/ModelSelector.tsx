@@ -24,7 +24,7 @@ import { formatOctets } from '../../utils/format'
  * d'un dépôt « hf.co/org/ », sans « :latest », 28 caractères au plus. Le 11/10/2026, un nom
  * Hugging Face de 60 caractères faisait déborder la liste hors de la colonne.
  */
-export function nomCourt(nom: string): string {
+function nomCourt(nom: string): string {
   const court = nom.replace(/^hf\.co\/[^/]+\//, '').replace(/:latest$/, '')
   return court.length > 28 ? `${court.slice(0, 27)}…` : court
 }

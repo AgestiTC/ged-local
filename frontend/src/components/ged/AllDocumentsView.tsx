@@ -18,6 +18,7 @@ import FicheDocument from './FicheDocument'
 import type { Document } from '../../types'
 import Modale from '../common/Modale'
 import CarteDocument from './CarteDocument'
+import TotalDocuments from './TotalDocuments'
 
 const PAGE = 30
 
@@ -69,6 +70,7 @@ export default function AllDocumentsView({ filter = null, onClearFilter, groupBy
   // Vue plate
   const [docs, setDocs] = useState<Document[]>([])
   const [total, setTotal] = useState(0)
+  const [totalApprox, setTotalApprox] = useState(false)   // estimation du serveur (liste sans filtre sur un gros index)
   const [page, setPage] = useState(1)
   const [loading, setLoading] = useState(false)
 
@@ -133,7 +135,7 @@ export default function AllDocumentsView({ filter = null, onClearFilter, groupBy
         ...(filter?.tags?.length ? { tag: filter.tags.join(',') } : {}),   // ET logique côté API
       })
       if (seq !== seqPlat.current) return   // une requête plus récente a pris la main
-      setTotal(r.total); setPage(p)
+      setTotal(r.total); setTotalApprox(!!r.total_approx); setPage(p)
       setDocs(prev => (p === 1 ? r.documents : [...prev, ...r.documents]))
     } catch { if (seq === seqPlat.current) toast.error('Impossible de charger les documents') }
     finally { if (seq === seqPlat.current) setLoading(false) }
@@ -241,7 +243,7 @@ export default function AllDocumentsView({ filter = null, onClearFilter, groupBy
       {/* ── Vue plate (tout, ou filtrée par catégorie/tag) ── */}
       {flat && (
         <>
-          <p className="text-xs text-gray-500 mb-3">{total} document{total > 1 ? 's' : ''}{filter ? '' : ' indexé' + (total > 1 ? 's' : '')}</p>
+          <TotalDocuments total={total} approx={totalApprox} filtre={!!filter} />
           {loading && docs.length === 0 ? (
             <div className="flex justify-center py-12"><LoadingSpinner label="Chargement…" /></div>
           ) : docs.length === 0 ? (
@@ -250,7 +252,7 @@ export default function AllDocumentsView({ filter = null, onClearFilter, groupBy
             <>
               <Grid docs={docs.filter(d => !masques.has(d.id))} vue={vue} onPreview={setPreview} onDownload={telecharger} onCopy={copier} onFiche={setFiche} onCorbeille={setCorbeilleCible} />
               {docs.length < total && (
-                <ChargerPlus loading={loading} onClick={() => chargerPlat(page + 1)} label={`Charger plus (${docs.length}/${total})`} />
+                <ChargerPlus loading={loading} onClick={() => chargerPlat(page + 1)} label={`Charger plus (${docs.length}/${totalApprox ? '≈ ' : ''}${total})`} />
               )}
             </>
           )}

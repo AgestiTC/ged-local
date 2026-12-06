@@ -19,7 +19,7 @@ import { formatOctets } from '../../utils/format'
 const PAGE = 100
 
 /** Chemin lisible : on retire le schéma et l'hôte du NAS, qui n'apprennent rien. */
-export function cheminLisible(chemin: string): string {
+function cheminLisible(chemin: string): string {
   return chemin.replace(/^smb:\/\/[^/]+\//, '').replace(/^(\w+):\/\//, '$1:/')
 }
 

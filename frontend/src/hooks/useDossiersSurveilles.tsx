@@ -77,6 +77,3 @@ export function RepereSurveille({ minutes, direct = true, taille = 12 }: { minut
     </span>
   )
 }
-
-/** Couleur de l'icône « dossier » : verte s'il est surveillé, ambre sinon. */
-export const couleurDossier = (surveille: boolean) => (surveille ? 'text-emerald-600' : 'text-amber-500')

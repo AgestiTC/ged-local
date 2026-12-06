@@ -7,9 +7,10 @@
  * CHARGEUR, tout part d'un coup.
  */
 import { useEffect, useMemo, useState } from 'react'
-import { Loader2, ScanLine, X } from 'lucide-react'
+import { Loader2, ScanLine } from 'lucide-react'
 import { scanApi, suivreJob, extractApiError, type Scanner, type ScanProfil, type ScanReglages, type JobInfo } from '../../api'
 import { useToast } from '../common/Toast'
+import Modale from '../common/Modale'
 
 type Etape = 'config' | 'capture' | 'pages' | 'finalisation' | 'fini'
 
@@ -103,13 +104,8 @@ export default function ScanModal({ open, onClose, onDone }: Props) {
   const occupe = etape === 'capture' || etape === 'finalisation'
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4" onClick={() => !occupe && onClose()}>
-      <div className="bg-white rounded-xl shadow-xl w-full max-w-lg p-5" onClick={e => e.stopPropagation()}>
-        <div className="flex items-center justify-between mb-3">
-          <h2 className="text-base font-semibold flex items-center gap-2"><ScanLine size={18} className="text-teal-600" /> Scanner vers la GED</h2>
-          <button type="button" onClick={onClose} disabled={occupe} className="p-1 text-gray-400 hover:text-gray-700 disabled:opacity-40"><X size={18} /></button>
-        </div>
-
+    <Modale titre="Scanner vers la GED" onFermer={onClose} occupe={occupe} largeur="lg"
+      icone={<ScanLine size={18} className="text-teal-600" />}>
         {erreur && !occupe && (
           <div className="mb-3 px-3 py-2 rounded-lg bg-red-50 border border-red-200 text-sm text-red-800">
             <strong>Échec :</strong> {erreur}
@@ -201,7 +197,6 @@ export default function ScanModal({ open, onClose, onDone }: Props) {
             </div>
           </div>
         )}
-      </div>
-    </div>
+    </Modale>
   )
 }

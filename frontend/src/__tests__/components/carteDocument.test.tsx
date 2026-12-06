@@ -92,13 +92,32 @@ describe('CarteDocument', () => {
   })
 })
 
-describe('CarteDocument — clavier', () => {
-  it('carte résultat : Entrée ouvre, role=button et tabIndex posés', () => {
+describe('CarteDocument — clavier et accessibilité', () => {
+  it("carte résultat : conteneur neutre, le titre est le bouton d'ouverture", () => {
     const ouvrir = vi.fn()
     act(() => racine.render(<CarteDocument document={doc} variante="resultat" onOuvrir={ouvrir} />))
     const c = hote.firstElementChild as HTMLElement
-    expect(c.getAttribute('role')).toBe('button'); expect(c.tabIndex).toBe(0)
-    act(() => { c.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })) })
+    expect(c.getAttribute('role')).toBeNull()
+    const bouton = hote.querySelector('button')!
+    expect(bouton.textContent).toContain('devis.pdf')
+    act(() => { bouton.click() })
+    expect(ouvrir).toHaveBeenCalledTimes(1)   // le clic ne remonte pas à la carte : une seule ouverture
     expect(ouvrir).toHaveBeenCalledWith('d1')
+  })
+
+  it('carte résultat sans onOuvrir : pas de bouton de titre', () => {
+    act(() => racine.render(<CarteDocument document={doc} variante="resultat" />))
+    expect(hote.querySelector('button')).toBeNull()
+  })
+
+  it("aucun bouton, case ou lien descendant d'un bouton ou role=button, quelle que soit la variante", () => {
+    for (const variante of ['resultat', 'grille', 'liste'] as const) {
+      act(() => racine.render(<CarteDocument document={{ ...doc, wiki_url: undefined }} variante={variante}
+        onOuvrir={() => {}} onBasculerSelection={() => {}}
+        actions={{ apercu: () => {}, fiche: () => {}, telecharger: () => {}, copier: () => {}, corbeille: () => {} }} />))
+      const parents = hote.querySelectorAll('button, [role="button"]')
+      expect(parents.length).toBeGreaterThan(0)
+      parents.forEach(p => expect(p.querySelector('button, [role="button"], a, input, select, textarea')).toBeNull())
+    }
   })
 })

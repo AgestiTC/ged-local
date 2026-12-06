@@ -13,12 +13,12 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { X } from 'lucide-react'
 import clsx from 'clsx'
 
-export type DispositionModale = 'centre' | 'tiroir-droite' | 'tiroir-gauche'
-export type LargeurModale = 'sm' | 'md' | 'lg' | '2xl'
+type DispositionModale = 'centre' | 'tiroir-droite' | 'tiroir-gauche'
+type LargeurModale = 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl' | '4xl' | '5xl'
 
-export interface ModaleProps {
+interface ModaleProps {
   titre: string
-  /** aria-label ; à défaut la modale est nommée par son titre (aria-labelledby). */
+  /** aria-label ; à défaut la modale est nommée par son titre (aria-labelledby). Sans en-tête (`enTete={false}`), l'étiquette dispense du titre masqué : l'appelant porte son propre titre visible. */
   etiquette?: string
   onFermer: () => void
   /** Une action est en cours : Échap, clic sur le fond et ✕ ne ferment pas. */
@@ -32,35 +32,30 @@ export interface ModaleProps {
   icone?: ReactNode
   /** En-tête standard (icône, titre, ✕). Défaut true. */
   enTete?: boolean
+  /** Éléments ajoutés dans l'en-tête, entre le titre et le ✕ (pastille d'état, boutons…). */
+  extraEnTete?: ReactNode
+  /** Corps sans marge interne (le contenu gère ses propres espacements). */
+  corpsNu?: boolean
   /** Pied aligné à droite (boutons). */
   actions?: ReactNode
   children?: ReactNode
 }
 
-const LARGEURS: Record<LargeurModale, string> = { sm: 'max-w-sm', md: 'max-w-md', lg: 'max-w-lg', '2xl': 'max-w-2xl' }
+const LARGEURS: Record<LargeurModale, string> = {
+  sm: 'max-w-sm', md: 'max-w-md', lg: 'max-w-lg', xl: 'max-w-xl', '2xl': 'max-w-2xl',
+  '3xl': 'max-w-3xl', '4xl': 'max-w-4xl', '5xl': 'max-w-5xl',
+}
 const Z: Record<number, string> = { 40: 'z-40', 50: 'z-50', 60: 'z-[60]' }
 const FOCALISABLES = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+
+const CHAMPS = 'input:not([disabled]):not([type="hidden"]):not([type="checkbox"]):not([type="radio"]), textarea:not([disabled]), select:not([disabled])'
 
 /** Modales ouvertes, la dernière est celle du dessus. */
 const pile: object[] = []
 
-/**
- * Pour une fenêtre qui n'est pas une `Modale` (Confirmation…) mais doit se ranger dans la même pile
- * d'Échap : renvoie `estDessus()`, à tester avant de réagir à Échap, pour qu'un seul Échap ne ferme
- * que la fenêtre du dessus.
- */
-export function useDessus(): () => boolean {
-  const [jeton] = useState(() => ({}))
-  useEffect(() => {
-    pile.push(jeton)
-    return () => { const i = pile.indexOf(jeton); if (i >= 0) pile.splice(i, 1) }
-  }, [jeton])
-  return () => pile[pile.length - 1] === jeton
-}
-
 export default function Modale({
   titre, etiquette, onFermer, occupe = false, role = 'dialog', disposition = 'centre', largeur = 'md',
-  classePanneau, classeFond, z = 50, icone, enTete = true, actions, children,
+  classePanneau, classeFond, z = 50, icone, enTete = true, extraEnTete, corpsNu = false, actions, children,
 }: ModaleProps) {
   const idTitre = useId()
   const panneau = useRef<HTMLDivElement>(null)
@@ -77,7 +72,9 @@ export default function Modale({
     pile.push(jeton)
     const el = panneau.current
     if (el && !el.contains(document.activeElement)) {
-      const premier = el.querySelector<HTMLElement>(FOCALISABLES)
+      // Jamais le ✕ (Entrée/Espace fermerait la fenêtre) : d'abord un champ de saisie, sinon le premier autre focalisable.
+      const premier = el.querySelector<HTMLElement>(CHAMPS)
+        ?? Array.from(el.querySelectorAll<HTMLElement>(FOCALISABLES)).find(e => !e.hasAttribute('data-modale-fermer'))
       ;(premier ?? el).focus()
     }
     const touche = (e: KeyboardEvent) => {
@@ -136,14 +133,15 @@ export default function Modale({
           <div className="flex items-center gap-2 px-4 py-3 border-b border-gray-100">
             {icone}
             <h2 id={idTitre} className="text-base font-semibold text-gray-900 break-words flex-1">{titre}</h2>
+            {extraEnTete}
             {!occupe && (
-              <button type="button" onClick={fermer} aria-label="Fermer" className="text-gray-400 hover:text-gray-600"><X size={16} /></button>
+              <button type="button" data-modale-fermer onClick={fermer} aria-label="Fermer" className="text-gray-400 hover:text-gray-600"><X size={16} /></button>
             )}
           </div>
-        ) : (
+        ) : etiquette ? null : (
           <h2 id={idTitre} className="sr-only">{titre}</h2>
         )}
-        <div className={clsx('flex-1 min-h-0 overflow-y-auto', enTete && 'p-4')}>{children}</div>
+        <div className={clsx('flex-1 min-h-0 overflow-y-auto', enTete && !corpsNu && 'p-4')}>{children}</div>
         {actions && <div className="flex justify-end gap-2 px-4 py-3 border-t border-gray-100">{actions}</div>}
       </div>
     </div>

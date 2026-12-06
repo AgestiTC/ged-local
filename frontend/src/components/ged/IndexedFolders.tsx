@@ -16,6 +16,7 @@ import {
   RepereSurveille, libelleFrequence, phraseFrequence, rafraichirDossiersSurveilles, useDossiersSurveilles,
 } from '../../hooks/useDossiersSurveilles'
 import ExplorateurDossiers from '../explorateur/ExplorateurDossiers'
+import Modale from '../common/Modale'
 import type { Colonne, LigneDossier } from '../explorateur/types'
 
 // Fréquences proposées pour un dossier (la source peut en avoir une autre : elle reste affichée).
@@ -224,24 +225,22 @@ export default function IndexedFolders({ source, onClose }: { source: Source; on
       )}
 
       {confirmOpen && (
-        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
-          <div role="dialog" aria-modal="true" aria-label="Retirer de l'index" className="bg-white rounded-lg shadow-xl max-w-md w-full p-5">
-            <h2 className="text-lg font-bold mb-2 flex items-center gap-2"><Trash2 size={18} className="text-red-600" /> Retirer de l'index</h2>
-            <p className="text-sm text-gray-600 mb-4">
-              Les documents de <strong>{aRetirer.length}</strong> dossier(s) (environ {nbDocsARetirer.toLocaleString('fr-FR')} document(s))
-              vont être <strong>retirés de la GED</strong>. Les <strong>fichiers sur le NAS ne sont PAS supprimés</strong> — tu
-              pourras les ré-indexer plus tard.
-            </p>
-            <div className="flex justify-end gap-2">
-              <button type="button" onClick={() => setConfirmOpen(false)} disabled={deindexing}
-                className="px-3 py-2 text-sm rounded-lg border border-gray-300 hover:bg-gray-50 disabled:opacity-50">Annuler</button>
-              <button type="button" onClick={confirmer} disabled={deindexing}
-                className="flex items-center gap-2 px-4 py-2 bg-red-600 text-white text-sm rounded-lg hover:bg-red-700 disabled:opacity-50">
-                {deindexing ? <Loader2 size={16} className="animate-spin" /> : <Trash2 size={16} />} Retirer
-              </button>
-            </div>
-          </div>
-        </div>
+        <Modale titre="Retirer de l'index" onFermer={() => setConfirmOpen(false)} occupe={deindexing} largeur="md"
+          icone={<Trash2 size={18} className="text-red-600" />}
+          actions={<>
+            <button type="button" onClick={() => setConfirmOpen(false)} disabled={deindexing}
+              className="px-3 py-2 text-sm rounded-lg border border-gray-300 hover:bg-gray-50 disabled:opacity-50">Annuler</button>
+            <button type="button" onClick={confirmer} disabled={deindexing}
+              className="flex items-center gap-2 px-4 py-2 bg-red-600 text-white text-sm rounded-lg hover:bg-red-700 disabled:opacity-50">
+              {deindexing ? <Loader2 size={16} className="animate-spin" /> : <Trash2 size={16} />} Retirer
+            </button>
+          </>}>
+          <p className="text-sm text-gray-600">
+            Les documents de <strong>{aRetirer.length}</strong> dossier(s) (environ {nbDocsARetirer.toLocaleString('fr-FR')} document(s))
+            vont être <strong>retirés de la GED</strong>. Les <strong>fichiers sur le NAS ne sont PAS supprimés</strong> — tu
+            pourras les ré-indexer plus tard.
+          </p>
+        </Modale>
       )}
     </div>
   )

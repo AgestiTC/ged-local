@@ -9,9 +9,9 @@
  */
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { X } from 'lucide-react'
-import { useDessus } from './Modale'
+import Modale from './Modale'
 
-export interface OptionsConfirmation {
+interface OptionsConfirmation {
   titre: string
   contenu?: ReactNode
   confirmer?: string
@@ -78,14 +78,12 @@ export const useConfirmation = () => useContext(ConfirmationContext)
 
 function Fenetre({ demande }: { demande: Demande }) {
   const ok = useRef<HTMLButtonElement>(null)
-  // Rangée dans la pile d'Échap des modales : un Échap ne ferme que la confirmation, pas la modale dessous.
-  const estDessus = useDessus()
   useEffect(() => {
     if (!demande.focusContenu) ok.current?.focus()
     const surTouche = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { if (estDessus()) demande.repondre(false) }
+      // Échap est géré par la Modale (pile d'Échap : seule la confirmation du dessus se ferme).
       // Entrée dans le champ de saisie = Valider (comme la boîte du navigateur)
-      else if (e.key === 'Enter' && demande.focusContenu && e.target instanceof HTMLInputElement) demande.repondre(true)
+      if (e.key === 'Enter' && demande.focusContenu && e.target instanceof HTMLInputElement) demande.repondre(true)
     }
     window.addEventListener('keydown', surTouche)
     return () => window.removeEventListener('keydown', surTouche)
@@ -93,31 +91,29 @@ function Fenetre({ demande }: { demande: Demande }) {
   }, [demande])
 
   return (
-    <div className="fixed inset-0 z-[60] bg-black/40 backdrop-blur-sm flex items-center justify-center p-4"
-      onClick={() => demande.repondre(false)}>
-      <div role="alertdialog" aria-modal="true" aria-labelledby="confirmation-titre"
-        className="bg-white rounded-2xl shadow-2xl border border-gray-200 w-full max-w-lg max-h-[85vh] flex flex-col text-sm"
-        onClick={e => e.stopPropagation()}>
-        {/* En-tête façon fiche NetSight : titre en gras, croix ronde à droite, filet dessous */}
-        <div className="flex items-start justify-between gap-4 px-6 py-4 border-b border-gray-200">
-          <h2 id="confirmation-titre" className="text-lg font-bold text-gray-900 leading-snug">{demande.titre}</h2>
-          <button type="button" aria-label="Fermer" onClick={() => demande.repondre(false)}
-            className="shrink-0 w-8 h-8 rounded-full border border-blue-400 text-blue-500 hover:bg-blue-500/10 flex items-center justify-center">
-            <X size={16} />
-          </button>
-        </div>
-        {demande.contenu && <div className="px-6 py-4 overflow-y-auto text-gray-700">{demande.contenu}</div>}
-        <div className="flex justify-end gap-2 px-6 py-3 border-t border-gray-200">
-          <button type="button" onClick={() => demande.repondre(false)}
-            className="px-3 py-1.5 rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-500/10">
-            {demande.annuler ?? 'Annuler'}
-          </button>
-          <button type="button" ref={ok} onClick={() => demande.repondre(true)}
-            className="px-4 py-1.5 rounded-lg bg-blue-600 text-white font-semibold hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-300">
-            {demande.confirmer ?? 'Confirmer'}
-          </button>
-        </div>
+    <Modale titre={demande.titre} role="alertdialog" z={60} largeur="lg" enTete={false}
+      onFermer={() => demande.repondre(false)} classeFond="backdrop-blur-sm"
+      classePanneau="rounded-2xl shadow-2xl border border-gray-200 max-h-[85vh] text-sm">
+      {/* En-tête façon fiche NetSight : titre en gras, croix ronde à droite, filet dessous.
+          Le titre accessible est celui (masqué) de la Modale ; celui-ci est sa copie visible. */}
+      <div className="flex items-start justify-between gap-4 px-6 py-4 border-b border-gray-200">
+        <div aria-hidden="true" className="text-lg font-bold text-gray-900 leading-snug">{demande.titre}</div>
+        <button type="button" data-modale-fermer aria-label="Fermer" onClick={() => demande.repondre(false)}
+          className="shrink-0 w-8 h-8 rounded-full border border-blue-400 text-blue-500 hover:bg-blue-500/10 flex items-center justify-center">
+          <X size={16} />
+        </button>
       </div>
-    </div>
+      {demande.contenu && <div className="px-6 py-4 overflow-y-auto text-gray-700">{demande.contenu}</div>}
+      <div className="flex justify-end gap-2 px-6 py-3 border-t border-gray-200">
+        <button type="button" onClick={() => demande.repondre(false)}
+          className="px-3 py-1.5 rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-500/10">
+          {demande.annuler ?? 'Annuler'}
+        </button>
+        <button type="button" ref={ok} onClick={() => demande.repondre(true)}
+          className="px-4 py-1.5 rounded-lg bg-blue-600 text-white font-semibold hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-300">
+          {demande.confirmer ?? 'Confirmer'}
+        </button>
+      </div>
+    </Modale>
   )
 }
