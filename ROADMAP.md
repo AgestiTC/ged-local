@@ -583,7 +583,7 @@ Déploiement, sauvegardes, journaux, performance, paramètres, cohérence du cod
 
 ### À faire
 
-#### 🧭 Épic — Cohérence, structure, sécurité et performance (audit du 05/12/2026) — **17 étapes livrées (v1.290.0 → v1.304.0), restent les « bis »**
+#### 🧭 Épic — Cohérence, structure, sécurité et performance (audit du 05/12/2026) — **17 étapes livrées (v1.290.0 → v1.304.0), « bis » livrés en v1.305.0 sauf 8 bis et 14 bis**
 
 > Plan : [docs/plan-coherence-structure-2026-12.md](docs/plan-coherence-structure-2026-12.md) — cinq relectures
 > en lecture seule de v1.289.0 (frontend/menus, backend/modules, sécurité, plans/ROADMAP, performance),
@@ -593,9 +593,10 @@ Déploiement, sauvegardes, journaux, performance, paramètres, cohérence du cod
 **Lot A — Sécurité**
 - [x] 1. Contenus non fiables : export PDF (WeasyPrint `url_fetcher`, HTML assaini), ZIP passé à ClamAV, cadre « donnée non fiable » dans les prompts — **v1.292.0**
 - [x] 2. Sorties réseau sous garde (iCal, testeurs IMAP/SMTP/DAV), limite de tentatives de login, alerte si `auth_active` est faux — **v1.294.0**
-  - [ ] 2 bis (reste, relecture sécurité) : liste blanche `hôte:port` ; épingler l'IP validée (rebinding DNS) ; NAT64 `64:ff9b::/96` ; garde sur le vérificateur de liens et le connecteur WebDAV ; ne plus publier `backend:8008` sur le LAN
+  - [x] 2 bis — **v1.305.0** : liste blanche `hôte:port`, IP validée épinglée (httpx + IMAP/SMTP), NAT64/6to4/Teredo, garde sur WebDAV, Synology, vérificateur de liens des congés, RSS, désinscription. Écarté : ne plus publier `backend:8008` (clients directs non inventoriés). Reste : vérificateur de liens d'administration (`system_internet.py`), connecteurs gdrive/remarkable
 - [x] 3. En-têtes web (CSP en observation, frame-ancestors…), `SECRET_KEY_FILE`, dépendances montées + `pip-audit` en CI — **v1.295.0**
-  - [ ] 3 bis (reste) : 🧑‍⚖️ CSP en mode bloquant après contrôle des consoles (http://192.168.42.83:3003 et https://ged.tclement.fr : aperçu PDF, diaporama, wiki, mails, caméra, dictée, SSE) ; secret Docker `secret_key` en prod (procédure en tête de docker-compose.proxmox.yml) ; HSTS côté NPMplus ; restreindre `img-src` aux hôtes BookStack ; exception `CleChangee` explicite
+  - [x] 3 bis — **v1.305.0** : secret Docker `secret_key` en prod, `report-uri` CSP, `img-src` réglable (`CSP_IMG_SRC`, wiki seul en prod), `CleChangee` explicite
+  - [ ] 3 ter 🧑‍⚖️ : CSP en mode bloquant après lecture des rapports `csp_violation` ; HSTS côté NPMplus ; retirer `storage/.secret.key` du volume sauvegardé
 
 **Lot B — Vérité documentaire**
 - [x] 4. Plans : bandeau d'état sur les 49 plans, 7 en-têtes faux corrigés, doublons fusionnés (HF, Logs, BookStack), README réécrit — **v1.291.0**
@@ -605,15 +606,15 @@ Déploiement, sauvegardes, journaux, performance, paramètres, cohérence du cod
 **Lot C — Frontend : navigation et modèles de vue**
 - [x] 7. Menu principal par thèmes (comme Paramètres), Journaux visibles, un seul nom par page — **v1.290.0** (menu cible du plan appliqué ; Administration reste ouverte aux utilisateurs)
 - [x] 8. Un seul explorateur de dossiers (SmbFolderPicker, IndexedDocsTree, PartagesSource, IndexedFolders, ExplorerSource → maquette A) — **v1.300.0**
-  - [ ] 8 bis : `/api/documents/tree` agrège encore tout en Python (passer Créer › Parcourir sur `/documents/dossiers` quand il portera taille et longueur de texte) ; cases de sélection d'un autre niveau conservées mais non indexées (Explorer)
+  - [ ] 8 bis (non traité, gros morceau) : `/api/documents/tree` agrège encore tout en Python (passer Créer › Parcourir sur `/documents/dossiers` quand il portera taille et longueur de texte) ; cases de sélection d'un autre niveau conservées mais non indexées (Explorer)
 - [x] 9. Une carte document, une modale, une fonction de taille, un helper glisser-déposer — **v1.301.0**
-  - [ ] 9 bis : 24 modales `fixed inset-0` restantes à passer sur `Modale` (dont `Confirmation.tsx` en alertdialog z60) ; carte résultat : boutons imbriqués dans un `role=button`
+  - [x] 9 bis — **v1.305.0** : 21 fenêtres sur `Modale`, 3 `fixed inset-0` justifiés figés par un test ; carte résultat sans boutons imbriqués. Reste : `metaSelection` alimenté par IndexedDocsTree seulement (estimation de taille approximative ailleurs)
 - [x] 10. Code mort (7 composants, 4 hooks, chaîne d'upload, `organizeApi` + 14 méthodes), `models/__init__` complet, 2 endpoints sans client — **v1.293.0**
-  - [ ] 10 bis (reste, signalé par la relecture) : `documentStore.fetchDocuments/documents/total/page/loading/error` sans appelant ; 11 exports superflus et 8 types jamais importés (`scripts/exports_inutilises.py --types`) ; `try/catch` sur « Relancer l'extraction » ; commentaires e2e périmés (DropZone, FileExplorer, mixtral) ; routes backend sans client UI à documenter dans docs/api.md (upload/zip, jobs/demo, links POST, generate/status, extract/jobs, extract/status, folders POST)
+  - [x] 10 bis — **v1.305.0** (store, exports, relance d'extraction, e2e, docs/api.md) — était : `documentStore.fetchDocuments/documents/total/page/loading/error` sans appelant ; 11 exports superflus et 8 types jamais importés (`scripts/exports_inutilises.py --types`) ; `try/catch` sur « Relancer l'extraction » ; commentaires e2e périmés (DropZone, FileExplorer, mixtral) ; routes backend sans client UI à documenter dans docs/api.md (upload/zip, jobs/demo, links POST, generate/status, extract/jobs, extract/status, folders POST)
 
 **Lot D — Backend : architecture en couches**
 - [x] 11. Le métier sort des routeurs (27 imports `services → routers`, 23 `routers → routers`), test d'architecture à exceptions vides — **v1.302.0**
-  - [ ] 11 bis : `HTTPException` levées depuis des services (proprietaire, originaux, dossiers_thematiques, acces) → exceptions métier ; `_progression` lu par job_handlers → `lire_progression()` ; `_marquer_job_echoue` avale sans journal ; reste de métier dans documents.py (`_calcul_purge`), sources.py (`_resoudre_perimetre`), auth.py (`_login`, `_callback`), dossiers.py (sérialiseurs) → étape 14
+  - [x] 11 bis — **v1.305.0** (`_marquer_job_echoue` n'existait pas : tous les chemins d'échec journalisent déjà) — était : `HTTPException` levées depuis des services (proprietaire, originaux, dossiers_thematiques, acces) → exceptions métier ; `_progression` lu par job_handlers → `lire_progression()` ; `_marquer_job_echoue` avale sans journal ; reste de métier dans documents.py (`_calcul_purge`), sources.py (`_resoudre_perimetre`), auth.py (`_login`, `_callback`), dossiers.py (sérialiseurs) → étape 14
 - [x] 12. L'extraction passe par le worker durable ; verrou Tika partagé entre processus ; une seule liste de handlers — **v1.303.0** (limite écrite : un seul processus worker pour la reprise des orphelins)
 - [x] 13. Une seule source de configuration (`settings.ollama_*`, `os.environ`, `whisper-1` en dur, champs morts) — **v1.296.0** (bug du barème corrigé ; reste : constante `_OCR_MODEL` en dur dans extraction.py, garde « modèle de vision absent du parc » dans le diagnostic)
 - [x] 14. Monolithes découpés : `init_db` → migrations numérotées (`backend/migrations/`, Alembic retiré), `job_worker` → `scheduler/` + `job_politique` + `purges`, `system.py` ×6, `documents.py` ×3, `dossiers.py` ×3, 4 fonctions longues — **v1.304.0**
@@ -621,11 +622,11 @@ Déploiement, sauvegardes, journaux, performance, paramètres, cohérence du cod
 
 **Lot E — Performance**
 - [x] 15. Requêtes : plus de `length(texte_extrait)`, lots sans texte, index `date_import`/jobs/embeddings, `LIKE` échappés, `ef_search` — **v1.298.0**
-  - [ ] 15 bis (reste) : 🧑‍⚖️ activer le remplissage de `texte_len` (`texte_len_remplissage`=1) quand le disque le permet, puis `VACUUM (ANALYZE) documents` ; réclamation des jobs par type (index adapté) ; index GIN `idx_documents_fts` redondant avec `idx_documents_tsv` à retirer ; afficher « ≈ » sur le total estimé
+  - [x] 15 bis — **v1.305.0** : `texte_len` rempli en prod (229 124 lignes) puis `VACUUM (ANALYZE)`, `idx_documents_fts` retiré (migration 0014), « ≈ » affiché. Reste : réclamation des jobs par type (sur mesure de lenteur seulement)
 - [x] 16. Infra : healthcheck du worker, session en cache, httpx partagé, pool réglable, nginx gzip/buffering, autovacuum par table — **v1.299.0**
-  - [ ] 16 bis 🧑‍⚖️ : chiffrer shared_buffers/work_mem/shm_size/mem_limit d'après `free -m` du LXC 102 (blocs commentés dans les compose, règle de calcul incluse), reporter dans /opt/docflow, redémarrer Postgres hors heures d'usage ; vérifier random_page_cost (type de disque) et memswap_limit (LXC) ; migrer les ~35 autres httpx.AsyncClient vers http_partage
+  - [x] 16 bis — **v1.305.0** : LXC 102 = 6 Go / 2 cœurs / SSD → shared_buffers 256 Mo, work_mem 16 Mo, random_page_cost 1.1, plafonds Postgres 3 Go / backend 1,5 Go / worker 2 Go, appliqués en prod le 06/12. Reste : ~35 `httpx.AsyncClient` vers `http_partage` (gain faible) ; swap du LXC plein (RAM à décider côté Proxmox)
 - [x] 17. Frontend : `usePolling` (pause onglet caché), `/api/jobs/summary`, `SettingsPage` < 500 lignes — **v1.297.0**
-  - [ ] 17 bis (préexistant, vu à la recette) : Paramètres › Vos coordonnées et Barème enregistrés mais non relus au chargement (`useParametres.ts` ne reprend pas `profil_*` / `bareme_*`) ; afficher « ≈ » quand `total_approx` est vrai ; menu du badge : 10 derniers renvoyés, 5 affichés
+  - [x] 17 bis — **v1.305.0** — était : Paramètres › Vos coordonnées et Barème enregistrés mais non relus au chargement (`useParametres.ts` ne reprend pas `profil_*` / `bareme_*`) ; afficher « ≈ » quand `total_approx` est vrai ; menu du badge : 10 derniers renvoyés, 5 affichés
 
 ### Idées
 

@@ -67,8 +67,9 @@ async def test_le_mot_de_passe_ne_passe_plus_par_l_url(monkeypatch):
         return httpx.Response(200, json={"success": True, "data": {"sid": "SID42"}})
 
     vrai = httpx.AsyncClient
+    # Le connecteur passe son transport gardé (2 bis) : on le REMPLACE par le faux serveur.
     monkeypatch.setattr(synology.httpx, "AsyncClient",
-                        lambda *a, **k: vrai(*a, transport=httpx.MockTransport(repondre), **k))
+                        lambda *a, **k: vrai(*a, **{**k, "transport": httpx.MockTransport(repondre)}))
     sid = await synology._login("https://192.168.1.20:5001", "admin", "S3cr3t!")
 
     assert sid == "SID42"
@@ -85,6 +86,6 @@ async def test_un_certificat_refuse_le_dit_clairement(monkeypatch):
 
     vrai = httpx.AsyncClient
     monkeypatch.setattr(synology.httpx, "AsyncClient",
-                        lambda *a, **k: vrai(*a, transport=httpx.MockTransport(refuser), **k))
+                        lambda *a, **k: vrai(*a, **{**k, "transport": httpx.MockTransport(refuser)}))
     with pytest.raises(synology.SynologyError, match="Certificat TLS non vérifiable"):
         await synology._login("https://monnas.synology.me:5001", "admin", "x")
