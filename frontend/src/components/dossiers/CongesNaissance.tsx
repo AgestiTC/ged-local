@@ -33,6 +33,7 @@ import {
 } from '../../api'
 import { useToast } from '../common/Toast'
 import FriseConges from './FriseConges'
+import Modale from '../common/Modale'
 import { confirmerTexte } from '../common/Confirmation'
 
 const ETATS: Record<GroupeConge['etat'], { label: string; classe: string; aide: string }> = {
@@ -103,26 +104,15 @@ export default function CongesNaissance({ slug, onFerme, onChange }:
     data?.agenda.groupes.find(g => g.parent === parent && g.type === type)
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/40 flex items-start justify-center p-3 overflow-y-auto"
-      onClick={onFerme}>
-      <div onClick={e => e.stopPropagation()}
-        className="bg-white rounded-xl shadow-xl w-full max-w-5xl my-4 flex flex-col">
-
-        <header className="flex items-center gap-2 border-b border-gray-200 p-3">
-          <CalendarCheck size={17} className="text-blue-600" />
-          <h2 className="text-sm font-semibold text-gray-900 flex-1">Congés de naissance</h2>
-          {data?.agenda && (
-            <span className={clsx('text-[11px] px-2 py-0.5 rounded-full border',
-              data.agenda.a_jour ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                 : 'bg-gray-100 text-gray-500 border-gray-200')}>
-              {data.agenda.a_jour ? 'agenda à jour' : 'agenda non synchronisé'}
-            </span>
-          )}
-          <button type="button" onClick={onFerme} className="text-gray-400 hover:text-gray-700">
-            <X size={17} />
-          </button>
-        </header>
-
+    <Modale titre="Congés de naissance" onFermer={onFerme} largeur="5xl" corpsNu
+      icone={<CalendarCheck size={17} className="text-blue-600" />}
+      extraEnTete={data?.agenda && (
+        <span className={clsx('text-[11px] px-2 py-0.5 rounded-full border',
+          data.agenda.a_jour ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                             : 'bg-gray-100 text-gray-500 border-gray-200')}>
+          {data.agenda.a_jour ? 'agenda à jour' : 'agenda non synchronisé'}
+        </span>
+      )}>
         {!data ? (
           <p className="flex items-center gap-2 text-sm text-gray-400 p-6 justify-center">
             <Loader2 size={15} className="animate-spin" /> Chargement…
@@ -279,8 +269,7 @@ export default function CongesNaissance({ slug, onFerme, onChange }:
             </div>
           </footer>
         </>}
-      </div>
-    </div>
+    </Modale>
   )
 }
 

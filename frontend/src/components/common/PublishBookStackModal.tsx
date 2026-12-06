@@ -8,10 +8,11 @@
  * (+ bouton « Proposer » qui pré-remplit titre et emplacement via le LLM).
  */
 import { useEffect, useMemo, useState } from 'react'
-import { BookOpen, ExternalLink, Send, Sparkles, X } from 'lucide-react'
+import { BookOpen, ExternalLink, Send, Sparkles } from 'lucide-react'
 import { bookstackApi, type BookStackTargets } from '../../api'
 import { useToast } from './Toast'
 import LoadingSpinner from './LoadingSpinner'
+import Modale from './Modale'
 
 interface PublishBookStackModalProps {
   isOpen: boolean
@@ -162,15 +163,8 @@ export default function PublishBookStackModal({
   const selectCls = inputCls + ' bg-white'
 
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-xl shadow-xl w-full max-w-md p-6">
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="text-base font-semibold text-gray-800 flex items-center gap-2">
-            <BookOpen size={18} className="text-purple-600" /> Publier sur le wiki
-          </h2>
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-600"><X size={16} /></button>
-        </div>
-
+    <Modale titre="Publier sur le wiki" onFermer={onClose} largeur="md" classeFond="bg-black/50"
+      icone={<BookOpen size={18} className="text-purple-600" />}>
         {resultUrl ? (
           <div className="space-y-4">
             <p className="text-sm text-gray-600">La page a été créée dans le wiki.</p>
@@ -303,7 +297,6 @@ export default function PublishBookStackModal({
             </div>
           </div>
         )}
-      </div>
-    </div>
+    </Modale>
   )
 }

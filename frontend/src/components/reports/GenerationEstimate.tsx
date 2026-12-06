@@ -38,18 +38,16 @@ export default function GenerationEstimate({
   modelEffectif: string
   tailleOctets?: number
 }) {
-  const { documents, selectedIds, metaSelection } = useDocumentStore()
+  const { selectedIds, metaSelection } = useDocumentStore()
   const { prompt } = useReportStore()
   const model = modelEffectif
 
   if (selectedIds.size === 0) return null
 
-  // La sélection vient de DEUX sources : la liste chargée (`documents`) ou l'arbre de la page
-  // Créer, qui ne charge rien. Se limiter à `documents` affichait « 0 doc · 0 Ko » alors que
-  // plusieurs fichiers étaient cochés — on complète donc par `metaSelection`.
-  const selDocs = [...selectedIds].map(id =>
-    documents.find(d => d.id === id) ?? metaSelection[id]
-  ).filter(Boolean) as Array<{ taille_octets?: number; texte_longueur?: number }>
+  // Les métadonnées des documents cochés viennent du registre `metaSelection`, alimenté par l'arbre
+  // de la page Créer (sans lui : « 0 doc · 0 Ko » alors que plusieurs fichiers sont cochés).
+  // Repli : un document coché sans métadonnées (coché depuis la GED ou l'assistant) compte quand même, à taille inconnue.
+  const selDocs: Array<{ taille_octets?: number; texte_longueur?: number }> = [...selectedIds].map(id => metaSelection[id] ?? {})
   const octets = selDocs.reduce((s, d) => s + (d.taille_octets || 0), 0)
 
   // Ce qui part au modèle, c'est le TEXTE EXTRAIT — pas le fichier. Compter les octets du

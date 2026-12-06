@@ -6,11 +6,12 @@
  * confirmation. Ne touche à aucun fichier — l'index se reconstruit s'ils reviennent.
  */
 import { useCallback, useEffect, useState } from 'react'
-import { X, Trash2, Loader2, FileX } from 'lucide-react'
+import { Trash2, Loader2, FileX } from 'lucide-react'
 import { clsx } from 'clsx'
 import { sourcesApi, extractApiError, type Source } from '../../api'
 import { useToast } from '../common/Toast'
 import { confirmerTexte } from '../common/Confirmation'
+import Modale from '../common/Modale'
 
 interface Doc { id: string; nom: string; chemin: string; date: string | null }
 
@@ -52,15 +53,8 @@ export default function AbsentsModal({ source, onClose, onPurge }: {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4" onClick={onClose}>
-      <div className="bg-white rounded-xl shadow-xl w-full max-w-2xl max-h-[80vh] flex flex-col" onClick={e => e.stopPropagation()}>
-        <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100">
-          <h3 className="text-sm font-semibold text-gray-800 flex items-center gap-2">
-            <FileX size={16} className="text-amber-600" /> Documents disparus — {source.libelle}
-          </h3>
-          <button type="button" onClick={onClose} className="p-1 text-gray-400 hover:text-gray-700"><X size={16} /></button>
-        </div>
-
+    <Modale titre={`Documents disparus — ${source.libelle}`} onFermer={onClose} largeur="2xl" corpsNu z={50}
+      icone={<FileX size={16} className="text-amber-600" />} classeFond="bg-black/30">
         <div className="px-4 py-2 border-b border-gray-100 flex items-center gap-2 text-xs">
           <label className="flex items-center gap-1.5 text-gray-600">
             <input type="checkbox" checked={toutSel} disabled={docs.length === 0}
@@ -98,7 +92,6 @@ export default function AbsentsModal({ source, onClose, onPurge }: {
         <div className="px-4 py-2 border-t border-gray-100 text-[11px] text-gray-400">
           Retirer de l'index ne supprime aucun fichier sur le NAS.
         </div>
-      </div>
-    </div>
+    </Modale>
   )
 }

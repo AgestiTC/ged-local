@@ -9,13 +9,14 @@
  * B3 : 👍/👎 et correction de chacun sur SES réponses (détail), bilan et filtre des retours (liste).
  */
 import { useCallback, useEffect, useState } from 'react'
-import { RefreshCw, Trash2, MessageSquare, Search, ChevronRight, ChevronDown, Loader2, History, X, ThumbsUp, ThumbsDown, PencilLine } from 'lucide-react'
+import { RefreshCw, Trash2, MessageSquare, Search, ChevronRight, ChevronDown, Loader2, History, ThumbsUp, ThumbsDown, PencilLine } from 'lucide-react'
 import { clsx } from 'clsx'
 import {
   journalQuestionsApi, systemApi,
   type FiltreAvis, type OrigineQuestion, type QuestionJournal, type QuestionJournalDetail, type RetourReponse as Retour,
 } from '../../api'
 import RetourReponse from './RetourReponse'
+import Modale from '../common/Modale'
 import { confirmerTexte } from '../common/Confirmation'
 
 const CONSERVATION = [
@@ -320,26 +321,10 @@ export default function JournalQuestions({ tous = false }: { tous?: boolean }) {
 
 /** Fenêtre « Mes questions à l'IA » (chat, mode Question) : les questions de l'utilisateur connecté. */
 export function FenetreJournalQuestions({ onFermer }: { onFermer: () => void }) {
-  useEffect(() => {
-    const echap = (e: KeyboardEvent) => { if (e.key === 'Escape') onFermer() }
-    window.addEventListener('keydown', echap)
-    return () => window.removeEventListener('keydown', echap)
-  }, [onFermer])
   return (
-    <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4" onClick={onFermer}>
-      <div role="dialog" aria-modal="true" aria-labelledby="titre-journal-questions"
-        className="bg-white rounded-xl shadow-xl w-full max-w-4xl max-h-[85vh] overflow-auto p-4"
-        onClick={e => e.stopPropagation()}>
-        <div className="flex items-center gap-2 mb-2">
-          <History size={16} className="text-violet-500" />
-          <h2 id="titre-journal-questions" className="text-sm font-semibold text-gray-800">Mes questions à l'IA</h2>
-          <button type="button" onClick={onFermer} aria-label="Fermer"
-            className="ml-auto p-1 text-gray-400 hover:text-gray-600 rounded-md hover:bg-gray-100">
-            <X size={16} />
-          </button>
-        </div>
-        <JournalQuestions />
-      </div>
-    </div>
+    <Modale titre="Mes questions à l'IA" onFermer={onFermer} largeur="4xl"
+      icone={<History size={16} className="text-violet-500" />}>
+      <JournalQuestions />
+    </Modale>
   )
 }

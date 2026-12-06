@@ -18,7 +18,7 @@ import { INTERVALLES, depuis } from './sourcesFormat'
 
 /** Un chemin collé (`\\192.168.42.200\Partage\…` ou `smb://hôte/…`) → le serveur seul : le champ
  * n'attend que l'hôte, le dossier se choisit en parcourant la source (16/11/2026 : « Name or service not known »). */
-export function hoteSeul(saisie: string): string {
+function hoteSeul(saisie: string): string {
   const t = saisie.trim()
   const m = /^(?:smb:)?[\\/]{2}([^\\/]+)/i.exec(t)
   return m ? m[1] : saisie

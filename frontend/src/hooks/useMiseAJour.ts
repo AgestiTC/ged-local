@@ -42,7 +42,7 @@ const PERIODE_MS = 60 * 1000
 /** Anti-rafale sur les retours d'onglet (alt-tab répétés). */
 const MIN_ENTRE_SONDES_MS = 20 * 1000
 
-export interface MiseAJour {
+interface MiseAJour {
   /** Une version différente de celle de cet onglet est servie. */
   disponible: boolean
   /** Version annoncée par le backend, quand elle a changé. */

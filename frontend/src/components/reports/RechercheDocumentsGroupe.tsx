@@ -13,7 +13,7 @@ import { documentsApi } from '../../api'
 import type { Document } from '../../types'
 
 /** Lettres minimales avant d'interroger le serveur (une lettre ramènerait toute la GED). */
-export const LETTRES_MIN = 2
+const LETTRES_MIN = 2
 /** Résultats affichés : au-delà, on demande de préciser plutôt que de faire défiler. */
 export const RESULTATS_MAX = 30
 const DELAI_FRAPPE_MS = 300

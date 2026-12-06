@@ -12,7 +12,7 @@ import { nombre, tailleLisible } from '../../utils/formatInventaire'
 import Barre from '../explorateur/Barre'
 import { lienPlan } from './choixRangement'
 
-export function pourcent(part: number, total: number): number {
+function pourcent(part: number, total: number): number {
   return total > 0 ? Math.round((part / total) * 100) : 0
 }
 

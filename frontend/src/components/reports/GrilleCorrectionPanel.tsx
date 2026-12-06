@@ -14,7 +14,7 @@ import { templatesApi, type GrilleCorrection, type TemplateApercu } from '../../
 interface LigneCritere { ligne: number; nom: string; points: string; actif: boolean }
 interface Niveau { note: string; libelle: string }
 
-export interface EtatGrille { criteres: LigneCritere[]; bareme: Niveau[]; noteMax: string }
+interface EtatGrille { criteres: LigneCritere[]; bareme: Niveau[]; noteMax: string }
 
 export function depuisApercu(a: TemplateApercu): EtatGrille {
   return {

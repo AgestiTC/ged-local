@@ -45,7 +45,7 @@ test.describe('Éditeur de prompt', () => {
   test('le sélecteur de modèle est présent', async ({ page }) => {
     // Un select ou un dropdown avec les noms de modèles
     await expect(
-      page.getByText(/mixtral/i).or(page.getByText(/mistral/i)).first()
+      page.getByText(/auto/i).or(page.getByText(/ministral|llama/i)).first()
     ).toBeVisible()
   })
 })

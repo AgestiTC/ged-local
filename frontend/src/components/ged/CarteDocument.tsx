@@ -14,8 +14,8 @@ import { FileText, FolderOpen, Tag, Eye, Download, Copy, Trash2, Sparkles, BookO
 import type { Etiquette } from '../../api'
 import { formatOctets } from '../../utils/format'
 
-export type VarianteCarte = 'grille' | 'liste' | 'resultat'
-export type ActionCarte = 'apercu' | 'fiche' | 'telecharger' | 'copier' | 'corbeille'
+type VarianteCarte = 'grille' | 'liste' | 'resultat'
+type ActionCarte = 'apercu' | 'fiche' | 'telecharger' | 'copier' | 'corbeille'
 
 export interface DocumentCarte {
   id: string
@@ -28,7 +28,7 @@ export interface DocumentCarte {
   metadonnees_ia?: { categorie?: string | null; tags?: string[]; resume?: string | null } | null
 }
 
-export interface CarteDocumentProps {
+interface CarteDocumentProps {
   document: DocumentCarte
   variante: VarianteCarte
   /** Pertinence : étiquette en clair, ou % si l'étiquette manque. */
@@ -57,7 +57,7 @@ const ETIQUETTES: Record<Etiquette, { label: string; classe: string }> = {
  * est normalisé par le meilleur du lot, donc le premier résultat vaut toujours ~100 % même
  * quand il est hors-sujet — un chiffre plus trompeur qu'informatif. Le % reste en info-bulle.
  */
-export function BadgePertinence({ etiquette, pct }: { etiquette?: Etiquette; pct: number }) {
+function BadgePertinence({ etiquette, pct }: { etiquette?: Etiquette; pct: number }) {
   if (!etiquette) return <span className="text-xs text-blue-600 font-semibold shrink-0">{pct}%</span>
   const { label, classe } = ETIQUETTES[etiquette]
   return (
@@ -150,14 +150,27 @@ export default function CarteDocument({
 
   const resultat = variante === 'resultat'
   const violet = accent === 'violet'
+  // Carte de résultat : le titre est LE bouton d'ouverture (clavier, lecteurs d'écran). La case et les
+  // actions en sont des frères, jamais des enfants : pas de bouton imbriqué dans un bouton.
+  const ouvrable = resultat && !!onOuvrir
+  const blocTitre = (
+    <>
+      <p className="text-sm font-medium text-gray-800 truncate" title={d.nom}>{d.nom}</p>
+      <p className="text-xs text-gray-400">{ligne2}</p>
+    </>
+  )
   const enTete = (
     <div className="flex items-start gap-2 mb-2">
       {caseSelection}
       <FileText size={15} className="text-gray-400 mt-0.5 shrink-0" />
-      <div className="flex-1 min-w-0">
-        <p className="text-sm font-medium text-gray-800 truncate" title={d.nom}>{d.nom}</p>
-        <p className="text-xs text-gray-400">{ligne2}</p>
-      </div>
+      {ouvrable ? (
+        <button type="button" onClick={e => { e.stopPropagation(); onOuvrir?.(d.id) }}
+          className="flex-1 min-w-0 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-300 rounded">
+          {blocTitre}
+        </button>
+      ) : (
+        <div className="flex-1 min-w-0">{blocTitre}</div>
+      )}
       {badge ?? (score && <BadgePertinence etiquette={score.etiquette} pct={score.pct} />)}
     </div>
   )
@@ -185,13 +198,9 @@ export default function CarteDocument({
   // ── Carte de résultat : un clic ouvre la fiche ──
   const tags = (meta?.tags ?? []).slice(0, 3)
   return (
+    // Conteneur neutre : le clic souris sur toute la carte ouvre la fiche (confort), mais le contrôle
+    // accessible est le bouton du titre ; aucun rôle ARIA ici, donc aucun bouton dans un bouton.
     <div onClick={() => onOuvrir?.(d.id)}
-      // Carte cliquable = bouton pour le clavier : Entrée / Espace ouvrent, sauf depuis un contrôle interne.
-      role={onOuvrir ? 'button' : undefined} tabIndex={onOuvrir ? 0 : undefined}
-      onKeyDown={e => {
-        if (!onOuvrir || e.target !== e.currentTarget) return
-        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOuvrir(d.id) }
-      }}
       className={clsx('bg-white border rounded-lg p-3 cursor-pointer transition-all hover:shadow-sm',
         actif ? (violet ? 'border-violet-400 shadow-sm' : 'border-blue-400 shadow-sm')
           : (violet ? 'border-gray-200 hover:border-violet-300' : 'border-gray-200 hover:border-blue-300'),

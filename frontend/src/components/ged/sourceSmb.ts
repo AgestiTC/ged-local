@@ -33,7 +33,7 @@ export function choixDepuis(source: Source, courant: string): [string, string, {
 const joindre = (base: string, nom: string) => `${base.replace(/\/$/, '')}/${nom}`
 
 /** Une ligne de l'explorateur : sans part (rien à mesurer ici), dossiers et fichiers au poids nul. */
-export type LigneSource = LigneDossier
+type LigneSource = LigneDossier
 
 export function sourceSmb(source: Source, options: { fichiers?: boolean } = {}): SourceExplorateur<LigneSource> {
   const smb = source.type === 'smb'

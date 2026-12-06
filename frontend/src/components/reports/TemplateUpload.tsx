@@ -22,7 +22,7 @@ interface Props {
 }
 
 /** Grille d'analyse (critères en lignes, un bloc par candidat) : relève du Tableau comparatif. */
-export const estGrille = (t?: Template) =>
+const estGrille = (t?: Template) =>
   !!t && ((t.description ?? '').startsWith("Grille d'analyse") || (t.champs ?? []).some(c => c.type === 'critere'))
 
 export default function TemplateUpload({ selectedTemplateId, onSelect, onUtiliserGrille, cocherGrilleUnique }: Props) {

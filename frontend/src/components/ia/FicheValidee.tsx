@@ -7,7 +7,7 @@
  */
 import { Pin } from 'lucide-react'
 
-export interface FicheAffichee {
+interface FicheAffichee {
   date: string | null
   corrigee: boolean
   /** Noms des sources (chat) ou sources complètes (mode Question). */
