@@ -392,6 +392,22 @@ Pas de client dans l'interface : elle appelle `POST /taches/synchroniser` (toute
 
 ---
 
+## Clés d'accès (passkeys)
+
+Connexion par empreinte, visage ou code de l'appareil (WebAuthn). Origine attendue : celle de `oidc_redirect_uri` (https).
+
+| Route | Accès | Rôle |
+|-------|-------|------|
+| `POST /auth/cle/options` | sans session | Démarre une connexion : `{"retour": "/ged"}` → `{"publicKey": {...}}` + cookie qui lie le défi au navigateur (5 min, usage unique). 429 au-delà de 20 demandes par minute et par adresse (limite commune au SSO), 503 sans adresse https. |
+| `POST /auth/cle/connexion` | sans session | `{"credential": {...}}` → ouvre la session, `{"retour": "/ged"}`. 403 : clé refusée, ou dernière connexion par le NAS de plus de 30 jours. |
+| `GET /auth/cles` | connecté | Mes clés : `{"cles": [{id, nom, creee, derniere_utilisation}], "maximum": 10, "ajout_possible": true}`. |
+| `POST /auth/cles/options` | connecté | Démarre l'ajout d'une clé. 403 si la session ne vient pas du NAS ou a plus de 15 min, 409 à 10 clés. |
+| `POST /auth/cles` | connecté | `{"nom": "Mon téléphone", "credential": {...}}` → 201, la clé ajoutée. |
+| `PATCH /auth/cles/{cle_id}` | connecté | `{"nom": "..."}` ; 404 sur la clé d'un autre. |
+| `DELETE /auth/cles/{cle_id}` | connecté | Retire une de mes clés ; 404 sur la clé d'un autre. |
+
+---
+
 ## Routes sans client dans l'interface
 
 Ces routes existent dans `backend/routers/` (vérifié) mais l'interface web ne les appelle pas : elles servent

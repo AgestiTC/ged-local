@@ -8,6 +8,8 @@ d'un process sur deux. Matothèque ne stocke aucun mot de passe : les comptes vi
 - `utilisateurs`     : fiche locale d'une personne (clé = `sub` du SSO) ;
 - `sessions_auth`    : sessions ouvertes. L'`id` est le SHA-256 du jeton du cookie — la base ne
                        contient jamais le jeton lui-même (une fuite de base ne donne aucune session) ;
+- `cles_acces`       : clés d'accès (passkeys) d'une personne — clé PUBLIQUE seulement ;
+- `webauthn_defis`   : défis en cours d'une clé d'accès — usage unique, 5 min ;
 - `oidc_tentatives`  : état d'une connexion en cours (state, nonce, PKCE) — usage unique, 10 min ;
 - `jetons_api`       : jetons des automates (scripts), empreinte seule, comme les sessions.
 """
@@ -15,7 +17,7 @@ d'un process sur deux. Matothèque ne stocke aucun mot de passe : les comptes vi
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Text, UniqueConstraint
+from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, Index, LargeBinary, Text, UniqueConstraint
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -40,7 +42,11 @@ class Utilisateur(Base):
     bloque: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False,
                                          comment="frein d'urgence : refus même si le SSO accepte")
     premiere_connexion: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_maintenant)
-    derniere_connexion: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_maintenant)
+    derniere_connexion: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_maintenant, comment="dernière connexion, SSO ou clé d'accès")
+    derniere_connexion_sso: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        comment="dernière connexion ACCEPTÉE par le SSO ; vidée quand il la refuse : sans elle, clés inutilisables")
 
     __table_args__ = (UniqueConstraint("emetteur", "sub", name="uq_utilisateurs_emetteur_sub"),)
 
@@ -54,6 +60,8 @@ class SessionAuth(Base):
     creee: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_maintenant)
     derniere_activite: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_maintenant)
     expire_max: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    methode: Mapped[str] = mapped_column(Text, nullable=False, default="sso", server_default="sso",
+                                         comment="sso | cle (clé d'accès) : comment la session a été ouverte")
 
     __table_args__ = (Index("idx_sessions_auth_utilisateur", "utilisateur_id"),
                       Index("idx_sessions_auth_expire_max", "expire_max"))
@@ -82,6 +90,45 @@ class JetonApi(Base):
     expire: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), comment="échéance (obligatoire à la création)")
     revoque: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), comment="date de révocation (définitive)")
     revoque_par: Mapped[str | None] = mapped_column(Text)
+
+
+class CleAcces(Base):
+    """Clé d'accès (passkey) d'une personne : la base ne garde que la clé PUBLIQUE, jamais de secret."""
+    __tablename__ = "cles_acces"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    utilisateur_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("utilisateurs.id", ondelete="CASCADE"), nullable=False)
+    identifiant_cle: Mapped[str] = mapped_column(Text, unique=True, nullable=False,
+                                                 comment="credential id WebAuthn (base64url)")
+    cle_publique: Mapped[bytes] = mapped_column(LargeBinary, nullable=False, comment="clé publique COSE")
+    compteur: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0, comment="compteur de signature")
+    nom: Mapped[str] = mapped_column(Text, nullable=False)
+    creee: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_maintenant)
+    derniere_utilisation: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    __table_args__ = (Index("idx_cles_acces_utilisateur", "utilisateur_id"),)
+
+
+class DefiWebauthn(Base):
+    """Défi d'une clé d'accès. Consommé = `consomme` daté (et non supprimé) : il compte encore dans la limite par IP."""
+    __tablename__ = "webauthn_defis"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    defi: Mapped[str] = mapped_column(Text, nullable=False, comment="défi aléatoire (base64url)")
+    usage: Mapped[str] = mapped_column(Text, nullable=False, comment="inscription | connexion")
+    utilisateur_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("utilisateurs.id", ondelete="CASCADE"), comment="inscription : la personne")
+    navigateur: Mapped[str] = mapped_column(Text, unique=True, nullable=False,
+                                            comment="SHA-256 du cookie `matotheque_cle` (lie le défi au navigateur)")
+    retour: Mapped[str] = mapped_column(Text, nullable=False, default="/", comment="chemin relatif après connexion")
+    ip: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    creee: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_maintenant)
+    consomme: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    __table_args__ = (Index("idx_webauthn_defis_creee", "creee"),
+                      Index("idx_webauthn_defis_ip_creee", "ip", "creee"),
+                      Index("idx_webauthn_defis_utilisateur", "utilisateur_id"))
 
 
 class OidcTentative(Base):

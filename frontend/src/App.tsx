@@ -9,6 +9,7 @@ import AuthGate from './components/auth/AuthGate'
 const GEDPage = lazy(() => import('./pages/GEDPage'))
 const DuplicatesPage = lazy(() => import('./pages/DuplicatesPage'))
 const RangementPage = lazy(() => import('./pages/RangementPage'))
+const ClesAccesPage = lazy(() => import('./pages/ClesAccesPage'))
 const ScansPage = lazy(() => import('./pages/ScansPage'))
 const MailsPage = lazy(() => import('./pages/MailsPage'))
 const MesBoitesPage = lazy(() => import('./pages/MesBoitesPage'))
@@ -101,6 +102,14 @@ export default function App() {
             <ErrorBoundary>
               <Suspense fallback={<PageLoader />}>
                 <MesBoitesPage />
+              </Suspense>
+            </ErrorBoundary>
+          } />
+          {/* Mes clés d'accès : ouvert à tous, depuis le menu utilisateur (Paramètres est réservé aux administrateurs). */}
+          <Route path="cles-acces" element={
+            <ErrorBoundary>
+              <Suspense fallback={<PageLoader />}>
+                <ClesAccesPage />
               </Suspense>
             </ErrorBoundary>
           } />

@@ -243,6 +243,17 @@ même si le SSO accepte) ; déconnexion ; puis **`python -m outils.auth --eteind
 Le relancer avant l'activation, et après toute modification de `acces.py`, `oidc_service.py` ou
 `routers/auth.py`. **Aide** (04/11) : « Besoin d'aide ? » sur l'écran de connexion + page wiki « Se connecter à Matothèque (compte du NAS) » (livre Matothèque › Utilisation, parties tous / administrateurs). Journal conservé **365 jours** (`audit_retention_jours`, réglé en prod le 04/11). **Reste** : l'activation, avec l'utilisateur.
 
+## Clés d'accès (passkeys)
+
+Connexion par empreinte, visage ou code de l'appareil, en plus du SSO ; aucun mot de passe dans Matothèque.
+Code : `services/cles_acces.py`, `routers/auth.py` ; routes : [api.md](api.md).
+
+- **Adresse** : celle de `oidc_redirect_uri` (https). Changer de domaine rend toutes les clés inutilisables.
+  Par la route http du LAN, l'écran de connexion reste celui du SSO seul.
+- **Le NAS reste l'autorité** : pour ajouter une clé, session SSO de moins de 15 min ; pour s'en servir, une
+  connexion SSO dans les 30 derniers jours. Un refus du SSO (groupe retiré) coupe les clés à l'instant.
+- **Défis en base** (`webauthn_defis`) : 5 min, usage unique, liés au navigateur par cookie.
+
 ## Pièges connus
 
 - **Deux routes d'accès** (TLS / HTTP du LAN) : cookie `Secure` absent en HTTP, adresse de retour à

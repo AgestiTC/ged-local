@@ -21,7 +21,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from logger import get_logger
-from models.auth import OidcTentative, SessionAuth, Utilisateur
+from models.auth import DefiWebauthn, OidcTentative, SessionAuth, Utilisateur
 from services import acces, oidc_service, runtime_config
 from services.erreurs_metier import Indisponible, TropDeDemandes
 from services.oidc_service import OidcError
@@ -73,6 +73,38 @@ async def _utilisateur_par_sub(db: AsyncSession, emetteur: str, sub: str) -> Uti
         Utilisateur.emetteur == emetteur, Utilisateur.sub == sub))).scalar_one_or_none()
 
 
+async def purger_tentatives(db: AsyncSession, now) -> None:
+    """Efface les tentatives SSO et les défis de clés d'accès périmés (sans commit)."""
+    for table in (OidcTentative, DefiWebauthn):
+        await db.execute(delete(table).where(table.creee < now - TENTATIVE_TTL)
+                         .execution_options(synchronize_session=False))
+
+
+async def limiter_par_ip(db: AsyncSession, ip: str, now) -> None:
+    """
+    Limite de connexion PAR IP, commune au SSO et aux clés d'accès : une IP qui insiste n'écrit rien de plus et
+    ne bloque qu'ELLE-MÊME. Lève `TropDeDemandes` (429). Les périmés ont été purgés par l'appelant.
+    """
+    recentes = en_attente = 0
+    for table in (OidcTentative, DefiWebauthn):
+        recentes += (await db.execute(select(func.count()).select_from(table).where(
+            table.ip == ip, table.creee > now - FENETRE_IP))).scalar_one()
+        en_attente += (await db.execute(select(func.count()).select_from(table).where(
+            table.ip == ip))).scalar_one()
+    if recentes >= MAX_PAR_MINUTE_PAR_IP or en_attente >= MAX_TENTATIVES_PAR_IP:
+        await db.commit()
+        log.warning("Connexion : trop de tentatives depuis une adresse", ip=ip)
+        raise TropDeDemandes("Trop de tentatives de connexion depuis cette adresse, réessayez dans une minute.")
+
+
+def ouvrir_session(db: AsyncSession, user: Utilisateur, now, methode: str) -> str:
+    """La SEULE fabrique de session (SSO et clé d'accès) : ajoute la ligne, rend le jeton du cookie. Sans commit."""
+    jeton = oidc_service.nouveau_jeton()
+    db.add(SessionAuth(id=oidc_service.hacher_jeton(jeton), utilisateur_id=user.id, creee=now, methode=methode,
+                       derniere_activite=now, expire_max=now + timedelta(seconds=oidc_service.duree_max_s())))
+    return jeton
+
+
 async def demarrer_connexion(db: AsyncSession, ip: str, retour: str) -> tuple[str, str]:
     """
     Ouvre une tentative de connexion. Renvoie `(url du SSO, secret du navigateur)` : le routeur redirige
@@ -90,21 +122,12 @@ async def demarrer_connexion(db: AsyncSession, ip: str, retour: str) -> tuple[st
         raise Indisponible("SSO injoignable.") from None
 
     now = oidc_service.maintenant()
-    await db.execute(delete(OidcTentative).where(OidcTentative.creee < now - TENTATIVE_TTL)
-                     .execution_options(synchronize_session=False))
+    await purger_tentatives(db, now)
     await db.execute(delete(SessionAuth).where(
         (SessionAuth.expire_max < now)
         | (SessionAuth.derniere_activite < now - timedelta(seconds=oidc_service.inactivite_s())))
         .execution_options(synchronize_session=False))
-    # Limite PAR IP d'abord : une IP qui insiste n'écrit rien de plus et ne bloque que ELLE-MÊME.
-    recentes = (await db.execute(select(func.count()).select_from(OidcTentative).where(
-        OidcTentative.ip == ip, OidcTentative.creee > now - FENETRE_IP))).scalar_one()
-    en_attente_ip = (await db.execute(select(func.count()).select_from(OidcTentative).where(
-        OidcTentative.ip == ip))).scalar_one()
-    if recentes >= MAX_PAR_MINUTE_PAR_IP or en_attente_ip >= MAX_TENTATIVES_PAR_IP:
-        await db.commit()
-        log.warning("Connexion SSO : trop de tentatives depuis une adresse", ip=ip)
-        raise TropDeDemandes("Trop de tentatives de connexion depuis cette adresse, réessayez dans une minute.")
+    await limiter_par_ip(db, ip, now)
     en_cours = (await db.execute(select(func.count()).select_from(OidcTentative))).scalar_one()
     if en_cours >= MAX_TENTATIVES:
         await db.commit()
@@ -221,6 +244,7 @@ async def terminer_connexion(db: AsyncSession, *, code: str, state: str, error: 
         if connu is not None:
             await db.execute(delete(SessionAuth).where(SessionAuth.utilisateur_id == connu.id)
                              .execution_options(synchronize_session=False))
+            connu.derniere_connexion_sso = None   # ses clés d'accès ne valent plus rien avant un SSO accepté
             await db.commit()
             acces.invalider_utilisateur(connu.id)   # cache de session
             log.warning("Sessions supprimées : accès retiré", identifiant=connu.identifiant)
@@ -232,11 +256,10 @@ async def terminer_connexion(db: AsyncSession, *, code: str, state: str, error: 
     user.nom = oidc_service.texte_borne(claims.get("name")) or user.identifiant
     user.email = oidc_service.texte_borne(claims.get("email"))
     user.groupes, user.role, user.derniere_connexion = oidc_service.groupes_a_stocker(groupes), role, now
+    user.derniere_connexion_sso = now
     await db.flush()
 
-    jeton = oidc_service.nouveau_jeton()
-    db.add(SessionAuth(id=oidc_service.hacher_jeton(jeton), utilisateur_id=user.id, creee=now,
-                       derniere_activite=now, expire_max=now + timedelta(seconds=oidc_service.duree_max_s())))
+    jeton = ouvrir_session(db, user, now, "sso")
     await db.commit()
     acces.invalider_utilisateur(user.id)   # APRÈS le commit : rôle/groupes relus du SSO, le cache repart de la base
     log.info("Connexion SSO réussie", identifiant=user.identifiant, role=role)
