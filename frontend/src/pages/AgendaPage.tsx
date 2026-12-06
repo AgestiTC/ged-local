@@ -2,12 +2,12 @@
  * Page Agenda — l'agenda unique (plan mails/agenda, D5, 26/11/2026)
  * ================================================================
  * Tous les agendas réglés dans Paramètres › Agendas et contacts (Synology Calendar, abonnements iCal
- * comme un agenda Gmail) dans une seule vue mois / semaine, une couleur par agenda, filtrables d'un
+ * comme un agenda Gmail) dans une seule vue mois / semaine / jour, une couleur par agenda, filtrables d'un
  * clic. « Nouveau rendez-vous » écrit dans l'agenda Matothèque (Synology) : il apparaît sur le
  * téléphone (DAVx⁵ → Business Calendar) ; ses RDV s'y modifient et s'y suppriment aussi. Les autres
  * agendas sont en lecture seule ici, et les jalons des dossiers se modifient dans leur dossier.
  */
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { clsx } from 'clsx'
 import {
@@ -21,6 +21,7 @@ import {
 import { useToast } from '../components/common/Toast'
 import { confirmerTexte } from '../components/common/Confirmation'
 import RappelsVocaux from '../components/agenda/RappelsVocaux'
+import VueJour from '../components/agenda/VueJour'
 import Fenetre from '../components/common/Fenetre'
 import LienVersMail from '../components/mails/LienVersMail'
 import {
@@ -47,24 +48,27 @@ export default function AgendaPage() {
   const [synchro, setSynchro] = useState(false)
   const [rappels, setRappels] = useState(false)
   const [detail, setDetail] = useState<AgendaEvenement | null>(null)
-  const [nouveau, setNouveau] = useState<string | null>(null)     // jour pré-rempli « AAAA-MM-JJ »
+  const [nouveau, setNouveau] = useState<{ jour: string; heure?: string } | null>(null)     // « AAAA-MM-JJ », « HH:MM »
   const [enModif, setEnModif] = useState<AgendaEvenement | null>(null)
 
+  const dernierChargement = useRef(0)
   const { debut, fin } = useMemo(() => periode(vue, ref), [vue, ref])
 
   const chargerSources = useCallback(() =>
     agendaApi.sources().then(r => setSources(r.sources)).catch(e => toast.error(extractApiError(e))), [toast])
 
   const chargerEvenements = useCallback(async () => {
+    const numero = ++dernierChargement.current
     setChargement(true)
     try {
       const r = await agendaApi.evenements(debut, fin)
+      if (numero !== dernierChargement.current) return     // ‹ › cliqués vite : seule la dernière période compte
       setEvenements(r.evenements)
       setAvecAnniversaires(r.anniversaires)
     } catch (e) {
-      toast.error(extractApiError(e))
+      if (numero === dernierChargement.current) toast.error(extractApiError(e))
     } finally {
-      setChargement(false)
+      if (numero === dernierChargement.current) setChargement(false)
     }
   }, [debut, fin, toast])
 
@@ -145,7 +149,7 @@ export default function AgendaPage() {
         <span className="text-sm font-medium text-gray-700 capitalize min-w-[150px]">{libellePeriode(vue, ref)}</span>
         {chargement && <Loader2 size={14} className="animate-spin text-gray-400" />}
         <div className="flex rounded-md border border-gray-200 overflow-hidden text-xs">
-          {(['mois', 'semaine'] as Vue[]).map(v => (
+          {(['mois', 'semaine', 'jour'] as Vue[]).map(v => (
             <button key={v} type="button" onClick={() => setVue(v)} aria-pressed={vue === v}
               className={clsx('px-3 py-1.5 capitalize', vue === v ? 'bg-blue-600 text-white' : 'hover:bg-gray-50')}>{v}</button>
           ))}
@@ -162,7 +166,7 @@ export default function AgendaPage() {
           <Link to="/settings#set-dav" className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-md border border-gray-200 hover:bg-gray-50">
             <Settings size={13} /> Mes agendas
           </Link>
-          <button type="button" onClick={() => setNouveau(cleJour(new Date()))} disabled={!ecriture}
+          <button type="button" onClick={() => setNouveau({ jour: cleJour(vue === 'jour' ? ref : new Date()) })} disabled={!ecriture}
             title={ecriture ? `Dans « ${ecriture.libelle} »` : "Choisissez d'abord l'agenda Matothèque dans Paramètres"}
             className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-md bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50">
             <Plus size={13} /> Nouveau rendez-vous
@@ -197,58 +201,65 @@ export default function AgendaPage() {
       </div>
 
       <div className="flex-1 min-h-0 border border-gray-200 rounded-lg bg-white overflow-hidden flex flex-col">
-        <div className="grid grid-cols-7 border-b border-gray-100 text-[11px] text-gray-500 uppercase">
-          {entetes.map(n => <div key={n} className="px-2 py-1.5">{n}</div>)}
-        </div>
-        <div className={clsx('flex-1 min-h-0 grid grid-cols-7', vue === 'mois' ? 'grid-rows-6' : 'grid-rows-1')}>
-          {jours.map(j => {
-            const cle = cleJour(j)
-            const evs = duJour(visibles, j)
-            const max = vue === 'mois' ? 3 : 50
-            const horsMois = vue === 'mois' && j.getMonth() !== ref.getMonth()
-            return (
-              <div key={cle} className={clsx('group border-r border-b border-gray-100 min-h-0 flex flex-col p-1 gap-0.5',
-                horsMois && 'bg-gray-50/60', vue === 'semaine' ? 'overflow-y-auto' : 'overflow-hidden')}>
-                <div className="flex items-center justify-between">
-                  {vue === 'mois' && (
-                    <span className={clsx('text-xs w-6 h-6 flex items-center justify-center rounded-full',
-                      cle === aujourdhui ? 'bg-blue-600 text-white' : horsMois ? 'text-gray-400' : 'text-gray-700')}>
-                      {j.getDate()}
-                    </span>
-                  )}
-                  {ecriture && (
-                    <button type="button" onClick={() => setNouveau(cle)} aria-label={`Nouveau rendez-vous le ${cle}`}
-                      className="ml-auto opacity-0 group-hover:opacity-100 focus:opacity-100 text-gray-400 hover:text-blue-600 p-0.5">
-                      <Plus size={12} />
-                    </button>
-                  )}
-                </div>
-                {evs.slice(0, max).map(e => (
-                  <button key={e.id} type="button" onClick={() => setDetail(e)}
-                    className={clsx('text-left text-[11px] leading-tight rounded px-1 py-0.5 truncate shrink-0',
-                      e.journee ? 'text-white' : 'text-gray-800 hover:bg-gray-100')}
-                    style={e.journee ? { backgroundColor: e.couleur } : undefined} title={`${plage(e)} · ${e.titre}`}>
-                    {!e.journee && <span className="inline-block w-1.5 h-1.5 rounded-full mr-1 align-middle" style={{ backgroundColor: e.couleur }} />}
-                    {!e.journee && <span className="text-gray-500 mr-1">{plage(e).split(' – ')[0]}</span>}
-                    {e.titre}
-                  </button>
-                ))}
-                {evs.length > max && (
-                  <button type="button" onClick={() => { setVue('semaine'); setRef(j) }}
-                    className="text-[10px] text-blue-600 hover:underline text-left px-1">
-                    +{evs.length - max} autre{evs.length - max > 1 ? 's' : ''}
-                  </button>
-                )}
-              </div>
-            )
-          })}
-        </div>
+        {vue === 'jour' ? (
+          <VueJour jour={ref} evenements={visibles} onOuvrir={setDetail}
+            onNouveau={ecriture ? heure => setNouveau({ jour: cleJour(ref), heure }) : undefined} />
+        ) : (
+          <>
+            <div className="grid grid-cols-7 border-b border-gray-100 text-[11px] text-gray-500 uppercase">
+              {entetes.map(n => <div key={n} className="px-2 py-1.5">{n}</div>)}
+            </div>
+            <div className={clsx('flex-1 min-h-0 grid grid-cols-7', vue === 'mois' ? 'grid-rows-6' : 'grid-rows-1')}>
+              {jours.map(j => {
+                const cle = cleJour(j)
+                const evs = duJour(visibles, j)
+                const max = vue === 'mois' ? 3 : 50
+                const horsMois = vue === 'mois' && j.getMonth() !== ref.getMonth()
+                return (
+                  <div key={cle} className={clsx('group border-r border-b border-gray-100 min-h-0 flex flex-col p-1 gap-0.5',
+                    horsMois && 'bg-gray-50/60', vue === 'semaine' ? 'overflow-y-auto' : 'overflow-hidden')}>
+                    <div className="flex items-center justify-between">
+                      {vue === 'mois' && (
+                        <span className={clsx('text-xs w-6 h-6 flex items-center justify-center rounded-full',
+                          cle === aujourdhui ? 'bg-blue-600 text-white' : horsMois ? 'text-gray-400' : 'text-gray-700')}>
+                          {j.getDate()}
+                        </span>
+                      )}
+                      {ecriture && (
+                        <button type="button" onClick={() => setNouveau({ jour: cle })} aria-label={`Nouveau rendez-vous le ${cle}`}
+                          className="ml-auto opacity-0 group-hover:opacity-100 focus:opacity-100 text-gray-400 hover:text-blue-600 p-0.5">
+                          <Plus size={12} />
+                        </button>
+                      )}
+                    </div>
+                    {evs.slice(0, max).map(e => (
+                      <button key={e.id} type="button" onClick={() => setDetail(e)}
+                        className={clsx('text-left text-[11px] leading-tight rounded px-1 py-0.5 truncate shrink-0',
+                          e.journee ? 'text-white' : 'text-gray-800 hover:bg-gray-100')}
+                        style={e.journee ? { backgroundColor: e.couleur } : undefined} title={`${plage(e)} · ${e.titre}`}>
+                        {!e.journee && <span className="inline-block w-1.5 h-1.5 rounded-full mr-1 align-middle" style={{ backgroundColor: e.couleur }} />}
+                        {!e.journee && <span className="text-gray-500 mr-1">{plage(e).split(' – ')[0]}</span>}
+                        {e.titre}
+                      </button>
+                    ))}
+                    {evs.length > max && (
+                      <button type="button" onClick={() => { setVue('semaine'); setRef(j) }}
+                        className="text-[10px] text-blue-600 hover:underline text-left px-1">
+                        +{evs.length - max} autre{evs.length - max > 1 ? 's' : ''}
+                      </button>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          </>
+        )}
       </div>
 
       {detail && <DetailEvenement e={detail} onFermer={() => setDetail(null)} onSupprimer={() => supprimer(detail)}
         onModifier={() => { setEnModif(detail); setDetail(null) }} />}
       {nouveau && ecriture && (
-        <FormulaireRendezVous jour={nouveau} agenda={ecriture.libelle} onFermer={() => setNouveau(null)}
+        <FormulaireRendezVous jour={nouveau.jour} heure={nouveau.heure} agenda={ecriture.libelle} onFermer={() => setNouveau(null)}
           onFini={async () => { setNouveau(null); await chargerEvenements() }} />
       )}
       {enModif && (
@@ -331,11 +342,11 @@ function Participants({ e }: { e: AgendaEvenement }) {
   )
 }
 
-function FormulaireRendezVous({ jour, existant, agenda, onFermer, onFini }: {
-  jour: string; existant?: AgendaEvenement; agenda: string; onFermer: () => void; onFini: () => void
+function FormulaireRendezVous({ jour, heure, existant, agenda, onFermer, onFini }: {
+  jour: string; heure?: string; existant?: AgendaEvenement; agenda: string; onFermer: () => void; onFini: () => void
 }) {
   const toast = useToast()
-  const [v, setV] = useState<ValeursRdv>(() => valeursRdv(jour, existant))
+  const [v, setV] = useState<ValeursRdv>(() => valeursRdv(jour, existant, heure))
   const [envoi, setEnvoi] = useState(false)
   const maj = (cle: keyof ValeursRdv) => (e: { target: { value: string } }) => setV(x => ({ ...x, [cle]: e.target.value }))
   const majJour = (e: { target: { value: string } }) => setV(x => changerJour(x, e.target.value))
