@@ -14,8 +14,9 @@ from fakes.depot_memoire import DepotMemoire
 from sqlalchemy import select
 
 from models.plan_classement import PlanProposition
-from routers.inventaire import _proposition_json
-from services.rangement import deplacements, plan, plex, service, titres_episodes as te
+from routers.inventaire_plan import _proposition_json
+from services.rangement import deplacements, plan, plex, service
+from services.rangement import titres_episodes as te
 from services.rangement.exclusions import Exclusions
 from services.rangement.scan import Scanner
 

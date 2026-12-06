@@ -22,10 +22,11 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import httpx
 import pytest
 import pytest_asyncio
-from services.erreurs_metier import ErreurMetier
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker
+
+from services.erreurs_metier import ErreurMetier
 
 URL_LISTE = "http://aiguilleur.test/modeles/externes"
 BASE_AIGUILLEUR = "http://aiguilleur.test:21450"
@@ -805,6 +806,7 @@ class TestDelaisEtReseau:
     @pytest.mark.asyncio
     async def test_delai_total_non_flux_504(self):
         import asyncio
+
         from services.ollama_service import ErreurGeco, OllamaService
 
         async def lent(request):
@@ -929,7 +931,7 @@ class TestErreursAiguilleur:
     @pytest.mark.asyncio
     async def test_defauts_de_matotheque_journalises_en_erreur(self):
         from services.ollama_service import ErreurGeco
-        with patch("services.ollama_service.log") as log, \
+        with patch("services.ollama_erreurs.log") as log, \
                 _faux_client(lambda r: httpx.Response(403, json={"code": "sortie_non_demandee"})):
             with pytest.raises(ErreurGeco):
                 await _generer("Q")
@@ -1012,6 +1014,7 @@ class TestBarrieres:
     @pytest.mark.asyncio
     async def test_la_marque_est_copiee_dans_les_taches_creees(self, mode_geco, journal):
         import asyncio
+
         from services.ollama_service import OllamaService, sortie_geco_autorisee
         vues = []
         service = OllamaService(base_url=BASE_AIGUILLEUR)
@@ -1516,7 +1519,11 @@ class TestErreurGecoNonAvalee:
 
     @pytest.mark.asyncio
     async def test_deduire_colonnes_synthese_fiche_grille_recommandation(self):
-        from services.compare_service import _analyser_groupe, _deduire_colonnes, _synthetiser_ecarts
+        from services.compare_service import (
+            _analyser_groupe,
+            _deduire_colonnes,
+            _synthetiser_ecarts,
+        )
         from services.fiches_candidats import rediger_fiche
         from services.ollama_service import ErreurGeco
         from services.recommandation_comparatif import recommander
@@ -1569,6 +1576,7 @@ class TestErreurGecoNonAvalee:
     @pytest.mark.asyncio
     async def test_extraire_faits_borne_a_4_et_annule_au_premier_refus(self):
         import asyncio
+
         from services import qa_service
         from services.ollama_service import ErreurGeco, erreur_http_geco
         en_vol = 0
@@ -1778,6 +1786,7 @@ class TestAuthentificationEtRoleDeLEcriture:
     def test_ecriture_geco_refusee_pendant_une_suspension(self, monkeypatch):
         """Suspension de secours : pas d'activation, meme avec la session d'un administrateur."""
         from datetime import datetime, timezone
+
         from routers import system
         monkeypatch.setattr(system.oidc_service, "auth_active", lambda: True)
         admin = SimpleNamespace(role="admin")
@@ -1795,7 +1804,7 @@ class TestTagsSansGeco:
         from services.ollama_service import OllamaService
         tags = {"models": [{"name": "llama3.1:latest", "size": 1}, {"name": GECO, "size": 1},
                            {"name": "GECO/x", "size": 1}]}
-        with _faux_client(lambda r: _json(tags)), patch("services.ollama_service.log") as log:
+        with _faux_client(lambda r: _json(tags)), patch("services.ollama_modeles.log") as log:
             service = OllamaService(base_url=BASE_AIGUILLEUR)
             assert await service.list_models() == ["llama3.1:latest"]
             assert [m["name"] for m in await service.list_models_detailed()] == ["llama3.1:latest"]

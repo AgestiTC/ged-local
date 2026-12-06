@@ -15,6 +15,7 @@ import importlib
 
 MODULES_HANDLERS: tuple[str, ...] = (
     "services.job_handlers",        # extraction, ia_*, presentation, fill_template…
+    "services.job_handlers_scan",    # scan_capture, scan_finaliser, scan_proposition*, scan_ranger
     "services.connector_jobs",      # index_connector
     "services.regroupement_jobs",   # analyse_regroupement
     "services.compare_jobs",        # comparatif

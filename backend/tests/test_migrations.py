@@ -197,7 +197,7 @@ async def main():
     async with moteur.connect() as c:
         sortie["nb_apres_second_init"] = await un(c, "SELECT count(*) FROM schema_migrations")
 
-    # Base « v1.302.0 » simulée : schéma complet, registre vide → les 13 migrations rejouent sans toucher au schéma.
+    # Base « v1.302.0 » simulée : schéma complet, registre vide → les 15 migrations rejouent sans toucher au schéma.
     async with moteur.begin() as c:
         await c.execute(text("DELETE FROM schema_migrations"))
     vus = []
@@ -324,29 +324,138 @@ def test_postgres_base_vide_puis_v1_302_simulee(base_postgres_jetable):
     s = json.loads([l for l in r.stdout.splitlines() if l.startswith("SORTIE:")][-1][len("SORTIE:"):])
     noms = [m.NOM for m in migrations.lister()]
 
-    # Base vide → create_all + 13 migrations = schéma complet.
-    assert s["registrees"] == sorted(noms) and len(noms) == 14
+    # Base vide → create_all + 15 migrations = schéma complet.
+    assert s["registrees"] == sorted(noms) and len(noms) == 15
     assert s["manquantes"] == []
     assert s["tsv_documents"] and s["tsv_meta"] and s["trigger"] and s["tables_inv"]
     assert s["index"] == ["idx_documents_chemin_motif", "idx_documents_tsv", "idx_jobs_created", "idx_meta_tsv"]
     assert s["checks"] == ["documents_source_check", "documents_statut_check", "jobs_statut_check",
                            "templates_type_check"]
     # Second démarrage : rien à rejouer.
-    assert s["second_passage"] == [] and s["nb_apres_second_init"] == 14
+    assert s["second_passage"] == [] and s["nb_apres_second_init"] == 15
 
-    # « v1.302.0 simulée » : les 13 rejouent, sans AUCUN ALTER / CREATE INDEX / DROP.
+    # « v1.302.0 simulée » : les 15 rejouent, sans AUCUN ALTER / CREATE INDEX / DROP.
     assert s["rejouees"] == sorted(noms)
     assert s["ddl_rejoue"] == []
     # Chaque migration, rejouée, ne fait aucun DDL.
     assert s["ddl_second"] == {}
-    # Verrou tenu par un autre : on saute sans lever ; une fois libéré, les 14 passent.
-    assert s["verrou_tenu"] == [] and s["apres_liberation"] == 14
+    # Verrou tenu par un autre : on saute sans lever ; une fois libéré, les 15 passent.
+    assert s["verrou_tenu"] == [] and s["apres_liberation"] == 15
     # Remplissage tsv borné : budget 0 → reporté (non enregistré, lignes encore sans tsv), puis terminé.
     assert s["budget_zero"] == [] and s["sans_tsv_apres_budget_zero"] == 1 and not s["enregistree_apres_budget_zero"]
     assert s["budget_normal"] == ["0011_metadonnees_ia_tsv"] and s["sans_tsv_final"] == 0
     # Base ancienne : tout ce qui manquait est rétabli.
-    assert s["ancienne_rejouees"] == 14
+    assert s["ancienne_rejouees"] == 15
     assert all(s["restaure"].values()), s["restaure"]
+
+
+# ─── Base vide SANS init-db.sql (étape 14 bis) ────────────────────────────────────────────────
+# `scripts/init-db.sql` ne crée plus que les extensions : `create_all` + migrations doivent donner TOUT le
+# reste. La liste ci-dessous vient d'un `pg_dump --schema-only` d'une base initialisée AVEC l'ancien script,
+# comparé à une base sans (tables, colonnes, index, déclencheurs, contraintes CHECK).
+
+SCENARIO_SANS_INIT = r'''
+import asyncio, json
+from sqlalchemy import text
+import database
+
+async def lire(c, sql):
+    return sorted(str(r[0]) for r in await c.execute(text(sql)))
+
+async def main():
+    async with database.engine.begin() as c:
+        await c.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
+        await c.execute(text("CREATE EXTENSION IF NOT EXISTS pg_trgm"))
+    await database.init_db()
+    s = {}
+    async with database.engine.connect() as c:
+        s["tables"] = await lire(c, "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'")
+        s["colonnes"] = await lire(c, "SELECT table_name || '.' || column_name FROM information_schema.columns WHERE table_schema = 'public'")
+        s["index"] = await lire(c, "SELECT indexname FROM pg_indexes WHERE schemaname = 'public'")
+        s["triggers"] = await lire(c, "SELECT tgname FROM pg_trigger WHERE NOT tgisinternal")
+        s["checks"] = await lire(c, "SELECT conname FROM pg_constraint WHERE contype = 'c' AND connamespace = 'public'::regnamespace")
+        s["fonctions"] = await lire(c, "SELECT proname FROM pg_proc WHERE pronamespace = 'public'::regnamespace")
+        s["type_embedding"] = (await c.execute(text("SELECT udt_name FROM information_schema.columns WHERE table_name = 'embeddings' AND column_name = 'embedding'"))).scalar()
+    async with database.engine.connect() as c:
+        s["checks_valides"] = bool((await c.execute(text("SELECT bool_and(convalidated) FROM pg_constraint WHERE conname IN ('metadonnees_ia_niveau_confidentialite_check','prompts_presets_categorie_check')"))).scalar())
+    # Le déclencheur updated_at joue sur un UPDATE en SQL direct (ce que l'ORM ne couvre pas).
+    async with database.engine.begin() as c:
+        await c.execute(text("INSERT INTO documents (id, chemin, nom, extension, hash_sha256, statut, source, updated_at) "
+                             "VALUES (gen_random_uuid(), '/fictif/a', 'a', 'txt', 'h1', 'pending', 'upload', '2000-01-01')"))
+        await c.execute(text("UPDATE documents SET nom = 'b'"))
+        s["updated_at_rafraichi"] = bool((await c.execute(text("SELECT updated_at > '2001-01-01' FROM documents"))).scalar())
+    async with database.engine.begin() as c:
+        # Les CHECK posés par la migration 0015 refusent une valeur hors liste.
+        try:
+            async with c.begin_nested():
+                await c.execute(text("INSERT INTO prompts_presets (id, nom, prompt_text, categorie) VALUES (gen_random_uuid(), 'x', 'y', 'inconnue')"))
+            s["check_prompts"] = "accepte"
+        except Exception:
+            s["check_prompts"] = "refuse"
+    print("SORTIE:" + json.dumps(s))
+    await database.engine.dispose()
+
+asyncio.run(main())
+'''
+
+TABLES_DE_BASE = {"documents", "metadonnees_ia", "embeddings", "versions", "templates", "prompts_presets", "jobs",
+                  "dossiers_surveilles"}
+COLONNES_DE_BASE = {
+    "documents.id", "documents.chemin", "documents.nom", "documents.extension", "documents.type_mime",
+    "documents.hash_sha256", "documents.taille_octets", "documents.date_import",
+    "documents.date_modification_fichier", "documents.date_derniere_extraction", "documents.texte_extrait",
+    "documents.tika_metadata", "documents.statut", "documents.erreur", "documents.source",
+    "documents.created_at", "documents.updated_at", "documents.tsv",
+    "metadonnees_ia.document_id", "metadonnees_ia.categorie", "metadonnees_ia.sous_categorie",
+    "metadonnees_ia.tags", "metadonnees_ia.resume", "metadonnees_ia.langue", "metadonnees_ia.entites",
+    "metadonnees_ia.mots_cles", "metadonnees_ia.niveau_confidentialite", "metadonnees_ia.modele_utilise",
+    "embeddings.document_id", "embeddings.chunk_index", "embeddings.chunk_text", "embeddings.embedding",
+    "embeddings.modele_embedding", "versions.numero_version", "versions.hash_sha256", "versions.diff_resume",
+    "versions.chemin_archive", "templates.type", "templates.champs", "prompts_presets.prompt_text",
+    "prompts_presets.categorie", "jobs.type", "jobs.statut", "jobs.parametres", "jobs.resultat",
+    "jobs.essais", "jobs.pas_avant", "dossiers_surveilles.chemin", "dossiers_surveilles.intervalle_scan_secondes",
+}
+INDEX_DE_BASE = {
+    "idx_documents_hash", "idx_documents_chemin", "idx_documents_statut",   # nom_trgm et meta_tags : INDEX_LOURDS (worker)
+    "idx_documents_tsv", "idx_meta_categorie", "idx_embeddings_document",
+    "idx_versions_document", "idx_jobs_statut", "idx_jobs_type",
+}
+CHECKS_DE_BASE = {"documents_statut_check", "documents_source_check", "templates_type_check", "jobs_statut_check",
+                  "metadonnees_ia_niveau_confidentialite_check", "prompts_presets_categorie_check"}
+
+
+def test_postgres_base_vide_sans_init_db_sql(base_postgres_jetable):
+    env = {**os.environ, "DATABASE_URL": base_postgres_jetable, "PYTHONPATH": str(RACINE)}
+    r = subprocess.run([sys.executable, "-c", SCENARIO_SANS_INIT], cwd=RACINE, env=env, capture_output=True,
+                       text=True, timeout=300)
+    assert r.returncode == 0, (r.stdout + r.stderr)[-4000:]
+    s = json.loads([l for l in r.stdout.splitlines() if l.startswith("SORTIE:")][-1][len("SORTIE:"):])
+    assert TABLES_DE_BASE <= set(s["tables"])
+    assert COLONNES_DE_BASE <= set(s["colonnes"]), sorted(COLONNES_DE_BASE - set(s["colonnes"]))
+    assert INDEX_DE_BASE <= set(s["index"]), sorted(INDEX_DE_BASE - set(s["index"]))
+    assert {"documents_updated_at", "templates_updated_at", "trg_meta_tsv"} <= set(s["triggers"])
+    assert CHECKS_DE_BASE <= set(s["checks"]), sorted(CHECKS_DE_BASE - set(s["checks"]))
+    assert "update_updated_at" in s["fonctions"]
+    assert s["type_embedding"] == "halfvec"
+    assert s["checks_valides"] is True
+    assert s["updated_at_rafraichi"] is True
+    assert s["check_prompts"] == "refuse"
+
+
+def test_init_db_sql_ne_cree_que_les_extensions():
+    """`scripts/init-db.sql` amorce seulement les extensions : le schéma est tenu par les modèles et les migrations."""
+    chemin = None
+    for parent in Path(__file__).resolve().parents:
+        if (parent / "scripts" / "init-db.sql").exists():
+            chemin = parent / "scripts" / "init-db.sql"
+            break
+    if chemin is None:
+        pytest.skip("scripts/init-db.sql absent de l'image de test")
+    instructions = [re.sub(r"--[^\n]*", "", bloc).strip() for bloc in chemin.read_text(encoding="utf-8").split(";")]
+    instructions = [i for i in instructions if i]
+    assert instructions, "init-db.sql ne crée plus rien"
+    for i in instructions:
+        assert re.match(r"CREATE EXTENSION IF NOT EXISTS", i, re.I), f"init-db.sql doit rester aux extensions : {i[:60]}"
 
 
 # ─── Verrou global et catalogue illisible (SQLite, connexion factice) ─────────────────────

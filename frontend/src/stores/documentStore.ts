@@ -13,14 +13,15 @@ interface DocumentState {
   /** Sélection de la page Créer (rapport). Fusion avec gedSelectionStore écartée : voir plan étape 9. */
   selectedIds: Set<string>
   /**
-   * Métadonnées des documents cochés depuis l'ARBRE (page Créer). Sans ce registre, tout calcul basé
-   * sur la sélection (estimation du contexte…) voyait « 0 document » alors que plusieurs
-   * étaient cochés. Alimenté à la sélection, jamais purgé (quelques octets par entrée).
+   * Métadonnées des documents vus dans l'ARBRE (page Créer), cochés ou non : chaque niveau chargé enregistre
+   * tous ses fichiers, et cocher un dossier entier ou un résultat de recherche enregistre ceux-là. Sans ce
+   * registre, tout calcul basé sur la sélection (estimation du contexte…) voyait « 0 document ». Indexé par
+   * IDENTIFIANT, donc indépendant du niveau affiché ; une longueur de texte `null` = inconnue. Jamais purgé (quelques octets par entrée).
    */
-  metaSelection: Record<string, { nom: string; taille_octets?: number; texte_longueur?: number }>
+  metaSelection: Record<string, { nom: string; taille_octets?: number | null; texte_longueur?: number | null }>
 
   /** Mémorise les métadonnées des documents cochés (picker en arbre). */
-  memoriserMeta: (docs: Array<{ id: string; nom: string; taille_octets?: number; texte_longueur?: number }>) => void
+  memoriserMeta: (docs: Array<{ id: string; nom: string; taille_octets?: number | null; texte_longueur?: number | null }>) => void
   selectDocument: (id: string) => void
   deselectDocument: (id: string) => void
   selectMany: (ids: string[]) => void
@@ -37,7 +38,15 @@ export const useDocumentStore = create<DocumentState>((set, get) => ({
 
   memoriserMeta: (docs) => set(s => {
     const next = { ...s.metaSelection }
-    for (const d of docs) next[d.id] = { nom: d.nom, taille_octets: d.taille_octets, texte_longueur: d.texte_longueur }
+    for (const d of docs) {
+      // Une entrée plus pauvre (liste sans longueur de texte) n'efface pas ce qu'on savait déjà du document.
+      const avant = next[d.id]
+      next[d.id] = {
+        nom: d.nom,
+        taille_octets: d.taille_octets ?? avant?.taille_octets,
+        texte_longueur: d.texte_longueur ?? avant?.texte_longueur,
+      }
+    }
     return { metaSelection: next }
   }),
 

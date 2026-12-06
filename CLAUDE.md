@@ -212,7 +212,7 @@ matothèque/   (repo AgestiTC/ged-local · marque « Matothèque » · images do
 
 ## 🗄️ Schéma de base de données
 
-**Source de vérité** : `backend/models/` (SQLAlchemy) et `scripts/init-db.sql` (8 tables de départ). Il n'y a pas
+**Source de vérité** : `backend/models/` (SQLAlchemy, `create_all`) et `backend/migrations/` (0001 à 0015) ; `scripts/init-db.sql` ne crée plus que les extensions (`vector`, `pg_trgm`). Il n'y a pas
 de DDL à recopier ici. Au démarrage, `database.init_db` crée les tables manquantes (`create_all`) puis joue, une
 fois chacune, les **migrations numérotées** de `backend/migrations/` (`NNNN_description.py`, registre = table
 `schema_migrations`, verrou d'avis global, verrou court et report plutôt que blocage). Pour changer le schéma :
@@ -321,7 +321,7 @@ métier). Concurrence par classe (`gpu`, `io`, `fond`). L'état vit en base, jam
 ## ⚙️ Services et déploiement (Docker Compose)
 
 Services de `docker-compose.yml` (compose de référence) : `init` (busybox : crée les dossiers de stockage, uid 10001),
-`postgres` (`pgvector/pgvector:pg16`, `scripts/init-db.sql` au premier démarrage), `tika` (`apache/tika:4.0.0-full`,
+`postgres` (`pgvector/pgvector:pg16`, `scripts/init-db.sql` = extensions seulement, au premier démarrage), `tika` (`apache/tika:4.0.0-full`,
 OCR fra+eng), `clamav` (antivirus), `backend` (FastAPI, `RUN_WORKER` réglable), `worker` (`python worker.py`) et
 `frontend` (nginx). `docker-compose.proxmox.yml` reprend ces services sans `init`, avec le mot de passe DB en fichier
 secret et ClamAV désactivé par défaut (profil `antivirus`).

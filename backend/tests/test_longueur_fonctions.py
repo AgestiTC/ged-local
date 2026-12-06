@@ -16,12 +16,6 @@ EXCLUS = {"services/prompts.py", "services/dossier_seed.py"}
 
 # nom de fichier -> nombre de lignes actuel
 TOLERES_FICHIERS: dict[str, int] = {
-    "routers/emploi_domicile_visites.py": 805,
-    "routers/inventaire.py": 908,
-    "services/extraction.py": 1336,
-    "services/grille_analyse.py": 943,
-    "services/job_handlers.py": 920,
-    "services/ollama_service.py": 1094,
 }
 
 # "fichier::fonction" -> nombre de lignes actuel

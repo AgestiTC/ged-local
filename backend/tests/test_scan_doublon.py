@@ -15,7 +15,8 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from models.document import Document
 from models.scan import Scan, ScanProfil
-from services import job_handlers, job_worker as jw, runtime_config
+from services import job_handlers_scan, runtime_config
+from services import job_worker as jw
 from services import scan_doublon as sd
 from services import scan_proposition as sp
 from services.job_worker import JobContext
@@ -102,7 +103,7 @@ async def test_sans_postgresql_ni_chercheur_rien(db_session):
 @pytest_asyncio.fixture
 async def fabrique(test_engine):
     f = async_sessionmaker(test_engine, expire_on_commit=False)
-    with patch.object(job_handlers, "AsyncSessionLocal", f), patch.object(jw, "AsyncSessionLocal", f):
+    with patch.object(job_handlers_scan, "AsyncSessionLocal", f), patch.object(jw, "AsyncSessionLocal", f):
         yield f
 
 

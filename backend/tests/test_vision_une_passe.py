@@ -9,7 +9,7 @@ from unittest.mock import AsyncMock, MagicMock
 import httpx
 import pytest
 
-from services import extraction
+from services import extraction, extraction_ocr
 from services.extraction import ExtractionService
 
 
@@ -43,7 +43,7 @@ def image(tmp_path):
 def pdf_de(monkeypatch, tmp_path):
     """Un PDF fictif dont la rastérisation rend N pages (octets bidon, rien n'est lu)."""
     def fabrique(n: int):
-        monkeypatch.setattr(extraction, "_rasteriser_pdf",
+        monkeypatch.setattr(extraction_ocr, "_rasteriser_pdf",
                             lambda chemin, max_pages: [f"page{i}".encode() for i in range(min(n, max_pages))])
         f = tmp_path / "scan-fictif.pdf"
         f.write_bytes(b"%PDF fictif")

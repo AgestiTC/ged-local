@@ -6,6 +6,31 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.306.0] — 2026-12-06 — Arbre des documents en SQL, derniers monolithes découpés
+
+### Corrigé
+- **Créer › Parcourir : cocher un dossier ne prend plus ses voisins.** Cocher « Dossier 1 » sélectionnait aussi
+  « Dossier 10 » à « Dossier 19 », qui partaient dans le contexte du rapport (défaut ancien, trouvé en relecture).
+- **Estimation de génération** juste après navigation dans l'arbre et après avoir coché un dossier entier ; une
+  longueur de texte inconnue n'est plus comptée pour zéro (repli sur la taille, mention « approx. »).
+
+### Changé
+- **L'arbre « Parcourir » est calculé par PostgreSQL** : chaque niveau est agrégé en base au lieu de rapatrier
+  les 229 000 chemins dans le backend. Dossier profond : moins d'une milliseconde mesurée ; racine : environ
+  0,2 s pour 200 000 documents, sans transfert.
+- **Plafonds affichés** : 2 000 fichiers par niveau (« … et d'autres fichiers »), 20 000 pour « cocher tout le
+  dossier » (avertissement, les 20 000 premiers sont cochés).
+- **Plus aucun fichier backend au-dessus de 800 lignes** : extraction, client Ollama, grille d'analyse, handlers
+  de jobs, routeurs inventaire et visites découpés à comportement identique (les 51 types de jobs et les
+  507 routes sont figés par des tests).
+- **`scripts/init-db.sql` ne crée plus que les extensions** : le schéma d'une base neuve vient des modèles et des
+  migrations (0015 reprend fonction et déclencheurs `updated_at` et deux contraintes). Vérifié sur PostgreSQL :
+  une base vide sans le script est conforme, et une base existante comme la prod n'est pas touchée.
+
+### Après déploiement
+- Rien à faire. La migration 0015 ne fait aucun DDL sur la base de prod (objets déjà présents) ; l'index
+  `idx_meta_tags`, déjà présent, est vérifié par le worker sans reconstruction.
+
 ## [v1.305.0] — 2026-12-06 — Les « bis » de l'épic : sorties réseau épinglées, une seule modale, couches nettes
 
 ### Sécurité (2 bis, 3 bis)

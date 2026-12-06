@@ -61,6 +61,9 @@ export interface ListDocumentsResponse {
   documents: Document[]
 }
 
+/** Un fichier de la liste à plat (« cocher tout le dossier ») : de quoi estimer le contexte sans relire l'arbre. */
+export interface FichierPlat { id: string; nom: string; taille_octets?: number | null; texte_longueur?: number | null }
+
 export interface TreeNode { chemin: string; nom: string; nb: number }
 export interface TreeFile {
   id: string; nom: string; extension: string; statut: string; taille_octets?: number; chemin: string
@@ -69,7 +72,7 @@ export interface TreeFile {
   /** Porte du texte extrait → utilisable comme matière d'un rapport. Faux = média/scan sans texte. */
   exploitable?: boolean
   /** Nombre de caractères extraits — base HONNÊTE de l'estimation du contexte (≠ taille du fichier). */
-  texte_longueur?: number
+  texte_longueur?: number | null
 }
 
 /** Compteurs d'un dossier de la GED (explorateur de dossiers). */
@@ -117,7 +120,7 @@ export const documentsApi = {
 
   // Arbre de dossiers des documents indexés (chargement paresseux). prefixe='' = racines.
   tree: (prefixe = '', texte = true) =>
-    apiClient.get<{ prefixe: string; dossiers: TreeNode[]; fichiers: TreeFile[] }>(
+    apiClient.get<{ prefixe: string; dossiers: TreeNode[]; fichiers: TreeFile[]; tronque?: boolean }>(
       '/documents/tree', { params: { prefixe, texte } }
     ).then(r => r.data),
 
@@ -130,9 +133,13 @@ export const documentsApi = {
 
   // Tous les fichiers sous un préfixe (récursif) → « cocher tout le dossier ».
   treeFlat: (prefixe: string, texte = true) =>
-    apiClient.get<{ prefixe: string; fichiers: Array<{ id: string; nom: string }> }>(
+    documentsApi.treeFlatComplet(prefixe, texte).then(r => r.fichiers),
+
+  /** Idem, avec `tronque` : vrai quand le dossier dépasse le plafond serveur (20 000) et que la liste est coupée. */
+  treeFlatComplet: (prefixe: string, texte = true) =>
+    apiClient.get<{ prefixe: string; fichiers: Array<FichierPlat>; tronque?: boolean }>(
       '/documents/tree', { params: { prefixe, texte, flat: true } }
-    ).then(r => r.data.fichiers),
+    ).then(r => ({ fichiers: r.data.fichiers, tronque: !!r.data.tronque })),
 
   // Relance l'IA (tâche durable) → renvoie un job_id à suivre via jobsApi.
   // `route` indique l'aiguillage backend : 'enrich' (texte) ou 'analyze' (média/scan → OCR vision).

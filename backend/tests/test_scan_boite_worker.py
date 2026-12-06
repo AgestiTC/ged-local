@@ -62,5 +62,8 @@ async def test_rattachement_apres_synchro_ne_leve_jamais(monkeypatch):
 
 def test_les_handlers_de_synchro_et_de_capture_rattachent():
     import pathlib
-    src = (pathlib.Path(__file__).resolve().parent.parent / "services/job_handlers.py").read_text(encoding="utf-8")
+    services = pathlib.Path(__file__).resolve().parent.parent / "services"
+    # le handler de capture vit dans job_handlers_scan.py depuis le découpage (étape 14 bis)
+    src = "".join((services / f).read_text(encoding="utf-8")
+                  for f in ("job_handlers.py", "job_handlers_scan.py"))
     assert src.count("rattacher_boite_en_tache_de_fond") >= 2

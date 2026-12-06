@@ -15,6 +15,7 @@ from sqlalchemy import select
 
 from models.job import Job
 from routers import inventaire as routeur
+from routers import inventaire_plan, inventaire_rangement
 from services import job_worker, runtime_config
 from services.rangement import jobs, reglages, service
 from services.rangement.erreurs import InventaireRefus
@@ -270,9 +271,10 @@ async def test_reglages_lus_et_ecrits(client, monkeypatch):
 
 def test_le_routeur_ne_lit_jamais_le_disque():
     """Garde-fou : le NAS n'est monté que dans le worker. Le routeur ne doit pas l'interroger."""
-    source = Path(routeur.__file__).read_text(encoding="utf-8")
-    for interdit in ("os.path.isdir", "os.scandir", "os.path.realpath", "open("):
-        assert interdit not in source
+    for module in (routeur, inventaire_plan, inventaire_rangement):   # découpé en trois fichiers (étape 14 bis)
+        source = Path(module.__file__).read_text(encoding="utf-8")
+        for interdit in ("os.path.isdir", "os.scandir", "os.path.realpath", "open("):
+            assert interdit not in source
 
 
 async def test_un_autre_nas_monte_dedans_est_son_propre_emplacement(depot, nas):
