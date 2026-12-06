@@ -6,6 +6,16 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.308.0] — 2026-12-06 — CSP bloquante, HSTS
+
+### Sécurité
+- **La politique de contenu (CSP) bloque désormais** au lieu d'observer : scripts étrangers, `eval`, images hors
+  application et wiki. Contrôlé sur l'image réelle (27 pages sans violation) et sur les images des 219 pages du wiki
+  (toutes sur `wiki.agesti.fr`). Les blocages sont journalisés (`csp_violation`).
+- **HSTS** (180 jours) sur la route HTTPS seulement, posé par le nginx de l'application : le proxy partagé n'est pas
+  touché et la route LAN en HTTP reste utilisable. Ni sous-domaines, ni préchargement.
+- **Prod** : `storage/.secret.key` retiré du stockage ; la clé ne vit plus que dans le secret Docker.
+
 ## [v1.307.0] — 2026-12-06 — Agenda : vue « Jour »
 
 ### Ajouté

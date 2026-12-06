@@ -44,10 +44,6 @@ def _bloc(txt: str, debut: int) -> str:
 
 def _entetes(bloc: str) -> dict[str, str]:
     h = {m.group(1).lower(): m.group(2) for m in re.finditer(r"add_header\s+(\S+)\s+(\"[^\"]*\"|'[^']*'|\S+)", bloc)}
-    # La CSP peut être posée en mode observation (Report-Only, première livraison) : même politique,
-    # même contrôle ici ; seul le nom de l'en-tête change.
-    if "content-security-policy-report-only" in h and "content-security-policy" not in h:
-        h["content-security-policy"] = h.pop("content-security-policy-report-only")
     return h
 
 
@@ -114,6 +110,13 @@ def test_hash_du_script_anti_flash_correspond_a_index_html():
         assert f"'{h}'" in csp, h
 
 
+def test_hsts_seulement_derriere_le_proxy_tls():
+    txt = _texte()
+    m = re.search(r"map\s+\$proxy_proto\s+\$hsts\s*\{", txt)
+    assert m and re.findall(r'(\S+)\s+"([^"]*)";', _bloc(txt, m.start())) == [("default", ""), ("https", "max-age=15552000")]
+    assert _entetes(_serveur())["strict-transport-security"] == "$hsts"
+
+
 # ── CSP paramétrable (CSP_IMG_SRC) et report-uri ────────────────────────────────
 
 def _modele() -> str:
@@ -137,10 +140,10 @@ def test_fichier_conf_en_dur_supprime():
     assert not (FRONT / "security-csp.conf").exists()
 
 
-def test_report_uri_vers_le_backend_et_toujours_report_only():
+def test_csp_bloquante_et_report_uri_vers_le_backend():
     actif = _sans_commentaires(_modele())
-    assert "Content-Security-Policy-Report-Only" in actif
-    assert re.search(r"add_header\s+Content-Security-Policy\s", actif) is None     # pas encore bloquante
+    assert "Report-Only" not in actif
+    assert re.search(r"add_header\s+Content-Security-Policy\s", actif)
     assert "report-uri /api/securite/csp-rapport" in actif
     assert _entetes(_serveur())["content-security-policy"].strip("\"'").endswith("report-uri /api/securite/csp-rapport")
 

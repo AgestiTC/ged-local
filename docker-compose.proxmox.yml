@@ -42,8 +42,8 @@
 # Ordre de résolution côté appli : SECRET_KEY_FILE > SECRET_KEY > storage/.secret.key.
 # Tant que le secret n'est pas créé, NE PAS décommenter : le déploiement ne casse pas (repli fichier).
 # ✅ FAIT EN PROD le 06/12/2026 (3 bis) : secret « secret_key » déclaré sur backend et worker dans /opt/docflow,
-#   déchiffrement contrôlé (3 identifiants relus). storage/.secret.key est GARDÉ en repli pour l'instant : le retirer
-#   du volume sauvegardé est une décision à part (irréversible sans secrets/secret_key.txt, lui-même dans le PBS).
+#   déchiffrement contrôlé (3 identifiants relus). storage/.secret.key et son montage RETIRÉS ensuite (v1.308.0)
+#   — le montage D'ABORD, sinon Docker recrée un dossier à ce chemin. Seule copie : secrets/secret_key.txt (+ PBS).
 #
 # Avec antivirus :
 #   docker compose -f docker-compose.proxmox.yml --profile antivirus up -d

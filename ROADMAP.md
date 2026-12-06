@@ -583,7 +583,7 @@ Déploiement, sauvegardes, journaux, performance, paramètres, cohérence du cod
 
 ### À faire
 
-#### 🧭 Épic — Cohérence, structure, sécurité et performance (audit du 05/12/2026) — **17 étapes livrées (v1.290.0 → v1.304.0), tous les « bis » livrés (v1.305.0, v1.306.0) ; reste le 3 ter 🧑‍⚖️**
+#### 🧭 Épic — Cohérence, structure, sécurité et performance (audit du 05/12/2026) — **17 étapes livrées (v1.290.0 → v1.304.0), tous les « bis » livrés (v1.305.0, v1.306.0), 3 ter livré (v1.308.0)**
 
 > Plan : [docs/plan-coherence-structure-2026-12.md](docs/plan-coherence-structure-2026-12.md) — cinq relectures
 > en lecture seule de v1.289.0 (frontend/menus, backend/modules, sécurité, plans/ROADMAP, performance),
@@ -596,7 +596,7 @@ Déploiement, sauvegardes, journaux, performance, paramètres, cohérence du cod
   - [x] 2 bis — **v1.305.0** : liste blanche `hôte:port`, IP validée épinglée (httpx + IMAP/SMTP), NAT64/6to4/Teredo, garde sur WebDAV, Synology, vérificateur de liens des congés, RSS, désinscription. Écarté : ne plus publier `backend:8008` (clients directs non inventoriés). Reste : vérificateur de liens d'administration (`system_internet.py`), connecteurs gdrive/remarkable
 - [x] 3. En-têtes web (CSP en observation, frame-ancestors…), `SECRET_KEY_FILE`, dépendances montées + `pip-audit` en CI — **v1.295.0**
   - [x] 3 bis — **v1.305.0** : secret Docker `secret_key` en prod, `report-uri` CSP, `img-src` réglable (`CSP_IMG_SRC`, wiki seul en prod), `CleChangee` explicite
-  - [ ] 3 ter 🧑‍⚖️ : CSP en mode bloquant après lecture des rapports `csp_violation` ; HSTS côté NPMplus ; retirer `storage/.secret.key` du volume sauvegardé
+  - [x] 3 ter — **v1.308.0** : CSP bloquante, HSTS (nginx de l'application, route HTTPS seule), `storage/.secret.key` retiré du stockage en prod
 
 **Lot B — Vérité documentaire**
 - [x] 4. Plans : bandeau d'état sur les 49 plans, 7 en-têtes faux corrigés, doublons fusionnés (HF, Logs, BookStack), README réécrit — **v1.291.0**
