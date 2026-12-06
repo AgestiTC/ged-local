@@ -6,6 +6,16 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.307.0] — 2026-12-06 — Agenda : vue « Jour »
+
+### Ajouté
+- **Agenda › Jour**, à côté de Mois et Semaine : une journée heure par heure. Les rendez-vous simultanés se partagent
+  la largeur, les journées entières sont en bandeau, un trait rouge marque l'heure qu'il est. ‹ › avancent d'un jour.
+- **Un clic sur un créneau libre** ouvre « Nouveau rendez-vous » à cette heure (si un agenda est en écriture).
+
+### Corrigé
+- **Cliquer vite sur ‹ ›** pouvait afficher les rendez-vous d'une autre période, quand une réponse arrivait en retard.
+
 ## [v1.306.0] — 2026-12-06 — Arbre des documents en SQL, derniers monolithes découpés
 
 ### Corrigé

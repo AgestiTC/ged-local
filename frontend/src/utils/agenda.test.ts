@@ -24,6 +24,8 @@ describe("calculs de l'agenda", () => {
 
   it('avance et recule', () => {
     expect(cleJour(decaler('semaine', new Date(2026, 10, 26), 1))).toBe('2026-12-03')
+    expect(cleJour(decaler('jour', new Date(2026, 10, 30), 1))).toBe('2026-12-01')
+    expect(cleJour(decaler('jour', new Date(2026, 11, 1), -1))).toBe('2026-11-30')
     expect(cleJour(decaler('mois', new Date(2026, 11, 26), 1))).toBe('2027-01-01')
   })
 

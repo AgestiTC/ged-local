@@ -4,7 +4,7 @@
  * celle du serveur (00:00 UTC), pour qu'un « 24 décembre » ne devienne jamais le 23 selon le fuseau.
  */
 
-export type Vue = 'mois' | 'semaine'
+export type Vue = 'mois' | 'semaine' | 'jour'
 
 export interface EvenementVue {
   debut: string
@@ -44,9 +44,10 @@ export function grilleMois(d: Date): Date[] {
   return Array.from({ length: 42 }, (_, i) => ajouterJours(l, i))
 }
 
-/** Période à charger pour une vue : [début, fin[ en dates locales. */
+/** Période à charger pour une vue : [début, fin[ en dates locales. Le jour charge sa semaine : passer au lendemain
+ *  l'affiche aussitôt. */
 export function periode(vue: Vue, ref: Date): { debut: Date; fin: Date } {
-  if (vue === 'semaine') {
+  if (vue !== 'mois') {
     const l = debutSemaine(ref)
     return { debut: l, fin: ajouterJours(l, 7) }
   }
@@ -56,11 +57,13 @@ export function periode(vue: Vue, ref: Date): { debut: Date; fin: Date } {
 
 /** Avancer / reculer d'une période. */
 export function decaler(vue: Vue, ref: Date, sens: 1 | -1): Date {
+  if (vue === 'jour') return ajouterJours(ref, sens)
   return vue === 'semaine' ? ajouterJours(ref, 7 * sens) : new Date(ref.getFullYear(), ref.getMonth() + sens, 1)
 }
 
 export function libellePeriode(vue: Vue, ref: Date): string {
   if (vue === 'mois') return ref.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })
+  if (vue === 'jour') return ref.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
   const j = joursSemaine(ref)
   const fin = j[6].toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })
   const debut = j[0].toLocaleDateString('fr-FR',
@@ -134,9 +137,13 @@ function hhmm(d: Date): string {
   return `${p(d.getHours())}:${p(d.getMinutes())}`
 }
 
-/** Le formulaire pré-rempli : vide sur `jour`, ou avec le RDV à modifier. */
-export function valeursRdv(jour: string, ev?: RdvExistant | null): ValeursRdv {
-  if (!ev) return { titre: '', journee: false, jour, jourFin: jour, heure: '09:00', heureFin: '10:00', lieu: '', description: '' }
+/** Le formulaire pré-rempli : vide sur `jour` (une heure à partir de `heure`), ou avec le RDV à modifier. */
+export function valeursRdv(jour: string, ev?: RdvExistant | null, heure = '09:00'): ValeursRdv {
+  if (!ev) {
+    const [h, m] = heure.split(':')
+    const heureFin = Number(h) >= 23 ? '23:59' : `${String(Number(h) + 1).padStart(2, '0')}:${m}`
+    return { titre: '', journee: false, jour, jourFin: jour, heure, heureFin, lieu: '', description: '' }
+  }
   const commun = { titre: ev.titre, lieu: ev.lieu ?? '', description: ev.description ?? '' }
   if (ev.journee) {
     const d0 = ev.debut.slice(0, 10)
