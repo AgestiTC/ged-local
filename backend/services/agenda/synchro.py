@@ -29,7 +29,8 @@ from services import crypto
 from services.agenda import ical
 from services.dav import carnet
 from services.dav.client import NS, ErreurDav, _message_erreur
-from services.destination_publique import MESSAGE_UNIFORME, DestinationInterdite, crochet_requete
+from services.destination_publique import (MESSAGE_UNIFORME, DestinationInterdite, crochet_requete,
+                                           transport_garde)
 
 log = get_logger(__name__)
 
@@ -65,7 +66,8 @@ async def telecharger_ics(url: str) -> str:
     url = normaliser_url_ics(url)
     try:
         # Garde anti-SSRF : rejoué à CHAQUE saut de redirection (un lien public ne mène pas au LAN).
-        async with httpx.AsyncClient(timeout=DELAI_ICS_S, follow_redirects=True, transport=TRANSPORT,
+        async with httpx.AsyncClient(timeout=DELAI_ICS_S, follow_redirects=True,
+                                     transport=TRANSPORT or transport_garde(),
                                      headers={"User-Agent": "Matotheque-Agenda"},
                                      event_hooks={"request": [crochet_requete]}) as c:
             async with c.stream("GET", url) as rep:
@@ -301,6 +303,9 @@ async def evenements_de(db, source, debut: datetime, fin: datetime) -> list[dict
         return sortie
     except ical.ErreurIcal as e:
         raise ErreurDav(str(e)) from e
+    except crypto.CleChangee as e:     # cette source seule est en erreur ; les autres agendas restent lisibles
+        log.error("Secret d'agenda illisible (clé changée)", source=str(source.id), aide=crypto.DETAIL_CLE_CHANGEE)
+        raise ErreurDav(crypto.MESSAGE_CLE_CHANGEE) from e
 
 
 async def synchroniser_source(db, source, *, maintenant: datetime | None = None) -> dict:

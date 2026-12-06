@@ -27,7 +27,7 @@ from sqlalchemy import delete, select, text, update
 from database import AsyncSessionLocal
 from logger import get_logger
 from services import crypto
-from services.destination_publique import verifier_hote_sync
+from services.mail.epinglage import ouvrir_imap
 from services.mail import connexion
 from services.mail import oauth_microsoft as msoauth
 from services.mail import indesirables, structure, tri
@@ -112,13 +112,9 @@ def _date_imap(d: datetime) -> str:
 
 
 def _connecter(hote, port, chiffrement, verifier, identifiant, secret):
-    verifier_hote_sync(hote, int(port))   # garde anti-SSRF (liste blanche : reseau_hotes_autorises)
     ctx = connexion._contexte(verifier)
-    if chiffrement == "ssl":
-        m = imaplib.IMAP4_SSL(hote, port, ssl_context=ctx, timeout=connexion.DELAI_S)
-    else:
-        m = imaplib.IMAP4(hote, port, timeout=connexion.DELAI_S)
-        m.starttls(ssl_context=ctx)
+    # garde anti-SSRF (liste blanche : reseau_hotes_autorises) + connexion à l'IP validée (anti-rebinding)
+    m = ouvrir_imap(hote, port, chiffrement, ctx, connexion.DELAI_S)
     if secret.startswith("oauth:"):
         m.authenticate("XOAUTH2", lambda _defi: connexion._sasl(identifiant, secret).encode())
     else:
@@ -242,6 +238,15 @@ def _releve_sync(imap: tuple, verifier: bool, identifiant: str, secret: str, fen
 
 
 async def secret_de(db, c) -> str:
+    """Voir `_secret_de` ; une clé de chiffrement changée devient une erreur de connexion lisible, par boîte."""
+    try:
+        return await _secret_de(db, c)
+    except crypto.CleChangee as e:
+        log.error("Secret de boîte mail illisible (clé changée)", compte=str(c.id), aide=crypto.DETAIL_CLE_CHANGEE)
+        raise connexion.ErreurConnexion(crypto.MESSAGE_CLE_CHANGEE) from e
+
+
+async def _secret_de(db, c) -> str:
     """Le secret IMAP de la boîte : mot de passe déchiffré, ou jeton d'accès Microsoft frais
     (« oauth:<jeton> ») — le jeton de rafraîchissement renouvelé est réenregistré."""
     if c.auth == "oauth_microsoft":

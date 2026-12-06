@@ -140,6 +140,9 @@ async def tester(cid: str, db: AsyncSession = Depends(get_db), qui=Depends(exige
             identifiant=c.identifiant, secret=secret, mdp_application=_mdp_application(c.fournisseur))
     except (connexion.ErreurConnexion, msoauth.ErreurOAuth) as e:
         erreur = str(e)
+    except crypto.CleChangee:        # cette boîte est marquée illisible ; les autres ne sont pas touchées
+        log.error("Secret de boîte mail illisible (clé changée)", compte=str(c.id), aide=crypto.DETAIL_CLE_CHANGEE)
+        erreur = crypto.MESSAGE_CLE_CHANGEE
     c.erreur = erreur
     c.verifie_le = datetime.now(timezone.utc)
     await db.commit()
@@ -548,7 +551,8 @@ async def desinscrire(body: DesinscrireIn, db: AsyncSession = Depends(get_db),
     import httpx
 
     from services import audit
-    from services.destination_publique import DestinationInterdite, crochet_requete, verifier_url
+    from services.destination_publique import (DestinationInterdite, crochet_requete, transport_garde,
+                                               verifier_url)
 
     if not body.confirme:
         raise HTTPException(status_code=400, detail="La désinscription demande votre accord explicite.")
@@ -568,6 +572,7 @@ async def desinscrire(body: DesinscrireIn, db: AsyncSession = Depends(get_db),
                             detail={"hote": httpx.URL(url).host})
     try:
         async with httpx.AsyncClient(timeout=15, follow_redirects=True,
+                                     transport=transport_garde(),
                                      event_hooks={"request": [crochet_requete]}) as http:
             rep = await http.post(url, content=b"List-Unsubscribe=One-Click",
                                   headers={"Content-Type": "application/x-www-form-urlencoded"})

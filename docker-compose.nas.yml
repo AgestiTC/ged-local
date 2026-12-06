@@ -176,6 +176,11 @@ services:
       - "${FRONTEND_PORT:-3003}:80"
     depends_on:
       - backend
+    environment:
+      # Sources d'images autorisées par la CSP (directive img-src, en mode observation). Défaut = permissif
+      # (rien ne casse). En PROD, restreindre à l'hôte BookStack :
+      #   CSP_IMG_SRC="'self' data: blob: https://wiki.agesti.fr"   (dans le .env : guillemets doubles AUTOUR)
+      CSP_IMG_SRC: "${CSP_IMG_SRC:-'self' data: blob: http: https:}"
     networks:
       - docflow_net
 

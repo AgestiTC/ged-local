@@ -9,7 +9,7 @@ Clé maître, par ordre de priorité :
   2. `SECRET_KEY` : variable d'env ;
   3. `storage/.secret.key` (volume hôte), **auto-générée** au 1er boot, en `0600`.
 ⚠️ Ne JAMAIS changer la clé après mise en prod (les secrets en base deviendraient
-illisibles).
+illisibles : `decrypt` lève alors `CleChangee`, que `main.py` traduit en HTTP 409).
 """
 
 import os
@@ -22,6 +22,22 @@ from logger import get_logger
 
 log = get_logger(__name__)
 settings = get_settings()
+
+class ErreurCrypto(Exception):
+    """Base des erreurs de chiffrement (message en français, prêt à afficher)."""
+
+
+class CleChangee(ErreurCrypto):
+    """Un secret chiffré en base ne se déchiffre plus avec la clé maître actuelle."""
+
+
+# Message renvoyé au CLIENT : neutre (ne révèle ni la source de la clé ni son emplacement).
+MESSAGE_CLE_CHANGEE = ("Un secret enregistré ne peut plus être déchiffré : la clé de chiffrement a changé. "
+                       "Voir le journal du serveur.")
+# Détail pour le JOURNAL seulement (main.py, au moment du 409).
+DETAIL_CLE_CHANGEE = ("Clé Fernet changée depuis l'enregistrement du secret. Retrouvez la clé d'origine — fichier "
+                      "désigné par SECRET_KEY_FILE, variable SECRET_KEY, ou storage/.secret.key (sauvegarde du "
+                      "volume) — ou ressaisissez le secret concerné.")
 
 _PREFIX = "enc::"  # marqueur pour distinguer un secret chiffré d'un texte clair
 _KEY_FILE = Path(settings.storage_uploads).parent / ".secret.key"  # storage/.secret.key
@@ -119,7 +135,11 @@ def encrypt(plaintext: str) -> str:
 
 
 def decrypt(token: str) -> str:
-    """Déchiffre un token `enc::…`. Si non chiffré (legacy), retourne tel quel."""
+    """
+    Déchiffre un token `enc::…`. Si non chiffré (legacy), retourne tel quel.
+    Lève `CleChangee` si le token ne se déchiffre pas avec la clé actuelle (clé changée ou token altéré) :
+    ne JAMAIS rendre "" à sa place, on se connecterait avec un mot de passe vide.
+    """
     if not token:
         return ""
     if not token.startswith(_PREFIX):
@@ -129,7 +149,7 @@ def decrypt(token: str) -> str:
         return _get_fernet().decrypt(token[len(_PREFIX):].encode()).decode()
     except InvalidToken:
         log.error("Déchiffrement impossible : la clé maître a changé ou le secret est altéré")
-        return ""
+        raise CleChangee(MESSAGE_CLE_CHANGEE) from None   # `from None` : le token ne doit pas suivre l'exception
 
 
 def is_encrypted(value: str) -> bool:

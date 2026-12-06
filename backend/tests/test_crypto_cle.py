@@ -103,11 +103,12 @@ def _capter(monkeypatch):
     return msgs
 
 
-def test_decrypt_cle_changee_avertit_sans_valeur(isole, monkeypatch):
+def test_decrypt_cle_changee_leve_cle_changee_et_journalise_sans_valeur(isole, monkeypatch):
     jeton = crypto.encrypt("tres-secret")
     monkeypatch.setattr(crypto, "_fernet", Fernet(Fernet.generate_key()))
     msgs = _capter(monkeypatch)
-    assert crypto.decrypt(jeton) == ""
+    with pytest.raises(crypto.CleChangee):
+        crypto.decrypt(jeton)
     assert msgs
     assert "tres-secret" not in repr(msgs) and jeton not in repr(msgs)
 

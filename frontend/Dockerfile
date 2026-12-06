@@ -31,8 +31,17 @@ FROM nginx:alpine AS production
 
 # Config Nginx (SPA : toutes les routes → index.html)
 COPY nginx.conf /etc/nginx/conf.d/default.conf
-# En-têtes de sécurité, inclus par nginx.conf (server + locations)
-COPY security-headers.conf security-csp.conf /etc/nginx/
+# En-têtes de sécurité, inclus par nginx.conf (server + locations).
+# La CSP est un MODÈLE : l'entrée de l'image nginx y substitue ${CSP_IMG_SRC} (envsubst) et écrit
+# /etc/nginx/security-csp.conf au démarrage. Défaut = ancien comportement (rien ne casse) ; en prod,
+# restreindre via l'environnement du compose : CSP_IMG_SRC="'self' data: blob: https://wiki.agesti.fr".
+COPY security-headers.conf /etc/nginx/
+COPY security-csp.conf.template /etc/nginx/templates/security-csp.conf.template
+# Valide CSP_IMG_SRC avant l'envsubst (/docker-entrypoint.d/ est exécuté dans l'ordre : 05- avant 20-envsubst).
+COPY docker-entrypoint.d/05-verifier-csp.sh /docker-entrypoint.d/05-verifier-csp.sh
+RUN chmod +x /docker-entrypoint.d/05-verifier-csp.sh
+ENV NGINX_ENVSUBST_OUTPUT_DIR=/etc/nginx
+ENV CSP_IMG_SRC="'self' data: blob: http: https:"
 
 # Assets buildés
 COPY --from=builder /app/dist /usr/share/nginx/html

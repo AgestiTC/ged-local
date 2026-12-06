@@ -28,6 +28,8 @@ from logger import get_logger
 from models.source import Source
 from services import crypto
 from services.connectors.base import register
+from services.destination_publique import (MESSAGE_UNIFORME, DestinationInterdite, crochet_requete,
+                                           transport_garde)
 
 log = get_logger(__name__)
 
@@ -37,6 +39,16 @@ _TIMEOUT = 30.0
 
 class WebDAVError(RuntimeError):
     pass
+
+
+def _client(auth: tuple[str, str], timeout: float) -> httpx.AsyncClient:
+    """
+    Client sous garde « destination publique » : l'URL de base est saisie par l'utilisateur. Un NAS du LAN
+    s'autorise dans Paramètres › `reseau_hotes_autorises` (`hôte` ou `hôte:port`). Redirections revérifiées,
+    connexion à l'IP validée (anti-rebinding).
+    """
+    return httpx.AsyncClient(timeout=timeout, auth=auth, follow_redirects=True, transport=transport_garde(),
+                             event_hooks={"request": [crochet_requete]})
 
 
 def _base_url(src: Source) -> str:
@@ -132,8 +144,12 @@ class WebDAVConnector:
             '<d:resourcetype/><d:getcontentlength/>'
             '</d:prop></d:propfind>'
         )
-        async with httpx.AsyncClient(timeout=_TIMEOUT, auth=self._auth(src), follow_redirects=True) as client:
-            r = await client.request("PROPFIND", url, headers=headers, content=body)
+        try:
+            async with _client(self._auth(src), _TIMEOUT) as client:
+                r = await client.request("PROPFIND", url, headers=headers, content=body)
+        except DestinationInterdite as e:
+            log.warning("WebDAV refusé par le garde réseau", motif=str(e))
+            raise WebDAVError(MESSAGE_UNIFORME) from e
         if r.status_code in (401, 403):
             raise WebDAVError(f"Authentification refusée (HTTP {r.status_code})")
         if r.status_code == 404:
@@ -170,14 +186,18 @@ class WebDAVConnector:
     async def stream_file(self, src: Source, rel: str) -> AsyncIterator[bytes]:
         base = _base_url(src)
         url = _url(base, rel)
-        async with (
-            httpx.AsyncClient(timeout=600.0, auth=self._auth(src), follow_redirects=True) as client,
-            client.stream("GET", url) as r,
-        ):
-            if r.status_code >= 400:
-                raise WebDAVError(f"Téléchargement HTTP {r.status_code}")
-            async for chunk in r.aiter_bytes(65536):
-                yield chunk
+        try:
+            async with (
+                _client(self._auth(src), 600.0) as client,
+                client.stream("GET", url) as r,
+            ):
+                if r.status_code >= 400:
+                    raise WebDAVError(f"Téléchargement HTTP {r.status_code}")
+                async for chunk in r.aiter_bytes(65536):
+                    yield chunk
+        except DestinationInterdite as e:
+            log.warning("WebDAV refusé par le garde réseau", motif=str(e))
+            raise WebDAVError(MESSAGE_UNIFORME) from e
 
     async def fetch_to_temp(self, src: Source, rel: str) -> str:
         dernier = rel.rsplit("/", 1)[-1]

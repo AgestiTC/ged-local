@@ -58,7 +58,7 @@ def state_emettre(utilisateur_id: str, maintenant: float | None = None) -> str:
 def state_verifier(state: str, utilisateur_id: str, maintenant: float | None = None) -> None:
     try:
         charge = json.loads(crypto.decrypt(state) or "{}")
-    except ValueError:
+    except (ValueError, crypto.CleChangee):   # state altéré ou émis avec une autre clé : illisible
         charge = {}
     if not charge:
         raise ErreurOAuth("Retour de Microsoft invalide (paramètre « state » illisible).")

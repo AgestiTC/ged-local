@@ -31,7 +31,8 @@ from routers import mail_reponse as mail_reponse_router
 from routers import mail_depuis as mail_depuis_router
 from routers import mail_modeles as mail_modeles_router
 from routers import documents_erreurs as documents_erreurs_router
-from routers import assistant, audit, briefing, bookstack, compare, conges, connectors, corbeille, documents, documents_explorateur, documents_maintenance, dossiers, dossiers_planning, dossiers_veille, duplicates, emploi_domicile, emploi_domicile_contrats, emploi_domicile_journal, emploi_domicile_visites, export, extract, fiscalite, folders, generate, huggingface, jobs, links, maison, musique, organize, passerelle, projets, video, presentations, prompts, rapports, regroupements, scan, search, sources, system, system_ia, system_modeles, system_services, system_internet, system_logs, templates, upload, wiki
+from routers import assistant, audit, briefing, bookstack, compare, conges, connectors, corbeille, documents, documents_explorateur, documents_maintenance, dossiers, dossiers_planning, dossiers_veille, duplicates, emploi_domicile, emploi_domicile_contrats, emploi_domicile_journal, emploi_domicile_visites, export, extract, fiscalite, folders, generate, huggingface, jobs, links, maison, musique, organize, passerelle, projets, video, presentations, prompts, rapports, regroupements, scan, search, securite, sources, system, system_ia, system_modeles, system_services, system_internet, system_logs, templates, upload, wiki
+from services.crypto import DETAIL_CLE_CHANGEE, CleChangee
 from services.ollama_service import ErreurGeco, OllamaService
 from services.tika_service import TikaService
 
@@ -237,6 +238,13 @@ async def erreur_geco_handler(request: Request, exc: ErreurGeco):
     return JSONResponse(status_code=exc.status_code, content={"detail": str(exc)})
 
 
+@app.exception_handler(CleChangee)
+async def cle_changee_handler(request: Request, exc: CleChangee):
+    """Clé Fernet changée : un message qui dit quoi faire, au lieu d'un 500 muet."""
+    log.error("Clé de chiffrement changée", path=str(request.url.path), aide=DETAIL_CLE_CHANGEE)
+    return JSONResponse(status_code=409, content={"detail": str(exc)})
+
+
 @app.exception_handler(Exception)
 async def unhandled_error_handler(request: Request, exc: Exception):
     """Capture toute exception non gérée — évite les stack traces en prod."""
@@ -313,6 +321,7 @@ async def chronometre(request: Request, call_next):
 API_PREFIX = "/api"
 
 app.include_router(auth.router,       prefix=API_PREFIX, tags=["Authentification"])
+app.include_router(securite.router,   prefix=API_PREFIX, tags=["Sécurité"])
 app.include_router(compare.router,    prefix=API_PREFIX, tags=["Comparatif"])
 app.include_router(upload.router,     prefix=API_PREFIX, tags=["Upload"])
 app.include_router(extract.router,    prefix=API_PREFIX, tags=["Extraction"])
