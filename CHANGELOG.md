@@ -6,6 +6,25 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.309.0] — 2026-12-06 — Musique par artiste et album, clés d'accès
+
+### Ajouté
+- **Rangement › Plan › Musique** : les albums d'un emplacement proposés en `Artiste/Album (année)` d'après les étiquettes
+  déjà en base ; les dossiers sans étiquettes sont reconnus la nuit par l'IA locale. Chaque ligne s'accepte, se corrige
+  ou s'ignore ; les albums acceptés rejoignent « Ranger ce qui est validé ». Les copies d'un même album partent dans
+  `_Copies musique`, jamais effacées. Dossiers personnels et livres audio : laissés en place.
+- **Clés d'accès (passkeys)** : se connecter avec l'empreinte, le visage ou le code de l'appareil, sans la fenêtre du NAS.
+  Page `/cles-acces` (icône d'empreinte, en haut). Uniquement par `https://ged.tclement.fr`.
+
+### Sécurité
+- Le compte du NAS reste la source des droits : connexion NAS de moins de 15 min pour ajouter une clé, de moins de
+  30 jours pour s'en servir ; un accès retiré au NAS rend les clés inutilisables dès que le NAS refuse la personne.
+
+### Étapes applicatives
+- Musique : donner au compte `svc-rangement` la lecture/écriture sur le partage `music` (DSM), puis déclarer et scanner
+  l'emplacement dans Rangement › Carte.
+- Clés : se connecter une fois avec le compte du NAS, puis « Ajouter une clé ».
+
 ## [v1.308.0] — 2026-12-06 — CSP bloquante, HSTS
 
 ### Sécurité

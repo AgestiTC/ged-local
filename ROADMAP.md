@@ -461,6 +461,7 @@ Authentification, rôles, jetons, journaux, sorties Internet confirmées.
 
 - v1.8.0 — Antivirus ClamAV à l'indexation (fichier infecté non indexé) ; v1.79.0 → v1.82.0 — « pas pu être scanné » n'est plus « sain », tableau de bord honnête.
 - v1.145.0 → v1.162.0 — Authentification en cinq étapes : SSO du NAS, API protégée, écran de connexion, jetons d'automates, règles par type d'accès ([docs/plan-authentification.md](docs/plan-authentification.md)). **Activée en prod le 11/11/2026.**
+- v1.309.0 — Clés d'accès (passkeys) : connexion sans la fenêtre du NAS, qui reste la source des droits.
 - v1.147.0 — Espaces du foyer ouverts au rôle utilisateur ; flux RSS du LAN refusés (SSRF).
 - v1.153.0 — Qui a fait quoi : auteur au journal, propriétaire des tâches ; v1.159.1 — journaux sans noms de candidats.
 - v1.162.0 — Jetons API : portée agent limitée à `/api/agent/*` ; `/api/mail/*` et `/api/rangement/*` réservés aux bons rôles.
