@@ -16,7 +16,7 @@ from database import get_db
 from logger import get_logger
 from models.plan_classement import PlanNoeud, PlanProposition, PlanRegle, PlanSaga
 from services import audit, job_worker, runtime_config
-from services.rangement import corbeille
+from services.rangement import corbeille, musique_plan
 from services.rangement import plan as plan_classement
 from services.rangement import sagas as sagas_films
 from services.rangement.depot import Depot
@@ -257,13 +257,16 @@ async def calculer_propositions(emplacement_id: int, ia: bool = True, sous: str 
 @router.post("/plan/titres/{emplacement_id}", status_code=202)
 async def calculer_titres(emplacement_id: int, depot: Depot = Depends(obtenir_depot),
                           db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
-    """Propose de renommer les épisodes rangés en « Série - S01E01 - Titre » d'après Plex (tâche du worker)."""
-    if await depot.emplacement(emplacement_id) is None:
+    """Propose de renommer, d'après Plex, les épisodes rangés (« Série - S01E01 - Titre ») ou, sur un emplacement
+    de musique, les morceaux des albums rangés (« 01 - Titre »). Tâche du worker."""
+    emp = await depot.emplacement(emplacement_id)
+    if emp is None:
         raise HTTPException(404, "Emplacement inconnu.")
     if not (runtime_config.effective("plex_url") or "").strip():
         raise HTTPException(400, "Plex n'est pas configuré (Paramètres › Plex).")
-    job_id = await job_worker.enqueue(db, "plan_titres_episodes", {"emplacement_id": emplacement_id,
-                                                                   "cible": f"emplacement:{emplacement_id}"})
+    job_id = await job_worker.enqueue(
+        db, "plan_titres_episodes" if musique_plan.base_de(emp) is None else "plan_musique_titres",
+        {"emplacement_id": emplacement_id, "cible": f"emplacement:{emplacement_id}"})
     await db.commit()
     return {"job_id": job_id, "statut": "demarre"}
 

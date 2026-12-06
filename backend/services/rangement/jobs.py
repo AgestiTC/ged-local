@@ -393,22 +393,46 @@ async def _handler_sagas_ia(ctx: job_worker.JobContext) -> dict:
         return await sagas.calculer(db, depot, emp, ia=sagas.proposer_par_ia, arret=lambda: ctx.cancelled)
 
 
+async def _plex_musique(emp) -> dict | None:
+    """Les pistes connues de Plex pour cet emplacement ; None si Plex n'est pas réglé ou si ce n'est pas de la musique.
+    Plex réglé mais injoignable LÈVE : recalculer sans lui remplacerait ses albums par les étiquettes."""
+    from services import runtime_config
+    from services.crypto import decrypt
+    from services.rangement import musique, musique_plan, musique_plex, plex
+    base = musique_plan.base_de(emp)
+    url = (runtime_config.effective("plex_url") or "").strip()
+    jeton = decrypt(runtime_config.effective("plex_token") or "").strip()
+    if base is None or not url or not jeton:
+        return None
+    return musique_plex.index(await plex.bibliotheques_musique(url, jeton, musique.BASE), base)
+
+
 @job_worker.register("plan_musique")
 @job_worker.register("plan_musique_ia")
+@job_worker.register("plan_musique_titres")
 async def _handler_musique(ctx: job_worker.JobContext) -> dict:
-    """Albums et copies d'un emplacement (plan musique) : d'après les étiquettes en base (`plan_musique`, classe
-    `io`, tout de suite), qui enfile l'IA de nuit s'il reste des dossiers à reconnaître (`plan_musique_ia`)."""
+    """Albums et copies d'un emplacement (plan musique) : d'après Plex et les étiquettes en base (`plan_musique`, classe
+    `io`, tout de suite), qui enfile l'IA de nuit s'il reste des dossiers à reconnaître (`plan_musique_ia`).
+    `plan_musique_titres` : le nom des morceaux des albums rangés, d'après Plex (propositions)."""
     from database import AsyncSessionLocal
-    from services.rangement import musique_plan
+    from services.rangement import musique_plan, musique_plex, plex
     depot = _depot()
     emp = await depot.emplacement(int(ctx.parametres["emplacement_id"]))
     if emp is None:
         return {"statut": "refuse", "message": "emplacement inconnu"}
+    try:
+        connus = await _plex_musique(emp)
+    except plex.PlexIndisponible as exc:
+        return {"statut": "refuse", "message": f"{exc} : réessaie quand Plex répond"}
     async with AsyncSessionLocal() as db:
+        if ctx.type == "plan_musique_titres":
+            if connus is None:
+                return {"statut": "refuse", "message": "Plex n'est pas configuré (Paramètres › Plex)"}
+            return await musique_plex.proposer_titres(db, depot, emp, connus)
         if ctx.type == "plan_musique_ia":
             return await musique_plan.identifier_par_ia(db, depot, emp, musique_plan.proposer_par_ia,
-                                                        arret=lambda: ctx.cancelled)
-        resultat = await musique_plan.calculer(db, depot, emp)
+                                                        arret=lambda: ctx.cancelled, plex=connus)
+        resultat = await musique_plan.calculer(db, depot, emp, connus)
         if resultat.get("a_identifier") and await musique_plan.tache_en_attente(db, emp.id, "plan_musique_ia") is None:
             await job_worker.enqueue(db, "plan_musique_ia", {"emplacement_id": emp.id, "cible": f"emplacement:{emp.id}"})
             await db.commit()

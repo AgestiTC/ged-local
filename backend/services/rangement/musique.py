@@ -32,7 +32,7 @@ ARTISTES_COMPILATION = 3
 NOM_MAX = 110
 
 _PARTAGES = frozenset({"music", "musique", "musiques"})
-_DISQUE = re.compile(r"^(?:cd|disc|disk|disque)[\s._-]*\d+\b", re.IGNORECASE)
+_DISQUE = re.compile(r"^(?:cd|disc|disk|disque)[\s._-]*(?:\d+|[ivx]{1,4})\b", re.IGNORECASE)
 _DISQUE_FIN = re.compile(r"\s*[\[(\-–,:]*\s*\b(?:cd|disc|disk|disque)[\s._-]*(\d+)(?:\s*(?:/|of|sur)\s*\d+)?\s*[\])]*\s*$", re.I)
 _FEAT = re.compile(r"\s*[\[(]?\s*\b(?:feat\.?|ft\.|featuring)\s.*$", re.IGNORECASE)
 _DIVERS = frozenset({"various artists", "various", "varios artistas", "artistes divers", "divers", "va", "v a", "multi interpretes",
@@ -52,6 +52,7 @@ class Piste:
     artiste_album: str = ""
     album: str = ""
     annee: int | None = None
+    plex: bool = False              # identité donnée par Plex (`musique_plex.completer`)
 
     @property
     def dossier(self) -> str:
@@ -71,7 +72,7 @@ class Proposee:
     album: str = ""
     annee: int | None = None
     compilation: bool = False
-    source: str = "etiquettes"      # etiquettes | noms | ia
+    source: str = "etiquettes"      # plex | etiquettes | noms | ia
     confiance: float = 1.0
     raison: str = ""
     nb_pistes: int = 0
@@ -90,6 +91,7 @@ class Proposee:
 class Analyse:
     proposees: list[Proposee] = field(default_factory=list)
     en_place: int = 0
+    dossiers_en_place: list[str] = field(default_factory=list)
     personnelles: int = 0           # pistes des dossiers personnels, laissées
     vrac: int = 0                   # pistes isolées dans un dossier mélangé
     #: Dossiers sans étiquettes suffisantes : (dossier, ses pistes) — pour les noms, puis l'IA.
@@ -234,6 +236,11 @@ def _identite(pistes: list[Piste]) -> tuple[str, str, int | None, bool]:
     return _majorite(_sans_invite(p.artiste) for p in pistes)[0], album, annee, False
 
 
+def est_divers(artiste: str) -> bool:
+    """« Various Artists » : une compilation."""
+    return cle(artiste) in _DIVERS
+
+
 def unite_de(dossier: str, base: str) -> str:
     """Le dossier d'album d'une piste : le parent quand elle est dans « CD1 », « Disc 2 »…"""
     parent = posixpath.dirname(dossier)
@@ -245,6 +252,11 @@ def unite_de(dossier: str, base: str) -> str:
 def _proposee(dossier: str, fichiers: list[str] | None, pistes: list[Piste], identite, disque: str = "") -> Proposee:
     artiste, album, annee, compilation = identite
     etiquetees = sum(1 for p in pistes if p.etiquetee)
+    de_plex = sum(1 for p in pistes if p.plex)
+    if de_plex * 2 > len(pistes):
+        return Proposee("album", dossier, fichiers, artiste, album, annee, compilation, "plex",
+                        round(de_plex / len(pistes), 2), f"{de_plex} piste(s) reconnue(s) par Plex sur {len(pistes)}",
+                        len(pistes), sum(p.taille for p in pistes), disque)
     return Proposee("album", dossier, fichiers, artiste, album, annee, compilation, "etiquettes",
                     round(etiquetees / max(1, len(pistes)), 2), f"{etiquetees} piste(s) étiquetée(s) sur {len(pistes)}",
                     len(pistes), sum(p.taille for p in pistes), disque)
@@ -299,6 +311,21 @@ def unifier_artistes(proposees: list[Proposee], dossiers_existants: Iterable[str
             p.artiste = existants.get(k) or max(votes[k].items(), key=lambda x: (x[1], x[0]))[0]
 
 
+def separer_exemplaires(proposees: list[Proposee], base: str, dossiers: Iterable[str]) -> None:
+    """Deux dossiers du MÊME album (deux encodages…) ne se mélangent pas : le plus gros garde le nom, l'autre
+    devient « Album (version 2) ». Vaut aussi quand le premier est déjà rangé."""
+    occupes = {d.casefold() for d in dossiers}
+    pris: set[str] = set()
+    for p in sorted((p for p in proposees if p.type == "album" and p.fichiers is None), key=lambda p: (-p.taille, p.chemin)):
+        album, ici = p.album, p.chemin.casefold()
+        for n in range(1, 10):
+            p.album = album if n == 1 else f"{album} (version {n})"
+            dest = destination(base, p.artiste, p.album, p.annee, p.compilation, p.disque).casefold()
+            if dest == ici or (dest not in pris and dest not in occupes):
+                pris.add(dest)
+                break
+
+
 def _deja_en_place(p: Proposee, base: str) -> bool:
     dest = destination(base, p.artiste, p.album, p.annee, p.compilation, p.disque)
     ici = p.chemin.casefold()
@@ -329,10 +356,12 @@ def analyser(pistes: list[Piste], base: str, dossiers_existants: Iterable[str] =
     for dossier, ps in sorted(groupes.items()):
         _analyser_dossier(a, dossier, ps, dossier not in ancetres and dossier != base, base)
     unifier_artistes(a.proposees, dossiers_existants)
+    separer_exemplaires(a.proposees, base, groupes)
     gardees = []
     for p in a.proposees:
         if _deja_en_place(p, base):
             a.en_place += 1
+            a.dossiers_en_place.append(p.chemin)
         elif destination(base, p.artiste, p.album, p.annee, p.compilation, p.disque):
             gardees.append(p)
         else:

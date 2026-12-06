@@ -6,6 +6,18 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.310.0] — 2026-12-06 — Musique : Plex aide à ranger et à renommer
+
+### Ajouté
+- **Plex reconnaît les albums** (réseau local, lecture seule) : son artiste, son album et son année passent avant les
+  étiquettes des pistes. Essai sur la bibliothèque : 768 albums au lieu de 735, 16 dossiers inconnus au lieu de 56.
+- **Titres des morceaux (Plex)**, dans Rangement › Plan › Musique : pour les albums déjà rangés, propose `01 - Titre`
+  (`01 - Artiste - Titre` pour une compilation). Se valide par artiste ; rien n'est renommé avant un lot.
+
+### Corrigé
+- **Deux exemplaires d'un même album** ne vont plus dans le même dossier : le second devient « Album (version 2) ».
+- Une longue liste de propositions s'affiche par tranches de 300.
+
 ## [v1.309.0] — 2026-12-06 — Musique par artiste et album, clés d'accès
 
 ### Ajouté

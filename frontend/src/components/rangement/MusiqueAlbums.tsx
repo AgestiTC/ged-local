@@ -1,13 +1,13 @@
 /**
  * Rangement › Plan de classement — encart « Musique » (plan docs/plan-rangement-musique.md, 06/12/2026).
- * Les albums reconnus par leurs étiquettes (ou leur nom de dossier, ou l'IA locale la nuit), regroupés par
+ * Les albums reconnus par Plex ou leurs étiquettes (ou leur nom de dossier, ou l'IA locale la nuit), regroupés par
  * artiste, et les copies identiques. « Accepter » les envoie dans « Ranger ce qui est validé », dessous ;
  * rien ne bouge avant un lot, et rien n'est effacé : une copie va dans « _Copies musique ».
  */
 import { useEffect, useMemo, useState } from 'react'
 import { Check, ChevronDown, ChevronRight, EyeOff, Loader2, Music, Pencil, RefreshCw, RotateCw, Undo2, X } from 'lucide-react'
 import { extractApiError } from '../../api'
-import { musiqueApi, type EtatMusique, type LigneMusique } from '../../api/inventaire'
+import { musiqueApi, planApi, type EtatMusique, type LigneMusique } from '../../api/inventaire'
 import { tailleLisible } from '../../utils/formatInventaire'
 import { confirmerTexte } from '../common/Confirmation'
 import { useToast } from '../common/Toast'
@@ -138,15 +138,21 @@ export default function MusiqueAlbums({ emplacementId, apresChangement }: { empl
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-sm font-semibold text-gray-700 flex items-center gap-2"><Music size={16} /> Musique</h2>
         <div className="flex gap-1.5">
-          <button type="button" disabled={occupe} onClick={() => void charger()} className={neutre}><RotateCw size={13} /> Actualiser</button>
+          <button type="button" disabled={occupe} onClick={() => { void charger(); apresChangement() }} className={neutre}><RotateCw size={13} /> Actualiser</button>
           <button type="button" disabled={occupe} className={neutre} onClick={() => void faire(async () => {
             const r = await musiqueApi.chercher(emplacementId)
             return r.statut === 'deja_en_file' ? 'Une recherche est déjà en file.' : 'Recherche lancée.'
           })}>{occupe ? <Loader2 size={13} className="animate-spin" /> : <RefreshCw size={13} />} Chercher</button>
+          {etat.musique && <button type="button" disabled={occupe} className={neutre}
+            title="Une fois des albums rangés : propose de renommer leurs morceaux en « 01 - Titre », d’après Plex"
+            onClick={() => void faire(async () => {
+              await planApi.titres(emplacementId)
+              return 'Titres des morceaux demandés à Plex. Actualise dans un instant : les renommages s’affichent au-dessus.'
+            })}><Pencil size={13} /> Titres des morceaux (Plex)</button>}
         </div>
       </div>
       <p className="text-xs text-gray-500">
-        {etat.musique ? 'Ranger chaque album dans « Artiste / Album (Année) », d’après les étiquettes des pistes. ' : 'Mettre de côté la musique déjà présente dans « Musiques ». '}
+        {etat.musique ? 'Ranger chaque album dans « Artiste / Album (Année) », d’après Plex, sinon les étiquettes des pistes. ' : 'Mettre de côté la musique déjà présente dans « Musiques ». '}
         Rien ne bouge avant un lot, rien n’est effacé.</p>
       {bandeau && <p className="text-xs bg-amber-50 border border-amber-200 text-amber-800 rounded px-2 py-1">{bandeau}</p>}
       {lignes.length === 0 && !bandeau && <p className="text-xs text-gray-500">Rien pour l’instant : lance une recherche.</p>}
@@ -202,7 +208,8 @@ export default function MusiqueAlbums({ emplacementId, apresChangement }: { empl
                           <div className="flex flex-wrap items-center gap-2">
                             <span className="font-medium">{l.album}{l.annee ? ` (${l.annee})` : ''}</span>
                             <span className="text-gray-500">{pluriel(l.nb_pistes, 'piste')}</span>
-                            {l.source !== 'etiquettes' && !l.corrige && <span title={l.raison ?? undefined} className="px-1.5 py-0.5 rounded bg-amber-50 text-amber-800">
+                            {l.source === 'plex' && !l.corrige && <span title={l.raison ?? undefined} className="px-1.5 py-0.5 rounded bg-blue-50 text-blue-700">Plex</span>}
+                            {(l.source === 'noms' || l.source === 'ia') && !l.corrige && <span title={l.raison ?? undefined} className="px-1.5 py-0.5 rounded bg-amber-50 text-amber-800">
                               {l.source === 'ia' ? `IA${l.confiance != null ? ` · ${Math.round(l.confiance * 100)} %` : ''}` : 'd’après le nom du dossier'}</span>}
                             <span className="ml-auto flex gap-1.5">
                               <button type="button" disabled={occupe} onClick={() => setCorrige(c => c === l.id ? null : l.id)} className={neutre}><Pencil size={13} /> Corriger</button>
