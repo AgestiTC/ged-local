@@ -613,6 +613,9 @@ async def calculer(db: AsyncSession, depot: Depot, emp: Emplacement, *, ia: Prop
         if p is not None and p.statut in ("validee", "refusee", "rangee") and p.taille == c.taille:
             compte["gardees"] += 1
             continue
+        if p is not None and p.par == "musique" and p.statut in ("validee", "rangee"):
+            compte["gardees"] += 1   # album accepté par Thomas (plan musique) : sa taille change pendant les lots
+            continue
         if p is not None and p.par == "saga" and p.statut == "proposee" and p.taille == c.taille:
             # Saga acceptée par Thomas (plan sagas, étape 3) : comme une décision humaine, la proposition
             # tient tant que l'élément ne change pas — sinon le calcul suivant la remettait dans « Films ».
@@ -676,8 +679,8 @@ async def calculer(db: AsyncSession, depot: Depot, emp: Emplacement, *, ia: Prop
         compte[statut] += 1
     if not nouveaux_seulement and (arret is None or not arret()):
         for chemin, p in existantes.items():   # disparus de la carte : la proposition n'a plus d'objet
-            if chemin not in vus and not p.nouveau_nom and dans_le_dossier(chemin, sous):
-                # (un renommage d'épisode a son propre calcul ; hors du dossier choisi, on ne sait rien)
+            if chemin not in vus and not p.nouveau_nom and p.par != "musique" and dans_le_dossier(chemin, sous):
+                # (un renommage d'épisode et un album ont leur propre calcul ; hors du dossier choisi, on ne sait rien)
                 await db.delete(p)
                 compte["retirees"] += 1
     await db.commit()

@@ -282,6 +282,59 @@ export const sagasApi = {
   renommer: (id: number, nom: string) => apiClient.patch<SagaFilms>(`/inventaire/plan/sagas/${id}`, { nom }).then(r => r.data),
 }
 
+// ── Musique par artiste et album (plan docs/plan-rangement-musique.md) ─────────────
+export interface LigneMusique {
+  id: number
+  emplacement_id: number
+  /** `copie` : identique à des pistes gardées, à mettre de côté. */
+  type: 'album' | 'copie'
+  chemin: string
+  /** Ces fichiers seulement ; null = tout le dossier. */
+  fichiers: string[] | null
+  artiste: string
+  album: string
+  annee: number | null
+  compilation: boolean
+  destination: string
+  source: 'etiquettes' | 'noms' | 'ia'
+  confiance: number | null
+  raison: string | null
+  nb_pistes: number
+  taille: number
+  corrige: boolean
+  statut: 'proposee' | 'acceptee' | 'ignoree'
+}
+
+export interface RechercheMusique {
+  statut: string
+  resultat: { message?: string; albums?: number; copies?: number; personnelles?: number; vrac?: number; a_identifier?: number }
+}
+
+export interface EtatMusique {
+  /** L'encart a un sens pour cet emplacement. */
+  concerne: boolean
+  /** L'emplacement EST celui de la musique (sinon : seulement les copies). */
+  musique: boolean
+  lignes: LigneMusique[]
+  derniers: Partial<Record<'plan_musique' | 'plan_musique_ia', RechercheMusique>>
+}
+
+const MUSIQUE = '/inventaire/plan/musique'
+export const musiqueApi = {
+  lister: (emplacementId: number) =>
+    apiClient.get<EtatMusique>(MUSIQUE, { params: { emplacement_id: emplacementId } }).then(r => r.data),
+  chercher: (emplacementId: number) => apiClient.post<Lancement>(`${MUSIQUE}/${emplacementId}/chercher`).then(r => r.data),
+  accepter: (emplacementId: number, ids: number[]) =>
+    apiClient.post<{ acceptees: number; elements: number; deja_decides: number; introuvables: number }>(
+      `${MUSIQUE}/${emplacementId}/accepter`, { ids }).then(r => r.data),
+  ignorer: (emplacementId: number, ids: number[]) =>
+    apiClient.post<{ ignorees: number }>(`${MUSIQUE}/${emplacementId}/ignorer`, { ids }).then(r => r.data),
+  reprendre: (emplacementId: number, ids: number[]) =>
+    apiClient.post<{ reprises: number; deja_rangees: number }>(`${MUSIQUE}/${emplacementId}/reprendre`, { ids }).then(r => r.data),
+  corriger: (emplacementId: number, id: number, c: { artiste: string; album: string; annee: number | null; compilation: boolean }) =>
+    apiClient.patch<LigneMusique>(`${MUSIQUE}/${emplacementId}/${id}`, c).then(r => r.data),
+}
+
 export const rangementApi = {
   /** `sous` : seulement ce dossier de l'emplacement (vide = tout). */
   apercu: (emplacementId: number, sous = '') =>

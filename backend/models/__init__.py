@@ -42,7 +42,7 @@ from models.rappels import RappelVocal  # noqa: E402 — rappels vocaux par HA (
 from models.briefing import Briefing, BriefingAcces  # noqa: E402 — briefing « tasse de café » (D8)
 from models.mail import MailCompte, MailLien, MailListeExpediteur, MailMessage, MailModele, MailPiece, MailTriExemple  # noqa: E402 — boîtes mail (plan mails, étapes 13-14 ; PJ M5 ; modèles étape 16)
 
-from models.plan_classement import PlanLot, PlanNoeud, PlanProposition, PlanRegle, PlanSaga  # noqa: E402 — plan de classement (Rangement)
+from models.plan_classement import PlanAlbum, PlanLot, PlanNoeud, PlanProposition, PlanRegle, PlanSaga  # noqa: E402 — plan de classement (Rangement)
 from models.rag_question import RagQuestion  # noqa: E402 — journal des questions (plan RAG, B2)
 from models.rag_retour import RagRetour  # noqa: E402 — retours 👍/👎 sur les réponses (plan RAG, B3)
 from models.fait_document import FaitDocument  # noqa: E402 — faits extraits par document, persistés (plan RAG, B6)
@@ -125,6 +125,7 @@ __all__ = [
     "MailPiece",
     "MailModele",
     "MailLien",
+    "PlanAlbum",
     "PlanSaga",
     "Regroupement",
     "SchemaMigration",

@@ -143,3 +143,34 @@ class PlanSaga(Base):
     calcule_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_maintenant)
     decide_par: Mapped[str | None] = mapped_column(Text)
     decide_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class PlanAlbum(Base):
+    """Un album à ranger, ou des copies à mettre de côté (plan `docs/plan-rangement-musique.md`, 06/12/2026).
+    `cle` désigne le dossier d'origine : elle reste stable quand Thomas corrige l'artiste ou l'album. Un
+    recalcul garde « acceptee », « ignoree » et ce qui est `corrige`."""
+    __tablename__ = "plan_albums"
+    __table_args__ = (UniqueConstraint("emplacement_id", "cle", name="uq_plan_album"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    emplacement_id: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
+    cle: Mapped[str] = mapped_column(Text, nullable=False)
+    type: Mapped[str] = mapped_column(Text, nullable=False, comment="album | copie")
+    chemin: Mapped[str] = mapped_column(Text, nullable=False, comment="dossier d'origine, relatif à l'emplacement")
+    fichiers: Mapped[list | None] = mapped_column(JSON(none_as_null=True), comment="ces fichiers seulement ; vide = tout le dossier")
+    artiste: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    album: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    annee: Mapped[int | None] = mapped_column(Integer)
+    compilation: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    disque: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    source: Mapped[str] = mapped_column(Text, nullable=False, comment="etiquettes | noms | ia")
+    confiance: Mapped[float | None] = mapped_column(Float)
+    raison: Mapped[str | None] = mapped_column(Text)
+    nb_pistes: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    taille: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    corrige: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    statut: Mapped[str] = mapped_column(Text, nullable=False, default="proposee",
+                                        comment="proposee | acceptee | ignoree")
+    calcule_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_maintenant)
+    decide_par: Mapped[str | None] = mapped_column(Text)
+    decide_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

@@ -53,11 +53,13 @@ LIBELLES = {
     "plan_titres_episodes": "Titres des épisodes (Plex)",
     "plan_sagas": "Recherche des sagas de films (Plex)",
     "plan_sagas_ia": "Recherche des sagas de films (IA)",
+    "plan_musique": "Recherche des albums de musique",
+    "plan_musique_ia": "Recherche des albums de musique (IA)",
 }
 #: Tâches dont la RÉUSSITE est annoncée : quelqu'un les a lancées et en attend l'issue. Les scans (dont
 #: le rescan automatique après un lot) et la tournée de nuit ne sont annoncés qu'en cas d'échec.
 REUSSITE_ANNONCEE = {"rangement_appliquer", "rangement_annuler", "rangement_retirer_vides", "plan_titres_episodes",
-                     "plan_sagas_ia",
+                     "plan_sagas_ia", "plan_musique_ia",
                      service.JOB_IMPORT, service.JOB_COPIES}
 STATUTS_ECHEC = {"echec", "refuse"}
 
@@ -140,7 +142,7 @@ def evenement_tache(type_: str, job_id: str, statut: str, resultat: dict | None,
         return None
     lien = LIEN_COPIES if type_ == service.JOB_COPIES else LIEN_PLAN if type_ in (
         "plan_propositions", "plan_regles", "rangement_appliquer", "rangement_annuler", "rangement_retirer_vides",
-        "plan_titres_episodes", "plan_sagas", "plan_sagas_ia") else LIEN_CARTE
+        "plan_titres_episodes", "plan_sagas", "plan_sagas_ia", "plan_musique", "plan_musique_ia") else LIEN_CARTE
     if echec:
         motif = erreur or r.get("message") or r.get("statut") or "raison inconnue"
         return Evenement(type="rangement_taches", cle=f"tache:{job_id}", titre=f"⚠️ {libelle} : échec",

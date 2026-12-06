@@ -43,6 +43,20 @@ Onglet **Plan de classement**.
 
 À ce stade, rien n'a encore bougé sur le disque.
 
+### La musique : par artiste et album
+
+Choisissez l'emplacement **Musique** dans le plan de classement : l'encart **Musique** propose de ranger chaque
+album dans `Musiques / Artiste / Album (Année)`, d'après les étiquettes des pistes.
+
+1. **Chercher** lance la recherche (quelques secondes). Les dossiers sans étiquettes sont confiés à l'IA locale, la nuit.
+2. Dépliez un artiste pour voir d'où part chaque album et où il irait. **Corriger** change l'artiste, l'album ou l'année.
+3. **Accepter** (un album, un artiste ou tout) envoie les albums dans **Ranger ce qui est validé**, juste dessous. Rien
+   n'a encore bougé.
+4. Rangez par lots, comme le reste. Les pochettes suivent l'album, et un lot s'annule d'un clic.
+
+Les **copies identiques** sont proposées à part : elles vont dans `_Copies musique`, rien n'est effacé. Vos dossiers
+personnels (`[1- Favoris]`, `[1- Nostalgie]`…) et les livres audio ne sont pas touchés.
+
 ## 3. Ranger par lots
 
 Sous le plan, **Ranger ce qui est validé** :
