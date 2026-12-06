@@ -25,6 +25,7 @@ from logger import get_logger
 from models.source import Source
 from services import crypto
 from services.connectors.base import register
+from services.destination_publique import transport_garde
 
 log = get_logger(__name__)
 
@@ -65,7 +66,9 @@ def _verifier_tls(url: str) -> bool:
 
 
 def _client(url: str, timeout: float) -> httpx.AsyncClient:
-    return httpx.AsyncClient(timeout=timeout, verify=_verifier_tls(url))
+    # L'hôte vient d'une source saisie : garde « destination publique », IP épinglée. Un NAS du LAN doit être
+    # dans `reseau_hotes_autorises` (comme pour WebDAV). Un refus est un httpx.ConnectError ordinaire.
+    return httpx.AsyncClient(timeout=timeout, transport=transport_garde(_verifier_tls(url)))
 
 
 def _norm_qc_id(raw: str) -> str:
@@ -100,7 +103,7 @@ async def _resolve_base(hote: str, timeout: float = 10.0) -> str:
         return _direct_base(h)
 
     qc = _norm_qc_id(h)
-    async with httpx.AsyncClient(timeout=timeout) as client:
+    async with httpx.AsyncClient(timeout=timeout, transport=transport_garde()) as client:
         r = await client.post(_RESOLVER_URL, json={
             "version": 1, "command": "get_server_info", "stop_when_error": False,
             "stop_when_success": True, "id": "dsm_portal_https", "serverID": qc, "is_gofile": False,

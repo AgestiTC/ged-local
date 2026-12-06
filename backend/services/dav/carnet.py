@@ -15,7 +15,8 @@ import httpx
 
 from logger import get_logger
 from services.dav.client import DELAI_S, NS, ErreurDav, _message_erreur
-from services.destination_publique import MESSAGE_UNIFORME, DestinationInterdite, crochet_requete
+from services.destination_publique import (MESSAGE_UNIFORME, DestinationInterdite, crochet_requete,
+                                           transport_garde)
 
 log = get_logger(__name__)
 
@@ -47,7 +48,7 @@ async def _garde(request: httpx.Request) -> None:
 def client(identifiant: str, secret: str | None, verifier_tls: bool = True,
            transport: httpx.AsyncBaseTransport | None = None) -> httpx.AsyncClient:
     return httpx.AsyncClient(auth=(identifiant, secret or ""), verify=verifier_tls, timeout=DELAI_S,
-                             follow_redirects=True, transport=transport or TRANSPORT,
+                             follow_redirects=True, transport=transport or TRANSPORT or transport_garde(verifier_tls),
                              event_hooks={"request": [_garde]})
 
 

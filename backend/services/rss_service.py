@@ -26,7 +26,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from logger import get_logger
 from models.flux_rss import FluxRss, VeilleItem
-from services.destination_publique import crochet_requete
+from services.destination_publique import crochet_requete, transport_garde
 
 log = get_logger(__name__)
 
@@ -213,7 +213,8 @@ async def fetch_flux(url: str, max_items: int = _MAX_ITEMS,
     # Garde SSRF : l'URL est libre — chaque requête (redirections comprises) doit viser une
     # adresse PUBLIQUE, jamais le LAN ni le backend lui-même (services/destination_publique).
     async with httpx.AsyncClient(timeout=httpx.Timeout(15.0, connect=8.0),
-                                 follow_redirects=True, headers=_HEADERS, transport=_transport,
+                                 follow_redirects=True, headers=_HEADERS,
+                                 transport=_transport or transport_garde(),
                                  event_hooks={"request": [crochet_requete]}) as client:
         resp = None
         for tentative in range(3):

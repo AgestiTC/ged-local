@@ -435,12 +435,12 @@ async def handler_indexation(ctx: JobContext) -> dict:
             raise ValueError("Source introuvable")
         stype = src.type
         chemin_base, hote, identifiant, domaine = src.chemin_base, src.hote, src.identifiant, src.domaine
-        secret = crypto.decrypt(src.secret_chiffre) if src.secret_chiffre else None
-        # Secret présent mais illisible (clé Fernet changée) : decrypt renvoie "" sans lever →
-        # on échouerait en indexant avec un mot de passe vide. On fait échouer le job clairement.
-        if src.secret_chiffre and crypto.is_encrypted(src.secret_chiffre) and not secret:
+        try:
+            secret = crypto.decrypt(src.secret_chiffre) if src.secret_chiffre else None
+        except crypto.CleChangee as e:
+            # Clé Fernet changée : on n'indexe pas avec un mot de passe vide, le job échoue clairement.
             raise ValueError("Mot de passe de la source illisible (clé de chiffrement changée) — "
-                             "modifie la source et re-saisis le mot de passe.")
+                             "modifie la source et re-saisis le mot de passe.") from e
 
     # Compteurs de CE job (canal interne au worker, clé = job) — recopiés en base plus bas.
     cle = ctx.job_id
@@ -530,13 +530,12 @@ async def handler_sync_source(ctx: JobContext) -> dict:
         src = await db.get(Source, uuid.UUID(sid))
         if not src:
             raise ValueError("Source introuvable")
-        secret = crypto.decrypt(src.secret_chiffre) if src.secret_chiffre else None
-        # Même garde que l'indexation : un secret illisible (clé Fernet changée) donnerait une
-        # connexion SMB anonyme → 0 fichier → et le garde-fou « scan vide » ferait échouer la
-        # synchro sans rien abîmer. On le dit clairement plutôt que d'y arriver par accident.
-        if src.secret_chiffre and crypto.is_encrypted(src.secret_chiffre) and not secret:
+        # Secret illisible (clé Fernet changée) : sinon connexion SMB anonyme → 0 fichier. On le dit clairement.
+        try:
+            secret = crypto.decrypt(src.secret_chiffre) if src.secret_chiffre else None
+        except crypto.CleChangee as e:
             raise ValueError("Mot de passe de la source illisible (clé de chiffrement changée) — "
-                             "modifie la source et re-saisis le mot de passe.")
+                             "modifie la source et re-saisis le mot de passe.") from e
         db.expunge(src)
 
     recap = await sync_service.synchroniser(src, p.get("partage"), p.get("chemin", "/"), secret, ctx,

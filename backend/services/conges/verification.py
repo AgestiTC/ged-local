@@ -28,6 +28,7 @@ from datetime import date, datetime, timezone
 import httpx
 
 from services.conges import regles
+from services.destination_publique import DestinationInterdite, crochet_requete, transport_garde
 
 TIMEOUT = 20.0
 # User-Agent de navigateur générique : c'est celui avec lequel les pages ont été relevées.
@@ -119,13 +120,19 @@ async def verifier(client: httpx.AsyncClient | None = None,
     textes: dict[str, str] = {}
     erreurs: dict[str, str] = {}
     propre = client is None
-    client = client or httpx.AsyncClient(timeout=TIMEOUT, follow_redirects=True, headers=ENTETES)
+    # Garde « destination publique » : les pages sont figées dans le code, mais une redirection ou un DNS
+    # détourné ne doit pas amener le serveur à lire le LAN (IP épinglée, redirections revérifiées).
+    client = client or httpx.AsyncClient(timeout=TIMEOUT, follow_redirects=True, headers=ENTETES,
+                                         transport=transport_garde(),
+                                         event_hooks={"request": [crochet_requete]})
     try:
         for url in urls:
             try:
                 r = await client.get(url)
                 r.raise_for_status()
                 textes[url] = normaliser(r.text)
+            except DestinationInterdite as e:      # redirection ou DNS détourné vers le LAN
+                erreurs[url] = f"Destination refusée : {e}"[:200]
             except httpx.HTTPError as e:
                 erreurs[url] = f"{type(e).__name__} : {e}"[:200]
     finally:

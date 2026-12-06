@@ -66,8 +66,11 @@ LISTE_BLANCHE = frozenset({
     # session ni jeton d'automate ; il n'ouvre que le briefing de sa personne — et, pour tous, les
     # échéances communes du foyer (`/foyer`, sans agenda, tâche ni mail).
     "/api/briefing/voix", "/api/briefing/foyer",
+    # Rapports de violation de la CSP : le navigateur les envoie hors session. La route ne fait que journaliser
+    # (5 champs, corps ≤ 8 Ko, limitée à 60/min) — routers/securite.py.
+    "/api/securite/csp-rapport",
 })
-SANS_CSRF = frozenset({"/api/passerelle/publish"})
+SANS_CSRF = frozenset({"/api/passerelle/publish", "/api/securite/csp-rapport"})
 
 # Journal des écritures (étape 5). POST qui ne modifient rien : questions à l'IA, propositions,
 # tests de connexion. `/api/auth/*` et les actions sur les tâches journalisent déjà elles-mêmes.
@@ -83,6 +86,8 @@ NON_TRACEES = frozenset({
     ("POST", "/api/jobs/{job_id}/cancel"), ("POST", "/api/jobs/{job_id}/prioriser"),
     # Rendu du prompt final des consignes de référence : n'enregistre rien (A6).
     ("POST", "/api/consignes/{cle}/rendu"),
+    # Rapport de violation CSP : journalisé par sa route, rien à tracer en plus.
+    ("POST", "/api/securite/csp-rapport"),
 })
 PREFIXES_NON_TRACES = ("/api/auth/",)
 EXPORTS_GET = frozenset({

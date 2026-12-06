@@ -75,7 +75,10 @@ async def _hotes_enregistres(db: AsyncSession) -> list[str]:
         hotes.append(_hote_de_url(url) or "")
         for c in (chiffree, lecture):
             if c:
-                hotes.append(_hote_de_url(crypto.decrypt(c)) or "")
+                try:
+                    hotes.append(_hote_de_url(crypto.decrypt(c)) or "")
+                except crypto.CleChangee:
+                    log.warning("Amorçage réseau : URL d'agenda illisible (clé de chiffrement changée), ignorée")
     # L'hôte BookStack n'est PAS amorcé : bookstack_service n'est pas derrière le garde (URL d'admin),
     # et l'inscrire élargirait la liste blanche pour les iCal et flux RSS (relecture sécurité, B3).
     return hotes
