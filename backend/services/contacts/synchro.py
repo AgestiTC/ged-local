@@ -56,7 +56,10 @@ async def synchroniser_compte(db, compte, *, transport=None) -> dict:
     from models.contacts import ContactCache
     maintenant = datetime.now(timezone.utc)
     carnets = carnets_de(compte)
-    secret = crypto.decrypt(compte.secret_chiffre) if compte.secret_chiffre else None
+    try:
+        secret = crypto.decrypt(compte.secret_chiffre) if compte.secret_chiffre else None
+    except crypto.CleChangee as e:     # ce compte seul est en erreur
+        raise ErreurDav(crypto.MESSAGE_CLE_CHANGEE) from e
     existants = {c.href: c for c in (await db.execute(
         select(ContactCache).where(ContactCache.dav_compte_id == compte.id))).scalars().all()}
     vus: set[str] = set()

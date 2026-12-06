@@ -15,7 +15,7 @@ async function gotoReports(page: Page) {
   await page.waitForLoadState('networkidle')
 }
 
-test.describe('Zone DropZone — feedback visuel', () => {
+test.describe('Zone de dépôt (UploadDropZone) — feedback visuel', () => {
   test.beforeEach(async ({ page }) => {
     await gotoReports(page)
   })

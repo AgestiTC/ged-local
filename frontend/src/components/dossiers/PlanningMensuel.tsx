@@ -40,6 +40,7 @@ import CongesNaissance from './CongesNaissance'
 import { dossiersApi, type Jalon, type JalonInput, type Planning } from '../../api'
 import { useToast } from '../common/Toast'
 import LoadingSpinner from '../common/LoadingSpinner'
+import Modale from '../common/Modale'
 import { confirmerTexte } from '../common/Confirmation'
 
 /** Couleur + icône par catégorie. Une catégorie inconnue retombe sur « préparation ». */
@@ -491,12 +492,6 @@ function ModaleEvenement({ slug, moisInitial, categories, onFerme, onAjoute, onE
   const [enregistre, setEnregistre] = useState(false)
   const [cree, setCree] = useState<Jalon | null>(null)   // événement enregistré → écran d'export
 
-  useEffect(() => {
-    const h = (e: KeyboardEvent) => { if (e.key === 'Escape') onFerme() }
-    window.addEventListener('keydown', h)
-    return () => window.removeEventListener('keydown', h)
-  }, [onFerme])
-
   const soumettre = async () => {
     if (!form.titre.trim() || enregistre) return
     setEnregistre(true)
@@ -519,19 +514,9 @@ function ModaleEvenement({ slug, moisInitial, categories, onFerme, onAjoute, onE
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 p-0 sm:p-4"
-      onClick={onFerme} role="dialog" aria-modal="true" aria-label="Nouvel événement">
-      <div onClick={e => e.stopPropagation()}
-        className="bg-white w-full sm:max-w-lg sm:rounded-lg rounded-t-xl shadow-xl max-h-[90vh] overflow-y-auto">
-        <header className="flex items-center gap-3 px-4 py-3 border-b border-gray-100">
-          <CalendarPlus size={18} className="text-blue-600 shrink-0" />
-          <h3 className="text-sm font-semibold text-gray-900 flex-1">
-            {cree ? 'Événement ajouté' : 'Nouvel événement'}
-          </h3>
-          <button type="button" onClick={onFerme} aria-label="Fermer"
-            className="p-1 text-gray-400 hover:text-gray-700"><X size={16} /></button>
-        </header>
-
+    <Modale titre={cree ? 'Événement ajouté' : 'Nouvel événement'} etiquette="Nouvel événement"
+      onFermer={onFerme} largeur="lg" corpsNu
+      icone={<CalendarPlus size={18} className="text-blue-600 shrink-0" />}>
         {!cree ? (<>
           <div className="p-4 space-y-4">
             <ZoneIA slug={slug} texte={texte} setTexte={setTexte}
@@ -570,8 +555,7 @@ function ModaleEvenement({ slug, moisInitial, categories, onFerme, onAjoute, onE
             </div>
           </div>
         )}
-      </div>
-    </div>
+    </Modale>
   )
 }
 
@@ -676,19 +660,8 @@ function FicheJalon({ jalon, mois, slug, categories, onFerme, onChange, onSuppri
 
   const { Icon, fond, texte } = catMeta(jalon.categorie)
 
-  // Échap ferme la fiche — un panneau modal qui ne se ferme qu'à la souris est une impasse.
-  useEffect(() => {
-    const h = (e: KeyboardEvent) => { if (e.key === 'Escape') onFerme() }
-    window.addEventListener('keydown', h)
-    return () => window.removeEventListener('keydown', h)
-  }, [onFerme])
-
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 p-0 sm:p-4"
-      onClick={onFerme} role="dialog" aria-modal="true" aria-label={jalon.titre}>
-      <div onClick={e => e.stopPropagation()}
-        className="bg-white w-full sm:max-w-lg sm:rounded-lg rounded-t-xl shadow-xl max-h-[90vh] overflow-y-auto">
-
+    <Modale titre={jalon.titre} etiquette={jalon.titre} onFermer={onFerme} largeur="lg" enTete={false}>
         <header className={clsx('flex items-start gap-3 px-4 py-3 border-b border-gray-100', fond)}>
           <Icon size={18} className={clsx('mt-0.5 shrink-0', texte)} />
           <div className="min-w-0 flex-1">
@@ -712,7 +685,7 @@ function FicheJalon({ jalon, mois, slug, categories, onFerme, onChange, onSuppri
               <> · <span className="text-gray-600">{jalon.concerne ? `pour ${jalon.concerne}` : 'tout le foyer'}</span></>
             </p>
           </div>
-          <button type="button" onClick={onFerme} aria-label="Fermer"
+          <button type="button" data-modale-fermer onClick={onFerme} aria-label="Fermer"
             className="p-1 text-gray-400 hover:text-gray-700"><X size={16} /></button>
         </header>
 
@@ -798,8 +771,7 @@ function FicheJalon({ jalon, mois, slug, categories, onFerme, onChange, onSuppri
             </div>
           )}
         </div>
-      </div>
-    </div>
+    </Modale>
   )
 }
 

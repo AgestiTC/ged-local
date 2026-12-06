@@ -14,7 +14,7 @@ import {
   type AvisRag, type JugementSource, type RetourPatch, type RetourReponse as Retour,
 } from '../../api'
 
-export type SourceJugeable = { id: string | null; nom: string }
+type SourceJugeable = { id: string | null; nom: string }
 
 const VIDE: Retour = { avis: null, correction: null, sources: {} }
 

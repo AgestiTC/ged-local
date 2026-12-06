@@ -8,8 +8,10 @@
 #                            (backend/tests/test_nginx_entetes.py la contrôle). Ni unsafe-inline ni unsafe-eval.
 #  style-src 'self' 'unsafe-inline' : Tailwind produit un CSS externe, mais React pose des style="…" inline
 #                            (barres de progression, couleurs d'agenda…) et le HTML des mails/wiki en porte.
-#  img-src 'self' data: blob: http: https: : images du wiki (BookStack, hôte inconnu côté nginx et en http sur
-#                            le LAN, HTML assaini par DOMPurify), portraits/aperçus en blob:, miniatures en data:.
+#  img-src ${CSP_IMG_SRC}  : images du wiki (BookStack, HTML assaini par DOMPurify), portraits/aperçus en blob:,
+#                            miniatures en data:. PARAMÉTRABLE au démarrage du conteneur (variable d'environnement
+#                            CSP_IMG_SRC, substituée par envsubst) ; défaut sans régression :
+#                            'self' data: blob: http: https:. En prod : 'self' data: blob: https://wiki.agesti.fr
 #  font-src 'self' data:   : polices du bundle.
 #  media-src 'self' blob:  : <audio>/<video> (musique, vidéo) servis par /api, enregistrements en blob:.
 #  connect-src 'self'      : axios, fetch (chat, pull de modèles) et EventSource : tous same-origin via /api.
@@ -19,8 +21,15 @@
 #  frame-ancestors 'self'  : la page n'est embarquable que par elle-même (l'aperçu PDF est un iframe same-origin :
 #                            'none' le casserait).
 #  object-src 'none' · base-uri 'self' · form-action 'self'.
+#  report-uri /api/securite/csp-rapport : le navigateur envoie chaque violation au backend (route publique, limitée,
+#                            qui journalise 5 champs seulement : routers/securite.py). /api/ est routé vers le backend.
+# ⚠️ CE FICHIER EST UN MODÈLE : l'image nginx le passe à envsubst au démarrage (/etc/nginx/templates/ → /etc/nginx/,
+#    cf. frontend/Dockerfile). Il ne doit contenir QUE la variable ${CSP_IMG_SRC} — tout autre « ${…} » serait
+#    substitué (envsubst ne remplace que les variables d'environnement définies, mais mieux vaut ne rien laisser
+#    d'ambigu : aucun autre signe dollar dans ce fichier).
+#    La valeur de CSP_IMG_SRC ne doit contenir ni guillemet double ni point-virgule.
 # ⚠️ Mode OBSERVATION (Report-Only) pour la première livraison (v1.295.0) : le navigateur signale les
 # violations dans sa console sans rien bloquer. Passer en « Content-Security-Policy » (bloquant) après
 # avoir vérifié les consoles sur les deux routes (http://192.168.42.83:3003 et https://ged.tclement.fr) :
 # aperçu PDF, images du wiki, diaporama, caméra, mails — ROADMAP étape 3 bis.
-add_header Content-Security-Policy-Report-Only "default-src 'self'; script-src 'self' 'sha256-xKSHkepLhY2xrkfXr31uO0V+uydpIE3UZj2InIuMKt0='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: http: https:; font-src 'self' data:; media-src 'self' blob:; connect-src 'self'; frame-src 'self'; worker-src 'self' blob:; frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self'" always;
+add_header Content-Security-Policy-Report-Only "default-src 'self'; script-src 'self' 'sha256-xKSHkepLhY2xrkfXr31uO0V+uydpIE3UZj2InIuMKt0='; style-src 'self' 'unsafe-inline'; img-src ${CSP_IMG_SRC}; font-src 'self' data:; media-src 'self' blob:; connect-src 'self'; frame-src 'self'; worker-src 'self' blob:; frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; report-uri /api/securite/csp-rapport" always;

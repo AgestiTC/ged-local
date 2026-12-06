@@ -325,27 +325,27 @@ def test_postgres_base_vide_puis_v1_302_simulee(base_postgres_jetable):
     noms = [m.NOM for m in migrations.lister()]
 
     # Base vide → create_all + 13 migrations = schéma complet.
-    assert s["registrees"] == sorted(noms) and len(noms) == 13
+    assert s["registrees"] == sorted(noms) and len(noms) == 14
     assert s["manquantes"] == []
     assert s["tsv_documents"] and s["tsv_meta"] and s["trigger"] and s["tables_inv"]
     assert s["index"] == ["idx_documents_chemin_motif", "idx_documents_tsv", "idx_jobs_created", "idx_meta_tsv"]
     assert s["checks"] == ["documents_source_check", "documents_statut_check", "jobs_statut_check",
                            "templates_type_check"]
     # Second démarrage : rien à rejouer.
-    assert s["second_passage"] == [] and s["nb_apres_second_init"] == 13
+    assert s["second_passage"] == [] and s["nb_apres_second_init"] == 14
 
     # « v1.302.0 simulée » : les 13 rejouent, sans AUCUN ALTER / CREATE INDEX / DROP.
     assert s["rejouees"] == sorted(noms)
     assert s["ddl_rejoue"] == []
     # Chaque migration, rejouée, ne fait aucun DDL.
     assert s["ddl_second"] == {}
-    # Verrou tenu par un autre : on saute sans lever ; une fois libéré, les 13 passent.
-    assert s["verrou_tenu"] == [] and s["apres_liberation"] == 13
+    # Verrou tenu par un autre : on saute sans lever ; une fois libéré, les 14 passent.
+    assert s["verrou_tenu"] == [] and s["apres_liberation"] == 14
     # Remplissage tsv borné : budget 0 → reporté (non enregistré, lignes encore sans tsv), puis terminé.
     assert s["budget_zero"] == [] and s["sans_tsv_apres_budget_zero"] == 1 and not s["enregistree_apres_budget_zero"]
     assert s["budget_normal"] == ["0011_metadonnees_ia_tsv"] and s["sans_tsv_final"] == 0
     # Base ancienne : tout ce qui manquait est rétabli.
-    assert s["ancienne_rejouees"] == 13
+    assert s["ancienne_rejouees"] == 14
     assert all(s["restaure"].values()), s["restaure"]
 
 

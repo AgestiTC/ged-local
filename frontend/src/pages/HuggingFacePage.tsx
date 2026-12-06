@@ -13,6 +13,7 @@ import { useToast } from '../components/common/Toast'
 import { copierTexte } from '../utils/clipboard'
 import { grouperModeles } from '../utils/modeles'
 import { formatOctets } from '../utils/format'
+import Modale from '../components/common/Modale'
 
 const CATEGORIES: { key: NonNullable<HfCatalogParams['category']>; label: string; desc: string }[] = [
   { key: 'llm', label: 'Raisonnement / LLM', desc: 'Modèles de génération de texte : rapports, résumés, classification, chat, raisonnement.' },
@@ -311,8 +312,7 @@ export default function HuggingFacePage() {
 
       {/* Modal détail : résumé + installation */}
       {selected && (
-        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4" onClick={fermerDetail}>
-          <div className="bg-white rounded-xl shadow-xl max-w-lg w-full max-h-[85vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+        <Modale titre={selected.id} etiquette={selected.id} onFermer={fermerDetail} largeur="lg" enTete={false}>
             <div className="flex items-start justify-between gap-3 p-4 border-b border-gray-100">
               <div className="min-w-0">
                 <a href={`https://huggingface.co/${selected.id}`} target="_blank" rel="noopener noreferrer"
@@ -328,7 +328,7 @@ export default function HuggingFacePage() {
                   {detail?.gated && <span className="px-1.5 py-0.5 rounded bg-orange-50 text-orange-600">🔒 gated</span>}
                 </div>
               </div>
-              <button type="button" onClick={fermerDetail} title="Fermer" className="text-gray-400 hover:text-gray-600 shrink-0"><X size={18} /></button>
+              <button type="button" data-modale-fermer onClick={fermerDetail} title="Fermer" className="text-gray-400 hover:text-gray-600 shrink-0"><X size={18} /></button>
             </div>
 
             <div className="p-4 space-y-3">
@@ -405,8 +405,7 @@ export default function HuggingFacePage() {
                 </div>
               </div>
             </div>
-          </div>
-        </div>
+        </Modale>
       )}
     </div>
   )

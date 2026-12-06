@@ -7,13 +7,14 @@
  *   - « Déconnecter partout » : supprime toutes les sessions de la personne ;
  *   - « Bloquer / Débloquer » : refus même si le SSO accepte (frein d'urgence).
  */
-import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Ban, LogOut, RefreshCw, ShieldCheck } from 'lucide-react'
 import { authApi, type PersonneAuth } from '../../api'
 import { useAuthStore } from '../../stores/authStore'
 import { suspensionActive } from '../../utils/acces'
 import { useToast } from '../common/Toast'
 import LoadingSpinner from '../common/LoadingSpinner'
+import Modale from '../common/Modale'
 
 type Action = { type: 'deconnecter' | 'bloquer' | 'debloquer'; personne: PersonneAuth }
 
@@ -38,9 +39,7 @@ export default function UtilisateursAdmin() {
   const suspensionJusqua = useAuthStore(s => s.suspensionJusqua)
   // Accès de secours sans identité : le serveur exige une session admin pour gérer les personnes.
   const sansIdentite = !moi && suspensionActive(suspensionJusqua)
-  const titreId = useId()
   const annulerRef = useRef<HTMLButtonElement>(null)
-  const declencheurRef = useRef<HTMLElement | null>(null)
   const [personnes, setPersonnes] = useState<PersonneAuth[] | null>(null)
   const [erreur, setErreur] = useState<string | null>(null)
   const [confirmation, setConfirmation] = useState<Action | null>(null)
@@ -57,20 +56,15 @@ export default function UtilisateursAdmin() {
 
   useEffect(() => { if (!sansIdentite) void charger() }, [charger, sansIdentite])
 
-  // Modale : focus initial sur « Annuler », Échap ferme (sauf pendant l'action), le focus revient au déclencheur.
+  // Modale : focus initial sur « Annuler » ; Échap (sauf pendant l'action) et piège de focus sont ceux de `Modale`.
   const fermer = useCallback(() => {
     setConfirmation(null)
-    declencheurRef.current?.focus()
   }, [])
   useEffect(() => {
     if (!confirmation) return
     annulerRef.current?.focus()
-    const surTouche = (e: KeyboardEvent) => { if (e.key === 'Escape' && !enCours) fermer() }
-    document.addEventListener('keydown', surTouche)
-    return () => document.removeEventListener('keydown', surTouche)
-  }, [confirmation, enCours, fermer])
+  }, [confirmation])
   const demander = (a: Action) => {
-    declencheurRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
     setConfirmation(a)
   }
 
@@ -185,14 +179,9 @@ export default function UtilisateursAdmin() {
       )}
 
       {confirmation && (
-        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4"
-          onClick={() => !enCours && fermer()}>
-          <div role="dialog" aria-modal="true" aria-labelledby={titreId} className="bg-white rounded-lg shadow-xl max-w-md w-full p-5"
-            onClick={e => e.stopPropagation()}>
-            <h2 id={titreId} className="text-lg font-bold mb-2">
-              {confirmation.type === 'deconnecter' ? 'Déconnecter partout ?'
-                : confirmation.type === 'bloquer' ? 'Bloquer dans Matothèque ?' : 'Débloquer ?'}
-            </h2>
+        <Modale titre={confirmation.type === 'deconnecter' ? 'Déconnecter partout ?'
+            : confirmation.type === 'bloquer' ? 'Bloquer dans Matothèque ?' : 'Débloquer ?'}
+          onFermer={fermer} occupe={enCours} largeur="md">
             <p className="text-sm text-gray-600 mb-4">
               {confirmation.type === 'deconnecter' && <>Toutes les sessions de <strong>{nomPersonne(confirmation.personne)}</strong> seront coupées ; la personne pourra se reconnecter.</>}
               {confirmation.type === 'bloquer' && <><strong>{nomPersonne(confirmation.personne)}</strong> sera refusé·e à la connexion même si le NAS accepte, et ses sessions seront coupées.</>}
@@ -207,8 +196,7 @@ export default function UtilisateursAdmin() {
                 Confirmer
               </button>
             </div>
-          </div>
-        </div>
+        </Modale>
       )}
     </div>
   )

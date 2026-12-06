@@ -17,7 +17,7 @@ export function avecPourcent<L extends LigneDossier>(brutes: readonly Omit<L, 'p
   return brutes.map(l => ({ ...l, pourcent: Math.round((l.poids * 100) / total) }) as unknown as L)
 }
 
-export interface OptionsNiveaux {
+interface OptionsNiveaux {
   /** Appelé quand une lecture échoue ; `premier` = c'est le chargement de la racine. */
   onErreur?: (erreur: unknown, chemin: string, premier: boolean) => void
 }

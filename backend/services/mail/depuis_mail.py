@@ -212,20 +212,20 @@ async def mail_a_moi(db, mail_id: str | None, utilisateur_id):
     vérifié AVANT d'écrire sur le serveur DAV, pour ne rien créer à moitié."""
     import uuid as _uuid
 
-    from fastapi import HTTPException
     from sqlalchemy import select
 
     from models.mail import MailCompte, MailMessage
+    from services.erreurs_metier import Introuvable
     if not mail_id:
         return None
     try:
         mid = _uuid.UUID(str(mail_id))
     except ValueError:
-        raise HTTPException(404, "Mail introuvable") from None
+        raise Introuvable("Mail introuvable") from None
     m = (await db.execute(select(MailMessage).join(MailCompte, MailCompte.id == MailMessage.compte_id).where(
         MailMessage.id == mid, MailCompte.utilisateur_id == utilisateur_id))).scalar_one_or_none()
     if m is None:
-        raise HTTPException(404, "Mail introuvable")
+        raise Introuvable("Mail introuvable")
     return m
 
 

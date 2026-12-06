@@ -2,17 +2,17 @@
 Dossiers thématiques — plan cohérence-structure, étape 11, lot E
 ================================================================
 Résolution d'un dossier par UUID ou par slug, sortie de `routers/dossiers.py` pour que les congés et
-l'emploi à domicile ne dépendent plus d'un routeur. HTTPException (404) conservée : dette assumée.
+l'emploi à domicile ne dépendent plus d'un routeur. Un dossier absent lève `Introuvable` (404).
 """
 import re
 import unicodedata
 import uuid
 
-from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.dossier import DossierThematique
+from services.erreurs_metier import Introuvable
 
 
 async def get_dossier(db: AsyncSession, ref: str) -> DossierThematique:
@@ -25,7 +25,7 @@ async def get_dossier(db: AsyncSession, ref: str) -> DossierThematique:
             select(DossierThematique).where(DossierThematique.slug == ref)
         )).scalar_one_or_none()
     if not d:
-        raise HTTPException(status_code=404, detail="Dossier introuvable")
+        raise Introuvable("Dossier introuvable")
     return d
 
 

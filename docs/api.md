@@ -392,6 +392,23 @@ Pas de client dans l'interface : elle appelle `POST /taches/synchroniser` (toute
 
 ---
 
+## Routes sans client dans l'interface
+
+Ces routes existent dans `backend/routers/` (vérifié) mais l'interface web ne les appelle pas : elles servent
+à des scripts, à n8n ou à des intégrations. Les retirer demande donc de vérifier ces usages d'abord.
+
+| Route | Usage |
+|-------|-------|
+| `POST /upload/zip` | Alias de `POST /upload` pour une archive ZIP (extraction de chaque fichier) ; pratique pour un script ou un flux n8n qui ne dépose que des ZIP. L'interface passe par `/upload`. |
+| `POST /jobs/demo` | Met en file un job de démonstration (`{"etapes": 5}`) pour valider le pipeline durable (worker, suivi dans « Tâches ») ; outil de développement. |
+| `POST /links` | Crée un lien manuel entre deux documents (`source_document_id`, `cible_document_id`) ; pour un script de reprise ou une intégration. L'interface lit les liens (`GET /links`) sans en créer. |
+| `GET /generate/status/{job_id}` | Statut d'un job de génération sans son contenu ; l'interface suit la génération par le flux SSE `/generate/stream/{job_id}`. Utile pour un script qui scrute sans flux. |
+| `GET /extract/jobs` | Liste les jobs récents (filtres `statut`, `type`, `limit`) pour du monitoring externe ; l'interface passe par `/jobs/summary`. |
+| `GET /extract/status/{job_id}` | Statut d'un job d'extraction ; l'interface suit les jobs par `/jobs/{id}` et `/jobs/summary`. |
+| `POST /folders` | Ajoute un dossier à surveiller et lance un premier scan ; l'interface gère les sources depuis `/sources` (Paramètres › Sources), `/folders` reste le point d'entrée des intégrations et de n8n. |
+
+---
+
 ## Codes de retour HTTP
 
 | Code | Signification |

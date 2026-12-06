@@ -8,6 +8,7 @@ import { Link, useParams } from 'react-router-dom'
 import { ArrowLeft, ChevronRight, ExternalLink, FileText, Loader2, List, PencilLine, Send, X } from 'lucide-react'
 import { extractApiError, wikiApi, type WikiBookDetail, type WikiPageContent } from '../api'
 import { useToast } from '../components/common/Toast'
+import Modale from '../components/common/Modale'
 
 export default function WikiBookReader() {
   const { id } = useParams()
@@ -16,6 +17,15 @@ export default function WikiBookReader() {
   const [page, setPage] = useState<WikiPageContent | null>(null)
   const [loadingPage, setLoadingPage] = useState(false)
   const [tocOpen, setTocOpen] = useState(false)   // sommaire en tiroir sur mobile (< md)
+  // Passage au-dessus du breakpoint md : le tiroir (invisible en `md:hidden`) se démonte, donc sa pile d'Échap aussi.
+  useEffect(() => {
+    if (!tocOpen || typeof window.matchMedia !== 'function') return
+    const mq = window.matchMedia('(min-width: 768px)')
+    const surChangement = () => { if (mq.matches) setTocOpen(false) }
+    surChangement()
+    mq.addEventListener?.('change', surChangement)
+    return () => mq.removeEventListener?.('change', surChangement)
+  }, [tocOpen])
   // Proposer une modification d'une page du cockpit (16/11/2026) : la source est le `.md` du projet,
   // pas BookStack (le dépôt suivant écraserait une retouche faite là-bas).
   const [edition, setEdition] = useState<{ avant: string; texte: string; commentaire: string; converti: boolean } | null>(null)
@@ -99,17 +109,12 @@ export default function WikiBookReader() {
           {sommaire}
         </aside>
         {tocOpen && (
-          <div className="fixed inset-0 z-40 md:hidden" onClick={() => setTocOpen(false)}>
-            <div className="absolute inset-0 bg-black/40" />
-            <aside className="absolute left-0 top-0 h-full w-72 max-w-[85%] bg-white shadow-xl overflow-y-auto p-2"
-              onClick={e => { if ((e.target as HTMLElement).closest('a,button')) setTocOpen(false) }}>
-              <div className="flex items-center justify-between px-2 py-1 mb-1">
-                <span className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Sommaire</span>
-                <button type="button" onClick={() => setTocOpen(false)} className="text-gray-400 hover:text-gray-700 text-sm">✕</button>
-              </div>
+          <Modale titre="Sommaire" onFermer={() => setTocOpen(false)} disposition="tiroir-gauche" z={40}
+            classeFond="md:hidden" classePanneau="w-72 max-w-[85%]">
+            <div onClick={e => { if ((e.target as HTMLElement).closest('a,button')) setTocOpen(false) }}>
               {sommaire}
-            </aside>
-          </div>
+            </div>
+          </Modale>
         )}
 
         <div className="flex-1 overflow-y-auto p-4 sm:p-6 bg-gray-50">

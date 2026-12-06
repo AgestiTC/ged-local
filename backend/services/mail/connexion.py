@@ -16,6 +16,7 @@ import ssl
 
 from logger import get_logger
 from services.destination_publique import DestinationInterdite, verifier_hote
+from services.mail.epinglage import ouvrir_imap, ouvrir_smtp
 
 log = get_logger(__name__)
 
@@ -59,11 +60,7 @@ def _sasl(identifiant: str, secret: str) -> str:
 
 def _imap(hote, port, chiffrement, verifier, identifiant, secret) -> dict:
     ctx = _contexte(verifier)
-    if chiffrement == "ssl":
-        m = imaplib.IMAP4_SSL(hote, port, ssl_context=ctx, timeout=DELAI_S)
-    else:
-        m = imaplib.IMAP4(hote, port, timeout=DELAI_S)
-        m.starttls(ssl_context=ctx)
+    m = ouvrir_imap(hote, port, chiffrement, ctx, DELAI_S)   # garde + connexion à l'IP validée
     try:
         if secret.startswith("oauth:"):
             m.authenticate("XOAUTH2", lambda _defi: _sasl(identifiant, secret).encode())
@@ -81,11 +78,7 @@ def _imap(hote, port, chiffrement, verifier, identifiant, secret) -> dict:
 
 def _smtp(hote, port, chiffrement, verifier, identifiant, secret) -> None:
     ctx = _contexte(verifier)
-    if chiffrement == "ssl":
-        s = smtplib.SMTP_SSL(hote, port, context=ctx, timeout=DELAI_S)
-    else:
-        s = smtplib.SMTP(hote, port, timeout=DELAI_S)
-        s.starttls(context=ctx)
+    s = ouvrir_smtp(hote, port, chiffrement, ctx, DELAI_S)   # garde + connexion à l'IP validée
     try:
         if secret.startswith("oauth:"):
             import base64

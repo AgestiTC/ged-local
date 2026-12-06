@@ -8,7 +8,7 @@ import {
   X, FileText, FolderOpen, Clock, Hash, HardDrive, CalendarPlus, PenLine,
   RefreshCw, ExternalLink, Globe, Shield, AlignLeft, Copy, Check, Bot, Loader2, Link2, Mail,
 } from 'lucide-react'
-import { documentsApi, suivreJob } from '../../api'
+import { documentsApi, extractApiError, suivreJob } from '../../api'
 import type { Document, MetadonneeIA } from '../../types'
 import { copierTexte as copyToClipboard } from '../../utils/clipboard'
 import { chaineSansContenu, enrichissementTermine, statutDocument, suivreChaine } from '../../utils/chaineJobs'
@@ -129,6 +129,17 @@ export default function FicheDocument({ documentId, onClose, onUseInReport, onOp
     const base = meta?.entites ?? { personnes: [], organisations: [], lieux: [], dates: [] }
     const nouvelles = { ...base, [cat]: valeurs }
     setMeta(await documentsApi.patchMetadata(doc.id, { entites: nouvelles }))   // porte la marque B7
+  }
+
+  // Relancer l'extraction d'un document en erreur : l'échec est dit (toast d'erreur), jamais avalé.
+  const relancerExtraction = async () => {
+    if (!doc) return
+    try {
+      await relaunchExtraction(doc.id)
+      toast.info('Extraction relancée')
+    } catch (e) {
+      toast.error(extractApiError(e, "Relance de l'extraction impossible"))
+    }
   }
 
   const handleUseInReport = () => {
@@ -367,7 +378,7 @@ export default function FicheDocument({ documentId, onClose, onUseInReport, onOp
                   )}
                   {doc.statut === 'error' && (
                     <button
-                      onClick={() => { relaunchExtraction(doc.id); toast.info('Extraction relancée') }}
+                      onClick={() => void relancerExtraction()}
                       className="flex items-center gap-1.5 text-xs py-2 px-3 border border-orange-200 text-orange-600 hover:bg-orange-50 rounded-lg"
                     >
                       <RefreshCw size={12} />

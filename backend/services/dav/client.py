@@ -22,7 +22,8 @@ from xml.etree import ElementTree as ET
 import httpx
 
 from logger import get_logger
-from services.destination_publique import MESSAGE_UNIFORME, DestinationInterdite, crochet_requete
+from services.destination_publique import (MESSAGE_UNIFORME, DestinationInterdite, crochet_requete,
+                                           transport_garde)
 from utils.erreurs import motif
 
 log = get_logger(__name__)
@@ -180,7 +181,7 @@ async def _decouvrir(url: str, identifiant: str, secret: str | None, verifier_tl
                      transport: httpx.AsyncBaseTransport | None) -> tuple[str, list[Collection]]:
     # Garde anti-SSRF rejoué à chaque requête, redirections comprises (liste blanche : `reseau_hotes_autorises`).
     async with httpx.AsyncClient(auth=(identifiant, secret or ""), verify=verifier_tls, timeout=DELAI_S,
-                                 follow_redirects=True, transport=transport,
+                                 follow_redirects=True, transport=transport or transport_garde(verifier_tls),
                                  event_hooks={"request": [crochet_requete]}) as client:
         try:
             corps = await _propfind(client, url, "0", _CORPS_PRINCIPAL)

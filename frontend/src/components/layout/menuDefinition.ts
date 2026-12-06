@@ -22,7 +22,7 @@ export interface ContexteMenu {
   pageAdmin: boolean       // liens d'administration ou aide à la déclaration disponibles
 }
 
-export interface SousEntree { to: string; label: string; Icon: LucideIcon; bookstack?: boolean; titre?: string }
+interface SousEntree { to: string; label: string; Icon: LucideIcon; bookstack?: boolean; titre?: string }
 
 export interface EntreeMenu {
   id: string
@@ -36,7 +36,7 @@ export interface EntreeMenu {
   sousEntrees?: SousEntree[]
 }
 
-export interface GroupeMenu {
+interface GroupeMenu {
   id: string
   libelle: string
   Icon: LucideIcon

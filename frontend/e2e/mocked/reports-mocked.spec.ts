@@ -14,7 +14,7 @@ test.describe('Page Rapports — avec documents (API mockée)', () => {
   })
 
   test('les documents mockés s\'affichent dans la liste', async ({ mockedPage }) => {
-    // Les documents doivent apparaître dans le FileExplorer
+    // Les documents doivent apparaître dans l'arbre des documents indexés (IndexedDocsTree)
     await expect(
       mockedPage.getByText('rapport_annuel_2025.pdf').or(
         mockedPage.getByText(MOCK_DOCUMENTS[0].nom)

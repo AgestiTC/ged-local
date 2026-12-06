@@ -37,7 +37,7 @@ from datetime import datetime, timedelta, timezone
 from urllib.parse import urlsplit
 from uuid import UUID
 
-from fastapi import Depends, HTTPException, Request
+from fastapi import Depends, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -49,6 +49,7 @@ from models.config import Config
 from database import get_db
 from models.auth import Utilisateur
 from services import jetons_api, oidc_service, runtime_config, session_auth
+from services.erreurs_metier import Conflit, Interdit, NonAuthentifie
 
 log = get_logger(__name__)
 
@@ -65,8 +66,11 @@ LISTE_BLANCHE = frozenset({
     # session ni jeton d'automate ; il n'ouvre que le briefing de sa personne — et, pour tous, les
     # échéances communes du foyer (`/foyer`, sans agenda, tâche ni mail).
     "/api/briefing/voix", "/api/briefing/foyer",
+    # Rapports de violation de la CSP : le navigateur les envoie hors session. La route ne fait que journaliser
+    # (5 champs, corps ≤ 8 Ko, limitée à 60/min) — routers/securite.py.
+    "/api/securite/csp-rapport",
 })
-SANS_CSRF = frozenset({"/api/passerelle/publish"})
+SANS_CSRF = frozenset({"/api/passerelle/publish", "/api/securite/csp-rapport"})
 
 # Journal des écritures (étape 5). POST qui ne modifient rien : questions à l'IA, propositions,
 # tests de connexion. `/api/auth/*` et les actions sur les tâches journalisent déjà elles-mêmes.
@@ -82,6 +86,8 @@ NON_TRACEES = frozenset({
     ("POST", "/api/jobs/{job_id}/cancel"), ("POST", "/api/jobs/{job_id}/prioriser"),
     # Rendu du prompt final des consignes de référence : n'enregistre rien (A6).
     ("POST", "/api/consignes/{cle}/rendu"),
+    # Rapport de violation CSP : journalisé par sa route, rien à tracer en plus.
+    ("POST", "/api/securite/csp-rapport"),
 })
 PREFIXES_NON_TRACES = ("/api/auth/",)
 EXPORTS_GET = frozenset({
@@ -660,7 +666,7 @@ def exiger_utilisateur(request: Request):
     """La personne connectée, ou 409 : un agenda est personnel, il faut savoir à qui il est."""
     qui = getattr(request.state, "utilisateur", None)
     if qui is None:
-        raise HTTPException(status_code=409, detail=(
+        raise Conflit((
             "Connectez-vous : les agendas et contacts sont personnels (authentification requise)."))
     return qui
 
@@ -669,7 +675,7 @@ def exiger_utilisateur_mail(request: Request):
     """La personne connectée, ou 409 : une boîte mail est personnelle."""
     qui = getattr(request.state, "utilisateur", None)
     if qui is None:
-        raise HTTPException(status_code=409, detail=(
+        raise Conflit((
             "Connectez-vous : les boîtes mail sont personnelles (authentification requise)."))
     return qui
 
@@ -682,7 +688,7 @@ async def admin_identifie(request: Request, db: AsyncSession = Depends(get_db)) 
     """
     user = await session_auth.utilisateur_courant(request, db)
     if user is None:
-        raise HTTPException(401, "Authentification requise")
+        raise NonAuthentifie("Authentification requise")
     if user.role != ADMIN:
-        raise HTTPException(403, "Réservé aux administrateurs")
+        raise Interdit("Réservé aux administrateurs")
     return user

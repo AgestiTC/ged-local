@@ -10,6 +10,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { act } from 'react-dom/test-utils'
 import Modale from '../../components/common/Modale'
 import { ConfirmationProvider, confirmerTexte } from '../../components/common/Confirmation'
+import { ConfirmationSortieInternet, CLIC_IGNORE_MS } from '../../components/common/ConfirmationSortieInternet'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -114,5 +115,39 @@ describe('Modale', () => {
     expect(f).not.toHaveBeenCalled()
     echap()
     expect(f).toHaveBeenCalledTimes(1)
+  })
+
+  it('focus initial : le champ de saisie, jamais le ✕ (Entrée ne doit pas fermer)', () => {
+    act(() => racine.render(<Modale titre="T" onFermer={() => {}}><button type="button" id="b">ok</button><input id="champ" /></Modale>))
+    expect(document.activeElement?.id).toBe('champ')
+    expect(document.activeElement?.getAttribute('aria-label')).not.toBe('Fermer')
+  })
+
+  it('focus initial sans champ : le premier focalisable du corps, pas le ✕', () => {
+    act(() => racine.render(<Modale titre="T" onFermer={() => {}}><button type="button" id="b">ok</button></Modale>))
+    expect(document.activeElement?.id).toBe('b')
+  })
+
+  it("Confirmation : le nom accessible de l'alertdialog est son titre", async () => {
+    act(() => racine.render(<ConfirmationProvider><p>page</p></ConfirmationProvider>))
+    await act(async () => { void confirmerTexte('Supprimer ce dossier ?\nDétail.') })
+    const d = document.querySelector('[role="alertdialog"]') as HTMLElement
+    expect(d.getAttribute('aria-label') ?? '').toBe('')
+    const nom = document.getElementById(d.getAttribute('aria-labelledby')!)?.textContent
+    expect(nom).toBe('Supprimer ce dossier ?')
+    await act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })) })
+  })
+
+  it("ConfirmationSortieInternet occupée : ni Échap ni clic sur le fond n'annulent", () => {
+    vi.useFakeTimers()
+    try {
+      const annuler = vi.fn()
+      act(() => racine.render(<ConfirmationSortieInternet titre="T" message="m" occupe onAnnuler={annuler} onConfirmer={() => {}} />))
+      act(() => { vi.advanceTimersByTime(CLIC_IGNORE_MS + 50) })
+      echap()
+      const fond = hote.querySelector('[role="alertdialog"]')!.parentElement as HTMLElement
+      act(() => { fond.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); fond.click() })
+      expect(annuler).not.toHaveBeenCalled()
+    } finally { vi.useRealTimers() }
   })
 })

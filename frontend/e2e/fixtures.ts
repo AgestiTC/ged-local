@@ -215,7 +215,7 @@ export async function mockPromptsAPI(page: Page) {
               description: 'Extrait les clauses principales d\'un contrat',
               prompt_text: 'Analyse ce contrat et liste les clauses essentielles.',
               categorie: 'extraction',
-              modele_prefere: 'mixtral:latest',
+              modele_prefere: 'ministral-3:14b',
             },
           ],
           total: 1,

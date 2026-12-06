@@ -12,7 +12,7 @@ import { extractApiError } from './parametresUtils'
 
 // ── Zone drag & drop documents ────────────────────────────────────────────────
 
-export const ACCEPTED_MIME = {
+const ACCEPTED_MIME = {
   'application/pdf': ['.pdf'],
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document': ['.docx'],
   'application/vnd.openxmlformats-officedocument.presentationml.presentation': ['.pptx', '.ppsx'],
@@ -24,7 +24,7 @@ export const ACCEPTED_MIME = {
   'application/vnd.oasis.opendocument.presentation': ['.odp'],
 }
 
-export interface UploadDropZoneProps {
+interface UploadDropZoneProps {
   onDone: (nb: number) => void
 }
 

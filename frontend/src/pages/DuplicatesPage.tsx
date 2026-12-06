@@ -25,6 +25,7 @@ import type { Document } from '../types'
 import { confirmerTexte } from '../components/common/Confirmation'
 import { SANS_SOURCE } from '../utils/commandeIndisponible'
 import { formatOctets } from '../utils/format'
+import Modale from '../components/common/Modale'
 
 export default function DuplicatesPage() {
   const toast = useToast()
@@ -288,9 +289,8 @@ function IndexedDuplicates({ toast }: { toast: ReturnType<typeof useToast> }) {
 
       {/* Confirmation */}
       {confirmOpen && (
-        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4" onClick={() => !busy && setConfirmOpen(false)}>
-          <div className="bg-white rounded-lg shadow-xl max-w-md w-full p-5" onClick={e => e.stopPropagation()}>
-            <h2 className="text-lg font-bold mb-2 flex items-center gap-2"><Trash2 size={18} className="text-red-600" /> Envoyer à la corbeille</h2>
+        <Modale titre="Envoyer à la corbeille" onFermer={() => setConfirmOpen(false)} occupe={busy} largeur="md"
+          icone={<Trash2 size={18} className="text-red-600" />}>
             <p className="text-sm text-gray-600 mb-4">
               <strong>{selected.size}</strong> fichier(s) vont être déplacés vers
               <strong> A-SUPPRIMER-MATOTEQUE</strong> sur le NAS et retirés de l'index. Les fichiers ne
@@ -304,8 +304,7 @@ function IndexedDuplicates({ toast }: { toast: ReturnType<typeof useToast> }) {
                 {busy ? <Loader2 size={16} className="animate-spin" /> : <Trash2 size={16} />} Confirmer
               </button>
             </div>
-          </div>
-        </div>
+        </Modale>
       )}
     </>
   )

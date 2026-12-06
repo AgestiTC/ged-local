@@ -85,7 +85,10 @@ async def _client(db, source):
     compte = await db.get(DavCompte, source.dav_compte_id) if source.dav_compte_id else None
     if compte is None:
         raise ErreurDav("Le compte DAV de cet agenda a été retiré.")
-    secret = crypto.decrypt(compte.secret_chiffre) if compte.secret_chiffre else None
+    try:
+        secret = crypto.decrypt(compte.secret_chiffre) if compte.secret_chiffre else None
+    except crypto.CleChangee as e:
+        raise ErreurDav(crypto.MESSAGE_CLE_CHANGEE) from e
     return carnet.client(compte.identifiant, secret, compte.tls_verifier)
 
 

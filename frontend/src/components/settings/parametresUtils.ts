@@ -49,7 +49,7 @@ export const PROMPT_VIDE: PromptFormData = { nom: '', description: '', prompt_te
  * Recommande, parmi les modèles INSTALLÉS, le meilleur pour chaque rôle — 100% local
  * (heuristiques nom + taille, aucun réseau). `update === null` = hors registre (import perso).
  */
-export type ModeleLite = { name: string; size: number; update?: boolean | null }
+type ModeleLite = { name: string; size: number; update?: boolean | null }
 export function recommanderModeles(models: ModeleLite[]) {
   const E = models.map(m => {
     const n = m.name.toLowerCase()

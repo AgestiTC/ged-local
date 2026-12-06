@@ -40,6 +40,10 @@ const LABEL: Record<string, string> = {
 }
 const lab = (t: string) => LABEL[t] ?? t
 
+// Tâches récentes montrées dans le menu : autant que le serveur en renvoie (`NB_DERNIERS` = 10 dans
+// backend/routers/jobs.py, route /jobs/summary). Plus bas, l'UI cachait la moitié de ce qu'elle recevait.
+const NB_RECENTS_AFFICHES = 10
+
 // Dossier visé par une indexation / synchro : sans lui, 18 lignes « Indexation » identiques ne
 // disent pas où en est Matothèque. `partage` lève l'ambiguïté des homonymes (deux « Non classé »).
 function cible(j: JobInfo): { dossier: string; partage: string | null } | null {
@@ -140,7 +144,7 @@ export default function JobsIndicator() {
   usePolling(poll, { intervalle: 2500, intervalleAuRepos: 5000, actif: stats.running + stats.pending > 0, reveil: signal })
 
   const actifs = jobs.filter(j => jobActif(j.statut))
-  const recents = jobs.filter(j => !jobActif(j.statut)).slice(0, 5)
+  const recents = jobs.filter(j => !jobActif(j.statut)).slice(0, NB_RECENTS_AFFICHES)
   // Vrais totaux (COUNT base) pour le badge : « N en cours » (+ « M en file » si file d'attente).
   const totalActifs = stats.running + stats.pending
   // Tâche mise en avant dans le header : en priorité une qui tourne vraiment (sinon barre

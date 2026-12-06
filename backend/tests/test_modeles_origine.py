@@ -303,9 +303,9 @@ class TestGardeFou:
 
     @pytest.mark.asyncio
     async def test_modele_inconnu_refuse_400_en_francais(self):
-        from fastapi import HTTPException
+        from services.erreurs_metier import ErreurMetier
         with patch("services.modeles_externes.OllamaService", return_value=_ollama_fictif()):
-            with pytest.raises(HTTPException) as exc:
+            with pytest.raises(ErreurMetier) as exc:
                 await _exiger("modele-fantome:7b")
         assert exc.value.status_code == 400
         assert "modele-fantome:7b" in exc.value.detail and "installé" in exc.value.detail
@@ -313,12 +313,12 @@ class TestGardeFou:
     @pytest.mark.asyncio
     async def test_mode_local_ne_lit_jamais_la_liste_geco(self):
         """Étape 5a : bouton sur LOCAL = aucun accès réseau vers la liste GECO ; un nom absent = « non installé »."""
-        from fastapi import HTTPException
+        from services.erreurs_metier import ErreurMetier
         _regler_url()
         appels: list = []
         with patch("services.modeles_externes.OllamaService", return_value=_ollama_fictif()), \
                 _faux_client_httpx(_json({"data": [{"id": "gpt-geco"}]}), appels=appels):
-            with pytest.raises(HTTPException) as exc:
+            with pytest.raises(ErreurMetier) as exc:
                 await _exiger("gpt-geco")
         assert exc.value.status_code == 400 and "installé" in exc.value.detail
         assert appels == []
@@ -335,19 +335,19 @@ class TestGardeFou:
         Étape 5a : Ollama ET la liste GECO en panne → on ne sait rien d'un nom `geco/…` ; une sortie est
         possible, donc le doute REFUSE (503). (Avant l'étape 5a : on laissait passer.)
         """
-        from fastapi import HTTPException
+        from services.erreurs_metier import ErreurMetier
         from services import audit, modeles_externes
         monkeypatch.setattr(audit, "role_courant", lambda: "admin")   # l'IA GECO est réservée à l'administrateur
         with patch("services.modeles_externes.OllamaService", return_value=_ollama_fictif(panne=True)),                 patch("services.modeles_externes.lire_externes",
                       AsyncMock(return_value=(modeles_externes.ETAT_INJOIGNABLE, []))):
-            with pytest.raises(HTTPException) as exc:
+            with pytest.raises(ErreurMetier) as exc:
                 await _exiger("geco/gpt-geco")
         assert exc.value.status_code == 400   # bouton « IA GECO » désactivé : refus, sans même lire la liste
         from services import runtime_config
         runtime_config._overrides["ia_destination"] = "geco"
         with patch("services.modeles_externes.OllamaService", return_value=_ollama_fictif(panne=True)),                 patch("services.modeles_externes.lire_externes",
                       AsyncMock(return_value=(modeles_externes.ETAT_INJOIGNABLE, []))):
-            with pytest.raises(HTTPException) as exc:
+            with pytest.raises(ErreurMetier) as exc:
                 await _exiger("geco/gpt-geco")
         assert exc.value.status_code == 503   # bouton activé mais rien de vérifiable : le doute refuse
 
@@ -404,11 +404,11 @@ class TestGardeFou:
 
     @pytest.mark.asyncio
     async def test_un_autre_tag_reste_refuse(self):
-        from fastapi import HTTPException
+        from services.erreurs_metier import ErreurMetier
 
         with patch("services.modeles_externes.OllamaService",
                    return_value=_ollama_fictif(installes=["llama3.1:latest"])):
-            with pytest.raises(HTTPException) as exc:
+            with pytest.raises(ErreurMetier) as exc:
                 await _exiger("llama3.1:70b")
         assert exc.value.status_code == 400
 
@@ -524,10 +524,10 @@ class TestRefusParRoute:
 class TestNomDuModele:
     @pytest.mark.asyncio
     async def test_nom_trop_long_refuse_422_sans_rien_lire(self):
-        from fastapi import HTTPException
+        from services.erreurs_metier import ErreurMetier
         from services import modeles_externes
         with patch("services.modeles_externes.OllamaService") as ollama:
-            with pytest.raises(HTTPException) as exc:
+            with pytest.raises(ErreurMetier) as exc:
                 await _exiger("x" * (modeles_externes.NOM_MODELE_MAX + 1))
         assert exc.value.status_code == 422 and "trop long" in exc.value.detail
         ollama.assert_not_called()

@@ -129,6 +129,8 @@ def test_envoyer_par_le_smtp_de_la_boite():
 
     msg = reponse.construire(de_nom=None, de_adresse="c@e.test", a=["d@e.test"], objet="Re: x", texte="Oui.",
                              signature=None, entetes=ENTETES)
+    from services import runtime_config
+    runtime_config._overrides["reseau_hotes_autorises"] = "smtp.e.test"   # hôte autorisé : pas d'IP épinglée, le faux SMTP sert
     with patch.object(reponse.smtplib, "SMTP", FauxSMTP):
         reponse._envoyer_sync(("smtp.e.test", 587, "starttls"), True, "c@e.test", "mdp", msg, "c@e.test")
     assert envois == [("login", "c@e.test"), ("envoi", "c@e.test", "d@e.test")]

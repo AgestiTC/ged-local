@@ -1,15 +1,15 @@
 """
 Propriété des boîtes et des messages — plan cohérence-structure, étape 11, lot C
 ================================================================================
-404 si la boîte ou le message n'est pas à l'utilisateur (décision 10 du plan mails). Les
-HTTPException restent ici (dette assumée : la même règle sert tous les routeurs mail).
+404 si la boîte ou le message n'est pas à l'utilisateur (décision 10 du plan mails), par
+`Introuvable` : la même règle sert tous les routeurs mail.
 """
 import uuid
 
-from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.mail import MailCompte, MailMessage
+from services.erreurs_metier import Introuvable
 
 
 async def la_mienne(db: AsyncSession, cid: str, qui) -> MailCompte:
@@ -18,7 +18,7 @@ async def la_mienne(db: AsyncSession, cid: str, qui) -> MailCompte:
     except ValueError:
         c = None
     if c is None or str(c.utilisateur_id) != str(qui.id):
-        raise HTTPException(status_code=404, detail="Boîte introuvable")
+        raise Introuvable("Boîte introuvable")
     return c
 
 
@@ -30,5 +30,5 @@ async def message_a_moi(db: AsyncSession, mid: str, qui):
         m = None
     c = await db.get(MailCompte, m.compte_id) if m else None
     if m is None or c is None or c.utilisateur_id != qui.id:
-        raise HTTPException(404, "Mail introuvable")
+        raise Introuvable("Mail introuvable")
     return m, c

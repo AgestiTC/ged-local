@@ -25,7 +25,7 @@ export interface OptionsPolling {
   reveil?: unknown
 }
 
-export const FACTEUR_REPOS = 4
+const FACTEUR_REPOS = 4
 
 export function usePolling(fn: () => unknown, options: OptionsPolling): void {
   const { intervalle, intervalleAuRepos, actif = true, desactive = false, immediat = true, reveil } = options

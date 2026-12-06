@@ -23,7 +23,7 @@ const nombre = (n: number) => n.toLocaleString('fr-FR')
 type LignePartage = LigneDossier & { p: PartageSource }
 
 /** Les profils de traitement (étape 7) : ce que la synchro fait d'un fichier qui arrive dans le partage. */
-export const PROFILS: { valeur: ProfilPartage; label: string; aide: string }[] = [
+const PROFILS: { valeur: ProfilPartage; label: string; aide: string }[] = [
   { valeur: 'complet', label: 'Tout traiter', aide: 'Texte, fiche IA (catégorie, résumé, tags) et recherche par le sens.' },
   { valeur: 'sans_ia', label: 'Texte sans IA',
     aide: 'Texte et étiquettes lus (recherche par les mots), aucune IA : ni fiche, ni transcription, ni vecteurs.' },

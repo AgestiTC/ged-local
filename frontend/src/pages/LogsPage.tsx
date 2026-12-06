@@ -14,6 +14,7 @@ import IAEchecs from '../components/logs/IAEchecs'
 import { jobsApi, logsApi, type JobInfo, type LogsDiagnostic } from '../api'
 import { useToast } from '../components/common/Toast'
 import { formatOctets } from '../utils/format'
+import Modale from '../components/common/Modale'
 
 const LABEL: Record<string, string> = {
   enrich: 'Analyse IA', analyze: 'Analyse du contenu', extraction: 'Analyse complète',
@@ -185,9 +186,8 @@ export default function LogsPage() {
 
       {/* Fenêtre de confirmation de purge */}
       {purge && (
-        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4" onClick={() => !purging && setPurge(null)}>
-          <div className="bg-white rounded-lg shadow-xl max-w-md w-full p-5" onClick={e => e.stopPropagation()}>
-            <h2 className="text-lg font-bold mb-2 flex items-center gap-2"><Trash2 size={18} className="text-red-600" /> Purger l'historique des tâches</h2>
+        <Modale titre="Purger l'historique des tâches" onFermer={() => setPurge(null)} occupe={purging} largeur="md"
+          icone={<Trash2 size={18} className="text-red-600" />}>
             <p className="text-sm text-gray-600 mb-4">
               Supprime l'historique des tâches <strong>terminées</strong> (les tâches en cours ne sont
               jamais touchées). <strong>Action irréversible.</strong>
@@ -208,8 +208,7 @@ export default function LogsPage() {
                 {purging ? <Loader2 size={15} className="animate-spin" /> : <Trash2 size={15} />} Tout purger ({purge.total})
               </button>
             </div>
-          </div>
-        </div>
+        </Modale>
       )}
     </div>
   )

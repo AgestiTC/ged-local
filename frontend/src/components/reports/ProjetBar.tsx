@@ -9,6 +9,7 @@ import { clsx } from 'clsx'
 import { projetsApi, type ProjetResume } from '../../api'
 import { useProjetStore } from '../../stores/projetStore'
 import { useToast } from '../common/Toast'
+import Modale from '../common/Modale'
 
 const LIBELLE_MODE: Record<string, string> = {
   rapport_libre: 'Rapport', remplir_template: 'Modèle Word', classement: 'Classement',
@@ -145,12 +146,7 @@ function MesProjets({ onFermer, onOuvrir }: { onFermer: () => void; onOuvrir: (i
   }
 
   return (
-    <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4" onClick={onFermer}>
-      <div className="bg-white rounded-lg shadow-xl w-full max-w-2xl max-h-[80vh] flex flex-col" onClick={e => e.stopPropagation()}>
-        <div className="flex items-center gap-3 px-4 py-3 border-b border-gray-100">
-          <h2 className="font-semibold text-gray-800 flex-1">Mes projets</h2>
-          <button type="button" onClick={onFermer} className="text-gray-400 hover:text-gray-700"><X size={16} /></button>
-        </div>
+    <Modale titre="Mes projets" onFermer={onFermer} largeur="2xl" corpsNu>
         <div className="flex items-center gap-2 px-4 py-2 border-b border-gray-100">
           {(['brouillon', 'archive', 'corbeille'] as const).map(o => (
             <button key={o} type="button" onClick={() => setOnglet(o)}
@@ -194,7 +190,6 @@ function MesProjets({ onFermer, onOuvrir }: { onFermer: () => void; onOuvrir: (i
             </div>
           ))}
         </div>
-      </div>
-    </div>
+    </Modale>
   )
 }

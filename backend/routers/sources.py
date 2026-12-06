@@ -27,6 +27,7 @@ from logger import get_logger
 from models.document import Document
 from models.source import USAGE_GED, USAGES, USAGE_RANGEMENT, Source
 from services import crypto, smb_service, sources_partages
+from services.sources_perimetre import resoudre_perimetre
 from utils.sql_like import commence_par
 
 log = get_logger(__name__)
@@ -177,15 +178,15 @@ def _secret_clair(src: Source) -> str | None:
     """
     Mot de passe en clair d'une source, ou None si aucun secret n'est stocké.
 
-    ⚠️ `crypto.decrypt` retourne `""` **sans lever** quand la clé Fernet ne correspond pas à
-    celle qui a chiffré le secret (ex. clé rotée). Sans garde, on se connecterait alors avec un
-    mot de passe VIDE → le NAS n'expose aucun partage → « Aucun partage » muet et trompeur. On
-    détecte ce cas (token chiffré présent mais déchiffré vide) et on le dit clairement.
+    ⚠️ `crypto.decrypt` lève `CleChangee` quand la clé Fernet ne correspond pas à celle qui a
+    chiffré le secret (ex. clé rotée) : sans cela on se connecterait avec un mot de passe VIDE → le
+    NAS n'expose aucun partage → « Aucun partage » muet et trompeur. On le dit clairement.
     """
     if not src.secret_chiffre:
         return None
-    clair = crypto.decrypt(src.secret_chiffre)
-    if crypto.is_encrypted(src.secret_chiffre) and not clair:
+    try:
+        clair = crypto.decrypt(src.secret_chiffre)
+    except crypto.CleChangee:
         raise HTTPException(status_code=400, detail=(
             "Mot de passe illisible : la clé de chiffrement diffère de celle utilisée à "
             "l'enregistrement. Modifie la source et re-saisis le mot de passe."
@@ -453,53 +454,6 @@ class PerimetreRequest(BaseModel):
     action: str = Field(default="sync", description="sync (écarts seulement) | index (tout reparcourir)")
 
 
-async def _resoudre_perimetre(db: AsyncSession, chemin: str) -> tuple[Source, str | None, str]:
-    """
-    Dossier de l'arbre des documents → (source, partage, chemin relatif à la source).
-
-    L'arbre ne connaît que des chemins de documents (`smb://hôte/partage/dossier`, ou un chemin
-    local absolu) : c'est ici qu'on retrouve la source qui sait y accéder. Lève 422 avec un
-    message affichable quand le dossier ne peut pas être traité seul.
-    """
-    chemin = chemin.strip().rstrip("/")
-    # Sources de la GED seulement, la plus ancienne d'abord (même règle que `file_access._source_smb`).
-    sources = (await db.execute(select(Source).where(Source.usage == USAGE_GED)
-                                .order_by(Source.created_at, Source.id))).scalars().all()
-
-    if chemin.startswith("smb://"):
-        hote, _, reste = chemin[len("smb://"):].partition("/")
-        partage, _, dossier = reste.partition("/")
-        # La source qui SUIT ce partage, sinon la plus ancienne de l'hôte (plan partages, 4b).
-        from services.sources_partages import source_lectrice
-        src = await source_lectrice(db, hote, partage or None)
-        if not src:
-            raise HTTPException(status_code=422, detail=f"Aucune source réseau ne correspond à {hote}.")
-        if not partage:
-            raise HTTPException(status_code=422, detail="Choisis un partage ou un dossier : ici, c'est "
-                                "toute la source (utilise Paramètres › Sources pour la traiter en entier).")
-        if ".." in dossier.split("/"):
-            raise HTTPException(status_code=422, detail="Chemin invalide.")
-        return src, partage, "/" + dossier if dossier else "/"
-
-    if chemin.startswith("/"):
-        from utils.file_utils import sous_chemin
-        for s in sources:
-            base = (s.chemin_base or "").rstrip("/")
-            if s.type != "local" or not base:
-                continue
-            if chemin == base or chemin.startswith(base + "/"):
-                relatif = chemin[len(base):] or "/"
-                try:
-                    sous_chemin(base, relatif)        # refuse un `..` qui sortirait de la source
-                except ValueError:
-                    raise HTTPException(status_code=422, detail="Chemin invalide.")
-                return s, None, relatif
-        raise HTTPException(status_code=422, detail="Ce dossier n'appartient à aucune source locale "
-                            "(il est au-dessus du dossier configuré, ou la source a été supprimée).")
-
-    raise HTTPException(status_code=422, detail="Cette source ne se synchronise pas dossier par dossier.")
-
-
 @router.post("/sources/perimetre", tags=["Sources"])
 async def lancer_perimetre(body: PerimetreRequest, db: AsyncSession = Depends(get_db)) -> dict:
     """
@@ -511,7 +465,7 @@ async def lancer_perimetre(body: PerimetreRequest, db: AsyncSession = Depends(ge
     """
     if body.action not in ("sync", "index"):
         raise HTTPException(status_code=422, detail="action doit être sync | index")
-    src, partage, chemin = await _resoudre_perimetre(db, body.chemin)
+    src, partage, chemin = await resoudre_perimetre(db, body.chemin)
 
     from models.job import Job
     from services import job_worker

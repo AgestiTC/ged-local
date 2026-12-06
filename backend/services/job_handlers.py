@@ -435,16 +435,16 @@ async def handler_indexation(ctx: JobContext) -> dict:
             raise ValueError("Source introuvable")
         stype = src.type
         chemin_base, hote, identifiant, domaine = src.chemin_base, src.hote, src.identifiant, src.domaine
-        secret = crypto.decrypt(src.secret_chiffre) if src.secret_chiffre else None
-        # Secret présent mais illisible (clé Fernet changée) : decrypt renvoie "" sans lever →
-        # on échouerait en indexant avec un mot de passe vide. On fait échouer le job clairement.
-        if src.secret_chiffre and crypto.is_encrypted(src.secret_chiffre) and not secret:
+        try:
+            secret = crypto.decrypt(src.secret_chiffre) if src.secret_chiffre else None
+        except crypto.CleChangee as e:
+            # Clé Fernet changée : on n'indexe pas avec un mot de passe vide, le job échoue clairement.
             raise ValueError("Mot de passe de la source illisible (clé de chiffrement changée) — "
-                             "modifie la source et re-saisis le mot de passe.")
+                             "modifie la source et re-saisis le mot de passe.") from e
 
     # Compteurs de CE job (canal interne au worker, clé = job) — recopiés en base plus bas.
     cle = ctx.job_id
-    srcmod._prog_demarrer(cle)
+    srcmod.demarrer_progression(cle)
 
     # Drapeau d'annulation transmis à l'ÉNUMÉRATION SMB (thread non interruptible par task.cancel()).
     import threading
@@ -476,7 +476,7 @@ async def handler_indexation(ctx: JobContext) -> dict:
             task.cancel()
             annule = True
             break
-        prg = srcmod._progression.get(cle) or {}
+        prg = srcmod.lire_progression(cle)
         total, fait, phase = prg.get("total") or 0, prg.get("fait") or 0, prg.get("phase", "enumeration")
         if phase == "enumeration":
             # SMB au fil du parcours : on indexe déjà, sans connaître le total.
@@ -498,7 +498,7 @@ async def handler_indexation(ctx: JobContext) -> dict:
         annule = True
     finally:
         # Le compteur de ce job ne sert plus à personne : on le retire (sinon il s'accumule).
-        prg = srcmod._progression.pop(cle, None) or {}
+        prg = srcmod.lire_progression(cle, retirer=True)
     illisibles = prg.get("illisibles") or []
     log.info("Job indexation terminé", source_id=sid, annule=annule,
              total=prg.get("total"), fait=prg.get("fait"), nb_dossiers_illisibles=len(illisibles))
@@ -530,13 +530,12 @@ async def handler_sync_source(ctx: JobContext) -> dict:
         src = await db.get(Source, uuid.UUID(sid))
         if not src:
             raise ValueError("Source introuvable")
-        secret = crypto.decrypt(src.secret_chiffre) if src.secret_chiffre else None
-        # Même garde que l'indexation : un secret illisible (clé Fernet changée) donnerait une
-        # connexion SMB anonyme → 0 fichier → et le garde-fou « scan vide » ferait échouer la
-        # synchro sans rien abîmer. On le dit clairement plutôt que d'y arriver par accident.
-        if src.secret_chiffre and crypto.is_encrypted(src.secret_chiffre) and not secret:
+        # Secret illisible (clé Fernet changée) : sinon connexion SMB anonyme → 0 fichier. On le dit clairement.
+        try:
+            secret = crypto.decrypt(src.secret_chiffre) if src.secret_chiffre else None
+        except crypto.CleChangee as e:
             raise ValueError("Mot de passe de la source illisible (clé de chiffrement changée) — "
-                             "modifie la source et re-saisis le mot de passe.")
+                             "modifie la source et re-saisis le mot de passe.") from e
         db.expunge(src)
 
     recap = await sync_service.synchroniser(src, p.get("partage"), p.get("chemin", "/"), secret, ctx,

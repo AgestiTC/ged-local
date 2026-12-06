@@ -59,20 +59,34 @@ def test_pool_transmis_au_backend_et_au_worker(nom):
         assert env["DB_MAX_OVERFLOW"] == "${DB_MAX_OVERFLOW:-10}", (nom, svc)
 
 
-@pytest.mark.parametrize("nom", COMPOSES_PG)
-def test_reglages_postgres_documentes_mais_non_chiffres(nom):
-    """Périmètre réduit : RAM du LXC inconnue → bloc COMMENTÉ, aucune valeur posée."""
+def test_reglages_postgres_chiffres_et_documentes(nom="docker-compose.proxmox.yml"):
+    """16 bis (06/12/2026) : réglages chiffrés d'après le LXC 102 (6 Go, SSD) et appliqués en prod ; la règle de
+    calcul reste en commentaire pour un autre hôte."""
     brut = (RACINE / nom).read_text(encoding="utf-8")
     docs = yaml.safe_load(brut)["services"]
     pg = docs["postgres"]
-    assert "shm_size" not in pg and "shared_buffers" not in str(pg.get("command", ""))
-    for svc in ("postgres", "worker", "backend"):
-        assert "mem_limit" not in docs[svc], f"{svc} : mem_limit ne doit pas être posé sans chiffrage"
+    commande = str(pg.get("command", ""))
+    for reglage in ("shared_buffers=256MB", "effective_cache_size=1GB", "work_mem=16MB", "random_page_cost=1.1",
+                    "max_connections=100", "wal_compression=on", "max_wal_size=4GB"):
+        assert reglage in commande, reglage
+    assert pg["shm_size"] == "512m"
+    plafonds = {"postgres": "3g", "backend": "1536m", "worker": "2g"}
+    for svc, valeur in plafonds.items():
+        assert docs[svc]["mem_limit"] == valeur and docs[svc]["memswap_limit"] == valeur, svc
+    assert "??" not in brut
     commentaires = "\n".join(l for l in brut.splitlines() if l.lstrip().startswith("#"))
     for mot in ("shared_buffers", "effective_cache_size", "work_mem", "maintenance_work_mem", "shm_size",
-                "mem_limit", "free -m", "max_connections", "random_page_cost", "wal_compression", "max_wal_size",
-                "REDÉMARRAGE", "HNSW"):
+                "mem_limit", "free -m", "max_connections", "random_page_cost", "REDÉMARRAGE", "HNSW"):
         assert mot in commentaires, mot
+
+
+def test_compose_de_dev_reste_sans_plafond():
+    """Le compose de dev (machine du développeur) garde le bloc commenté : pas de chiffrage pour un hôte inconnu."""
+    brut = (RACINE / "docker-compose.yml").read_text(encoding="utf-8")
+    docs = yaml.safe_load(brut)["services"]
+    assert "shared_buffers" not in str(docs["postgres"].get("command", ""))
+    for svc in ("postgres", "worker", "backend"):
+        assert "mem_limit" not in docs[svc], svc
 
 
 # ─── nginx ────────────────────────────────────────────────────────────────────

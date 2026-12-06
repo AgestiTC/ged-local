@@ -60,12 +60,12 @@ test.describe('Page Rapports — layout', () => {
     const promptArea = page.getByPlaceholder(/rapport à générer/i)
     await expect(promptArea).toBeVisible()
 
-    // Sélecteur de modèle
-    await expect(page.getByText(/mixtral/i).first()).toBeVisible()
+    // Sélecteur de modèle : « Auto » (usage rapport) ou le nom d'un modèle installé — jamais une valeur figée
+    await expect(page.getByText(/auto|ministral|llama/i).first()).toBeVisible()
   })
 
   test('zone drag & drop est présente', async ({ page }) => {
-    // La zone de drop doit exister (DropZone)
+    // La zone de dépôt doit exister (UploadDropZone / TemplateUpload, basés sur react-dropzone)
     await expect(
       page.getByText(/glisser.*fichiers/i).or(page.getByText(/déposer/i)).first()
     ).toBeVisible()

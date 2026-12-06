@@ -38,8 +38,7 @@ CREATE INDEX IF NOT EXISTS idx_documents_hash     ON documents(hash_sha256);
 CREATE INDEX IF NOT EXISTS idx_documents_chemin   ON documents(chemin);
 CREATE INDEX IF NOT EXISTS idx_documents_statut   ON documents(statut);
 CREATE INDEX IF NOT EXISTS idx_documents_nom_trgm ON documents USING gin(nom gin_trgm_ops);
-CREATE INDEX IF NOT EXISTS idx_documents_fts      ON documents
-    USING gin(to_tsvector('french', COALESCE(texte_extrait, '')));
+-- (idx_documents_fts retiré le 06/12/2026 : redondant avec idx_documents_tsv ci-dessous, migration 0014)
 -- Colonne tsvector STOCKÉE (générée) : le filtre ET le classement (ts_rank) l'utilisent sans
 -- recalculer le tsvector sur le texte complet → recherche full-text rapide même sur terme fréquent.
 ALTER TABLE documents ADD COLUMN IF NOT EXISTS tsv tsvector

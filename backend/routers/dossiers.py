@@ -29,6 +29,7 @@ from services.dossier_import import parser_ressources
 from services.dossier_resume import resumer_ressource
 from services.ollama_service import ErreurGeco
 from utils.erreurs import motif
+from services.dossiers_serialisation import resume_dossier, serialiser_ressource
 from services.dossiers_thematiques import get_dossier as _get_dossier, slugifier
 
 
@@ -92,31 +93,6 @@ class RessourcePatch(BaseModel):
     position: int | None = None
 
 
-def _resume_dossier(d: DossierThematique, nb: int = 0, nb_sous: int = 0) -> dict:
-    return {
-        "id": str(d.id), "titre": d.titre, "slug": d.slug,
-        "description": d.description, "origine": d.origine,
-        "parent_id": str(d.parent_id) if d.parent_id else None,
-        "nb_ressources": nb,
-        "nb_sous_dossiers": nb_sous,
-        # Capacités : ce qui décide des onglets supplémentaires côté front.
-        "modules": d.modules or {},
-        "created_at": d.created_at.isoformat() if d.created_at else None,
-        "updated_at": d.updated_at.isoformat() if d.updated_at else None,
-    }
-
-
-def _serialiser_ressource(r: Ressource) -> dict:
-    return {
-        "id": str(r.id), "dossier_id": str(r.dossier_id),
-        "titre": r.titre, "auteur": r.auteur, "type": r.type, "url": r.url,
-        "langue": r.langue, "groupe": r.groupe, "note": r.note, "contenu": r.contenu,
-        "resume_ia": r.resume_ia, "flux_url": r.flux_url,
-        "tags": r.tags or [], "position": r.position,
-        "favori": r.favori, "active": r.active,
-    }
-
-
 async def _get_ressource(db: AsyncSession, rid: str) -> Ressource:
     try:
         r = await db.get(Ressource, uuid.UUID(rid))
@@ -171,7 +147,7 @@ async def lister(db: AsyncSession = Depends(get_db)) -> dict:
 
     comptes = await _comptes_ressources(db)
     sous = await _comptes_sous_dossiers(db)
-    return {"dossiers": [_resume_dossier(d, comptes.get(d.id, 0), sous.get(d.id, 0)) for d in dossiers]}
+    return {"dossiers": [resume_dossier(d, comptes.get(d.id, 0), sous.get(d.id, 0)) for d in dossiers]}
 
 
 @router.post("/dossiers", status_code=201, tags=["Dossiers"])
@@ -196,7 +172,7 @@ async def creer(body: DossierIn, db: AsyncSession = Depends(get_db)) -> dict:
         raise HTTPException(status_code=409, detail=f"Un dossier utilise déjà le slug « {slug} »")
     await db.refresh(d)
     log.info("Dossier thématique créé", titre=body.titre, slug=slug, sous_dossier=bool(parent_id))
-    return _resume_dossier(d)
+    return resume_dossier(d)
 
 
 @router.get("/dossiers/{ref}", tags=["Dossiers"])
@@ -240,11 +216,11 @@ async def detail(ref: str, db: AsyncSession = Depends(get_db)) -> dict:
     sous_comptes = await _comptes_sous_dossiers(db) if enfants else {}
 
     return {
-        **_resume_dossier(d, sum(1 for r in ressources if r.active), len(enfants)),
+        **resume_dossier(d, sum(1 for r in ressources if r.active), len(enfants)),
         "parent": parent,
-        "sous_dossiers": [_resume_dossier(e, comptes.get(e.id, 0), sous_comptes.get(e.id, 0)) for e in enfants],
+        "sous_dossiers": [resume_dossier(e, comptes.get(e.id, 0), sous_comptes.get(e.id, 0)) for e in enfants],
         "groupes": groupes,
-        "ressources": [_serialiser_ressource(r) for r in ressources],
+        "ressources": [serialiser_ressource(r) for r in ressources],
     }
 
 
@@ -255,7 +231,7 @@ async def modifier(ref: str, body: DossierPatch, db: AsyncSession = Depends(get_
         setattr(d, champ, valeur)
     await db.commit()
     await db.refresh(d)
-    return _resume_dossier(d)
+    return resume_dossier(d)
 
 
 @router.delete("/dossiers/{ref}", tags=["Dossiers"])
@@ -291,7 +267,7 @@ async def ajouter_ressource(ref: str, body: RessourceIn, db: AsyncSession = Depe
     await db.commit()
     await db.refresh(r)
     log.info("Ressource ajoutée", dossier=d.slug, titre=body.titre, type=body.type)
-    return _serialiser_ressource(r)
+    return serialiser_ressource(r)
 
 
 @router.patch("/dossiers/ressources/{rid}", tags=["Dossiers"])
@@ -301,7 +277,7 @@ async def modifier_ressource(rid: str, body: RessourcePatch, db: AsyncSession = 
         setattr(r, champ, valeur)
     await db.commit()
     await db.refresh(r)
-    return _serialiser_ressource(r)
+    return serialiser_ressource(r)
 
 
 @router.post("/dossiers/ressources/{rid}/resume", tags=["Dossiers"])
@@ -480,7 +456,7 @@ async def deplacer_ressource(rid: str, body: DeplacerIn, db: AsyncSession = Depe
     r = await _get_ressource(db, rid)
     cible = await _get_dossier(db, body.dossier)
     if r.dossier_id == cible.id:
-        return _serialiser_ressource(r)
+        return serialiser_ressource(r)
     # Même famille seulement (ce que propose `cibles-deplacement`) : la route l'acceptait sans contrôle.
     source = await db.get(DossierThematique, r.dossier_id)
     if source is not None and not await _meme_famille(db, source, cible):
@@ -495,7 +471,7 @@ async def deplacer_ressource(rid: str, body: DeplacerIn, db: AsyncSession = Depe
     await db.commit()
     await db.refresh(r)
     log.info("Ressource déplacée", ressource=rid, de=str(ancien), vers=cible.slug)
-    return _serialiser_ressource(r)
+    return serialiser_ressource(r)
 
 
 @router.post("/dossiers/{ref}/groupes/deplacer", tags=["Dossiers"])

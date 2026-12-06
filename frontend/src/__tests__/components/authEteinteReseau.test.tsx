@@ -70,7 +70,7 @@ describe('champ « Hôtes du réseau local autorisés »', () => {
     api.systemApi.updateConfig.mockResolvedValue(config('192.168.42.200, nas.maison'))
     await act(async () => { racine.render(<AuthentificationAdmin />) })
     expect(hote.textContent).toContain('Hôtes du réseau local autorisés')
-    expect(hote.textContent).toContain('IMAP, CalDAV, iCal du NAS… ; vide = seuls les hôtes publics')
+    expect(hote.textContent).toContain('« hôte » (tous ports) ou « hôte:port ». Vide = seuls les hôtes publics')
     const champ = Array.from(hote.querySelectorAll('label')).find(l => l.textContent?.includes('Hôtes du réseau local'))!
       .querySelector('input') as HTMLInputElement
     expect(champ.value).toBe('192.168.42.200')

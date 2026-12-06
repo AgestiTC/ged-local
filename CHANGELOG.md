@@ -6,6 +6,51 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.305.0] — 2026-12-06 — Les « bis » de l'épic : sorties réseau épinglées, une seule modale, couches nettes
+
+### Sécurité (2 bis, 3 bis)
+- **Sorties réseau épinglées** : l'adresse validée (publique, ou en liste blanche) est celle à laquelle on se
+  connecte, pour HTTP (DAV, iCal, WebDAV, Synology, RSS, désinscription mail, vérificateur de liens des congés)
+  comme pour IMAP et SMTP. Un DNS qui change de réponse entre la vérification et la connexion n'ouvre plus le
+  LAN. Les adresses IPv6 qui embarquent une IPv4 (mappée, NAT64, 6to4, Teredo) sont jugées sur cette IPv4.
+- **Liste blanche par port** : `reseau_hotes_autorises` accepte `hôte:port` ; une entrée sans port vaut pour
+  tous les ports (les entrées existantes ne changent pas de sens).
+- **Rapports CSP** : la politique (toujours en observation) envoie ses violations à
+  `POST /api/securite/csp-rapport`, journalisées (`csp_violation`, 5 champs nettoyés, 60 par minute et par
+  processus). C'est la matière pour décider du passage en mode bloquant.
+- **`img-src` réglable** par `CSP_IMG_SRC` dans le compose (valeur contrôlée au démarrage de nginx).
+- **Clé de chiffrement changée** : un secret illisible lève une erreur explicite (409, message neutre, détail
+  au journal) au lieu de passer pour vide ; un relevé mail, agenda ou contacts ne met en erreur que l'élément
+  concerné.
+- **Clé Fernet en secret Docker en prod** (`SECRET_KEY_FILE`), copie contrôlée de `storage/.secret.key`.
+
+### Interface (9, 10, 17 bis)
+- **Une seule fenêtre modale** : 21 fenêtres passent sur `Modale` (Échap, clic sur le fond, ✕, focus sur le
+  premier champ, blocage pendant une action). Doublons de journaux, purge, fusion de doublons : Échap ferme
+  désormais. Le planning mensuel perd son affichage « tiroir du bas » sur mobile.
+- **Paramètres › Vos coordonnées et Barème** sont relus au chargement (ils semblaient vides après un
+  rechargement, alors qu'ils étaient enregistrés).
+- **« ≈ »** devant le nombre de documents quand le total est estimé ; le menu des tâches montre les 10
+  dernières ; « Relancer l'extraction » signale un échec au lieu d'un faux succès.
+- Carte de résultat accessible (plus de boutons imbriqués), code mort retiré.
+
+### Architecture et performance (11, 14, 15, 16 bis)
+- **Les services ne lèvent plus d'erreur HTTP** : exceptions métier traduites par un gestionnaire unique,
+  même code et même message. Le flux de connexion SSO, le calcul de purge, le périmètre d'une source et les
+  sérialiseurs de dossiers sortent des routeurs.
+- **Index `idx_documents_fts` retiré** (132 Mo, jamais parcouru, réécrit à chaque texte ; migration 0014).
+- **PostgreSQL réglé et plafonds mémoire** (LXC 102 : 6 Go, SSD) : `shared_buffers` 256 Mo,
+  `random_page_cost` 1.1, plafonds Postgres 3 Go, backend 1,5 Go, worker 2 Go. `texte_len` rempli sur toute
+  la base, puis `VACUUM (ANALYZE)`.
+
+### Après déploiement
+- Renseigner dans le `.env` de prod : `CSP_IMG_SRC="'self' data: blob: https://wiki.agesti.fr"` (fait au
+  déploiement du 06/12). Sans lui, la valeur permissive d'avant reste en place.
+- Un NAS **WebDAV ou Synology** du LAN doit figurer dans **Paramètres › Authentification › « Hôtes du réseau local autorisés »** (forme `hôte` ou `hôte:port`) (aucun en
+  prod au 06/12 : 3 sources SMB et 1 Google Drive, non concernées).
+- Lire les rapports `csp_violation` du journal pendant quelques jours, sur les deux routes d'accès, avant de
+  passer la CSP en mode bloquant (décision humaine).
+
 ## [v1.304.0] — 2026-12-05 — Monolithes découpés, migrations numérotées
 
 ### Changé (architecture, aucun changement d'écran, aucun chemin d'API modifié)
