@@ -584,7 +584,7 @@ Déploiement, sauvegardes, journaux, performance, paramètres, cohérence du cod
 
 ### À faire
 
-#### 🧭 Épic — Cohérence, structure, sécurité et performance (audit du 05/12/2026) — **17 étapes livrées (v1.290.0 → v1.304.0), « bis » livrés en v1.305.0 sauf 8 bis et 14 bis**
+#### 🧭 Épic — Cohérence, structure, sécurité et performance (audit du 05/12/2026) — **17 étapes livrées (v1.290.0 → v1.304.0), tous les « bis » livrés (v1.305.0, v1.306.0) ; reste le 3 ter 🧑‍⚖️**
 
 > Plan : [docs/plan-coherence-structure-2026-12.md](docs/plan-coherence-structure-2026-12.md) — cinq relectures
 > en lecture seule de v1.289.0 (frontend/menus, backend/modules, sécurité, plans/ROADMAP, performance),
@@ -607,7 +607,7 @@ Déploiement, sauvegardes, journaux, performance, paramètres, cohérence du cod
 **Lot C — Frontend : navigation et modèles de vue**
 - [x] 7. Menu principal par thèmes (comme Paramètres), Journaux visibles, un seul nom par page — **v1.290.0** (menu cible du plan appliqué ; Administration reste ouverte aux utilisateurs)
 - [x] 8. Un seul explorateur de dossiers (SmbFolderPicker, IndexedDocsTree, PartagesSource, IndexedFolders, ExplorerSource → maquette A) — **v1.300.0**
-  - [ ] 8 bis (non traité, gros morceau) : `/api/documents/tree` agrège encore tout en Python (passer Créer › Parcourir sur `/documents/dossiers` quand il portera taille et longueur de texte) ; cases de sélection d'un autre niveau conservées mais non indexées (Explorer)
+  - [x] 8 bis — **v1.306.0** : arbre agrégé en SQL (`services/arbre_documents.py`), voisins de préfixe corrigés, plafonds 2 000 / 20 000, méta de sélection juste. Reste : sélections restaurées d'un projet sans méta (estimation « approx. ») — était : `/api/documents/tree` agrège encore tout en Python (passer Créer › Parcourir sur `/documents/dossiers` quand il portera taille et longueur de texte) ; cases de sélection d'un autre niveau conservées mais non indexées (Explorer)
 - [x] 9. Une carte document, une modale, une fonction de taille, un helper glisser-déposer — **v1.301.0**
   - [x] 9 bis — **v1.305.0** : 21 fenêtres sur `Modale`, 3 `fixed inset-0` justifiés figés par un test ; carte résultat sans boutons imbriqués. Reste : `metaSelection` alimenté par IndexedDocsTree seulement (estimation de taille approximative ailleurs)
 - [x] 10. Code mort (7 composants, 4 hooks, chaîne d'upload, `organizeApi` + 14 méthodes), `models/__init__` complet, 2 endpoints sans client — **v1.293.0**
@@ -619,7 +619,7 @@ Déploiement, sauvegardes, journaux, performance, paramètres, cohérence du cod
 - [x] 12. L'extraction passe par le worker durable ; verrou Tika partagé entre processus ; une seule liste de handlers — **v1.303.0** (limite écrite : un seul processus worker pour la reprise des orphelins)
 - [x] 13. Une seule source de configuration (`settings.ollama_*`, `os.environ`, `whisper-1` en dur, champs morts) — **v1.296.0** (bug du barème corrigé ; reste : constante `_OCR_MODEL` en dur dans extraction.py, garde « modèle de vision absent du parc » dans le diagnostic)
 - [x] 14. Monolithes découpés : `init_db` → migrations numérotées (`backend/migrations/`, Alembic retiré), `job_worker` → `scheduler/` + `job_politique` + `purges`, `system.py` ×6, `documents.py` ×3, `dossiers.py` ×3, 4 fonctions longues — **v1.304.0**
-  - [ ] 14 bis : 6 fichiers encore > 800 l. sous cliquet (`services/extraction.py` 1 336 → mixin `extraction_ia.py` proposé, `ollama_service.py`, `grille_analyse.py`, `job_handlers.py`, `routers/inventaire.py`, `routers/emploi_domicile_visites.py`) ; `scripts/init-db.sql` à réduire aux extensions quand un test « base vide sans init-db » sera vert ; reprise des orphelins = un seul worker (documenté)
+  - [x] 14 bis — **v1.306.0** : `TOLERES_FICHIERS` vide, `init-db.sql` réduit aux extensions (migration 0015) — était : 6 fichiers encore > 800 l. sous cliquet (`services/extraction.py` 1 336 → mixin `extraction_ia.py` proposé, `ollama_service.py`, `grille_analyse.py`, `job_handlers.py`, `routers/inventaire.py`, `routers/emploi_domicile_visites.py`) ; `scripts/init-db.sql` à réduire aux extensions quand un test « base vide sans init-db » sera vert ; reprise des orphelins = un seul worker (documenté)
 
 **Lot E — Performance**
 - [x] 15. Requêtes : plus de `length(texte_extrait)`, lots sans texte, index `date_import`/jobs/embeddings, `LIKE` échappés, `ef_search` — **v1.298.0**
