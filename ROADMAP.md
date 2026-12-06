@@ -328,6 +328,7 @@ par défaut.** Prérequis strict : **authentification active** (sinon le module 
 ### Idées
 
 - Envoi de mails : marqueurs d'image (texte brut seulement) et modèles partagés entre personnes, à trancher (épic Mails, étape 16).
+- 🅿️ **Agenda : vue « Jour »** (demandée le 06/12/2026, pour plus tard — ne pas coder sans validation) : un troisième bouton à côté de « Mois » et « Semaine », une journée en colonne unique avec ses créneaux horaires ; ‹ › avancent d'un jour, « Aujourd'hui » y revient.
 
 ---
 
