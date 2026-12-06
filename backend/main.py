@@ -50,6 +50,7 @@ from routers import (
     generate,
     huggingface,
     inventaire,
+    inventaire_musique,
     inventaire_plan,
     inventaire_rangement,
     jobs,
@@ -412,6 +413,7 @@ app.include_router(briefing.router,   prefix=API_PREFIX, tags=["Briefing"])   # 
 app.include_router(organize.router,   prefix=API_PREFIX, tags=["Réorganisation"])
 app.include_router(inventaire.router, prefix=API_PREFIX, tags=["Inventaire"])
 app.include_router(inventaire_plan.router, prefix=API_PREFIX, tags=["Inventaire"])
+app.include_router(inventaire_musique.router, prefix=API_PREFIX, tags=["Inventaire"])
 app.include_router(inventaire_rangement.router, prefix=API_PREFIX, tags=["Inventaire"])
 app.include_router(agent_poste.router, prefix=API_PREFIX, tags=["Agent de poste"])
 app.include_router(generate.router,   prefix=API_PREFIX, tags=["Génération"])

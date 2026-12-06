@@ -393,6 +393,28 @@ async def _handler_sagas_ia(ctx: job_worker.JobContext) -> dict:
         return await sagas.calculer(db, depot, emp, ia=sagas.proposer_par_ia, arret=lambda: ctx.cancelled)
 
 
+@job_worker.register("plan_musique")
+@job_worker.register("plan_musique_ia")
+async def _handler_musique(ctx: job_worker.JobContext) -> dict:
+    """Albums et copies d'un emplacement (plan musique) : d'après les étiquettes en base (`plan_musique`, classe
+    `io`, tout de suite), qui enfile l'IA de nuit s'il reste des dossiers à reconnaître (`plan_musique_ia`)."""
+    from database import AsyncSessionLocal
+    from services.rangement import musique_plan
+    depot = _depot()
+    emp = await depot.emplacement(int(ctx.parametres["emplacement_id"]))
+    if emp is None:
+        return {"statut": "refuse", "message": "emplacement inconnu"}
+    async with AsyncSessionLocal() as db:
+        if ctx.type == "plan_musique_ia":
+            return await musique_plan.identifier_par_ia(db, depot, emp, musique_plan.proposer_par_ia,
+                                                        arret=lambda: ctx.cancelled)
+        resultat = await musique_plan.calculer(db, depot, emp)
+        if resultat.get("a_identifier") and await musique_plan.tache_en_attente(db, emp.id, "plan_musique_ia") is None:
+            await job_worker.enqueue(db, "plan_musique_ia", {"emplacement_id": emp.id, "cible": f"emplacement:{emp.id}"})
+            await db.commit()
+        return resultat
+
+
 @job_worker.register("rangement_retirer_vides")
 async def _handler_retirer_vides(ctx: job_worker.JobContext) -> dict:
     from database import AsyncSessionLocal

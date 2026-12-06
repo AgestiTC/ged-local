@@ -256,7 +256,7 @@ exécutant des déplacements (`services/deplacements.py`), un seul journal (`reo
 - [ ] **Étape 12 — Bascule de la prod** : arrêt de `/opt/rangement`, archivage du dépôt `AgestiTC/rangement`
 
 - Note du 05/12/2026 : la fusion `home` → `homes/Tom` est faite (v1.287.0). Le reste des étapes 9 et 10 est dans le détail ci-dessus (1er lot `homes/Tom`, règles par catégorie GED, étiquettes musique, migration de `reorg_plan`). Responsable : code, avec validation de **Thomas**.
-- [ ] 🧑‍⚖️ **Ranger la musique par artiste / album** (demandé le 06/12/2026) : les étiquettes sont déjà en base pour 90 % de `music/Musiques`. Plan à valider : [docs/plan-rangement-musique.md](docs/plan-rangement-musique.md).
+- [x] **Ranger la musique par artiste / album** *(06/12/2026, v1.309.0 : albums d'après les étiquettes, copies mises de côté, IA la nuit pour le reste ; l'acceptation et les lots sont à Thomas)*. Plan : [docs/plan-rangement-musique.md](docs/plan-rangement-musique.md).
 
 ### À faire
 

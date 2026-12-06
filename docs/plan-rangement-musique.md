@@ -1,5 +1,5 @@
 # Plan — Rangement : ranger la musique par artiste et album
-> **État :** proposé le 06/12/2026, à valider par Thomas. Rien n'est codé.
+> **État :** validé par Thomas et livré le 06/12/2026 (v1.309.0) : *Rangement › Plan de classement › Musique*. Reste : Thomas accepte et range, par lots.
 
 ## Constat (comptages en base, 06/12/2026)
 
