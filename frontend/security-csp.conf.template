@@ -28,8 +28,6 @@
 #    substitué (envsubst ne remplace que les variables d'environnement définies, mais mieux vaut ne rien laisser
 #    d'ambigu : aucun autre signe dollar dans ce fichier).
 #    La valeur de CSP_IMG_SRC ne doit contenir ni guillemet double ni point-virgule.
-# ⚠️ Mode OBSERVATION (Report-Only) pour la première livraison (v1.295.0) : le navigateur signale les
-# violations dans sa console sans rien bloquer. Passer en « Content-Security-Policy » (bloquant) après
-# avoir vérifié les consoles sur les deux routes (http://192.168.42.83:3003 et https://ged.tclement.fr) :
-# aperçu PDF, images du wiki, diaporama, caméra, mails — ROADMAP étape 3 bis.
-add_header Content-Security-Policy-Report-Only "default-src 'self'; script-src 'self' 'sha256-xKSHkepLhY2xrkfXr31uO0V+uydpIE3UZj2InIuMKt0='; style-src 'self' 'unsafe-inline'; img-src ${CSP_IMG_SRC}; font-src 'self' data:; media-src 'self' blob:; connect-src 'self'; frame-src 'self'; worker-src 'self' blob:; frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; report-uri /api/securite/csp-rapport" always;
+# BLOQUANTE depuis la v1.308.0 (observation seule de la v1.295.0 à la v1.307.0). Les violations sont toujours
+# journalisées (événement `csp_violation`). Retour arrière : renommer l'en-tête en Content-Security-Policy-Report-Only.
+add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'sha256-xKSHkepLhY2xrkfXr31uO0V+uydpIE3UZj2InIuMKt0='; style-src 'self' 'unsafe-inline'; img-src ${CSP_IMG_SRC}; font-src 'self' data:; media-src 'self' blob:; connect-src 'self'; frame-src 'self'; worker-src 'self' blob:; frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; report-uri /api/securite/csp-rapport" always;
