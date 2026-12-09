@@ -6,6 +6,36 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.315.1] — 2026-12-09 — Relecture du plan C (Dossiers dans la GED)
+
+### Corrigé
+- **Recherche de la GED** : une panne de la recherche dans les Dossiers ou les épisodes (IA absente,
+  base occupée) pouvait faire échouer TOUTE la recherche, documents compris. Chaque recherche annexe
+  est désormais isolée : en cas de souci, les documents trouvés restent affichés.
+- **Liens des ressources et épisodes** : seuls les liens `http(s)` sont rendus cliquables ou diffusés
+  sur les enceintes ; un flux de podcast malveillant ne peut plus glisser de lien `javascript:` ni
+  d'adresse démesurée.
+- **Lecture des flux** : un flux qui régénère ses identifiants ne crée plus de doublons ; un flux en
+  échec n'empêche plus de garder les autres ; une lecture annulée ne lance plus d'indexation, et deux
+  lectures successives ne mettent plus deux indexations en file.
+- **Gros contenus** : une ressource très longue (ex. page web de 1 Mo) ne fait plus échouer la recherche.
+- **Propositions sans IA** : si l'IA locale ne répond pas, la proposition cherche le titre du jalon ou le
+  nom du document, un seul mot commun suffisant (« Préparer la chambre de bébé » trouve « Aménager la
+  chambre de bébé en sécurité »). Une erreur donne une proposition vide, plus une page en erreur.
+- **Propositions d'un jalon** : le filtre « son dossier seulement » est appliqué dans la requête, avant
+  la limite de résultats (un dossier très rempli à côté ne masque plus les bons).
+- **Interface** : changer de dossier remet à zéro les panneaux « Indexer » et « Épisodes » ; une
+  nouvelle recherche efface les ressources de la précédente ; libellés accessibles sur les liens et
+  le bouton Diffuser.
+
+### Assumé (relevé, non traité)
+- Les épisodes d'un podcast désactivé restent cherchables jusqu'à sa suppression.
+- `?chercher=` n'est lu qu'à l'ouverture de la page GED.
+- La lecture des flux reste ouverte à tout utilisateur connecté, comme le reste des Dossiers.
+
+### Étapes applicatives
+- Aucune.
+
 ## [v1.315.0] — 2026-12-09 — Des propositions depuis un document ou un jalon
 
 ### Ajouté
