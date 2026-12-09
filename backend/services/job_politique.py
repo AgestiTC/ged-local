@@ -31,6 +31,7 @@ CONCURRENCE = CONCURRENCE_GPU + CONCURRENCE_IO
 GPU_TYPES: frozenset[str] = frozenset({
     "enrich", "analyze", "reprise_texte", "ia_contenu", "ia_enrich", "ia_embed", "musique", "video", "presentation", "fill_template", "analyse_regroupement", "comparatif", "rapport", "idees_evolution", "comparatif_reparer",
     "index_wiki",
+    "dossier_indexer",     # ressources des Dossiers cherchables par le sens (plan GED-dossiers, lot 1)
     "plan_propositions",   # plan de classement : propositions de l'IA (Rangement, étape 9)
     "plan_sagas_ia",       # sagas de films proposées par l'IA locale, en lot, donc la nuit (plan sagas, D4)
     "plan_musique_ia",     # albums sans étiquettes reconnus par l'IA locale, en lot, donc la nuit (plan musique)
@@ -109,6 +110,7 @@ INTERACTIF_TYPES: frozenset[str] = frozenset({
     "musique", "video",
     "scan_proposition_direct",   # dossier proposé à l'ouverture de la boîte : l'utilisateur attend
     "briefing",                  # tasse de café (D8) : demandé à l'écran, ou prêt pour le réveil
+    "dossier_indexer",           # « Indexer ce dossier » : quelques dizaines de textes courts, attendus à l'écran
     "mail_pj_direct", "mail_pj_ranger",   # « Reproposer » / « Ranger » une pièce jointe de mail (M5)
     "extraction",                # fichier déposé / « Relancer » : l'utilisateur attend sa fiche
 })

@@ -296,6 +296,23 @@ async def handler_ia_embed(ctx: JobContext) -> dict:
     return {"ok": True, "document_id": doc_id, "nb_chunks": n}
 
 
+@register("dossier_indexer")
+async def handler_dossier_indexer(ctx: JobContext) -> dict:
+    """
+    « Indexer ce dossier » (plan GED-dossiers, lot 1) : vecteurs des ressources du dossier et de ses
+    sous-dossiers, par l'IA LOCALE (modèle d'embedding). Aucune sortie réseau : tout le texte est en
+    base. Une ressource déjà indexée avec son texte actuel n'est pas recalculée. Classe GPU, mais
+    INTERACTIVE : quelques dizaines de textes courts qu'on attend devant l'écran (ni la plage de nuit
+    des lots ni la Pause IA ne la retiennent). Les ~12 000 épisodes du lot 2 seront, eux, un lot.
+    """
+    from services import ressources_ged
+    dossier_id = uuid.UUID(str(ctx.parametres["dossier_id"]))
+    await ctx.report(5, "Lecture des ressources…")
+    return await ressources_ged.indexer_dossier(
+        dossier_id, _service_embeddings(), AsyncSessionLocal,
+        report=lambda p, m: ctx.report(p, m), annule=lambda: ctx.cancelled)
+
+
 @register("extraction")
 async def handler_extraction(ctx: JobContext) -> dict:
     """

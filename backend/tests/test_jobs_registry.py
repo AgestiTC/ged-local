@@ -58,7 +58,7 @@ def test_charger_handlers_enregistre_tous_les_types():
 # Liste figée AVANT le découpage de job_handlers (étape 14 bis) : le découpage ne doit perdre aucun type.
 TYPES_ATTENDUS = [
     'agenda_synchro', 'analyse_regroupement', 'analyze', 'briefing', 'comparatif', 'comparatif_reparer',
-    'contacts_synchro', 'demo', 'docs_cockpit', 'enrich', 'extraction', 'fill_template', 'ia_contenu',
+    'contacts_synchro', 'demo', 'docs_cockpit', 'dossier_indexer', 'enrich', 'extraction', 'fill_template', 'ia_contenu',
     'ia_embed', 'ia_enrich', 'idees_evolution', 'index_connector', 'index_wiki', 'indexation',
     'inventaire_copies', 'inventaire_envoi', 'inventaire_import', 'inventaire_nuit', 'inventaire_scan',
     'mail_indesirables', 'mail_pj', 'mail_pj_direct', 'mail_pj_ranger', 'mail_releve', 'mail_tri',
