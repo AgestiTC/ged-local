@@ -21,7 +21,10 @@ export default function EpisodesDossier({ slug }: { slug: string }) {
   const monte = useRef(true)
   useEffect(() => { monte.current = true; return () => { monte.current = false } }, [])
 
-  const charger = () => dossiersApi.etatEpisodes(slug).then(e => { if (monte.current) setEtat(e) }).catch(() => {})
+  const [illisible, setIllisible] = useState(false)
+  const charger = () => dossiersApi.etatEpisodes(slug)
+    .then(e => { if (monte.current) { setEtat(e); setIllisible(false) } })
+    .catch(() => { if (monte.current) setIllisible(true) })
   useEffect(() => { setEtat(null); charger() }, [slug])  // eslint-disable-line react-hooks/exhaustive-deps
 
   const lancer = async () => {
@@ -53,6 +56,7 @@ export default function EpisodesDossier({ slug }: { slug: string }) {
     }
   }
 
+  if (illisible && !etat) return <span role="status" className="text-[11px] text-gray-500">Épisodes : état indisponible.</span>
   if (!etat || etat.podcasts === 0) return null
   return (
     <>
@@ -62,7 +66,7 @@ export default function EpisodesDossier({ slug }: { slug: string }) {
           {avancement != null ? <Loader2 size={13} className="animate-spin" /> : <Rss size={13} />}
           Lire les flux et indexer les épisodes
         </button>
-        <span className="text-[11px] text-gray-500">{avancement ?? libelleEpisodes(etat)}</span>
+        <span role="status" className="text-[11px] text-gray-500">{avancement ?? libelleEpisodes(etat)}</span>
       </span>
       {etat.sans_flux.length > 0 && (
         <p className="w-full text-[11px] text-amber-700">

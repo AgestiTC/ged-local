@@ -630,7 +630,6 @@ export interface RessourceTrouvee {
   etiquette?: Etiquette
 }
 
-/** Épisode de podcast gardé, trouvé par la recherche GED (plan GED-dossiers, lot 2). */
 /** Plan GED-dossiers, lot 3 : propositions depuis un document ou un jalon. */
 export interface Propositions {
   requete: string
@@ -640,6 +639,7 @@ export interface Propositions {
   episodes: EpisodeTrouve[]
 }
 
+/** Épisode de podcast gardé, trouvé par la recherche GED (plan GED-dossiers, lot 2). */
 export interface EpisodeTrouve {
   type_resultat: 'episode'
   id: string

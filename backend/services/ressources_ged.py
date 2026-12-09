@@ -22,8 +22,9 @@ import re
 import unicodedata
 import uuid
 from collections.abc import Awaitable, Callable
+from urllib.parse import urlsplit
 
-from sqlalchemy import delete, select, text
+from sqlalchemy import bindparam, delete, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from logger import get_logger
@@ -36,13 +37,16 @@ log = get_logger(__name__)
 LIMITE = 5          # ressources montrées au plus à côté des documents
 NOTE_MAX = 240      # extrait de la note rendu dans un résultat
 CANDIDATS = 40      # candidats demandés à chaque signal avant le gate
+TEXTE_MAX = 8000    # caractères vectorisés au plus par ressource
 
 
 def texte_ressource(r: Ressource) -> str:
     """Le texte cherchable d'une ressource : ce qu'elle est, et ce qu'on en a dit."""
     tags = " ".join(str(t) for t in (r.tags or []) if t)
     morceaux = [r.titre, r.auteur, r.note, r.resume_ia, tags, r.contenu]
-    return "\n".join(m.strip() for m in morceaux if m and m.strip())
+    # Plafonné : un article entier en `contenu` multiplierait les appels à l'IA locale pour une seule
+    # fiche, sans gain pour la retrouver (titre, note et résumé disent déjà de quoi elle parle).
+    return "\n".join(m.strip() for m in morceaux if m and m.strip())[:TEXTE_MAX]
 
 
 def empreinte(texte: str) -> str:
@@ -149,49 +153,110 @@ async def indexer_dossier(dossier_id: uuid.UUID, service, session_factory: Calla
 
 # ── Recherche ─────────────────────────────────────────────────────────────────────────────────
 
-_TEXTE_SQL = ("coalesce(r.titre,'') || ' ' || coalesce(r.auteur,'') || ' ' || coalesce(r.note,'') || ' ' || "
-              "coalesce(r.resume_ia,'') || ' ' || coalesce(r.contenu,'') || ' ' || coalesce(r.tags::text,'')")
+# Plafonné : `contenu` peut être un texte entier, et un tsvector au-delà de 1 Mo fait échouer TOUTE la
+# requête (cf. extraction.TEXTE_MAX pour les documents) — une seule ressource longue suffirait.
+_TEXTE_SQL = ("coalesce(r.titre,'') || ' ' || coalesce(r.auteur,'') || ' ' || left(coalesce(r.note,''), 20000) || ' ' || "
+              "left(coalesce(r.resume_ia,''), 20000) || ' ' || left(coalesce(r.contenu,''), 200000) || ' ' || "
+              "coalesce(r.tags::text,'')")
 
 
-async def _par_les_mots(q: str, db: AsyncSession) -> dict[uuid.UUID, float]:
-    """Ressources dont le texte contient les termes de la requête → score lexical."""
+def _ids(rid) -> uuid.UUID:
+    return rid if isinstance(rid, uuid.UUID) else uuid.UUID(str(rid))
+
+
+async def _par_les_mots(q: str, db: AsyncSession, dossiers: list[uuid.UUID] | None = None,
+                        un_mot: bool = False) -> dict[uuid.UUID, float]:
+    """Ressources dont le texte contient les termes de la requête → score lexical. `dossiers` filtre
+    AVANT la limite (une proposition de jalon ne doit pas se perdre derrière les autres dossiers)."""
     if db.get_bind().dialect.name == "postgresql":
-        rows = (await db.execute(text(f"""
-            SELECT r.id, ts_rank(to_tsvector('french', {_TEXTE_SQL}), plainto_tsquery('french', :q)) AS score
+        tsq = "replace(plainto_tsquery('french', :q)::text, ' & ', ' | ')::tsquery" if un_mot else "plainto_tsquery('french', :q)"
+        filtre = "AND r.dossier_id IN :dossiers" if dossiers is not None else ""
+        stmt = text(f"""
+            SELECT r.id, ts_rank(to_tsvector('french', {_TEXTE_SQL}), {tsq}) AS score
             FROM ressources r
-            WHERE to_tsvector('french', {_TEXTE_SQL}) @@ plainto_tsquery('french', :q)
+            WHERE to_tsvector('french', {_TEXTE_SQL}) @@ {tsq} {filtre}
             ORDER BY score DESC LIMIT :limit
-        """), {"q": q, "limit": CANDIDATS})).all()
-        return {(rid if isinstance(rid, uuid.UUID) else uuid.UUID(str(rid))): float(s) for rid, s in rows}
+        """)
+        params = {"q": q, "limit": CANDIDATS}
+        if dossiers is not None:
+            if not dossiers:
+                return {}
+            stmt = stmt.bindparams(bindparam("dossiers", expanding=True))
+            params["dossiers"] = list(dossiers)
+        rows = (await db.execute(stmt, params)).all()
+        return {_ids(rid): float(s) for rid, s in rows}
     # SQLite (tests) : tous les mots significatifs présents, sans accents ni casse.
     mots = _mots(q)
     if not mots:
         return {}
+    requete = select(Ressource)
+    if dossiers is not None:
+        requete = requete.where(Ressource.dossier_id.in_(list(dossiers)))
     trouves: dict[uuid.UUID, float] = {}
-    for r in (await db.execute(select(Ressource))).scalars():
+    for r in (await db.execute(requete)).scalars():
         t = _sans_accents(texte_ressource(r))
-        if all(m in t for m in mots):
-            trouves[r.id] = float(len(mots))
+        n = sum(m in t for m in mots)
+        if n == len(mots) or (un_mot and n):
+            trouves[r.id] = float(n)
     return trouves
 
 
-async def _par_le_sens(q: str, db: AsyncSession) -> dict[uuid.UUID, float]:
-    """Cosinus (préfixe 1024-d) des ressources indexées les plus proches de la requête."""
+async def _par_le_sens(q: str, db: AsyncSession, dossiers: list[uuid.UUID] | None = None,
+                       aussi: set[uuid.UUID] | frozenset = frozenset()) -> dict[uuid.UUID, float] | None:
+    """
+    Cosinus (préfixe 1024-d) des ressources indexées les plus proches de la requête, plus celui des
+    ressources `aussi` (trouvées par les mots) hors de ce top : comme pour les documents, un match
+    lexical sans cosinus mesuré serait jugé sur le seul mot. None = la mesure n'a pas eu lieu (IA locale
+    injoignable, ou SQLite) — distinct de {} (mesurée, rien de proche).
+    """
     if db.get_bind().dialect.name != "postgresql":
-        return {}
+        return None
     from services.search_service import embed_query
     from utils.vectors import matryoshka_prefix
     vecteur = await embed_query(q)
     petit = matryoshka_prefix(vecteur) if vecteur else None
     if petit is None:
-        return {}
+        return None
     qs = "[" + ",".join(str(v) for v in petit) + "]"
-    rows = (await db.execute(text("""
-        SELECT ressource_id, MIN(embedding_small <=> CAST(:qs AS vector)) AS dist
-        FROM vecteurs_dossiers WHERE embedding_small IS NOT NULL
-        GROUP BY ressource_id ORDER BY dist LIMIT :limit
-    """), {"qs": qs, "limit": CANDIDATS})).all()
-    return {(rid if isinstance(rid, uuid.UUID) else uuid.UUID(str(rid))): 1.0 - float(d) for rid, d in rows}
+    filtre = "AND v.ressource_id IN (SELECT id FROM ressources WHERE dossier_id IN :dossiers)" if dossiers is not None else ""
+    stmt = text(f"""
+        SELECT v.ressource_id, MIN(v.embedding_small <=> CAST(:qs AS vector)) AS dist
+        FROM vecteurs_dossiers v WHERE v.embedding_small IS NOT NULL {filtre}
+        GROUP BY v.ressource_id ORDER BY dist LIMIT :limit
+    """)
+    params = {"qs": qs, "limit": CANDIDATS}
+    if dossiers is not None:
+        if not dossiers:
+            return {}
+        stmt = stmt.bindparams(bindparam("dossiers", expanding=True))
+        params["dossiers"] = list(dossiers)
+    res = {_ids(rid): 1.0 - float(d) for rid, d in (await db.execute(stmt, params)).all()}
+    manquants = [i for i in aussi if i not in res]
+    if manquants:
+        rows = (await db.execute(text("""
+            SELECT ressource_id, MIN(embedding_small <=> CAST(:qs AS vector)) AS dist
+            FROM vecteurs_dossiers WHERE embedding_small IS NOT NULL AND ressource_id IN :ids
+            GROUP BY ressource_id
+        """).bindparams(bindparam("ids", expanding=True)), {"qs": qs, "ids": manquants})).all()
+        res.update({_ids(rid): 1.0 - float(d) for rid, d in rows})
+    return res
+
+
+def url_http(u) -> str | None:
+    """
+    Une adresse rendue dans un `href` (ou envoyée à une enceinte) n'est gardée que si elle est http(s).
+    `javascript:`, `data:`, `file:`… → None. Trop longue → None (tronquer une URL la casserait).
+    """
+    if not isinstance(u, str):
+        return None
+    u = u.strip()
+    if not u or len(u) > 2000:
+        return None
+    try:
+        parts = urlsplit(u)
+    except ValueError:
+        return None
+    return u if parts.scheme.lower() in ("http", "https") and parts.netloc else None
 
 
 def _extrait(note: str | None) -> str | None:
@@ -202,10 +267,19 @@ def _extrait(note: str | None) -> str | None:
 
 
 async def rechercher_ressources(q: str, db: AsyncSession, *, inclure_non_pertinents: bool = False,
-                                par_le_sens: bool = True, limite: int = LIMITE) -> list[dict]:
-    """Les ressources des Dossiers qui répondent à `q`, au même gate que les documents."""
-    lexical = await _par_les_mots(q, db)
-    sens = await _par_le_sens(q, db) if par_le_sens else {}
+                                par_le_sens: bool = True, limite: int = LIMITE,
+                                dossiers: list[uuid.UUID] | None = None,
+                                mesure: dict | None = None, un_mot: bool = False) -> list[dict]:
+    """
+    Les ressources des Dossiers qui répondent à `q`, au même gate que les documents. `dossiers` restreint
+    la recherche (avant la limite). `mesure`, si fourni, reçoit `sens` = la mesure par le sens a eu lieu.
+    `un_mot` : par les mots, UN terme suffit (repli d'une proposition sans IA) au lieu de tous.
+    """
+    lexical = await _par_les_mots(q, db, dossiers, un_mot)
+    sens_ou_rien = await _par_le_sens(q, db, dossiers, aussi=set(lexical)) if par_le_sens else None
+    if mesure is not None:
+        mesure["sens"] = sens_ou_rien is not None
+    sens = sens_ou_rien or {}
     candidats = set(lexical) | set(sens)
     if not candidats:
         return []
@@ -228,7 +302,7 @@ async def rechercher_ressources(q: str, db: AsyncSession, *, inclure_non_pertine
             "titre": r.titre,
             "auteur": r.auteur,
             "type": r.type,
-            "url": r.url,
+            "url": url_http(r.url),
             "note": _extrait(r.note or r.resume_ia),
             "active": r.active,
             "dossier": {"id": str(d.id), "titre": d.titre, "slug": d.slug},

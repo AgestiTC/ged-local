@@ -815,8 +815,10 @@ export default function DossierDetailPage() {
                   <Sparkles size={13} /> Compléter {sansUrl.length} lien{sansUrl.length > 1 ? 's' : ''} manquant{sansUrl.length > 1 ? 's' : ''}
                 </Link>
               )}
-              <IndexerDossier slug={slug} />
-              <EpisodesDossier slug={slug} />
+              {/* key : passer à un sous-dossier remonte ces blocs — sans ça, l'état et le suivi de tâche
+                  du dossier précédent restaient affichés sous le nouveau. */}
+              <IndexerDossier key={`idx-${slug}`} slug={slug} />
+              <EpisodesDossier key={`ep-${slug}`} slug={slug} />
               <button type="button" onClick={exporterCSV} disabled={!dossier.ressources.length}
                 title="Télécharger les ressources de ce dossier en CSV"
                 className="flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-md border border-gray-200 text-gray-600 hover:bg-gray-50 disabled:opacity-40">

@@ -63,3 +63,17 @@ export function libellePropositions(p: { par_le_sens: boolean; ressources: unkno
   if (n === 0) return `Rien dans vos dossiers sur ce sujet${mode}.`
   return `${n} proposition${n > 1 ? 's' : ''} de vos dossiers${mode} — rien n’est lancé sans votre clic.`
 }
+
+/**
+ * Une adresse venue d'un flux ou d'une saisie n'est rendue en lien que si elle est http(s) :
+ * React laisse passer `javascript:` dans un `href`. Le serveur filtre déjà ; on ne s'y fie pas seul.
+ */
+export function urlHttp(u: string | null | undefined): string | undefined {
+  if (!u) return undefined
+  try {
+    const p = new URL(u)
+    return p.protocol === 'http:' || p.protocol === 'https:' ? u : undefined
+  } catch {
+    return undefined
+  }
+}

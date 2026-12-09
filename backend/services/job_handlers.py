@@ -325,8 +325,10 @@ async def handler_dossier_episodes(ctx: JobContext) -> dict:
     await ctx.report(2, "Lecture des flux…")
     res = await episodes_ged.lire_flux_dossier(dossier_id, AsyncSessionLocal,
                                                report=lambda p, m: ctx.report(p, m), annule=lambda: ctx.cancelled)
+    if ctx.cancelled:   # lecture annulée : on ne lance pas de travail GPU derrière
+        return res
     async with AsyncSessionLocal() as db:
-        res["indexation_job_id"] = await job_worker.enqueue(
+        res["indexation_job_id"] = await episodes_ged.indexation_en_attente(db, dossier_id) or await job_worker.enqueue(
             db, "dossier_episodes_indexer", {k: v for k, v in ctx.parametres.items() if k in ("dossier_id", "cible")})
         await db.commit()
     return res
@@ -350,7 +352,8 @@ async def handler_dossier_episodes_indexer(ctx: JobContext) -> dict:
         annule=lambda: ctx.cancelled, retenu=retenu)
     if res["arret"] == "pause" and res["reste"]:
         async with AsyncSessionLocal() as db:
-            res["suite_job_id"] = await job_worker.enqueue(db, "dossier_episodes_indexer", dict(ctx.parametres))
+            res["suite_job_id"] = await episodes_ged.indexation_en_attente(db, dossier_id) or await job_worker.enqueue(
+                db, "dossier_episodes_indexer", dict(ctx.parametres))
             await db.commit()
     return res
 
