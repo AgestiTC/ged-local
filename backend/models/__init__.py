@@ -88,6 +88,7 @@ __all__ = [
     "Publication",
     "DossierThematique",
     "Ressource",
+    "VecteurDossier",
     "FluxRss",
     "VeilleItem",
     "Jalon",
