@@ -11,7 +11,7 @@ import { Cast, ExternalLink, Headphones, Loader2 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { extractApiError, maisonApi, type Enceinte, type EpisodeTrouve } from '../../api'
 import { useToast } from '../common/Toast'
-import { dureeLisible, lienDossier } from '../../utils/ressourcesGed'
+import { dureeLisible, lienDossier, urlHttp } from '../../utils/ressourcesGed'
 
 function Diffuser({ ep }: { ep: EpisodeTrouve }) {
   const toast = useToast()
@@ -45,7 +45,7 @@ function Diffuser({ ep }: { ep: EpisodeTrouve }) {
 
   if (enceintes === null) {
     return (
-      <button type="button" onClick={ouvrir} disabled={occupe}
+      <button type="button" onClick={ouvrir} disabled={occupe} aria-label={`Diffuser « ${ep.titre} » sur une enceinte`}
         className="inline-flex items-center gap-1 text-xs px-2 py-1 rounded-md border border-sky-200 text-sky-700 hover:bg-sky-50 disabled:opacity-50">
         {occupe ? <Loader2 size={12} className="animate-spin" /> : <Cast size={12} />} Diffuser
       </button>
@@ -94,9 +94,10 @@ export default function EpisodesTrouves({ episodes, compact = false }: { episode
             </div>
             <div className="flex items-center gap-2 flex-wrap">
               <Diffuser ep={ep} />
-              {ep.page_url && (
-                <a href={ep.page_url} target="_blank" rel="noopener noreferrer" title="Page de l'épisode (site externe)"
-                  className="text-gray-400 hover:text-sky-700"><ExternalLink size={13} /></a>
+              {urlHttp(ep.page_url) && (
+                <a href={urlHttp(ep.page_url)} target="_blank" rel="noopener noreferrer" title="Page de l'épisode (site externe)"
+                  aria-label={`Page de « ${ep.titre} » (site externe)`}
+                  className="text-gray-500 hover:text-sky-700"><ExternalLink size={13} aria-hidden="true" /></a>
               )}
             </div>
           </div>

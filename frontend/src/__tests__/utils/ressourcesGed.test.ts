@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { annonceLectureFlux, dureeLisible, libelleEpisodes, libelleIndexation, libellePropositions, lienDossier } from '../../utils/ressourcesGed'
+import { annonceLectureFlux, dureeLisible, libelleEpisodes, libelleIndexation, libellePropositions, lienDossier, urlHttp } from '../../utils/ressourcesGed'
 
 describe('lienDossier', () => {
   it('mène au dossier de la ressource, filtré sur son titre', () => {
@@ -51,5 +51,14 @@ describe('libellePropositions', () => {
   it('dit quand il n’y a rien, et quand l’IA locale manquait', () => {
     expect(libellePropositions({ par_le_sens: false, ressources: [], episodes: [] }))
       .toBe('Rien dans vos dossiers sur ce sujet (par les mots seulement : IA locale indisponible).')
+  })
+})
+
+describe('urlHttp', () => {
+  it('ne garde que http(s)', () => {
+    expect(urlHttp('https://exemple.invalid/a')).toBe('https://exemple.invalid/a')
+    for (const u of ['javascript:alert(1)', 'data:text/html,x', 'JaVaScRiPt:alert(1)', 'pas une url', '', null, undefined]) {
+      expect(urlHttp(u)).toBeUndefined()
+    }
   })
 })

@@ -78,7 +78,9 @@ export const useGEDStore = create<GEDState>((set, get) => ({
     if (!query.trim()) return
 
     const seq = ++_searchSeq   // marque cette recherche comme la plus récente
-    set({ loading: true, error: null, currentOffset: 0 })
+    // Encadrés Dossiers / épisodes vidés d'emblée : après une erreur, ceux de la recherche
+    // précédente ne doivent pas réapparaître sous la nouvelle requête.
+    set({ loading: true, error: null, currentOffset: 0, ressources: [], episodes: [] })
     try {
       const data = await searchApi.search({
         q: query,

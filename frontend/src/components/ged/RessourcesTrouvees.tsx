@@ -7,7 +7,7 @@ import { ExternalLink, FolderOpen } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import type { RessourceTrouvee } from '../../api'
 import { meta } from '../dossiers/typesRessource'
-import { lienDossier } from '../../utils/ressourcesGed'
+import { lienDossier, urlHttp } from '../../utils/ressourcesGed'
 
 // `compact` : une colonne, pour un panneau étroit (fiche d'un document, d'un jalon).
 export default function RessourcesTrouvees({ ressources, compact = false }: { ressources: RessourceTrouvee[]; compact?: boolean }) {
@@ -33,10 +33,11 @@ export default function RessourcesTrouvees({ ressources, compact = false }: { re
                 {r.note && <p className="text-xs text-gray-600 mt-1 line-clamp-2">{r.note}</p>}
                 <div className="text-[11px] text-gray-400 mt-1.5">Dossier : {r.dossier.titre}</div>
               </Link>
-              {r.url && (
-                <a href={r.url} target="_blank" rel="noopener noreferrer" title="Ouvrir la source (site externe)"
-                  className="absolute top-2.5 right-2.5 text-gray-400 hover:text-violet-700">
-                  <ExternalLink size={14} />
+              {urlHttp(r.url) && (
+                <a href={urlHttp(r.url)} target="_blank" rel="noopener noreferrer" title="Ouvrir la source (site externe)"
+                  aria-label={`Ouvrir la source de « ${r.titre} » (site externe)`}
+                  className="absolute top-2.5 right-2.5 text-gray-500 hover:text-violet-700">
+                  <ExternalLink size={14} aria-hidden="true" />
                 </a>
               )}
             </div>

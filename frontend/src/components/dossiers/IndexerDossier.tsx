@@ -16,7 +16,10 @@ export default function IndexerDossier({ slug }: { slug: string }) {
   const monte = useRef(true)
   useEffect(() => { monte.current = true; return () => { monte.current = false } }, [])
 
-  const charger = () => dossiersApi.indexation(slug).then(e => { if (monte.current) setEtat(e) }).catch(() => {})
+  const [illisible, setIllisible] = useState(false)
+  const charger = () => dossiersApi.indexation(slug)
+    .then(e => { if (monte.current) { setEtat(e); setIllisible(false) } })
+    .catch(() => { if (monte.current) setIllisible(true) })
   useEffect(() => { setEtat(null); charger() }, [slug])  // eslint-disable-line react-hooks/exhaustive-deps
 
   const lancer = async () => {
@@ -48,9 +51,11 @@ export default function IndexerDossier({ slug }: { slug: string }) {
         {avancement != null ? <Loader2 size={13} className="animate-spin" /> : <ScanSearch size={13} />}
         {aJour ? 'Dossier indexé' : 'Indexer ce dossier'}
       </button>
-      {avancement != null
-        ? <span className="text-[11px] text-gray-500">{avancement}</span>
-        : etat && !aJour && etat.total > 0 && <span className="text-[11px] text-gray-400">{etat.a_indexer} à indexer</span>}
+      <span role="status" className="text-[11px] text-gray-500">
+        {avancement != null ? avancement
+          : illisible ? 'État de l’index indisponible.'
+          : etat && !aJour && etat.total > 0 ? `${etat.a_indexer} à indexer` : ''}
+      </span>
     </span>
   )
 }
