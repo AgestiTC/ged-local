@@ -439,6 +439,32 @@ async def _handler_musique(ctx: job_worker.JobContext) -> dict:
         return resultat
 
 
+@job_worker.register("plan_livres")
+@job_worker.register("plan_livres_ia")
+@job_worker.register("plan_livres_numeros")
+async def _handler_livres(ctx: job_worker.JobContext) -> dict:
+    """Livres audio d'un emplacement (plan livres audio) : d'après le nom des dossiers (`plan_livres`, classe `io`,
+    tout de suite), qui enfile l'IA de nuit s'il reste des cas douteux (`plan_livres_ia`). `plan_livres_numeros` :
+    `001.mp3`, `002.mp3`… pour les pistes des livres déjà rangés (propositions)."""
+    from database import AsyncSessionLocal
+    from services.rangement import livres_plan, musique_plan
+    depot = _depot()
+    emp = await depot.emplacement(int(ctx.parametres["emplacement_id"]))
+    if emp is None:
+        return {"statut": "refuse", "message": "emplacement inconnu"}
+    async with AsyncSessionLocal() as db:
+        if ctx.type == "plan_livres_numeros":
+            return await livres_plan.proposer_numeros(db, depot, emp)
+        if ctx.type == "plan_livres_ia":
+            return await livres_plan.identifier_par_ia(db, depot, emp, livres_plan.proposer_livres_par_ia,
+                                                       livres_plan.proposer_auteurs_par_ia, arret=lambda: ctx.cancelled)
+        resultat = await livres_plan.calculer(db, depot, emp)
+        if resultat.get("a_identifier") and await musique_plan.tache_en_attente(db, emp.id, "plan_livres_ia") is None:
+            await job_worker.enqueue(db, "plan_livres_ia", {"emplacement_id": emp.id, "cible": f"emplacement:{emp.id}"})
+            await db.commit()
+        return resultat
+
+
 @job_worker.register("rangement_retirer_vides")
 async def _handler_retirer_vides(ctx: job_worker.JobContext) -> dict:
     from database import AsyncSessionLocal

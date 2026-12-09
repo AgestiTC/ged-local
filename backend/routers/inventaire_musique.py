@@ -42,7 +42,8 @@ async def lister(emplacement_id: int, depot: Depot = Depends(obtenir_depot),
                  db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
     """Les albums et copies d'un emplacement, et l'issue des dernières recherches. `concerne` : l'encart a un sens ici."""
     emp = await _emplacement(depot, emplacement_id)
-    lignes = (await db.execute(select(PlanAlbum).where(PlanAlbum.emplacement_id == emp.id))).scalars().all()
+    lignes = (await db.execute(select(PlanAlbum).where(
+        PlanAlbum.emplacement_id == emp.id, PlanAlbum.type.in_(musique_plan.TYPES)))).scalars().all()
     lignes = sorted(lignes, key=lambda x: (x.type, x.compilation, musique.cle(x.artiste), x.annee or 0,
                                            musique.cle(x.album), x.chemin))
     derniers: dict[str, Any] = {}
@@ -75,7 +76,8 @@ class Selection(BaseModel):
 async def _selection(db: AsyncSession, emplacement_id: int, ids: list[int]) -> list[PlanAlbum]:
     """Les lignes cochées, TOUTES de cet emplacement : un identifiant étranger est refusé."""
     lignes = (await db.execute(select(PlanAlbum).where(
-        PlanAlbum.emplacement_id == emplacement_id, PlanAlbum.id.in_(ids)))).scalars().all()
+        PlanAlbum.emplacement_id == emplacement_id, PlanAlbum.id.in_(ids),
+        PlanAlbum.type.in_(musique_plan.TYPES)))).scalars().all()
     if len(lignes) != len(set(ids)):
         raise HTTPException(404, "Certaines propositions n'existent plus : recharge la liste.")
     return list(lignes)

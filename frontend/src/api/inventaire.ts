@@ -157,7 +157,7 @@ export interface PlanProposition {
   noeud_id: number | null
   regle_id: number | null
   /** `saga` : film proposé dans le dossier d'une saga acceptée (plan sagas, étape 3). */
-  par: 'regle' | 'ia' | 'humain' | 'saga' | 'plex' | 'musique' | null
+  par: 'regle' | 'ia' | 'humain' | 'saga' | 'plex' | 'musique' | 'livres' | 'numeros' | null
   raison: string | null
   confiance: number | null
   statut: StatutProposition
@@ -333,6 +333,76 @@ export const musiqueApi = {
     apiClient.post<{ reprises: number; deja_rangees: number }>(`${MUSIQUE}/${emplacementId}/reprendre`, { ids }).then(r => r.data),
   corriger: (emplacementId: number, id: number, c: { artiste: string; album: string; annee: number | null; compilation: boolean }) =>
     apiClient.patch<LigneMusique>(`${MUSIQUE}/${emplacementId}/${id}`, c).then(r => r.data),
+}
+
+// ── Livres audio par auteur et titre (plan docs/plan-livres-audio.md) ──────────────
+export interface DisqueLivre {
+  chemin: string
+  /** Ces fichiers seulement ; null = tout le dossier. */
+  fichiers: string[] | null
+  /** « CD 2 » : sous-dossier du livre ; vide pour un livre d'un seul dossier. */
+  disque: string
+}
+
+export interface LigneLivre {
+  id: number
+  emplacement_id: number
+  /** `livre_copie` : identique à des pistes gardées, à mettre de côté. */
+  type: 'livre' | 'livre_copie'
+  chemin: string
+  fichiers: string[] | null
+  auteur: string
+  titre: string
+  cycle: string
+  /** Rang dans le cycle (tome). */
+  numero: number | null
+  disques: DisqueLivre[]
+  destination: string
+  source: 'noms' | 'ia'
+  confiance: number | null
+  /** Lu sans certitude : l'IA locale le relira la nuit. */
+  douteux: boolean
+  raison: string | null
+  nb_pistes: number
+  taille: number
+  corrige: boolean
+  statut: 'proposee' | 'acceptee' | 'ignoree'
+}
+
+export interface RechercheLivres {
+  statut: string
+  resultat: {
+    message?: string; livres?: number; copies?: number; en_place?: number; recueils?: number; vrac?: number
+    douteux?: number; a_identifier?: number; proposees?: number; ambigus?: number
+  }
+}
+
+export interface EtatLivres {
+  /** L'encart a un sens pour cet emplacement. */
+  concerne: boolean
+  /** L'emplacement contient le dossier « Livres Audio ». */
+  livres: boolean
+  lignes: LigneLivre[]
+  derniers: Partial<Record<'plan_livres' | 'plan_livres_ia' | 'plan_livres_numeros', RechercheLivres>>
+}
+
+export interface CorrectionLivre { auteur: string; titre: string; cycle: string; numero: number | null }
+
+const LIVRES = '/inventaire/plan/livres'
+export const livresApi = {
+  lister: (emplacementId: number) =>
+    apiClient.get<EtatLivres>(LIVRES, { params: { emplacement_id: emplacementId } }).then(r => r.data),
+  chercher: (emplacementId: number) => apiClient.post<Lancement>(`${LIVRES}/${emplacementId}/chercher`).then(r => r.data),
+  numeroter: (emplacementId: number) => apiClient.post<Lancement>(`${LIVRES}/${emplacementId}/numeroter`).then(r => r.data),
+  accepter: (emplacementId: number, ids: number[]) =>
+    apiClient.post<{ acceptees: number; elements: number; deja_decides: number; introuvables: number }>(
+      `${LIVRES}/${emplacementId}/accepter`, { ids }).then(r => r.data),
+  ignorer: (emplacementId: number, ids: number[]) =>
+    apiClient.post<{ ignorees: number }>(`${LIVRES}/${emplacementId}/ignorer`, { ids }).then(r => r.data),
+  reprendre: (emplacementId: number, ids: number[]) =>
+    apiClient.post<{ reprises: number; deja_rangees: number }>(`${LIVRES}/${emplacementId}/reprendre`, { ids }).then(r => r.data),
+  corriger: (emplacementId: number, id: number, c: CorrectionLivre) =>
+    apiClient.patch<LigneLivre>(`${LIVRES}/${emplacementId}/${id}`, c).then(r => r.data),
 }
 
 export const rangementApi = {
