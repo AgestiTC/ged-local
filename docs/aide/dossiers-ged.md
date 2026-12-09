@@ -52,3 +52,18 @@ Internet, et seules les adresses des flux sont envoyées (aucun document, aucun 
   renseignez l'adresse depuis le bouton « Diffuser » de chacun.
 - Rien n'est relu sans un nouveau clic : pour avoir les nouveaux épisodes, recliquez sur le bouton.
 
+## Des propositions depuis un document ou un jalon
+
+- Dans la **fiche d'un document** de la GED, la partie **Sur le même sujet** a un bouton **Proposer des
+  ressources de mes dossiers** : il cherche, dans tous vos dossiers, les ressources et épisodes proches
+  du sujet du document (son nom, sa catégorie, ses tags, le début de son résumé).
+- Dans la **fiche d'un jalon** du planning, le bouton **Des épisodes ou ressources sur ce sujet ?** fait
+  de même, mais seulement dans le dossier du jalon : « Préparer la chambre de bébé » propose
+  l'épisode « Aménager la chambre de bébé en sécurité ».
+
+Ce sont des **propositions** : rien n'est cherché tant que vous ne cliquez pas, rien ne part sur
+Internet, rien n'est diffusé. Vous ouvrez ou diffusez ce qui vous intéresse.
+
+Seul ce qui est **proche** du sujet est montré : le meilleur résultat, et ceux qui le suivent de près.
+Si l'IA locale ne répond pas, la proposition se fait par les mots seulement, et la fiche le dit.
+
