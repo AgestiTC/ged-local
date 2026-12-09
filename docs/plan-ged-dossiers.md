@@ -1,16 +1,24 @@
 # Plan — rendre les Dossiers trouvables depuis la GED
-> **État (09/12/2026) :** lot 1 livré en v1.313.0 ; lots 2 et 3 à faire.
+> **État (09/12/2026) :** lot 1 livré en v1.313.0, lot 2 en v1.314.0 ; lot 3 à faire.
 >
 > **Écarts du lot 1 avec ce plan, assumés :**
 > - les vecteurs des ressources sont dans une table À PART, `vecteurs_dossiers`, et non une colonne
 >   `ressource_id` dans `embeddings` : 45 fichiers lisent `embeddings` en supposant qu'une ligne est
->   un document. Le lot 2 y ajoutera `episode_id` ;
+>   un document ;
 > - les ressources ne sont pas fusionnées au classement des documents : la recherche rend une liste
 >   à part (`ressources`, au plus 5, page 1, sans filtre de fichier). C'est le « plafond par type » du §5,
 >   et les documents rendus ne changent pas ;
 > - la recherche par les mots marche SANS indexer (le texte est en base) ; le bouton n'ajoute que le sens ;
 > - « Indexer ce dossier » est une tâche INTERACTIVE (quelques dizaines de textes, attendus à l'écran) :
->   ni la plage de nuit ni la Pause IA ne la retiennent. Les épisodes du lot 2 seront, eux, un lot.
+>   ni la plage de nuit ni la Pause IA ne la retiennent. Les épisodes du lot 2 sont, eux, un lot.
+>
+> **Écarts du lot 2, assumés :**
+> - vecteurs des épisodes dans une table à part, `vecteurs_episodes` (même raison) ;
+> - la lecture persiste dans la route existante `POST /dossiers/ressources/{id}/episodes` (le clic
+>   « Diffuser » garde donc ce qu'il lit) ; le bouton du dossier passe par `POST /dossiers/{ref}/episodes/lire` ;
+> - résultats « épisode » en liste à part (`episodes`, au plus 5), comme les ressources ;
+> - l'indexation est un lot GPU : la Pause IA et la plage de nuit la retiennent ; elle s'arrête
+>   entre deux paquets de 25 et se remet en file, sans rien perdre.
 
 ---
 
@@ -139,15 +147,15 @@ existants, sans dupliquer la mécanique.
 
 ### Lot 2 — les épisodes de podcast
 
-- [ ] Migration : table `episodes_podcast`.
-- [ ] `POST /dossiers/ressources/{id}/episodes` **persiste** ce qu'il lit (dédup par `guid`),
+- [x] Migration : table `episodes_podcast`.
+- [x] `POST /dossiers/ressources/{id}/episodes` **persiste** ce qu'il lit (dédup par `guid`),
       au lieu de le rendre puis l'oublier. La sortie réseau reste celle du clic existant.
-- [ ] Bouton **« Lire les flux et indexer les épisodes »** au niveau du dossier — action groupée,
+- [x] Bouton **« Lire les flux et indexer les épisodes »** au niveau du dossier — action groupée,
       **annoncée** : « va contacter N éditeurs de podcasts ; seules les URL des flux sortent ».
-- [ ] File d'attente (`jobs`) pour les embeddings : ~500 épisodes × 25 podcasts = ordre de
+- [x] File d'attente (`jobs`) pour les embeddings : ~500 épisodes × 25 podcasts = ordre de
       12 000 vecteurs. Doit **respecter la Pause IA** (Ollama est partagé avec FOULÉE) et
       s'interrompre proprement.
-- [ ] Résultat de recherche « épisode » : titre, émission, date, durée, **bouton Diffuser** —
+- [x] Résultat de recherche « épisode » : titre, émission, date, durée, **bouton Diffuser** —
       l'enceinte est déjà connue de Home Assistant, le geste est complet depuis la recherche.
 
 **Vérifiable** : chercher « sommeil » rend un épisode et il part sur l'enceinte en un clic.

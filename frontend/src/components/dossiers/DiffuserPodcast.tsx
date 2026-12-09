@@ -22,14 +22,9 @@ import {
   type CandidatFlux, type EpisodePodcast, type Enceinte, type Ressource,
 } from '../../api'
 import { useToast } from '../common/Toast'
+import { dureeLisible } from '../../utils/ressourcesGed'
 
-/** « 3723 » → « 1 h 02 ». Une durée en secondes ne se lit pas. */
-function duree(s: number | null): string {
-  if (!s) return ''
-  const h = Math.floor(s / 3600)
-  const m = Math.round((s % 3600) / 60)
-  return h ? `${h} h ${String(m).padStart(2, '0')}` : `${m} min`
-}
+const duree = dureeLisible
 
 /**
  * Ces hôtes servent une PAGE d'écoute, jamais un flux. Le signaler tout de suite évite

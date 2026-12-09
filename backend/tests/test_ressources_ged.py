@@ -208,5 +208,5 @@ async def test_routes_indexation(client, db_session):
         inconnu = await c.post("/api/dossiers/n-existe-pas/indexer")
     assert etat == {"total": 2, "a_jour": 0, "a_indexer": 2}
     assert r1.status_code == 202 and r1.json()["statut"] == "demarre"
-    assert r2.json() == {"job_id": r1.json()["job_id"], "statut": "deja_en_cours"}
+    assert r2.json()["job_id"] == r1.json()["job_id"] and r2.json()["statut"] == "deja_en_cours"
     assert inconnu.status_code == 404

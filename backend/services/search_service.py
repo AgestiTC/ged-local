@@ -655,14 +655,22 @@ async def rechercher(q: str, *, type: str = "hybrid", limit: int = 20, offset: i
     # jamais mêlée à leur classement ni à leur pagination — les documents rendus ne changent pas.
     # Seulement en page 1 et sans filtre propre aux fichiers (catégorie, extension). Le chat ne les
     # demande pas. Un échec ici ne coûte jamais la recherche des documents.
+    # Les épisodes de podcast gardés (lot 2) suivent la même règle, dans une liste à eux.
     ressources: list[dict] = []
+    episodes: list[dict] = []
     if offset == 0 and not categorie and not extension and not sans_docs_wiki:
-        from services import ressources_ged
+        from services import episodes_ged, ressources_ged
         try:
             ressources = await ressources_ged.rechercher_ressources(
                 q, db, inclure_non_pertinents=inclure_non_pertinents, par_le_sens=type != "text")
         except Exception as e:  # noqa: BLE001
             log.warning("Recherche dans les Dossiers indisponible", erreur=str(e) or type(e).__name__)
+            await db.rollback()
+        try:
+            episodes = await episodes_ged.rechercher_episodes(
+                q, db, inclure_non_pertinents=inclure_non_pertinents, par_le_sens=type != "text")
+        except Exception as e:  # noqa: BLE001
+            log.warning("Recherche dans les épisodes indisponible", erreur=str(e) or type(e).__name__)
             await db.rollback()
 
     return {
@@ -681,6 +689,7 @@ async def rechercher(q: str, *, type: str = "hybrid", limit: int = 20, offset: i
         "repli_texte": repli_texte,
         "apprentissage": nb_ajustes,   # documents dont le rang a bougé grâce aux retours (B4)
         "ressources": ressources,      # ressources des Dossiers (type_resultat « ressource »)
+        "episodes": episodes,          # épisodes de podcast gardés (type_resultat « episode »)
         "resultats": [
             {
                 **_doc_resultat(d, m, s),

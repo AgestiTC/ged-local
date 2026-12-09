@@ -377,6 +377,15 @@ async def episodes_ressource(rid: str, db: AsyncSession = Depends(get_db)) -> di
         for it in items if it.get("audio_url")
     ]
     log.info("Épisodes lus", ressource=str(r.id), flux=r.flux_url, episodes=len(episodes))
+    # Plan GED-dossiers, lot 2 : ce qu'on vient de lire est GARDÉ (dédup par guid), pour être cherchable
+    # depuis la GED. Un échec ici ne prive pas l'écran de sa liste.
+    try:
+        from services import episodes_ged
+        await episodes_ged.enregistrer(db, r.id, items)
+        await db.commit()
+    except Exception as e:  # noqa: BLE001
+        log.warning("Épisodes non gardés", ressource=str(r.id), erreur=str(e) or type(e).__name__)
+        await db.rollback()
     return {"titre_flux": titre_flux, "episodes": episodes, "sans_audio": len(items) - len(episodes)}
 
 

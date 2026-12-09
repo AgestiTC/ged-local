@@ -17,3 +17,41 @@ export function libelleIndexation(e: EtatIndexation | null): string {
   if (e.a_jour === 0) return `${e.total} ressource${e.total > 1 ? 's' : ''} pas encore indexée${e.total > 1 ? 's' : ''} : la GED ne les trouve que par leurs mots.`
   return `${e.a_jour} sur ${e.total} indexées — ${e.a_indexer} à (re)faire.`
 }
+
+// ─── Épisodes de podcast (plan GED-dossiers, lot 2) ──────────────────────────────
+
+/** « 3723 » → « 1 h 02 ». Une durée en secondes ne se lit pas. */
+export function dureeLisible(s: number | null | undefined): string {
+  if (!s) return ''
+  const h = Math.floor(s / 3600)
+  const m = Math.round((s % 3600) / 60)
+  return h ? `${h} h ${String(m).padStart(2, '0')}` : `${m} min`
+}
+
+export interface EtatEpisodes {
+  podcasts: number
+  avec_flux: number
+  sans_flux: string[]
+  episodes: number
+  indexes: number
+  derniere_lecture: string | null
+}
+
+/** Ce que la confirmation de sortie Internet annonce, AVANT le clic. */
+export function annonceLectureFlux(e: EtatEpisodes): string {
+  const n = e.avec_flux
+  return `Matothèque va contacter ${n} éditeur${n > 1 ? 's' : ''} de podcasts pour lire ${n > 1 ? 'leurs flux' : 'son flux'}. ` +
+    'Seules les adresses des flux sortent : aucun document, aucun nom, aucun tag.'
+}
+
+/** Phrase d'état sous le bouton « Lire les flux et indexer les épisodes ». */
+export function libelleEpisodes(e: EtatEpisodes | null, aujourdhui = new Date()): string {
+  if (!e) return ''
+  if (e.podcasts === 0) return 'Aucun podcast dans ce dossier.'
+  if (e.avec_flux === 0) return `Aucun des ${e.podcasts} podcasts n’a d’adresse de flux : renseignez-la pour lire ses épisodes.`
+  if (e.episodes === 0) return 'Épisodes jamais lus.'
+  const jours = e.derniere_lecture
+    ? Math.floor((aujourdhui.getTime() - new Date(e.derniere_lecture).getTime()) / 86_400_000) : null
+  const age = jours == null ? '' : jours <= 0 ? ', lus aujourd’hui' : jours === 1 ? ', lus hier' : `, lus il y a ${jours} jours`
+  return `${e.episodes} épisodes gardés${age} — ${e.indexes} cherchables par le sens.`
+}

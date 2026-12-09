@@ -313,6 +313,48 @@ async def handler_dossier_indexer(ctx: JobContext) -> dict:
         report=lambda p, m: ctx.report(p, m), annule=lambda: ctx.cancelled)
 
 
+@register("dossier_episodes")
+async def handler_dossier_episodes(ctx: JobContext) -> dict:
+    """
+    « Lire les flux et indexer les épisodes » (plan GED-dossiers, lot 2) : lit le flux de chaque podcast
+    du dossier (sortie réseau CONFIRMÉE à l'écran : seule l'URL du flux sort), garde les épisodes sans
+    doublon, puis met en file l'indexation de leurs titres — un lot, qui attend la Pause IA et la nuit.
+    """
+    from services import episodes_ged, job_worker
+    dossier_id = uuid.UUID(str(ctx.parametres["dossier_id"]))
+    await ctx.report(2, "Lecture des flux…")
+    res = await episodes_ged.lire_flux_dossier(dossier_id, AsyncSessionLocal,
+                                               report=lambda p, m: ctx.report(p, m), annule=lambda: ctx.cancelled)
+    async with AsyncSessionLocal() as db:
+        res["indexation_job_id"] = await job_worker.enqueue(
+            db, "dossier_episodes_indexer", {k: v for k, v in ctx.parametres.items() if k in ("dossier_id", "cible")})
+        await db.commit()
+    return res
+
+
+@register("dossier_episodes_indexer")
+async def handler_dossier_episodes_indexer(ctx: JobContext) -> dict:
+    """
+    Vecteurs des titres d'épisodes d'un dossier (plan GED-dossiers, lot 2), par paquets. Un LOT (classe
+    GPU, non interactif) : le worker ne le démarre ni en Pause IA ni hors de la plage de nuit, et s'il
+    est retenu EN COURS de route, il s'arrête proprement et se remet en file — la suite partira seule.
+    """
+    from services import episodes_ged, job_worker, runtime_config
+    dossier_id = uuid.UUID(str(ctx.parametres["dossier_id"]))
+
+    def retenu() -> bool:
+        return runtime_config.ia_en_pause() or runtime_config.lots_ia_hors_plage()
+
+    res = await episodes_ged.indexer_episodes(
+        dossier_id, _service_embeddings(), AsyncSessionLocal, report=lambda p, m: ctx.report(p, m),
+        annule=lambda: ctx.cancelled, retenu=retenu)
+    if res["arret"] == "pause" and res["reste"]:
+        async with AsyncSessionLocal() as db:
+            res["suite_job_id"] = await job_worker.enqueue(db, "dossier_episodes_indexer", dict(ctx.parametres))
+            await db.commit()
+    return res
+
+
 @register("extraction")
 async def handler_extraction(ctx: JobContext) -> dict:
     """

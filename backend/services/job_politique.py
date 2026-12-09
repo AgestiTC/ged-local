@@ -32,6 +32,7 @@ GPU_TYPES: frozenset[str] = frozenset({
     "enrich", "analyze", "reprise_texte", "ia_contenu", "ia_enrich", "ia_embed", "musique", "video", "presentation", "fill_template", "analyse_regroupement", "comparatif", "rapport", "idees_evolution", "comparatif_reparer",
     "index_wiki",
     "dossier_indexer",     # ressources des Dossiers cherchables par le sens (plan GED-dossiers, lot 1)
+    "dossier_episodes_indexer",   # titres d'épisodes de podcast, un LOT (~12 000) : Pause IA et nuit (lot 2)
     "plan_propositions",   # plan de classement : propositions de l'IA (Rangement, étape 9)
     "plan_sagas_ia",       # sagas de films proposées par l'IA locale, en lot, donc la nuit (plan sagas, D4)
     "plan_musique_ia",     # albums sans étiquettes reconnus par l'IA locale, en lot, donc la nuit (plan musique)

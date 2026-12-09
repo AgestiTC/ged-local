@@ -6,6 +6,31 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.314.0] — 2026-12-09 — Les épisodes de podcast dans la recherche de la GED
+
+### Ajouté
+- **GED, encadré « Épisodes de podcast »** : la recherche rend jusqu'à cinq épisodes des podcasts de vos
+  dossiers qui parlent du sujet (titre, émission, date, durée), chacun avec son bouton **Diffuser** vers
+  une enceinte. « bébé qui dort mal » trouve « Le sommeil du nourrisson ».
+- **Dossiers, bouton « Lire les flux et indexer les épisodes »** : lit les flux des podcasts du dossier et
+  de ses sous-dossiers, garde les épisodes (sans doublon), puis les indexe par l'IA locale. Une
+  confirmation de sortie Internet est demandée avant : seules les adresses des flux sortent.
+- Les épisodes lus par le bouton « Diffuser » d'un podcast sont désormais gardés aussi.
+- Le dossier signale les podcasts sans adresse de flux, qui n'auront pas d'épisodes.
+
+### Assumé
+- La lecture des flux n'est jamais automatique : un clic, une confirmation.
+- L'indexation des épisodes est un lot : la plage de nuit et la Pause IA la retiennent (Ollama est
+  partagé) ; interrompue, elle se remet en file et reprend sans rien refaire.
+- Liste à part, plafonnée à cinq, même filtre de pertinence que les fichiers.
+- Vecteurs dans une table à part (`vecteurs_episodes`).
+
+### Étapes applicatives
+- Aucune en base (les tables se créent au démarrage).
+- Renseigner l'adresse de flux des podcasts (le dossier liste ceux qui n'en ont pas).
+- Ouvrir « Devenir parent » et cliquer « Lire les flux et indexer les épisodes » ; l'indexation tourne
+  ensuite pendant la plage de nuit.
+
 ## [v1.313.0] — 2026-12-09 — Les Dossiers dans la recherche de la GED
 
 ### Ajouté
