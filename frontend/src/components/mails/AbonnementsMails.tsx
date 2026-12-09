@@ -70,7 +70,7 @@ export default function AbonnementsMails({ compteId, onChange, onFermer }: Props
 
   return (
     <section className="min-h-0 flex-1 flex flex-col border border-gray-200 rounded-lg bg-white overflow-hidden" aria-label="Mes abonnements">
-      <div className="flex items-center gap-2 px-3 py-2 border-b border-gray-100 text-sm">
+      <div className="flex flex-wrap items-center gap-2 px-3 py-2 border-b border-gray-100 text-sm">
         <Newspaper size={15} className="text-gray-500" />
         <strong className="text-gray-800">Mes abonnements</strong>
         <span className="text-xs text-gray-500">

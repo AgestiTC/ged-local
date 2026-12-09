@@ -87,7 +87,7 @@ export default function Header({ onBurger }: { onBurger?: () => void }) {
   usePolling(lireIaStatus, { intervalle: 30_000 })
 
   return (
-    <header className="h-11 bg-white border-b border-gray-200 flex items-center justify-between px-2 sm:px-4 shrink-0">
+    <header className="min-h-11 sm:h-11 py-1 sm:py-0 bg-white border-b border-gray-200 flex items-center justify-between gap-1 px-2 sm:px-4 shrink-0">
       {/* Navigation : burger (mobile) + précédent / suivant */}
       <div className="flex items-center gap-1">
         <button type="button" onClick={onBurger} title="Menu"
@@ -95,20 +95,24 @@ export default function Header({ onBurger }: { onBurger?: () => void }) {
           <Menu size={18} />
         </button>
         <button type="button" onClick={() => navigate(-1)} title="Précédent"
-          className="p-1.5 text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded-md">
+          className="hidden sm:block p-1.5 text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded-md">
           <ChevronLeft size={16} />
         </button>
         <button type="button" onClick={() => navigate(1)} title="Suivant"
-          className="p-1.5 text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded-md">
+          className="hidden sm:block p-1.5 text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded-md">
           <ChevronRight size={16} />
         </button>
       </div>
-      {/* Statuts : libellés masqués sous `sm` (juste les pastilles) pour tenir sur smartphone. */}
-      <div className="flex items-center gap-2.5 sm:gap-4 text-xs text-gray-500">
+      {/* Statuts : libellés masqués sous `sm` (juste les pastilles) pour tenir sur smartphone.
+          Sous `sm`, précédent / suivant / rafraîchir sont masqués (geste retour et « tirer pour
+          rafraîchir » du téléphone), et la barre passe sur deux lignes si les boutons du compte ne
+          tiennent pas : sinon la cloche et les voyants sortaient de l'écran (09/12/2026).
+          Pas de défilement horizontal ici : il couperait les menus déroulants (tâches, cloche…). */}
+      <div className="flex flex-wrap sm:flex-nowrap items-center justify-end gap-x-1.5 gap-y-1 sm:gap-4 text-xs text-gray-500 min-w-0">
         {/* Rafraîchir : recharge la page (données à jour, sans passer par le menu du navigateur). */}
         <button type="button" onClick={() => window.location.reload()}
           title="Rafraîchir la page" aria-label="Rafraîchir la page"
-          className="p-1.5 text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded-md">
+          className="hidden sm:block p-1.5 text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded-md">
           <RefreshCw size={15} />
         </button>
         <ThemeToggle />

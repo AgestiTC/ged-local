@@ -211,7 +211,7 @@ function VueCalendrier({ planning, jalons, curseur, setCurseur, onOuvre }: {
 
   return (
     <div className="bg-white border border-gray-200 rounded-lg overflow-hidden">
-      <div className="flex items-center gap-2 px-3 py-2 border-b border-gray-100">
+      <div className="flex flex-wrap items-center gap-2 px-3 py-2 border-b border-gray-100">
         <button type="button" onClick={() => decale(-1)} aria-label="Mois précédent"
           className="p-1 text-gray-400 hover:text-gray-700"><ChevronLeft size={16} /></button>
         <span className="text-sm font-semibold text-gray-800 capitalize min-w-44 text-center">

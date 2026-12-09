@@ -281,7 +281,7 @@ export default function MailsPage() {
           <input value={recherche} onChange={e => setRecherche(e.target.value)} placeholder="Objet ou expéditeur…"
             className="w-full text-sm border border-gray-200 rounded-md pl-7 pr-2 py-1.5" />
         </label>
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
           <button type="button" onClick={() => setNouveauMail(true)}
             title="Écrire un mail depuis une de vos boîtes"
             className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-md bg-teal-600 text-white hover:bg-teal-700">
@@ -380,7 +380,7 @@ export default function MailsPage() {
           (abonnementsOuvert || piecesOuvert) && 'hidden')}>
         {/* Liste */}
         <section className="min-h-0 flex flex-col border border-gray-200 rounded-lg bg-white overflow-hidden">
-          <div className="flex items-center gap-2 px-3 py-2 border-b border-gray-100 text-xs text-gray-500">
+          <div className="flex flex-wrap items-center gap-2 px-3 py-2 border-b border-gray-100 text-xs text-gray-500">
             <span>{total} mail{total > 1 ? 's' : ''}</span>
             {(tableau?.compteurs.a_trier ?? 0) > 0 && (
               <span title="L'IA locale les classe en tâche de fond, dans la plage horaire des lots">

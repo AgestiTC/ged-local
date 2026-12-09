@@ -37,13 +37,14 @@ export function BoutonIaDestinationVue({ destination, admin, occupe, nonVerifie,
           title="Revenir à l'IA locale (immédiat)"
           onClick={onLocal}
           className={clsx(base, destination === 'local' ? 'bg-emerald-800 text-white' : 'text-gray-700 enabled:hover:bg-gray-100')}>
-          IA LOCAL
+          {/* « IA » masqué sur téléphone : la place manque dans l'en-tête. */}
+          <span className="hidden sm:inline">IA </span>LOCAL
         </button>
         <button type="button" aria-pressed={destination === 'geco'} disabled={occupe}
           title="Passer sur IA GECO (internet) — demande une confirmation"
           onClick={() => { if (destination !== 'geco') onGeco() }}
           className={clsx(base, destination === 'geco' ? 'bg-amber-200 text-amber-950' : 'text-gray-700 enabled:hover:bg-gray-100')}>
-          {occupe ? '…' : 'IA GECO'}
+          {occupe ? '…' : <><span className="hidden sm:inline">IA </span>GECO</>}
         </button>
       </div>
       {(nonVerifie || destination === 'inconnu') && (

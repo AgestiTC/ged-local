@@ -65,15 +65,17 @@ export default function ChatPanel() {
   return (
     <div className="flex flex-col h-full min-h-[60vh] bg-white border border-gray-200 rounded-xl overflow-hidden">
       {/* En-tête : GED + modèle + effacer */}
-      <div className="flex items-center gap-2 px-3 py-2 border-b border-gray-100 bg-gray-50/60">
-        <MessageSquare size={15} className="text-violet-500" />
-        <span className="text-sm font-medium text-gray-700">Assistant IA — dialogue libre</span>
+      {/* `flex-wrap` : sur téléphone les réglages passent à la ligne au lieu d'être coupés par
+          l'`overflow-hidden` du cadre (corbeille et historique étaient invisibles, 09/12/2026). */}
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 px-3 py-2 border-b border-gray-100 bg-gray-50/60">
+        <MessageSquare size={15} className="text-violet-500 shrink-0" />
+        <span className="text-sm font-medium text-gray-700">Assistant IA<span className="hidden sm:inline"> — dialogue libre</span></span>
         {/* Badge de confiance : « 100% local » seulement quand rien ne part chez GECO (sinon « IA GECO — internet »). */}
         <BadgeIaChat destination={destination} />
         <span className="text-xs text-gray-400 hidden sm:inline">
           {SOUS_TITRE_GED[gedMode]}
         </span>
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-2 min-w-0">
           {/* Sélecteur GED à 3 états : Auto (défaut) · Toujours · Jamais. */}
           <div role="radiogroup" aria-label="Usage de la GED"
             className="flex items-center gap-1 text-xs text-gray-500">
@@ -107,7 +109,7 @@ export default function ChatPanel() {
           <label className="flex items-center gap-1 text-xs text-gray-500">
             <Cpu size={12} />
             <select value={model} onChange={e => setModel(e.target.value)}
-              className="text-xs border border-gray-200 rounded-md px-1.5 py-1 bg-white max-w-[160px]">
+              className="text-xs border border-gray-200 rounded-md px-1.5 py-1 bg-white max-w-[130px] sm:max-w-[160px]">
               <option value="" title={libelleAuto({ nom: defaut, internet: autoInternet }, { sep: ' · ' })}>
                 {libelleAuto({ nom: defaut, internet: autoInternet }, { sep: ' · ', court: n => n.split(':')[0], internetEnTete: true })}
               </option>

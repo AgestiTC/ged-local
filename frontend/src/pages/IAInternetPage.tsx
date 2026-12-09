@@ -176,7 +176,7 @@ export default function IAInternetPage() {
 
       {/* Étape 1 — Fabriquer le prompt (chat local) */}
       <section className="bg-white border border-gray-200 rounded-xl overflow-hidden">
-        <div className="flex items-center gap-2 px-3 py-2 border-b border-gray-100 bg-gray-50/60">
+        <div className="flex flex-wrap items-center gap-2 px-3 py-2 border-b border-gray-100 bg-gray-50/60">
           <Sparkles size={15} className="text-violet-500" />
           <span className="text-sm font-medium text-gray-700">1. Décris ton besoin → l'IA prépare le prompt</span>
         </div>
