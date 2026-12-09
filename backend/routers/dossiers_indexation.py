@@ -8,14 +8,18 @@ Par les mots, elles le sont déjà sans rien faire (`services/ressources_ged`).
   GET  /dossiers/{ref}/indexation  → combien de ressources sont à jour dans l'index
   GET  /dossiers/{ref}/episodes     → podcasts avec / sans flux, épisodes gardés et indexés (lot 2)
   POST /dossiers/{ref}/episodes/lire → lit les flux (SORTIE RÉSEAU, confirmée à l'écran) puis indexe
+  GET  /documents/{id}/propositions  → ressources et épisodes qui parlent du document (lot 3)
+  GET  /dossiers/jalons/{jid}/propositions → idem pour un jalon, limité à son dossier (lot 3)
 """
-from fastapi import APIRouter, Depends
+import uuid
+
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from database import get_db
 from models.job import Job
-from services import episodes_ged, job_worker, ressources_ged
+from services import episodes_ged, job_worker, propositions_ged, ressources_ged
 from services.dossiers_thematiques import get_dossier
 
 router = APIRouter()
@@ -62,3 +66,31 @@ async def lire_episodes(ref: str, db: AsyncSession = Depends(get_db)) -> dict:
     d'épisodes de ce dossier est en cours, un nouveau clic rend celle-là.
     """
     return await _lancer(db, ref, ("dossier_episodes", "dossier_episodes_indexer"))
+
+
+def _id(v: str) -> uuid.UUID:
+    try:
+        return uuid.UUID(v)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Identifiant invalide")
+
+
+@router.get("/documents/{document_id}/propositions", tags=["Dossiers"])
+async def propositions_document(document_id: str, db: AsyncSession = Depends(get_db)) -> dict:
+    """
+    Lot 3 : « des ressources de vos dossiers parlent de ça ». Lecture seule, sur clic : IA locale
+    (un vecteur de requête), aucune sortie réseau, rien n'est écrit ni diffusé.
+    """
+    res = await propositions_ged.pour_document(db, _id(document_id))
+    if res is None:
+        raise HTTPException(status_code=404, detail="Document non trouvé")
+    return res
+
+
+@router.get("/dossiers/jalons/{jid}/propositions", tags=["Dossiers"])
+async def propositions_jalon(jid: str, db: AsyncSession = Depends(get_db)) -> dict:
+    """Lot 3 : ce que le dossier du jalon contient sur son sujet (ressources, épisodes)."""
+    res = await propositions_ged.pour_jalon(db, _id(jid))
+    if res is None:
+        raise HTTPException(status_code=404, detail="Jalon non trouvé")
+    return res
