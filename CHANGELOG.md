@@ -6,6 +6,37 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.311.0] — 2026-12-09 — Les livres audio rangés par auteur et titre
+
+### Ajouté
+- **Rangement › Plan, encart « Livres audio »** (emplacement Musique, visible sans plan de classement) : chaque
+  livre est proposé dans `Livres Audio / Auteur / Titre`, ou `Auteur / Cycle / 03 - Titre` pour un tome, ses CD
+  réunis dans `CD 1`, `CD 2`… Lu d'après le nom des dossiers : sur les chemins du NAS, 358 livres à ranger,
+  41 déjà à leur place.
+- **Une seule orthographe par auteur** : « Amelie Nothomb » et « Amélie Nothomb » deviennent un seul dossier, avec
+  l'accent.
+- **L'IA locale, la nuit**, relit les livres marqués « à vérifier » et corrige l'orthographe des auteurs (une
+  correction qui change de personne est refusée). Un nouveau calcul garde ce qu'elle a trouvé et ne lui redemande
+  rien.
+- **Numéroter les pistes** : pour les livres déjà rangés, `001.mp3`, `002.mp3`… dans l'ordre d'écoute, à valider
+  comme les autres renommages. Un dossier à l'ordre incertain est laissé tel quel ; les étiquettes ne changent pas.
+- Corriger un livre (auteur, titre, cycle, tome) avant de l'accepter ; « Ignorer » et « Reprendre » comme pour la
+  musique.
+
+### Assumé
+- Les copies identiques vont dans `_Copies musique`, jamais effacées. Les recueils (radio, conférences, Les
+  Maîtres du Mystère) et les archives ZIP/RAR restent où ils sont.
+- Un livre dont un dossier a bougé depuis le dernier scan n'est jamais rangé à moitié : il reste à décider.
+- Rien ne bouge sans Thomas : accepter, puis ranger par lots annulables.
+
+### Corrigé
+- Le calcul de la musique ne lit plus que ses albums et ses copies : sans ce filtre, il aurait retiré les livres
+  proposés à chaque passage.
+
+### Étapes applicatives
+- Aucune en base (colonnes ajoutées au démarrage, migration 0017). Pour commencer : Rangement › Plan de
+  classement, emplacement Musique, encart **Livres audio** › **Chercher**.
+
 ## [v1.310.2] — 2026-12-09 — Un fichier refusé par Tika n'est plus renvoyé
 
 ### Corrigé
