@@ -467,14 +467,36 @@ async def valider_tout(corps: ValiderTout, db: AsyncSession = Depends(get_db)) -
     return {"validees": len(props), "ignorees": len(set(corps.ids)) - len(props)}
 
 
+@router.post("/plan/noms-parlants/{emplacement_id}", status_code=202)
+async def calculer_noms_parlants(emplacement_id: int, depot: Depot = Depends(obtenir_depot),
+                                 db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
+    """Propose des noms parlants pour les films et dessins animés (« Zootopie (2016) »), d'après Plex s'il
+    est configuré, sinon d'après le nom du fichier. Tâche du worker ; rien n'est renommé sans validation."""
+    if await depot.emplacement(emplacement_id) is None:
+        raise HTTPException(404, "Emplacement inconnu.")
+    job_id = await job_worker.enqueue(db, "plan_noms_parlants",
+                                      {"emplacement_id": emplacement_id, "cible": f"emplacement:{emplacement_id}"})
+    await db.commit()
+    return {"job_id": job_id, "statut": "demarre"}
+
+
 @router.post("/plan/renommages/valider")
-async def valider_renommages(emplacement_id: int, serie: str | None = None,
+async def valider_renommages(emplacement_id: int, serie: str | None = None, rubrique: str | None = None,
                              db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
     """Valide d'un coup les RENOMMAGES d'épisodes encore ouverts — ceux d'une série
-    (`<rubrique>/<série>/…`, casse ignorée) ou tous. Ils n'ont pas de règle : sans ça, un clic par fichier."""
-    props = (await db.execute(_select(PlanProposition).where(
+    (`<rubrique>/<série>/…`, casse ignorée) ou tous. Ils n'ont pas de règle : sans ça, un clic par fichier.
+    `rubrique` (09/12/2026) : les NOMS PARLANTS d'une rubrique de films (dossiers et fichiers) ; sans elle,
+    ils ne sont jamais validés par ce bouton, qui reste celui des épisodes."""
+    q = _select(PlanProposition).where(
         PlanProposition.emplacement_id == emplacement_id, PlanProposition.nouveau_nom.is_not(None),
-        PlanProposition.est_dossier.is_(False), PlanProposition.statut == "proposee"))).scalars().all()
+        PlanProposition.statut == "proposee")
+    if rubrique is not None:
+        props = [p for p in (await db.execute(q.where(PlanProposition.par == "parlant"))).scalars().all()
+                 if p.chemin.split("/", 1)[0].casefold() == rubrique.casefold()]
+        serie = None
+    else:
+        props = [p for p in (await db.execute(q.where(PlanProposition.est_dossier.is_(False)))).scalars().all()
+                 if p.par != "parlant"]
     if serie is not None:
         cible = serie.casefold()
         props = [p for p in props if len(p.chemin.split("/")) > 2 and p.chemin.split("/")[1].casefold() == cible]

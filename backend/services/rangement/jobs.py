@@ -338,6 +338,35 @@ async def _handler_titres(ctx: job_worker.JobContext) -> dict:
         return await titres_episodes.calculer(db, depot, emp, bibliotheques)
 
 
+@job_worker.register("plan_noms_parlants")
+async def _handler_noms_parlants(ctx: job_worker.JobContext) -> dict:
+    """Noms parlants des films (plan noms parlants, 09/12/2026) : des PROPOSITIONS de renommage, rien n'est
+    renommé ici. Plex facultatif : absent ou injoignable, le nom de chaque fichier suffit."""
+    from database import AsyncSessionLocal
+    from services import runtime_config
+    from services.crypto import decrypt
+    from services.rangement import nommage, noms_parlants, plex
+    depot = _depot()
+    emp = await depot.emplacement(int(ctx.parametres["emplacement_id"]))
+    if emp is None:
+        return {"statut": "refuse", "message": "emplacement inconnu"}
+    url = (runtime_config.effective("plex_url") or "").strip()
+    jeton = decrypt(runtime_config.effective("plex_token") or "").strip()
+    bibliotheques, plex_message = None, None
+    if url and jeton:
+        try:
+            bibliotheques = await plex.bibliotheques_films(url, jeton)
+        except plex.PlexIndisponible as exc:
+            plex_message = f"{exc} : noms tirés des fichiers seuls"
+    regle = nommage.lire().get("films")
+    avec_annee = regle is None or regle.format != "titre"
+    async with AsyncSessionLocal() as db:
+        resultat = await noms_parlants.calculer(db, depot, emp, bibliotheques, avec_annee=avec_annee)
+    if plex_message:
+        resultat["message"] = f"{resultat.get('message', '')} {plex_message}.".strip()
+    return resultat
+
+
 @job_worker.register("plan_sagas")
 async def _handler_sagas(ctx: job_worker.JobContext) -> dict:
     """Sagas de films d'après Plex (classe `io`, tout de suite), puis enfile l'IA pour le reste

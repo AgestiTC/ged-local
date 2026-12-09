@@ -21,7 +21,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -293,6 +293,11 @@ async def dossiers_series_a_renommer(depot: Depot, emp: Emplacement,
     return sortie
 
 
+def _pas_parlant():
+    """Filtre SQL : hors des noms parlants des films (`noms_parlants`, leur propre calcul, 09/12/2026)."""
+    return or_(PlanProposition.par.is_(None), PlanProposition.par != "parlant")
+
+
 async def _en_attente_de_renommage(db: AsyncSession, depot: Depot, emp: Emplacement) -> set[str]:
     """Les dossiers de série dont le renommage n'est pas refusé : leurs packs attendent le nouveau nom
     (sinon ils seraient vidés dans l'ancien, puis le renommage échouerait sur un chemin disparu).
@@ -305,6 +310,7 @@ async def _en_attente_de_renommage(db: AsyncSession, depot: Depot, emp: Emplacem
     lignes = (await db.execute(select(PlanProposition.chemin, PlanProposition.statut, PlanProposition.nouveau_nom)
                                .where(PlanProposition.emplacement_id == emp.id, PlanProposition.est_dossier.is_(True),
                                       PlanProposition.nouveau_nom.is_not(None),
+                                      _pas_parlant(),   # un nom parlant de film ne fait rien attendre
                                       PlanProposition.statut != "refusee"))).all()
     attente: set[str] = set()
     voisins: dict[str, set[str]] = {}
@@ -580,6 +586,11 @@ async def calculer(db: AsyncSession, depot: Depot, emp: Emplacement, *, ia: Prop
     existantes = {p.chemin: p for p in (await db.execute(
         select(PlanProposition).where(PlanProposition.emplacement_id == emp.id,
                                       PlanProposition.nouveau_nom.is_(None)))).scalars().all()}
+    # Noms parlants des films (09/12/2026) : un renommage sur place, calculé à part. Il tient tant que
+    # l'élément reste où il est ; un DÉPLACEMENT proposé par le plan l'emporte sur lui.
+    parlants = {p.chemin: p for p in (await db.execute(
+        select(PlanProposition).where(PlanProposition.emplacement_id == emp.id, PlanProposition.par == "parlant",
+                                      PlanProposition.nouveau_nom.is_not(None)))).scalars().all()}
     racine, racines_series = _racines(noeuds)
     titres: dict[str, dict[str, str]] = {}   # nœud séries → ses dossiers de série existants
 
@@ -608,6 +619,10 @@ async def calculer(db: AsyncSession, depot: Depot, emp: Emplacement, *, ia: Prop
             continue
         vus.add(c.chemin)
         p = existantes.get(c.chemin)
+        parlant = parlants.get(c.chemin)
+        if parlant is not None and (nouveaux_seulement or parlant.statut in ("validee", "rangee")):
+            compte["gardees"] += 1   # nom parlant déjà traité, ou accepté par Thomas : on n'y touche pas
+            continue
         if nouveaux_seulement and p is not None and not (ia is not None and p.statut == "sans_place" and p.par is None):
             continue   # déjà traité — sauf ce que les règles seules ont laissé sans place : l'IA le reprend
         if p is not None and p.statut in ("validee", "refusee", "rangee") and p.taille == c.taille:
@@ -668,6 +683,11 @@ async def calculer(db: AsyncSession, depot: Depot, emp: Emplacement, *, ia: Prop
         prevus = await noms_prevus_de(depot, emp, c.chemin, c.est_dossier, c.contenu, dest, c.taille, {})             if statut == "proposee" else None
         if prevus is not None and p is not None and (p.noms_prevus or {}).get("par") == "plex"                 and p.taille == c.taille and p.destination == dest:
             prevus = p.noms_prevus
+        if parlant is not None:
+            if statut != "proposee":
+                compte["gardees"] += 1   # l'élément reste où il est : son nom parlant tient
+                continue
+            p = parlant              # un déplacement est proposé : il remplace le renommage
         if p is None:
             p = await proposition_pour(db, emp.id, c.chemin)
         p.est_dossier, p.taille, p.destination, p.noeud_id, p.regle_id = c.est_dossier, c.taille, dest, noeud_id, regle_id
@@ -698,7 +718,7 @@ async def _renommer_dossiers_series(db: AsyncSession, depot: Depot, emp: Emplace
     voulus = await dossiers_series_a_renommer(depot, emp, set(noeud_series))
     existantes = {p.chemin: p for p in (await db.execute(select(PlanProposition).where(
         PlanProposition.emplacement_id == emp.id, PlanProposition.est_dossier.is_(True),
-        PlanProposition.nouveau_nom.is_not(None)))).scalars().all()}
+        PlanProposition.nouveau_nom.is_not(None), _pas_parlant()))).scalars().all()}
     attente: set[str] = set()
     for r in voulus:
         p = existantes.get(r.chemin)
