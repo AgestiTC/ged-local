@@ -257,6 +257,7 @@ exécutant des déplacements (`services/deplacements.py`), un seul journal (`reo
 
 - Note du 05/12/2026 : la fusion `home` → `homes/Tom` est faite (v1.287.0). Le reste des étapes 9 et 10 est dans le détail ci-dessus (1er lot `homes/Tom`, règles par catégorie GED, étiquettes musique, migration de `reorg_plan`). Responsable : code, avec validation de **Thomas**.
 - [x] **Ranger la musique par artiste / album** *(06/12/2026, v1.309.0 : albums d'après les étiquettes, copies mises de côté, IA la nuit pour le reste ; v1.310.0 : Plex pour les albums et le nom des morceaux ; l'acceptation et les lots sont à Thomas)*. Plan : [docs/plan-rangement-musique.md](docs/plan-rangement-musique.md).
+- [x] **Ranger les livres audio par auteur et titre** *(09/12/2026, v1.311.0 — choix D1 à D5 validés par Thomas : auteur = dossier de 1er niveau à l'orthographe unifiée, titre = nom du dossier nettoyé, IA locale la nuit pour les cas douteux, pistes numérotées 001… dans l'ordre d'écoute, copies dans `_Copies musique`, recueils et archives laissés)* : encart « Livres audio » dans Rangement › Plan, étapes 1 à 6 livrées ; l'acceptation et les lots sont à Thomas. Plan : [docs/plan-livres-audio.md](docs/plan-livres-audio.md).
 
 ### À faire
 

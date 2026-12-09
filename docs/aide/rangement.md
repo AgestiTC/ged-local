@@ -57,7 +57,28 @@ album dans `Musiques / Artiste / Album (Année)`, d'après Plex, ou à défaut l
    `01 - Titre` (`01 - Artiste - Titre` pour une compilation). Validez par artiste, puis rangez un lot.
 
 Les **copies identiques** sont proposées à part : elles vont dans `_Copies musique`, rien n'est effacé. Vos dossiers
-personnels (`[1- Favoris]`, `[1- Nostalgie]`…) et les livres audio ne sont pas touchés.
+personnels (`[1- Favoris]`, `[1- Nostalgie]`…) ne sont pas touchés, et les livres audio ont leur propre encart.
+
+### Les livres audio : par auteur et titre
+
+Toujours dans l'emplacement **Musique**, l'encart **Livres audio** propose de ranger chaque livre dans
+`Livres Audio / Auteur / Titre` — ou `Livres Audio / Auteur / Cycle / 03 - Titre` pour un tome d'une série. Les CD
+d'un même livre vont dans `CD 1`, `CD 2`… sous le même titre. L'encart apparaît même avant toute recherche.
+
+1. **Chercher** lit le nom des dossiers (quelques secondes). L'auteur est le dossier de premier niveau, avec une
+   seule orthographe : « Amelie Nothomb » et « Amélie Nothomb » deviennent un seul dossier, avec l'accent.
+2. Les livres lus sans certitude portent **à vérifier**. L'IA locale les relit **la nuit**, et corrige au passage
+   l'orthographe des auteurs (jamais pour mettre une autre personne). Cochez **Seulement les … à vérifier** pour
+   les voir seuls.
+3. Dépliez un auteur : chaque livre montre ses dossiers d'origine, ses CD et sa destination. **Corriger** change
+   l'auteur, le titre, le cycle ou le tome ; un nouveau calcul garde votre correction.
+4. **Accepter** (un livre, un auteur ou tout) envoie les livres dans **Ranger ce qui est validé**. Un livre dont un
+   dossier a bougé depuis le dernier scan n'est jamais rangé à moitié : il reste à décider.
+5. Une fois des livres rangés, **Numéroter les pistes** propose de les renommer `001.mp3`, `002.mp3`… dans l'ordre
+   d'écoute. Un dossier dont l'ordre n'est pas sûr est laissé tel quel. Les étiquettes des pistes ne changent pas.
+
+Les **copies identiques** vont dans `_Copies musique`, jamais effacées. Les **recueils** (radio, conférences, Les
+Maîtres du Mystère…) et les **archives** ZIP ou RAR restent où ils sont.
 
 ## 3. Ranger par lots
 

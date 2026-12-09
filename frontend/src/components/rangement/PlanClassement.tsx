@@ -15,6 +15,7 @@ import { useToast } from '../common/Toast'
 import { confirmerTexte, saisirTexte } from '../common/Confirmation'
 import { tailleLisible } from '../../utils/formatInventaire'
 import LotsRangement from './LotsRangement'
+import LivresAudio from './LivresAudio'
 import MusiqueAlbums from './MusiqueAlbums'
 import SagasFilms from './SagasFilms'
 import { dansLeDossier, normaliserDossier } from './choixRangement'
@@ -190,7 +191,7 @@ export default function PlanClassement() {
             ? <button type="button" disabled={occupe} onClick={() => void action(() => planApi.chargerModele(emp.id), 'Modèle de départ chargé.')}
                 className="flex items-center gap-1 px-3 py-1.5 bg-blue-600 text-white rounded hover:bg-blue-700 disabled:opacity-50">
                 <Wand2 size={15} /> Charger le modèle de départ</button>
-            : <p className="text-gray-500">{/^musi(c|ques?)$/i.test(partage) ? 'Pour la musique, pas besoin de plan : tout se passe dans l’encart « Musique », ci-dessous.' : 'Commence par créer ses dossiers cibles ci-dessous.'}</p>}
+            : <p className="text-gray-500">{/^musi(c|ques?)$/i.test(partage) ? 'Pour la musique et les livres audio, pas besoin de plan : tout se passe dans leurs encarts, ci-dessous.' : 'Commence par créer ses dossiers cibles ci-dessous.'}</p>}
         </div>
       )}
 
@@ -328,6 +329,8 @@ export default function PlanClassement() {
       {emp && noeuds.length > 0 && <SagasFilms emplacementId={emp.id} apresChangement={() => void charger()} />}
 
       {emp && <MusiqueAlbums emplacementId={emp.id} apresChangement={() => void charger()} />}
+
+      {emp && <LivresAudio emplacementId={emp.id} apresChangement={() => void charger()} />}
 
       {emp && (noeuds.length > 0 || props.length > 0) && <LotsRangement emplacementId={emp.id} sous={dossier} apresChangement={() => void charger()} />}
 
