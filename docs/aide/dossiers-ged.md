@@ -33,4 +33,22 @@ Le bouton affiche **Dossier indexé** quand tout est à jour. Si vous modifiez u
 
 - Une ressource qui ressemble seulement de loin à votre recherche n'est pas montrée : c'est le
   même filtre de pertinence que pour les fichiers.
-- Les épisodes des podcasts ne sont pas encore dans la recherche : ce sera l'étape suivante.
+- Les épisodes des podcasts ont leur propre encadré : voir ci-dessous.
+
+## Les épisodes de podcast
+
+La recherche de la GED montre aussi, dans un encadré **Épisodes de podcast**, jusqu'à cinq épisodes
+qui parlent du sujet : leur titre, l'émission, la date et la durée. Le bouton **Diffuser** envoie
+l'épisode sur l'enceinte choisie, sans quitter la recherche.
+
+Pour que les épisodes soient connus, ouvrez le dossier et cliquez **Lire les flux et indexer les
+épisodes**. Matothèque demande d'abord votre accord : c'est le seul moment où elle sort sur
+Internet, et seules les adresses des flux sont envoyées (aucun document, aucun nom).
+
+- Les épisodes lus sont gardés. Ils sont cherchables **par le sens** une fois indexés par l'IA
+  locale. Cette indexation est un travail de fond : elle attend la plage de nuit et s'arrête si vous
+  mettez l'IA en pause, puis reprend toute seule où elle en était.
+- Un podcast **sans adresse de flux** n'a pas d'épisodes. Le dossier les liste sous le bouton :
+  renseignez l'adresse depuis le bouton « Diffuser » de chacun.
+- Rien n'est relu sans un nouveau clic : pour avoir les nouveaux épisodes, recliquez sur le bouton.
+

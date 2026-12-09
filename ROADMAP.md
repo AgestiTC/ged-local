@@ -140,7 +140,8 @@ Aujourd'hui la GED et les Dossiers sont deux catalogues qui ne se parlent pas : 
       `vecteurs_dossiers` à part plutôt qu'une colonne d'`embeddings`.)* **Lot 1 — les ressources trouvables.**
       Indexation du texte déjà en base (titre, note, résumé IA, tags), résultats typés dans la recherche.
       Aucune sortie réseau : seul Ollama local travaille. *Utile seul.*
-- [ ] **Lot 2 — les épisodes de podcast.** Table `episodes_podcast` (dédup par `guid`), le
+- [x] *(v1.314.0 : bouton « Lire les flux et indexer les épisodes », encadré « Épisodes de podcast »
+      avec Diffuser ; vecteurs dans `vecteurs_episodes`.)* **Lot 2 — les épisodes de podcast.** Table `episodes_podcast` (dédup par `guid`), le
       endpoint `episodes` persiste au lieu d'oublier, file d'attente pour ~12 000 embeddings
       **respectant la Pause IA** (Ollama partagé avec FOULÉE). Résultat « épisode » avec son
       bouton Diffuser. ⚠️ Lecture des flux = **action groupée confirmée**, jamais un cron.
