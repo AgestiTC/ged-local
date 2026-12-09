@@ -13,7 +13,7 @@ fond. Voir `services/maison_service` pour la portée du jeton HA.
 
 import httpx
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from logger import get_logger
 from services import maison_service
@@ -24,8 +24,17 @@ router = APIRouter()
 
 class DiffuserIn(BaseModel):
     entity_id: str = Field(min_length=3, description="Entité media_player de Home Assistant")
-    audio_url: str = Field(min_length=8, description="Adresse de l'audio (enclosure du flux)")
+    audio_url: str = Field(min_length=8, max_length=2000, description="Adresse de l'audio (enclosure du flux)")
     titre: str | None = None
+
+    @field_validator("audio_url")
+    @classmethod
+    def _http_seulement(cls, v: str) -> str:
+        # L'adresse vient d'un flux tiers et part vers une enceinte : http(s) seulement.
+        from services.ressources_ged import url_http
+        if url_http(v) is None:
+            raise ValueError("adresse audio non http(s)")
+        return v.strip()
 
 
 def _exiger_configuration() -> None:

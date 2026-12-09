@@ -37,14 +37,16 @@ async def _famille(db):
 
 
 class FauxEmbeddings:
-    """Service d'embeddings sans réseau : une ligne par texte, sans vecteur (SQLite n'en stocke pas)."""
+    """Service d'embeddings sans réseau : une ligne par texte, avec un préfixe 1024-d constant (un calcul
+    réussi ; un préfixe absent n'est pas écrit — cf. test_un_prefixe_absent_n_est_pas_compte_indexe)."""
 
-    def __init__(self):
+    def __init__(self, petit=True):
         self.appels: list[str] = []
+        self.petit = "[0.5]" if petit else None   # SQLite ne lie pas une liste : un texte suffit ici
 
     async def calculer(self, texte):
         self.appels.append(texte)
-        return [(0, texte, [0.0], None, ressources_ged._modele())]
+        return [(0, texte, [0.0], self.petit, ressources_ged._modele())]
 
 
 # ── Texte indexé ───────────────────────────────────────────────────────────────────────────────
@@ -196,6 +198,33 @@ async def test_une_panne_des_dossiers_ne_coute_pas_la_recherche(client, db_sessi
              patch("services.ressources_ged.rechercher_ressources", AsyncMock(side_effect=RuntimeError("x"))):
             resp = await c.get("/api/search", params={"q": "matrescence", "type": "text"})
     assert resp.status_code == 200 and resp.json()["ressources"] == []
+
+
+@pytest.mark.asyncio
+async def test_une_panne_des_dossiers_garde_les_documents_trouves(client, db_session):
+    """Relecture : un rollback de session expirait les documents déjà trouvés → 500 sur toute la
+    recherche. Ici un document est rendu ET les deux recherches annexes échouent."""
+    from sqlalchemy import text
+
+    from models.document import Document
+    doc = Document(id=uuid.uuid4(), nom="matrescence.pdf", chemin="/fictif/m.pdf", extension="pdf",
+                   hash_sha256="c" * 64, statut="enriched")
+    db_session.add(doc)
+    await db_session.commit()
+
+    async def plein_texte(q, db, *a, **k):
+        await db.execute(text("SELECT 1"))   # comme la vraie recherche : une transaction est ouverte
+        return [(doc, None, 1.0)]
+
+    async with client as c:
+        with patch("services.search_service._recherche_fulltext", plein_texte), \
+             patch("services.ressources_ged.rechercher_ressources", AsyncMock(side_effect=RuntimeError("x"))), \
+             patch("services.episodes_ged.rechercher_episodes", AsyncMock(side_effect=RuntimeError("y"))):
+            resp = await c.get("/api/search", params={"q": "matrescence", "type": "text"})
+    assert resp.status_code == 200
+    data = resp.json()
+    assert [r["nom"] for r in data["resultats"]] == ["matrescence.pdf"]
+    assert data["ressources"] == [] and data["episodes"] == []
 
 
 @pytest.mark.asyncio

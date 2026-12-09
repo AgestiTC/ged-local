@@ -18,14 +18,15 @@ import uuid
 from collections.abc import Awaitable, Callable
 from datetime import datetime, timezone
 
-from sqlalchemy import delete, func, select, text
+from sqlalchemy import bindparam, delete, func, select, text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from logger import get_logger
 from models.dossier import DossierThematique, Ressource
 from models.episode_podcast import EpisodePodcast, VecteurEpisode
 from services import pertinence
-from services.ressources_ged import _mots, _sans_accents, ids_famille
+from services.ressources_ged import _ids, _mots, _sans_accents, ids_famille, url_http
 
 log = get_logger(__name__)
 
@@ -54,25 +55,33 @@ def _maintenant() -> datetime:
 
 # ── Lire et garder ────────────────────────────────────────────────────────────────────────────
 
+MAX_TITRE = 500
+
+
 async def enregistrer(db: AsyncSession, ressource_id: uuid.UUID, items: list[dict]) -> dict:
     """
     Garde les épisodes AUDIO d'un flux lu. Un épisode déjà connu (même `guid`) est mis à jour (titre,
     audio, date de dernière lecture), jamais dupliqué ; un épisode disparu du flux est gardé. Ne commite pas.
     """
-    connus = {e.guid: e for e in (await db.execute(
-        select(EpisodePodcast).where(EpisodePodcast.ressource_id == ressource_id))).scalars()}
+    existants = list((await db.execute(
+        select(EpisodePodcast).where(EpisodePodcast.ressource_id == ressource_id))).scalars())
+    connus = {e.guid: e for e in existants}
+    # Un éditeur qui régénère ses guid ne doit pas dédoubler tout le catalogue : même audio = même épisode.
+    par_audio = {e.audio_url: e for e in existants}
     vu = _maintenant()
     nouveaux = mis_a_jour = 0
     vus: set[str] = set()
     for it in items:
-        guid = (it.get("guid") or it.get("audio_url") or "").strip()
-        if not it.get("audio_url") or not guid or guid in vus:
+        audio = url_http(it.get("audio_url"))
+        guid = (it.get("guid") or audio or "").strip()[:MAX_TITRE]
+        if not audio or not guid or guid in vus or audio in vus:
             continue
-        vus.add(guid)
-        champs = {"titre": (it.get("titre") or "(sans titre)").strip(), "date_pub": it.get("date_pub"),
-                  "duree": it.get("duree"), "audio_url": it["audio_url"], "audio_type": it.get("audio_type"),
-                  "page_url": it.get("url") or it.get("page"), "vu_le": vu}
-        ep = connus.get(guid)
+        vus.update((guid, audio))
+        champs = {"titre": (it.get("titre") or "(sans titre)").strip()[:MAX_TITRE] or "(sans titre)",
+                  "date_pub": it.get("date_pub"), "duree": it.get("duree"), "audio_url": audio,
+                  "audio_type": (it.get("audio_type") or None) and str(it["audio_type"])[:100],
+                  "page_url": url_http(it.get("url") or it.get("page")), "vu_le": vu}
+        ep = connus.get(guid) or par_audio.get(audio)
         if ep is None:
             db.add(EpisodePodcast(ressource_id=ressource_id, guid=guid, **champs))
             nouveaux += 1
@@ -111,11 +120,18 @@ async def lire_flux_dossier(dossier_id: uuid.UUID, session_factory: Callable, fe
         except Exception as e:  # noqa: BLE001 — flux mort, DNS, format, adresse interne refusée : tout se dit pareil
             erreurs.append({"titre": titre, "erreur": str(e) or type(e).__name__})
             continue
-        async with session_factory() as db:
-            if await db.get(Ressource, rid) is None:
-                continue
-            res = await enregistrer(db, rid, items)
-            await db.commit()
+        # Une écriture qui échoue (lecture concurrente du même podcast → contrainte d'unicité) ne coûte
+        # que CE flux : les suivants sont lus, et l'erreur est dite.
+        try:
+            async with session_factory() as db:
+                if await db.get(Ressource, rid) is None:
+                    continue
+                res = await enregistrer(db, rid, items)
+                await db.commit()
+        except Exception as e:  # noqa: BLE001
+            log.warning("Épisodes non gardés", ressource=str(rid), erreur=str(e) or type(e).__name__)
+            erreurs.append({"titre": titre, "erreur": "épisodes non gardés (lecture simultanée ?) — relancer"})
+            continue
         lus += 1
         nouveaux += res["nouveaux"]
         if report:
@@ -173,19 +189,29 @@ async def indexer_episodes(dossier_id: uuid.UUID, service, session_factory: Call
             lignes = await service.calculer(t)
             if lignes:
                 _i, _m, _v, petit, modele = lignes[0]
-                calcules.append((eid, t, petit, modele))
+                # Sans préfixe Matryoshka, l'épisode serait compté « indexé » mais jamais trouvé
+                # (la recherche filtre `embedding_small IS NOT NULL`) ni recalculé : on ne l'écrit pas.
+                if petit is not None:
+                    calcules.append((eid, t, petit, modele))
         async with session_factory() as db:
             presents = set((await db.execute(
                 select(EpisodePodcast.id).where(EpisodePodcast.id.in_([c[0] for c in calcules]))
             )).scalars()) if calcules else set()
             calcules = [c for c in calcules if c[0] in presents]
-            if calcules:
-                await db.execute(delete(VecteurEpisode).where(VecteurEpisode.episode_id.in_([c[0] for c in calcules])))
-                for eid, t, petit, modele in calcules:
-                    db.add(VecteurEpisode(episode_id=eid, empreinte=empreinte(t), embedding_small=petit,
-                                          modele=modele or _modele()))
-                await db.commit()
-        faits += len(calcules)
+            ecrits = 0
+            # Un SAVEPOINT par épisode : si une autre indexation (dossier parent et sous-dossier lancés
+            # ensemble) a écrit le même vecteur entre-temps, seule cette ligne cède, pas le paquet.
+            for eid, t, petit, modele in calcules:
+                try:
+                    async with db.begin_nested():
+                        await db.execute(delete(VecteurEpisode).where(VecteurEpisode.episode_id == eid))
+                        db.add(VecteurEpisode(episode_id=eid, empreinte=empreinte(t), embedding_small=petit,
+                                              modele=modele or _modele()))
+                    ecrits += 1
+                except IntegrityError:
+                    pass
+            await db.commit()
+        faits += ecrits
         if report:
             await report(min(99, 2 + int(97 * (debut + len(paquet)) / len(a_faire))),
                          f"{debut + len(paquet)} / {len(a_faire)} épisodes indexés")
@@ -225,52 +251,85 @@ async def etat(db: AsyncSession, dossier_id: uuid.UUID) -> dict:
 
 # ── Recherche ─────────────────────────────────────────────────────────────────────────────────
 
-def _uuid(v) -> uuid.UUID:
-    return v if isinstance(v, uuid.UUID) else uuid.UUID(str(v))
-
-
-async def _par_les_mots(q: str, db: AsyncSession) -> dict[uuid.UUID, float]:
+async def _par_les_mots(q: str, db: AsyncSession, dossiers: list[uuid.UUID] | None = None,
+                        un_mot: bool = False) -> dict[uuid.UUID, float]:
     if db.get_bind().dialect.name == "postgresql":
-        rows = (await db.execute(text("""
-            SELECT e.id, ts_rank(to_tsvector('french', e.titre), plainto_tsquery('french', :q)) AS score
+        tsq = "replace(plainto_tsquery('french', :q)::text, ' & ', ' | ')::tsquery" if un_mot else "plainto_tsquery('french', :q)"
+        filtre = "AND e.ressource_id IN (SELECT id FROM ressources WHERE dossier_id IN :dossiers)" if dossiers is not None else ""
+        stmt = text(f"""
+            SELECT e.id, ts_rank(to_tsvector('french', e.titre), {tsq}) AS score
             FROM episodes_podcast e
-            WHERE to_tsvector('french', e.titre) @@ plainto_tsquery('french', :q)
+            WHERE to_tsvector('french', e.titre) @@ {tsq} {filtre}
             ORDER BY score DESC, e.date_pub DESC NULLS LAST LIMIT :limit
-        """), {"q": q, "limit": CANDIDATS})).all()
-        return {_uuid(i): float(s) for i, s in rows}
+        """)
+        params = {"q": q, "limit": CANDIDATS}
+        if dossiers is not None:
+            if not dossiers:
+                return {}
+            stmt = stmt.bindparams(bindparam("dossiers", expanding=True))
+            params["dossiers"] = list(dossiers)
+        return {_ids(i): float(s) for i, s in (await db.execute(stmt, params)).all()}
     mots = _mots(q)
     if not mots:
         return {}
+    requete = select(EpisodePodcast)
+    if dossiers is not None:
+        requete = requete.join(Ressource, Ressource.id == EpisodePodcast.ressource_id).where(
+            Ressource.dossier_id.in_(list(dossiers)))
     trouves: dict[uuid.UUID, float] = {}
-    for e in (await db.execute(select(EpisodePodcast))).scalars():
-        if all(m in _sans_accents(e.titre) for m in mots):
-            trouves[e.id] = float(len(mots))
+    for e in (await db.execute(requete)).scalars():
+        n = sum(m in _sans_accents(e.titre) for m in mots)
+        if n == len(mots) or (un_mot and n):
+            trouves[e.id] = float(n)
     return trouves
 
 
-async def _par_le_sens(q: str, db: AsyncSession) -> dict[uuid.UUID, float]:
+async def _par_le_sens(q: str, db: AsyncSession, dossiers: list[uuid.UUID] | None = None,
+                       aussi: set[uuid.UUID] | frozenset = frozenset()) -> dict[uuid.UUID, float] | None:
+    """Comme `ressources_ged._par_le_sens` : top par le sens + cosinus des trouvés par les mots ; None = pas mesuré."""
     if db.get_bind().dialect.name != "postgresql":
-        return {}
+        return None
     from services.search_service import embed_query
     from utils.vectors import matryoshka_prefix
     vecteur = await embed_query(q)
     petit = matryoshka_prefix(vecteur) if vecteur else None
     if petit is None:
-        return {}
+        return None
     qs = "[" + ",".join(str(v) for v in petit) + "]"
-    rows = (await db.execute(text("""
-        SELECT episode_id, (embedding_small <=> CAST(:qs AS vector)) AS dist
-        FROM vecteurs_episodes WHERE embedding_small IS NOT NULL
+    filtre = ("AND v.episode_id IN (SELECT e.id FROM episodes_podcast e JOIN ressources r ON r.id = e.ressource_id "
+              "WHERE r.dossier_id IN :dossiers)") if dossiers is not None else ""
+    stmt = text(f"""
+        SELECT v.episode_id, (v.embedding_small <=> CAST(:qs AS vector)) AS dist
+        FROM vecteurs_episodes v WHERE v.embedding_small IS NOT NULL {filtre}
         ORDER BY dist LIMIT :limit
-    """), {"qs": qs, "limit": CANDIDATS})).all()
-    return {_uuid(i): 1.0 - float(d) for i, d in rows}
+    """)
+    params = {"qs": qs, "limit": CANDIDATS}
+    if dossiers is not None:
+        if not dossiers:
+            return {}
+        stmt = stmt.bindparams(bindparam("dossiers", expanding=True))
+        params["dossiers"] = list(dossiers)
+    res = {_ids(i): 1.0 - float(d) for i, d in (await db.execute(stmt, params)).all()}
+    manquants = [i for i in aussi if i not in res]
+    if manquants:
+        rows = (await db.execute(text("""
+            SELECT episode_id, (embedding_small <=> CAST(:qs AS vector)) AS dist
+            FROM vecteurs_episodes WHERE embedding_small IS NOT NULL AND episode_id IN :ids
+        """).bindparams(bindparam("ids", expanding=True)), {"qs": qs, "ids": manquants})).all()
+        res.update({_ids(i): 1.0 - float(d) for i, d in rows})
+    return res
 
 
 async def rechercher_episodes(q: str, db: AsyncSession, *, inclure_non_pertinents: bool = False,
-                              par_le_sens: bool = True, limite: int = LIMITE) -> list[dict]:
-    """Les épisodes gardés qui répondent à `q`, au même gate que les documents."""
-    lexical = await _par_les_mots(q, db)
-    sens = await _par_le_sens(q, db) if par_le_sens else {}
+                              par_le_sens: bool = True, limite: int = LIMITE,
+                              dossiers: list[uuid.UUID] | None = None, mesure: dict | None = None,
+                              un_mot: bool = False) -> list[dict]:
+    """Les épisodes gardés qui répondent à `q`, au même gate que les documents (cf. rechercher_ressources)."""
+    lexical = await _par_les_mots(q, db, dossiers, un_mot)
+    sens_ou_rien = await _par_le_sens(q, db, dossiers, aussi=set(lexical)) if par_le_sens else None
+    if mesure is not None:
+        mesure["sens"] = sens_ou_rien is not None
+    sens = sens_ou_rien or {}
     candidats = set(lexical) | set(sens)
     if not candidats:
         return []
@@ -298,8 +357,8 @@ async def rechercher_episodes(q: str, db: AsyncSession, *, inclure_non_pertinent
             "dossier": {"id": str(d.id), "titre": d.titre, "slug": d.slug},
             "date_pub": date,
             "duree": e.duree,
-            "audio_url": e.audio_url,
-            "page_url": e.page_url,
+            "audio_url": url_http(e.audio_url),
+            "page_url": url_http(e.page_url),
             "pertinence": round(cos * 100) if cos is not None else None,
             "pertinent": pertinent,
             "etiquette": etiquette,
@@ -309,3 +368,13 @@ async def rechercher_episodes(q: str, db: AsyncSession, *, inclure_non_pertinent
     for x in resultats:
         del x["_cle"]
     return resultats[:limite]
+
+
+async def indexation_en_attente(db: AsyncSession, dossier_id: uuid.UUID) -> str | None:
+    """Une indexation d'épisodes de ce dossier déjà EN ATTENTE (pas celle qui tourne) → son id."""
+    from models.job import Job
+    for job in (await db.execute(select(Job).where(Job.type == "dossier_episodes_indexer",
+                                                   Job.statut == "pending"))).scalars():
+        if (job.parametres or {}).get("dossier_id") == str(dossier_id):
+            return str(job.id)
+    return None

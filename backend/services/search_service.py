@@ -660,18 +660,24 @@ async def rechercher(q: str, *, type: str = "hybrid", limit: int = 20, offset: i
     episodes: list[dict] = []
     if offset == 0 and not categorie and not extension and not sans_docs_wiki:
         from services import episodes_ged, ressources_ged
+        # SAVEPOINT, pas `db.rollback()` : un rollback de session EXPIRE les documents déjà
+        # trouvés (resultats_finaux), et leur relecture plus bas tomberait en erreur (chargement
+        # implicite interdit en async) → toute la recherche en 500. Le savepoint n'annule que
+        # sa sous-transaction, et laisse la transaction utilisable après une erreur SQL.
         try:
-            ressources = await ressources_ged.rechercher_ressources(
-                q, db, inclure_non_pertinents=inclure_non_pertinents, par_le_sens=type != "text")
+            async with db.begin_nested():
+                ressources = await ressources_ged.rechercher_ressources(
+                    q, db, inclure_non_pertinents=inclure_non_pertinents, par_le_sens=type != "text")
         except Exception as e:  # noqa: BLE001
             log.warning("Recherche dans les Dossiers indisponible", erreur=str(e) or type(e).__name__)
-            await db.rollback()
+            ressources = []
         try:
-            episodes = await episodes_ged.rechercher_episodes(
-                q, db, inclure_non_pertinents=inclure_non_pertinents, par_le_sens=type != "text")
+            async with db.begin_nested():
+                episodes = await episodes_ged.rechercher_episodes(
+                    q, db, inclure_non_pertinents=inclure_non_pertinents, par_le_sens=type != "text")
         except Exception as e:  # noqa: BLE001
             log.warning("Recherche dans les épisodes indisponible", erreur=str(e) or type(e).__name__)
-            await db.rollback()
+            episodes = []
 
     return {
         "query": q,

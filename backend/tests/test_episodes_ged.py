@@ -163,6 +163,99 @@ async def test_le_handler_en_pause_se_remet_en_file(db_session, fabrique):
     assert job.type == "dossier_episodes_indexer" and job.statut == "pending"
 
 
+# ── Relecture du plan C : correctifs ─────────────────────────────────────────────────────────
+
+def test_seules_les_adresses_http_sont_gardees():
+    assert episodes_ged.url_http("https://exemple.invalid/a.mp3") == "https://exemple.invalid/a.mp3"
+    for mauvaise in ("javascript:alert(1)", "data:text/html,x", "file:///etc/passwd", "//sans-schema", "",
+                     None, 42, "https://" + "a" * 2001):
+        assert episodes_ged.url_http(mauvaise) is None
+
+
+@pytest.mark.asyncio
+async def test_un_flux_hostile_ne_laisse_ni_lien_dangereux_ni_titre_geant(db_session):
+    _d, nid, _m = await _dossier(db_session)
+    piege = {**_item("ep1", "x" * 5000), "url": "javascript:alert(1)"}
+    sans_audio_sur = {**_item("ep2", "Audio piégé"), "audio_url": "javascript:alert(1)"}
+    await episodes_ged.enregistrer(db_session, nid.id, [piege, sans_audio_sur])
+    await db_session.commit()
+    eps = list((await db_session.execute(select(EpisodePodcast))).scalars())
+    assert len(eps) == 1   # l'audio non http est écarté : rien à diffuser
+    assert eps[0].page_url is None and len(eps[0].titre) == episodes_ged.MAX_TITRE
+
+
+@pytest.mark.asyncio
+async def test_des_guid_regeneres_ne_dedoublent_pas_le_catalogue(db_session):
+    _d, nid, _m = await _dossier(db_session)
+    await episodes_ged.enregistrer(db_session, nid.id, [_item("ep1", "Le sommeil")])
+    await db_session.commit()
+    meme_audio = {**_item("ep1", "Le sommeil (republié)"), "guid": "nouveau-guid-1"}
+    res = await episodes_ged.enregistrer(db_session, nid.id, [meme_audio])
+    await db_session.commit()
+    assert res == {"nouveaux": 0, "mis_a_jour": 1} and await _nb(db_session, nid.id) == 1
+
+
+@pytest.mark.asyncio
+async def test_une_ecriture_en_echec_ne_coute_que_son_flux(db_session, fabrique):
+    d, _nid, _m = await _dossier(db_session)
+
+    async def faux_fetch(url, max_items):
+        return "x", [_item("ep1", "Le sommeil")]
+
+    vrai = episodes_ged.enregistrer
+    appels = []
+
+    async def enregistrer_qui_casse_une_fois(db, rid, items):
+        appels.append(rid)
+        if len(appels) == 1:
+            raise RuntimeError("conflit")
+        return await vrai(db, rid, items)
+
+    with patch.object(episodes_ged, "enregistrer", enregistrer_qui_casse_une_fois):
+        res = await episodes_ged.lire_flux_dossier(d.id, fabrique, fetch=faux_fetch)
+    assert res["lus"] == 1 and len(res["erreurs"]) == 1   # le second flux est lu malgré le premier
+
+
+@pytest.mark.asyncio
+async def test_un_prefixe_absent_n_est_pas_compte_indexe(db_session, fabrique):
+    d = await _avec_episodes(db_session, n=3)
+    res = await episodes_ged.indexer_episodes(d.id, FauxEmbeddings(petit=False), fabrique)
+    assert res["indexes"] == 0 and res["reste"] == 3
+    async with fabrique() as db:
+        assert (await episodes_ged.etat(db, d.id))["indexes"] == 0
+
+
+@pytest.mark.asyncio
+async def test_une_lecture_annulee_ne_lance_pas_d_indexation(db_session, fabrique):
+    from services import job_handlers
+    from services.job_worker import JobContext
+    d, _nid, _m = await _dossier(db_session)
+    ctx = JobContext("j2", "dossier_episodes", {"dossier_id": str(d.id), "cible": "dossier:x"}, None)
+    ctx.report = AsyncMock()
+    with patch.object(job_handlers, "AsyncSessionLocal", fabrique),          patch("services.job_worker._cancel_requested", {"j2"}):
+        res = await job_handlers.handler_dossier_episodes(ctx)
+    assert "indexation_job_id" not in res
+
+
+@pytest.mark.asyncio
+async def test_une_indexation_deja_en_attente_est_reprise(db_session, fabrique):
+    from services import job_handlers, job_worker
+    from services.job_worker import JobContext
+    d, _nid, _m = await _dossier(db_session)
+    async with fabrique() as db:
+        deja = await job_worker.enqueue(db, "dossier_episodes_indexer", {"dossier_id": str(d.id)})
+        await db.commit()
+    ctx = JobContext("j3", "dossier_episodes", {"dossier_id": str(d.id), "cible": "dossier:x"}, None)
+    ctx.report = AsyncMock()
+
+    async def rien(url, max_items):
+        return "x", []
+
+    with patch.object(job_handlers, "AsyncSessionLocal", fabrique),          patch("services.rss_service.fetch_flux", rien):
+        res = await job_handlers.handler_dossier_episodes(ctx)
+    assert res["indexation_job_id"] == deja
+
+
 # ── Recherche et routes ────────────────────────────────────────────────────────────────────────
 
 @pytest.mark.asyncio
@@ -219,3 +312,12 @@ async def test_lire_les_episodes_d_un_podcast_les_garde(client, db_session):
             r2 = await c.post(f"/api/dossiers/ressources/{nid.id}/episodes")
     assert r.status_code == 200 and len(r.json()["episodes"]) == 1 and r2.status_code == 200
     assert await _nb(db_session, nid.id) == 1
+
+
+def test_diffuser_refuse_une_adresse_non_http():
+    from pydantic import ValidationError
+
+    from routers.maison import DiffuserIn
+    assert DiffuserIn(entity_id="media_player.x", audio_url="https://exemple.invalid/a.mp3").audio_url
+    with pytest.raises(ValidationError):
+        DiffuserIn(entity_id="media_player.x", audio_url="javascript:alert(1)")
