@@ -309,3 +309,5 @@ POST /api/auth/cles
 POST /api/auth/cles/options
 PATCH /api/auth/cles/{cle_id}
 DELETE /api/auth/cles/{cle_id}
+GET /api/dossiers/{ref}/indexation
+POST /api/dossiers/{ref}/indexer

@@ -614,6 +614,22 @@ export const exportApi = {
 // (le meilleur résultat vaut toujours ~100 %, même quand tout le lot est hors-sujet).
 export type Etiquette = 'elevee' | 'moyenne' | 'faible'
 
+/** Ressource d'un Dossier trouvée par la recherche GED (plan GED-dossiers, lot 1). */
+export interface RessourceTrouvee {
+  type_resultat: 'ressource'
+  id: string
+  titre: string
+  auteur: string | null
+  type: string
+  url: string | null
+  note: string | null
+  active: boolean
+  dossier: { id: string; titre: string; slug: string }
+  pertinence: number | null
+  pertinent: boolean
+  etiquette?: Etiquette
+}
+
 export interface SearchResponse {
   query: string
   type: string
@@ -628,7 +644,10 @@ export interface SearchResponse {
   moteur_semantique?: 'ok' | 'indisponible' | 'non_utilise'
   /** Mode sémantique sans moteur : les résultats viennent du texte seul. */
   repli_texte?: boolean
+  /** Ressources des Dossiers, à côté des documents (page 1, sans filtre de fichier). */
+  ressources?: RessourceTrouvee[]
   resultats: Array<{
+    type_resultat?: 'document'
     id: string
     nom: string
     extension: string
@@ -2289,6 +2308,12 @@ export const dossiersApi = {
   // `ref` accepte l'UUID ou le slug (URLs lisibles : /dossiers/devenir-parent).
   get: (ref: string) =>
     apiClient.get<DossierDetail>(`/dossiers/${ref}`).then(r => r.data),
+
+  // Ressources cherchables par le sens depuis la GED (plan GED-dossiers, lot 1) — IA locale seulement.
+  indexation: (ref: string) =>
+    apiClient.get<{ total: number; a_jour: number; a_indexer: number }>(`/dossiers/${ref}/indexation`).then(r => r.data),
+  indexer: (ref: string) =>
+    apiClient.post<{ job_id: string; statut: 'demarre' | 'deja_en_cours' }>(`/dossiers/${ref}/indexer`).then(r => r.data),
 
   // `parent` (UUID ou slug) → crée un SOUS-dossier ; absent → dossier racine.
   create: (data: { titre: string; slug?: string; description?: string; parent?: string }) =>

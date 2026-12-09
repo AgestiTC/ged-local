@@ -23,6 +23,7 @@ import { copierTexte } from '../utils/clipboard'
 import type { SearchType, Document } from '../types'
 import Modale from '../components/common/Modale'
 import CarteDocument from '../components/ged/CarteDocument'
+import RessourcesTrouvees from '../components/ged/RessourcesTrouvees'
 
 const SEARCH_TYPES: { value: SearchType; label: string }[] = [
   { value: 'hybrid', label: 'Hybride' },
@@ -34,7 +35,7 @@ export default function GEDPage() {
   const {
     query, searchType,
     results, total, nbPertinents, nbMasques, hasMore, loadingMore, loading, error,
-    semantiqueIndisponible, repliTexte,
+    semantiqueIndisponible, repliTexte, ressources,
     categories, tags,
     setQuery, setSearchType,
     search, loadMore, clearResults,
@@ -686,8 +687,13 @@ export default function GEDPage() {
             </div>
           )}
 
+          {/* Ressources des Dossiers (plan GED-dossiers, lot 1) : à part, au-dessus des fichiers. */}
+          {!showAll && !assistantMode && !loading && query && <RessourcesTrouvees ressources={ressources} />}
+
           {!showAll && !assistantMode && !loading && results.length === 0 && query && (
-            <p className="text-sm text-gray-400 py-12 text-center">Aucun résultat pour « {query} »</p>
+            <p className="text-sm text-gray-400 py-12 text-center">
+              {ressources.length > 0 ? 'Aucun fichier' : 'Aucun résultat'} pour « {query} »
+            </p>
           )}
 
           {/* Des candidats existent, mais aucun ne passe le gate → on le dit, au lieu de faire

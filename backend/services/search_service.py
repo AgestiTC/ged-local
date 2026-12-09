@@ -651,6 +651,20 @@ async def rechercher(q: str, *, type: str = "hybrid", limit: int = 20, offset: i
     total_filtre = len(resultats_candidats)
     resultats_finaux = resultats_candidats[offset:offset + limit]
 
+    # Les ressources des Dossiers (plan GED-dossiers, lot 1) : une courte liste À CÔTÉ des documents,
+    # jamais mêlée à leur classement ni à leur pagination — les documents rendus ne changent pas.
+    # Seulement en page 1 et sans filtre propre aux fichiers (catégorie, extension). Le chat ne les
+    # demande pas. Un échec ici ne coûte jamais la recherche des documents.
+    ressources: list[dict] = []
+    if offset == 0 and not categorie and not extension and not sans_docs_wiki:
+        from services import ressources_ged
+        try:
+            ressources = await ressources_ged.rechercher_ressources(
+                q, db, inclure_non_pertinents=inclure_non_pertinents, par_le_sens=type != "text")
+        except Exception as e:  # noqa: BLE001
+            log.warning("Recherche dans les Dossiers indisponible", erreur=str(e) or type(e).__name__)
+            await db.rollback()
+
     return {
         "query": q,
         "type": type,
@@ -666,9 +680,11 @@ async def rechercher(q: str, *, type: str = "hybrid", limit: int = 20, offset: i
         "moteur_semantique": moteur_semantique,
         "repli_texte": repli_texte,
         "apprentissage": nb_ajustes,   # documents dont le rang a bougé grâce aux retours (B4)
+        "ressources": ressources,      # ressources des Dossiers (type_resultat « ressource »)
         "resultats": [
             {
                 **_doc_resultat(d, m, s),
+                "type_resultat": "document",
                 "pertinence": (
                     round(cos_abs[str(d.id)] * 100) if str(d.id) in cos_abs else None
                 ),

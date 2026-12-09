@@ -36,6 +36,7 @@ from routers import (
     documents_explorateur,
     documents_maintenance,
     dossiers,
+    dossiers_indexation,
     dossiers_planning,
     dossiers_veille,
     duplicates,
@@ -428,6 +429,7 @@ app.include_router(regroupements.router, prefix=API_PREFIX, tags=["Regroupements
 app.include_router(dossiers.router,    prefix=API_PREFIX, tags=["Dossiers"])
 app.include_router(dossiers_veille.router,   prefix=API_PREFIX, tags=["Dossiers"])
 app.include_router(dossiers_planning.router, prefix=API_PREFIX, tags=["Dossiers"])
+app.include_router(dossiers_indexation.router, prefix=API_PREFIX, tags=["Dossiers"])
 app.include_router(maison.router,     prefix=API_PREFIX, tags=["Maison"])
 app.include_router(fiscalite.router,  prefix=API_PREFIX, tags=["Fiscalité"])
 app.include_router(emploi_domicile.router, prefix=API_PREFIX, tags=["Emploi à domicile"])

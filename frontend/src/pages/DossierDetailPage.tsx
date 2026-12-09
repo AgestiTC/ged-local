@@ -8,12 +8,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import {
-  ArrowLeft, Baby, BookOpen, CalendarDays, Cast, Check, CheckCircle2, ChevronDown, Clapperboard, Copy,
+  ArrowLeft, Baby, CalendarDays, Cast, Check, CheckCircle2, ChevronDown, Copy,
   Download,
-  ExternalLink,
-  Film, FlaskConical, FolderInput, FolderTree, GripVertical, Library, Link as LinkIcon, Newspaper,
-  Pencil, Plus, Podcast, Radio, ScrollText, Search, Sparkles, Star, Trash2, Tv, Upload, Users,
-  Video, Youtube,
+  ExternalLink, FolderInput, FolderTree, GripVertical, Library,
+  Pencil, Plus, Radio, Search, Sparkles, Star, Trash2, Upload,
 } from 'lucide-react'
 import { clsx } from 'clsx'
 import { dossiersApi, type CibleDeplacement, type DossierDetail, type Ressource, type RessourceInput } from '../api'
@@ -24,6 +22,8 @@ import PlanningMensuel from '../components/dossiers/PlanningMensuel'
 import EmploiDomicile from '../components/dossiers/EmploiDomicile'
 import VeillePanel from '../components/dossiers/VeillePanel'
 import TitreAutoEnregistre from '../components/dossiers/TitreAutoEnregistre'
+import IndexerDossier from '../components/dossiers/IndexerDossier'
+import { meta, TYPE_META } from '../components/dossiers/typesRessource'
 import { copierTexte } from '../utils/clipboard'
 import { signalerDossiersMaj } from '../utils/evenements'
 import { confirmerTexte, saisirTexte } from '../components/common/Confirmation'
@@ -44,24 +44,6 @@ type Glisse = { nature: 'ressource'; id: string } | { nature: 'section'; groupe:
 /** Valeur de la liste « Ranger dans » qui ouvre la création d'un sous-dossier. */
 const NOUVEAU_SOUS_DOSSIER = '__nouveau__'
 
-/** Libellé + icône par type. Un type inconnu (ajouté côté backend) retombe sur « lien ». */
-const TYPE_META: Record<string, { label: string; Icon: typeof Podcast }> = {
-  podcast: { label: 'Podcast', Icon: Podcast },
-  chaine: { label: 'Chaîne', Icon: Youtube },
-  video: { label: 'Vidéo', Icon: Video },
-  documentaire: { label: 'Documentaire', Icon: Clapperboard },
-  emission: { label: 'Émission', Icon: Tv },
-  film: { label: 'Film', Icon: Film },
-  serie: { label: 'Série', Icon: Tv },
-  livre: { label: 'Livre', Icon: BookOpen },
-  bd: { label: 'BD', Icon: BookOpen },
-  article: { label: 'Article', Icon: Newspaper },
-  etude: { label: 'Étude', Icon: FlaskConical },
-  rapport: { label: 'Rapport', Icon: ScrollText },
-  association: { label: 'Association', Icon: Users },
-  prompt: { label: 'Prompt IA', Icon: Sparkles },
-}
-const meta = (type: string) => TYPE_META[type] ?? { label: type, Icon: LinkIcon }
 
 /**
  * Destination cliquable d'une ressource : son URL si elle existe, sinon une recherche CIBLÉE selon
@@ -202,7 +184,8 @@ export default function DossierDetailPage() {
   }, [params])
 
   // Filtres (client)
-  const [recherche, setRecherche] = useState('')
+  // `?chercher=` : une ressource trouvée depuis la recherche GED ouvre son dossier filtré sur elle.
+  const [recherche, setRecherche] = useState(() => params.get('chercher') ?? '')
   const [typeFiltre, setTypeFiltre] = useState<string | null>(null)
   const [langueFiltre, setLangueFiltre] = useState<string | null>(null)
   const [favorisSeuls, setFavorisSeuls] = useState(false)
@@ -831,6 +814,7 @@ export default function DossierDetailPage() {
                   <Sparkles size={13} /> Compléter {sansUrl.length} lien{sansUrl.length > 1 ? 's' : ''} manquant{sansUrl.length > 1 ? 's' : ''}
                 </Link>
               )}
+              <IndexerDossier slug={slug} />
               <button type="button" onClick={exporterCSV} disabled={!dossier.ressources.length}
                 title="Télécharger les ressources de ce dossier en CSV"
                 className="flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-md border border-gray-200 text-gray-600 hover:bg-gray-50 disabled:opacity-40">

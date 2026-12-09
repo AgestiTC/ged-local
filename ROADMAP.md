@@ -129,15 +129,16 @@ dossiers différents ; cible = la colonne de droite de Rangement › Carte, gén
 
 ### À faire
 
-#### 🔍 Épic — Rendre les Dossiers trouvables depuis la GED (plan écrit, à coder)
+#### 🔍 Épic — Rendre les Dossiers trouvables depuis la GED (lot 1 livré, lots 2-3 à faire)
 
 **Plan détaillé : [docs/plan-ged-dossiers.md](docs/plan-ged-dossiers.md)** — demandé le 06/09/2026.
 
 Aujourd'hui la GED et les Dossiers sont deux catalogues qui ne se parlent pas : chercher
 « sommeil du nourrisson » rend les PDF et **rien** des 25 podcasts de « Devenir parent ».
 
-- [ ] **Lot 1 — les ressources trouvables.** `embeddings.ressource_id` + indexation du texte
-      déjà en base (titre, note, résumé IA, tags), résultats typés dans la recherche.
+- [x] *(v1.313.0 : encadré « Dans vos dossiers » dans la GED, bouton « Indexer ce dossier » ; table
+      `vecteurs_dossiers` à part plutôt qu'une colonne d'`embeddings`.)* **Lot 1 — les ressources trouvables.**
+      Indexation du texte déjà en base (titre, note, résumé IA, tags), résultats typés dans la recherche.
       Aucune sortie réseau : seul Ollama local travaille. *Utile seul.*
 - [ ] **Lot 2 — les épisodes de podcast.** Table `episodes_podcast` (dédup par `guid`), le
       endpoint `episodes` persiste au lieu d'oublier, file d'attente pour ~12 000 embeddings
