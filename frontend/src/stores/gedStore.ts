@@ -6,7 +6,7 @@
 
 import { create } from 'zustand'
 import type { SearchFilters, SearchType } from '../types'
-import { searchApi, type SearchResponse } from '../api'
+import { searchApi, type RessourceTrouvee, type SearchResponse } from '../api'
 
 const PAGE_SIZE = 20
 
@@ -19,6 +19,8 @@ interface GEDState {
   searchType: SearchType
   filters: SearchFilters
   results: SearchResponse['resultats']
+  // Ressources des Dossiers trouvées à côté des documents (page 1 seulement).
+  ressources: RessourceTrouvee[]
   total: number
   // Pertinence ABSOLUE : nbPertinents = 0 → « Aucun document pertinent » (les `results`
   // restent renvoyés, marqués, pour « Afficher quand même » sans second appel réseau).
@@ -51,6 +53,7 @@ export const useGEDStore = create<GEDState>((set, get) => ({
   searchType: 'hybrid',
   filters: {},
   results: [],
+  ressources: [],
   total: 0,
   nbPertinents: 0,
   nbMasques: 0,
@@ -86,6 +89,7 @@ export const useGEDStore = create<GEDState>((set, get) => ({
       if (seq !== _searchSeq) return   // une recherche plus récente a démarré → on ignore
       set({
         results: data.resultats,
+        ressources: data.ressources ?? [],
         total: data.total,
         nbPertinents: data.nb_pertinents ?? data.resultats.length,
         nbMasques: data.nb_masques ?? 0,
@@ -133,7 +137,7 @@ export const useGEDStore = create<GEDState>((set, get) => ({
   },
 
   clearResults: () =>
-    set({ results: [], total: 0, nbPertinents: 0, nbMasques: 0, semantiqueIndisponible: false,
+    set({ results: [], ressources: [], total: 0, nbPertinents: 0, nbMasques: 0, semantiqueIndisponible: false,
           repliTexte: false, query: '', hasMore: false, currentOffset: 0 }),
 
   loadTags: async () => {
