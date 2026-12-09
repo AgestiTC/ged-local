@@ -6,6 +6,19 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.310.1] — 2026-12-09 — Paramètres : un modèle GECO retiré ne bloque plus l'enregistrement
+
+### Corrigé
+- **« Enregistrer » dans Paramètres** échouait (« geco_modele : … n'est pas dans la liste des modèles GECO ») dès que
+  le modèle GECO choisi avait disparu de la liste GECO. L'enregistrement général ne renvoie plus le bouton IA
+  LOCAL/GECO ni le modèle GECO : ils ont leur propre choix, avec confirmation.
+- Côté serveur, une valeur identique à celle déjà en place n'est plus revérifiée (elle bloquait aussi les comptes
+  non administrateurs). Une vraie modification reste contrôlée comme avant : modèle présent dans la liste, admin seul.
+
+### Étapes applicatives
+- Paramètres › Services & modèles IA › « Modèle GECO utilisé » : choisir un modèle de la liste actuelle (il apparaît
+  « absent de la liste actuelle » sinon). La liste vient de GECO via l'AIGUILLEUR ; aucun nom n'est écrit dans le code.
+
 ## [v1.310.0] — 2026-12-06 — Musique : Plex aide à ranger et à renommer
 
 ### Ajouté
