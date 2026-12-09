@@ -145,7 +145,8 @@ Aujourd'hui la GED et les Dossiers sont deux catalogues qui ne se parlent pas : 
       endpoint `episodes` persiste au lieu d'oublier, file d'attente pour ~12 000 embeddings
       **respectant la Pause IA** (Ollama partagé avec FOULÉE). Résultat « épisode » avec son
       bouton Diffuser. ⚠️ Lecture des flux = **action groupée confirmée**, jamais un cron.
-- [ ] **Lot 3 — la proposition.** Depuis un document ou un jalon du planning, suggérer les
+- [x] *(v1.315.0 : « Sur le même sujet » dans la fiche d'un document, « Des épisodes ou ressources sur ce
+      sujet ? » dans la fiche d'un jalon ; filtre relatif mesuré.)* **Lot 3 — la proposition.** Depuis un document ou un jalon du planning, suggérer les
       ressources qui en parlent. Reste une **proposition** : rien ne se lance tout seul.
 
 **Trois refus inscrits au plan** (pour ne pas les redécouvrir) : ne pas transformer les

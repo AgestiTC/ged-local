@@ -6,6 +6,26 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.315.0] — 2026-12-09 — Des propositions depuis un document ou un jalon
+
+### Ajouté
+- **Fiche d'un document, « Sur le même sujet »** : un bouton propose les ressources et épisodes de vos
+  dossiers qui parlent du sujet du document, avec le bouton Diffuser pour les épisodes.
+- **Fiche d'un jalon du planning** : « Des épisodes ou ressources sur ce sujet ? » propose ce que le
+  dossier du jalon contient (« Préparer la chambre de bébé » → « Aménager la chambre de bébé en sécurité »).
+- Fin du plan « Dossiers trouvables depuis la GED » (lots 1 à 3).
+
+### Assumé
+- Une proposition, jamais une action : rien n'est cherché à l'ouverture de la fiche, rien ne sort sur
+  Internet, rien n'est diffusé sans votre clic.
+- Filtre propre aux propositions : le meilleur résultat et ceux qui le suivent à 5 points près, au-dessus
+  du seuil bas. Le seuil de la barre de recherche, fait pour une requête tapée, refusait le bon épisode.
+- Un jalon ne propose que son dossier ; un document, tous les dossiers.
+
+### Étapes applicatives
+- Aucune. Les propositions par le sens supposent les dossiers indexés (« Indexer ce dossier », lot 1)
+  et les épisodes lus (« Lire les flux et indexer les épisodes », lot 2).
+
 ## [v1.314.0] — 2026-12-09 — Les épisodes de podcast dans la recherche de la GED
 
 ### Ajouté

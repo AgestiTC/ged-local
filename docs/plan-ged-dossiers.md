@@ -1,5 +1,5 @@
 # Plan — rendre les Dossiers trouvables depuis la GED
-> **État (09/12/2026) :** lot 1 livré en v1.313.0, lot 2 en v1.314.0 ; lot 3 à faire.
+> **État (09/12/2026) :** plan TERMINÉ — lot 1 livré en v1.313.0, lot 2 en v1.314.0, lot 3 en v1.315.0.
 >
 > **Écarts du lot 1 avec ce plan, assumés :**
 > - les vecteurs des ressources sont dans une table À PART, `vecteurs_dossiers`, et non une colonne
@@ -19,6 +19,17 @@
 > - résultats « épisode » en liste à part (`episodes`, au plus 5), comme les ressources ;
 > - l'indexation est un lot GPU : la Pause IA et la plage de nuit la retiennent ; elle s'arrête
 >   entre deux paquets de 25 et se remet en file, sans rien perdre.
+>
+> **Écarts du lot 3, assumés :**
+> - un bouton dans la fiche (document, jalon), jamais une recherche à l'ouverture : ce serait un appel à
+>   l'IA locale partagée à chaque fiche ouverte, pour une proposition qu'on ne regarde pas toujours ;
+> - la requête est un texte COURT tiré de la fiche (nom lisible, catégorie, tags, début du résumé ;
+>   titre + détail du jalon), et le filtre est RELATIF : le meilleur et ce qui le suit à 5 points près,
+>   au-dessus du seuil bas (0,65). Mesuré : le seuil absolu de la recherche (0,72) refusait le bon
+>   épisode d'un jalon (0,718) et, sur un titre seul, laissait passer tout ce qui parle de bébé ;
+> - un jalon ne propose que ce que SON dossier (et ses sous-dossiers) contient ; un document, tous les dossiers ;
+> - « au moment où il devient d'actualité » = dans la fiche du jalon, que l'on ouvre quand on y arrive.
+>   Pas de notification qui pousserait des épisodes d'elle-même.
 
 ---
 
@@ -165,11 +176,11 @@ existants, sans dupliquer la mécanique.
 C'est la partie que l'utilisateur appelle « proposition de podcasts ». Elle ne se conçoit
 qu'après les deux premiers lots, parce qu'elle s'appuie sur leur index.
 
-- [ ] Depuis la **fiche d'un document** GED : « des ressources de vos dossiers parlent de ça »
+- [x] Depuis la **fiche d'un document** GED : « des ressources de vos dossiers parlent de ça »
       (recherche sémantique du résumé du document dans l'index des ressources).
-- [ ] Depuis un **jalon du planning** (« préparer la valise de maternité », mois 8) : proposer les
+- [x] Depuis un **jalon du planning** (« préparer la valise de maternité », mois 8) : proposer les
       épisodes qui traitent du sujet, au moment où il devient d'actualité.
-- [ ] ⚠️ **Rester une proposition.** Aucune lecture automatique, aucune diffusion déclenchée par
+- [x] ⚠️ **Rester une proposition.** Aucune lecture automatique, aucune diffusion déclenchée par
       le système : on suggère, l'utilisateur clique. Même logique que le résumé IA, qui est une
       proposition à valider et jamais une écriture directe dans la note.
 

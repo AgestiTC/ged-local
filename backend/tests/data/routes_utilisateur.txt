@@ -313,3 +313,5 @@ GET /api/dossiers/{ref}/indexation
 POST /api/dossiers/{ref}/indexer
 GET /api/dossiers/{ref}/episodes
 POST /api/dossiers/{ref}/episodes/lire
+GET /api/documents/{document_id}/propositions
+GET /api/dossiers/jalons/{jid}/propositions

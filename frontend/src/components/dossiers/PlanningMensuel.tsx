@@ -38,6 +38,7 @@ import {
 import { clsx } from 'clsx'
 import CongesNaissance from './CongesNaissance'
 import { dossiersApi, type Jalon, type JalonInput, type Planning } from '../../api'
+import PropositionsDossiers from './PropositionsDossiers'
 import { useToast } from '../common/Toast'
 import LoadingSpinner from '../common/LoadingSpinner'
 import Modale from '../common/Modale'
@@ -709,6 +710,11 @@ function FicheJalon({ jalon, mois, slug, categories, onFerme, onChange, onSuppri
                   <ExternalLink size={12} /> {jalon.url.replace(/^https?:\/\//, '')}
                 </a>
               )}
+
+              {/* Plan GED-dossiers, lot 3 : les épisodes et ressources du dossier sur le sujet du
+                  jalon, au moment où il devient d'actualité. Une proposition, sur clic. */}
+              <PropositionsDossiers key={jalon.id} libelle="Des épisodes ou ressources sur ce sujet ?"
+                charger={() => dossiersApi.propositionsJalon(jalon.id)} />
 
               {/* Suivi */}
               <button type="button" onClick={() => onChange({ fait: !jalon.fait })}

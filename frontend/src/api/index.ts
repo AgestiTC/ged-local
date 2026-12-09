@@ -631,6 +631,15 @@ export interface RessourceTrouvee {
 }
 
 /** Épisode de podcast gardé, trouvé par la recherche GED (plan GED-dossiers, lot 2). */
+/** Plan GED-dossiers, lot 3 : propositions depuis un document ou un jalon. */
+export interface Propositions {
+  requete: string
+  /** false : IA locale injoignable, proposé par les mots seulement. */
+  par_le_sens: boolean
+  ressources: RessourceTrouvee[]
+  episodes: EpisodeTrouve[]
+}
+
 export interface EpisodeTrouve {
   type_resultat: 'episode'
   id: string
@@ -2340,6 +2349,13 @@ export const dossiersApi = {
   lireEpisodes: (ref: string) =>
     apiClient.post<{ job_id: string; statut: 'demarre' | 'deja_en_cours'; type: string }>(
       `/dossiers/${ref}/episodes/lire`).then(r => r.data),
+
+  // Proposition (lot 3) : ce que les dossiers contiennent sur le sujet d'un document ou d'un jalon.
+  // Lecture seule, sur clic ; IA locale seulement, rien n'est lu sur Internet ni diffusé.
+  propositionsDocument: (documentId: string) =>
+    apiClient.get<Propositions>(`/documents/${documentId}/propositions`).then(r => r.data),
+  propositionsJalon: (jid: string) =>
+    apiClient.get<Propositions>(`/dossiers/jalons/${jid}/propositions`).then(r => r.data),
 
   // `parent` (UUID ou slug) → crée un SOUS-dossier ; absent → dossier racine.
   create: (data: { titre: string; slug?: string; description?: string; parent?: string }) =>

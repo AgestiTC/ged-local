@@ -9,14 +9,15 @@ import type { RessourceTrouvee } from '../../api'
 import { meta } from '../dossiers/typesRessource'
 import { lienDossier } from '../../utils/ressourcesGed'
 
-export default function RessourcesTrouvees({ ressources }: { ressources: RessourceTrouvee[] }) {
+// `compact` : une colonne, pour un panneau étroit (fiche d'un document, d'un jalon).
+export default function RessourcesTrouvees({ ressources, compact = false }: { ressources: RessourceTrouvee[]; compact?: boolean }) {
   if (ressources.length === 0) return null
   return (
     <section aria-label="Dans vos dossiers" className="mb-4">
       <h2 className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2 flex items-center gap-1.5">
         <FolderOpen size={13} className="text-violet-500" /> Dans vos dossiers ({ressources.length})
       </h2>
-      <div className="grid gap-2 grid-cols-1 md:grid-cols-2 xl:grid-cols-3">
+      <div className={compact ? 'grid gap-2 grid-cols-1' : 'grid gap-2 grid-cols-1 md:grid-cols-2 xl:grid-cols-3'}>
         {ressources.map(r => {
           const { label, Icon } = meta(r.type)
           return (
