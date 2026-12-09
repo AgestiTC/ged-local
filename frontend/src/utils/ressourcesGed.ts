@@ -55,3 +55,11 @@ export function libelleEpisodes(e: EtatEpisodes | null, aujourdhui = new Date())
   const age = jours == null ? '' : jours <= 0 ? ', lus aujourd’hui' : jours === 1 ? ', lus hier' : `, lus il y a ${jours} jours`
   return `${e.episodes} épisodes gardés${age} — ${e.indexes} cherchables par le sens.`
 }
+
+/** Phrase au-dessus d'une proposition (lot 3) : ce qui a été trouvé, et comment. */
+export function libellePropositions(p: { par_le_sens: boolean; ressources: unknown[]; episodes: unknown[] }): string {
+  const n = p.ressources.length + p.episodes.length
+  const mode = p.par_le_sens ? '' : ' (par les mots seulement : IA locale indisponible)'
+  if (n === 0) return `Rien dans vos dossiers sur ce sujet${mode}.`
+  return `${n} proposition${n > 1 ? 's' : ''} de vos dossiers${mode} — rien n’est lancé sans votre clic.`
+}

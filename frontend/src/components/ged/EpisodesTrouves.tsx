@@ -70,14 +70,15 @@ function Diffuser({ ep }: { ep: EpisodeTrouve }) {
   )
 }
 
-export default function EpisodesTrouves({ episodes }: { episodes: EpisodeTrouve[] }) {
+// `compact` : une colonne, pour un panneau étroit (fiche d'un document, d'un jalon).
+export default function EpisodesTrouves({ episodes, compact = false }: { episodes: EpisodeTrouve[]; compact?: boolean }) {
   if (episodes.length === 0) return null
   return (
     <section aria-label="Épisodes de podcast" className="mb-4">
       <h2 className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2 flex items-center gap-1.5">
         <Headphones size={13} className="text-sky-500" /> Épisodes de podcast ({episodes.length})
       </h2>
-      <div className="grid gap-2 grid-cols-1 md:grid-cols-2 xl:grid-cols-3">
+      <div className={compact ? 'grid gap-2 grid-cols-1' : 'grid gap-2 grid-cols-1 md:grid-cols-2 xl:grid-cols-3'}>
         {episodes.map(ep => (
           <div key={ep.id} className="border border-sky-200 bg-sky-50/40 rounded-lg p-3 space-y-1.5">
             <div className="flex items-center gap-1.5 text-[11px] text-sky-700">

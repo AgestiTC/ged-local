@@ -8,7 +8,7 @@ import {
   X, FileText, FolderOpen, Clock, Hash, HardDrive, CalendarPlus, PenLine,
   RefreshCw, ExternalLink, Globe, Shield, AlignLeft, Copy, Check, Bot, Loader2, Link2, Mail,
 } from 'lucide-react'
-import { documentsApi, extractApiError, suivreJob } from '../../api'
+import { documentsApi, dossiersApi, extractApiError, suivreJob } from '../../api'
 import type { Document, MetadonneeIA } from '../../types'
 import { copierTexte as copyToClipboard } from '../../utils/clipboard'
 import { chaineSansContenu, enrichissementTermine, statutDocument, suivreChaine } from '../../utils/chaineJobs'
@@ -22,6 +22,7 @@ import { useToast } from '../common/Toast'
 import { useDocumentStore } from '../../stores/documentStore'
 import { formatOctets } from '../../utils/format'
 import Modale from '../common/Modale'
+import PropositionsDossiers from '../dossiers/PropositionsDossiers'
 
 interface Props {
   documentId: string
@@ -585,6 +586,14 @@ export default function FicheDocument({ documentId, onClose, onUseInReport, onOp
                     </div>
                   </>
                 )}
+
+                {/* Plan GED-dossiers, lot 3 : ressources et épisodes des Dossiers sur le même sujet.
+                    Sur clic seulement ; `key` repart de zéro quand on passe à un autre document. */}
+                <div>
+                  <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">Sur le même sujet</h3>
+                  <PropositionsDossiers key={doc.id} libelle="Proposer des ressources de mes dossiers"
+                    charger={() => dossiersApi.propositionsDocument(doc.id)} />
+                </div>
 
                 {/* Documents liés (BC ↔ facture…) */}
                 <div>

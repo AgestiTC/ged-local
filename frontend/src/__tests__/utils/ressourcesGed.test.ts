@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { annonceLectureFlux, dureeLisible, libelleEpisodes, libelleIndexation, lienDossier } from '../../utils/ressourcesGed'
+import { annonceLectureFlux, dureeLisible, libelleEpisodes, libelleIndexation, libellePropositions, lienDossier } from '../../utils/ressourcesGed'
 
 describe('lienDossier', () => {
   it('mène au dossier de la ressource, filtré sur son titre', () => {
@@ -40,5 +40,16 @@ describe('épisodes', () => {
     const ref = new Date('2026-12-09T12:00:00Z')
     expect(libelleEpisodes({ ...base, episodes: 480, indexes: 100, derniere_lecture: '2026-12-06T10:00:00Z' }, ref))
       .toBe('480 épisodes gardés, lus il y a 3 jours — 100 cherchables par le sens.')
+  })
+})
+
+describe('libellePropositions', () => {
+  it('dit ce qui est proposé et rappelle que rien ne part seul', () => {
+    expect(libellePropositions({ par_le_sens: true, ressources: [1], episodes: [1, 2] }))
+      .toBe('3 propositions de vos dossiers — rien n’est lancé sans votre clic.')
+  })
+  it('dit quand il n’y a rien, et quand l’IA locale manquait', () => {
+    expect(libellePropositions({ par_le_sens: false, ressources: [], episodes: [] }))
+      .toBe('Rien dans vos dossiers sur ce sujet (par les mots seulement : IA locale indisponible).')
   })
 })
