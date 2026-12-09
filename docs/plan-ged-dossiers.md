@@ -1,5 +1,16 @@
 # Plan — rendre les Dossiers trouvables depuis la GED
-> **État :** dormant depuis le 06/09/2026 — ce plan n'a pas été mis en œuvre : indexer les Dossiers dans la GED et proposer leurs podcasts restent à faire (l'explorateur v1.272.0 ne le couvre pas).
+> **État (09/12/2026) :** lot 1 livré en v1.313.0 ; lots 2 et 3 à faire.
+>
+> **Écarts du lot 1 avec ce plan, assumés :**
+> - les vecteurs des ressources sont dans une table À PART, `vecteurs_dossiers`, et non une colonne
+>   `ressource_id` dans `embeddings` : 45 fichiers lisent `embeddings` en supposant qu'une ligne est
+>   un document. Le lot 2 y ajoutera `episode_id` ;
+> - les ressources ne sont pas fusionnées au classement des documents : la recherche rend une liste
+>   à part (`ressources`, au plus 5, page 1, sans filtre de fichier). C'est le « plafond par type » du §5,
+>   et les documents rendus ne changent pas ;
+> - la recherche par les mots marche SANS indexer (le texte est en base) ; le bouton n'ajoute que le sens ;
+> - « Indexer ce dossier » est une tâche INTERACTIVE (quelques dizaines de textes, attendus à l'écran) :
+>   ni la plage de nuit ni la Pause IA ne la retiennent. Les épisodes du lot 2 seront, eux, un lot.
 
 ---
 
@@ -116,12 +127,12 @@ existants, sans dupliquer la mécanique.
 
 ### Lot 1 — les ressources deviennent trouvables *(le socle, utile seul)*
 
-- [ ] Migration : `embeddings.ressource_id` + contrainte d'exclusivité.
-- [ ] `ged_service.indexer_ressource(r)` — texte composé, embedding, écriture.
-- [ ] Recherche : brancher les ressources dans le full-text ET le sémantique ; le résultat porte
+- [x] Table `vecteurs_dossiers` (écart : pas de colonne dans `embeddings`, voir l'état en tête).
+- [x] `ressources_ged.indexer_dossier` — texte composé, embedding, écriture (tâche `dossier_indexer`).
+- [x] Recherche : brancher les ressources dans le full-text ET le sémantique ; le résultat porte
       un `type_resultat` (`document` | `ressource` | `episode`) pour que l'UI sache quoi afficher.
-- [ ] UI : carte de résultat distincte (icône du type de ressource, dossier d'origine, lien).
-- [ ] Bouton **« Indexer ce dossier »** sur la page d'un dossier. Aucune sortie réseau ici : tout
+- [x] UI : carte de résultat distincte (icône du type de ressource, dossier d'origine, lien).
+- [x] Bouton **« Indexer ce dossier »** sur la page d'un dossier. Aucune sortie réseau ici : tout
       le texte est déjà en base, seul Ollama (local) est sollicité.
 
 **Vérifiable** : chercher « matrescence » dans la GED rend la ressource et mène au dossier.

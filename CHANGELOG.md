@@ -6,6 +6,30 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.313.0] — 2026-12-09 — Les Dossiers dans la recherche de la GED
+
+### Ajouté
+- **GED, encadré « Dans vos dossiers »** : la recherche rend, au-dessus des fichiers, jusqu'à cinq
+  ressources des Dossiers (podcast, livre, association…) qui parlent du sujet, avec leur dossier. Un
+  clic ouvre le dossier filtré sur la ressource. « matrescence » trouve le podcast de « Devenir parent ».
+- **Dossiers, bouton « Indexer ce dossier »** (à côté d'« Exporter en CSV ») : rend les ressources du
+  dossier et de ses sous-dossiers cherchables par le sens (« faire ses nuits » trouve « Le Nid »). IA
+  locale seulement ; seules les ressources modifiées sont recalculées ; « Dossier indexé » quand tout est à jour.
+- Aide : `docs/aide/dossiers-ged.md`.
+
+### Assumé
+- Les ressources ne se mêlent pas au classement des fichiers : liste à part, en page 1, et absente quand on
+  filtre par catégorie ou type de fichier. Les fichiers rendus ne changent pas.
+- Par les mots, aucune indexation n'est nécessaire ; le bouton n'ajoute que la recherche par le sens.
+- Même filtre de pertinence que les fichiers : une ressource seulement voisine du sujet n'est pas montrée.
+- Vecteurs dans une table à part (`vecteurs_dossiers`) : la table des documents n'est pas touchée.
+
+### Étapes applicatives
+- Aucune en base (la table se crée au démarrage). Pour la recherche par le sens : ouvrir « Devenir
+  parent » et cliquer « Indexer ce dossier » (les sous-dossiers suivent).
+
+---
+
 ## [v1.312.0] — 2026-12-09 — Des noms parlants pour les films
 
 ### Ajouté
