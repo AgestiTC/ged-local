@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { libelleIndexation, lienDossier } from '../../utils/ressourcesGed'
+import { annonceLectureFlux, dureeLisible, libelleEpisodes, libelleIndexation, lienDossier } from '../../utils/ressourcesGed'
 
 describe('lienDossier', () => {
   it('mène au dossier de la ressource, filtré sur son titre', () => {
@@ -18,5 +18,27 @@ describe('libelleIndexation', () => {
     expect(libelleIndexation({ total: 25, a_jour: 25, a_indexer: 0 })).toContain('Les 25 ressources')
     expect(libelleIndexation({ total: 25, a_jour: 0, a_indexer: 25 })).toContain('que par leurs mots')
     expect(libelleIndexation({ total: 25, a_jour: 20, a_indexer: 5 })).toBe('20 sur 25 indexées — 5 à (re)faire.')
+  })
+})
+
+describe('épisodes', () => {
+  const base = { podcasts: 25, avec_flux: 17, sans_flux: ['A'], episodes: 0, indexes: 0, derniere_lecture: null }
+  it('dureeLisible', () => {
+    expect(dureeLisible(null)).toBe('')
+    expect(dureeLisible(1800)).toBe('30 min')
+    expect(dureeLisible(3723)).toBe('1 h 02')
+  })
+  it('annonce le nombre d’éditeurs contactés et ce qui sort', () => {
+    expect(annonceLectureFlux(base)).toContain('17 éditeurs')
+    expect(annonceLectureFlux(base)).toContain('Seules les adresses des flux sortent')
+    expect(annonceLectureFlux({ ...base, avec_flux: 1 })).toContain('1 éditeur de podcasts pour lire son flux')
+  })
+  it('dit l’état et l’âge de l’index', () => {
+    expect(libelleEpisodes({ ...base, podcasts: 0 })).toBe('Aucun podcast dans ce dossier.')
+    expect(libelleEpisodes({ ...base, avec_flux: 0 })).toContain('Aucun des 25 podcasts')
+    expect(libelleEpisodes(base)).toBe('Épisodes jamais lus.')
+    const ref = new Date('2026-12-09T12:00:00Z')
+    expect(libelleEpisodes({ ...base, episodes: 480, indexes: 100, derniere_lecture: '2026-12-06T10:00:00Z' }, ref))
+      .toBe('480 épisodes gardés, lus il y a 3 jours — 100 cherchables par le sens.')
   })
 })

@@ -23,6 +23,7 @@ import EmploiDomicile from '../components/dossiers/EmploiDomicile'
 import VeillePanel from '../components/dossiers/VeillePanel'
 import TitreAutoEnregistre from '../components/dossiers/TitreAutoEnregistre'
 import IndexerDossier from '../components/dossiers/IndexerDossier'
+import EpisodesDossier from '../components/dossiers/EpisodesDossier'
 import { meta, TYPE_META } from '../components/dossiers/typesRessource'
 import { copierTexte } from '../utils/clipboard'
 import { signalerDossiersMaj } from '../utils/evenements'
@@ -815,6 +816,7 @@ export default function DossierDetailPage() {
                 </Link>
               )}
               <IndexerDossier slug={slug} />
+              <EpisodesDossier slug={slug} />
               <button type="button" onClick={exporterCSV} disabled={!dossier.ressources.length}
                 title="Télécharger les ressources de ce dossier en CSV"
                 className="flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-md border border-gray-200 text-gray-600 hover:bg-gray-50 disabled:opacity-40">

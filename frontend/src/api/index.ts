@@ -630,6 +630,23 @@ export interface RessourceTrouvee {
   etiquette?: Etiquette
 }
 
+/** Épisode de podcast gardé, trouvé par la recherche GED (plan GED-dossiers, lot 2). */
+export interface EpisodeTrouve {
+  type_resultat: 'episode'
+  id: string
+  titre: string
+  emission: string
+  ressource_id: string
+  dossier: { id: string; titre: string; slug: string }
+  date_pub: string | null
+  duree: number | null
+  audio_url: string
+  page_url: string | null
+  pertinence: number | null
+  pertinent: boolean
+  etiquette?: Etiquette
+}
+
 export interface SearchResponse {
   query: string
   type: string
@@ -646,6 +663,8 @@ export interface SearchResponse {
   repli_texte?: boolean
   /** Ressources des Dossiers, à côté des documents (page 1, sans filtre de fichier). */
   ressources?: RessourceTrouvee[]
+  /** Épisodes de podcast gardés, même règle que les ressources. */
+  episodes?: EpisodeTrouve[]
   resultats: Array<{
     type_resultat?: 'document'
     id: string
@@ -2314,6 +2333,13 @@ export const dossiersApi = {
     apiClient.get<{ total: number; a_jour: number; a_indexer: number }>(`/dossiers/${ref}/indexation`).then(r => r.data),
   indexer: (ref: string) =>
     apiClient.post<{ job_id: string; statut: 'demarre' | 'deja_en_cours' }>(`/dossiers/${ref}/indexer`).then(r => r.data),
+
+  // Épisodes de podcast gardés (lot 2). `lireEpisodes` = SORTIE RÉSEAU : seulement après confirmation.
+  etatEpisodes: (ref: string) =>
+    apiClient.get<import('../utils/ressourcesGed').EtatEpisodes>(`/dossiers/${ref}/episodes`).then(r => r.data),
+  lireEpisodes: (ref: string) =>
+    apiClient.post<{ job_id: string; statut: 'demarre' | 'deja_en_cours'; type: string }>(
+      `/dossiers/${ref}/episodes/lire`).then(r => r.data),
 
   // `parent` (UUID ou slug) → crée un SOUS-dossier ; absent → dossier racine.
   create: (data: { titre: string; slug?: string; description?: string; parent?: string }) =>
