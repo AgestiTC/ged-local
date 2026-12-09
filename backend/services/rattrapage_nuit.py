@@ -80,12 +80,18 @@ def passage_du(maintenant: datetime, heure_min: int | None, dernier: datetime | 
 
 def _selecteurs():
     """Sélecteurs déjà utilisés par les boutons de Paramètres › Maintenance (une seule définition)."""
+    from sqlalchemy import func
+
+    from services.tika_service import PREFIXE_REFUS_TIKA
     from services.documents_maintenance import (
         a_reenrichir as _a_reenrichir, a_vectoriser as _a_vectoriser, en_echec_repete as _en_echec_repete,
         scope_filter as _scope_filter, select_leger as _select_leger,
     )
     return {
-        "erreurs": _select_leger().where(_scope_filter("erreurs")).where(Document.doublon_de.is_(None)),
+        # Hors refus définitifs de Tika (texte trop volumineux…) : les renvoyer chaque semaine ne
+        # changerait rien. Le bouton « rejouer les erreurs » de Maintenance, lui, les garde.
+        "erreurs": _select_leger().where(_scope_filter("erreurs")).where(Document.doublon_de.is_(None))
+                   .where(~func.coalesce(Document.erreur, "").startswith(PREFIXE_REFUS_TIKA)),
         "analyse_ia": _a_reenrichir().where(~Document.id.in_(_en_echec_repete())),
         "vecteurs": _a_vectoriser(),
     }
