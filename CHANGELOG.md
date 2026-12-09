@@ -6,9 +6,15 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
-## [v1.310.1] — 2026-12-09 — Paramètres : un modèle GECO retiré ne bloque plus l'enregistrement
+## [v1.310.1] — 2026-12-09 — Téléphone : plus rien de coupé · un modèle GECO retiré ne bloque plus les Paramètres
 
 ### Corrigé
+- **Sur téléphone**, la Discussion IA coupait sa barre après « Toujours » : « Jamais », le modèle, l'historique et la
+  **corbeille** (effacer la conversation) étaient invisibles. La barre passe désormais à la ligne.
+- **En-tête sur téléphone** : la cloche et les voyants sortaient de l'écran. Précédent / suivant / rafraîchir sont
+  masqués (gestes du téléphone), « IA LOCAL / GECO » est abrégé, et la barre passe sur deux lignes si besoin.
+- Les cartes « Que veux-tu produire ? » s'affichent en grille ; les barres d'outils d'Agenda, Mails, Dossiers et
+  Wiki › Livres passent à la ligne au lieu de faire défiler la page en largeur. Rien ne change sur ordinateur.
 - **« Enregistrer » dans Paramètres** échouait (« geco_modele : … n'est pas dans la liste des modèles GECO ») dès que
   le modèle GECO choisi avait disparu de la liste GECO. L'enregistrement général ne renvoie plus le bouton IA
   LOCAL/GECO ni le modèle GECO : ils ont leur propre choix, avec confirmation.
