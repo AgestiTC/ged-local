@@ -1746,6 +1746,31 @@ class TestValidationReglages:
         assert (await _put(appli, geco_modele="")).status_code == 422
 
     @pytest.mark.asyncio
+    async def test_enregistrement_global_avec_modele_geco_disparu_de_la_liste(self, appli, liste_ok):
+        """09/12/2026 : le modèle GECO enregistré a disparu de la liste GECO. Le bouton « Enregistrer »
+        des Paramètres renvoie toute la config (valeurs inchangées) : il ne doit plus être refusé."""
+        _regler(geco_modele="geco/modele-retire")
+        resp = await _put(appli, geco_modele="geco/modele-retire", ia_destination="local",
+                          default_model="llama3.1:latest")
+        assert resp.status_code == 200, resp.text
+        assert resp.json()["mis_a_jour"] == ["default_model"]
+
+    @pytest.mark.asyncio
+    async def test_valeurs_inchangees_permises_a_un_non_administrateur(self, appli, liste_ok, acteur_utilisateur):
+        """Sans session admin, renvoyer le modèle GECO DÉJÀ en place n'est pas une écriture : pas de 403."""
+        _regler(geco_modele=GECO)
+        assert (await _put(appli, geco_modele=GECO, ia_destination="local")).status_code == 200
+
+    @pytest.mark.asyncio
+    async def test_vraie_modification_toujours_controlee(self, appli, liste_ok, ecriture_geco_ok):
+        _regler(geco_modele="geco/modele-retire")
+        resp = await _put(appli, geco_modele="geco/autre-inconnu")
+        assert resp.status_code == 422 and "n'est pas dans la liste" in resp.json()["detail"]
+        # Repasser sur GECO avec le modèle disparu reste refusé : la destination, elle, change.
+        resp = await _put(appli, ia_destination="geco", geco_modele="geco/modele-retire")
+        assert resp.status_code == 422
+
+    @pytest.mark.asyncio
     async def test_reglages_ia_visibles_dans_la_config(self, appli):
         resp = await _get(appli, "/api/system/config")
         config = resp.json()["config"]

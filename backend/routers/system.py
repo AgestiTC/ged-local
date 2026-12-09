@@ -70,6 +70,24 @@ def _ecriture_geco_autorisee(request: Request) -> bool:
     return bool(oidc_service.auth_active() and not suspendue and acteur is not None and acteur.role == "admin")
 
 
+CLES_IA_GECO = ("ia_destination", "geco_modele")
+
+
+def _sans_reglages_ia_inchanges(envoye: dict[str, str]) -> dict[str, str]:
+    """
+    Retire `ia_destination` / `geco_modele` quand la valeur envoyée est CELLE DÉJÀ EN PLACE : ce n'est
+    pas une écriture, il n'y a rien à valider. Sans ça, le bouton « Enregistrer » des Paramètres (qui
+    renvoie toute la config) échouait dès que le modèle GECO enregistré avait disparu de la liste GECO
+    (09/12/2026 : « geco/qwen3.8-27b-… n'est pas dans la liste »), et pour tout non-administrateur
+    dès qu'un modèle GECO était réglé. Une VRAIE modification reste contrôlée comme avant.
+    """
+    garde = dict(envoye)
+    for cle in CLES_IA_GECO:
+        if cle in garde and (garde[cle] or "").strip() == runtime_config.effective(cle).strip():
+            del garde[cle]
+    return garde
+
+
 def _valider_plage_lots(envoye: dict) -> None:
     """
     Plage horaire des lots IA : chaque heure écrite est « HH:MM » (ou vide), et la plage est complète
@@ -215,7 +233,7 @@ async def update_config(body: ConfigUpdate, request: Request, db: AsyncSession =
     from services import audit
     from services.crypto import encrypt, is_encrypted
 
-    envoye = {k: v for k, v in body.model_dump().items() if v is not None}
+    envoye = _sans_reglages_ia_inchanges({k: v for k, v in body.model_dump().items() if v is not None})
     _valider_plage_lots(envoye)
     _valider_rattrapage(envoye)
     # SSO : l'émetteur et l'adresse de retour doivent être en https (pas de requête aveugle vers
