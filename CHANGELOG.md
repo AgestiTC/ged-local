@@ -6,6 +6,21 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.310.2] — 2026-12-09 — Un fichier refusé par Tika n'est plus renvoyé
+
+### Corrigé
+- **Archive refusée par Tika** (texte extrait trop volumineux, HTTP 413) : elle partait **3 fois** (jusqu'à 3 Go),
+  et Tika gardait chaque envoi refusé sur son disque — 103 Go avaient rempli celui de PC-GAME. Un refus de Tika
+  (réponse 4xx) n'est plus jamais retenté ; une panne passagère (5xx) l'est toujours.
+- Le document en erreur affiche une raison lisible (« Tika refuse ce fichier : le texte extrait dépasse la limite
+  de Tika… ») au lieu de « RetryError[…HTTPStatusError] » (80 documents ainsi en 30 jours).
+- Le rattrapage de nuit ne renvoie plus chaque semaine un fichier que Tika refusera toujours. « Rejouer les
+  erreurs » (Paramètres › Maintenance) les reprend encore, par exemple après une mise à jour de Tika.
+
+### Côté PC-GAME (hors application)
+- Tâches planifiées : nettoyage horaire des envois abandonnés dans le conteneur Tika, et recréation du conteneur
+  chaque dimanche à 13:00 (`C:\IA\tika_nettoyer.ps1`, `C:\IA\tika_recreer.ps1`, journal `C:\IA\tika_recreer.log`).
+
 ## [v1.310.1] — 2026-12-09 — Téléphone : plus rien de coupé · un modèle GECO retiré ne bloque plus les Paramètres
 
 ### Corrigé

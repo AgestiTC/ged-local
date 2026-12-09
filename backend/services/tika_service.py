@@ -62,8 +62,42 @@ async def _stream_file(path: Path, chunk: int = _CHUNK) -> AsyncIterator[bytes]:
 #   2. un délai de lecture à la mesure d'un gros scan (`TIKA_TIMEOUT_MS`, 10 min par défaut) ;
 #   3. JAMAIS de nouvel essai sur un délai dépassé : ce serait doubler une charge déjà trop forte —
 #      ni sur un verrou resté occupé (`VerrouIndisponible` : 30 min d'attente, en redemander 3 fois
-#      ferait 1 h 30 de file pour rien).
-_PAS_DE_NOUVEL_ESSAI = retry_if_not_exception_type((httpx.TimeoutException, verrou_partage.VerrouIndisponible))
+#      ferait 1 h 30 de file pour rien) ;
+#   4. JAMAIS de nouvel essai sur un REFUS de Tika (réponse 4xx, `TikaRefus`) : il est définitif pour ce
+#      fichier. Le 09/12/2026, des archives dont le texte dépassait la limite de Tika (413
+#      PAYLOAD_LIMIT_EXCEEDED) partaient 3 fois chacune — jusqu'à 3 Go — et Tika 4 garde dans son /tmp
+#      chaque envoi refusé : 103 Go avaient rempli le disque de PC-GAME. Les 5xx, eux, restent retentés.
+
+
+class TikaRefus(Exception):
+    """Tika a REFUSÉ le fichier (réponse 4xx) : un nouvel essai donnerait le même refus."""
+
+
+# Début du message d'un refus « texte trop volumineux » : le rattrapage de nuit s'en sert pour ne pas
+# renvoyer chaque semaine un fichier que Tika refusera toujours.
+PREFIXE_REFUS_TIKA = "Tika refuse ce fichier"
+
+
+def _verifier_reponse(response: httpx.Response, file_path: Path) -> None:
+    """4xx → `TikaRefus` (message lisible, jamais retenté) ; 5xx → `HTTPStatusError` (retenté)."""
+    code = response.status_code
+    if 400 <= code < 500:
+        try:
+            statut = (response.json() or {}).get("status") or ""
+        except ValueError:
+            statut = ""
+        if code == 413 or statut == "PAYLOAD_LIMIT_EXCEEDED":
+            cause = "le texte extrait dépasse la limite de Tika (archive ou document trop volumineux)"
+        else:
+            cause = f"réponse {statut or 'de refus'}"
+        log.warning("Tika refuse le fichier — pas de nouvel essai", fichier=file_path.name, http=code,
+                    statut=statut or None)
+        raise TikaRefus(f"{PREFIXE_REFUS_TIKA} : {cause} (HTTP {code}). Un nouvel essai donnerait le même refus.")
+    response.raise_for_status()
+
+
+_PAS_DE_NOUVEL_ESSAI = retry_if_not_exception_type(
+    (httpx.TimeoutException, verrou_partage.VerrouIndisponible, TikaRefus))
 
 # Attente maximale d'une place Tika (secondes), au-delà : `VerrouIndisponible` (le job échoue, lisiblement).
 ATTENTE_MAX_S = 1800
@@ -213,7 +247,7 @@ class TikaService:
 
         async with _verrou_tika():
             response = await self._envoyer("/tika", file_path, "text/plain")   # upload par blocs
-            response.raise_for_status()
+            _verifier_reponse(response, file_path)
             texte = response.text
 
         log.info("Extraction texte OK", fichier=file_path.name, nb_caracteres=len(texte))
@@ -239,7 +273,7 @@ class TikaService:
 
         async with _verrou_tika():
             response = await self._envoyer("/rmeta/text", file_path, "application/json")   # upload par blocs
-            response.raise_for_status()
+            _verifier_reponse(response, file_path)
             metadata = response.json()
 
         # Tika retourne toujours une liste
