@@ -6,6 +6,8 @@ Par les mots, elles le sont déjà sans rien faire (`services/ressources_ged`).
 
   POST /dossiers/{ref}/indexer     → lance la tâche `dossier_indexer` (IA locale, aucune sortie réseau)
   GET  /dossiers/{ref}/indexation  → combien de ressources sont à jour dans l'index
+  GET  /dossiers/{ref}/episodes     → podcasts avec / sans flux, épisodes gardés et indexés (lot 2)
+  POST /dossiers/{ref}/episodes/lire → lit les flux (SORTIE RÉSEAU, confirmée à l'écran) puis indexe
 """
 from fastapi import APIRouter, Depends
 from sqlalchemy import select
@@ -13,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from database import get_db
 from models.job import Job
-from services import job_worker, ressources_ged
+from services import episodes_ged, job_worker, ressources_ged
 from services.dossiers_thematiques import get_dossier
 
 router = APIRouter()
@@ -27,16 +29,36 @@ async def etat(ref: str, db: AsyncSession = Depends(get_db)) -> dict:
     return await ressources_ged.etat_indexation(db, d.id)
 
 
-@router.post("/dossiers/{ref}/indexer", status_code=202, tags=["Dossiers"])
-async def indexer(ref: str, db: AsyncSession = Depends(get_db)) -> dict:
-    """Une seule indexation à la fois par dossier : un second clic rend la tâche déjà en file."""
+async def _lancer(db: AsyncSession, ref: str, types: tuple[str, ...]) -> dict:
+    """Une seule tâche à la fois par dossier : un second clic rend celle déjà en file."""
     d = await get_dossier(db, ref)
     en_cours = (await db.execute(
-        select(Job).where(Job.type == JOB, Job.statut.in_(("pending", "running")))
+        select(Job).where(Job.type.in_(types), Job.statut.in_(("pending", "running")))
     )).scalars().all()
     for job in en_cours:
         if (job.parametres or {}).get("dossier_id") == str(d.id):
-            return {"job_id": str(job.id), "statut": "deja_en_cours"}
-    job_id = await job_worker.enqueue(db, JOB, {"dossier_id": str(d.id), "cible": f"dossier:{d.slug}"})
+            return {"job_id": str(job.id), "statut": "deja_en_cours", "type": job.type}
+    job_id = await job_worker.enqueue(db, types[0], {"dossier_id": str(d.id), "cible": f"dossier:{d.slug}"})
     await db.commit()
-    return {"job_id": job_id, "statut": "demarre"}
+    return {"job_id": job_id, "statut": "demarre", "type": types[0]}
+
+
+@router.post("/dossiers/{ref}/indexer", status_code=202, tags=["Dossiers"])
+async def indexer(ref: str, db: AsyncSession = Depends(get_db)) -> dict:
+    return await _lancer(db, ref, (JOB,))
+
+
+@router.get("/dossiers/{ref}/episodes", tags=["Dossiers"])
+async def etat_episodes(ref: str, db: AsyncSession = Depends(get_db)) -> dict:
+    d = await get_dossier(db, ref)
+    return await episodes_ged.etat(db, d.id)
+
+
+@router.post("/dossiers/{ref}/episodes/lire", status_code=202, tags=["Dossiers"])
+async def lire_episodes(ref: str, db: AsyncSession = Depends(get_db)) -> dict:
+    """
+    SORTIE RÉSEAU, sur clic confirmé : lit le flux de chaque podcast du dossier (seule l'URL du flux
+    sort), garde les épisodes, puis met leur indexation en file. Tant qu'une lecture OU une indexation
+    d'épisodes de ce dossier est en cours, un nouveau clic rend celle-là.
+    """
+    return await _lancer(db, ref, ("dossier_episodes", "dossier_episodes_indexer"))
