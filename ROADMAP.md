@@ -267,7 +267,7 @@ exécutant des déplacements (`services/deplacements.py`), un seul journal (`reo
 
 Pistes retenues, à prioriser/chiffrer avant d'en faire des phases :
 
-- [ ] **Noms parlants pour les médias** *(demande de Thomas, 24/11/2026, pour plus tard)* : plus de
+- [x] **Noms parlants pour les médias** *(demande de Thomas, 24/11/2026 — livré v1.312.0, 09/12/2026)* : plus de
       « MULTI », « TRUEFRENCH », « FullBlu-Ray », « x264 », « DTS-HD » ni de points — seulement le nom de
       l'œuvre (`Zootopie.2016.MULTI…iso` → `Zootopie (2016).iso`) pour films, dessins animés, spectacles
       (les épisodes le sont déjà depuis v1.187), **dossier du film compris** (décision du 24/11). Proposé, validé et rangé par Thomas. Plan en 5 étapes :

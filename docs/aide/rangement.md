@@ -80,6 +80,24 @@ d'un même livre vont dans `CD 1`, `CD 2`… sous le même titre. L'encart appar
 Les **copies identiques** vont dans `_Copies musique`, jamais effacées. Les **recueils** (radio, conférences, Les
 Maîtres du Mystère…) et les **archives** ZIP ou RAR restent où ils sont.
 
+### Les films : des noms parlants
+
+`Zootopie.2016.MULTI.TRUEFRENCH.FullBlu-Ray.x264.DTS-HD.mkv` devient `Zootopie (2016).mkv` : le titre et
+l'année, comme Plex les aime. Bouton **Noms parlants (films)**, pour les rubriques Films, Dessins animés,
+Spectacles et Film neveux.
+
+- Le titre vient de **Plex** quand il connaît le film (accents et majuscules justes), sinon du nom du
+  fichier, débarrassé de ses étiquettes (langue, qualité, format).
+- Un **dossier** au nom de téléchargement qui ne contient qu'un film est renommé lui aussi. Il passe
+  **d'abord** ; sa vidéo prend son nom au calcul suivant (relancez le bouton une fois le lot rangé).
+- Un nom déjà propre n'est pas touché, sauf pour la casse, les accents ou l'année que Plex connaît.
+- Un nom dont on ne tire pas de titre sûr, ou dont le nouveau nom est déjà pris à côté, est **laissé** :
+  le compte rendu de la tâche (dans **Tâches**) dit combien.
+- Les sous-titres et la fiche `.nfo` du même nom suivent la vidéo.
+
+Les noms proposés se valident **par rubrique** dans l'encadré **Noms parlants à décider**, puis se
+rangent comme le reste (lot annulable). Conseil : en valider un ou deux, ranger, vérifier dans Plex.
+
 ## 3. Ranger par lots
 
 Sous le plan, **Ranger ce qui est validé** :
