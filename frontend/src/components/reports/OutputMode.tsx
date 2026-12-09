@@ -21,8 +21,10 @@ const MODES: { value: OutputModeType; label: string; description: string; Icon: 
 export default function OutputMode() {
   const { outputMode, setOutputMode } = useReportStore()
 
+  // Téléphone : 2 colonnes, tablette : 4, ordinateur : la ligne d'origine (09/12/2026 — les cartes
+  // sortaient de l'écran et faisaient défiler toute la page en largeur).
   return (
-    <div className="flex gap-2">
+    <div className="grid grid-cols-2 sm:grid-cols-4 lg:flex gap-2">
       {MODES.map(({ value, label, description, Icon, bientot }) => (
         <button
           key={value}

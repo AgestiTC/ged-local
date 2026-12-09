@@ -154,7 +154,7 @@ export default function AgendaPage() {
               className={clsx('px-3 py-1.5 capitalize', vue === v ? 'bg-blue-600 text-white' : 'hover:bg-gray-50')}>{v}</button>
           ))}
         </div>
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
           <button type="button" onClick={synchroniser} disabled={synchro}
             className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-md border border-gray-200 hover:bg-gray-50 disabled:opacity-60">
             <RefreshCw size={13} className={clsx(synchro && 'animate-spin')} /> Synchroniser

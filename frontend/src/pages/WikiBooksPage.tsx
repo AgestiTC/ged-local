@@ -160,7 +160,7 @@ export default function WikiBooksPage() {
           <BookOpen size={18} className="text-blue-600" /> Wiki — Liste des livres
           {busy && <Loader2 size={14} className="animate-spin text-gray-400" />}
         </h1>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {admin && (
             <LienRouteur to="/wiki/propositions" title="Propositions de modification à relire"
               className="text-xs flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-gray-200 text-gray-600 hover:bg-gray-50">

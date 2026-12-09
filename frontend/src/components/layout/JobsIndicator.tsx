@@ -167,7 +167,8 @@ export default function JobsIndicator() {
         title={totalActifs ? `${stats.running} en cours · ${stats.pending} en file d'attente` : 'Aucune tâche active'}
       >
         {totalActifs ? <Loader2 size={14} className="animate-spin" /> : <ListChecks size={14} />}
-        <span>
+        {/* Libellé masqué sur téléphone : l'icône (et sa rotation quand ça tourne) suffit. */}
+        <span className="hidden sm:inline">
           Tâches{stats.running ? ` · ${stats.running.toLocaleString('fr-FR')} en cours` : ''}
           {stats.pending ? <span className="text-blue-400"> · {stats.pending.toLocaleString('fr-FR')} en file</span> : ''}
         </span>
