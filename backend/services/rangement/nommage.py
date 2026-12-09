@@ -26,6 +26,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 
 from services.rangement.carte import famille
+from services.rangement.noms import a_des_etiquettes
 
 CLE_CONFIG = "rangement_nommage"
 
@@ -96,10 +97,6 @@ _PHOTO = re.compile(r"^(?:19|20)\d{2}-\d{2}-\d{2}")
 # Une lettre, puis « . » ou « _ », puis une lettre ou un chiffre : « Le.Bon.Film », « Le_Bon ».
 # « 22.11.63 » (chiffres de part et d'autre) n'est pas visé — cf. la règle des séries.
 _SEPARATEUR = re.compile(r"[^\W\d_][._](?=[^\W_])")
-_ETIQUETTES = re.compile(
-    r"(?<![a-z0-9])(?:480p|576p|720p|1080p|2160p|4k|uhd|x26[45]|h\.?26[45]|hevc|10bit|web-?dl|webrip|"
-    r"bluray|blu-ray|brrip|bdrip|dvdrip|hdtv|hdrip|remux|multi|vostfr|vff|vfq|vfi|truefrench|"
-    r"subfrench|ac3|dts|ddp?5\.1|atmos)(?![a-z0-9])", re.IGNORECASE)
 _COPIE = re.compile(r"(?:\(\d{1,3}\)|[ _-]+(?:copie|copy)(?: \(\d+\))?)$|^(?:copie de|copy of) ", re.IGNORECASE)
 
 
@@ -214,7 +211,7 @@ def raisons(chemin: str, regles: dict[str, Regle], rubriques_series: frozenset[s
         media = cat in ("episodes", "films", "musique") or famille(posixpath.splitext(nom)[1].lstrip(".")) == "Vidéos"
         if media and " " not in tige.strip() and len(_SEPARATEUR.findall(tige)) >= 2:
             sortie.append("separateurs")
-        if media and _ETIQUETTES.search(tige.replace("_", " ")):
+        if media and a_des_etiquettes(tige.replace("_", " ")):  # liste commune : noms.ETIQUETTES
             sortie.append("etiquettes")
         if _COPIE.search(tige.strip()):
             sortie.append("copie")

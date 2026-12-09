@@ -6,6 +6,35 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.312.0] — 2026-12-09 — Des noms parlants pour les films
+
+### Ajouté
+- **Rangement › Plan, bouton « Noms parlants (films) »** : `Zootopie.2016.MULTI.TRUEFRENCH.FullBlu-Ray.x264.DTS-HD.mkv`
+  est proposé `Zootopie (2016).mkv`, dans les rubriques Films, Dessins animés, Spectacles et Film neveux. Le titre
+  vient de Plex quand il connaît le film, sinon du nom du fichier nettoyé ; sous-titres et `.nfo` suivent.
+- **Le dossier d'un film** au nom de téléchargement est renommé aussi, s'il ne contient qu'une œuvre. Une saga
+  (`Films/Dune/…`) est parcourue un niveau plus bas.
+- **Encadré « Noms parlants à décider »** : validation par rubrique ; la ligne dit « Renommer en « … » ».
+- Une seule liste d'étiquettes techniques pour les séries, les films et les statistiques de nommage (elle
+  connaît désormais `FullBlu-Ray`, `DTS-HD`, `TrueHD`, `H.264`…).
+
+### Assumé
+- **Deux temps** pour un dossier et sa vidéo : le dossier d'abord, la vidéo au calcul suivant (les renommer
+  dans le même lot casserait le chemin de la vidéo). Relancer le bouton après le rangement.
+- Un nom pas sûr, ou déjà pris à côté, n'est pas proposé : il est compté dans le compte rendu de la tâche,
+  pas affiché en grisé.
+- Un nom déjà propre n'est corrigé que par Plex, pour le même titre (casse, accents, année). Un `1917` ou un
+  `Blade Runner 2049` restent eux-mêmes. Aucune base en ligne.
+- Un déplacement proposé par le plan passe avant le nom parlant du même élément.
+
+### Corrigé
+- Le calcul du plan, les titres d'épisodes et le renommage des dossiers de séries ne retirent plus les
+  renommages qui ne sont pas les leurs.
+
+### Étapes applicatives
+- Aucune en base. Pour commencer : Rangement › Plan de classement, emplacement de la médiathèque,
+  **Noms parlants (films)**, puis « À décider » › **Noms parlants à décider**.
+
 ## [v1.311.0] — 2026-12-09 — Les livres audio rangés par auteur et titre
 
 ### Ajouté

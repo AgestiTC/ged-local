@@ -17,6 +17,8 @@ import re
 import unicodedata
 from dataclasses import dataclass
 
+from services.rangement.noms import premiere_etiquette
+
 #: Gabarit d'un nœud du plan qui range selon cette règle.
 GABARIT = "{serie}"
 
@@ -64,32 +66,18 @@ def saison_de_dossier(nom: str) -> int | None:
     return int(m.group("n")) if m else None
 
 
-#: Mots d'un nom de « release » qui ne font pas partie du titre (16/11/2026, cas de
-#: `Quantum.Leap.1989.iNTEGRALE.MULTi.1080p.WEB.H265-TyHD`). Le titre s'arrête au PREMIER d'entre eux.
-_MARQUEURS = frozenset({
-    "integrale", "integral", "complete", "multi", "french", "truefrench", "vff", "vfq", "vfi", "vf", "vf2",
-    "vostfr", "subfrench", "web", "webrip", "webdl", "hdtv", "bluray", "bdrip", "brrip", "dvdrip", "hdrip",
-    "remux", "x264", "x265", "h264", "h265", "hevc", "avc", "aac", "ac3", "dts", "hdr", "10bit", "uhd",
-    "4k", "repack", "proper",
-})
-_DEFINITION = re.compile(r"^\d{3,4}p$", re.IGNORECASE)
-_MOT = re.compile(r"[^ ._\-\[\]()]+")
-
-
-def _est_marqueur(mot: str) -> bool:
-    return mot.casefold() in _MARQUEURS or bool(_DEFINITION.match(mot))
-
-
 def nom_propre_serie(nom: str) -> str | None:
     """Le nom propre d'un dossier de série au nom « technique » (qualité, langue, groupe…) :
     « Quantum.Leap.1989.iNTEGRALE.MULTi.1080p.WEB.H265-TyHD » → « Quantum Leap 1989 ».
     None si le nom ne porte aucun marqueur de release (« Dark », « 22.11.63 », « STRANGER THINGS » :
     jamais touchés), ou s'il ne reste pas de titre avant le premier marqueur."""
-    for m in _MOT.finditer(nom):
-        if _est_marqueur(m.group()):
-            titre = nettoyer_titre(nom[:m.start()].rstrip(" ._-[("))
-            return titre if titre and titre != nom else None
-    return None
+    # Les mots de release (16/11/2026, cas de `Quantum.Leap.1989.iNTEGRALE.MULTi.1080p.WEB.H265-TyHD`)
+    # viennent de `noms.ETIQUETTES`, la liste commune aux films (09/12/2026). Le titre s'arrête au premier.
+    debut = premiere_etiquette(nom)
+    if debut is None:
+        return None
+    titre = nettoyer_titre(nom[:debut].rstrip(" ._-[({"))
+    return titre if titre and titre != nom else None
 
 
 def cle(titre: str) -> str:

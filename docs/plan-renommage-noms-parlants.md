@@ -1,5 +1,8 @@
 # Plan — Renommer les médias avec des noms parlants
-> **État :** jamais commencé — pour plus tard (demande du 24/11/2026).
+> **État :** ✅ livré en **v1.312.0** (09/12/2026), étapes 1 à 5. Deux écarts assumés : le dossier d'un
+> film et sa vidéo se renomment en **deux temps** (dossier d'abord, vidéo au calcul suivant — un même lot
+> casserait le chemin de la vidéo) ; un nom pas sûr n'a pas de ligne grisée, il est **compté** dans le compte
+> rendu de la tâche. Code : `services/rangement/noms.py`, `noms_parlants.py`, tâche `plan_noms_parlants`.
 
 > Demande de Thomas (24/11/2026), **pour plus tard** : plus de mots durs (« MULTI », « TRUEFRENCH »,
 > « FullBlu-Ray », « x264 », « DTS-HD », les points…) dans les noms de fichiers. **Seulement le nom** de

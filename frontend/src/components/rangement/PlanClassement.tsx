@@ -21,6 +21,7 @@ import SagasFilms from './SagasFilms'
 import { dansLeDossier, normaliserDossier } from './choixRangement'
 import ChoixDossier from './ChoixDossier'
 import NomsPrevus from './NomsPrevus'
+import { cible, regrouperRenommages } from './renommages'
 import { SANS_DESTINATION } from '../../utils/commandeIndisponible'
 
 const LIGNES_PAR_PAGE = 300
@@ -121,15 +122,18 @@ export default function PlanClassement() {
   useEffect(() => setAffichees(LIGNES_PAR_PAGE), [choisi, filtre, dossier])
   // Renommages d'épisodes encore ouverts, par série (`Series/<série>/S01/…`) : ils n'ont pas de règle,
   // donc pas de « Valider ses propositions » — sans ce regroupement, un clic par fichier.
-  const renommagesParSerie = useMemo(() => {
-    const m = new Map<string, number>()
-    dansPerimetre.forEach(p => {
-      const morceaux = p.chemin.split('/')
-      if (p.nouveau_nom && p.statut === 'proposee' && morceaux.length > 2) m.set(morceaux[1], (m.get(morceaux[1]) ?? 0) + 1)
-    })
-    return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0], 'fr'))
-  }, [dansPerimetre])
+  // Noms parlants des films (09/12/2026) : à part, par rubrique — ils ne se valident pas avec les épisodes.
+  const { parSerie: renommagesParSerie, parRubrique: parlantsParRubrique } = useMemo(
+    () => regrouperRenommages(dansPerimetre), [dansPerimetre])
   const nbRenommages = renommagesParSerie.reduce((s, [, n]) => s + n, 0)
+  const nbParlants = parlantsParRubrique.reduce((s, [, n]) => s + n, 0)
+  const validerParlants = (rubrique: string) => {
+    if (!emp) return
+    void action(async () => {
+      const v = await planApi.validerNomsParlants(emp.id, rubrique)
+      toast.success(`${v.validees} nom(s) validé(s) — ils se rangent ci-dessous, dans « Ranger ce qui est validé ».`)
+    })
+  }
   const validerRenommages = (serie?: string) => {
     if (!emp) return
     void action(async () => {
@@ -212,7 +216,12 @@ export default function PlanClassement() {
                 title="Propose de renommer les épisodes rangés en « Série - S01E01 - Titre », d'après Plex"
                 onClick={() => void action(() => planApi.titres(emp.id), 'Titres des épisodes demandés à Plex — ça se suit dans « Tâches ». Actualise ensuite.')}
                 className="flex items-center gap-1 text-sm px-3 py-1.5 border border-gray-300 rounded hover:bg-gray-50 disabled:opacity-50">
-                <Pencil size={15} /> Titres des épisodes (Plex)</button></>}
+                <Pencil size={15} /> Titres des épisodes (Plex)</button>
+              <button type="button" disabled={occupe}
+                title="Propose de renommer films et dessins animés en « Titre (Année) », d'après Plex ou le nom du fichier"
+                onClick={() => void action(() => planApi.nomsParlants(emp.id), 'Noms parlants demandés — ça se suit dans « Tâches ». Actualise ensuite.')}
+                className="flex items-center gap-1 text-sm px-3 py-1.5 border border-gray-300 rounded hover:bg-gray-50 disabled:opacity-50">
+                <Wand2 size={15} /> Noms parlants (films)</button></>}
               <button type="button" onClick={() => void charger()} aria-label="Actualiser"
                 className="px-2 py-1.5 border border-gray-300 rounded hover:bg-gray-50"><RefreshCw size={15} /></button>
             </div>
@@ -271,6 +280,23 @@ export default function PlanClassement() {
               </ul>
             </div>
           )}
+          {filtre === 'proposee' && nbParlants > 0 && (
+            <div className="border border-violet-200 bg-violet-50/50 rounded-lg p-3 space-y-2 text-sm">
+              <p className="font-medium text-gray-700">Noms parlants à décider : {nbParlants}</p>
+              <p className="text-xs text-gray-500">
+                Un dossier se renomme d'abord, sa vidéo au calcul suivant. Conseil : en valider un ou deux, ranger, vérifier dans Plex.</p>
+              <ul className="flex flex-wrap gap-1.5">
+                {parlantsParRubrique.map(([rubrique, n]) => (
+                  <li key={rubrique}>
+                    <button type="button" disabled={occupe} onClick={() => validerParlants(rubrique)}
+                      title={`Valider les ${n} nom(s) parlant(s) de « ${rubrique} »`}
+                      className="flex items-center gap-1 text-xs px-2 py-0.5 border border-gray-300 bg-white rounded hover:bg-green-50 disabled:opacity-50">
+                      <Check size={12} className="text-green-700" /> {rubrique} ({n})</button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           {dansPerimetre.length === 0 && <p className="text-sm text-gray-500">
             {dossier ? `Aucune proposition dans « ${dossier} » : lance un calcul pour ce dossier.` : 'Pas encore de propositions : lance un calcul.'}</p>}
           {dansPerimetre.length > 0 && visibles.length === 0 && <p className="text-sm text-gray-500">Rien dans cette catégorie.</p>}
@@ -281,14 +307,15 @@ export default function PlanClassement() {
                   <span className="font-mono text-xs truncate max-w-full" title={p.chemin}>{p.chemin}{p.contenu ? <span className="font-sans text-gray-500"> (son contenu)</span> : null}</span>
                   <ChevronRight size={14} className="text-gray-400 shrink-0" />
                   <span className="font-mono text-xs font-semibold text-blue-700 truncate">
-                    {p.nouveau_nom ? `${p.nouveau_nom} (renommé sur place)` : (p.destination ?? '—')}</span>
+                    {cible(p)}</span>
                   <span className="text-xs text-gray-400 ml-auto whitespace-nowrap">{tailleLisible(p.taille)}</span>
                 </div>
                 <p className="text-xs text-gray-500 mt-1">
                   {p.par === 'regle' ? 'Par une règle' : p.par === 'ia' ? "Proposé par l'IA" : p.par === 'humain' ? 'Décidé à la main'
                     : p.par === 'plex' ? 'Par Plex' : p.par === 'musique' ? 'Album accepté'
                     : p.par === 'livres' ? 'Livre audio accepté' : p.par === 'numeros' ? "Pistes d'un livre audio"
-                    : p.par === 'saga' ? 'Par une saga acceptée' : 'Aucune règle, pas d\'IA'}
+                    : p.par === 'saga' ? 'Par une saga acceptée' : p.par === 'parlant' ? 'Nom parlant'
+                    : 'Aucune règle, pas d\'IA'}
                   {p.raison ? ` — ${p.raison}` : ''}
                   {p.par === 'ia' && p.confiance !== null ? ` (confiance ${Math.round(p.confiance * 100)}\u00a0%)` : ''}
                   {p.valide_par ? ` · décidé par ${p.valide_par}` : ''}

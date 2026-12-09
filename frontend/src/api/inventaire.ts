@@ -157,7 +157,7 @@ export interface PlanProposition {
   noeud_id: number | null
   regle_id: number | null
   /** `saga` : film proposé dans le dossier d'une saga acceptée (plan sagas, étape 3). */
-  par: 'regle' | 'ia' | 'humain' | 'saga' | 'plex' | 'musique' | 'livres' | 'numeros' | null
+  par: 'regle' | 'ia' | 'humain' | 'saga' | 'plex' | 'musique' | 'livres' | 'numeros' | 'parlant' | null
   raison: string | null
   confiance: number | null
   statut: StatutProposition
@@ -185,6 +185,9 @@ export const planApi = {
   supprimerRegle: (id: number) => apiClient.delete(`/inventaire/plan/regles/${id}`).then(r => r.data),
   titres: (emplacementId: number) =>
     apiClient.post<Lancement>(`/inventaire/plan/titres/${emplacementId}`).then(r => r.data),
+  /** Noms parlants des films (« Zootopie (2016) ») : des propositions de renommage, Plex facultatif. */
+  nomsParlants: (emplacementId: number) =>
+    apiClient.post<Lancement>(`/inventaire/plan/noms-parlants/${emplacementId}`).then(r => r.data),
   /** `sous` : seulement ce dossier de l'emplacement (vide = tout). */
   calculer: (emplacementId: number, ia: boolean, sous = '') =>
     apiClient.post<Lancement>(`/inventaire/plan/calcul/${emplacementId}`, null,
@@ -205,6 +208,10 @@ export const planApi = {
   validerRenommages: (emplacementId: number, serie?: string) =>
     apiClient.post<{ validees: number }>('/inventaire/plan/renommages/valider', null,
       { params: { emplacement_id: emplacementId, serie } }).then(r => r.data),
+  /** Valide les noms parlants encore ouverts d'une rubrique de films (dossiers et fichiers). */
+  validerNomsParlants: (emplacementId: number, rubrique: string) =>
+    apiClient.post<{ validees: number }>('/inventaire/plan/renommages/valider', null,
+      { params: { emplacement_id: emplacementId, rubrique } }).then(r => r.data),
 }
 
 // ── Ranger par lots, avec annulation (étape 10) ─────────────────────────────────
