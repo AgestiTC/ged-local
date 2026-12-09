@@ -147,6 +147,9 @@ class PlanSaga(Base):
 
 class PlanAlbum(Base):
     """Un album à ranger, ou des copies à mettre de côté (plan `docs/plan-rangement-musique.md`, 06/12/2026).
+    Les livres audio (plan `docs/plan-livres-audio.md`, 09/12/2026) y vivent aussi : `type` « livre » (`artiste` =
+    l'auteur, `album` = le titre, `cycle`, `numero`, `disques`), « livre_copie », et « livre_auteur » (une orthographe
+    d'auteur corrigée par l'IA, retenue pour les calculs suivants).
     `cle` désigne le dossier d'origine : elle reste stable quand Thomas corrige l'artiste ou l'album. Un
     recalcul garde « acceptee », « ignoree » et ce qui est `corrige`."""
     __tablename__ = "plan_albums"
@@ -155,7 +158,7 @@ class PlanAlbum(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     emplacement_id: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
     cle: Mapped[str] = mapped_column(Text, nullable=False)
-    type: Mapped[str] = mapped_column(Text, nullable=False, comment="album | copie")
+    type: Mapped[str] = mapped_column(Text, nullable=False, comment="album | copie | livre | livre_copie | livre_auteur")
     chemin: Mapped[str] = mapped_column(Text, nullable=False, comment="dossier d'origine, relatif à l'emplacement")
     fichiers: Mapped[list | None] = mapped_column(JSON(none_as_null=True), comment="ces fichiers seulement ; vide = tout le dossier")
     artiste: Mapped[str] = mapped_column(Text, nullable=False, default="")
@@ -163,7 +166,11 @@ class PlanAlbum(Base):
     annee: Mapped[int | None] = mapped_column(Integer)
     compilation: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     disque: Mapped[str] = mapped_column(Text, nullable=False, default="")
-    source: Mapped[str] = mapped_column(Text, nullable=False, comment="etiquettes | noms | ia")
+    cycle: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="", comment="livre : son cycle")
+    numero: Mapped[int | None] = mapped_column(Integer, comment="livre : son rang dans le cycle")
+    disques: Mapped[list | None] = mapped_column(JSON(none_as_null=True),
+                                                 comment="livre : [{chemin, fichiers, disque}] — ses dossiers de pistes")
+    source: Mapped[str] = mapped_column(Text, nullable=False, comment="plex | etiquettes | noms | ia")
     confiance: Mapped[float | None] = mapped_column(Float)
     raison: Mapped[str | None] = mapped_column(Text)
     nb_pistes: Mapped[int] = mapped_column(Integer, nullable=False, default=0)

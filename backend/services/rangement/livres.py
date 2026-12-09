@@ -100,6 +100,7 @@ class Livre:
 class Analyse:
     livres: list[Livre] = field(default_factory=list)
     en_place: int = 0
+    dossiers_en_place: list[str] = field(default_factory=list)
     recueils: int = 0               # pistes des recueils (D5), laissées
     vrac: int = 0                   # pistes sans dossier de livre reconnaissable
 
@@ -131,6 +132,7 @@ def nettoyer(nom: str) -> str:
     for _ in range(3):
         t = _SUFFIXES.sub("", _espaces(t))
     t = re.sub(r"\(\s*[,.]?\s*\)", " ", t)
+    t = re.sub(r"\s*[(\[]\s*$", "", t)   # « Nana (lu par X) » : la parenthèse ouverte reste seule
     return _espaces(t).rstrip(".")
 
 
@@ -450,6 +452,7 @@ def analyser(pistes: list[Piste], base: str = BASE, dossiers: Iterable[str] = ()
                 a.vrac += livre.nb_pistes
             elif all(destination(base, livre, x["disque"]).casefold() == x["chemin"].casefold() for x in livre.disques):
                 a.en_place += 1
+                a.dossiers_en_place += [x["chemin"] for x in livre.disques]
             else:
                 a.livres.append(livre)
     a.livres.sort(key=lambda x: (cle(x.auteur), cle(x.cycle), x.numero or 0, cle(x.titre), x.chemin))
@@ -539,6 +542,16 @@ def _unifier_auteurs(lus: list, base: str, corrections: dict[str, str]) -> None:
         auteur = corrections.get(auteur, auteur)
         if auteur != lu.auteur:
             lus[i] = (d, ps, Lu(auteur, lu.titre, lu.cycle, lu.numero, lu.disque, lu.confiance, lu.raison))
+    # D1 : d'un dossier d'auteur à l'autre, « Emile Zola » et « Émile Zola » sont une seule personne, donc un seul
+    # dossier — la forme accentuée, puis la plus fournie en pistes.
+    formes: dict[str, Counter] = defaultdict(Counter)
+    for _, ps, lu in lus:
+        formes[cle(lu.auteur)][lu.auteur] += len(ps)
+    for i, (d, ps, lu) in enumerate(lus):
+        variantes = formes[cle(lu.auteur)]
+        juste = max(variantes, key=lambda v: (sum(1 for c in v if ord(c) > 127), variantes[v], v))
+        if juste != lu.auteur:
+            lus[i] = (d, ps, Lu(juste, lu.titre, lu.cycle, lu.numero, lu.disque, lu.confiance, lu.raison))
 
 
 def _dans(chemin: str, ecartes: set[str]) -> bool:

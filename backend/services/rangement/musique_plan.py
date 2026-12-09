@@ -28,6 +28,8 @@ from utils.sql_like import commence_par
 log = get_logger(__name__)
 
 PAR = "musique"
+#: Les lignes de `plan_albums` qui sont à la musique (les livres audio ont les leurs : `livres_plan.TYPES`).
+TYPES = ("album", "copie")
 #: Dossiers décrits à l'IA par appel, et pistes citées par dossier.
 PAQUET_IA = 15
 PISTES_CITEES = 6
@@ -148,7 +150,8 @@ async def enregistrer(db: AsyncSession, emplacement_id: int, proposees: list[Pro
     """Écrit les propositions. Intouchables : « ignoree », « acceptee », et l'identité corrigée à la main.
     `retirer` : les « proposee » de CES sources disparues sont retirées (pas quand le calcul a été interrompu)."""
     existantes = {x.cle: x for x in (await db.execute(
-        select(PlanAlbum).where(PlanAlbum.emplacement_id == emplacement_id))).scalars().all()}
+        select(PlanAlbum).where(PlanAlbum.emplacement_id == emplacement_id,
+                                PlanAlbum.type.in_(TYPES)))).scalars().all()}
     compte = {"nouvelles": 0, "mises_a_jour": 0, "retirees": 0}
     maintenant = datetime.now(timezone.utc)
     vues: set[str] = set()

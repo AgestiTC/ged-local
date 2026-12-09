@@ -286,6 +286,7 @@ export default function PlanClassement() {
                 <p className="text-xs text-gray-500 mt-1">
                   {p.par === 'regle' ? 'Par une règle' : p.par === 'ia' ? "Proposé par l'IA" : p.par === 'humain' ? 'Décidé à la main'
                     : p.par === 'plex' ? 'Par Plex' : p.par === 'musique' ? 'Album accepté'
+                    : p.par === 'livres' ? 'Livre audio accepté' : p.par === 'numeros' ? "Pistes d'un livre audio"
                     : p.par === 'saga' ? 'Par une saga acceptée' : 'Aucune règle, pas d\'IA'}
                   {p.raison ? ` — ${p.raison}` : ''}
                   {p.par === 'ia' && p.confiance !== null ? ` (confiance ${Math.round(p.confiance * 100)}\u00a0%)` : ''}

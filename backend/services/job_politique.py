@@ -34,6 +34,7 @@ GPU_TYPES: frozenset[str] = frozenset({
     "plan_propositions",   # plan de classement : propositions de l'IA (Rangement, étape 9)
     "plan_sagas_ia",       # sagas de films proposées par l'IA locale, en lot, donc la nuit (plan sagas, D4)
     "plan_musique_ia",     # albums sans étiquettes reconnus par l'IA locale, en lot, donc la nuit (plan musique)
+    "plan_livres_ia",      # livres audio douteux et orthographe des auteurs, par l'IA locale, la nuit (plan livres audio)
     "scan_finaliser",  # assemble puis indexe AVEC l'IA immédiate (`differer_ia=False` : l'utilisateur attend sa fiche)
     "scan_proposition", "scan_proposition_direct",   # scans : rangement proposé par l'IA locale (phase 5)
     "mail_tri",            # catégorie et statut proposés par l'IA locale (plan mails-tri-pj, M4) : un lot de fond
