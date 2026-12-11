@@ -8,7 +8,6 @@ import { renderToStaticMarkup } from 'react-dom/server'
 
 vi.mock('../../api', () => ({ systemApi: {} }))
 
-import { BandeauIaGecoVue } from '../../components/ia/BandeauIaGeco'
 import { BadgeIaChat, PhraseVideChat, MentionSidebar } from '../../components/ia/BadgesIa'
 import { BoutonIaDestinationVue } from '../../components/ia/BoutonIaDestination'
 import { PropositionRepliVue } from '../../components/ia/PropositionRepli'
@@ -29,34 +28,6 @@ const dom = (el: ReactElement) => {
 const non = () => {}
 const ETATS: EtatIa[] = ['local', 'geco', 'inconnu']
 
-describe('bandeau', () => {
-  it("n'est PAS rendu en mode local, ni en état inconnu", () => {
-    expect(html(<BandeauIaGecoVue destination="local" gecoModele="geco/x" admin onRevenir={non} />)).toBe('')
-    expect(html(<BandeauIaGecoVue destination="inconnu" gecoModele="geco/x" admin onRevenir={non} />)).toBe('')
-  })
-  it('est rendu en mode GECO, pour TOUS les rôles : role=status, modèle, internet, indexation locale', () => {
-    for (const admin of [true, false]) {
-      const d = dom(<BandeauIaGecoVue destination="geco" gecoModele="geco/gros" admin={admin} onRevenir={non} />)
-      const b = d.querySelector('[role="status"]')
-      expect(b).not.toBeNull()
-      expect(b!.textContent).toContain('IA GECO activée')
-      expect(b!.textContent).toContain('geco/gros')
-      expect(b!.textContent).toContain("L'indexation reste locale")
-    }
-  })
-  it("bouton « Revenir à l'IA locale » : admin seulement", () => {
-    const admin = dom(<BandeauIaGecoVue destination="geco" gecoModele="geco/x" admin onRevenir={non} />)
-    expect(admin.querySelector('button')?.textContent).toContain("Revenir à l'IA locale")
-    const autre = dom(<BandeauIaGecoVue destination="geco" gecoModele="geco/x" admin={false} onRevenir={non} />)
-    expect(autre.querySelector('button')).toBeNull()
-  })
-  it("couleur d'avertissement (ambre), pas le rouge d'erreur", () => {
-    const h = html(<BandeauIaGecoVue destination="geco" gecoModele="geco/x" admin onRevenir={non} />)
-    expect(h).toContain('amber')
-    expect(h).not.toContain('red-')
-  })
-})
-
 describe('badges : trois états', () => {
   it('chat, en-tête : « 100% local » SEULEMENT en mode local lu', () => {
     expect(html(<BadgeIaChat destination="local" />)).toContain('100% local')
@@ -66,8 +37,10 @@ describe('badges : trois états', () => {
       expect(h).not.toContain('ne quittent jamais')
     }
   })
-  it('GECO : « IA GECO — internet » ; inconnu : « IA : vérification en cours… »', () => {
-    expect(html(<BadgeIaChat destination="geco" />)).toContain('IA GECO — internet')
+  it('GECO : « IA GECO », sans « internet » ; inconnu : « IA : vérification en cours… »', () => {
+    expect(html(<BadgeIaChat destination="geco" />)).toContain('IA GECO')
+    expect(html(<BadgeIaChat destination="geco" />)).not.toContain('internet')
+    expect(html(<PhraseVideChat destination="geco" />)).not.toContain('internet')
     expect(html(<BadgeIaChat destination="inconnu" />)).toContain('IA : vérification en cours…')
   })
   it("chat, écran vide : la promesse de confidentialité n'existe qu'en local lu", () => {
@@ -80,7 +53,8 @@ describe('badges : trois états', () => {
   })
   it('barre latérale', () => {
     expect(html(<MentionSidebar version="1.0" destination="local" />)).toContain('v1.0 — 100% local')
-    expect(html(<MentionSidebar version="1.0" destination="geco" />)).toContain('IA GECO — internet')
+    expect(html(<MentionSidebar version="1.0" destination="geco" />)).toContain('v1.0 — IA GECO')
+    expect(html(<MentionSidebar version="1.0" destination="geco" />)).not.toContain('internet')
     expect(html(<MentionSidebar version="1.0" destination="inconnu" />)).toContain('vérification en cours')
     for (const e of ['geco', 'inconnu'] as const) {
       expect(html(<MentionSidebar version="1.0" destination={e} />)).not.toMatch(/100\s?%\s?local/)

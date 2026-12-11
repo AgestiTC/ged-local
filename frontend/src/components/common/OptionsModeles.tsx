@@ -36,7 +36,7 @@ export function OptionsModeles<T extends ModeleListe>({ modeles, externes, libel
             const bloque = m.selectionnable === false
             const base = texte(m)
             // « réservé au mode IA GECO » ne vaut que pour une option d'origine GECO non sélectionnable.
-            const mention = g.groupe === 'GECO' ? (bloque ? ' · internet — réservé au mode IA GECO' : ' · internet') : ''
+            const mention = g.groupe === 'GECO' ? (bloque ? ' · réservé au mode IA GECO' : '') : ''
             return (
               <option key={m.name} value={m.name} title={m.name + mention} disabled={bloque}>
                 {base + mention}

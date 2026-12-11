@@ -1,5 +1,6 @@
 /**
- * Tests — garde partagée avant envoi interactif (relecture de la destination puis décision).
+ * Tests — point de passage avant envoi interactif : depuis le 11/12/2026 (GECO traitée comme locale),
+ * il ne bloque JAMAIS ; il rafraîchit seulement l'affichage de la destination.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 
@@ -9,7 +10,6 @@ vi.mock('../../api', () => ({ systemApi: { iaDestination } }))
 import { useIaDestinationStore, reinitialiserIaDestination } from '../../stores/iaDestinationStore'
 import { useAuthStore } from '../../stores/authStore'
 import { refusEnvoiIa } from '../../utils/gardeEnvoiIa'
-import { MSG_ENVOI_GECO_ACTIVE, MSG_ENVOI_INCONNU } from '../../utils/iaDestination'
 
 beforeEach(() => {
   iaDestination.mockReset()
@@ -26,24 +26,14 @@ describe('refusEnvoiIa — rôle Utilisateur', () => {
   })
 })
 
-describe('refusEnvoiIa', () => {
-  it('ok : null, on envoie', async () => {
-    iaDestination.mockResolvedValue({ destination: 'local', geco_modele: '' })
-    expect(await refusEnvoiIa()).toBeNull()
-  })
-  it('devenu GECO : message, on N\'envoie PAS, et le bandeau apparaît (état mis à jour)', async () => {
+describe('refusEnvoiIa — administrateur', () => {
+  it('devenu GECO : on envoie quand même, et l\'affichage suit', async () => {
     iaDestination.mockResolvedValue({ destination: 'geco', geco_modele: 'geco/x' })
-    expect(await refusEnvoiIa()).toBe(MSG_ENVOI_GECO_ACTIVE)
-    expect(useIaDestinationStore.getState().destination).toBe('geco')
-  })
-  it('devenu local (sens sûr) : on envoie', async () => {
-    useIaDestinationStore.setState({ destination: 'geco' })
-    iaDestination.mockResolvedValue({ destination: 'local', geco_modele: '' })
     expect(await refusEnvoiIa()).toBeNull()
-    expect(useIaDestinationStore.getState().destination).toBe('local')
+    await vi.waitFor(() => expect(useIaDestinationStore.getState().destination).toBe('geco'))
   })
-  it('relecture impossible : message, on N\'envoie PAS', async () => {
+  it('relecture impossible : on envoie quand même (le serveur reste la barrière)', async () => {
     iaDestination.mockRejectedValue(new Error('réseau'))
-    expect(await refusEnvoiIa()).toBe(MSG_ENVOI_INCONNU)
+    expect(await refusEnvoiIa()).toBeNull()
   })
 })

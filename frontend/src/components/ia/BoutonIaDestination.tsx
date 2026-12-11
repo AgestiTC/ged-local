@@ -1,10 +1,9 @@
 /**
  * BoutonIaDestination — le bouton « IA LOCAL | IA GECO » de l'en-tête (et des Paramètres).
  * Deux positions écrites en toutes lettres, l'état courant porté par `aria-pressed` ET la couleur
- * (vert foncé = local, ambre foncé = internet) ; aucune position pressée tant que l'état est inconnu.
+ * (vert foncé = local, ambre = GECO) ; aucune position pressée tant que l'état est inconnu.
  * ADMINISTRATEUR SEUL : pour le rôle Utilisateur le bouton n'est pas rendu du tout (il garde l'INFORMATION :
- * bandeau, badges, libellé « Auto », vérification avant envoi). Passer sur GECO ouvre la confirmation (jamais
- * d'écriture directe) ; « IA LOCAL » reste TOUJOURS actif pour l'admin, même sur un écran qui affiche
+ * badges, libellé « Auto »). Passer sur GECO est direct (plus de confirmation depuis le 11/12/2026) ; « IA LOCAL » reste TOUJOURS actif pour l'admin, même sur un écran qui affiche
  * déjà local (arrêt d'urgence quand l'écran est périmé).
  */
 import { clsx } from 'clsx'
@@ -26,7 +25,7 @@ interface Props {
 
 export function BoutonIaDestinationVue({ destination, admin, occupe, nonVerifie, onLocal, onGeco }: Props) {
   if (!admin) return null
-  const aide = "Où partent les demandes interactives (chat, rapports, comparatifs). IA GECO = par internet, après confirmation ; l'indexation reste locale."
+  const aide = "Où partent les demandes interactives (chat, rapports, comparatifs). IA GECO = service externe de confiance ; l'indexation reste locale."
   const base = 'px-2 py-0.5 text-[11px] font-bold tracking-wide whitespace-nowrap transition-colors '
     + 'focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-400 disabled:cursor-default'
   return (
@@ -41,7 +40,7 @@ export function BoutonIaDestinationVue({ destination, admin, occupe, nonVerifie,
           <span className="hidden sm:inline">IA </span>LOCAL
         </button>
         <button type="button" aria-pressed={destination === 'geco'} disabled={occupe}
-          title="Passer sur IA GECO (internet) — demande une confirmation"
+          title="Passer sur IA GECO"
           onClick={() => { if (destination !== 'geco') onGeco() }}
           className={clsx(base, destination === 'geco' ? 'bg-amber-200 text-amber-950' : 'text-gray-700 enabled:hover:bg-gray-100')}>
           {occupe ? '…' : <><span className="hidden sm:inline">IA </span>GECO</>}

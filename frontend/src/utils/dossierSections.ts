@@ -107,8 +107,8 @@ export function motifEchecEnregistrement(e: unknown): string {
 export function libelleAnalyse(destination: EtatIa, admin: boolean): { bouton: string; mention: string; internet: boolean } {
   if (destination === 'geco' && admin) {
     return {
-      bouton: 'Analyser (IA GECO — internet)', internet: true,
-      mention: 'Le texte collé part par internet chez GECO, qui ne fait qu\'en extraire les ressources — aucune URL inventée.',
+      bouton: 'Analyser (IA GECO)', internet: true,
+      mention: 'Le texte collé est traité par l\'IA GECO, qui ne fait qu\'en extraire les ressources — aucune URL inventée.',
     }
   }
   return {

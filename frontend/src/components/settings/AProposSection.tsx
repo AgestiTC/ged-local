@@ -20,7 +20,7 @@ export default function AProposSection({ nav }: { nav: ParametresNav }) {
         <p className="text-gray-400">
           <SelonDestination
             local="100% local · Aucune donnée envoyée vers le cloud"
-            geco="IA GECO activée : tes demandes interactives partent par internet chez GECO. L'indexation reste locale."
+            geco="IA GECO activée : tes demandes interactives sont traitées par GECO, service externe de confiance. L'indexation reste locale."
             inconnu="Destination de l'IA (locale ou GECO) en cours de vérification…" />
         </p>
         <div className="flex flex-wrap gap-2 pt-2">

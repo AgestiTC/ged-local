@@ -70,7 +70,7 @@ export default function ChatPanel() {
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 px-3 py-2 border-b border-gray-100 bg-gray-50/60">
         <MessageSquare size={15} className="text-violet-500 shrink-0" />
         <span className="text-sm font-medium text-gray-700">Assistant IA<span className="hidden sm:inline"> — dialogue libre</span></span>
-        {/* Badge de confiance : « 100% local » seulement quand rien ne part chez GECO (sinon « IA GECO — internet »). */}
+        {/* Badge de confiance : « 100% local » seulement quand rien ne part chez GECO (sinon « IA GECO »). */}
         <BadgeIaChat destination={destination} />
         <span className="text-xs text-gray-400 hidden sm:inline">
           {SOUS_TITRE_GED[gedMode]}
@@ -111,7 +111,7 @@ export default function ChatPanel() {
             <select value={model} onChange={e => setModel(e.target.value)}
               className="text-xs border border-gray-200 rounded-md px-1.5 py-1 bg-white max-w-[130px] sm:max-w-[160px]">
               <option value="" title={libelleAuto({ nom: defaut, internet: autoInternet }, { sep: ' · ' })}>
-                {libelleAuto({ nom: defaut, internet: autoInternet }, { sep: ' · ', court: n => n.split(':')[0], internetEnTete: true })}
+                {libelleAuto({ nom: defaut, internet: autoInternet }, { sep: ' · ', court: n => n.split(':')[0] })}
               </option>
               <OptionsModeles modeles={modeles} externes={sansEmbeddings(externes)} />
             </select>

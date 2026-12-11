@@ -523,7 +523,7 @@ export default function ReportsPage() {
       {showModele && <div className="mt-2"><ModelSelector {...infoModeles} /></div>}
       {isCourrier && model.startsWith('geco/') && (
         <p role="alert" className="mt-2 text-xs text-red-700 bg-red-50 border border-red-200 rounded-md px-2.5 py-1.5">
-          Modèle GECO choisi : ce courrier partira par Internet. Revenez sur « Auto » pour le garder en local.
+          Modèle GECO choisi : ce courrier sera traité par l'IA GECO. Revenez sur « Auto » pour le garder en local.
         </p>
       )}
     </Step>

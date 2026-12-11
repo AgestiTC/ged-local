@@ -3,9 +3,9 @@
  */
 import { describe, it, expect } from 'vitest'
 import {
-  badgeConfiance, confirmationBascule, decisionEnvoi, destinationValide, detailServeur, libelleAuto, mentionSidebar,
-  modeleAuto, modeleChatValide, modelesGecoChoisissables, MSG_ENVOI_GECO_ACTIVE, MSG_ENVOI_INCONNU,
-  peutBasculerVersGeco, proposerRepli, sansEmbeddings, texteBandeau,
+  badgeConfiance, destinationValide, detailServeur, libelleAuto, mentionSidebar,
+  modeleAuto, modeleChatValide, modelesGecoChoisissables,
+  peutBasculerVersGeco, proposerRepli, sansEmbeddings,
 } from '../../utils/iaDestination'
 
 describe('destinationValide (contrat strict)', () => {
@@ -48,41 +48,28 @@ describe('libellé « Auto »', () => {
     expect(libelleAuto(a)).toBe('Auto')
     expect(libelleAuto(a, { repli: 'Auto (choix automatique)' })).toBe('Auto (choix automatique)')
   })
-  it('mode GECO : le modèle GECO + mention internet, jamais le modèle local', () => {
+  it('mode GECO : le modèle GECO, sans mention internet, jamais le modèle local', () => {
     const a = modeleAuto({ destination: 'geco', gecoModele: 'geco/gros', defautLocal: 'llama3.1' })
     expect(a).toEqual({ nom: 'geco/gros', internet: true })
     const t = libelleAuto(a)
-    expect(t).toBe('Auto — geco/gros (internet)')
+    expect(t).toBe('Auto — geco/gros')
     expect(t).not.toContain('llama3.1')
   })
-  it('mode GECO sans modèle (incohérent) : dit quand même internet', () => {
-    expect(libelleAuto(modeleAuto({ destination: 'geco', gecoModele: '', defautLocal: 'x' }))).toBe('Auto — GECO (internet)')
+  it('mode GECO sans modèle (incohérent) : dit GECO', () => {
+    expect(libelleAuto(modeleAuto({ destination: 'geco', gecoModele: '', defautLocal: 'x' }))).toBe('Auto — GECO')
   })
   it('état inconnu : aucun modèle affirmé, ni « internet », ni modèle local', () => {
     const a = modeleAuto({ destination: 'inconnu', gecoModele: 'geco/x', defautLocal: 'llama3.1' })
     expect(a).toEqual({ nom: '', internet: false })
     expect(libelleAuto(a)).toBe('Auto')
   })
-  it('« internet » en tête pour les sélecteurs étroits', () => {
-    const a = modeleAuto({ destination: 'geco', gecoModele: 'geco/gros', defautLocal: '' })
-    expect(libelleAuto(a, { sep: ' · ', internetEnTete: true })).toBe('Auto · internet · geco/gros')
+  it('mode GECO, sélecteur étroit : nom court, jamais « internet »', () => {
+    const a = modeleAuto({ destination: 'geco', gecoModele: 'geco/gros:1', defautLocal: '' })
+    expect(libelleAuto(a, { sep: ' · ', court: n => n.split(':')[0] })).toBe('Auto · geco/gros')
   })
   it('nom court et séparateur personnalisés', () => {
     const a = modeleAuto({ destination: 'local', gecoModele: '', defautLocal: 'hf.co/org/Zebre:latest' })
     expect(libelleAuto(a, { sep: ' : ', court: n => n.split('/').pop() ?? n })).toBe('Auto : Zebre:latest')
-  })
-})
-
-describe('texte du bandeau', () => {
-  it("dit internet, le modèle, et que l'indexation reste locale", () => {
-    const t = texteBandeau('geco/gros')
-    expect(t).toContain('IA GECO activée')
-    expect(t).toContain('internet')
-    expect(t).toContain('geco/gros')
-    expect(t).toContain("L'indexation reste locale")
-  })
-  it('sans modèle connu : pas de parenthèse vide', () => {
-    expect(texteBandeau('')).not.toContain('()')
   })
 })
 
@@ -113,28 +100,6 @@ describe('peutBasculerVersGeco', () => {
   })
 })
 
-describe('confirmationBascule', () => {
-  const c = confirmationBascule('geco/gros')
-  const tout = [c.titre, c.envoye, c.jamaisEnvoye, c.modele, c.bandeau].join(' | ')
-  it('dit ce qui part', () => {
-    expect(c.envoye).toMatch(/questions/)
-    expect(c.envoye).toMatch(/documents/)
-    expect(c.envoye).toMatch(/discussion/)
-    expect(c.envoye).toMatch(/rapports/)
-    expect(c.envoye).toMatch(/comparatifs/)
-  })
-  it('dit ce qui ne part jamais', () => {
-    for (const mot of ['indexation', 'enrichissement', 'recherche sémantique', 'images']) expect(c.jamaisEnvoye).toContain(mot)
-  })
-  it('nomme le modèle et le bandeau', () => {
-    expect(c.modele).toContain('geco/gros')
-    expect(c.bandeau).toMatch(/bandeau/)
-  })
-  it('ne prétend jamais que tout reste local', () => {
-    expect(tout).not.toMatch(/100\s?%\s?local/i)
-  })
-})
-
 describe('proposerRepli (point G)', () => {
   const ok = {
     destination: 'local' as const, gecoModele: 'geco/x', admin: true, enCours: false, erreurIaLocale: true,
@@ -156,10 +121,8 @@ describe('badge de confiance', () => {
   it('local : « 100% local »', () => {
     expect(badgeConfiance('local')).toEqual({ local: true, libelle: '100% local' })
   })
-  it('GECO : mention exacte, jamais « 100 % local »', () => {
-    const b = badgeConfiance('geco')
-    expect(b.local).toBe(false)
-    expect(b.libelle).toBe('IA GECO — internet')
+  it('GECO : traitée comme locale, libellé « IA GECO » (jamais « internet », jamais « 100 % local »)', () => {
+    expect(badgeConfiance('geco')).toEqual({ local: true, libelle: 'IA GECO' })
   })
   it('état inconnu : vérification en cours, jamais « 100% local »', () => {
     const b = badgeConfiance('inconnu')
@@ -170,7 +133,7 @@ describe('badge de confiance', () => {
   it('sidebar', () => {
     expect(mentionSidebar('1.2.3', 'local')).toBe('v1.2.3 — 100% local')
     expect(mentionSidebar('', 'local')).toBe('100% local')
-    expect(mentionSidebar('1.2.3', 'geco')).toBe('v1.2.3 — IA GECO — internet')
+    expect(mentionSidebar('1.2.3', 'geco')).toBe('v1.2.3 — IA GECO')
     expect(mentionSidebar('1.2.3', 'geco')).not.toMatch(/100\s?%\s?local/)
   })
 })
@@ -184,21 +147,6 @@ describe('detailServeur', () => {
     expect(detailServeur({ response: { data: {} } })).toBeNull()
     expect(detailServeur({ response: { data: { detail: [{ msg: 'x' }] } } })).toBeNull()
     expect(detailServeur(null)).toBeNull()
-  })
-})
-
-describe('decisionEnvoi (garde partagée avant chaque envoi interactif)', () => {
-  it('ok : on envoie', () => expect(decisionEnvoi('ok', 'local')).toEqual({ autorise: true }))
-  it("changé vers GECO : on n'envoie PAS, message clair", () => {
-    const d = decisionEnvoi('change', 'geco')
-    expect(d).toEqual({ autorise: false, message: MSG_ENVOI_GECO_ACTIVE })
-    expect(MSG_ENVOI_GECO_ACTIVE).toContain("L'IA GECO vient d'être activée")
-    expect(MSG_ENVOI_GECO_ACTIVE).toContain('Renvoyez-la pour confirmer')
-  })
-  it('changé vers local : on envoie (sens sûr)', () => expect(decisionEnvoi('change', 'local')).toEqual({ autorise: true }))
-  it("inconnu : on n'envoie PAS", () => {
-    expect(decisionEnvoi('inconnu', 'local')).toEqual({ autorise: false, message: MSG_ENVOI_INCONNU })
-    expect(MSG_ENVOI_INCONNU).toContain('Impossible de vérifier')
   })
 })
 

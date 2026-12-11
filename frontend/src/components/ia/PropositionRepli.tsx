@@ -1,6 +1,6 @@
 /**
  * PropositionRepli — sous un message du chat dont l'IA locale n'a pas répondu : propose de passer
- * sur IA GECO. N'agit JAMAIS seule : le bouton ouvre la même confirmation que l'en-tête.
+ * sur IA GECO. N'agit JAMAIS seule : le bouton bascule comme celui de l'en-tête.
  */
 import { Globe } from 'lucide-react'
 import { useIaDestinationStore } from '../../stores/iaDestinationStore'
