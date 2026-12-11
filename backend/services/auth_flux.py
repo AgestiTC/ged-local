@@ -30,6 +30,16 @@ from services.session_auth import utc as _utc
 log = get_logger(__name__)
 
 COOKIE_NAVIGATEUR = "matotheque_oidc"   # lie le state au navigateur qui a lancé la connexion
+# Un cookie PAR tentative (`matotheque_oidc_<empreinte du state>`) : deux lancements rapprochés (double
+# clic, deux onglets) ne s'écrasent plus — avec un nom unique, le 2e remplaçait le secret du 1er et le
+# retour du SSO pour le 1er finissait en « etat_invalide » (constaté en prod le 11/12/2026).
+# L'ancien nom unique reste LU (transition : tentative lancée juste avant un déploiement).
+
+
+def nom_cookie_navigateur(state: str) -> str:
+    """Nom du cookie de liaison d'UNE tentative, dérivé du state (jamais le state lui-même)."""
+    return f"{COOKIE_NAVIGATEUR}_{hashlib.sha256(state.encode()).hexdigest()[:16]}"
+
 TENTATIVE_TTL = timedelta(minutes=10)
 
 MAX_TENTATIVES = 200   # connexions en cours simultanées (borne la table face à des appels en boucle)
@@ -105,10 +115,10 @@ def ouvrir_session(db: AsyncSession, user: Utilisateur, now, methode: str) -> st
     return jeton
 
 
-async def demarrer_connexion(db: AsyncSession, ip: str, retour: str) -> tuple[str, str]:
+async def demarrer_connexion(db: AsyncSession, ip: str, retour: str) -> tuple[str, str, str]:
     """
-    Ouvre une tentative de connexion. Renvoie `(url du SSO, secret du navigateur)` : le routeur redirige
-    vers l'URL et pose le secret en cookie. Lève `Indisponible` (503) si le SSO n'est pas configuré ou
+    Ouvre une tentative de connexion. Renvoie `(url du SSO, secret du navigateur, nom du cookie)` : le
+    routeur redirige vers l'URL et pose le secret dans le cookie de CETTE tentative. Lève `Indisponible` (503) si le SSO n'est pas configuré ou
     injoignable, `ErreurMetier` 429 si l'IP (ou la table) a trop de tentatives.
     """
     if not oidc_service.configure():
@@ -148,7 +158,7 @@ async def demarrer_connexion(db: AsyncSession, ip: str, retour: str) -> tuple[st
         "code_challenge": challenge, "code_challenge_method": "S256",
     }
     sep = "&" if "?" in endpoint else "?"
-    return f"{endpoint}{sep}{urlencode(params)}", secret_nav
+    return f"{endpoint}{sep}{urlencode(params)}", secret_nav, nom_cookie_navigateur(state)
 
 
 async def _consommer_tentative(db: AsyncSession, state: str, cookie_nav: str):

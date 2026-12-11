@@ -24,7 +24,7 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy import select
 
 from models.auth import OidcTentative, SessionAuth, Utilisateur
-from services import acces, oidc_service, runtime_config
+from services import acces, auth_flux, oidc_service, runtime_config
 
 # Vraies fonctions réseau, capturées AVANT que la fixture `idp` ne les remplace par des simulacres.
 _VRAI_DISCOVER = oidc_service.discover
@@ -601,8 +601,42 @@ class TestNavigateur:
     async def test_login_pose_cookie_navigateur(self, client, idp):
         r = await client.get("/api/auth/login")
         c = r.headers["set-cookie"].lower()
-        assert "matotheque_oidc=" in c and "httponly" in c and "samesite=lax" in c
+        state = parse_qs(urlparse(r.headers["location"]).query)["state"][0]
+        assert f"{auth_flux.nom_cookie_navigateur(state)}=" in c and "httponly" in c and "samesite=lax" in c
         assert "path=/api/auth" in c and "max-age=600" in c
+        assert state.lower() not in c       # le nom dérive du state sans le révéler
+
+    @pytest.mark.asyncio
+    async def test_deux_lancements_les_deux_aboutissent(self, client, idp):
+        """Double clic / deux onglets : le 2e lancement n'écrase plus la liaison du 1er."""
+        state1 = await _login(client, idp)
+        nonce1 = idp.nonce
+        state2 = await _login(client, idp)
+        idp.nonce = nonce1
+        r1 = await client.get("/api/auth/callback", params={"code": "c", "state": state1})
+        assert _erreur_ou_none(r1) is None
+        assert any(f"{auth_flux.nom_cookie_navigateur(state1)}=" in v and "max-age=0" in v.lower()
+                   for v in r1.headers.get_list("set-cookie"))
+        assert not any(auth_flux.nom_cookie_navigateur(state2) in v for v in r1.headers.get_list("set-cookie"))
+        assert auth_flux.nom_cookie_navigateur(state2) in client.cookies.keys()
+
+    @pytest.mark.asyncio
+    async def test_cookie_de_la_tentative_faux_refuse(self, client, idp):
+        state = await _login(client, idp)
+        client.cookies.clear()
+        r = await client.get("/api/auth/callback", params={"code": "c", "state": state},
+                             headers={"cookie": f"{auth_flux.nom_cookie_navigateur(state)}=secret-d-un-autre-navigateur"})
+        assert _erreur(r) == "etat_invalide" and idp.appels_echange == 0
+
+    @pytest.mark.asyncio
+    async def test_ancien_cookie_unique_encore_accepte(self, client, idp):
+        """Transition : une tentative lancée avant le déploiement porte encore l'ancien nom."""
+        state = await _login(client, idp)
+        secret = client.cookies.get(auth_flux.nom_cookie_navigateur(state))
+        client.cookies.clear()
+        r = await client.get("/api/auth/callback", params={"code": "c", "state": state},
+                             headers={"cookie": f"matotheque_oidc={secret}"})
+        assert _erreur_ou_none(r) is None
 
     @pytest.mark.asyncio
     async def test_callback_sans_cookie_refuse(self, client, idp):
@@ -630,19 +664,19 @@ class TestNavigateur:
     @pytest.mark.asyncio
     async def test_cookie_navigateur_efface_au_callback(self, client, idp):
         r = await _connecter(client, idp)
-        assert any("matotheque_oidc=" in v and "max-age=0" in v.lower()
+        assert any("matotheque_oidc_" in v and "max-age=0" in v.lower()
                    for v in r.headers.get_list("set-cookie"))
         idp.jeton_force = idp.jeton(corrompre=True)
         state = await _login(client, idp)
         r = await client.get("/api/auth/callback", params={"code": "c", "state": state})
         assert _erreur(r) == "jeton_invalide"
-        assert any("matotheque_oidc=" in v and "max-age=0" in v.lower()
+        assert any(f"{auth_flux.nom_cookie_navigateur(state)}=" in v and "max-age=0" in v.lower()
                    for v in r.headers.get_list("set-cookie"))
 
     @pytest.mark.asyncio
     async def test_empreinte_seule_en_base(self, client, idp, db_session):
         r = await client.get("/api/auth/login")
-        secret = r.headers["set-cookie"].split("matotheque_oidc=")[1].split(";")[0]
+        secret = r.headers["set-cookie"].split("=", 1)[1].split(";")[0]
         t = (await db_session.execute(select(OidcTentative))).scalars().one()
         assert t.navigateur == hashlib.sha256(secret.encode()).hexdigest() != secret
 
