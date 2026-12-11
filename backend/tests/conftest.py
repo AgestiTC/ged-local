@@ -6,7 +6,14 @@ pour les services externes (Tika, Ollama).
 """
 
 import asyncio
+import os
 import uuid as _uuid
+
+# Tests HERMÉTIQUES vis-à-vis d'Ollama : sans cela, `ollama_url` vaut http://localhost:11434 et, sur un
+# poste où un vrai Ollama tourne, les tests qui supposent « Ollama injoignable » recevaient la VRAIE liste
+# de modèles (ex. « Le modèle « m » n'est pas installé » → 400). Port 9 local = refus immédiat. Imposé
+# (pas setdefault) : une variable OLLAMA_URL du poste ne doit pas non plus fuir dans les tests.
+os.environ["OLLAMA_URL"] = "http://127.0.0.1:9"
 from unittest.mock import AsyncMock, MagicMock
 
 import pgvector.sqlalchemy as _pgvec
