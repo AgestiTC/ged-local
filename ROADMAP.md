@@ -576,10 +576,10 @@ Déploiement, sauvegardes, journaux, performance, paramètres, cohérence du cod
     du conteneur postgres — vérifié sur base jetable.)* **Épingler `postgresql-client-16`** dans `backend/Dockerfile` (dépôt PGDG) → les dumps auto
     seront en **v16**, restaurables directement par le conteneur postgres (fin du piège v17/v16).
   - **Évolutions sécurité/stockage demandées (user 17/07 soir)** :
-    - [ ] **1 — Chiffrer la sauvegarde** : option « sauvegarde chiffrée » → **demander une passphrase**
+    - [x] *(v1.316.0, 11/12/2026 : phrase jamais stockée — clé publique pour le worker, clé privée chiffrée par la phrase dans chaque fichier ; outil `outils.dechiffrer_sauvegarde`.)* **1 — Chiffrer la sauvegarde** : option « sauvegarde chiffrée » → **demander une passphrase**
       (dump `pg_dump | gpg -c` ou équivalent). La passphrase n'est PAS stockée en clair ; restauration =
       re-saisie. À câbler avec le manuel ET l'auto.
-    - [ ] **2 — Suppression d'une sauvegarde protégée par mot de passe** : bouton « Supprimer » par ligne
+    - [x] *(v1.316.0, 11/12/2026 : la même phrase que le chiffrement sert de garde-fou.)* **2 — Suppression d'une sauvegarde protégée par mot de passe** : bouton « Supprimer » par ligne
       du tableau, **garde-fou = mot de passe** (créer d'abord un **mot de passe de protection des backups**
       dédié). Empêche une suppression accidentelle/malveillante d'un dump.
     - [-] *(SANS OBJET, 02/12/2026 : Proxmox Backup Server sauvegarde chaque nuit le LXC 102 ENTIER, dumps compris, sur le NAS — confirmé par Thomas.)* **3 — Sauvegarder sur le NAS / emplacement réseau** : au-delà de `BACKUP_DIR` (montage LXC),
