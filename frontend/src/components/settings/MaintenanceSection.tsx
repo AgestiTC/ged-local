@@ -3,7 +3,7 @@
  * Extrait de pages/SettingsPage.tsx (plan cohérence-structure, étape 17) : déplacement mécanique, sans changement de comportement.
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { AlertTriangle, Bot, ChevronDown, ChevronRight, Download, FolderOpen, Pause, Play, RefreshCw, Save, Search, Trash2, X, XCircle } from 'lucide-react'
+import { AlertTriangle, Bot, ChevronDown, ChevronRight, Download, FolderOpen, Lock, Pause, Play, RefreshCw, Save, Search, Trash2, X, XCircle } from 'lucide-react'
 import { clsx } from 'clsx'
 import { systemApi, statsApi, documentsApi, sourcesApi, type Source } from '../../api'
 import SmbFolderPicker from '../ged/SmbFolderPicker'
@@ -13,6 +13,7 @@ import { PlageLotsIA } from './PlageLotsIA'
 import { RattrapageNuit } from './RattrapageNuit'
 import { DocumentsEnErreur } from './DocumentsEnErreur'
 import { CategoriesListeFermee } from './CategoriesListeFermee'
+import { ProtectionSauvegardes, SupprimerSauvegarde, useProtectionSauvegardes } from './ProtectionSauvegardes'
 import LoadingSpinner from '../common/LoadingSpinner'
 import CollapsibleSection from '../common/CollapsibleSection'
 import { useJobsStore, jobActif } from '../../stores/jobsStore'
@@ -36,6 +37,7 @@ export default function MaintenanceSection({ ctx, nav }: { ctx: ParametresCtx; n
   const [normalisant, setNormalisant] = useState(false)
   const [showAcronymes, setShowAcronymes] = useState(false)
   const [backuping, setBackuping] = useState(false)
+  const protection = useProtectionSauvegardes()
   const [showBackups, setShowBackups] = useState(false)
 
   const rafraichirCompteurs = useCallback(() => documentsApi.maintenanceCounts().then(setCounts).catch(() => {}), [])
@@ -116,7 +118,7 @@ export default function MaintenanceSection({ ctx, nav }: { ctx: ParametresCtx; n
     setBackuping(true)
     try {
       const r = await systemApi.backupDb()
-      toast.success(`Sauvegarde créée (${formatOctets(r.taille_octets)})`)
+      toast.success(`Sauvegarde ${r.chiffree ? 'chiffrée ' : ''}créée (${formatOctets(r.taille_octets)})`)
       systemApi.listBackups().then(setBackups).catch(() => {})
     } catch (e) {
       toast.error(extractApiError(e))
@@ -571,6 +573,9 @@ export default function MaintenanceSection({ ctx, nav }: { ctx: ParametresCtx; n
           </div>
         </div>
 
+        {/* Phrase de protection : chiffrement + suppression protégée */}
+        <ProtectionSauvegardes etat={protection.etat} recharger={protection.recharger} />
+
         {/* Concurrence du worker (tâches en parallèle) — réglable à chaud */}
         <div className="flex items-center justify-between px-4 py-3 gap-4 border-t border-gray-100">
           <div>
@@ -648,7 +653,9 @@ export default function MaintenanceSection({ ctx, nav }: { ctx: ParametresCtx; n
                       <th className="py-1.5 pr-3 font-medium text-right">Taille</th>
                       <th className="py-1.5 pr-3 font-medium">Date</th>
                       <th className="py-1.5 pr-3 font-medium">Localisation</th>
-                      <th className="py-1.5 font-medium text-right">Télécharger</th>
+                      <th className="py-1.5 pr-3 font-medium">Chiffrée</th>
+                      <th className="py-1.5 pr-3 font-medium text-right">Télécharger</th>
+                      <th className="py-1.5 font-medium text-right"><span className="sr-only">Supprimer</span></th>
                     </tr>
                   </thead>
                   <tbody>
@@ -658,12 +665,19 @@ export default function MaintenanceSection({ ctx, nav }: { ctx: ParametresCtx; n
                         <td className="py-1.5 pr-3 text-right text-gray-600 whitespace-nowrap">{formatOctets(b.taille_octets)}</td>
                         <td className="py-1.5 pr-3 text-gray-500 whitespace-nowrap">{b.date ? new Date(b.date).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : '—'}</td>
                         <td className="py-1.5 pr-3 font-mono text-gray-400 truncate max-w-[14rem]" title={b.dossier}>{b.dossier ?? '—'}</td>
-                        <td className="py-1.5 text-right">
+                        <td className="py-1.5 pr-3 text-gray-600">
+                          {b.chiffree ? <span className="inline-flex items-center gap-1 text-green-700"><Lock size={12} aria-hidden="true" /> oui</span> : 'non'}
+                        </td>
+                        <td className="py-1.5 pr-3 text-right">
                           <a href={systemApi.backupDownloadUrl(b.fichier)} download
                             title="Télécharger cette sauvegarde"
                             className="inline-flex items-center gap-1 text-blue-600 hover:text-blue-800">
                             <Download size={13} /> <span className="hidden sm:inline">Télécharger</span>
                           </a>
+                        </td>
+                        <td className="py-1.5 text-right whitespace-nowrap">
+                          <SupprimerSauvegarde fichier={b.fichier} phraseDefinie={!!protection.etat?.phrase_definie}
+                            onSupprimee={() => systemApi.listBackups().then(setBackups).catch(() => {})} />
                         </td>
                       </tr>
                     ))}

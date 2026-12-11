@@ -6,9 +6,14 @@ Découpé de routers/system.py (plan cohérence-structure, étape 14, lot C) : c
 
 from pathlib import Path
 
-from fastapi import APIRouter, HTTPException, Query
+import asyncio
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, Field
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from config import get_settings
+from database import get_db
 from logger import get_logger
 
 
@@ -42,12 +47,109 @@ async def download_backup(fichier: str):
     from fastapi.responses import FileResponse
     from services import backup
     # Sécurité : refuse tout séparateur de chemin / remontée, n'autorise qu'un .dump du dossier de backups.
-    if "/" in fichier or "\\" in fichier or ".." in fichier or not fichier.endswith(".dump"):
+    try:
+        chemin = backup.chemin_sauvegarde(fichier)
+    except ValueError:
         raise HTTPException(status_code=400, detail="Nom de fichier invalide")
-    chemin = backup.BACKUP_DIR / fichier
     if not chemin.is_file():
         raise HTTPException(status_code=404, detail="Sauvegarde introuvable")
     return FileResponse(str(chemin), filename=fichier, media_type="application/octet-stream")
+
+
+# ─── Phrase de protection des sauvegardes (ROADMAP « Sauvegarde », points 1 et 2) ─────────────
+#
+# Une seule phrase : elle chiffre les sauvegardes (via une paire de clés, voir
+# services/backup_chiffrement.py) et autorise leur suppression. Jamais stockée, jamais journalisée.
+# Les opérations RSA/PBKDF2 (≈ 0,1 à 2 s) passent dans un thread : la boucle de l'API reste libre.
+
+class PhraseIn(BaseModel):
+    phrase: str = Field(min_length=1, max_length=1024)
+    ancienne: str | None = Field(default=None, max_length=1024)
+
+
+class ChiffrementIn(BaseModel):
+    actif: bool
+    phrase: str | None = Field(default=None, max_length=1024)
+
+
+class SuppressionIn(BaseModel):
+    phrase: str = Field(min_length=1, max_length=1024)
+
+
+def _privee() -> str:
+    from services import runtime_config
+    return runtime_config.effective("backup_cle_privee")
+
+
+async def _exiger_phrase(phrase: str | None) -> None:
+    """403 si la phrase ne déverrouille pas la clé ; 409 si aucune phrase n'est encore définie."""
+    from services import backup_chiffrement
+    privee = _privee()
+    if not privee:
+        raise HTTPException(status_code=409, detail="Définis d'abord la phrase de protection des sauvegardes.")
+    if not phrase or not await asyncio.to_thread(backup_chiffrement.verifier_phrase, privee, phrase):
+        log.warning("Phrase de protection des sauvegardes refusée")
+        raise HTTPException(status_code=403, detail="Phrase incorrecte.")
+
+
+@router.get("/system/backup-protection", tags=["Système"])
+async def etat_protection() -> dict:
+    """La phrase est-elle définie ? Le chiffrement est-il actif ? (aucune clé renvoyée)"""
+    from services import backup, backup_chiffrement
+    return {"phrase_definie": bool(_privee()), "chiffrement_actif": backup.cles_chiffrement() is not None,
+            "phrase_min": backup_chiffrement.PHRASE_MIN}
+
+
+@router.post("/system/backup-protection", tags=["Système"])
+async def definir_phrase(body: PhraseIn, db: AsyncSession = Depends(get_db)) -> dict:
+    """Définit la phrase (1re fois), ou la change (`ancienne` exigée). La paire de clés est GARDÉE au
+    changement : les sauvegardes déjà faites se relisent avec la phrase de leur époque."""
+    from services import backup_chiffrement, runtime_config
+    try:
+        backup_chiffrement.valider_phrase(body.phrase)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    privee = _privee()
+    if not privee:
+        publique, nouvelle = await asyncio.to_thread(backup_chiffrement.generer_cles, body.phrase)
+        await runtime_config.set_many(db, {"backup_cle_publique": publique, "backup_cle_privee": nouvelle})
+        log.info("Phrase de protection des sauvegardes définie")
+        return {"ok": True, "phrase_definie": True}
+    await _exiger_phrase(body.ancienne)
+    nouvelle = await asyncio.to_thread(backup_chiffrement.changer_phrase, privee, body.ancienne, body.phrase)
+    await runtime_config.set_many(db, {"backup_cle_privee": nouvelle})
+    log.info("Phrase de protection des sauvegardes changée")
+    return {"ok": True, "phrase_definie": True}
+
+
+@router.post("/system/backup-protection/chiffrement", tags=["Système"])
+async def regler_chiffrement(body: ChiffrementIn, db: AsyncSession = Depends(get_db)) -> dict:
+    """Active le chiffrement (phrase définie requise) ; le COUPER exige la phrase."""
+    from services import runtime_config
+    if body.actif:
+        if not _privee():
+            raise HTTPException(status_code=409, detail="Définis d'abord la phrase de protection des sauvegardes.")
+    else:
+        await _exiger_phrase(body.phrase)
+    await runtime_config.set_many(db, {"backup_chiffre": "true" if body.actif else "false"})
+    log.info("Chiffrement des sauvegardes réglé", actif=body.actif)
+    return {"ok": True, "chiffrement_actif": body.actif}
+
+
+@router.post("/system/backups/{fichier}/supprimer", tags=["Système"])
+async def supprimer_backup(fichier: str, body: SuppressionIn) -> dict:
+    """Supprime UNE sauvegarde, sur présentation de la phrase de protection."""
+    from services import backup
+    try:
+        backup.chemin_sauvegarde(fichier)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Nom de fichier invalide")
+    await _exiger_phrase(body.phrase)
+    try:
+        backup.supprimer(fichier)
+    except FileNotFoundError:
+        raise HTTPException(status_code=404, detail="Sauvegarde introuvable")
+    return {"ok": True}
 
 
 def _tail(path: Path, n: int) -> tuple[list[str], dict]:

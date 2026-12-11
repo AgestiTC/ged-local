@@ -174,6 +174,12 @@ _DEFAULTS = {
     # mensuel | trimestriel | desactive.
     "notif_idees_frequence": lambda: "mensuel",
     "backup_retention": lambda: "8",
+    # Sauvegardes CHIFFRÉES (09/12/2026, services/backup_chiffrement.py) : INTERNES, jamais exposées
+    # ni modifiables par /system/config — elles passent par /system/backups/protection, qui vérifie
+    # la phrase. La phrase elle-même n'est stockée nulle part.
+    "backup_chiffre": lambda: "false",
+    "backup_cle_publique": lambda: "",
+    "backup_cle_privee": lambda: "",
     # Purge AUTOMATIQUE de l'historique des rapports : supprime ceux de plus de N jours (0 = jamais).
     # Appliquée par le worker (une fois par jour). Réglable dans Paramètres.
     "rapports_purge_jours": lambda: "0",
@@ -605,7 +611,7 @@ async def model_candidates(usage: str) -> list[str]:
 
 
 # Clés d'usage interne : stockées comme les autres mais jamais renvoyées par l'API de configuration.
-INTERNAL_KEYS = {"oidc_secret_emetteur"}
+INTERNAL_KEYS = {"oidc_secret_emetteur", "backup_chiffre", "backup_cle_publique", "backup_cle_privee"}
 
 
 def all_effective() -> dict[str, str]:

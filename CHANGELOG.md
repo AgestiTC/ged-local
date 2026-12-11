@@ -6,6 +6,33 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.316.0] — 2026-12-11 — Sauvegardes chiffrées et suppression protégée
+
+### Ajouté
+- **Phrase de protection des sauvegardes** (Paramètres › Maintenance) : une seule phrase, choisie par
+  vous, qui **chiffre** les sauvegardes et **autorise leur suppression**. Elle n'est enregistrée nulle
+  part : notez-la dans votre gestionnaire de mots de passe.
+- **Sauvegardes chiffrées** : une fois activé, chaque sauvegarde (manuelle ou automatique) est chiffrée
+  pendant son écriture — la base en clair ne touche jamais le disque. Le tableau indique les
+  sauvegardes chiffrées (« …-chiffree.dump »).
+- **Supprimer une sauvegarde** : un bouton par ligne du tableau, qui demande la phrase.
+- **Restauration** : `python -m outils.dechiffrer_sauvegarde <fichier> -o /app/storage/restauration.dump`
+  dans le conteneur backend, puis `pg_restore` comme d'habitude. Le fichier et la phrase suffisent,
+  même si la base est perdue.
+
+### Assumé
+- Le worker chiffre la nuit sans connaître la phrase : il n'a qu'une clé PUBLIQUE ; la clé qui relit est
+  elle-même chiffrée par la phrase (et voyage dans chaque sauvegarde).
+- Changer la phrase garde les sauvegardes déjà faites lisibles… avec la phrase de leur époque.
+- Phrase perdue = sauvegardes chiffrées illisibles. Aucune porte dérobée, c'est le but.
+- Couper le chiffrement exige la phrase ; l'activer, non.
+- La purge automatique (« garder N ») supprime toujours sans phrase : c'est un réglage, pas une action.
+- Les sauvegardes déjà présentes restent en clair : seules les nouvelles sont chiffrées.
+
+### Étapes applicatives
+- Dans Paramètres › Maintenance : **définir la phrase**, puis **« Chiffrer les sauvegardes »**. Tant que ce
+  n'est pas fait, rien ne change (sauvegardes en clair, bouton Supprimer grisé).
+
 ## [v1.315.1] — 2026-12-09 — Relecture du plan C (Dossiers dans la GED)
 
 ### Corrigé

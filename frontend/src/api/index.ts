@@ -1802,6 +1802,11 @@ export const videoApi = {
   fichierUrl: (jobId: string) => `${import.meta.env.VITE_API_URL ?? ''}/api/video/${jobId}/fichier`,
 }
 
+/** Une sauvegarde de la base ; `chiffree` = protégée par la phrase (format MATOSAV1). */
+export interface Sauvegarde { fichier: string; taille_octets: number; date: string; dossier?: string; chiffree?: boolean }
+/** État de la phrase de protection des sauvegardes (aucune clé n'est renvoyée). */
+export interface ProtectionSauvegardes { phrase_definie: boolean; chiffrement_actif: boolean; phrase_min: number }
+
 export const systemApi = {
   /**
    * Analyse de l'installation IA. **100 % local** : le backend n'interroge que l'API d'Ollama.
@@ -1950,10 +1955,20 @@ export const systemApi = {
 
   // Sauvegarde de la base (pg_dump) → fichier dans storage/backups/. Long.
   backupDb: () =>
-    apiClientLong.post<{ ok: boolean; fichier: string; taille_octets: number; date: string }>('/system/backup-db').then(r => r.data),
+    apiClientLong.post<{ ok: boolean; fichier: string; taille_octets: number; date: string; chiffree?: boolean }>('/system/backup-db').then(r => r.data),
 
   listBackups: () =>
-    apiClient.get<{ backups: Array<{ fichier: string; taille_octets: number; date: string; dossier?: string }> }>('/system/backups').then(r => r.data.backups),
+    apiClient.get<{ backups: Sauvegarde[] }>('/system/backups').then(r => r.data.backups),
+  // Phrase de protection des sauvegardes : chiffre les sauvegardes et autorise leur suppression.
+  // Jamais stockée côté serveur ; les opérations de clé prennent jusqu'à ~2 s.
+  backupProtection: () =>
+    apiClient.get<ProtectionSauvegardes>('/system/backup-protection').then(r => r.data),
+  definirPhraseBackup: (phrase: string, ancienne?: string) =>
+    apiClientLong.post<{ ok: boolean }>('/system/backup-protection', { phrase, ancienne }).then(r => r.data),
+  reglerChiffrementBackup: (actif: boolean, phrase?: string) =>
+    apiClientLong.post<{ ok: boolean; chiffrement_actif: boolean }>('/system/backup-protection/chiffrement', { actif, phrase }).then(r => r.data),
+  supprimerBackup: (fichier: string, phrase: string) =>
+    apiClientLong.post<{ ok: boolean }>(`/system/backups/${encodeURIComponent(fichier)}/supprimer`, { phrase }).then(r => r.data),
   // URL de téléchargement d'un fichier de sauvegarde (lien direct → proxy).
   backupDownloadUrl: (fichier: string) => {
     const base = import.meta.env.VITE_API_URL ?? ''

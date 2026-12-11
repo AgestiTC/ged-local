@@ -4,7 +4,7 @@
  */
 import { useEffect, useRef, useState } from 'react'
 import { CheckCircle, XCircle } from 'lucide-react'
-import { foldersApi, systemApi, statsApi, promptsApi, templatesApi, documentsApi, type DocumentStats, type ConfigUpdate, type OllamaModel, type ModeleExterne, type ExternesEtat, type AntivirusTableau } from '../../api'
+import { foldersApi, systemApi, statsApi, promptsApi, templatesApi, documentsApi, type DocumentStats, type ConfigUpdate, type OllamaModel, type ModeleExterne, type ExternesEtat, type AntivirusTableau, type Sauvegarde } from '../../api'
 import { useToast } from '../common/Toast'
 import { type DossierSurveille, type PromptPreset, type Template } from '../../types'
 import { apresEnregistrementSecrets } from '../../utils/secretsConfig'
@@ -66,7 +66,7 @@ export function useParametres() {
   const [concIo, setConcIo] = useState('3')            // tâches I/O (réseau/disque) en parallèle
   const [plageLots, setPlageLots] = useState({ debut: '', fin: '' })   // plage des lots IA (vide = toujours)
   const [prewarm, setPrewarm] = useState(true)         // garder le modèle de rapport chaud (prewarm)
-  const [backups, setBackups] = useState<Array<{ fichier: string; taille_octets: number; date: string; dossier?: string }>>([])
+  const [backups, setBackups] = useState<Sauvegarde[]>([])
   const [antivirus, setAntivirus] = useState<AntivirusTableau | null>(null)
   const [antivirusErreur, setAntivirusErreur] = useState(false)
   useEffect(() => {
