@@ -6,6 +6,20 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.317.1] — 2026-12-11 — Connexion par le NAS : plus d'échec sur double clic
+
+### Corrigé
+- **« La connexion n'a pas pu être vérifiée (lien déjà utilisé ou navigateur différent) »** après un
+  double clic sur « Se connecter avec le compte du NAS », ou avec deux onglets ouverts sur la page de
+  connexion. Chaque tentative a maintenant son propre cookie de liaison : le 2e lancement n'écrase
+  plus celui du 1er, et les deux peuvent aboutir.
+
+### Assumé
+- La protection contre la connexion forcée (login CSRF) est intacte : le retour du NAS doit toujours
+  revenir dans le navigateur qui a lancé la connexion.
+- L'ancien cookie unique reste lu pendant la transition (une tentative lancée juste avant la mise à
+  jour aboutit quand même).
+
 ## [v1.317.0] — 2026-12-11 — IA GECO traitée comme locale à l'écran
 
 ### Modifié

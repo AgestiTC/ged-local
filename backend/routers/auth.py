@@ -27,7 +27,7 @@ from logger import get_logger
 from models.auth import JetonApi, SessionAuth, Utilisateur
 from services import acces, audit, auth_flux, cles_acces, jetons_api, oidc_service, runtime_config
 from services.acces import admin_identifie
-from services.auth_flux import COOKIE_NAVIGATEUR, TENTATIVE_TTL, ErreurConnexion
+from services.auth_flux import COOKIE_NAVIGATEUR, TENTATIVE_TTL, ErreurConnexion, nom_cookie_navigateur
 from services.erreurs_metier import ErreurMetier, TropVolumineux
 from services.oidc_service import OidcError
 from services.session_auth import COOKIE, session_valide, utc as _utc, utilisateur_courant
@@ -133,11 +133,11 @@ async def login(request: Request, retour: str = "/", db: AsyncSession = Depends(
 async def _login(request: Request, retour: str, db: AsyncSession):
     """Lit la requête (IP), délègue au flux, rend la redirection vers le SSO et le cookie de liaison."""
     try:
-        url, secret_nav = await auth_flux.demarrer_connexion(db, ip_source(request), retour)
+        url, secret_nav, nom_cookie = await auth_flux.demarrer_connexion(db, ip_source(request), retour)
     except ErreurMetier as e:   # SSO absent / injoignable (503), trop de tentatives (429)
         return JSONResponse({"detail": e.detail}, status_code=e.statut)
     rep = RedirectResponse(url, status_code=302)
-    rep.set_cookie(COOKIE_NAVIGATEUR, secret_nav, max_age=int(TENTATIVE_TTL.total_seconds()), httponly=True,
+    rep.set_cookie(nom_cookie, secret_nav, max_age=int(TENTATIVE_TTL.total_seconds()), httponly=True,
                    samesite="lax", path="/api/auth", secure=_https(request))
     return rep
 
@@ -147,9 +147,11 @@ async def callback(request: Request, code: str = "", state: str = "", error: str
                    db: AsyncSession = Depends(get_db)):
     """Retour du SSO : valide, ouvre la session, pose le cookie. Toute erreur → /?auth_erreur=code."""
     rep = _no_store(await _callback(request, code, state, error, db))
-    # Le cookie de liaison n'a servi qu'une fois : effacé quelle que soit l'issue.
-    rep.delete_cookie(COOKIE_NAVIGATEUR, path="/api/auth", httponly=True, samesite="lax",
-                      secure=_https(request))
+    # Le cookie de liaison n'a servi qu'une fois : effacé quelle que soit l'issue (celui de la tentative,
+    # et l'ancien nom unique s'il traîne). Les cookies des AUTRES tentatives restent : elles peuvent aboutir.
+    noms = [COOKIE_NAVIGATEUR] + ([nom_cookie_navigateur(state)] if state else [])
+    for nom in noms:
+        rep.delete_cookie(nom, path="/api/auth", httponly=True, samesite="lax", secure=_https(request))
     return rep
 
 
@@ -158,10 +160,19 @@ async def _callback(request: Request, code: str, state: str, error: str, db: Asy
     try:
         jeton, retour = await auth_flux.terminer_connexion(
             db, code=code, state=state, error=error,
-            cookie_navigateur=request.cookies.get(COOKIE_NAVIGATEUR, ""))
+            cookie_navigateur=_cookie_de_tentative(request, state))
     except ErreurConnexion as e:
         return _erreur(e.code)
     return _poser_session(request, RedirectResponse(oidc_service.retour_sur(retour), status_code=302), jeton)
+
+
+def _cookie_de_tentative(request: Request, state: str) -> str:
+    """Le secret de liaison de CETTE tentative ; à défaut l'ancien cookie unique (transition)."""
+    if state:
+        propre = request.cookies.get(nom_cookie_navigateur(state), "")
+        if propre:
+            return propre
+    return request.cookies.get(COOKIE_NAVIGATEUR, "")
 
 
 def _poser_session(request: Request, rep, jeton: str):
