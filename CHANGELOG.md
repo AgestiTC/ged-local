@@ -6,6 +6,13 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.317.2] — 2026-12-11 — Tests indépendants de l'Ollama du poste
+
+### Corrigé (interne, aucun changement visible)
+- Les tests du backend n'interrogent plus un Ollama réel : sur un poste où Ollama tourne
+  (`localhost:11434`), 4 tests qui supposent « Ollama injoignable » échouaient (relecture de prompt,
+  comparatif durable). L'adresse d'Ollama est désormais imposée à une adresse muette pendant les tests.
+
 ## [v1.317.1] — 2026-12-11 — Connexion par le NAS : plus d'échec sur double clic
 
 ### Corrigé
