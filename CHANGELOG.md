@@ -6,6 +6,30 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.317.0] — 2026-12-11 — IA GECO traitée comme locale à l'écran
+
+### Modifié
+- **IA GECO = service externe de confiance**, traité comme l'IA locale dans l'interface (décision
+  de Thomas, 11/12/2026). Le libellé « IA GECO » reste partout où l'IA est nommée.
+- **Bascule directe** : cliquer sur « IA GECO » (en-tête, Paramètres, proposition du chat) bascule
+  tout de suite, sans fenêtre de confirmation.
+- **Plus de bandeau** jaune « IA GECO activée » en haut des pages.
+- **Plus de blocage avant envoi** : une demande n'est plus refusée parce que GECO vient d'être
+  activée ou que la destination n'a pas pu être relue.
+- **Badges** : « IA GECO » (bouclier) au lieu de « IA GECO — internet » (sous « Matothèque », dans la
+  discussion) ; « Auto — geco/… » sans « (internet) » dans les listes de modèles ; bouton « Analyser
+  (IA GECO) » dans les Dossiers.
+
+### Assumé
+- Les échanges avec GECO passent toujours par internet : seule *Paramètres › Demandes Mise à jour
+  internet* le rappelle encore.
+- Les verrous du serveur ne changent pas : GECO reste réservée à l'administrateur et aux demandes
+  interactives (jamais l'indexation, l'enrichissement ni les traitements de nuit).
+- Le « second avis GECO » d'un scan de santé ou confidentiel garde son accord à part : il porte sur
+  la confidentialité du papier, pas sur la sortie internet.
+
+---
+
 ## [v1.316.0] — 2026-12-11 — Sauvegardes chiffrées et suppression protégée
 
 ### Ajouté

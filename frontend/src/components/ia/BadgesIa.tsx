@@ -1,6 +1,6 @@
 /**
- * Mentions de confiance qui suivent la destination de l'IA : « 100% local » ne s'affiche que quand
- * rien ne part chez GECO. Les autres « 100 % local » de l'appli (transcription, notifications,
+ * Mentions de confiance qui suivent la destination de l'IA : « 100% local » (Ollama) ou « IA GECO »
+ * (externe de confiance, traitée comme locale depuis le 11/12/2026 : bouclier, pas de mention internet). Les autres « 100 % local » de l'appli (transcription, notifications,
  * vidéo…) concernent d'autres fonctions et ne changent pas.
  */
 import { Globe, ShieldCheck } from 'lucide-react'
@@ -18,9 +18,9 @@ export function BadgeIaChat({ destination }: { destination: EtatIa }) {
   }
   if (destination === 'geco') {
     return (
-      <span title="Les demandes de ce chat partent par internet chez GECO (IA externe). L'indexation de vos documents reste locale."
+      <span title="Les demandes de ce chat sont traitées par l'IA GECO, service externe de confiance. L'indexation de vos documents reste locale."
         className="flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-300 whitespace-nowrap cursor-help">
-        <Globe size={11} /> {badgeConfiance('geco').libelle}
+        <ShieldCheck size={11} /> {badgeConfiance('geco').libelle}
       </span>
     )
   }
@@ -45,7 +45,7 @@ export function PhraseVideChat({ destination }: { destination: EtatIa }) {
   if (destination === 'geco') {
     return (
       <p className="flex items-center gap-1.5 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-full px-3 py-1">
-        <Globe size={13} /> {badgeConfiance('geco').libelle} — tes questions et les documents joints partent chez GECO.
+        <ShieldCheck size={13} /> {badgeConfiance('geco').libelle} — service externe de confiance.
       </p>
     )
   }

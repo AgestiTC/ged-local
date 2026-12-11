@@ -87,10 +87,11 @@ describe('renommer un dossier', () => {
 })
 
 describe('bouton « Analyser »', () => {
-  it('administrateur en mode GECO : annonce internet', () => {
+  it('administrateur en mode GECO : annonce l\'IA GECO, sans « internet »', () => {
     const l = libelleAnalyse('geco', true)
     expect(l.internet).toBe(true)
-    expect(l.bouton).toBe('Analyser (IA GECO — internet)')
+    expect(l.bouton).toBe('Analyser (IA GECO)')
+    expect(l.mention).not.toContain('internet')
     expect(l.mention).toContain('GECO')
   })
   it('non-administrateur en mode GECO : le serveur reste local, l\'écran aussi', () => {

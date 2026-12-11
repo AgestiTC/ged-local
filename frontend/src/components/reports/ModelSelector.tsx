@@ -71,7 +71,7 @@ function ModelReadyBadge() {
 
 export default function ModelSelector({ modeles, externes, defaut, autoInternet, loading, erreur, restreint, recharger }: Modeles) {
   const { model, setModel } = useReportStore()
-  // « Auto » dit où partira la demande : le modèle GECO + « internet » quand le bouton est sur IA GECO.
+  // « Auto » dit où partira la demande : le modèle GECO quand le bouton est sur IA GECO.
   const auto = { nom: defaut, internet: autoInternet }
   // Le modèle choisi reste listé même s'il est d'embeddings (sinon la liste afficherait autre chose) : cf. `filtre`.
 

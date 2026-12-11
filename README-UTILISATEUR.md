@@ -82,8 +82,10 @@ l'administrateur chez GECO, une IA externe, par Internet.
 
 **À l'usage :**
 
-- Cliquer sur **IA GECO** ouvre une confirmation qui dit ce qui partira. Tant que le bouton est
-  sur GECO, un **bandeau** reste affiché sur toutes les pages, avec « Revenir à l'IA locale ».
+- Depuis le 11/12/2026, GECO est un **service externe de confiance** traité comme l'IA locale :
+  cliquer sur **IA GECO** bascule tout de suite, sans confirmation ni bandeau. Le badge sous
+  « Matothèque » et celui de la discussion disent alors « IA GECO » (au lieu de « 100% local »).
+  Les échanges passent toujours par internet, ce que rappelle *Paramètres › Demandes Mise à jour internet*.
 - **Ce qui part** : tes questions, et les extraits ou documents joints à une discussion, un
   rapport, un comparatif, un regroupement, une présentation.
 - **Ce qui ne part jamais** : l'indexation, l'enrichissement, la recherche sémantique, la lecture

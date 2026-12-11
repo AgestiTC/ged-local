@@ -1,10 +1,12 @@
 /**
  * Bouton « IA LOCAL / IA GECO » — décisions pures (plan-liste-modeles, étape 5b)
  * ==============================================================================
- * « MATO » = IA locale (Ollama), « GECO » = IA externe, par INTERNET. Un réglage global
+ * « MATO » = IA locale (Ollama), « GECO » = IA externe DE CONFIANCE. Depuis le 11/12/2026 (Thomas),
+ * GECO est traitée COMME LOCALE à l'écran : ni « internet », ni bandeau, ni confirmation de bascule,
+ * ni blocage avant envoi — seul le libellé « IA GECO » la distingue. Un réglage global
  * (`ia_destination`) dit où partent les demandes INTERACTIVES (chat, rapports, comparatifs…) en
- * « Auto » ; les traitements de fond restent locaux. Le serveur est la seule barrière : ce module
- * ne décide que de ce qu'on AFFICHE et de ce qu'on propose. Aucun état, aucun effet de bord.
+ * « Auto » ; les traitements de fond restent locaux. Le serveur est la seule barrière (admin seul,
+ * interactif seul — inchangé) : ce module ne décide que de ce qu'on AFFICHE. Aucun état, aucun effet de bord.
  */
 
 export type IaDestination = 'local' | 'geco'
@@ -53,32 +55,22 @@ export interface OptionsLibelleAuto {
   sep?: string                    // séparateur entre « Auto » et le modèle (défaut « — »)
   court?: (nom: string) => string // nom raccourci pour les colonnes étroites
   repli?: string                  // texte quand aucun modèle n'est connu (non-admin en mode local)
-  internetEnTete?: boolean        // « Auto · internet · geco/… » : le mot « internet » n'est jamais tronqué
 }
 
 export function libelleAuto(auto: { nom: string; internet: boolean }, o: OptionsLibelleAuto = {}): string {
   const sep = o.sep ?? ' — '
-  if (auto.internet) {
-    const nom = auto.nom ? (o.court ? o.court(auto.nom) : auto.nom) : 'GECO'
-    return o.internetEnTete ? `Auto${sep}internet${sep}${nom}` : `Auto${sep}${nom} (internet)`
-  }
+  if (auto.internet) return `Auto${sep}${auto.nom ? (o.court ? o.court(auto.nom) : auto.nom) : 'GECO'}`
   if (!auto.nom) return o.repli ?? 'Auto'
   return `Auto${sep}${o.court ? o.court(auto.nom) : auto.nom}`
 }
 
-// ─── Bandeau, badges ─────────────────────────────────────────────────────────
+// ─── Badges ──────────────────────────────────────────────────────────────────
 
-export function texteBandeau(gecoModele: string): string {
-  const modele = gecoModele ? ` (modèle ${gecoModele})` : ''
-  return `IA GECO activée — les demandes interactives partent par internet chez GECO${modele}. `
-    + "L'indexation reste locale."
-}
-
-/** Badge de confiance du chat : « 100% local » SEULEMENT quand rien ne part chez GECO. */
+/** Badge de confiance : « 100% local » (Ollama) ou « IA GECO » (externe de confiance, sans mention internet). */
 export function badgeConfiance(destination: EtatIa): { local: boolean; libelle: string } {
   if (destination === 'inconnu') return { local: false, libelle: 'IA : vérification en cours…' }
   return destination === 'geco'
-    ? { local: false, libelle: 'IA GECO — internet' }
+    ? { local: true, libelle: 'IA GECO' }
     : { local: true, libelle: '100% local' }
 }
 
@@ -122,26 +114,10 @@ export function peutBasculerVersGeco(e: {
   return { ok: true }
 }
 
-/** Contenu de la confirmation (même fenêtre que les autres sorties internet du projet). */
-export function confirmationBascule(gecoModele: string): {
-  titre: string; envoye: string; jamaisEnvoye: string; modele: string; bandeau: string
-} {
-  return {
-    titre: "Passer sur l'IA GECO (internet)",
-    envoye: 'Partiront par internet chez GECO : vos questions, ainsi que les extraits et documents joints aux demandes '
-      + 'interactives (discussion, rapports, comparatifs…).',
-    jamaisEnvoye: "Ne partent jamais : l'indexation, l'enrichissement, la recherche sémantique et la lecture d'images "
-      + 'restent sur votre serveur.',
-    modele: `Modèle utilisé : ${gecoModele}.`,
-    bandeau: "Un bandeau restera affiché sur toutes les pages tant que l'IA GECO est activée.",
-  }
-}
-
 /**
  * Faut-il proposer « passer sur IA GECO ? » sous un message du chat ? Seulement quand l'échec vient de l'IA
  * locale (champ structuré posé par le store), que le bouton est sur LOCAL (lu et confirmé), qu'un modèle GECO
- * est configuré et que l'utilisateur est admin. Jamais de bascule automatique : la proposition ouvre la
- * même confirmation.
+ * est configuré et que l'utilisateur est admin. Jamais de bascule automatique : la proposition attend un clic.
  */
 export function proposerRepli(e: {
   destination: EtatIa; gecoModele: string; admin: boolean; enCours: boolean; erreurIaLocale: boolean
@@ -150,28 +126,10 @@ export function proposerRepli(e: {
   return e.erreurIaLocale
 }
 
-// ─── Garde avant envoi ───────────────────────────────────────────────────────
+// ─── Relecture ───────────────────────────────────────────────────────────────
 
-export const MSG_ENVOI_GECO_ACTIVE =
-  "L'IA GECO vient d'être activée : cette demande partirait par internet chez GECO. Renvoyez-la pour confirmer."
-export const MSG_ENVOI_INCONNU =
-  'Impossible de vérifier où part la demande (IA locale ou IA GECO). Réessayez.'
-
+/** Résultat d'une relecture forcée de la destination (sert à attendre la 1re lecture avant une bascule). */
 export type VerdictVerification = 'ok' | 'change' | 'inconnu'
-
-/**
- * Que faire d'une relecture faite juste avant l'envoi ? `destinationApres` = état du store APRÈS la relecture.
- * ok → envoyer · change vers GECO → NE PAS envoyer (rien ne doit partir sur internet sans que l'utilisateur
- * l'ait vu) · change vers local → envoyer (sens sûr) · inconnu → NE PAS envoyer.
- */
-export function decisionEnvoi(verdict: VerdictVerification, destinationApres: EtatIa):
-  { autorise: true } | { autorise: false; message: string } {
-  if (verdict === 'ok') return { autorise: true }
-  if (verdict === 'inconnu') return { autorise: false, message: MSG_ENVOI_INCONNU }
-  return destinationApres === 'geco'
-    ? { autorise: false, message: MSG_ENVOI_GECO_ACTIVE }
-    : { autorise: true }
-}
 
 // ─── Sélecteurs ──────────────────────────────────────────────────────────────
 

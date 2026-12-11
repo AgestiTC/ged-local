@@ -44,8 +44,8 @@ export function ReglageIaGeco({ externes, externesEtat }: Props) {
         <BoutonIaDestination listeDisponible={disponible} />
       </div>
       <p className="text-[11px] text-gray-400 ml-6">
-        Le bouton « IA LOCAL / IA GECO » (aussi dans l'en-tête) envoie les demandes interactives chez GECO, par
-        internet, après confirmation. Les modèles d'embeddings ne sont jamais proposés.
+        Le bouton « IA LOCAL / IA GECO » (aussi dans l'en-tête) envoie les demandes interactives à l'IA GECO,
+        service externe de confiance. Les modèles d'embeddings ne sont jamais proposés.
       </p>
     </div>
   )
@@ -56,11 +56,11 @@ export function EntreeInternetIaGeco({ externesEtat }: { externesEtat: ExternesE
   return (
     <div className="flex items-center justify-between px-4 py-3 gap-4">
       <div>
-        <p className="text-sm font-medium text-gray-700">IA GECO — demandes interactives par internet</p>
+        <p className="text-sm font-medium text-gray-700">IA GECO — service externe de confiance</p>
         <p className="text-xs text-gray-400 mt-0.5">
-          Une fois activée (et confirmée), la discussion, les rapports
-          et les comparatifs envoient <strong>vos questions, extraits et documents joints</strong> chez GECO, tant que
-          le bandeau « IA GECO activée » est affiché. L'indexation, l'enrichissement, la recherche sémantique et la
+          GECO est traitée comme l'IA locale dans l'application, mais ses échanges passent par internet : une fois
+          activée, la discussion, les rapports et les comparatifs envoient <strong>vos questions, extraits et documents
+          joints</strong> chez GECO, tant que le bouton est sur « IA GECO ». L'indexation, l'enrichissement, la recherche sémantique et la
           lecture d'images ne partent <strong>jamais</strong>.
         </p>
       </div>

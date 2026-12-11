@@ -32,13 +32,14 @@ describe('OptionsModeles', () => {
   it('option désactivée quand selectionnable === false, avec la mention', () => {
     const o = rendre({ modeles: [], externes: [geco('g', false)] }).querySelector('option')!
     expect(o.disabled).toBe(true)
-    expect(o.textContent).toContain('internet — réservé au mode IA GECO')
+    expect(o.textContent).toContain('réservé au mode IA GECO')
+    expect(o.textContent).not.toContain('internet')
   })
 
-  it('option GECO activée quand selectionnable === true, mention « internet »', () => {
+  it('option GECO activée quand selectionnable === true, sans mention « internet »', () => {
     const o = rendre({ modeles: [], externes: [geco('g', true)] }).querySelector('option')!
     expect(o.disabled).toBe(false)
-    expect(o.textContent).toContain('internet')
+    expect(o.textContent).toBe('g')
     expect(o.textContent).not.toContain('réservé au mode IA GECO')
   })
 
@@ -58,9 +59,9 @@ describe('OptionsModeles', () => {
     expect(o.textContent).toBe('« x »')
   })
 
-  it('libellé personnalisé : réservé aux modèles installés, un externe garde son nom + mention', () => {
+  it('libellé personnalisé : réservé aux modèles installés, un externe garde son nom', () => {
     const s = rendre({ modeles: [mato('x')], externes: [geco('g', true)], libelle: m => m.name.toUpperCase() })
-    expect([...s.querySelectorAll('option')].map(o => o.textContent)).toEqual(['g · internet', 'X'])
+    expect([...s.querySelectorAll('option')].map(o => o.textContent)).toEqual(['g', 'X'])
   })
 
   it('filtre : les modèles écartés disparaissent, et un groupe vidé aussi', () => {
