@@ -18,6 +18,14 @@ version majeure que le serveur : un dump récent se restaure par le conteneur *p
 
 (les WARNING `already exists` / `unrecognized parameter transaction_timeout` sont cosmétiques ;
 pg_restore continue).
+
+SAUVEGARDE CHIFFRÉE (`…-chiffree.dump`, depuis la v1.316.0) : la déchiffrer d'abord, avec la phrase
+de protection (le fichier se suffit à lui-même, la base peut être perdue) :
+
+    docker compose exec -it backend python -m outils.dechiffrer_sauvegarde \
+        /app/storage/backups/<sauvegarde>-chiffree.dump -o /app/storage/restauration.dump
+
+puis restaurer `restauration.dump` comme ci-dessus, et le supprimer ensuite (il est en clair).
 """
 import asyncio
 import contextlib
@@ -36,6 +44,7 @@ from urllib.parse import unquote
 
 from config import get_settings
 from logger import get_logger
+from services.backup_chiffrement import est_chiffree
 
 settings = get_settings()
 log = get_logger(__name__)
@@ -49,10 +58,23 @@ BACKUP_DIR = Path("/app/storage/backups")
 TABLES_RECONSTRUCTIBLES = ("inv_entrees", "inv_instantanes", "inv_envoi_dossiers", "mail_corps")
 
 
-def arguments_pg_dump(host: str, port: str, user: str, db: str, dest: str) -> list[str]:
-    """La ligne de commande de pg_dump. Fonction PURE (le mot de passe passe par PGPASSWORD)."""
+def arguments_pg_dump(host: str, port: str, user: str, db: str, dest: str | None) -> list[str]:
+    """La ligne de commande de pg_dump. Fonction PURE (le mot de passe passe par PGPASSWORD).
+    `dest` None = sur la sortie standard (sauvegarde chiffrée : le clair ne touche jamais le disque)."""
     exclusions = [f"--exclude-table-data={t}" for t in TABLES_RECONSTRUCTIBLES]
-    return ["pg_dump", "-h", host, "-p", port, "-U", user, "-d", db, "-Fc", *exclusions, "-f", dest]
+    sortie = ["-f", dest] if dest else []
+    return ["pg_dump", "-h", host, "-p", port, "-U", user, "-d", db, "-Fc", *exclusions, *sortie]
+
+
+def cles_chiffrement() -> tuple[str, str] | None:
+    """(clé publique, clé privée chiffrée) si le chiffrement des sauvegardes est ACTIF, sinon None.
+    Voir services/backup_chiffrement.py : la phrase n'est jamais stockée, la clé publique suffit."""
+    from services import runtime_config
+    if not runtime_config.est_actif(runtime_config.effective("backup_chiffre")):
+        return None
+    publique = runtime_config.effective("backup_cle_publique")
+    privee = runtime_config.effective("backup_cle_privee")
+    return (publique, privee) if publique and privee else None
 
 
 def _conn() -> tuple[str, str, str, str, str]:
@@ -157,14 +179,20 @@ async def _dump_sous_verrou() -> dict:
 
     user, pwd, host, port, db = _conn()
     ts = datetime.now(tz=timezone.utc).strftime("%Y%m%d-%H%M%S")
-    dest = BACKUP_DIR / f"matotheque-{ts}.dump"
-    partiel = BACKUP_DIR / f"matotheque-{ts}{SUFFIXE_PARTIEL}"
+    cles = cles_chiffrement()
+    nom = f"matotheque-{ts}-chiffree" if cles else f"matotheque-{ts}"
+    dest = BACKUP_DIR / f"{nom}.dump"
+    partiel = BACKUP_DIR / f"{nom}{SUFFIXE_PARTIEL}"
     env = {**os.environ, "PGPASSWORD": pwd}
     proc = await asyncio.create_subprocess_exec(
-        *arguments_pg_dump(host, port, user, db, str(partiel)),
+        *arguments_pg_dump(host, port, user, db, None if cles else str(partiel)),
         env=env, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
     )
-    _, err = await proc.communicate()
+    try:
+        err = await (_chiffrer_flux(proc, partiel, *cles) if cles else _attendre(proc))
+    except Exception:
+        partiel.unlink(missing_ok=True)
+        raise
     if proc.returncode != 0:
         # Ne JAMAIS laisser un fichier tronqué/0 octet derrière soi (il polluait la liste et
         # faisait croire à une sauvegarde existante).
@@ -172,8 +200,42 @@ async def _dump_sous_verrou() -> dict:
         raise RuntimeError((err or b"").decode(errors="replace")[:400] or "pg_dump a échoué")
     os.replace(partiel, dest)                     # atomique : un `.dump` est TOUJOURS complet
     taille = dest.stat().st_size
-    log.info("Sauvegarde base créée", fichier=dest.name, octets=taille, libre_apres=espace_libre())
-    return {"fichier": dest.name, "taille_octets": taille, "date": ts}
+    log.info("Sauvegarde base créée", fichier=dest.name, octets=taille, chiffree=bool(cles),
+             libre_apres=espace_libre())
+    return {"fichier": dest.name, "taille_octets": taille, "date": ts, "chiffree": bool(cles)}
+
+
+async def _attendre(proc) -> bytes:
+    _, err = await proc.communicate()
+    return err or b""
+
+
+async def _chiffrer_flux(proc, partiel: Path, publique: str, privee: str) -> bytes:
+    """Lit pg_dump sur sa sortie standard et l'écrit CHIFFRÉ dans `partiel`, bloc par bloc.
+    La sortie d'erreur est lue en parallèle : un pg_dump bavard bloquerait sinon sur un tuyau plein."""
+    from services.backup_chiffrement import TAILLE_BLOC, Chiffreur
+
+    async def erreurs() -> bytes:
+        return await proc.stderr.read() if proc.stderr else b""
+
+    tache_err = asyncio.ensure_future(erreurs())
+    try:
+        with open(partiel, "wb") as f:
+            chiffreur = Chiffreur(publique, privee, f)
+            while True:
+                morceau = await proc.stdout.read(TAILLE_BLOC)
+                if not morceau:
+                    break
+                chiffreur.ecrire(morceau)
+            chiffreur.terminer()
+        await proc.wait()
+    except BaseException:
+        if proc.returncode is None:
+            with contextlib.suppress(ProcessLookupError):
+                proc.kill()
+        tache_err.cancel()
+        raise
+    return await tache_err
 
 
 def liste() -> list[dict]:
@@ -186,11 +248,28 @@ def liste() -> list[dict]:
         st = f.stat()
         out.append({
             "fichier": f.name,
+            "chiffree": est_chiffree(f),
             "taille_octets": st.st_size,
             "dossier": dossier,
             "date": datetime.fromtimestamp(st.st_mtime, tz=timezone.utc).isoformat(),
         })
     return out
+
+
+def chemin_sauvegarde(fichier: str) -> Path:
+    """Le chemin d'une sauvegarde d'après son NOM seul (anti-traversée) ; ValueError sinon."""
+    if not fichier or "/" in fichier or "\\" in fichier or ".." in fichier or not fichier.endswith(".dump"):
+        raise ValueError("Nom de fichier invalide")
+    return BACKUP_DIR / fichier
+
+
+def supprimer(fichier: str) -> None:
+    """Supprime UNE sauvegarde (la phrase a été vérifiée par l'appelant). FileNotFoundError si absente."""
+    chemin = chemin_sauvegarde(fichier)
+    if not chemin.is_file():
+        raise FileNotFoundError(fichier)
+    chemin.unlink()
+    log.warning("Sauvegarde supprimée à la main", fichier=fichier)
 
 
 def prune(garder: int) -> int:
