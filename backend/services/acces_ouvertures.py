@@ -76,6 +76,14 @@ async def ouvertures_de(db: AsyncSession, utilisateur_id: uuid.UUID) -> list[Acc
                                   .order_by(AccesOuverture.type, AccesOuverture.valeur))).scalars().all())
 
 
+async def noms_des_documents(db: AsyncSession, ouvertures: list[AccesOuverture]) -> dict[str, str]:
+    """{identifiant: nom} des documents ouverts un par un (l'écran les nomme)."""
+    ids = [uuid.UUID(o.valeur) for o in ouvertures if o.type == "document"]
+    if not ids:
+        return {}
+    return {str(i): n for i, n in (await db.execute(select(Document.id, Document.nom).where(Document.id.in_(ids)))).all()}
+
+
 async def _existante(db: AsyncSession, utilisateur_id: uuid.UUID, type_: str, valeur: str) -> AccesOuverture | None:
     return (await db.execute(select(AccesOuverture).where(
         AccesOuverture.utilisateur_id == utilisateur_id, AccesOuverture.type == type_,

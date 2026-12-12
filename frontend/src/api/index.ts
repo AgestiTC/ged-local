@@ -3308,13 +3308,25 @@ export interface PersonneAuth {
   identifiant: string | null
   nom: string | null
   email: string | null
-  role: 'admin' | 'utilisateur'
+  role: 'admin' | 'utilisateur' | 'enfant'
   groupes: string[]
   bloque: boolean
   premiere_connexion: string | null
   derniere_connexion: string | null
   sessions: number
 }
+
+/** Ce qui est ouvert à une personne non administratrice (plan accès par dossier) : sans ouverture, rien. */
+export type TypeOuverture = 'dossier' | 'categorie' | 'document'
+export interface OuvertureAcces { id: string; type: TypeOuverture; valeur: string; cree_par: string | null; cree_le: string | null; /** Document seulement : son nom (null s'il a disparu de la GED). */ nom?: string | null }
+export interface AccesPersonne {
+  role: PersonneAuth['role']
+  voit_tout: boolean
+  ouvertures: OuvertureAcces[]
+  apercu: { documents: number; detail: { type: TypeOuverture; valeur: string; documents: number }[] }
+}
+/** Une personne face à UN document : partagé directement (`ouverture_id`), ou déjà visible par son dossier / sa catégorie. */
+export interface PartagePersonne { id: string; nom: string | null; role: PersonneAuth['role']; bloque: boolean; ouverture_id: string | null; par_regle: boolean }
 
 export interface JetonAutomate {
   id: string
@@ -3350,6 +3362,14 @@ export const authApi = {
     apiClient.post<{ sessions_supprimees: number }>(`/auth/utilisateurs/${id}/deconnecter`).then(r => r.data),
   bloquer: (id: string, bloque: boolean) =>
     apiClient.post<{ bloque: boolean; sessions_supprimees: number }>(`/auth/utilisateurs/${id}/bloquer`, { bloque }).then(r => r.data),
+  // Ce qu'une personne voit, et « Partager avec… » d'un document
+  acces: (id: string) => apiClient.get<AccesPersonne>(`/auth/utilisateurs/${id}/acces`).then(r => r.data),
+  ouvrirAcces: (id: string, type: TypeOuverture, valeur: string) =>
+    apiClient.post<OuvertureAcces>(`/auth/utilisateurs/${id}/acces`, { type, valeur }).then(r => r.data),
+  fermerAcces: (id: string, ouvertureId: string) =>
+    apiClient.delete<{ ferme: string }>(`/auth/utilisateurs/${id}/acces/${ouvertureId}`).then(r => r.data),
+  partages: (documentId: string) =>
+    apiClient.get<{ personnes: PartagePersonne[] }>(`/auth/utilisateurs/partages/${documentId}`).then(r => r.data.personnes),
   // Jetons d'automates (étape 4) — le jeton en clair n'est rendu QU'À la création.
   jetons: () => apiClient.get<{ jetons: JetonAutomate[] }>('/auth/jetons').then(r => r.data.jetons),
   creerJeton: (corps: NouveauJeton) =>

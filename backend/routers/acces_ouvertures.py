@@ -57,7 +57,8 @@ async def lire_acces(utilisateur_id: UUID, response: Response, _: Utilisateur = 
     response.headers["Cache-Control"] = "no-store"
     u = await _personne(db, utilisateur_id)
     lignes = await ao.ouvertures_de(db, u.id)
-    return {"role": u.role, "voit_tout": u.role == ADMIN, "ouvertures": [_json(o) for o in lignes],
+    noms = await ao.noms_des_documents(db, lignes)
+    return {"role": u.role, "voit_tout": u.role == ADMIN, "ouvertures": [{**_json(o), "nom": noms.get(o.valeur)} for o in lignes],
             "apercu": await ao.apercu(db, [ao.Ouverture(o.type, o.valeur) for o in lignes])}
 
 
