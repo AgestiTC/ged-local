@@ -63,18 +63,32 @@ requête d'un utilisateur ou d'un enfant ────────────→
   l'explorateur (maquette A), catégories dans la liste des catégories, aperçu chiffré.
 - Sans effet sur la sécurité tant que l'étape 3 n'est pas livrée (voir « Ordre de mise en service »).
 
-### Étape 3 — Le filtre dans la base (RLS)
-- Au démarrage : rôle `matotheque_lecteur`, droits sur les tables, fonction
-  `matotheque_doc_visible`, politiques sur les six tables, `ENABLE ROW LEVEL SECURITY`.
-- `database.py` : à chaque début de transaction (`after_begin`), si la requête vient d'un
-  utilisateur ou d'un enfant, `SET LOCAL ROLE matotheque_lecteur` et `set_config(...)`.
-  Le middleware d'accès pose la personne dans un `ContextVar`.
-- Recherche sémantique : la politique filtre APRÈS l'index HNSW ; on élargit le nombre de voisins
-  demandés pour un non-administrateur, pour garder des résultats.
-- **Tests sur vrai PostgreSQL** (`PG_TEST_DATABASE_URL`) : un utilisateur sans ouverture ne voit
-  rien (liste, fiche, texte, recherche plein texte et sémantique, versions, faits) ; dossier
-  ouvert → ses documents seulement ; catégorie ouverte → où qu'ils soient ; admin et worker → tout.
-  Mesure des temps sur une base de la taille de la prod.
+### Étape 3 — Le filtre dans la base (RLS) — ✅ faite le 12/12 (branche, pas encore livrée)
+- Au démarrage (`services/acces_base.installer`, fin de `init_db`) : rôle `matotheque_lecteur`
+  (NOLOGIN, NOBYPASSRLS), droits sur toutes les tables, fonction `matotheque_docs_visibles()`,
+  politiques **versionnées** (`matotheque_visibilite_v1` ; un changement de condition = un nouveau
+  suffixe, les anciennes sont retirées seules) sur documents, metadonnees_ia, embeddings, versions,
+  faits_documents, document_links — et acces_ouvertures (chacun ne lit que les siennes). Puis
+  **vérification** : sans elle, les personnes non administratrices reçoivent 503 (fermé par défaut).
+- `database.py` : écouteur `after_begin` ; le middleware pose la personne dans un `ContextVar`
+  (utilisateur ou enfant, jamais un jeton ni un admin) → `SET LOCAL ROLE` + `set_config(…, true)`.
+- **Forme des politiques, imposée par la mesure** (500 000 fiches, base jetable) : une condition
+  évaluée ligne par ligne (fonction, EXISTS corrélé) coûtait **2 à 33 s** par page. La forme
+  retenue — `id IN (SELECT matotheque_docs_visibles())`, ensemble calculé une fois par requête par
+  l'index du chemin, `ROWS 1000` pour obtenir un sous-plan haché — donne **0,03 à 0,26 s**, comme
+  l'admin ; pire cas mesuré (la moitié de la GED ouverte) : 1,3 à 1,8 s.
+- Le total de la liste n'utilise plus l'estimation du planificateur pour une personne filtrée
+  (`reltuples` ignore la RLS : elle annonçait toute la GED).
+- Recherche sémantique : pour une personne filtrée, `hnsw.iterative_scan = relaxed_order` (pgvector
+  ≥ 0.8 ; prod en 0.8.5). Mesuré : avec un ensemble visible petit, le planificateur préfère de lui-même
+  un calcul exact sur les seuls vecteurs visibles (complet, ~0,1 s pour les 179 000 vecteurs de la prod).
+- **Tests** : `test_acces_rls.py` (vrai PostgreSQL, `PG_TEST_DATABASE_URL` — base **séparée** de celle
+  d'une appli jetable : la fixture recrée le schéma), `test_acces_perimetre.py` (middleware, ANN).
+  Vérifié dans l'appli réelle (backend de la branche, PostgreSQL jetable) : liste, fiche (404 sur un
+  document fermé), recherche, catégories, dossiers, modification refusée ; 71 routes GET des
+  personnes balayées sans aucune erreur 500 ni refus de droits.
+- **Connu, pour l'étape 4** : un dépôt de fichier par une personne non administratrice échouera
+  (l'INSERT doit être visible : créer l'ouverture `document` avant).
 
 ### Étape 4 — Tâches de fond lancées par un non-administrateur
 - Rapports, questions à l'IA, comparatifs, exports, présentations : la tâche porte la personne

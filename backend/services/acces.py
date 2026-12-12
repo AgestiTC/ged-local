@@ -674,6 +674,20 @@ async def controle_acces(request: Request, call_next):
         if role_appelant == ENFANT and ferme_aux_enfants(modele):
             log.warning("Accès refusé : module fermé aux enfants", chemin=modele, methode=methode, identifiant=qui)
             return _refus(403, "Réservé aux adultes du foyer")
+
+    # 5. Périmètre (plan accès par dossier, étape 3) : une PERSONNE non administratrice ne voit des documents
+    #    que ce qui lui est ouvert — filtré par PostgreSQL (services/acces_base.py). Fermé par défaut : sans
+    #    filtre vérifié, refus. Administrateurs et jetons d'automates : inchangés.
+    if jeton is None and role_appelant != ADMIN:
+        from services import acces_base
+        if acces_base.personnes_refusees():
+            log.error("Personne refusée : filtre d'accès dans la base non installé", identifiant=qui)
+            return _refus(503, "Accès momentanément indisponible")
+        marque = acces_base.perimetre.set(str(user.id))
+        try:
+            return await _executer_et_tracer(request, call_next, methode, modele)
+        finally:
+            acces_base.perimetre.reset(marque)
     return await _executer_et_tracer(request, call_next, methode, modele)
 
 

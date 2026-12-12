@@ -19,6 +19,11 @@ async def estimer_documents(db: AsyncSession) -> int | None:
     """Estimation du nombre de lignes de `documents` (PostgreSQL), ou None (autre moteur / jamais analysée)."""
     if not db.get_bind().dialect.name.startswith("postgres"):
         return None
+    # Personne filtrée (services/acces_base.py) : l'estimation du planificateur ignore la RLS — elle donnerait
+    # le total de TOUTE la GED (faux à l'écran, et une fuite de sa taille). On compte pour de bon.
+    from services import acces_base
+    if acces_base.perimetre.get() is not None:
+        return None
     try:
         v = (await db.execute(text(
             "SELECT reltuples::bigint FROM pg_class WHERE oid = to_regclass('documents')"))).scalar()

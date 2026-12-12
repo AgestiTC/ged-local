@@ -406,6 +406,18 @@ async def _cosinus_pour(q: str, doc_ids: list[str], db: AsyncSession) -> dict[st
 # sinon l'index s'arrête à 200 résultats alors que la requête en attend 400 (étape 15).
 PROBE_ANN = 400
 EF_SEARCH = min(1000, max(PROBE_ANN, 200))
+# Personne filtrée (services/acces_base.py) : l'index HNSW rend ses voisins de TOUT le corpus, puis la RLS
+# retire ceux qu'elle ne voit pas — il ne resterait presque rien. pgvector ≥ 0.8 : le parcours itératif
+# continue tant que le filtre n'a pas laissé assez de lignes, jusqu'à ce plafond de vecteurs examinés.
+MAX_VECTEURS_FILTRE = 100_000
+
+
+async def _parcours_iteratif_si_filtre(db: AsyncSession) -> None:
+    from services import acces_base
+    if acces_base.perimetre.get() is None or not sur_postgres(db):
+        return
+    await db.execute(text("SET LOCAL hnsw.iterative_scan = relaxed_order"))
+    await db.execute(text(f"SET LOCAL hnsw.max_scan_tuples = {MAX_VECTEURS_FILTRE}"))
 
 
 async def _recherche_semantique(q: str, db: AsyncSession, limit: int = 20, *,
@@ -449,6 +461,7 @@ async def _recherche_semantique(q: str, db: AsyncSession, limit: int = 20, *,
         try:
             # ef_search < LIMIT : l'index ne renvoie QUE ef_search voisins, pas les 400 demandés.
             await db.execute(text(f"SET LOCAL hnsw.ef_search = {EF_SEARCH}"))
+            await _parcours_iteratif_si_filtre(db)
             rows = (await db.execute(text("""
                 SELECT document_id, (embedding_small <=> CAST(:qs AS vector)) AS dist
                 FROM embeddings
