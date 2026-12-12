@@ -544,7 +544,7 @@ Déploiement, sauvegardes, journaux, performance, paramètres, cohérence du cod
 
 ### En cours
 
-- [~] *(audit 24/11 : cloche (v1.178.0) + notifications Windows (v1.218.0) ; reste : « nouveau document », « échec d'indexation », mail ; le webhook n8n est sans objet.)* **Alertes / notifications** : nouveau document, doublon détecté, échec d'indexation (mail + webhook n8n/Discord, cf. modèle)
+- [~] *(audit 24/11 : cloche (v1.178.0) + notifications Windows (v1.218.0) ; « nouveau document » + « échec d'indexation » faits en v1.320.0 (résumé du jour dans la cloche, 12/12/2026) ; reste : mail ; le webhook n8n est sans objet.)* **Alertes / notifications** : nouveau document, doublon détecté, échec d'indexation (mail + webhook n8n/Discord, cf. modèle)
 
 - [x] **💾 Sauvegarde de la base de données — Phase 2 AUTO livrée (17/07)** :
   - **🔴 Bug racine corrigé** : ni le backend ni le worker ne montaient `storage/backups` (compose prod)
