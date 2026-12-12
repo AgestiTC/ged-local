@@ -220,7 +220,7 @@ Intégration, SMB, séries, sagas, noms parlants, inventaire et agent de poste. 
 
 #### 🗂️ Épic — Rangement intégré à Matothèque (ex-appli « rangement ») (en cours — en production)
 
-- [~] *(audit 24/11 : étapes 1-8, 11 faites, SMB v1.179 → v1.184, puis v1.213 → v1.218 ; reste : homes/Tom ; étape 12 faite le 11/12/2026.)* *(11/12/2026 : le 1er lot homes/Tom est BLOQUÉ — aucune rubrique pour le partage `homes`, et C10 vise un autre partage, ce que `deplacements.py` refuse ; décision A/B/C à Thomas, recommandation A = rester dans homes/Tom : [docs/decision-rangement-homes-tom.md](docs/decision-rangement-homes-tom.md).)* **Chantier complet** (étapes 1 à 12) — étapes 3 à 8 et 11 faites, 9 et 10 en usage réel sur `media`, reste
+- [~] *(audit 24/11 : étapes 1-8, 11 faites, SMB v1.179 → v1.184, puis v1.213 → v1.218 ; reste : homes/Tom ; étape 12 faite le 11/12/2026.)* *(11/12/2026 : le 1er lot homes/Tom est BLOQUÉ — aucune rubrique pour le partage `homes`, et C10 vise un autre partage, ce que `deplacements.py` refuse ; Thomas a choisi A le 12/12/2026 : v1.318.0 = « Reprendre les dossiers actuels comme plan » + dossier « à trier » traité comme une file d'attente ; reste : Thomas charge le modèle sur Home-TOM, calcule limité à `@@@-trier URGENT`, valide et range le 1er lot — [docs/decision-rangement-homes-tom.md](docs/decision-rangement-homes-tom.md).)* **Chantier complet** (étapes 1 à 12) — étapes 3 à 8 et 11 faites, 9 et 10 en usage réel sur `media`, reste
   `homes/Tom` et la bascule (étape 12).
 
 Décidé le 10/11/2026 ; **annule la décision rangement du 12/10/2026** (application séparée sur

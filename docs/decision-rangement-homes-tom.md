@@ -55,3 +55,26 @@ servi de test grandeur nature (annulation, synchro GED, cloche).
    choisir le premier sous-dossier de `@@-trier URGENT` à ranger (petit, pour commencer).
 3. Le rangement lui-même reste à toi, dans *Rangement › Plan de classement* (calcul, validation,
    lot, annulation possible).
+
+## 5. Décision (Thomas, 12/12/2026) : **A**, en commençant par un petit dossier de `@@@-trier URGENT`
+
+Livré dans le code (v1.318.0) :
+
+- *Rangement › Plan de classement*, emplacement **Home-TOM** : bouton **« Reprendre les dossiers actuels
+  comme plan »** (`POST /inventaire/plan/modele/3`). Tes 23 dossiers de 1er niveau non cachés deviennent
+  des rubriques **verrouillées** (rien n'est renommé), `@@@-trier URGENT` compris ; pas de `00-A-TRIER`
+  en plus. Aucune règle de départ.
+- Un dossier dont le nom contient « trier » est une **file d'attente** : l'IA sait que son contenu n'est
+  pas rangé et lui cherche une vraie place ; une réponse « reste à trier » donne **sans place**, plus
+  « en place ».
+- Le 1er lot : calcul **limité au dossier** (« Limiter au dossier », 14/11) sur `@@@-trier URGENT`.
+
+Contenu de `@@@-trier URGENT` (inventaire du 11/12) — 11 éléments : 9 fichiers isolés (≈ 68 Mo :
+documents d'exploitation et d'audit clients, un tableur, un installeur, une archive ZIP, une clé de
+récupération BitLocker), `@@_perso` (786 fichiers, 13 Go) et `IMB` (441 fichiers, 515 Go).
+**Premier lot conseillé : les 9 fichiers isolés** (le plus petit, et tous annulables d'un clic).
+`IMB` (515 Go) en dernier.
+
+À noter : la clé BitLocker ne devrait pas rester en clair sur le NAS (la ranger dans Bitwarden puis
+la supprimer), plutôt que de la classer.
+

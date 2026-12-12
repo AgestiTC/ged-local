@@ -59,6 +59,19 @@ APERCU_MAX = 8
 RUBRIQUES_SERIES = frozenset({"series"})
 
 
+def est_a_trier(chemin: str | None) -> bool:
+    """Une rubrique « à trier » est une FILE D'ATTENTE, pas une place : `00-A-TRIER` dans `media`,
+    `@@@-trier URGENT` dans `homes/Tom` (option A, 12/12/2026). Reconnue à son nom de 1er niveau."""
+    return "trier" in (chemin or "").split("/")[0].casefold()
+
+
+def a_trier_du_plan(noeuds) -> str:
+    """La rubrique « à trier » du plan, à proposer quand rien ne convient : `00-A-TRIER` s'il existe,
+    sinon le premier dossier à trier de 1er niveau, sinon `00-A-TRIER` (proposé, créé au rangement)."""
+    racines = sorted(n.chemin for n in noeuds if "/" not in n.chemin and est_a_trier(n.chemin))
+    return A_TRIER if A_TRIER in racines or not racines else racines[0]
+
+
 def partage_de(emp: Emplacement) -> str | None:
     """Le partage d'un emplacement du serveur : le dernier élément de sa racine (montage). Emplacement
     SMB : son champ `partage` — le vrai nom du partage, quel que soit le dossier déclaré. Postes : aucun."""
@@ -406,61 +419,6 @@ def _racines(noeuds) -> tuple[set[str], set[str]]:
 
 
 # --------------------------------------------------------------------------- #
-# Modèle de départ                                                             #
-# --------------------------------------------------------------------------- #
-async def charger_modele_media(db: AsyncSession, depot: Depot, emp: Emplacement) -> dict:
-    """Modèle de départ de `media` (C5, C6) : ses dossiers de 1er niveau deviennent des nœuds
-    VERROUILLÉS (Plex les lit par leur nom), plus `00-A-TRIER` ; trois règles de départ. Idempotent :
-    ce qui existe déjà n'est pas recréé."""
-    partage = partage_de(emp)
-    if partage is None:
-        raise ValueError("Seul un emplacement du serveur a un plan de classement.")
-    existants = {n.chemin: n for n in (await db.execute(
-        select(PlanNoeud).where(PlanNoeud.partage == partage))).scalars().all()}
-    ailleurs = await _racines_imbriquees(depot, emp)
-    crees = 0
-
-    def noeud(nom: str, verrouille: bool, description: str | None) -> PlanNoeud:
-        nonlocal crees
-        if nom in existants:
-            return existants[nom]
-        n = PlanNoeud(partage=partage, nom=nom, chemin=nom, verrouille=verrouille, origine="modele",
-                      description=description)
-        db.add(n)
-        existants[nom] = n
-        crees += 1
-        return n
-
-    noeud(A_TRIER, False, "Ce qui n'a pas encore sa place.")
-    for nom, connu in sorted((await depot.enfants(emp.id, "")).items()):
-        if connu.est_dossier and nom not in ailleurs and nom not in A_RANGER_MEDIA and not nom.startswith("."):
-            n = noeud(nom, True, DESCRIPTIONS_MEDIA.get(nom.casefold()))
-            if n.description is None and nom.casefold() in DESCRIPTIONS_MEDIA:   # modèle rechargé
-                n.description = DESCRIPTIONS_MEDIA[nom.casefold()]
-            if nom.casefold() in RUBRIQUES_SERIES and not n.gabarit:   # règle de nommage (15/11/2026)
-                n.gabarit = series.GABARIT
-    await db.flush()
-
-    regles_crees = 0
-    deja = {(r.type, r.valeur) for r in (await db.execute(select(PlanRegle))).scalars().all()}
-    depart = [
-        ("motif_nom", "*[sS][0-9][0-9][eE][0-9][0-9]*", "Series", 10, "Un épisode (S01E02) va dans les séries."),
-        ("extension", "epub,mobi,azw3,cbz,cbr", "Ebook", 20, "Les livres électroniques."),
-        ("famille", "Logiciels", A_TRIER, 90, "Un logiciel n'a rien à faire dans la médiathèque."),
-    ]
-    for type_, valeur, cible, priorite, description in depart:
-        n = existants.get(cible)
-        if n is None or (type_, valeur) in deja:
-            continue
-        db.add(PlanRegle(priorite=priorite, type=type_, valeur=valeur, noeud_id=n.id, active=True,
-                         origine="modele", description=description,
-                         valide_par="conception validée (13/11/2026)", valide_le=datetime.now(timezone.utc)))
-        regles_crees += 1
-    await db.commit()
-    return {"partage": partage, "noeuds_crees": crees, "regles_creees": regles_crees}
-
-
-# --------------------------------------------------------------------------- #
 # L'IA locale : propose parmi les nœuds existants                              #
 # --------------------------------------------------------------------------- #
 ProposeurIA = Callable[[Candidat, list[PlanNoeud]], Awaitable[tuple[str | None, str, float]]]
@@ -473,6 +431,18 @@ def _taille_lisible(octets: int) -> str:
         v /= 1024
         u += 1
     return f"{v:.1f} {unites[u]}"
+
+
+def _placement(c: Candidat) -> str:
+    """La ligne du prompt qui dit où est l'élément. Dans un dossier « à trier », il n'est rangé nulle part :
+    sans cette nuance, l'IA « gardait ce dossier » pour tout le contenu de `@@@-trier URGENT`."""
+    if not c.parent:
+        return "- il traîne à la racine du partage : il n'est rangé nulle part.\n"
+    if est_a_trier(c.parent):
+        return (f"- il attend dans « {c.parent} », le dossier des choses À TRIER : il n'est pas encore rangé, "
+                "choisis-lui sa vraie place.\n")
+    # Sans cette ligne, l'IA déplaçait « Le Roi Lion » de Dessins Animes vers Films (essai du 13/11).
+    return f"- il est DÉJÀ rangé dans « {c.parent} » : garde ce dossier, sauf s'il y est clairement mal placé.\n"
 
 
 @avec_usage("analyse")
@@ -489,9 +459,7 @@ async def proposer_par_ia(c: Candidat, noeuds: list[PlanNoeud]) -> tuple[str | N
         famille=c.famille or "inconnu",
         exemples=f"- exemples de contenu : {', '.join(c.apercu)}\n" if c.apercu else "",
         # Sans cette ligne, l'IA déplaçait « Le Roi Lion » de Dessins Animes vers Films (essai du 13/11).
-        placement=(f"- il est DÉJÀ rangé dans « {c.parent} » : garde ce dossier, sauf s'il y est clairement mal placé.\n"
-                   if c.parent else "- il traîne à la racine du partage : il n'est rangé nulle part.\n"),
-        a_trier=A_TRIER)
+        placement=_placement(c), a_trier=a_trier_du_plan(noeuds))
     texte = await OllamaService().generate(prompt, model=runtime_config.model_for("classement_plan"), format="json")
     donnees = lire_objet(texte, strict=False) or {}
     dest = str(donnees.get("destination") or "").strip()
@@ -675,7 +643,7 @@ async def calculer(db: AsyncSession, depot: Depot, emp: Emplacement, *, ia: Prop
         if dest is None:
             statut = "sans_place"
         elif dest == c.lieu:
-            statut = "en_place"
+            statut = "sans_place" if est_a_trier(dest) else "en_place"   # rester « à trier » n'est pas une place
         else:
             statut = "proposee"
         # Aperçu du futur nom (sans titre ici : Plex n'est pas interrogé) ; celui que « Titres des épisodes
@@ -792,3 +760,15 @@ async def decider(db: AsyncSession, proposition: PlanProposition, statut: str, p
     proposition.valide_le = datetime.now(timezone.utc)
     await db.commit()
     return proposition
+
+
+# Modèles de départ : module à part (plafond de 800 lignes). Servis ici à la demande (PEP 562) pour les
+# appelants existants (`plan.charger_modele_media`) : un import en tête serait circulaire.
+_MODELES = frozenset({"PARTAGE_MEDIA", "charger_modele", "charger_modele_dossiers", "charger_modele_media"})
+
+
+def __getattr__(nom: str):
+    if nom in _MODELES:
+        from services.rangement import plan_modele
+        return getattr(plan_modele, nom)
+    raise AttributeError(f"module {__name__!r} has no attribute {nom!r}")

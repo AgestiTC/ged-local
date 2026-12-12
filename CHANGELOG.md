@@ -6,6 +6,37 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.318.0] — 2026-12-12 — Rangement : ton dossier personnel a enfin un plan de classement
+
+### Ajouté
+- **Rangement › Plan de classement**, pour tout partage autre que la médiathèque (ex. `homes/Tom`) :
+  bouton **« Reprendre les dossiers actuels comme plan »**. Tes dossiers de 1er niveau deviennent les
+  rubriques du plan, **verrouillées** (jamais renommées) : ton classement actuel est gardé tel quel.
+  Jusqu'ici, seul `media` avait un modèle de départ ; `homes/Tom` n'avait aucune rubrique, donc
+  aucune proposition.
+- Un dossier dont le nom contient « trier » (`@@@-trier URGENT`, `00-A-TRIER`) est une **file
+  d'attente** : son contenu est à placer, l'IA lui cherche une vraie place, et ce qui y resterait est
+  marqué « sans place » (et non plus « déjà bien placé »). Sans dossier à trier, un `00-A-TRIER` est
+  ajouté au plan.
+
+### Assumé
+- Le 1er lot reste **dans** `homes/Tom` (option A, docs/decision-rangement-homes-tom.md) : déplacer
+  vers un autre partage (`fam-documents`) demanderait de copier puis effacer, ce que le rangement
+  refuse par principe.
+- Les rubriques sont rangées par partage : un futur emplacement `homes/MLB` verrait celles de Tom.
+  À revoir le jour où on le déclare.
+
+### Étapes applicatives (à faire par Thomas, dans l'appli)
+1. Rangement › Plan de classement › emplacement **Home-TOM** › **« Reprendre les dossiers actuels
+   comme plan »**.
+2. **Limiter au dossier** : `@@@-trier URGENT`, puis **Calculer (règles + IA)**.
+3. Valider, puis **Voir l'aperçu du lot** et ranger. Conseillé : les 9 fichiers isolés d'abord,
+   `IMB` (515 Go) en dernier. Chaque lot s'annule.
+
+### Exploitation (11/12/2026)
+- Ancienne appli `rangement` arrêtée sur le LXC (aucun appelant, bases vides) et dépôt GitHub
+  `AgestiTC/rangement` archivé : l'épic Rangement n'a plus qu'un seul outil.
+
 ## [v1.317.2] — 2026-12-11 — Tests indépendants de l'Ollama du poste
 
 ### Corrigé (interne, aucun changement visible)

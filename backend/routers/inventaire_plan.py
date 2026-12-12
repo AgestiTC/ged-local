@@ -82,12 +82,13 @@ async def lire_plan(partage: str | None = None, db: AsyncSession = Depends(get_d
 @router.post("/plan/modele/{emplacement_id}")
 async def charger_modele(emplacement_id: int, depot: Depot = Depends(obtenir_depot),
                          db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
-    """Charge le modèle de départ du partage de cet emplacement (aujourd'hui : `media`, C5/C6)."""
+    """Charge le modèle de départ du partage de cet emplacement : `media` (C5/C6), sinon ses dossiers
+    actuels comme rubriques verrouillées (option A, 12/12/2026)."""
     emp = await depot.emplacement(emplacement_id)
     if emp is None:
         raise HTTPException(404, "Emplacement inconnu.")
     try:
-        return await plan_classement.charger_modele_media(db, depot, emp)
+        return await plan_classement.charger_modele(db, depot, emp)
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc
 
