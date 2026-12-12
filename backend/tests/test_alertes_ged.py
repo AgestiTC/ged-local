@@ -118,7 +118,7 @@ async def test_lue_la_suivante_ne_compte_que_ce_qui_est_arrive_depuis(db_session
     db_session.add(_doc(f"{NAS}/media/Films/Dune (2021)/dune.mkv", _a(jour, 3)))
     await db_session.commit()
     assert await ag.signaler(db_session, jour) == 1
-    lue, nouvelle = await _notifs(db_session, ag.TYPE_NOUVEAUX)
+    nouvelle, lue = sorted(await _notifs(db_session, ag.TYPE_NOUVEAUX), key=lambda n: n.lu)   # pas par date : avant 2 h, 2 h est à venir
     assert lue.lu and not nouvelle.lu
     assert nouvelle.titre == "📄 1 nouveau document dans la GED" and "media/Films (1)" in nouvelle.contenu
 
