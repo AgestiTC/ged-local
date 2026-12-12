@@ -1171,7 +1171,7 @@ export interface SystemConfig {
   plex_url?: ConfigEntry; plex_token?: ConfigEntry   // Plex (LAN) — titres des épisodes
   // Authentification SSO (OpenID Connect) — secret masqué (`defini`), jamais relu
   oidc_issuer?: ConfigEntry; oidc_client_id?: ConfigEntry; oidc_client_secret?: ConfigEntry
-  oidc_redirect_uri?: ConfigEntry; oidc_groupe_admin?: ConfigEntry; oidc_groupe_utilisateurs?: ConfigEntry
+  oidc_redirect_uri?: ConfigEntry; oidc_groupe_admin?: ConfigEntry; oidc_groupe_utilisateurs?: ConfigEntry; oidc_groupe_enfant?: ConfigEntry
   auth_session_inactivite_heures?: ConfigEntry; auth_session_max_jours?: ConfigEntry; auth_active?: ConfigEntry
   // Garde anti-SSRF : hôtes du LAN autorisés ; proxys dont X-Forwarded-For est cru (limite de connexion par IP)
   reseau_hotes_autorises?: ConfigEntry; proxys_confiance?: ConfigEntry
@@ -1179,7 +1179,7 @@ export interface SystemConfig {
 export interface ConfigUpdate {
   // Authentification SSO — secret vide = conserver ; auth_active "true"/"false" (contrôlé côté serveur)
   oidc_issuer?: string; oidc_client_id?: string; oidc_client_secret?: string
-  oidc_redirect_uri?: string; oidc_groupe_admin?: string; oidc_groupe_utilisateurs?: string
+  oidc_redirect_uri?: string; oidc_groupe_admin?: string; oidc_groupe_utilisateurs?: string; oidc_groupe_enfant?: string
   auth_session_inactivite_heures?: string; auth_session_max_jours?: string; auth_active?: string
   reseau_hotes_autorises?: string; proxys_confiance?: string
   tika_url?: string; ollama_url?: string; default_model?: string

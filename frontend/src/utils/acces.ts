@@ -6,7 +6,7 @@
  * l'adresse de connexion vient de `/api/auth/me` (origine de la redirect_uri OIDC).
  */
 
-export type Role = 'admin' | 'utilisateur'
+export type Role = 'admin' | 'utilisateur' | 'enfant'
 
 export interface AuthUtilisateur {
   id?: string                // identifiant de la fiche (pour se reconnaître dans la liste des personnes)
@@ -39,6 +39,26 @@ export const CHEMINS_ADMIN = ['/settings', '/logs', '/doublons', '/rangement', '
 
 export function cheminReserveAdmin(pathname: string): boolean {
   return CHEMINS_ADMIN.some(c => pathname === c || pathname.startsWith(c + '/'))
+}
+
+/**
+ * Pages fermées au rôle « enfant », d'après FERME_AUX_ENFANTS (services/acces.py) : modules du foyer,
+ * Dossiers, page Administration (aide à la déclaration). À tenir alignée avec le serveur.
+ */
+export const CHEMINS_FERMES_ENFANTS = ['/mails', '/agenda', '/taches', '/contacts', '/dossiers', '/admin']
+
+export function cheminFermeEnfant(pathname: string): boolean {
+  return CHEMINS_FERMES_ENFANTS.some(c => pathname === c || pathname.startsWith(c + '/'))
+}
+
+/** La personne connectée a-t-elle le rôle « enfant » ? (authentification éteinte : jamais) */
+export function estEnfant(e: EtatAcces): boolean {
+  return e.authActive && e.utilisateur?.role === 'enfant'
+}
+
+/** Libellé du rôle, pour le menu de la personne. */
+export function libelleRole(role: Role): string {
+  return role === 'admin' ? 'Administrateur' : role === 'enfant' ? 'Enfant' : 'Utilisateur'
 }
 
 /**
@@ -111,7 +131,7 @@ export function finSessionSure(url: string | null | undefined): string | null {
 }
 
 const MESSAGES_ERREUR: Record<string, string> = {
-  acces_refuse: "Votre compte du NAS n'est dans aucun groupe autorisé (matotheque-admin ou matotheque-utilisateurs).",
+  acces_refuse: "Votre compte du NAS n'est dans aucun groupe autorisé (matotheque-admin, matotheque-utilisateurs ou matotheque-enfants).",
   compte_bloque: "Votre accès à Matothèque a été bloqué par un administrateur.",
   etat_invalide: "La connexion n'a pas pu être vérifiée (lien déjà utilisé ou navigateur différent). Recommencez.",
   etat_expire: "La connexion a pris trop de temps. Recommencez.",

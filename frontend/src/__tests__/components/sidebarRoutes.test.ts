@@ -6,7 +6,7 @@ import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { MENU, entreesVisibles, cheminsDuMenu } from '../../components/layout/menuDefinition'
-import { CHEMINS_ADMIN, cheminReserveAdmin } from '../../utils/acces'
+import { CHEMINS_ADMIN, CHEMINS_FERMES_ENFANTS, cheminFermeEnfant, cheminReserveAdmin, libelleRole } from '../../utils/acces'
 
 const SRC = join(__dirname, '..', '..')
 const routesApp = Array.from(readFileSync(join(SRC, 'App.tsx'), 'utf-8').matchAll(/<Route\s+path="([^"]+)"/g))
@@ -88,5 +88,27 @@ describe('CHEMINS_ADMIN', () => {
     const marquees = MENU.flatMap(g => g.entrees).filter(e => e.admin).map(e => e.to).sort()
     expect(marquees).toEqual([...CHEMINS_ADMIN].sort())
     for (const c of CHEMINS_ADMIN) expect(cheminReserveAdmin(c)).toBe(true)
+  })
+})
+
+describe('rôle « enfant » (plan accès par dossier, étape 1)', () => {
+  it('toute entrée marquée adulte est fermée aux enfants, et inversement', () => {
+    const marquees = MENU.flatMap(g => g.entrees).filter(e => e.adulte).map(e => e.to).sort()
+    expect(marquees).toEqual([...CHEMINS_FERMES_ENFANTS].sort())
+    for (const c of CHEMINS_FERMES_ENFANTS) expect(cheminFermeEnfant(c)).toBe(true)
+    expect(cheminFermeEnfant('/dossiers/devenir-parent')).toBe(true)
+    expect(cheminFermeEnfant('/ged')).toBe(false)
+  })
+
+  it('un enfant garde Créer, la GED et le wiki, mais ni mails, ni agenda, ni Dossiers', () => {
+    const vus = MENU.flatMap(g => entreesVisibles(g, { admin: false, enfant: true, bookstack: true, huggingface: true, pageAdmin: true }))
+      .map(e => e.label)
+    expect(vus).toEqual(['Créer', 'GED', 'Scans', 'Regroupements', 'Liens', 'Wiki'])
+  })
+
+  it('libellé du rôle', () => {
+    expect(libelleRole('enfant')).toBe('Enfant')
+    expect(libelleRole('utilisateur')).toBe('Utilisateur')
+    expect(libelleRole('admin')).toBe('Administrateur')
   })
 })

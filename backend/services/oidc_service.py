@@ -139,10 +139,18 @@ def retour_sur(retour: str | None) -> str:
 
 
 def role_depuis_groupes(groupes: list[str]) -> str | None:
-    """admin > utilisateur ; aucun des deux groupes = None (refus, aucun compte créé)."""
-    if runtime_config.effective("oidc_groupe_admin").strip() in groupes:
+    """admin > enfant > utilisateur ; aucun des groupes = None (refus, aucun compte créé).
+
+    Membre à la fois des enfants et des utilisateurs : ENFANT, le plus restreint l'emporte (un oubli de
+    retrait du groupe « enfants » ne doit pas ouvrir les modules du foyer)."""
+    def membre(cle: str) -> bool:
+        nom = (runtime_config.effective(cle) or "").strip()
+        return bool(nom) and nom in groupes
+    if membre("oidc_groupe_admin"):
         return "admin"
-    if runtime_config.effective("oidc_groupe_utilisateurs").strip() in groupes:
+    if membre("oidc_groupe_enfant"):
+        return "enfant"
+    if membre("oidc_groupe_utilisateurs"):
         return "utilisateur"
     return None
 

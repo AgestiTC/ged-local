@@ -29,7 +29,7 @@ import Logo from './Logo'
 import { MentionSidebar } from '../ia/BadgesIa'
 import { useIaDestinationStore } from '../../stores/iaDestinationStore'
 import { useAuthStore } from '../../stores/authStore'
-import { estAdmin } from '../../utils/acces'
+import { estAdmin, estEnfant } from '../../utils/acces'
 import { MENU, cheminActif, entreeContient, entreesVisibles, type ContexteMenu, type EntreeMenu } from './menuDefinition'
 
 /** Clé du choix « menu réduit », par appareil. */
@@ -65,6 +65,7 @@ export default function Sidebar({ drawerOpen = false, onClose }: { drawerOpen?: 
   const location = useLocation()
   // Confort seulement : le serveur refuse de toute façon (403) ce que le rôle utilisateur n'a pas.
   const admin = useAuthStore(s => estAdmin(s))
+  const enfant = useAuthStore(s => estEnfant(s))
   const [version, setVersion] = useState<string | null>(null)
   const destination = useIaDestinationStore(s => s.destination)
   // Lien du wiki : donné par /api/auth/me à tous les rôles ; la config (admin) le précise si elle est lue.
@@ -149,7 +150,7 @@ export default function Sidebar({ drawerOpen = false, onClose }: { drawerOpen?: 
   }, [admin])
 
   // Ce qui décide de l'affichage (rôle, services) ; les groupes eux-mêmes sont dans menuDefinition.ts.
-  const ctx: ContexteMenu = { admin, bookstack: !!bookstackUrl, huggingface: hfConfig, pageAdmin: adminCount > 0 || fiscaliteDispo }
+  const ctx: ContexteMenu = { admin, enfant, bookstack: !!bookstackUrl, huggingface: hfConfig, pageAdmin: adminCount > 0 || fiscaliteDispo }
   // Un groupe sans entrée visible (droits, configuration) disparaît.
   const groupes = MENU.map(g => ({ g, entrees: entreesVisibles(g, ctx) })).filter(x => x.entrees.length > 0)
 

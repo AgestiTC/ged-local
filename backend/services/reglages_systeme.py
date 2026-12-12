@@ -18,6 +18,7 @@ class ConfigUpdate(BaseModel):
     oidc_redirect_uri: str | None = None
     oidc_groupe_admin: str | None = None
     oidc_groupe_utilisateurs: str | None = None
+    oidc_groupe_enfant: str | None = None
     auth_session_inactivite_heures: str | None = None
     auth_session_max_jours: str | None = None
     auth_active: str | None = None

@@ -27,6 +27,8 @@ const CHAMPS = [
     aide: "À déclarer À L'IDENTIQUE dans l'application SSO du NAS." },
   { cle: 'oidc_groupe_admin', label: 'Groupe des administrateurs', placeholder: 'matotheque-admin', aide: '' },
   { cle: 'oidc_groupe_utilisateurs', label: 'Groupe des utilisateurs', placeholder: 'matotheque-utilisateurs', aide: '' },
+  { cle: 'oidc_groupe_enfant', label: 'Groupe des enfants', placeholder: 'matotheque-enfants',
+    aide: 'GED, recherche, Créer et wiki ; ni mails, ni agenda, ni impôts, ni Dossiers du foyer.' },
   { cle: 'auth_session_inactivite_heures', label: 'Session : inactivité maximale (heures)', placeholder: '12', aide: '' },
   { cle: 'auth_session_max_jours', label: 'Session : durée maximale (jours)', placeholder: '7', aide: '' },
   { cle: 'reseau_hotes_autorises', label: 'Hôtes du réseau local autorisés', placeholder: '192.168.42.200, nas.maison',
