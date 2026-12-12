@@ -1171,7 +1171,7 @@ export interface SystemConfig {
   plex_url?: ConfigEntry; plex_token?: ConfigEntry   // Plex (LAN) — titres des épisodes
   // Authentification SSO (OpenID Connect) — secret masqué (`defini`), jamais relu
   oidc_issuer?: ConfigEntry; oidc_client_id?: ConfigEntry; oidc_client_secret?: ConfigEntry
-  oidc_redirect_uri?: ConfigEntry; oidc_groupe_admin?: ConfigEntry; oidc_groupe_utilisateurs?: ConfigEntry
+  oidc_redirect_uri?: ConfigEntry; oidc_groupe_admin?: ConfigEntry; oidc_groupe_utilisateurs?: ConfigEntry; oidc_groupe_enfant?: ConfigEntry
   auth_session_inactivite_heures?: ConfigEntry; auth_session_max_jours?: ConfigEntry; auth_active?: ConfigEntry
   // Garde anti-SSRF : hôtes du LAN autorisés ; proxys dont X-Forwarded-For est cru (limite de connexion par IP)
   reseau_hotes_autorises?: ConfigEntry; proxys_confiance?: ConfigEntry
@@ -1179,7 +1179,7 @@ export interface SystemConfig {
 export interface ConfigUpdate {
   // Authentification SSO — secret vide = conserver ; auth_active "true"/"false" (contrôlé côté serveur)
   oidc_issuer?: string; oidc_client_id?: string; oidc_client_secret?: string
-  oidc_redirect_uri?: string; oidc_groupe_admin?: string; oidc_groupe_utilisateurs?: string
+  oidc_redirect_uri?: string; oidc_groupe_admin?: string; oidc_groupe_utilisateurs?: string; oidc_groupe_enfant?: string
   auth_session_inactivite_heures?: string; auth_session_max_jours?: string; auth_active?: string
   reseau_hotes_autorises?: string; proxys_confiance?: string
   tika_url?: string; ollama_url?: string; default_model?: string
@@ -3308,13 +3308,25 @@ export interface PersonneAuth {
   identifiant: string | null
   nom: string | null
   email: string | null
-  role: 'admin' | 'utilisateur'
+  role: 'admin' | 'utilisateur' | 'enfant'
   groupes: string[]
   bloque: boolean
   premiere_connexion: string | null
   derniere_connexion: string | null
   sessions: number
 }
+
+/** Ce qui est ouvert à une personne non administratrice (plan accès par dossier) : sans ouverture, rien. */
+export type TypeOuverture = 'dossier' | 'categorie' | 'document'
+export interface OuvertureAcces { id: string; type: TypeOuverture; valeur: string; cree_par: string | null; cree_le: string | null; /** Document seulement : son nom (null s'il a disparu de la GED). */ nom?: string | null }
+export interface AccesPersonne {
+  role: PersonneAuth['role']
+  voit_tout: boolean
+  ouvertures: OuvertureAcces[]
+  apercu: { documents: number; detail: { type: TypeOuverture; valeur: string; documents: number }[] }
+}
+/** Une personne face à UN document : partagé directement (`ouverture_id`), ou déjà visible par son dossier / sa catégorie. */
+export interface PartagePersonne { id: string; nom: string | null; role: PersonneAuth['role']; bloque: boolean; ouverture_id: string | null; par_regle: boolean }
 
 export interface JetonAutomate {
   id: string
@@ -3350,6 +3362,14 @@ export const authApi = {
     apiClient.post<{ sessions_supprimees: number }>(`/auth/utilisateurs/${id}/deconnecter`).then(r => r.data),
   bloquer: (id: string, bloque: boolean) =>
     apiClient.post<{ bloque: boolean; sessions_supprimees: number }>(`/auth/utilisateurs/${id}/bloquer`, { bloque }).then(r => r.data),
+  // Ce qu'une personne voit, et « Partager avec… » d'un document
+  acces: (id: string) => apiClient.get<AccesPersonne>(`/auth/utilisateurs/${id}/acces`).then(r => r.data),
+  ouvrirAcces: (id: string, type: TypeOuverture, valeur: string) =>
+    apiClient.post<OuvertureAcces>(`/auth/utilisateurs/${id}/acces`, { type, valeur }).then(r => r.data),
+  fermerAcces: (id: string, ouvertureId: string) =>
+    apiClient.delete<{ ferme: string }>(`/auth/utilisateurs/${id}/acces/${ouvertureId}`).then(r => r.data),
+  partages: (documentId: string) =>
+    apiClient.get<{ personnes: PartagePersonne[] }>(`/auth/utilisateurs/partages/${documentId}`).then(r => r.data.personnes),
   // Jetons d'automates (étape 4) — le jeton en clair n'est rendu QU'À la création.
   jetons: () => apiClient.get<{ jetons: JetonAutomate[] }>('/auth/jetons').then(r => r.data.jetons),
   creerJeton: (corps: NouveauJeton) =>

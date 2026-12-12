@@ -17,6 +17,8 @@ import { themeParId } from '../../utils/themes'
 /** Ce qui conditionne l'affichage : rôle et services configurés. */
 export interface ContexteMenu {
   admin: boolean
+  /** Rôle « enfant » : les entrées `adulte` disparaissent (CHEMINS_FERMES_ENFANTS). */
+  enfant?: boolean
   bookstack: boolean       // BookStack configuré (lien du wiki connu)
   huggingface: boolean     // jeton HuggingFace présent
   pageAdmin: boolean       // liens d'administration ou aide à la déclaration disponibles
@@ -31,6 +33,8 @@ export interface EntreeMenu {
   Icon: LucideIcon
   /** Réservée aux admins : doit rester alignée sur CHEMINS_ADMIN (utils/acces.ts) — un test le vérifie. */
   admin?: boolean
+  /** Fermée au rôle « enfant » : doit rester alignée sur CHEMINS_FERMES_ENFANTS (utils/acces.ts). */
+  adulte?: boolean
   condition?: 'huggingface' | 'pageAdmin'
   /** Liens de l'entrée dépliable (Wiki). */
   sousEntrees?: SousEntree[]
@@ -63,13 +67,13 @@ export const MENU: readonly GroupeMenu[] = [
     { id: 'rangement', to: '/rangement', label: 'Rangement', Icon: HardDrive, admin: true },
   ] },
   { id: 'communication', ...theme('communication'), entrees: [
-    { id: 'mails', to: '/mails', label: 'Mails', Icon: Mail },
-    { id: 'agenda', to: '/agenda', label: 'Agenda', Icon: CalendarDays },
-    { id: 'taches', to: '/taches', label: 'Tâches', Icon: CheckSquare },
-    { id: 'contacts', to: '/contacts', label: 'Contacts', Icon: BookUser },
+    { id: 'mails', to: '/mails', label: 'Mails', Icon: Mail, adulte: true },
+    { id: 'agenda', to: '/agenda', label: 'Agenda', Icon: CalendarDays, adulte: true },
+    { id: 'taches', to: '/taches', label: 'Tâches', Icon: CheckSquare, adulte: true },
+    { id: 'contacts', to: '/contacts', label: 'Contacts', Icon: BookUser, adulte: true },
   ] },
   { id: 'personnel', ...theme('personnel'), entrees: [
-    { id: 'dossiers', to: '/dossiers', label: 'Dossiers', Icon: Notebook },
+    { id: 'dossiers', to: '/dossiers', label: 'Dossiers', Icon: Notebook, adulte: true },
   ] },
   { id: 'integrations', ...theme('integrations'), entrees: [
     // Sans BookStack, seule « Réception des docs » subsiste : elle ne dépend pas du wiki pour recevoir.
@@ -83,7 +87,7 @@ export const MENU: readonly GroupeMenu[] = [
   ] },
   { id: 'administration', libelle: 'Administration', Icon: Wrench, entrees: [
     // Ouverte au rôle utilisateur : la page porte l'aide à la déclaration (décision v1.147.0, MLB y accède).
-    { id: 'admin', to: '/admin', label: 'Administration', Icon: LayoutGrid, condition: 'pageAdmin' },
+    { id: 'admin', to: '/admin', label: 'Administration', Icon: LayoutGrid, adulte: true, condition: 'pageAdmin' },
     { id: 'logs', to: '/logs', label: 'Journaux', Icon: ScrollText, admin: true },
     { id: 'settings', to: '/settings', label: 'Paramètres', Icon: Settings, admin: true },
   ] },
@@ -92,7 +96,7 @@ export const MENU: readonly GroupeMenu[] = [
 /** Entrées d'un groupe visibles dans ce contexte (rôle, services). Un groupe vide n'est pas dessiné. */
 export function entreesVisibles(groupe: GroupeMenu, ctx: ContexteMenu): EntreeMenu[] {
   return groupe.entrees
-    .filter(e => (ctx.admin || !e.admin) && (!e.condition || ctx[e.condition]))
+    .filter(e => (ctx.admin || !e.admin) && !(ctx.enfant && e.adulte) && (!e.condition || ctx[e.condition]))
     .map(e => e.sousEntrees ? { ...e, sousEntrees: e.sousEntrees.filter(s => ctx.bookstack || !s.bookstack) } : e)
     .filter(e => !e.sousEntrees || e.sousEntrees.length > 0)
 }

@@ -382,6 +382,11 @@ async def handler_extraction(ctx: JobContext) -> dict:
     await ctx.report(progress=5, message=f"Extraction de « {fichier.name} »…")
     resultat = await extraction_factory.extraire_fichier(
         fichier, p.get("source") or "upload", p.get("folder_tag"))
+    if ctx.proprietaire_id and ctx.document_id is None:     # un dépôt (pas « Relancer ») : on voit ce qu'on dépose
+        from services import acces_base
+        async with AsyncSessionLocal() as db:
+            await acces_base.ouvrir_a_l_auteur(db, resultat.get("doc_id"), *(resultat.get("doc_ids") or []))
+            await db.commit()
     # Annulation demandée pendant l'extraction : la fiche existe déjà (commit fait), on le dit au worker
     # (statut `cancelled`) en gardant le résultat ; l'extraction elle-même n'est pas interruptible.
     return {"annule": True, **resultat} if ctx.cancelled else resultat

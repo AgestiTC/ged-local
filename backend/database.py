@@ -65,6 +65,12 @@ AsyncSessionLocal = async_sessionmaker(
     autocommit=False,
 )
 
+# Toute transaction ORM ouverte pour une personne non administratrice endosse le rôle restreint
+# (services/acces_base.py) : posé une fois, pour toutes les sessions, de toutes les fabriques.
+from services import acces_base as _acces_base  # noqa: E402
+
+_acces_base.installer_ecouteur()
+
 
 async def get_db() -> AsyncGenerator[AsyncSession, None]:
     """
@@ -161,6 +167,10 @@ async def init_db() -> None:
     await permanentes._schema_inventaire()
     await permanentes.amorcages_de_demarrage()
     await permanentes._verifier_colonnes()   # dernier geste : dire tout de suite ce qui manquera plus tard
+    # Filtre d'accès dans la base (RLS) : après les tables, et APRÈS le schéma complet. Un échec ne bloque
+    # pas le démarrage : les administrateurs travaillent, les autres personnes sont refusées (503).
+    from services import acces_base
+    await acces_base.installer(engine)
 
 
 # ── Index lourds et remplissage, HORS du démarrage (étape 15) ────────────────────────────────────────

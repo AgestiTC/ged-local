@@ -12,7 +12,7 @@ import BandeauMiseAJour from './BandeauMiseAJour'
 import MessageErreurIa from '../ia/MessageErreurIa'
 import { useSuiviIaDestination } from '../../hooks/useSuiviIaDestination'
 import { useAuthStore } from '../../stores/authStore'
-import { cheminReserveAdmin, estAdmin } from '../../utils/acces'
+import { cheminFermeEnfant, cheminReserveAdmin, estAdmin, estEnfant } from '../../utils/acces'
 
 export default function MainLayout() {
   const [drawerOpen, setDrawerOpen] = useState(false)
@@ -20,6 +20,8 @@ export default function MainLayout() {
   const location = useLocation()
   // Confort : une page réservée aux admins n'est pas ouverte pour rien au rôle utilisateur (le serveur refuse de toute façon).
   const reservee = useAuthStore(s => !estAdmin(s)) && cheminReserveAdmin(location.pathname)
+  // Même confort pour le rôle « enfant » : modules du foyer (le serveur répond 403).
+  const fermeeEnfant = useAuthStore(s => estEnfant(s)) && cheminFermeEnfant(location.pathname)
 
   // Referme le tiroir à chaque navigation (sur mobile, on clique un lien → on veut voir la page).
   useEffect(() => { setDrawerOpen(false) }, [location.pathname])
@@ -38,6 +40,8 @@ export default function MainLayout() {
         <main className="flex-1 overflow-auto bg-gray-50">
           {reservee ? (
             <p className="p-8 text-sm text-gray-600">Cette page est réservée aux administrateurs.</p>
+          ) : fermeeEnfant ? (
+            <p className="p-8 text-sm text-gray-600">Cette page est réservée aux adultes du foyer.</p>
           ) : <Outlet />}
         </main>
       </div>

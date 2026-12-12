@@ -287,7 +287,7 @@ async def session_personnelle(request: Request, db: AsyncSession = Depends(get_d
     éteinte ou suspendue, une clé d'accès exige de savoir à qui elle est.
     """
     courante = await session_valide(request, db)
-    if courante is None or courante[1].role not in (acces.ADMIN, acces.UTILISATEUR):
+    if courante is None or courante[1].role not in acces.ROLES_PERSONNES:
         raise HTTPException(401, "Authentification requise")
     return courante
 

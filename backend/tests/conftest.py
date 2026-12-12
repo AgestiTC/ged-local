@@ -25,6 +25,8 @@ from sqlalchemy.dialects import postgresql as _pg
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.types import CHAR, TypeDecorator
 
+_PG_UUID = _pg.UUID  # le vrai type, gardé avant le remplacement ci-dessous
+
 
 class _GUID(TypeDecorator):
     """UUID multi-dialecte pour les tests SQLite.
@@ -43,8 +45,19 @@ class _GUID(TypeDecorator):
         self.as_uuid = as_uuid
         super().__init__()
 
+    def load_dialect_impl(self, dialect):
+        # Tests sur un VRAI PostgreSQL (PG_TEST_DATABASE_URL) : le vrai type uuid, sinon les
+        # fonctions et politiques SQL comparent du `character` à de l'uuid.
+        if dialect.name == "postgresql":
+            return dialect.type_descriptor(_PG_UUID(as_uuid=True))
+        return dialect.type_descriptor(CHAR(36))
+
     def process_bind_param(self, value, dialect):
-        return None if value is None else str(value)
+        if value is None:
+            return None
+        if dialect.name == "postgresql":
+            return value if isinstance(value, _uuid.UUID) else _uuid.UUID(str(value))
+        return str(value)
 
     def process_result_value(self, value, dialect):
         if value is None:

@@ -6,6 +6,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Fingerprint, LogOut, UserRound } from 'lucide-react'
 import { useAuthStore } from '../../stores/authStore'
+import { libelleRole } from '../../utils/acces'
 
 export default function MenuUtilisateur() {
   const utilisateur = useAuthStore(s => s.utilisateur)
@@ -20,7 +21,7 @@ export default function MenuUtilisateur() {
       <UserRound size={15} className="text-gray-400" />
       <span className="hidden sm:inline text-gray-700 font-medium max-w-[10rem] truncate" title={utilisateur.email ?? nom}>{nom}</span>
       <span className="hidden sm:inline text-[11px] px-1.5 py-0.5 rounded-full bg-gray-100 text-gray-500">
-        {utilisateur.role === 'admin' ? 'Administrateur' : 'Utilisateur'}
+        {libelleRole(utilisateur.role)}
       </span>
       <Link to="/cles-acces" title="Mes clés d'accès" aria-label="Mes clés d'accès"
         className="p-1.5 text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded-md">

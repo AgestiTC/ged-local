@@ -200,7 +200,7 @@ async def terminer_connexion(db: AsyncSession, credential, cookie_navigateur: st
         await _refuser(user, cle, f"compteur de signature en régression ({nouveau} après {ancien}), clé peut-être copiée")
     if user.bloque:
         await _refuser(user, cle, "compte bloqué")
-    if user.role not in (acces.ADMIN, acces.UTILISATEUR):
+    if user.role not in acces.ROLES_PERSONNES:
         await _refuser(user, cle, "aucun rôle")
     sso = _utc(user.derniere_connexion_sso)
     if sso is None or now - sso > SSO_VALIDE:

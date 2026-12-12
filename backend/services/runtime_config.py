@@ -38,6 +38,7 @@ _DEFAULTS = {
     "oidc_redirect_uri": lambda: "https://ged.tclement.fr/api/auth/callback",
     "oidc_groupe_admin": lambda: "matotheque-admin",
     "oidc_groupe_utilisateurs": lambda: "matotheque-utilisateurs",
+    "oidc_groupe_enfant": lambda: "matotheque-enfants",
     "auth_session_inactivite_heures": lambda: "12",
     "auth_session_max_jours": lambda: "7",
     "auth_active": lambda: "false",

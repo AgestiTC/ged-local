@@ -140,6 +140,15 @@ export default function GEDPage() {
   // retour arrière et le lien partageable sans état en double.
   const [params, setParams] = useSearchParams()
   const vueDossiers = params.get('vue') === 'dossiers'
+  // Lien direct vers une fiche (`/ged?doc=…` : cloche, scans, mails…) : elle s'ouvre, et l'adresse est nettoyée
+  // (sinon la fermer puis recharger la page la rouvrirait).
+  const docDemande = params.get('doc')
+  useEffect(() => {
+    if (!docDemande) return
+    setSelectedDocId(docDemande)
+    setParams(p => { const n = new URLSearchParams(p); n.delete('doc'); return n }, { replace: true })
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [docDemande])
   const quitterDossiers = () => { if (params.has('vue') || params.has('chemin')) setParams({}, { replace: true }) }
   const ouvrirDossiers = () => {
     setShowAll(false); setQuickFilter(null); setSelectedDocId(null); clearResults(); setAssistantPieces(null)

@@ -8,10 +8,11 @@
  *   - « Bloquer / Débloquer » : refus même si le SSO accepte (frein d'urgence).
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Ban, LogOut, RefreshCw, ShieldCheck } from 'lucide-react'
+import { Ban, Eye, LogOut, RefreshCw, ShieldCheck } from 'lucide-react'
 import { authApi, type PersonneAuth } from '../../api'
 import { useAuthStore } from '../../stores/authStore'
-import { suspensionActive } from '../../utils/acces'
+import { libelleRole, suspensionActive } from '../../utils/acces'
+import CeQuElleVoit from './CeQuElleVoit'
 import { useToast } from '../common/Toast'
 import LoadingSpinner from '../common/LoadingSpinner'
 import Modale from '../common/Modale'
@@ -44,6 +45,7 @@ export default function UtilisateursAdmin() {
   const [erreur, setErreur] = useState<string | null>(null)
   const [confirmation, setConfirmation] = useState<Action | null>(null)
   const [enCours, setEnCours] = useState(false)
+  const [voit, setVoit] = useState<PersonneAuth | null>(null)
 
   const charger = useCallback(async () => {
     try {
@@ -103,10 +105,12 @@ export default function UtilisateursAdmin() {
   return (
     <div className="pt-1 space-y-3">
       <p className="text-xs text-gray-500">
-        Les comptes et les rôles viennent du <strong>NAS</strong> (groupes <code>matotheque-admin</code> et{' '}
-        <code>matotheque-utilisateurs</code>) : ils ne se modifient pas ici. <strong>Retirer quelqu'un = le sortir
+        Les comptes et les rôles viennent du <strong>NAS</strong> (groupes <code>matotheque-admin</code>,{' '}
+        <code>matotheque-utilisateurs</code> et le groupe des enfants) : ils ne se modifient pas ici. <strong>Retirer quelqu'un = le sortir
         du groupe sur le NAS</strong> (plus de connexion possible), puis « Déconnecter partout » pour couper ses
-        sessions en cours. « Bloquer » est un frein d'urgence : refus même si le NAS accepte.
+        sessions en cours. « Bloquer » est un frein d'urgence : refus même si le NAS accepte.{' '}
+        <strong>Une personne qui n'est pas administratrice ne voit aucun document tant que rien ne lui est
+        ouvert</strong> : « Ce qu'elle voit » choisit ses dossiers et ses catégories.
       </p>
       <div className="flex justify-end">
         <button type="button" onClick={() => void charger()}
@@ -139,7 +143,7 @@ export default function UtilisateursAdmin() {
                   </td>
                   <td className="pr-3">
                     <span className={`text-xs px-2 py-0.5 rounded-full ${p.role === 'admin' ? 'bg-blue-100 text-blue-700' : 'bg-gray-100 text-gray-600'}`}>
-                      {p.role === 'admin' ? 'Administrateur' : 'Utilisateur'}
+                      {libelleRole(p.role)}
                     </span>
                   </td>
                   <td className="pr-3 text-xs text-gray-500">{date(p.premiere_connexion)}</td>
@@ -151,6 +155,12 @@ export default function UtilisateursAdmin() {
                       : <span className="text-xs px-2 py-0.5 rounded-full bg-green-100 text-green-700">Actif</span>}
                   </td>
                   <td className="text-right whitespace-nowrap space-x-1.5">
+                    {p.role !== 'admin' && (
+                      <button type="button" onClick={() => setVoit(p)} title="Dossiers et catégories ouverts à cette personne"
+                        className="inline-flex items-center gap-1 px-2 py-1 text-xs border border-blue-300 text-blue-700 rounded-lg hover:bg-blue-50">
+                        <Eye size={12} /> Ce qu'elle voit
+                      </button>
+                    )}
                     <button type="button" disabled={p.sessions === 0}
                       title={p.sessions === 0 ? 'Aucune session ouverte' : 'Couper toutes ses sessions'}
                       onClick={() => demander({ type: 'deconnecter', personne: p })}
@@ -177,6 +187,8 @@ export default function UtilisateursAdmin() {
           </table>
         </div>
       )}
+
+      {voit && <CeQuElleVoit personneId={voit.id} nom={nomPersonne(voit)} onFermer={() => setVoit(null)} />}
 
       {confirmation && (
         <Modale titre={confirmation.type === 'deconnecter' ? 'Déconnecter partout ?'

@@ -19,6 +19,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.sql import func
 
 from models.document import Base
+from services.acces_base import personne_courante
 
 PROPRIETAIRE_PAR_DEFAUT = "thomas"
 STATUTS = ("brouillon", "archive")
@@ -35,6 +36,9 @@ class Projet(Base):
     proprietaire: Mapped[str] = mapped_column(Text, nullable=False, default=PROPRIETAIRE_PAR_DEFAUT,
                                               server_default=PROPRIETAIRE_PAR_DEFAUT)
     supprime_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), comment="corbeille")
+    # À qui c'est (plan accès par dossier, étapes 4-5) : rempli seul à l'insertion ; NULL = administrateur.
+    proprietaire_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), default=personne_courante, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(),
                                                  onupdate=func.now())

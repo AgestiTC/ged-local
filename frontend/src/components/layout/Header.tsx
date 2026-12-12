@@ -15,7 +15,7 @@ import NotificationsBell from './NotificationsBell'
 import MenuUtilisateur from './MenuUtilisateur'
 import BoutonIaDestination from '../ia/BoutonIaDestination'
 import { useAuthStore } from '../../stores/authStore'
-import { estAdmin } from '../../utils/acces'
+import { estAdmin, estEnfant } from '../../utils/acces'
 
 interface ServiceStatus {
   tika: boolean | null
@@ -55,6 +55,8 @@ export default function Header({ onBurger }: { onBurger?: () => void }) {
   const navigate = useNavigate()
   // Les voyants des services lisent /api/system/services (admin) : masqués pour le rôle utilisateur.
   const voirServices = useAuthStore(s => estAdmin(s))
+  // Rôle « enfant » : ni mails, ni briefing (agenda, mails, tâches) — le serveur répond 403.
+  const enfant = useAuthStore(s => estEnfant(s))
   const [status, setStatus] = useState<ServiceStatus>({ tika: null, ollama: null, ollamaLibelle: null, clamav: null, transcription: null })
 
   const check = async () => {
@@ -136,12 +138,12 @@ export default function Header({ onBurger }: { onBurger?: () => void }) {
             <Moon size={13} /> <span className="hidden sm:inline">Tâches de fond à {plageLots.debut}</span>
           </button>
         )}
-        <BoutonReleveMails />
+        {!enfant && <BoutonReleveMails />}
         <JobsIndicator />
         {/* ☕ Briefing du jour (plan mails/agenda, D8) : agenda, tâches, mails prioritaires, échéances. */}
-        <BoutonBriefing />
+        {!enfant && <BoutonBriefing />}
         {/* ✉ Mes mails, avec la pastille des non-lus, juste avant la cloche (25/11/2026). */}
-        <BoutonMails />
+        {!enfant && <BoutonMails />}
         {/* Cloche entre « Tâches » et « Tika » : bilan « idées d'évolution » (11/10/2026). */}
         <NotificationsBell />
         {voirServices && (<>

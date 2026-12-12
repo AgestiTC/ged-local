@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   X, FileText, FolderOpen, Clock, Hash, HardDrive, CalendarPlus, PenLine,
-  RefreshCw, ExternalLink, Globe, Shield, AlignLeft, Copy, Check, Bot, Loader2, Link2, Mail,
+  RefreshCw, ExternalLink, Globe, Shield, AlignLeft, Copy, Check, Bot, Loader2, Link2, Mail, Share2,
 } from 'lucide-react'
 import { documentsApi, dossiersApi, extractApiError, suivreJob } from '../../api'
 import type { Document, MetadonneeIA } from '../../types'
@@ -22,6 +22,8 @@ import { useToast } from '../common/Toast'
 import { useDocumentStore } from '../../stores/documentStore'
 import { formatOctets } from '../../utils/format'
 import Modale from '../common/Modale'
+import { useAuthStore } from '../../stores/authStore'
+import PartagerAvec from './PartagerAvec'
 import PropositionsDossiers from '../dossiers/PropositionsDossiers'
 
 interface Props {
@@ -74,6 +76,9 @@ export default function FicheDocument({ documentId, onClose, onUseInReport, onOp
   const [editingResume, setEditingResume] = useState(false)
   const [resumeEdit, setResumeEdit] = useState('')
   const [savingResume, setSavingResume] = useState(false)
+  // Partager exige une session d'administrateur (le serveur inscrit qui ouvre quoi à qui).
+  const peutPartager = useAuthStore(s => s.authActive && s.utilisateur?.role === 'admin')
+  const [partage, setPartage] = useState(false)
   const toast = useToast()
   const { relaunchExtraction, selectDocument } = useDocumentStore()
 
@@ -87,7 +92,8 @@ export default function FicheDocument({ documentId, onClose, onUseInReport, onOp
     ]).then(([d, m]) => {
       setDoc(d)
       setMeta(m)
-    }).finally(() => setLoading(false))
+    }).catch(() => { setDoc(null); setMeta(null) })   // dit dans le corps de la fiche
+      .finally(() => setLoading(false))
   }, [documentId])
 
   // Chargement paresseux du texte extrait (seulement à l'activation de l'onglet)
@@ -245,6 +251,7 @@ export default function FicheDocument({ documentId, onClose, onUseInReport, onOp
 
   return (
     <div className="flex flex-col h-full bg-white border-l border-gray-200">
+      {partage && doc && <PartagerAvec documentId={doc.id} nom={doc.nom} onFermer={() => setPartage(false)} />}
       {/* En-tête */}
       <div className="flex items-start gap-3 p-4 border-b border-gray-200 shrink-0">
         <FileText size={18} className="text-gray-400 mt-0.5 shrink-0" />
@@ -253,7 +260,7 @@ export default function FicheDocument({ documentId, onClose, onUseInReport, onOp
             <>
               <h2 className="font-semibold text-gray-800 text-sm truncate" title={doc?.nom}>{doc?.nom}</h2>
               <div className="flex items-center gap-2 mt-1 flex-wrap">
-                {statut && <Badge color={statut.color}>{statut.label}</Badge>}
+                {doc && statut && <Badge color={statut.color}>{statut.label}</Badge>}
                 <span className="text-xs text-gray-400">{doc?.extension?.toUpperCase()}</span>
                 <span className="text-xs text-gray-400">{formatOctets(doc?.taille_octets)}</span>
               </div>
@@ -349,6 +356,10 @@ export default function FicheDocument({ documentId, onClose, onUseInReport, onOp
           <div className="p-4 space-y-5">
             {loading && <LoadingSpinner label="Chargement…" className="justify-center py-8" />}
 
+            {!loading && !doc && (
+              <p role="status" className="text-sm text-gray-500 text-center py-8">Document introuvable, ou qui ne vous est pas ouvert.</p>
+            )}
+
             {!loading && doc && (
               <>
                 {/* Contenu de l'archive (ZIP/RAR…) */}
@@ -375,6 +386,13 @@ export default function FicheDocument({ documentId, onClose, onUseInReport, onOp
                     >
                       <ExternalLink size={12} />
                       Utiliser dans un rapport
+                    </button>
+                  )}
+                  {peutPartager && (
+                    <button type="button" onClick={() => setPartage(true)} title="Ouvrir ce document à une personne"
+                      className="flex items-center gap-1.5 text-xs py-2 px-3 border border-gray-300 text-gray-700 hover:bg-gray-50 rounded-lg">
+                      <Share2 size={12} />
+                      Partager avec…
                     </button>
                   )}
                   {doc.statut === 'error' && (

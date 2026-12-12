@@ -18,6 +18,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from config import get_settings
 from database import AsyncSessionLocal, close_db, init_db
 from logger import configure_logging, get_logger
+from routers import acces_ouvertures as acces_ouvertures_router
 from routers import agenda as agenda_router
 from routers import agent as agent_poste
 from routers import (
@@ -397,6 +398,7 @@ async def chronometre(request: Request, call_next):
 API_PREFIX = "/api"
 
 app.include_router(auth.router,       prefix=API_PREFIX, tags=["Authentification"])
+app.include_router(acces_ouvertures_router.router, prefix=API_PREFIX, tags=["Authentification"])  # ce que voit une personne
 app.include_router(securite.router,   prefix=API_PREFIX, tags=["Sécurité"])
 app.include_router(compare.router,    prefix=API_PREFIX, tags=["Comparatif"])
 app.include_router(upload.router,     prefix=API_PREFIX, tags=["Upload"])

@@ -55,6 +55,11 @@ log = get_logger(__name__)
 
 ADMIN = "admin"
 UTILISATEUR = "utilisateur"
+#: Rôle « enfant » (plan accès par dossier, étape 1, 12/12/2026) : les droits d'un utilisateur, SAUF
+#: les modules du foyer (`FERME_AUX_ENFANTS`). Lu d'un groupe DSM (`oidc_groupe_enfant`).
+ENFANT = "enfant"
+#: Les rôles d'une PERSONNE connectée. Un jeton d'automate n'est jamais « enfant ».
+ROLES_PERSONNES = (ADMIN, UTILISATEUR, ENFANT)
 
 # Sans session, et SEULEMENT ceux-là. `/api/passerelle/publish` n'est pas « ouverte » : elle exige
 # son propre jeton Bearer (dépendance `projet_authentifie`), et n'est pas soumise au CSRF (pas de cookie).
@@ -290,6 +295,23 @@ REGLES: list[tuple[str, str, str]] = [
     ("*", "/api/video", UTILISATEUR), ("*", "/api/video/*", UTILISATEUR),
     ("*", "/api/assistant/*", UTILISATEUR),
 ]
+
+
+# Modules du foyer fermés au rôle « enfant » (décision D5 du plan accès par dossier) : impôts, emploi à
+# domicile, maison, congés, mails, agenda, contacts, tâches, rappels, comptes DAV, Dossiers du foyer,
+# corbeille (elle retire un document pour TOUT le monde), page Administration (aide à la déclaration).
+# Tout le reste suit la règle « utilisateur » ; ce qu'un enfant VOIT des documents est réglé par la base.
+FERME_AUX_ENFANTS: tuple[str, ...] = (
+    "/api/fiscalite/*", "/api/emploi-domicile/*", "/api/maison/*", "/api/conges/*", "/api/mail/*",
+    "/api/agenda/*", "/api/contacts", "/api/contacts/*", "/api/taches", "/api/taches/*", "/api/rappels/*",
+    "/api/dav/*", "/api/dossiers", "/api/dossiers/*",
+    "/api/assistant/briefing", "/api/assistant/briefing/*",     # briefing : agenda, mails, tâches du jour
+    "/api/corbeille", "/api/corbeille/*",
+)
+
+
+def ferme_aux_enfants(modele: str) -> bool:
+    return any(_correspond(m, modele) for m in FERME_AUX_ENFANTS)
 
 
 def _correspond(motif: str, chemin: str) -> bool:
@@ -632,7 +654,7 @@ async def controle_acces(request: Request, call_next):
             return _refus(403, "Jeton en lecture seule")
         role_appelant, qui = jeton.role, f"jeton:{jeton.nom}"
     else:
-        if user is None or user.role not in (ADMIN, UTILISATEUR):
+        if user is None or user.role not in ROLES_PERSONNES:
             return _refus(401, "Authentification requise")
         if _correspond(PREFIXE_AGENT, chemin):     # aucune session, même admin : c'est l'API des postes
             return _refus(403, "Réservé aux jetons de poste")
@@ -649,6 +671,23 @@ async def controle_acces(request: Request, call_next):
             log.warning("Accès refusé : réservé aux administrateurs", chemin=modele, methode=methode,
                         identifiant=qui)
             return _refus(403, "Réservé aux administrateurs")
+        if role_appelant == ENFANT and ferme_aux_enfants(modele):
+            log.warning("Accès refusé : module fermé aux enfants", chemin=modele, methode=methode, identifiant=qui)
+            return _refus(403, "Réservé aux adultes du foyer")
+
+    # 5. Périmètre (plan accès par dossier, étape 3) : une PERSONNE non administratrice ne voit des documents
+    #    que ce qui lui est ouvert — filtré par PostgreSQL (services/acces_base.py). Fermé par défaut : sans
+    #    filtre vérifié, refus. Administrateurs et jetons d'automates : inchangés.
+    if jeton is None and role_appelant != ADMIN:
+        from services import acces_base
+        if acces_base.personnes_refusees():
+            log.error("Personne refusée : filtre d'accès dans la base non installé", identifiant=qui)
+            return _refus(503, "Accès momentanément indisponible")
+        marque = acces_base.perimetre.set(str(user.id))
+        try:
+            return await _executer_et_tracer(request, call_next, methode, modele)
+        finally:
+            acces_base.perimetre.reset(marque)
     return await _executer_et_tracer(request, call_next, methode, modele)
 
 

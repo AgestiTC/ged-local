@@ -18,6 +18,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.sql import func
 
 from models.document import Base
+from services.acces_base import personne_courante
 
 ORIGINES = ("chat", "question")
 STATUTS = ("en_cours", "ok", "erreur", "interrompue")
@@ -27,6 +28,9 @@ class RagQuestion(Base):
     __tablename__ = "rag_questions"
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    # À qui c'est (plan accès par dossier, étapes 4-5) : rempli seul à l'insertion ; NULL = administrateur.
+    proprietaire_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), default=personne_courante, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), index=True)
     origine: Mapped[str] = mapped_column(Text, nullable=False, comment="chat | question")
     auteur: Mapped[str | None] = mapped_column(Text, index=True,

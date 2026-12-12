@@ -115,7 +115,7 @@ async def generer_bilan(force: bool = False, model: str | None = None, ollama=No
 
     async with AsyncSessionLocal() as db:
         n = Notification(type=TYPE, titre=f"💡 Idées d'évolution — {periode}", contenu=contenu,
-                         periode_debut=debut, periode_fin=fin)
+                         periode_debut=debut, periode_fin=fin, pour_role="admin")   # tiré des demandes de tous
         db.add(n)
         await db.commit()
         log.info("Bilan idées d'évolution enregistré", demandes=len(consignes), modele=model)
