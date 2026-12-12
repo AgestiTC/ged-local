@@ -479,7 +479,6 @@ Authentification, rôles, jetons, journaux, sorties Internet confirmées.
 
 ### À faire
 
-- [ ] « Relancer l'extraction » d'un fichier **déposé** et inchangé ne l'extrait pas : la garde « contenu identique » l'arrête et le document reste « en attente » (constaté le 12/12 sur une pile jetable).
 - Voir l'épic « Cohérence » en 9 (Lot A : trois cases).
 
 ### Idées

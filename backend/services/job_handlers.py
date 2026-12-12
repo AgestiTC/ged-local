@@ -381,7 +381,8 @@ async def handler_extraction(ctx: JobContext) -> dict:
         return {"annule": True}
     await ctx.report(progress=5, message=f"Extraction de « {fichier.name} »…")
     resultat = await extraction_factory.extraire_fichier(
-        fichier, p.get("source") or "upload", p.get("folder_tag"))
+        fichier, p.get("source") or "upload", p.get("folder_tag"),
+        **({"relance": True} if ctx.document_id is not None else {}))   # job lié à un document = « Relancer »
     if ctx.proprietaire_id and ctx.document_id is None:     # un dépôt (pas « Relancer ») : on voit ce qu'on dépose
         from services import acces_base
         async with AsyncSessionLocal() as db:

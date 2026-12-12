@@ -39,7 +39,7 @@ def creer_service_extraction() -> ExtractionService:
     return ExtractionService(tika, ollama, embedding)
 
 
-async def extraire_fichier(file_path: Path, source: str, folder_tag: str | None = None) -> dict:
+async def extraire_fichier(file_path: Path, source: str, folder_tag: str | None = None, *, relance: bool = False) -> dict:
     """
     Extraction complète d'un fichier (ou d'un ZIP) dans une session PROPRE ; renvoie le résultat du job :
     `{"doc_id": ...}` ou `{"doc_ids": [...], "nb_documents": n}`.
@@ -59,7 +59,8 @@ async def extraire_fichier(file_path: Path, source: str, folder_tag: str | None 
                 doc_ids = await service.process_zip(file_path, source=source, db=db, folder_tag=folder_tag)
                 resultat = {"doc_ids": doc_ids, "nb_documents": len(doc_ids)}
             else:
-                doc_id = await service.process_file(file_path, source=source, db=db, folder_tag=folder_tag)
+                doc_id = await service.process_file(file_path, source=source, db=db, folder_tag=folder_tag,
+                                                    **({"relance": True} if relance else {}))
                 resultat = {"doc_id": doc_id}
             await db.commit()
             log.info("Extraction terminée", fichier=file_path.name, resultat=resultat)

@@ -372,6 +372,7 @@ class ExtractionService(EnrichissementMixin, VisionMixin, VersionsMixin, ZipMixi
         chemin_logique: str | None = None,
         mtime_fichier: datetime | None = None,
         differer_ia: bool = True,
+        relance: bool = False,
     ) -> str:
         """
         Traite un fichier : extraction (Tika, antivirus, transcription, versions, copies), puis
@@ -393,6 +394,9 @@ class ExtractionService(EnrichissementMixin, VisionMixin, VersionsMixin, ZipMixi
                 l'appelant, donc visible au commit de l'appelant. Chaque étape ne charge qu'un
                 modèle ; la file les groupe. Faux → IA immédiate, comme avant (finalisation d'un
                 scan : l'utilisateur attend sa fiche).
+            relance: « Relancer l'extraction » : la fiche de ce fichier est re-extraite même si son contenu
+                n'a pas changé. Sans lui, la garde « hash identique » s'arrêtait là et le document
+                restait `pending` pour toujours.
 
         Returns:
             ID (str) du document créé ou existant (si doublon)
@@ -406,6 +410,10 @@ class ExtractionService(EnrichissementMixin, VisionMixin, VersionsMixin, ZipMixi
         chemin_absolu = chemin_logique or str(file_path.resolve())
         nom_fichier = Path(chemin_logique).name if chemin_logique else file_path.name
 
+        doc = await self._fiche_a_relancer(db, chemin_absolu, hash_sha256) if relance else None
+        if doc is not None:
+            return await self._traiter_fiche(doc, file_path, folder_tag, chemin_absolu, nom_fichier, db, differer_ia)
+
         deja = await self._fiche_existante(file_path, source, db, hash_sha256, chemin_absolu, nom_fichier,
                                            mtime_fichier, folder_tag)
         if deja is not None:
@@ -416,6 +424,20 @@ class ExtractionService(EnrichissementMixin, VisionMixin, VersionsMixin, ZipMixi
             file_path, source, db, hash_sha256, chemin_absolu, nom_fichier, mtime_fichier)
         if deja is not None:
             return deja
+        return await self._traiter_fiche(doc, file_path, folder_tag, chemin_absolu, nom_fichier, db, differer_ia,
+                                         version_archivee, ancien_resume)
+
+    async def _fiche_a_relancer(self, db: AsyncSession, chemin_absolu: str, hash_sha256: str) -> Document | None:
+        """La fiche de CE fichier, au contenu inchangé (modifié depuis : chemin normal, donc une version)."""
+        return (await db.execute(
+            select(Document).options(selectinload(Document.metadonnees_ia))
+            .where(Document.chemin == chemin_absolu, Document.hash_sha256 == hash_sha256).limit(1)
+        )).scalars().first()
+
+    async def _traiter_fiche(self, doc: Document, file_path: Path, folder_tag: str | None, chemin_absolu: str,
+                             nom_fichier: str, db: AsyncSession, differer_ia: bool,
+                             version_archivee: Version | None = None, ancien_resume: str | None = None) -> str:
+        """Extraction et orientation d'une fiche ; un échec est écrit sur la fiche (statut `error`). Rend son id."""
         doc_id = str(doc.id)
         await self._preparer_fiche(doc, doc_id, folder_tag, chemin_absolu, db)
 

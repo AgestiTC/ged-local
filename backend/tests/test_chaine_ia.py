@@ -618,6 +618,24 @@ class TestProcessFileDiffere:
         assert len((await db_session.execute(select(Job))).scalars().all()) == 1
 
     @pytest.mark.asyncio
+    async def test_relancer_reextrait_un_fichier_inchange(self, db_session, mock_tika, mock_ollama,
+                                                          mock_embedding_service, fichier):
+        """« Relancer l'extraction » après une panne de Tika : le document restait « en attente » à vie."""
+        service = ExtractionService(mock_tika, mock_ollama, mock_embedding_service)
+        with patch.object(service, "_extraire_tika", new=AsyncMock(side_effect=RuntimeError("Tika KO"))):
+            doc_id = await service.process_file(fichier, source="upload", db=db_session)
+        doc = await db_session.get(Document, uuid.UUID(doc_id))
+        assert doc.statut == "error"
+        doc.statut, doc.erreur = "pending", None                        # ce que fait la route
+        await db_session.commit()
+
+        assert await service.process_file(fichier, source="upload", db=db_session, relance=True) == doc_id
+        await db_session.commit()
+        assert doc.statut == "extracted" and doc.texte_extrait and doc.erreur is None
+        assert [j.type for j in (await db_session.execute(select(Job))).scalars()] == ["ia_enrich"]
+        assert (await db_session.execute(select(Version))).scalars().all() == []     # même contenu : pas de version
+
+    @pytest.mark.asyncio
     async def test_nouvelle_version_garde_l_ancien_resume_dans_la_version(self, db_session, mock_tika, mock_ollama,
                                                                            mock_embedding_service, fichier):
         service = ExtractionService(mock_tika, mock_ollama, mock_embedding_service)
