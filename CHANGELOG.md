@@ -6,6 +6,30 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.320.0] — 2026-12-12 — La cloche signale les nouveaux documents et les échecs d'indexation
+
+### Ajouté
+- **Cloche (administrateurs)** : deux nouvelles alertes, chacune un **résumé du jour** et non un
+  message par document (une synchro du NAS en amène des centaines) :
+  - **« 📄 12 nouveaux documents dans la GED »**, avec les dossiers où ils sont arrivés
+    (« home/Tom (8), media/Films (3), +1 dossier ») ; un clic ouvre la GED ;
+  - **« ⚠️ 3 documents en échec d'indexation »**, regroupés par cause (fichier rempli de zéros, délai
+    dépassé…) et par dossier ; un clic ouvre Paramètres › Maintenance, où sont l'écran « Documents en
+    erreur », ses conseils et « Relancer ».
+- Contrôle chaque heure : tant que le résumé n'est pas lu, il se met à jour ; une fois lu, le suivant
+  ne compte que ce qui est arrivé depuis. Rien ne se perd entre la dernière passe de la veille et minuit.
+- Les deux alertes se coupent, comme les autres, dans les préférences de notification.
+
+### Assumé
+- Réservées aux administrateurs, comme l'écran « Documents en erreur ».
+- Les copies d'un document déjà indexé ne comptent pas : leur original est déjà compté.
+- Pas d'envoi par mail ni de webhook : la cloche et les notifications Windows suffisent (le mail reste
+  ouvert dans la ROADMAP).
+- Un document déjà en erreur qui échoue de nouveau après « Relancer » est signalé de nouveau.
+
+### Étapes applicatives
+- Aucune : les deux alertes sont actives par défaut.
+
 ## [v1.319.0] — 2026-12-12 — Rangement : les sagas de films se cherchent seules après un scan
 
 ### Ajouté
