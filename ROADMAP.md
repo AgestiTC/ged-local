@@ -473,12 +473,13 @@ Authentification, rôles, jetons, journaux, sorties Internet confirmées.
 
 ### En cours
 
-- [~] *(audit 24/11 : authentification + rôles admin / utilisateur (v1.145 → v1.162) ; reste : accès par dossier ou catégorie, liens de partage internes.)* **Partage & permissions** : auth + rôles (utilisateur / admin / super-admin, cf. modèle), accès par dossier/catégorie, liens de partage internes
+- [~] **Partage & permissions** ([docs/plan-acces-par-dossier.md](docs/plan-acces-par-dossier.md)) : code livré en v1.321.0 (filtre dans la base, rôle enfant, ouvertures par personne, partage d'un document) ; reste : recette avec le compte de Marie-Laure puis d'un enfant (**Thomas**).
 
 - Lot A de l'épic « Cohérence » (contenus non fiables, sorties réseau sous garde, en-têtes web) : détail en 9. Responsable : code.
 
 ### À faire
 
+- [ ] « Relancer l'extraction » d'un fichier **déposé** et inchangé ne l'extrait pas : la garde « contenu identique » l'arrête et le document reste « en attente » (constaté le 12/12 sur une pile jetable).
 - Voir l'épic « Cohérence » en 9 (Lot A : trois cases).
 
 ### Idées

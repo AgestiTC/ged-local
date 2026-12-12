@@ -46,7 +46,7 @@ requête d'un utilisateur ou d'un enfant ────────────→
 
 ## Étapes
 
-### Étape 1 — Rôle « enfant »
+### Étape 1 — Rôle « enfant » — ✅ faite
 - Réglage `oidc_groupe_enfant` (Paramètres › Authentification), lu comme `oidc_groupe_admin` ;
   `role_depuis_groupes` rend `enfant` pour un membre de ce groupe (admin l'emporte).
 - `acces.REGLES` : `enfant` a les droits `utilisateur`, **sauf** une liste fermée explicite —
@@ -54,7 +54,7 @@ requête d'un utilisateur ou d'un enfant ────────────→
 - Menu : les entrées fermées disparaissent pour un enfant.
 - **Tests** : rôle lu du groupe, chaque module fermé répond 403, la GED reste ouverte.
 
-### Étape 2 — Ouvertures par personne (dossiers, catégories)
+### Étape 2 — Ouvertures par personne (dossiers, catégories) — ✅ faite
 - Table `acces_ouvertures` (personne, type `dossier | categorie | document`, valeur, qui l'a ouverte,
   quand) ; créée au démarrage par `database.py`.
 - API admin sous `/api/auth/utilisateurs/{id}/acces` : lister, ouvrir, fermer, **aperçu** (nombre de
@@ -63,7 +63,7 @@ requête d'un utilisateur ou d'un enfant ────────────→
   l'explorateur (maquette A), catégories dans la liste des catégories, aperçu chiffré.
 - Sans effet sur la sécurité tant que l'étape 3 n'est pas livrée (voir « Ordre de mise en service »).
 
-### Étape 3 — Le filtre dans la base (RLS) — ✅ faite le 12/12 (branche, pas encore livrée)
+### Étape 3 — Le filtre dans la base (RLS) — ✅ faite
 - Au démarrage (`services/acces_base.installer`, fin de `init_db`) : rôle `matotheque_lecteur`
   (NOLOGIN, NOBYPASSRLS), droits sur toutes les tables, fonction `matotheque_docs_visibles()`,
   politiques **versionnées** (`matotheque_visibilite_v1` ; un changement de condition = un nouveau
@@ -87,32 +87,41 @@ requête d'un utilisateur ou d'un enfant ────────────→
   Vérifié dans l'appli réelle (backend de la branche, PostgreSQL jetable) : liste, fiche (404 sur un
   document fermé), recherche, catégories, dossiers, modification refusée ; 71 routes GET des
   personnes balayées sans aucune erreur 500 ni refus de droits.
-- **Connu, pour l'étape 4** : un dépôt de fichier par une personne non administratrice échouera
-  (l'INSERT doit être visible : créer l'ouverture `document` avant).
 
-### Étape 4 — Tâches de fond lancées par un non-administrateur
-- Rapports, questions à l'IA, comparatifs, exports, présentations : la tâche porte la personne
-  (`parametres.perimetre`) et le worker endosse le même rôle restreint pour ses lectures de
-  documents. Sinon une question à l'IA posée par un enfant chercherait dans toute la GED.
+### Étape 4 — Tâches de fond lancées par un non-administrateur — ✅ faite
+- `jobs.proprietaire_id`, rempli seul ; le worker exécute la tâche **sous le filtre de cette personne**
+  (`job_politique.filtre_de`). Les tâches de l'application (extraction, IA d'un document, rangement d'un
+  scan…) sont listées dans `TYPES_SANS_FILTRE` ; **un type nouveau est filtré par défaut**.
+- Filtre indisponible au moment de l'exécution = tâche refusée, jamais exécutée sans filtre.
+- Un dépôt ouvre le document à son auteur (ouverture `document`) ; ses scans et ses pièces jointes de mails
+  lui sont visibles par la politique elle-même.
 
-### Étape 5 — Ce qui a été produit à partir des documents
-- Historique des rapports, journal des questions, présentations, projets, regroupements :
-  chacun voit **les siens** (l'administrateur, tout). Les Dossiers (« Devenir parent »…) restent
-  communs aux utilisateurs et fermés aux enfants.
+### Étape 5 — Ce qui a été produit à partir des documents — ✅ faite
+- Tâches, rapports, présentations, regroupements, projets, corbeille, questions à l'IA : politique
+  « propriétaire » (chacun les siens, l'administrateur tout). L'existant (sans propriétaire) reste à
+  l'administrateur. Migration `0018_proprietaires`.
+- Les Dossiers (« Devenir parent »…) restent communs aux utilisateurs et fermés aux enfants, y compris dans
+  les résultats de recherche ; les alertes « pour tous » ne partent pas aux enfants.
 
-### Étape 6 — Liens de partage internes
-- Sur la fiche d'un document : « Partager avec… » une personne → ouverture de type `document`.
+### Étape 6 — Partager un document — ✅ faite
+- Fiche d'un document › « Partager avec… » (administrateur) → ouverture `document` + annonce dans la cloche de
+  la personne ; le retrait efface l'annonce. `/ged?doc=…` ouvre désormais la fiche.
 
 ### Étape 7 — Recette, aide, livraison
-- Recette par Thomas avec le compte de Marie-Laure, puis un compte enfant ; aide BookStack.
+- Livré en v1.321.0, aide `docs/aide/acces-et-partage.md`. Reste la recette par Thomas avec le compte de
+  Marie-Laure, puis un compte enfant.
 
 ## Ordre de mise en service — à respecter
 
-Tant que les étapes 3, 4 et 5 ne sont pas en production, **un compte non administrateur voit tout**
-(comme aujourd'hui). **Ne pas ajouter Marie-Laure ni les enfants au groupe DSM de Matothèque avant.**
+1. v1.321.0 en production (journal du backend : « Filtre d'accès dans la base en place »).
+2. Régler `oidc_groupe_enfant` (Paramètres › Authentification) et créer ce groupe sur le NAS.
+3. Ajouter la personne à son groupe, la faire se connecter une fois : elle ne voit **aucun document**.
+4. Ouvrir ses dossiers et catégories (Paramètres › Utilisateurs › « Ce qu'elle voit »).
 
 ## Assumé
 
+- Une personne qui dépose un fichier au contenu identique à un document fermé voit la fiche de son dépôt.
+- Un document ouvert un par un, retiré de la GED puis restauré, est à partager de nouveau.
 - Les jetons d'automates gardent leur rôle actuel et voient tout (ils sont créés par un administrateur).
 - Une catégorie IA mal devinée ouvre ou cache un document : c'est le prix de D3 ; l'aperçu de
   l'étape 2 montre ce qu'une ouverture par catégorie donne réellement.

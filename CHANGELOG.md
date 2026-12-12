@@ -6,6 +6,39 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.321.0] — 2026-12-13 — Chacun ne voit que ce qui lui est ouvert
+
+### Ajouté
+- **Accès par personne** (Paramètres › Utilisateurs › « Ce qu'elle voit ») : l'administrateur ouvre des
+  **dossiers** (explorateur habituel) et des **catégories**, et voit aussitôt combien de documents cela donne.
+  Une personne qui n'est pas administratrice ne voit **aucun document tant que rien ne lui est ouvert**.
+- **Rôle « enfant »**, lu d'un groupe du NAS : GED, Créer et wiki ; mails, agenda, tâches, contacts,
+  dossiers et administration fermés.
+- **« Partager avec… »** sur la fiche d'un document : une personne, ce document seulement ; sa cloche la
+  prévient.
+- Aide : « Qui voit quoi : accès et partage ».
+
+### Changé
+- **C'est la base de données qui filtre** (sécurité au niveau des lignes de PostgreSQL), pas chaque écran : une
+  page oubliée ne peut pas montrer un document fermé. Liste, recherche, IA, rapports et exports suivent la
+  même règle, y compris les tâches de fond.
+- Rapports, questions à l'IA, projets, présentations, regroupements et corbeille ont un propriétaire : chacun
+  voit les siens, l'administrateur voit tout. L'existant reste à l'administrateur.
+
+### Corrigé
+- Un lien vers une fiche (`/ged?doc=…`, depuis la cloche, les scans ou les mails) ouvre bien la fiche ; avant,
+  il n'ouvrait que la GED.
+
+### Assumé
+- Pour un administrateur, rien ne change. Les jetons d'automates gardent leur rôle.
+- Si le filtre ne peut pas être posé, les personnes concernées reçoivent une erreur : jamais tout voir par
+  défaut.
+- Une catégorie vient de l'IA : elle peut ouvrir un document mal classé. Le nombre affiché aide à juger.
+
+### Étapes applicatives (Thomas)
+- Paramètres › Authentification : nom du **groupe des enfants**, puis ce groupe à créer sur le NAS.
+- Ajouter la personne à son groupe, la faire se connecter une fois, puis ouvrir ses dossiers.
+
 ## [v1.320.0] — 2026-12-12 — La cloche signale les nouveaux documents et les échecs d'indexation
 
 ### Ajouté
