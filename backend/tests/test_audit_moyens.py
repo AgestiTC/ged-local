@@ -10,6 +10,8 @@ import hashlib
 import uuid
 from unittest.mock import AsyncMock, MagicMock, patch
 
+import sys
+
 import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
@@ -140,8 +142,14 @@ def test_chemin_smb_normalise_et_borne_au_partage(brut, attendu):
     assert chemin_partage(brut) == attendu
 
 
+_POSIX = pytest.mark.skipif(sys.platform == "win32", reason="chemins POSIX : la prod tourne sous Linux")
+
+
 @pytest.mark.parametrize("chemin, systeme", [
-    ("/etc", True), ("/etc/ssl", True), ("/proc/1", True), ("/root", True),
+    pytest.param("/etc", True, marks=_POSIX),
+    pytest.param("/etc/ssl", True, marks=_POSIX),
+    pytest.param("/proc/1", True, marks=_POSIX),
+    pytest.param("/root", True, marks=_POSIX),
     ("/app/documents", False), ("/mnt/nas", False), ("/etcetera", False),
 ])
 def test_dossiers_systeme(chemin, systeme):
@@ -149,6 +157,7 @@ def test_dossiers_systeme(chemin, systeme):
     assert dossier_systeme(chemin) is systeme
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="chemins POSIX : la prod tourne sous Linux")
 @pytest.mark.asyncio
 async def test_le_selecteur_de_dossiers_ne_liste_pas_le_systeme(client):
     async with client as c:

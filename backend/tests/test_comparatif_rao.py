@@ -388,6 +388,7 @@ class TestDocumentsMarche:
 def test_export_pdf_du_comparatif():
     """Régression du 11/10/2026 : `_generer_pdf` importait `_html_document` d'un module qui ne l'avait
     plus — l'export PDF du comparatif échouait (« Dépendance manquante pour l'export pdf »)."""
+    pytest.importorskip("weasyprint")  # absent du Python Windows, présent dans l'image
     pdf = compare._generer_pdf("| Critère | A |\n|---|---|\n| Prix | 10 |\n\n## 🎯 Fiches", "Tableau comparatif")
     assert pdf.startswith(b"%PDF")
 
