@@ -215,7 +215,8 @@ async def _alerte_croissance(db: AsyncSession, depot: Depot, emp: Emplacement) -
             lien=LIEN_CARTE, mesures={"pct": pct, "octets": gain}))
 
 
-async def _enfiler_plan(db: AsyncSession, depot: Depot, emp: Emplacement) -> str | None:
+async def _enfiler_plan(db: AsyncSession, depot: Depot, emp: Emplacement,
+                        nouveaux: list[str] | None = None) -> str | None:
     """Des éléments nouveaux attendent une proposition : deux calculs limités à eux, chacun s'il n'est pas
     déjà en file pour cet emplacement.
 
@@ -227,7 +228,8 @@ async def _enfiler_plan(db: AsyncSession, depot: Depot, emp: Emplacement) -> str
     from services import job_worker
     from services.rangement import plan
 
-    nouveaux = await plan.nouveaux_elements(db, depot, emp)
+    if nouveaux is None:
+        nouveaux = await plan.nouveaux_elements(db, depot, emp)
     if not nouveaux:
         return None
     en_vol = (await db.execute(select(Job.type, Job.parametres).where(
@@ -244,8 +246,39 @@ async def _enfiler_plan(db: AsyncSession, depot: Depot, emp: Emplacement) -> str
     return job_id
 
 
+async def _enfiler_sagas(db: AsyncSession, emp: Emplacement, nouveaux: list[str]) -> str | None:
+    """Un film nouveau dans « Films » ou « Dessins Animes » : la recherche des sagas est relancée
+    (12/12/2026 — avant, seul le bouton « Chercher les sagas » la lançait). Plex tout de suite, l'IA la nuit,
+    exactement comme le bouton. Sans film nouveau, rien : l'IA ne repasse pas chaque nuit sur toute la
+    médiathèque. Une recherche qui attend déjà pour cet emplacement suffit."""
+    from models.job import Job
+    from services import job_worker
+    from services.rangement import sagas
+
+    rubriques = {nom for nom in await sagas.rubriques_du_plan(db, emp)    # noms en minuscules
+                 if sagas.cle(nom) in sagas.RUBRIQUES_SAGAS}
+    films = [c for c in nouveaux if "/" in c and c.split("/", 1)[0].casefold() in rubriques]
+    if not films:
+        return None
+    for jid, params in (await db.execute(select(Job.id, Job.parametres).where(
+            Job.type == "plan_sagas", Job.statut == "pending"))).all():
+        if int((params or {}).get("emplacement_id", -1)) == emp.id:
+            return None
+    job_id = await job_worker.enqueue(db, "plan_sagas", {"emplacement_id": emp.id, "ia": True,
+                                                         "cible": f"emplacement:{emp.id}"})
+    log.info("Sagas : films nouveaux, recherche relancée", emplacement_id=emp.id, nb=len(films))
+    return job_id
+
+
 async def apres_scan(db: AsyncSession, depot: Depot, emp: Emplacement) -> None:
-    for etape in (_alerte_disque(db, emp), _alerte_croissance(db, depot, emp), _enfiler_plan(db, depot, emp)):
+    from services.rangement import plan
+    try:
+        nouveaux: list[str] = await plan.nouveaux_elements(db, depot, emp)
+    except Exception:  # noqa: BLE001 — les alertes de disque passent quand même
+        log.warning("Éléments nouveaux du plan illisibles", emplacement_id=emp.id, exc_info=True)
+        nouveaux = []
+    for etape in (_alerte_disque(db, emp), _alerte_croissance(db, depot, emp),
+                  _enfiler_plan(db, depot, emp, nouveaux), _enfiler_sagas(db, emp, nouveaux)):
         try:
             await etape
         except Exception:  # noqa: BLE001 — une alerte manquée ne bloque pas les suivantes

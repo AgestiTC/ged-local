@@ -6,6 +6,23 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.319.0] — 2026-12-12 — Rangement : les sagas de films se cherchent seules après un scan
+
+### Ajouté
+- **Rangement › Plan de classement › Sagas de films** : quand un scan trouve un film **nouveau** dans
+  « Films » ou « Dessins Animes », la recherche des sagas se **relance seule** : Plex tout de suite,
+  l'IA locale la nuit, exactement comme le bouton « Chercher les sagas ». Un film ajouté à une suite
+  (le prochain Dune) est donc proposé sans y penser.
+
+### Assumé
+- Sans film nouveau, aucune recherche : l'IA ne repasse pas chaque nuit sur toute la médiathèque.
+- Une recherche qui attend déjà pour cet emplacement suffit : la tournée de nuit n'en empile pas.
+- Si Plex n'a pas encore indexé le film au moment du scan, sa collection ne sera vue qu'à la recherche
+  suivante ; l'IA de la nuit le regarde quand même par son nom de dossier.
+
+### Étapes applicatives
+- Aucune.
+
 ## [v1.318.1] — 2026-12-12 — Suite de tests verte sous Windows
 
 ### Corrigé (interne, aucun changement visible)

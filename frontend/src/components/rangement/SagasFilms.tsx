@@ -84,7 +84,8 @@ export default function SagasFilms({ emplacementId, apresChangement }: { emplace
         </button>
       </div>
       <p className="text-xs text-gray-500">Réunir les films d'une même suite (Dune, Astérix, James Bond 007…) dans un dossier.
-        Plex les reconnaît par ses collections ; l'IA locale propose les autres. Rien ne bouge avant un lot.</p>
+        Plex les reconnaît par ses collections ; l'IA locale propose les autres. Rien ne bouge avant un lot.
+        La recherche se relance seule après un scan qui trouve un film nouveau.</p>
       {bandeau && <p className="text-xs bg-amber-50 border border-amber-200 text-amber-800 rounded px-2 py-1">{bandeau}</p>}
 
       {sagas === null && <p className="text-xs text-gray-500 flex items-center gap-1"><Loader2 size={13} className="animate-spin" /> Chargement…</p>}
