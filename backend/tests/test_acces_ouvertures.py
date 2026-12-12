@@ -17,6 +17,7 @@ from sqlalchemy import select
 from models.auth import Utilisateur
 from models.document import Document
 from models.metadata import MetadonneeIA
+from models.notification import Notification
 from services import acces_ouvertures as ao
 from services.erreurs_metier import Invalide
 from tests.test_auth_protection import SYNC, auth_on, client, cookie, creer_session  # noqa: F401
@@ -149,3 +150,50 @@ class TestApi:
         r = await client.post(f"/api/auth/utilisateurs/{uid}/acces",
                               json={"type": "document", "valeur": str(uuid.uuid4())}, headers={**cookie(admin), **SYNC})
         assert r.status_code == 404
+
+    async def test_partager_un_document_avec_une_personne(self, client, auth_on, db_session, docs):
+        """Étape 6 : qui voit ce document, partager (la cloche l'annonce une fois), retirer."""
+        admin = await creer_session(db_session, "admin")
+        await creer_session(db_session, "enfant", identifiant="enfant1", sub="s1")
+        await creer_session(db_session, "utilisateur", identifiant="mlb", sub="s2")
+        ids = await _ids(db_session)
+        h = {**cookie(admin), **SYNC}
+        doc = str(docs["mlb"].id)
+        await client.post(f"/api/auth/utilisateurs/{ids['mlb']}/acces",
+                          json={"type": "dossier", "valeur": f"{NAS}/homes/MLB"}, headers=h)
+
+        async def qui():
+            r = await client.get(f"/api/auth/utilisateurs/partages/{doc}", headers=h)
+            assert r.status_code == 200, r.text
+            return {p["id"]: (p["par_regle"], bool(p["ouverture_id"])) for p in r.json()["personnes"]}
+        enfant, mlb = str(ids["enfant1"]), str(ids["mlb"])
+        assert await qui() == {enfant: (False, False), mlb: (True, False)}     # pas l'administrateur
+
+        url = f"/api/auth/utilisateurs/{enfant}/acces"
+        o = (await client.post(url, json={"type": "document", "valeur": doc}, headers=h)).json()
+        await client.post(url, json={"type": "document", "valeur": doc}, headers=h)
+        assert await qui() == {enfant: (False, True), mlb: (True, False)}
+        annonces = select(Notification).where(Notification.utilisateur_id == ids["enfant1"])
+        (n,) = (await db_session.execute(annonces)).scalars().all()
+        assert n.lien == f"/ged?doc={doc}" and "recette.pdf" in n.titre
+
+        await client.delete(f"{url}/{o['id']}", headers=h)
+        assert await qui() == {enfant: (False, False), mlb: (True, False)}
+        assert (await db_session.execute(annonces)).scalars().all() == []
+
+    async def test_partages_reserves_a_l_administrateur(self, client, auth_on, db_session, docs):
+        u = await creer_session(db_session, "utilisateur")
+        r = await client.get(f"/api/auth/utilisateurs/partages/{docs['mlb'].id}", headers=cookie(u))
+        assert r.status_code == 403
+
+
+def test_les_pages_du_wiki_s_ouvrent_en_bloc():
+    assert ao.normaliser("dossier", "wiki://") == ("dossier", "wiki:")
+
+
+def test_toute_tache_d_une_personne_est_filtree_sauf_celles_de_l_application():
+    """Un type de tâche nouveau, inconnu de la liste, est filtré : l'oubli cache, il n'expose pas."""
+    from services.job_politique import filtre_de
+    qui = uuid.uuid4()
+    assert filtre_de("rapport", qui) == str(qui) and filtre_de("type_de_demain", qui) == str(qui)
+    assert filtre_de("extraction", qui) is None and filtre_de("rapport", None) is None

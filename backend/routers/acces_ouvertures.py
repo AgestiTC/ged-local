@@ -42,6 +42,14 @@ async def _personne(db: AsyncSession, utilisateur_id: UUID) -> Utilisateur:
     return u
 
 
+@router.get("/auth/utilisateurs/partages/{document_id}")
+async def partages(document_id: UUID, response: Response, _: Utilisateur = Depends(admin_identifie),
+                   db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
+    """Qui voit ce document parmi les personnes non administratrices (« Partager avec… » de la fiche)."""
+    response.headers["Cache-Control"] = "no-store"
+    return {"personnes": await ao.partages_du_document(db, document_id)}
+
+
 @router.get("/auth/utilisateurs/{utilisateur_id}/acces")
 async def lire_acces(utilisateur_id: UUID, response: Response, _: Utilisateur = Depends(admin_identifie),
                      db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
@@ -60,6 +68,8 @@ async def ouvrir_acces(utilisateur_id: UUID, corps: OuvertureIn, acteur: Utilisa
     if u.role == ADMIN:
         raise Invalide("Un administrateur voit déjà tout : rien à ouvrir.")
     o = await ao.ouvrir(db, u.id, corps.type, corps.valeur, acteur.identifiant)
+    if o.type == "document":
+        await ao.prevenir_partage(db, u.id, o.valeur, acteur.nom or acteur.identifiant)
     await db.commit()
     log.warning("Accès ouvert", acteur=acteur.identifiant, personne=u.identifiant, type=o.type, valeur=o.valeur)
     await audit.emit("acces_ouvert", "info", acteur=acteur.identifiant or "admin", cible=u.identifiant,
@@ -72,6 +82,8 @@ async def fermer_acces(utilisateur_id: UUID, ouverture_id: UUID, acteur: Utilisa
                        db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
     u = await _personne(db, utilisateur_id)
     o = await ao.fermer(db, u.id, ouverture_id)
+    if o.type == "document":
+        await ao.oublier_partage(db, u.id, o.valeur)
     await db.commit()
     log.warning("Accès fermé", acteur=acteur.identifiant, personne=u.identifiant, type=o.type, valeur=o.valeur)
     await audit.emit("acces_ferme", "info", acteur=acteur.identifiant or "admin", cible=u.identifiant,

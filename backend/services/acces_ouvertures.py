@@ -13,13 +13,16 @@ from __future__ import annotations
 import uuid
 from dataclasses import dataclass
 
-from sqlalchemy import false, func, or_, select
+from sqlalchemy import delete, false, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.acces import TYPES_OUVERTURE, AccesOuverture
 from models.document import Document
 from models.metadata import MetadonneeIA
+from models.auth import Utilisateur
+from models.notification import Notification
+from services.acces import ADMIN
 from services.erreurs_metier import Introuvable, Invalide
 from utils.sql_like import commence_par
 
@@ -41,6 +44,8 @@ def normaliser(type_: str, valeur: str) -> tuple[str, str]:
         raise Invalide("Valeur d'ouverture vide, trop longue ou illisible.")
     if type_ == "dossier":
         v = v.rstrip("/")
+        if v == "wiki:":            # `wiki://` (les pages du wiki), sans ses « / » : le préfixe « wiki:/ » les couvre
+            return type_, v
         if not v or v.endswith(":") or ("://" in v and v.count("/") < 3):
             # « smb: » ou « smb://hôte » seul ouvrirait tout le NAS d'un coup
             raise Invalide("Choisissez un dossier précis : on n'ouvre pas tout un serveur d'un coup.")
@@ -112,3 +117,46 @@ async def apercu(db: AsyncSession, ouvertures: list[Ouverture]) -> dict:
         n = (await db.execute(base.where(condition_visible([o])))).scalar() or 0
         detail.append({"type": o.type, "valeur": o.valeur, "documents": int(n)})
     return {"documents": int(total), "detail": detail}
+
+
+# ─── « Partager avec… » : un document, une personne (étape 6) ────────────────────────────────────────
+
+async def partages_du_document(db: AsyncSession, document_id: uuid.UUID) -> list[dict]:
+    """Chaque personne non administratrice : voit-elle CE document, et par quoi (partage direct, ou son
+    dossier / sa catégorie). Seul un partage direct se retire ici."""
+    if await db.get(Document, document_id) is None:
+        raise Introuvable("Document introuvable.")
+    gens = (await db.execute(select(Utilisateur).where(Utilisateur.role != ADMIN)
+                             .order_by(Utilisateur.nom, Utilisateur.identifiant))).scalars().all()
+    rendu = []
+    for p in gens:
+        lignes = await ouvertures_de(db, p.id)
+        direct = next((o for o in lignes if o.type == "document" and o.valeur == str(document_id)), None)
+        autres = [Ouverture(o.type, o.valeur) for o in lignes if o.type != "document"]
+        par_regle = bool(autres) and (await db.execute(select(Document.id).where(
+            Document.id == document_id, condition_visible(autres)))).scalar_one_or_none() is not None
+        rendu.append({"id": str(p.id), "nom": p.nom or p.identifiant, "role": p.role, "bloque": bool(p.bloque),
+                      "ouverture_id": str(direct.id) if direct else None, "par_regle": par_regle})
+    return rendu
+
+
+def _cle_partage(document_id: str) -> str:
+    return f"partage:{document_id}"
+
+
+async def prevenir_partage(db: AsyncSession, utilisateur_id: uuid.UUID, document_id: str, par: str | None) -> None:
+    """La cloche de la personne annonce le document partagé (une seule fois par document). N'engage pas."""
+    cle = _cle_partage(document_id)
+    if (await db.execute(select(Notification.id).where(Notification.utilisateur_id == utilisateur_id,
+                                                       Notification.cle == cle).limit(1))).first() is not None:
+        return
+    doc = await db.get(Document, uuid.UUID(document_id))
+    db.add(Notification(type="document_partage", titre=f"📄 « {doc.nom} » partagé avec vous",
+                        contenu=f"{par or 'Un administrateur'} vous a ouvert ce document.",
+                        utilisateur_id=utilisateur_id, cle=cle, lien=f"/ged?doc={document_id}"))
+
+
+async def oublier_partage(db: AsyncSession, utilisateur_id: uuid.UUID, document_id: str) -> None:
+    """Partage retiré : son annonce part avec lui (elle mènerait à une fiche fermée, et nomme le document)."""
+    await db.execute(delete(Notification).where(Notification.utilisateur_id == utilisateur_id,
+                                                Notification.cle == _cle_partage(document_id)))
