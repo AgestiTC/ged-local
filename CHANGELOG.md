@@ -6,6 +6,16 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.321.1] — 2026-12-13 — « Relancer » ré-extrait vraiment un document déposé
+
+### Corrigé
+- **Relancer l'extraction** d'un fichier déposé, en erreur puis relancé sans avoir changé (Tika éteint au
+  moment du dépôt, par exemple), ne faisait rien : la garde « contenu identique » l'arrêtait et le document
+  restait « en attente ». Il est maintenant ré-extrait, sans créer de version.
+
+### Étapes applicatives
+- Aucune.
+
 ## [v1.321.0] — 2026-12-13 — Chacun ne voit que ce qui lui est ouvert
 
 ### Ajouté
