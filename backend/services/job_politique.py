@@ -117,6 +117,23 @@ INTERACTIF_TYPES: frozenset[str] = frozenset({
 })
 
 
+# Tâches de l'APPLICATION : lancées parfois par une personne, mais qui créent ou traitent un document (extraire,
+# enrichir, ranger) — sous le filtre d'accès, la base refuserait leurs écritures. Tout AUTRE type lancé par une
+# personne non administratrice tourne avec SES droits (plan accès par dossier, étape 4) : un type nouveau,
+# oublié ici, est filtré — il peut échouer, jamais en montrer trop. Ces tâches ne doivent rien RENDRE
+# d'un document que la personne n'a pas déposé ou désigné elle-même.
+TYPES_SANS_FILTRE: frozenset[str] = frozenset({
+    "extraction", "ia_contenu", "ia_enrich", "ia_embed", "analyze", "enrich", "reprise_texte",
+    "scan_capture", "scan_finaliser", "scan_ranger", "mail_pj_ranger",
+    "dossier_indexer", "dossier_episodes", "dossier_episodes_indexer", "index_wiki",
+})
+
+
+def filtre_de(type_job: str, proprietaire_id) -> str | None:
+    """Le périmètre (filtre RLS) sous lequel exécuter une tâche ; None = tout voir. Fonction PURE."""
+    return None if proprietaire_id is None or type_job in TYPES_SANS_FILTRE else str(proprietaire_id)
+
+
 def priorite(type_job: str) -> int:
     """0 = interactif (servi d'abord), 1 = lot. Fonction PURE — même règle que l'ORDER BY de `_claim`."""
     return 0 if type_job in INTERACTIF_TYPES else 1

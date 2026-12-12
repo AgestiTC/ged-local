@@ -33,7 +33,7 @@ from database import AsyncSessionLocal
 from logger import get_logger
 from models.file_ia_etat import FileIAEtat
 from models.job import Job
-from services import classement_echecs
+from services import acces_base, classement_echecs
 # Politique pure (classes, concurrences, priorités, étapes IA, reprises) : extraite dans `job_politique` ;
 # ré-exportée ici, où le reste du code et les tests la cherchent depuis toujours.
 from services.job_politique import (  # noqa: F401
@@ -42,7 +42,7 @@ from services.job_politique import (  # noqa: F401
     DEPOT_TYPES, ESSAIS_MAX, ETAPES, FOND_TYPES, GPU_TYPES, INTERACTIF_TYPES, REPORTS_MIN, TIKA_FOND_TYPES,
     TYPES_ETAPE, TYPES_REPRISE_DIFFEREE, _BUDGET_MAX, _BUDGET_MIN, _ETAPE_DE_TYPE, _budget, _en_utc, choisir_etape,
     classe_tache, delai_de_report, delai_etape, etape_de, heure_locale, message_abandon, message_reprise,
-    priorite, reprise_differee_possible,
+    filtre_de, priorite, reprise_differee_possible,
 )
 
 log = get_logger(__name__)
@@ -144,11 +144,12 @@ def _now() -> datetime:
 class JobContext:
     """Contexte passé au handler : paramètres du job + rapport de progression + annulation."""
 
-    def __init__(self, job_id: str, type: str, parametres: dict | None, document_id):
+    def __init__(self, job_id: str, type: str, parametres: dict | None, document_id, proprietaire_id=None):
         self.job_id = job_id
         self.type = type
         self.parametres = parametres or {}
         self.document_id = document_id
+        self.proprietaire_id = proprietaire_id   # la personne (non administratrice) qui l'a lancée, sinon None
 
     @property
     def cancelled(self) -> bool:
@@ -238,7 +239,7 @@ async def _run(job_id: str) -> None:
         job = await db.get(Job, uuid.UUID(job_id))
         if not job:
             return
-        ctx = JobContext(job_id, job.type, job.parametres, job.document_id)
+        ctx = JobContext(job_id, job.type, job.parametres, job.document_id, job.proprietaire_id)
         # Priorité déclarée à la passerelle IA pour TOUS les appels de ce job (`_run` est une tâche
         # asyncio : la ContextVar ne déborde pas sur les autres jobs).
         from services.ollama_service import priorite_ia
@@ -284,8 +285,21 @@ async def _run(job_id: str) -> None:
         _cancel_requested.discard(job_id)
         return
 
+    # Lancée par une personne non administratrice : le travail se fait avec SES droits (RLS), ou au moins
+    # en son nom (TYPES_SANS_FILTRE). Fermé par défaut : filtre non vérifié dans ce processus = refus.
+    filtre = filtre_de(ctx.type, ctx.proprietaire_id)
+    if filtre and not await acces_base.filtre_disponible():
+        log.error("Job refusé : filtre d'accès dans la base non installé", job_id=job_id, type=ctx.type)
+        await _finaliser(job_id, "failed", erreur="Accès momentanément indisponible : réessayez plus tard.")
+        _cancel_requested.discard(job_id)
+        return
+
     def _ms() -> int:
         return int((_time.monotonic() - t0) * 1000)
+
+    async def _travailler():
+        with acces_base.endosser(filtre, str(ctx.proprietaire_id) if ctx.proprietaire_id else None):
+            return await handler(ctx)
 
     try:
         # Liste blanche d'envoi GECO : ouverte ICI, après le recontrôle, pour un job interactif dont le
@@ -294,9 +308,9 @@ async def _run(job_id: str) -> None:
         if (ctx.type in modeles_externes.TYPES_JOB_GECO and est_geco(ctx.parametres.get("model"))
                 and ctx.parametres.get("origine") == modeles_externes.ORIGINE_GECO):
             with sortie_geco_autorisee(f"job:{ctx.type}"):
-                resultat = await handler(ctx)
+                resultat = await _travailler()
         else:
-            resultat = await handler(ctx)
+            resultat = await _travailler()
         if ctx.cancelled:
             await _finaliser(job_id, "cancelled", resultat=resultat if isinstance(resultat, dict) else None)
             log.info("Job annulé", job_id=job_id, type=ctx.type)

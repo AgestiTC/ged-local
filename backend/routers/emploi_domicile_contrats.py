@@ -422,6 +422,8 @@ async def deposer_en_ged(cid: str, db: AsyncSession = Depends(get_db)) -> dict:
     chemin = f"matotheque://contrats/{c.id}.md"
     contenu = c.texte
 
+    from services import acces_base
+    await acces_base.ouvrir_a_l_auteur(db, c.document_id, par="contrat")   # déposé par un autre adulte : le même
     doc = await db.get(Document, c.document_id) if c.document_id else None
     if doc is None:
         # Le chemin sert aussi de clé de dédoublonnage : un contrat redéposé après que son
@@ -430,7 +432,8 @@ async def deposer_en_ged(cid: str, db: AsyncSession = Depends(get_db)) -> dict:
         doc = (await db.execute(
             select(Document).where(Document.chemin == chemin))).scalar_one_or_none()
         if doc is None:
-            doc = Document(chemin=chemin, nom=nom, extension="md")
+            doc = Document(id=uuid.uuid4(), chemin=chemin, nom=nom, extension="md")
+            await acces_base.ouvrir_a_l_auteur(db, doc.id, par="contrat")   # AVANT l'INSERT (RLS)
             db.add(doc)
 
     doc.nom = nom

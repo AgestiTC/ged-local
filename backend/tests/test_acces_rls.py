@@ -192,3 +192,132 @@ async def test_droits_accordes_aux_tables_qui_ne_les_ont_pas(base):
     assert await acces_base.installer(base["moteur"]) is True
     async with base["moteur"].connect() as conn:
         assert (await conn.execute(text(acces_base._SANS_DROITS))).scalars().all() == []
+
+
+# ─── Étapes 4 et 5 : tâches de fond, productions, ce qui vient de la personne ───────────────────────
+
+async def test_chacun_ses_productions_l_administrateur_tout(base):
+    """`proprietaire_id` se remplit seul ; un autre ne voit rien, l'administrateur tout."""
+    from models.corbeille import Corbeille
+    from models.job import Job
+    from models.presentation import Presentation
+    from models.projet import Projet, ProjetResultat
+    from models.rag_question import RagQuestion
+    from models.rag_retour import RagRetour
+    from models.rapport import Rapport
+    from models.regroupement import Regroupement
+    modeles = (Job, Rapport, Presentation, Regroupement, Projet, Corbeille, RagQuestion, ProjetResultat, RagRetour)
+
+    async def produire(s):
+        p = Projet(titre="P", mode="rapport", etat={})
+        q = RagQuestion(origine="chat", question="?", sources=[], prompts=[], reglages={})
+        s.add_all([Job(type="rapport", parametres={}, resultat={}), Rapport(titre="R", contenu="c", sources=[]),
+                   Presentation(titre="D", slides=[], document_ids=[]), Regroupement(nom="G", document_ids=[]), p, q,
+                   Corbeille(nom="x", chemin_origine="a", chemin_corbeille="b")])
+        await s.flush()
+        s.add_all([ProjetResultat(projet_id=p.id, type="rapport", ref="1"), RagRetour(question_id=q.id, sources={})])
+        await s.commit()
+
+    async def compter(s):
+        return [(await s.execute(select(func.count()).select_from(m))).scalar() for m in modeles]
+    await _comme(base, "lea", produire)
+    await _comme(base, None, produire)
+    assert await _comme(base, "lea", compter) == [1] * len(modeles)
+    assert await _comme(base, "rien", compter) == [0] * len(modeles)
+    assert await _comme(base, None, compter) == [2] * len(modeles)
+
+
+async def test_ses_scans_et_ses_pieces_jointes_se_voient(base):
+    from models.mail import MailCompte, MailPiece
+    from models.scan import Scan
+    async with base["fabrique"]() as s:
+        rien = base["gens"]["rien"].id
+        c = MailCompte(utilisateur_id=rien, fournisseur="autre", libelle="b", adresse="a@b.test", imap_hote="h",
+                       identifiant="a")
+        s.add_all([c, Scan(utilisateur_id=rien, document_id=base["docs"]["voisin"].id, statut="indexe"),
+                   Scan(utilisateur_id=None, document_id=base["docs"]["mlb"].id, statut="indexe")])
+        await s.flush()
+        s.add(MailPiece(compte_id=c.id, partie="2", nom="f.pdf", statut="range", document_id=base["docs"]["tom"].id))
+        await s.commit()
+
+    async def nb_scans(s):
+        return (await s.execute(select(func.count()).select_from(Scan))).scalar()
+    assert await _comme(base, "rien", _noms) == {"secret.pdf", "facture.pdf"}
+    assert await _comme(base, "rien", nb_scans) == 1, "le scan arrivé seul reste à l'administrateur"
+    assert await _comme(base, "lea", _noms) == {"recette.pdf"}
+
+
+async def test_deposer_ouvre_a_l_auteur_avant_l_insert(base):
+    from models.document import Document
+    from services import acces_base
+
+    async def deposer(s):
+        d = Document(id=uuid.uuid4(), nom="contrat.md", chemin="matotheque://contrats/1.md", extension="md",
+                     hash_sha256="z", statut="extracted", taille_octets=1)
+        await acces_base.ouvrir_a_l_auteur(s, d.id)
+        await acces_base.ouvrir_a_l_auteur(s, d.id)          # deux fois = une ouverture
+        s.add(d)
+        await s.commit()
+    await _comme(base, "rien", deposer)
+    assert await _comme(base, "rien", _noms) == {"contrat.md"}
+    assert await _comme(base, "lea", _noms) == {"recette.pdf"}
+
+
+async def test_session_selon_change_de_regard_sans_toucher_la_session(base):
+    from services import acces_base
+    lea = str(base["gens"]["lea"].id)
+
+    async def depuis_lea(s):
+        avant = await _noms(s)
+        async with acces_base.session_selon(s, None) as tout:
+            entier = await _noms(tout)
+        return avant, entier, await _noms(s)
+    tous = {"recette.pdf", "secret.pdf", "facture.pdf"}
+    assert await _comme(base, "lea", depuis_lea) == ({"recette.pdf"}, tous, {"recette.pdf"})
+    async with base["fabrique"]() as s:                         # l'inverse : le worker regarde comme Léa
+        assert await acces_base.perimetre_de(s, base["gens"]["lea"].id) == lea
+        async with acces_base.session_selon(s, lea) as vue:
+            assert await _noms(vue) == {"recette.pdf"}
+        assert await _noms(s) == tous
+
+
+async def test_une_tache_tourne_avec_les_droits_de_qui_l_a_lancee(base, monkeypatch):
+    """Le worker (superutilisateur) exécute la tâche d'une personne sous le filtre ; une tâche de
+    l'application (extraction…) tourne sans filtre mais garde son propriétaire."""
+    from models.job import Job
+    from services import acces_base, job_worker
+    vus = {}
+
+    async def handler(ctx):
+        async with base["fabrique"]() as s:
+            vus[ctx.type] = await _noms(s)
+            s.add(Job(type="suite", parametres={}))             # une tâche enchaînée garde le propriétaire
+            await s.commit()
+        return {}
+    monkeypatch.setattr(job_worker, "AsyncSessionLocal", base["fabrique"])
+    monkeypatch.setattr("services.audit.emit", lambda *a, **k: _rien())
+    monkeypatch.setattr("services.runtime_config.load", lambda *a, **k: _rien())
+    monkeypatch.setattr(acces_base, "filtre_disponible", lambda: _vrai())
+    monkeypatch.setitem(job_worker._HANDLERS, "rapport", handler)
+    monkeypatch.setitem(job_worker._HANDLERS, "extraction", handler)
+    lea = base["gens"]["lea"].id
+    async with base["fabrique"]() as s:
+        jobs = [Job(type=t, statut="running", parametres={}, proprietaire_id=lea) for t in ("rapport", "extraction")]
+        s.add_all(jobs)
+        await s.commit()
+    for j in jobs:
+        await job_worker._run(str(j.id))
+    assert vus == {"rapport": {"recette.pdf"}, "extraction": {"recette.pdf", "secret.pdf", "facture.pdf"}}
+    async with base["fabrique"]() as s:
+        suites = (await s.execute(select(Job.proprietaire_id).where(Job.type == "suite"))).scalars().all()
+        statuts = set((await s.execute(select(Job.statut).where(Job.type != "suite"))).scalars())
+    assert suites == [lea, lea] and statuts == {"completed"}
+    assert acces_base.perimetre.get() is None and acces_base.proprietaire.get() is None
+
+
+async def _rien():
+    return None
+
+
+async def _vrai():
+    return True

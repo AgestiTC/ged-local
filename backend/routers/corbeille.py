@@ -167,7 +167,13 @@ async def restaurer(corbeille_id: str, db: AsyncSession = Depends(get_db)) -> di
 
     # Ré-indexer le fichier restauré (best-effort) + retirer le journal
     try:
-        await _reindexer(entry.chemin_origine, entry.source_id, db)
+        from services import acces_base
+        if acces_base.perimetre.get() is None:
+            await _reindexer(entry.chemin_origine, entry.source_id, db)
+        else:   # la fiche recréée n'est pas encore « visible » de la personne : geste de l'application
+            async with acces_base.session_selon(db, None) as tout:
+                await _reindexer(entry.chemin_origine, entry.source_id, tout)
+                await tout.commit()
     except Exception as exc:
         log.warning("Ré-indexation après restauration échouée", erreur=str(exc))
     await db.delete(entry)

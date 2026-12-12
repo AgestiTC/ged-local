@@ -671,7 +671,9 @@ async def rechercher(q: str, *, type: str = "hybrid", limit: int = 20, offset: i
     # Les épisodes de podcast gardés (lot 2) suivent la même règle, dans une liste à eux.
     ressources: list[dict] = []
     episodes: list[dict] = []
-    if offset == 0 and not categorie and not extension and not sans_docs_wiki:
+    # Les Dossiers du foyer sont fermés aux enfants (services/acces.py) : pas non plus par la recherche.
+    from services import audit
+    if offset == 0 and not categorie and not extension and not sans_docs_wiki and audit.role_courant() != "enfant":
         from services import episodes_ged, ressources_ged
         # SAVEPOINT, pas `db.rollback()` : un rollback de session EXPIRE les documents déjà
         # trouvés (resultats_finaux), et leur relecture plus bas tomberait en erreur (chargement

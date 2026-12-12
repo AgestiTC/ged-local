@@ -10,13 +10,20 @@ route : une route oubliée ne peut pas montrer un document fermé.
   `matotheque.utilisateur` = son identifiant (`SET LOCAL` : la fin de la transaction efface tout).
 - Administrateurs, worker, automates : aucun changement de rôle, tout reste visible, rien ne change.
 - La visibilité (`TABLES_PROTEGEES`) : dossier ouvert (lui ou dessous), catégorie IA ouverte, ou
-  document ouvert un par un — même règle que `services.acces_ouvertures.condition_visible`.
+  document ouvert un par un — même règle que `services.acces_ouvertures.condition_visible` — plus ce
+  qui vient d'elle : ses scans et les pièces jointes rangées depuis ses boîtes mail.
+- Ce qu'elle PRODUIT (tâches, rapports, présentations, regroupements, projets, questions, corbeille) :
+  les siens seulement (`TABLES_A_PROPRIETAIRE`).
+- Une tâche de fond lancée par une personne endosse le même filtre (`job_worker`), sauf les tâches de
+  l'application elle-même (`job_politique.TYPES_SANS_FILTRE` : extraire, enrichir, ranger).
 
 Fermé par défaut : tant que `installer()` n'a pas VÉRIFIÉ que chaque table est protégée (`pret()`), le
 middleware refuse les personnes non administratrices (503) au lieu de les laisser passer sans filtre.
 """
 from __future__ import annotations
 
+import uuid
+from contextlib import asynccontextmanager, contextmanager
 from contextvars import ContextVar
 
 from sqlalchemy import event, text
@@ -46,12 +53,89 @@ TABLES_PROTEGEES: tuple[tuple[str, str], ...] = (
     ("faits_documents", _DOC_VISIBLE.format("document_id")),
     ("document_links", " AND ".join(_DOC_VISIBLE.format(c) for c in ("source_document_id", "cible_document_id"))),
 )
+# --- Ce que chacun PRODUIT (étapes 4 et 5) : une personne ne lit que le sien, l'administrateur tout. La
+#     colonne `proprietaire_id` se remplit seule à l'insertion (`personne_courante`, défaut des modèles) ;
+#     vide = administrateur, automate ou tâche de fond → invisible des autres personnes.
+TABLES_A_PROPRIETAIRE: tuple[str, ...] = (
+    "jobs", "rapports", "presentations", "regroupements", "projets", "corbeille", "rag_questions",
+)
+TABLES_PROTEGEES += tuple((t, f"proprietaire_id = {_QUI}") for t in TABLES_A_PROPRIETAIRE) + (
+    ("projet_resultats", "projet_id IN (SELECT id FROM projets)"),
+    ("rag_retours", "question_id IN (SELECT id FROM rag_questions)"),
+    ("scans", f"utilisateur_id = {_QUI}"),
+)
 #: Nom VERSIONNÉ : changer une condition = changer ce suffixe ; `installer()` retire alors les anciennes.
 PREFIXE_POLITIQUE = "matotheque_visibilite"
 POLITIQUE = f"{PREFIXE_POLITIQUE}_v1"
 
 #: L'identifiant de la personne de la requête en cours (None = administrateur, worker, automate).
 perimetre: ContextVar[str | None] = ContextVar("matotheque_perimetre", default=None)
+
+#: La personne pour qui travaille une tâche de fond NON filtrée (dépôt, scan, IA d'un document) : ce que la
+#: tâche crée lui appartient, sans limiter ce que la tâche peut lire ou écrire.
+proprietaire: ContextVar[str | None] = ContextVar("matotheque_proprietaire", default=None)
+
+
+def personne_courante() -> uuid.UUID | None:
+    """À qui appartient ce qui s'écrit maintenant (défaut des colonnes `proprietaire_id`) ; None = admin."""
+    qui = perimetre.get() or proprietaire.get()
+    return uuid.UUID(qui) if qui else None
+
+
+@contextmanager
+def endosser(filtre: str | None, a_qui: str | None = None):
+    """Pose le périmètre (filtre RLS) et le propriétaire pour les transactions OUVERTES dans ce bloc.
+    Une session déjà en transaction garde le rôle pris à son ouverture."""
+    m1, m2 = perimetre.set(filtre), proprietaire.set(a_qui)
+    try:
+        yield
+    finally:
+        perimetre.reset(m1)
+        proprietaire.reset(m2)
+
+
+@asynccontextmanager
+async def session_selon(db, filtre: str | None):
+    """Une session NEUVE sur la même base que `db`, ouverte sous `filtre` (None = tout voir) — `db`, elle, garde
+    le rôle de sa transaction. Sert un calcul qui ne montre à la personne aucun contenu (position dans la
+    file), un geste de l'application (ré-indexer un fichier restauré), ou l'inverse : une tâche de fond qui
+    doit regarder la GED avec les yeux de quelqu'un. Sans PostgreSQL, pas de RLS : `db` elle-même."""
+    if not db.get_bind().dialect.name.startswith("postgres"):
+        yield db
+        return
+    from sqlalchemy.ext.asyncio import AsyncSession
+    with endosser(filtre, filtre or perimetre.get() or proprietaire.get()):
+        async with AsyncSession(db.bind, expire_on_commit=False) as neuve:
+            yield neuve
+
+
+async def perimetre_de(db, utilisateur_id) -> str | None:
+    """Le filtre à poser pour agir au nom de cette personne : son identifiant, ou None (administrateur).
+    Personne inconnue ou supprimée : filtrée — elle n'a aucune ouverture, donc ne voit rien."""
+    if utilisateur_id is None:
+        return None
+    from models.auth import Utilisateur
+    u = await db.get(Utilisateur, utilisateur_id)
+    return None if u is not None and u.role == "admin" else str(utilisateur_id)
+
+
+async def ouvrir_a_l_auteur(db, *document_ids, par: str = "dépôt") -> None:
+    """Ce qu'une personne dépose ou crée, elle le voit : ouvre ces documents à `personne_courante()`.
+    À appeler AVANT l'INSERT d'un document fait sous filtre (la base refuse une ligne invisible)."""
+    qui = personne_courante()
+    if qui is None:
+        return
+    from sqlalchemy import select
+
+    from models.acces import AccesOuverture
+    ids = {str(uuid.UUID(str(i))) for i in document_ids if i}
+    deja = set((await db.execute(select(AccesOuverture.valeur).where(
+        AccesOuverture.utilisateur_id == qui, AccesOuverture.type == "document",
+        AccesOuverture.valeur.in_(ids)))).scalars()) if ids else set()
+    for i in sorted(ids - deja):
+        db.add(AccesOuverture(utilisateur_id=qui, type="document", valeur=i, cree_par=par))
+    await db.flush()
+
 
 _pret = False
 
@@ -67,6 +151,19 @@ def personnes_refusees() -> bool:
     jamais appelé `installer()` reste FERMÉ. (SQLite des tests : pas de RLS, rien à refuser.)"""
     from config import get_settings
     return get_settings().database_url.startswith("postgres") and not _pret
+
+
+async def filtre_disponible() -> bool:
+    """Le worker peut-il exécuter la tâche d'une personne ? Relit l'état de la base si ce processus a démarré
+    avant que le filtre soit posé (un autre processus a pu l'installer depuis)."""
+    global _pret
+    if personnes_refusees():
+        from database import engine
+        try:
+            _pret = await verifier(engine)
+        except Exception as exc:  # noqa: BLE001 — fermé par défaut
+            log.warning("Filtre d'accès invérifiable", erreur=str(exc) or type(exc).__name__)
+    return not personnes_refusees()
 
 
 # --------------------------------------------------------------------------- #
@@ -90,6 +187,12 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public ROWS 1000 AS $$
   UNION
   SELECT o.valeur::uuid FROM acces_ouvertures o
   WHERE o.utilisateur_id = {_QUI} AND o.type = 'document'
+  UNION
+  SELECT s.document_id FROM scans s
+  WHERE s.utilisateur_id = {_QUI} AND s.document_id IS NOT NULL
+  UNION
+  SELECT p.document_id FROM mail_pieces p JOIN mail_comptes c ON c.id = p.compte_id
+  WHERE c.utilisateur_id = {_QUI} AND p.document_id IS NOT NULL
 $$""",
     "REVOKE ALL ON FUNCTION matotheque_docs_visibles() FROM PUBLIC",
     f"GRANT EXECUTE ON FUNCTION matotheque_docs_visibles() TO {ROLE_LECTEUR}",

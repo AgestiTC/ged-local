@@ -149,6 +149,8 @@ async def destinataires(db: AsyncSession, pour_role: str | None, proprietaire: s
     q = select(Utilisateur).where(Utilisateur.bloque.is_(False))
     if pour_role == ADMIN:
         q = q.where(Utilisateur.role == ADMIN)
+    else:      # les alertes « pour tous » viennent des modules du foyer (planning, tâches) : fermés aux enfants
+        q = q.where(Utilisateur.role != "enfant")
     gens = list((await db.execute(q)).scalars().all())
     if proprietaire:
         lui = [u for u in gens if u.identifiant == proprietaire]

@@ -15,6 +15,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.sql import func
 
 from models.document import Base
+from services.acces_base import personne_courante
 
 
 class Rapport(Base):
@@ -30,4 +31,7 @@ class Rapport(Base):
     # Documents sources : liste de {id, nom} — figée à la génération (traçabilité même si un
     # document est ensuite supprimé de la GED).
     sources: Mapped[list | None] = mapped_column(JSONB)
+    # À qui c'est (plan accès par dossier, étapes 4-5) : rempli seul à l'insertion ; NULL = administrateur.
+    proprietaire_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), default=personne_courante, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

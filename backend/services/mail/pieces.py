@@ -25,6 +25,7 @@ import re
 import shutil
 import tempfile
 import uuid
+from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from email import policy
 from email.parser import BytesParser
@@ -277,6 +278,19 @@ async def deja_dans_la_ged(db, sha256: str) -> dict | None:
     return {"document_id": str(d[0]), "nom": d[1], "chemin": d[2]} if d else None
 
 
+@asynccontextmanager
+async def _vue_de(db, compte):
+    """La GED telle que la voit le propriétaire de la boîte : pour une personne non administratrice, un
+    document fermé n'existe pas (ni son nom, ni son chemin). Administrateur : la session reçue."""
+    from services import acces_base
+    filtre = await acces_base.perimetre_de(db, compte.utilisateur_id)
+    if filtre is None:
+        yield db
+        return
+    async with acces_base.session_selon(db, filtre) as vue:
+        yield vue
+
+
 # ─── Proposition par l'IA LOCALE ──────────────────────────────────────────────────────────────────
 
 LOT_MAX = 5
@@ -397,7 +411,8 @@ async def proposer(db, piece, compte, mail, *, lecteur: Lecteur | None = None, e
             piece.statut, piece.erreur, piece.proposition = "refuse", f"Menace détectée par l'antivirus : {signature}", None
             log.warning("PJ de mail INFECTÉE — non proposée", piece=str(piece.id), signature=signature)
             return
-        deja = await deja_dans_la_ged(db, piece.sha256)
+        async with _vue_de(db, compte) as vue:
+            deja = await deja_dans_la_ged(vue, piece.sha256)
         if deja:
             # Même contenu déjà indexé : rien à proposer, la ranger = la lier à la fiche existante.
             piece.statut, piece.erreur, piece.proposition = "a_ranger", None, {"deja": deja}
@@ -411,7 +426,8 @@ async def proposer(db, piece, compte, mail, *, lecteur: Lecteur | None = None, e
         if texte:
             from services import scan_doublon
             try:
-                proche = await scan_doublon.chercher(db, SimpleNamespace(texte_extrait=texte, id=uuid.uuid4()))
+                async with _vue_de(db, compte) as vue:
+                    proche = await scan_doublon.chercher(vue, SimpleNamespace(texte_extrait=texte, id=uuid.uuid4()))
             except Exception as e:  # noqa: BLE001 — une information, jamais un blocage
                 log.info("PJ de mail : recherche de doublon en échec", erreur=str(e) or type(e).__name__)
         prop = await calculer(db, piece, compte, mail, texte=texte, appel=appel, lister=lister)
@@ -521,7 +537,8 @@ async def ranger(db, piece, compte, mail, *, profil=None, dossier: str | None = 
             piece.statut, piece.erreur = "refuse", f"Menace détectée par l'antivirus : {signature}"
             raise ErreurPiece(piece.erreur)
         maintenant = datetime.now(tz=timezone.utc)
-        deja = await deja_dans_la_ged(db, sha)
+        async with _vue_de(db, compte) as vue:
+            deja = await deja_dans_la_ged(vue, sha)
         if deja:
             piece.document_id, piece.chemin = uuid.UUID(deja["document_id"]), deja["chemin"]
             piece.statut, piece.erreur, piece.range_le = "range", None, maintenant

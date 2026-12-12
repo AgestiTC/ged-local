@@ -191,7 +191,12 @@ async def file_job(job_id: str, request: Request, db: AsyncSession = Depends(get
     """
     from services import file_ia
     job = await _job_ou_404(db, job_id)
-    etat = await file_ia.etat_file(db, job)
+    from services import acces_base
+    if acces_base.perimetre.get() is None:
+        etat = await file_ia.etat_file(db, job)
+    else:      # sa tâche est vérifiée ci-dessus ; la FILE se compte en entier (types et durées, aucun contenu)
+        async with acces_base.session_selon(db, None) as tout:
+            etat = await file_ia.etat_file(tout, job)
     etat["peut_agir"] = _refus_pilotage(request, job) is None
     etat["peut_prioriser"] = etat["peut_prioriser"] and etat["peut_agir"]
     return etat
