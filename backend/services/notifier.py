@@ -51,6 +51,11 @@ TYPES: dict[str, dict] = {
     "sources_partage_panne": {"libelle": "Partage du NAS qui ne répond plus", "admin": True, "defaut": True},
     # Authentification éteinte (étape 2 du plan cohérence/sécurité) : signalée au démarrage.
     "auth_eteinte": {"libelle": "Authentification éteinte", "admin": True, "defaut": True},
+    # GED (services/alertes_ged.py) : un résumé par jour, mis à jour chaque heure tant qu'il n'est pas lu.
+    "ged_nouveaux_documents": {"libelle": "Nouveaux documents dans la GED (résumé du jour)",
+                               "admin": True, "defaut": True},
+    "ged_echec_indexation": {"libelle": "Documents en échec d'indexation (résumé du jour)",
+                             "admin": True, "defaut": True},
 }
 
 _HEURE = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)$")
