@@ -29,8 +29,15 @@ Les dossiers techniques du NAS (`@eaDir`, `#recycle`, `#snapshot`…) sont toujo
 Onglet **Plan de classement**.
 
 1. **Charger le modèle de départ** : les dossiers de premier niveau de l'emplacement deviennent le
-   plan, plus un dossier `00-A-TRIER`, et trois règles de départ (épisodes de série → *Series*,
-   livres numériques → *Ebook*, logiciels → *00-A-TRIER*).
+   plan, verrouillés (jamais renommés).
+   - Partage **media** : plus un dossier `00-A-TRIER`, et trois règles de départ (épisodes de série
+     → *Series*, livres numériques → *Ebook*, logiciels → *00-A-TRIER*).
+   - **Autre partage** (ex. votre dossier personnel `homes/Tom`), bouton **« Reprendre les dossiers
+     actuels comme plan »** : votre classement actuel devient le plan, sans règle de départ. Un
+     dossier dont le nom contient « trier » (ex. `@@@-trier URGENT`) est une **file d'attente** : son
+     contenu est à placer, et ce qui y resterait est marqué « sans place ». S'il n'y en a pas, un
+     `00-A-TRIER` est ajouté.
+   - Pour commencer petit, saisissez le dossier à trier dans **Limiter au dossier** avant de calculer.
 2. Ajoutez vos **règles** au besoin : par famille de fichiers, par extension, par motif de nom ou
    de chemin, chacune vers un dossier du plan, avec une priorité.
 3. **Calculer (règles + IA)** : chaque fichier ou dossier mal placé reçoit une *proposition* — une
