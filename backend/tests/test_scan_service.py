@@ -16,6 +16,8 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
+import sys
+
 import pytest
 
 from config import get_settings
@@ -84,7 +86,7 @@ def _jpeg(largeur=40, hauteur=60) -> bytes:
 
 
 def test_assemblage_jpeg_et_pdf(tmp_path):
-    import fitz
+    fitz = pytest.importorskip("fitz")  # PyMuPDF, présent dans l'image Linux
     src = fitz.open()
     src.new_page()
     src.new_page()
@@ -160,6 +162,7 @@ async def test_ranger_avec_nom_choisi_garde_l_extension(db_session, racine):
     assert r["nom"] == "EDF septembre.pdf"
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="chemins POSIX : la prod tourne sous Linux")
 async def test_ranger_dans_un_sous_dossier_du_profil(db_session, racine):
     doc = await _doc(db_session, racine / "inbox" / "scan.pdf")
     base = racine / "docs" / "Factures"

@@ -94,5 +94,6 @@ class TestPageUne:
         assert compare._xlsx_avec_recommandation(brut, None) is brut
 
     def test_pdf_rendu_avec_recommandation(self):
+        pytest.importorskip("weasyprint")  # absent du Python Windows, présent dans l'image
         md = compare._construire_markdown(["Prix"], GROUPES, None, titre=None, recommandation=RECO, saut_de_page=True)
         assert compare._generer_pdf(md, "Tableau comparatif")[:4] == b"%PDF"

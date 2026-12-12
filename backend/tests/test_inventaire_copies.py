@@ -10,6 +10,8 @@ la fin coïncident), et une empreinte déjà calculée n'est jamais relue tant q
 from datetime import datetime, timezone
 from pathlib import Path
 
+import sys
+
 import pytest
 from sqlalchemy import select
 
@@ -120,6 +122,7 @@ async def test_jamais_pendant_un_scan(depot, nas):
     assert r["statut"] == "ignore" and "scan" in r["message"]
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="chemins POSIX : la prod tourne sous Linux")
 async def test_les_fichiers_d_un_poste_ne_sont_jamais_lus_par_le_serveur(depot, nas, monkeypatch):
     """Un emplacement de PC entre dans la comparaison, mais c'est son agent qui le lit."""
     poste = await depot.creer_poste("PC")
@@ -185,6 +188,7 @@ async def test_lancer_une_passe_a_la_demande(client, db_session, depot, nas):
     assert resultat["statut"] == "termine" and resultat["completes"] == 3
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="chemins POSIX : la prod tourne sous Linux")
 async def test_un_meme_fichier_dans_deux_emplacements_imbriques_n_est_pas_sa_copie(depot, tmp_path):
     """Relevé à l'essai : « NAS 2 » déclaré DANS la médiathèque après son scan. Tant que la médiathèque
     n'est pas rescannée, `nas-media/x` y figure encore : ce n'est pas une copie du `x` de NAS 2."""
@@ -198,6 +202,7 @@ async def test_un_meme_fichier_dans_deux_emplacements_imbriques_n_est_pas_sa_cop
     assert (await duplicate_service.copies_sur_disque(depot))["groupes"] == []
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="chemins POSIX : la prod tourne sous Linux")
 async def test_declarer_un_emplacement_dedans_relance_le_scan_du_parent(client, db_session, depot, tmp_path,
                                                                         monkeypatch):
     from services import runtime_config

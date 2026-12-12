@@ -9,6 +9,8 @@ en mémoire (les tables `inv_*` n'existent pas sous SQLite).
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+import sys
+
 import pytest
 from fakes.depot_memoire import DepotMemoire
 from sqlalchemy import select
@@ -186,6 +188,7 @@ async def test_routes_sans_postgres_repondent_503(client):
     assert r.status_code == 503
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="chemins POSIX : la prod tourne sous Linux")
 async def test_declarer_puis_scanner_un_emplacement(client, db_session, depot, nas):
     r = await client.post("/api/inventaire/emplacements",
                           json={"libelle": "Photos", "racine": f"{nas.as_posix()}/Photos/"})
@@ -218,6 +221,7 @@ async def test_declarer_puis_scanner_un_emplacement(client, db_session, depot, n
     assert etat["racine_autorisee"] == nas.as_posix()
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="chemins POSIX : la prod tourne sous Linux")
 async def test_declaration_refusee(client, depot, nas):
     racine = nas.as_posix()
     r = await client.post("/api/inventaire/emplacements", json={"libelle": "Etc", "racine": "/etc"})
@@ -237,6 +241,7 @@ async def test_scan_d_un_emplacement_inconnu(client, depot):
     assert (await client.post("/api/inventaire/emplacements/99/scan")).status_code == 404
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="chemins POSIX : la prod tourne sous Linux")
 async def test_desactiver_un_emplacement(client, depot, nas):
     emp_id = (await client.post("/api/inventaire/emplacements",
                                 json={"libelle": "NAS", "racine": nas.as_posix()})).json()["id"]
@@ -245,6 +250,7 @@ async def test_desactiver_un_emplacement(client, depot, nas):
     assert (await client.post(f"/api/inventaire/emplacements/{emp_id}/scan")).status_code == 400
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="chemins POSIX : la prod tourne sous Linux")
 async def test_import_wiztree_enfile_une_tache(client, db_session, depot, nas):
     r = await client.post("/api/inventaire/imports",
                           json={"nom_pc": "PC-SALON", "chemin": f"{nas.as_posix()}/exports/pc.csv"})

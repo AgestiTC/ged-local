@@ -6,6 +6,14 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.317.3] — 2026-12-12 — Suite de tests verte sous Windows
+
+### Corrigé (interne, aucun changement visible)
+- Les 16 tests qui échouaient seulement sur un poste Windows sont désormais **sautés** sous Windows,
+  avec leur raison : 13 vérifient des chemins Linux (`/etc`, racines absolues POSIX de l'inventaire
+  et des scans), 3 ont besoin de `weasyprint` ou de PyMuPDF (`fitz`), présents dans l'image mais pas
+  dans le Python du poste. Ils tournent toujours en CI et dans l'image Linux.
+
 ## [v1.317.2] — 2026-12-11 — Tests indépendants de l'Ollama du poste
 
 ### Corrigé (interne, aucun changement visible)
