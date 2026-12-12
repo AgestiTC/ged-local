@@ -191,11 +191,16 @@ export default function PlanClassement() {
       {emp && noeuds.length === 0 && (
         <div className="border border-dashed border-gray-300 rounded-lg p-4 text-sm space-y-2">
           <p>Le partage « {partage} » n'a pas encore de plan de classement.</p>
-          {partage === 'media'
-            ? <button type="button" disabled={occupe} onClick={() => void action(() => planApi.chargerModele(emp.id), 'Modèle de départ chargé.')}
-                className="flex items-center gap-1 px-3 py-1.5 bg-blue-600 text-white rounded hover:bg-blue-700 disabled:opacity-50">
-                <Wand2 size={15} /> Charger le modèle de départ</button>
-            : <p className="text-gray-500">{/^musi(c|ques?)$/i.test(partage) ? 'Pour la musique et les livres audio, pas besoin de plan : tout se passe dans leurs encarts, ci-dessous.' : 'Commence par créer ses dossiers cibles ci-dessous.'}</p>}
+          {/^musi(c|ques?)$/i.test(partage)
+            ? <p className="text-gray-500">Pour la musique et les livres audio, pas besoin de plan : tout se passe dans leurs encarts, ci-dessous.</p>
+            : <>
+                {partage !== 'media' && (
+                  <p className="text-gray-500">Le modèle reprend <b>tes dossiers actuels</b> de 1er niveau comme rubriques (verrouillées, rien n'est renommé). Un dossier « à trier » en fait partie : son contenu devient à placer. Tu peux aussi créer les rubriques à la main ci-dessous.</p>
+                )}
+                <button type="button" disabled={occupe} onClick={() => void action(() => planApi.chargerModele(emp.id), 'Modèle de départ chargé.')}
+                  className="flex items-center gap-1 px-3 py-1.5 bg-blue-600 text-white rounded hover:bg-blue-700 disabled:opacity-50">
+                  <Wand2 size={15} /> {partage === 'media' ? 'Charger le modèle de départ' : 'Reprendre les dossiers actuels comme plan'}</button>
+              </>}
         </div>
       )}
 
@@ -393,7 +398,7 @@ export default function PlanClassement() {
                 </li>
               ))}
             </ul>
-            <p className="text-xs text-gray-500 mt-2"><Lock size={11} className="inline text-amber-600" /> verrouillé : un autre logiciel (Plex) dépend de son nom.</p>
+            <p className="text-xs text-gray-500 mt-2"><Lock size={11} className="inline text-amber-600" /> verrouillé : jamais proposé au renommage{partage === 'media' ? ' (Plex dépend de son nom)' : ' (ton classement actuel est gardé tel quel)'}.</p>
           </section>
 
           {/* ── Règles ────────────────────────────────────────────── */}
