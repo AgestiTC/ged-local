@@ -427,7 +427,7 @@ en GED et montré par la page (le Composeur Yealink), et un `manifeste.json` pub
 
 ### À faire
 
-- Passerelle wiki multi-projets : design validé (jeton par projet haché, manifeste, `ensure_book` borné), **pas codé** ; Sapyn attend. Pas de « lot 0 » : rien ne se publie avant la passerelle (voir 10). Renvoi : [docs/plan-passerelle-wiki-multiprojets.md](docs/plan-passerelle-wiki-multiprojets.md).
+- Passerelle wiki multi-projets : **codée et en prod depuis la v1.57.0** (lots 1 à 3 et 1b ; constat corrigé le 13/12/2026). Reste hors de ce dépôt : la convention dans `_modele` (lot 4) et le branchement de Sapyn (lot 5). [docs/plan-passerelle-wiki-multiprojets.md](docs/plan-passerelle-wiki-multiprojets.md).
 
 ### Idées
 
@@ -435,6 +435,7 @@ en GED et montré par la page (le Composeur Yealink), et un `manifeste.json` pub
 
 - [~] **Chantier**, par OpenPlaud : [docs/plan-connecteur-plaud.md](docs/plan-connecteur-plaud.md), 7 étapes livrées en v1.326.0, première synchronisation réelle réussie.
 - [~] **Transcription par IA GECO** à la demande (v1.327.0) ; reste à autoriser `ged-local` dans l’AIGUILLEUR et à reconnecter Plaud dans Riffado (**Thomas**).
+- [ ] **Son jugé mauvais à l'écoute** (Thomas, 13/12/2026, à reprendre avec lui) : fichiers de Riffado sans trou ni saturation, restitués à l'identique par Chrome, mais presque sans aigus et parfois très faibles. Comparer d'abord avec l'appli Plaud ; sinon, bouton « Voix plus claire » dans le lecteur (volume et aigus, sans toucher au fichier).
 - [ ] Pilotage du boîtier en Bluetooth : [docs/plan-menu-plaud.md](docs/plan-menu-plaud.md), en pause depuis le 27/11/2026.
 
 #### 📓 Épic — Menu « REMARKABLE » : notes manuscrites (v1.323.0, attend l’essai sur la vraie tablette)
