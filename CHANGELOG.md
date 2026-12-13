@@ -6,6 +6,31 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.325.0] — 2026-12-13 — Se connecter par un lien reçu par mail
+
+### Ajouté
+- **« Recevoir un lien de connexion par mail »** sur l'écran de connexion : une entrée de secours quand le SSO du NAS
+  échoue. Le lien sert une seule fois, pendant 15 minutes, et se confirme d'un clic.
+- Chacun enregistre **sa propre** adresse (icône d'empreinte › Connexion par mail), confirmée par un code reçu.
+- Paramètres › Authentification › 4 : l'administrateur allume l'option, choisit la boîte d'envoi parmi les siennes,
+  et peut retirer l'adresse d'une personne.
+
+### Corrigé
+- **« Le service de connexion a refusé l'échange »** : le SSO du NAS refuse parfois une connexion valable (5 fois entre
+  le 26/11 et le 13/12 ; l'essai suivant passait). Matothèque recommence maintenant toute seule, deux fois au plus, et
+  le motif donné par le NAS est écrit dans les journaux.
+
+### Choix assumés
+- Option **éteinte par défaut**. Qui lit la boîte mail du destinataire, ou les messages envoyés de la boîte d'envoi,
+  peut se servir d'un lien encore valable.
+- Un administrateur ne peut pas saisir l'adresse d'un autre : il pourrait ouvrir sa session.
+- Le NAS reste l'autorité : une connexion par le NAS dans les 30 derniers jours est exigée.
+- La réponse est la même que l'adresse soit connue ou non ; les demandes sont limitées par adresse IP et par personne.
+
+### Étapes applicatives
+- Paramètres › Authentification › 4 : choisir la boîte d'envoi (avec un serveur SMTP réglé) et activer.
+- Puis chaque personne enregistre son adresse, dans les 15 minutes qui suivent une connexion par le NAS.
+
 ## [v1.324.0] — 2026-12-13 — reMarkable : les pages « à vérifier »
 
 ### Ajouté

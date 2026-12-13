@@ -138,6 +138,7 @@ class TestDemarrageAFroid:
 ATTENDUE = {"/api/version", "/healthz", "/api/auth/login", "/api/auth/callback",
             "/api/auth/logout", "/api/auth/me", "/api/passerelle/publish",
             "/api/auth/cle/options", "/api/auth/cle/connexion",   # connexion par clé d'accès (défi, vérification)
+            "/api/auth/mail/demande", "/api/auth/mail/connexion",   # lien reçu par mail (demande, usage)
             "/api/securite/csp-rapport",   # rapports CSP du navigateur : journalisation seule, limitée
             "/api/briefing/voix",    # jeton PERSONNEL du briefing (D8), vérifié par la route
             "/api/briefing/foyer"}   # même jeton : échéances communes du foyer seulement

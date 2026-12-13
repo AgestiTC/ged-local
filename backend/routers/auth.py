@@ -6,9 +6,6 @@ login → (SSO) → callback → cookie de session → me / logout. Sessions et 
 pour l'étape 2. Les journaux ne contiennent jamais de jeton, de code ni de secret.
 """
 
-import ipaddress
-import json
-import re
 from datetime import timedelta
 from urllib.parse import urlencode, urlsplit
 
@@ -25,109 +22,29 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from database import get_db
 from logger import get_logger
 from models.auth import JetonApi, SessionAuth, Utilisateur
-from services import acces, audit, auth_flux, cles_acces, jetons_api, oidc_service, runtime_config
+from services import acces, audit, auth_flux, cles_acces, connexion_mail, jetons_api, oidc_service, runtime_config
 from services.acces import admin_identifie
 from services.auth_flux import COOKIE_NAVIGATEUR, TENTATIVE_TTL, ErreurConnexion, nom_cookie_navigateur
-from services.erreurs_metier import ErreurMetier, TropVolumineux
+from services.auth_requete import corps_borne, https, ip_source, no_store, nom_affiche, poser_session, session_personnelle
+from services.erreurs_metier import ErreurMetier
 from services.oidc_service import OidcError
-from services.session_auth import COOKIE, session_valide, utc as _utc, utilisateur_courant
+from services.session_auth import COOKIE, utc as _utc, utilisateur_courant
 
 log = get_logger(__name__)
 router = APIRouter()
-
-
-def _https(request: Request) -> bool:
-    proto = (request.headers.get("x-forwarded-proto") or "").split(",")[0].strip().lower()
-    return proto == "https" or (not proto and request.url.scheme == "https")
 
 
 def _erreur(code: str) -> RedirectResponse:
     return RedirectResponse(f"/?{urlencode({'auth_erreur': code})}", status_code=302)
 
 
-# ─── Session courante (réutilisée par l'étape 2) ──────────────────────────────
-
 # ─── Routes ───────────────────────────────────────────────────────────────────
-
-def _no_store(rep):
-    """Réponses d'authentification : jamais mises en cache (par le navigateur ou un proxy)."""
-    rep.headers["Cache-Control"] = "no-store"
-    return rep
-
-
-def _reseaux_de_confiance() -> list:
-    """Réglage `proxys_confiance` : adresses ou réseaux CIDR (virgules/espaces) des proxys qui posent `X-Forwarded-For`."""
-    brut = runtime_config.effective("proxys_confiance") or ""
-    reseaux = []
-    for morceau in re.split(r"[,;\s]+", brut):
-        if morceau:
-            try:
-                reseaux.append(ipaddress.ip_network(morceau, strict=False))
-            except ValueError:
-                log.warning("proxys_confiance : entrée ignorée (ni adresse ni réseau)", entree=morceau[:64])
-    return reseaux
-
-
-def _ip(texte: str):
-    """Adresse valide (IPv4-mappée ramenée à l'IPv4), ou None pour tout texte libre (« unknown »…)."""
-    try:
-        ip = ipaddress.ip_address((texte or "").strip().strip("[]"))
-    except ValueError:
-        return None
-    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped:
-        return ip.ipv4_mapped
-    return ip
-
-
-def _dans(adresse: str, reseaux: list) -> bool:
-    ip = _ip(adresse)
-    return ip is not None and any(ip in r for r in reseaux if r.version == ip.version)
-
-
-_RESEAUX_INTERNES = tuple(ipaddress.ip_network(n) for n in (
-    "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "127.0.0.0/8", "169.254.0.0/16",
-    "::1/128", "fc00::/7", "fe80::/10"))
-
-
-def _pair_interne(ip) -> bool:
-    """Pair interne (RFC1918, boucle locale, lien local, fc00::/7) : un proxy de notre réseau.
-    Liste explicite : `is_private` compte aussi les plages de documentation (203.0.113.0/24…)."""
-    return ip is not None and any(ip in r for r in _RESEAUX_INTERNES if r.version == ip.version)
-
-
-def ip_source(request: Request) -> str:
-    """
-    Adresse du client.
-    - `proxys_confiance` renseigné : `X-Forwarded-For` n'est cru QUE si le pair est dans la liste. On lit
-      l'en-tête de droite à gauche en sautant les proxys de confiance : la première adresse restante est
-      celle que le premier proxy a vue (ce qui est écrit plus à gauche par l'appelant ne compte pas).
-    - `proxys_confiance` vide (défaut) : si le pair est INTERNE (réseau Docker, LAN, boucle locale) et que
-      l'en-tête est présent, on prend sa DERNIÈRE entrée, celle qu'a ajoutée le nginx du frontend. Suppose que
-      ce dernier proxy écrit l'adresse qu'il voit à droite (`X-Forwarded-For $proxy_add_x_forwarded_for`,
-      frontend/nginx.conf). Un pair public n'est jamais cru : son en-tête forgé est ignoré.
-    - Entrée qui n'est pas une adresse (« unknown », texte libre) : ignorée, on garde l'adresse du pair.
-    """
-    pair = (request.client.host if request.client else "")[:64]
-    brut = [p.strip() for p in (request.headers.get("x-forwarded-for") or "").split(",") if p.strip()]
-    reseaux = _reseaux_de_confiance()
-    if reseaux:
-        if not _dans(pair, reseaux):
-            return pair
-        for candidate in reversed(brut):
-            if _ip(candidate) is None:
-                return pair
-            if not _dans(candidate, reseaux):
-                return str(_ip(candidate))
-        return pair
-    if brut and _pair_interne(_ip(pair)) and _ip(brut[-1]) is not None:
-        return str(_ip(brut[-1]))
-    return pair
 
 
 @router.get("/auth/login")
 async def login(request: Request, retour: str = "/", db: AsyncSession = Depends(get_db)):
     """Démarre la connexion : tentative en base (state, nonce, PKCE) puis 302 vers le SSO."""
-    return _no_store(await _login(request, retour, db))
+    return no_store(await _login(request, retour, db))
 
 
 async def _login(request: Request, retour: str, db: AsyncSession):
@@ -138,7 +55,7 @@ async def _login(request: Request, retour: str, db: AsyncSession):
         return JSONResponse({"detail": e.detail}, status_code=e.statut)
     rep = RedirectResponse(url, status_code=302)
     rep.set_cookie(nom_cookie, secret_nav, max_age=int(TENTATIVE_TTL.total_seconds()), httponly=True,
-                   samesite="lax", path="/api/auth", secure=_https(request))
+                   samesite="lax", path="/api/auth", secure=https(request))
     return rep
 
 
@@ -146,12 +63,12 @@ async def _login(request: Request, retour: str, db: AsyncSession):
 async def callback(request: Request, code: str = "", state: str = "", error: str = "",
                    db: AsyncSession = Depends(get_db)):
     """Retour du SSO : valide, ouvre la session, pose le cookie. Toute erreur → /?auth_erreur=code."""
-    rep = _no_store(await _callback(request, code, state, error, db))
+    rep = no_store(await _callback(request, code, state, error, db))
     # Le cookie de liaison n'a servi qu'une fois : effacé quelle que soit l'issue (celui de la tentative,
     # et l'ancien nom unique s'il traîne). Les cookies des AUTRES tentatives restent : elles peuvent aboutir.
     noms = [COOKIE_NAVIGATEUR] + ([nom_cookie_navigateur(state)] if state else [])
     for nom in noms:
-        rep.delete_cookie(nom, path="/api/auth", httponly=True, samesite="lax", secure=_https(request))
+        rep.delete_cookie(nom, path="/api/auth", httponly=True, samesite="lax", secure=https(request))
     return rep
 
 
@@ -162,8 +79,36 @@ async def _callback(request: Request, code: str, state: str, error: str, db: Asy
             db, code=code, state=state, error=error,
             cookie_navigateur=_cookie_de_tentative(request, state))
     except ErreurConnexion as e:
+        if e.code == "echange_refuse" and _essais(request) < MAX_REESSAIS:
+            return _reessayer(request, e.retour)
         return _erreur(e.code)
-    return _poser_session(request, RedirectResponse(oidc_service.retour_sur(retour), status_code=302), jeton)
+    rep = RedirectResponse(oidc_service.retour_sur(retour), status_code=302)
+    if COOKIE_REESSAI in request.cookies:
+        rep.delete_cookie(COOKIE_REESSAI, path="/api/auth", httponly=True, samesite="lax", secure=https(request))
+    return poser_session(request, rep, jeton)
+
+
+# Le SSO du NAS refuse parfois l'échange (HTTP 400) puis l'accepte à l'essai suivant : 5 refus relevés en prod entre le
+# 26/11 et le 13/12/2026, tous suivis d'un succès. Un code ne sert qu'une fois : on relance la connexion, 2 fois au plus.
+COOKIE_REESSAI = "matotheque_reessai"
+MAX_REESSAIS = 2
+REESSAI_TTL_S = 120
+
+
+def _essais(request: Request) -> int:
+    """Relances déjà faites dans ce navigateur ; un cookie illisible compte comme « toutes faites » (pas de boucle)."""
+    brut = request.cookies.get(COOKIE_REESSAI, "0")
+    return int(brut) if brut in ("0", "1", "2") else MAX_REESSAIS
+
+
+def _reessayer(request: Request, retour: str) -> RedirectResponse:
+    """Repart vers le SSO, comme si la personne avait recliqué sur « Se connecter »."""
+    essai = _essais(request) + 1
+    log.info("Connexion SSO relancée après un refus de l'échange", essai=essai)
+    rep = RedirectResponse(f"/api/auth/login?{urlencode({'retour': oidc_service.retour_sur(retour)})}", status_code=302)
+    rep.set_cookie(COOKIE_REESSAI, str(essai), max_age=REESSAI_TTL_S, httponly=True, samesite="lax",
+                   path="/api/auth", secure=https(request))
+    return rep
 
 
 def _cookie_de_tentative(request: Request, state: str) -> str:
@@ -173,13 +118,6 @@ def _cookie_de_tentative(request: Request, state: str) -> str:
         if propre:
             return propre
     return request.cookies.get(COOKIE_NAVIGATEUR, "")
-
-
-def _poser_session(request: Request, rep, jeton: str):
-    """Le cookie de session, identique pour le SSO et les clés d'accès."""
-    rep.set_cookie(COOKIE, jeton, max_age=oidc_service.duree_max_s(), httponly=True,
-                   samesite="lax", path="/", secure=_https(request))
-    return rep
 
 
 @router.post("/auth/logout")
@@ -199,7 +137,7 @@ async def logout(request: Request, db: AsyncSession = Depends(get_db)) -> JSONRe
         except OidcError:
             fin = None
     rep = JSONResponse({"deconnecte": True, "end_session_endpoint": fin})
-    rep.delete_cookie(COOKIE, path="/", httponly=True, samesite="lax", secure=_https(request))
+    rep.delete_cookie(COOKIE, path="/", httponly=True, samesite="lax", secure=https(request))
     return rep
 
 
@@ -218,12 +156,14 @@ def _lien_wiki() -> str | None:
 @router.get("/auth/me")
 async def me(request: Request, response: Response, db: AsyncSession = Depends(get_db)) -> dict:
     """État d'authentification courant (n'échoue jamais : pas de session = utilisateur null)."""
-    _no_store(response)
+    no_store(response)
     user = await utilisateur_courant(request, db)
     etat = {
         "auth_active": oidc_service.auth_active(),
         # Origine (schéma + hôte + port) de la redirect_uri OIDC : la route TLS par laquelle se connecter.
         "adresse_connexion": acces.origine_http(runtime_config.effective("oidc_redirect_uri")),
+        # L'écran de connexion propose-t-il « Recevoir un lien par mail » ?
+        "connexion_mail": connexion_mail.active(),
         # Simple lien vers le wiki (le menu Wiki en a besoin pour TOUS les rôles ; la config, elle, reste
         # réservée aux admins). Jamais montré à un anonyme quand l'authentification est active.
         "wiki_url": _lien_wiki() if (user is not None or not oidc_service.auth_active()) else None,
@@ -249,53 +189,26 @@ async def me(request: Request, response: Response, db: AsyncSession = Depends(ge
 # ─── Clés d'accès (passkeys) : connexion directe, et « Mes clés » de chacun ───
 # La logique (défis, vérification, règles) est dans services/cles_acces.py ; ici : IP, cookies, réponses.
 
-CORPS_CLE_MAX = 64 * 1024   # routes SANS session : un anonyme n'envoie pas un corps de 500 Mo
-
-
-async def _corps_borne(request: Request) -> dict:
-    """Corps JSON (objet) d'au plus 64 Ko ; illisible = vide, donc refusé plus loin."""
-    lu = bytearray()
-    async for morceau in request.stream():
-        lu.extend(morceau)
-        if len(lu) > CORPS_CLE_MAX:
-            raise TropVolumineux("Demande trop volumineuse.")
-    try:
-        corps = json.loads(lu or b"{}")
-    except (ValueError, RecursionError):
-        return {}
-    return corps if isinstance(corps, dict) else {}
-
 
 def _reponse_options(request: Request, options: dict, secret_nav: str) -> JSONResponse:
     rep = JSONResponse({"publicKey": options})
     # Jamais porté par une navigation inter-sites (contrairement au SSO) : `strict` suffit.
     rep.set_cookie(cles_acces.COOKIE_NAVIGATEUR, secret_nav, max_age=int(cles_acces.DEFI_TTL.total_seconds()),
-                   httponly=True, samesite="strict", path="/api/auth", secure=_https(request))
-    return _no_store(rep)
+                   httponly=True, samesite="strict", path="/api/auth", secure=https(request))
+    return no_store(rep)
 
 
 def _fin_defi(request: Request, rep):
     """Le cookie du défi n'a servi qu'une fois : effacé quelle que soit l'issue."""
     rep.delete_cookie(cles_acces.COOKIE_NAVIGATEUR, path="/api/auth", httponly=True, samesite="strict",
-                      secure=_https(request))
-    return _no_store(rep)
-
-
-async def session_personnelle(request: Request, db: AsyncSession = Depends(get_db)) -> tuple[SessionAuth, Utilisateur]:
-    """
-    La session de la PERSONNE (lue en base) : le middleware laisse tout passer quand l'authentification est
-    éteinte ou suspendue, une clé d'accès exige de savoir à qui elle est.
-    """
-    courante = await session_valide(request, db)
-    if courante is None or courante[1].role not in acces.ROLES_PERSONNES:
-        raise HTTPException(401, "Authentification requise")
-    return courante
+                      secure=https(request))
+    return no_store(rep)
 
 
 @router.post("/auth/cle/options")
 async def options_connexion_cle(request: Request, db: AsyncSession = Depends(get_db)) -> JSONResponse:
     """Démarre une connexion par clé d'accès : le défi (en base) et le cookie qui le lie à ce navigateur."""
-    retour = (await _corps_borne(request)).get("retour")
+    retour = (await corps_borne(request)).get("retour")
     options, secret = await cles_acces.demarrer_connexion(
         db, ip_source(request), retour if isinstance(retour, str) else "/")
     return _reponse_options(request, options, secret)
@@ -305,12 +218,12 @@ async def options_connexion_cle(request: Request, db: AsyncSession = Depends(get
 async def connexion_cle(request: Request, db: AsyncSession = Depends(get_db)) -> JSONResponse:
     """Vérifie la réponse de la clé, ouvre la session et dit où revenir (chemin validé comme celui du SSO)."""
     try:
-        corps = await _corps_borne(request)
+        corps = await corps_borne(request)
         jeton, retour = await cles_acces.terminer_connexion(
             db, corps.get("credential"), request.cookies.get(cles_acces.COOKIE_NAVIGATEUR, ""))
     except ErreurMetier as e:
         return _fin_defi(request, JSONResponse({"detail": e.detail}, status_code=e.statut))
-    return _fin_defi(request, _poser_session(request, JSONResponse({"retour": oidc_service.retour_sur(retour)}), jeton))
+    return _fin_defi(request, poser_session(request, JSONResponse({"retour": oidc_service.retour_sur(retour)}), jeton))
 
 
 class CleNomIn(BaseModel):
@@ -325,7 +238,7 @@ class CleIn(CleNomIn):
 async def lister_cles(response: Response, courante=Depends(session_personnelle),
                       db: AsyncSession = Depends(get_db)) -> dict:
     """MES clés d'accès, et si cette session peut en ajouter une (ouverte par le SSO il y a peu)."""
-    _no_store(response)
+    no_store(response)
     sess, user = courante
     return {"cles": [cles_acces.fiche(c) for c in await cles_acces.lister(db, user.id)],
             "maximum": cles_acces.MAX_CLES, "ajout_possible": cles_acces.session_sso_recente(sess)}
@@ -355,7 +268,7 @@ async def ajouter_cle(corps: CleIn, request: Request, courante=Depends(session_p
 async def renommer_cle(cle_id: UUID, corps: CleNomIn, response: Response, courante=Depends(session_personnelle),
                        db: AsyncSession = Depends(get_db)) -> dict:
     """Renomme une de MES clés."""
-    _no_store(response)
+    no_store(response)
     return cles_acces.fiche(await cles_acces.renommer(db, courante[1], cle_id, corps.nom))
 
 
@@ -363,16 +276,13 @@ async def renommer_cle(cle_id: UUID, corps: CleNomIn, response: Response, couran
 async def retirer_cle(cle_id: UUID, response: Response, courante=Depends(session_personnelle),
                       db: AsyncSession = Depends(get_db)) -> dict:
     """Retire une de MES clés (possible aussi depuis une session ouverte par une clé)."""
-    _no_store(response)
+    no_store(response)
     await cles_acces.retirer(db, courante[1], cle_id)
     return {"retiree": True}
 
 
 # ─── Gestion des personnes (Paramètres › Utilisateurs, admins) ────────────────
 # Pas de création de compte : les comptes viennent du SSO. Ici : voir, couper les sessions, bloquer.
-
-def _nom_affiche(user: Utilisateur) -> str:
-    return user.identifiant or user.nom or "inconnu"
 
 
 def _requete_admins():
@@ -414,7 +324,7 @@ async def _couper_sessions(db: AsyncSession, utilisateur_id: UUID) -> int:
 async def lister_utilisateurs(response: Response, _: Utilisateur = Depends(admin_identifie),
                               db: AsyncSession = Depends(get_db)) -> dict:
     """Personnes connues (fiches créées à la première connexion) + nombre de sessions ouvertes."""
-    _no_store(response)
+    no_store(response)
     now = oidc_service.maintenant()
     ouvertes = dict((await db.execute(
         select(SessionAuth.utilisateur_id, func.count()).where(
@@ -436,14 +346,14 @@ async def deconnecter_utilisateur(utilisateur_id: UUID, response: Response,
                                   acteur: Utilisateur = Depends(admin_identifie),
                                   db: AsyncSession = Depends(get_db)) -> dict:
     """« Déconnecter partout » : supprime toutes les sessions de la personne (journalisé)."""
-    _no_store(response)
+    no_store(response)
     cible = await _fiche(db, utilisateur_id)
     n = await _couper_sessions(db, cible.id)
     await db.commit()
     acces.invalider_utilisateur(cible.id)   # après le commit (voir `_couper_sessions`)
-    log.warning("Sessions coupées par un administrateur", acteur=_nom_affiche(acteur), cible=_nom_affiche(cible), sessions=n)
-    await audit.emit("auth_deconnexion_forcee", "info", acteur=_nom_affiche(acteur), cible=_nom_affiche(cible),
-                     message=f"Sessions de {_nom_affiche(cible)} coupées ({n})", detail={"sessions": n})
+    log.warning("Sessions coupées par un administrateur", acteur=nom_affiche(acteur), cible=nom_affiche(cible), sessions=n)
+    await audit.emit("auth_deconnexion_forcee", "info", acteur=nom_affiche(acteur), cible=nom_affiche(cible),
+                     message=f"Sessions de {nom_affiche(cible)} coupées ({n})", detail={"sessions": n})
     return {"sessions_supprimees": n}
 
 
@@ -456,9 +366,9 @@ async def bloquer_utilisateur(utilisateur_id: UUID, corps: BlocageIn, response: 
                               acteur: Utilisateur = Depends(admin_identifie),
                               db: AsyncSession = Depends(get_db)) -> dict:
     """Bloque / débloque dans Matothèque (refus même si le SSO accepte). Bloquer coupe les sessions."""
-    _no_store(response)
+    no_store(response)
     cible = await _fiche(db, utilisateur_id)
-    qui = _nom_affiche(acteur)   # lu AVANT un éventuel rollback (qui expire les fiches)
+    qui = nom_affiche(acteur)   # lu AVANT un éventuel rollback (qui expire les fiches)
     try:
         if corps.bloque:
             if cible.id == acteur.id:
@@ -477,10 +387,10 @@ async def bloquer_utilisateur(utilisateur_id: UUID, corps: BlocageIn, response: 
         log.warning("Blocage : conflit de concurrence", acteur=qui)
         raise HTTPException(409, "Une autre modification est en cours, réessayez dans un instant.")
     action = "auth_blocage" if corps.bloque else "auth_deblocage"
-    log.warning("Blocage modifié par un administrateur", acteur=_nom_affiche(acteur), cible=_nom_affiche(cible),
+    log.warning("Blocage modifié par un administrateur", acteur=nom_affiche(acteur), cible=nom_affiche(cible),
                 bloque=corps.bloque)
-    await audit.emit(action, "info", acteur=_nom_affiche(acteur), cible=_nom_affiche(cible),
-                     message=f"{_nom_affiche(cible)} {'bloqué' if corps.bloque else 'débloqué'} dans Matothèque",
+    await audit.emit(action, "info", acteur=nom_affiche(acteur), cible=nom_affiche(cible),
+                     message=f"{nom_affiche(cible)} {'bloqué' if corps.bloque else 'débloqué'} dans Matothèque",
                      detail={"bloque": corps.bloque, "sessions": n, "jetons_revoques": nj})
     return {"bloque": corps.bloque, "sessions_supprimees": n, "jetons_revoques": nj}
 
@@ -513,7 +423,7 @@ def _fiche_jeton(j: JetonApi) -> dict:
 async def lister_jetons(response: Response, _: Utilisateur = Depends(admin_identifie),
                         db: AsyncSession = Depends(get_db)) -> dict:
     """Jetons d'automates, actifs d'abord."""
-    _no_store(response)
+    no_store(response)
     jetons = (await db.execute(select(JetonApi).order_by(JetonApi.revoque.is_not(None), JetonApi.nom))).scalars().all()
     return {"jetons": [_fiche_jeton(j) for j in jetons]}
 
@@ -522,7 +432,7 @@ async def lister_jetons(response: Response, _: Utilisateur = Depends(admin_ident
 async def creer_jeton(corps: JetonIn, response: Response, acteur: Utilisateur = Depends(admin_identifie),
                       db: AsyncSession = Depends(get_db)) -> dict:
     """Crée un jeton et le rend EN CLAIR — la seule fois : seule son empreinte est conservée."""
-    _no_store(response)
+    no_store(response)
     nom = corps.nom.strip()
     if not nom:
         raise HTTPException(422, "Nom vide")
@@ -531,7 +441,7 @@ async def creer_jeton(corps: JetonIn, response: Response, acteur: Utilisateur = 
     clair = jetons_api.nouveau_jeton()
     now = oidc_service.maintenant()
     j = JetonApi(nom=nom, empreinte=jetons_api.empreinte(clair), role=corps.role, portee=corps.portee,
-                 createur=_nom_affiche(acteur), createur_id=acteur.id, cree=now,
+                 createur=nom_affiche(acteur), createur_id=acteur.id, cree=now,
                  expire=now + timedelta(days=corps.expire_jours))
     db.add(j)
     try:
@@ -539,8 +449,8 @@ async def creer_jeton(corps: JetonIn, response: Response, acteur: Utilisateur = 
     except IntegrityError:
         await db.rollback()
         raise HTTPException(409, f"Un jeton nommé « {nom} » existe déjà.")
-    log.warning("Jeton d'automate créé", acteur=_nom_affiche(acteur), jeton=nom, role=corps.role, portee=corps.portee)
-    await audit.emit("auth_jeton_cree", "info", acteur=_nom_affiche(acteur), cible=f"jeton:{nom}",
+    log.warning("Jeton d'automate créé", acteur=nom_affiche(acteur), jeton=nom, role=corps.role, portee=corps.portee)
+    await audit.emit("auth_jeton_cree", "info", acteur=nom_affiche(acteur), cible=f"jeton:{nom}",
                      message=f"Jeton d'automate « {nom} » créé ({corps.role}, {corps.portee})",
                      detail={"role": corps.role, "portee": corps.portee, "expire_jours": corps.expire_jours})
     return {**_fiche_jeton(j), "jeton": clair}
@@ -550,14 +460,14 @@ async def creer_jeton(corps: JetonIn, response: Response, acteur: Utilisateur = 
 async def revoquer_jeton(jeton_id: UUID, response: Response, acteur: Utilisateur = Depends(admin_identifie),
                          db: AsyncSession = Depends(get_db)) -> dict:
     """Révocation DÉFINITIVE (refusé dès la requête suivante, sur les deux process). Idempotente."""
-    _no_store(response)
+    no_store(response)
     j = (await db.execute(select(JetonApi).where(JetonApi.id == jeton_id))).scalar_one_or_none()
     if j is None:
         raise HTTPException(404, "Jeton introuvable")
     if j.revoque is None:
-        j.revoque, j.revoque_par = oidc_service.maintenant(), _nom_affiche(acteur)
+        j.revoque, j.revoque_par = oidc_service.maintenant(), nom_affiche(acteur)
         await db.commit()
-        log.warning("Jeton d'automate révoqué", acteur=_nom_affiche(acteur), jeton=j.nom)
-        await audit.emit("auth_jeton_revoque", "info", acteur=_nom_affiche(acteur), cible=f"jeton:{j.nom}",
+        log.warning("Jeton d'automate révoqué", acteur=nom_affiche(acteur), jeton=j.nom)
+        await audit.emit("auth_jeton_revoque", "info", acteur=nom_affiche(acteur), cible=f"jeton:{j.nom}",
                          message=f"Jeton d'automate « {j.nom} » révoqué")
     return _fiche_jeton(j)

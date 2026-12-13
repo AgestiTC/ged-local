@@ -53,11 +53,12 @@ PORTEES = ("openid", "profile", "email", "groups")
 
 
 class ErreurConnexion(Exception):
-    """Le retour du SSO est refusé : `code` est celui de `/?auth_erreur=<code>`."""
+    """Le retour du SSO est refusé : `code` est celui de `/?auth_erreur=<code>`, `retour` où la personne allait."""
 
-    def __init__(self, code: str):
+    def __init__(self, code: str, retour: str = "/"):
         super().__init__(code)
         self.code = code
+        self.retour = retour
 
 
 def _portees(disco: dict) -> str:
@@ -108,7 +109,7 @@ async def limiter_par_ip(db: AsyncSession, ip: str, now) -> None:
 
 
 def ouvrir_session(db: AsyncSession, user: Utilisateur, now, methode: str) -> str:
-    """La SEULE fabrique de session (SSO et clé d'accès) : ajoute la ligne, rend le jeton du cookie. Sans commit."""
+    """La SEULE fabrique de session (SSO, clé d'accès, lien par mail) : ajoute la ligne, rend le jeton du cookie. Sans commit."""
     jeton = oidc_service.nouveau_jeton()
     db.add(SessionAuth(id=oidc_service.hacher_jeton(jeton), utilisateur_id=user.id, creee=now, methode=methode,
                        derniere_activite=now, expire_max=now + timedelta(seconds=oidc_service.duree_max_s())))
@@ -242,7 +243,11 @@ async def terminer_connexion(db: AsyncSession, *, code: str, state: str, error: 
     if not oidc_service.configure():
         raise ErreurConnexion("non_configure")
 
-    claims = await _valider_retour(code, tent.code_verifier, tent.nonce)
+    try:
+        claims = await _valider_retour(code, tent.code_verifier, tent.nonce)
+    except ErreurConnexion as e:
+        e.retour = tent.retour
+        raise
 
     groupes = oidc_service.groupes_de(claims)
     role = oidc_service.role_depuis_groupes(groupes)

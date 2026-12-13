@@ -5,6 +5,7 @@
 # le parcours « navigateur ». Termine par la sortie de secours `outils.auth --eteindre`.
 # Ne touche ni la base de dev ni la prod. Usage (Git Bash, depuis la racine du dépôt) :
 #   bash scripts/e2e-auth/lancer.sh            # tout, puis ménage
+#   MIGRER=1 bash scripts/e2e-auth/lancer.sh   # base d'abord créée par l'image publiée, puis migrée par la branche
 #   GARDER=1 bash scripts/e2e-auth/lancer.sh   # laisse la pile en place pour inspection
 set -euo pipefail
 export MSYS_NO_PATHCONV=1
@@ -41,6 +42,16 @@ docker run -d --name "$P-idp" --network "$P" --network-alias idp --user 0 -v "$P
 attendre "certificat du SSO simulé" docker exec "$P-idp" test -s /certs/idp.pem
 attendre "PostgreSQL" docker exec "$P-pg" pg_isready -U docflow -d docflow -h 127.0.0.1
 
+# Base telle que la prod l'a : créée et migrée par l'image publiée, SANS le code de la branche.
+if [ "${MIGRER:-0}" = "1" ]; then
+  docker run -d --name "$P-api" --network "$P" --user 0 -e DATABASE_URL="$BASE_URL" -e RUN_WORKER=false \
+    -e TIKA_URL=http://none:9998 -e OLLAMA_URL=http://none:11434 --tmpfs /app/storage \
+    --entrypoint uvicorn "$IMG_BACK" main:app --host 0.0.0.0 --port 8000 >/dev/null
+  attendre "base de la version publiée" docker exec "$P-api" python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/version')"
+  docker rm -f "$P-api" >/dev/null
+  echo "[OK] base créée par l'image publiée"
+fi
+
 # Backend : confiance au certificat du SSO simulé (ajouté au magasin de certifi), 2 processus.
 docker run -d --name "$P-api" --network "$P" --network-alias backend --user 0 \
   -e DATABASE_URL="$BASE_URL" -e RUN_WORKER=false -e TIKA_URL=http://none:9998 -e OLLAMA_URL=http://none:11434 \
@@ -51,14 +62,15 @@ attendre "backend" docker exec "$P-api" python -c "import urllib.request; urllib
 
 # Document fictif (le parcours lance un rapport dessus).
 DOC_ID=$(docker exec "$P-pg" psql -U docflow -d docflow -tAq -c \
-  "INSERT INTO documents (chemin, nom, extension, hash_sha256, texte_extrait, statut, source)
-   VALUES ('/app/documents/e2e.pdf','e2e.pdf','pdf','e2e','Texte fictif.','enriched','upload') RETURNING id" | head -1)
+  "INSERT INTO documents (id, chemin, nom, extension, hash_sha256, texte_extrait, statut, source)
+   VALUES (gen_random_uuid(),'/app/documents/e2e.pdf','e2e.pdf','pdf','e2e','Texte fictif.','enriched','upload') RETURNING id" | head -1)
 
 docker run -d --name "$P-front" --network "$P" --network-alias front "$IMG_FRONT" >/dev/null
 attendre "frontend (nginx)" docker exec "$P-front" wget -qO- http://127.0.0.1/api/version
 
 echo "== Parcours =="
 docker run --rm --name "$P-client" --network "$P" -e DOC_ID="$DOC_ID" -e FRONT=http://front \
+  -e BASE="postgresql://docflow:e2e@$P-pg:5432/docflow" \
   -v "$RACINE/scripts/e2e-auth:/e2e:ro" -w /e2e --entrypoint python "$IMG_BACK" -W ignore parcours.py
 
 echo "== Sortie de secours : python -m outils.auth --eteindre (sur le serveur) =="

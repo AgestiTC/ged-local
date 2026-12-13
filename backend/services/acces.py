@@ -68,6 +68,8 @@ LISTE_BLANCHE = frozenset({
     "/api/auth/login", "/api/auth/callback", "/api/auth/logout", "/api/auth/me",
     # Connexion par clé d'accès (passkey) : défi puis vérification. Le reste (`/api/auth/cles…`) exige une session.
     "/api/auth/cle/options", "/api/auth/cle/connexion",
+    # Lien de connexion reçu par mail : demande, puis usage du lien. Le reste (`/api/auth/mail/…`) exige une session.
+    "/api/auth/mail/demande", "/api/auth/mail/connexion",
     "/api/passerelle/publish",
     # Briefing lu par Home Assistant (D8) : SON jeton personnel (dépendance `personne_du_jeton`), ni
     # session ni jeton d'automate ; il n'ouvre que le briefing de sa personne — et, pour tous, les
@@ -192,6 +194,10 @@ REGLES: list[tuple[str, str, str]] = [
     ("*", "/api/huggingface/*", ADMIN),                                    # catalogue de modèles (sortie internet)
     ("*", "/api/auth/utilisateurs", ADMIN), ("*", "/api/auth/utilisateurs/*", ADMIN),   # personnes : voir, déconnecter, bloquer
     ("*", "/api/auth/jetons", ADMIN), ("*", "/api/auth/jetons/*", ADMIN),               # jetons d'automates (scripts)
+
+    # Connexion par un lien reçu par mail : l'option = admin ; l'adresse = chacun la SIENNE.
+    ("*", "/api/auth/mail/reglages", ADMIN), ("*", "/api/auth/mail/reglages/*", ADMIN),
+    ("*", "/api/auth/mail/adresse", UTILISATEUR), ("*", "/api/auth/mail/adresse/*", UTILISATEUR),
 
     # Clés d'accès : chacun les SIENNES (la route exige une session et répond 404 sur celles d'un autre).
     ("*", "/api/auth/cles", UTILISATEUR), ("*", "/api/auth/cles/*", UTILISATEUR),

@@ -408,6 +408,23 @@ Connexion par empreinte, visage ou code de l'appareil (WebAuthn). Origine attend
 
 ---
 
+## Lien de connexion par mail
+
+Secours quand le SSO échoue. Éteint par défaut.
+
+| Route | Accès | Rôle |
+|-------|-------|------|
+| `POST /auth/mail/demande` | sans session | `{"adresse": "...", "retour": "/ged"}` → toujours `{"demande": true}`, adresse connue ou non. |
+| `POST /auth/mail/connexion` | sans session | `{"jeton": "..."}` (reçu par mail, 15 min, usage unique) → ouvre la session, `{"retour": "/ged"}`. |
+| `GET /auth/mail/adresse` | connecté | Mon adresse, et si cette session peut la changer. |
+| `POST /auth/mail/adresse` | connecté | `{"adresse": "..."}` → envoie un code. Session du NAS de moins de 15 min. |
+| `POST /auth/mail/adresse/confirmer` | connecté | `{"code": "..."}` → enregistre l'adresse. |
+| `DELETE /auth/mail/adresse` | connecté | Retire mon adresse. |
+| `GET` et `PUT /auth/mail/reglages` | administrateur | Lire ou écrire `{"active": true, "compte_id": "..."}` (une de ses boîtes, avec SMTP). |
+| `DELETE /auth/mail/reglages/personnes/{utilisateur_id}` | administrateur | Retire l'adresse d'une personne. |
+
+---
+
 ## Routes sans client dans l'interface
 
 Ces routes existent dans `backend/routers/` (vérifié) mais l'interface web ne les appelle pas : elles servent

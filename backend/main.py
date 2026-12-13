@@ -25,6 +25,7 @@ from routers import (
     assistant,
     audit,
     auth,
+    auth_mail,
     bookstack,
     briefing,
     compare,
@@ -399,6 +400,7 @@ async def chronometre(request: Request, call_next):
 API_PREFIX = "/api"
 
 app.include_router(auth.router,       prefix=API_PREFIX, tags=["Authentification"])
+app.include_router(auth_mail.router,  prefix=API_PREFIX, tags=["Authentification"])
 app.include_router(acces_ouvertures_router.router, prefix=API_PREFIX, tags=["Authentification"])  # ce que voit une personne
 app.include_router(securite.router,   prefix=API_PREFIX, tags=["Sécurité"])
 app.include_router(compare.router,    prefix=API_PREFIX, tags=["Comparatif"])

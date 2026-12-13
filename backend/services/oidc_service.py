@@ -213,6 +213,17 @@ async def get_jwks(jwks_uri: str, *, forcer: bool = False) -> dict:
     return jwks
 
 
+def _motif_refus(r: httpx.Response) -> str:
+    """Ce que le SSO dit de son refus (`error`, `error_description`), borné ; jamais le corps entier."""
+    try:
+        corps = r.json()
+    except ValueError:
+        return "réponse non JSON"
+    if not isinstance(corps, dict):
+        return "réponse inattendue"
+    return " — ".join(str(corps[c])[:200] for c in ("error", "error_description") if corps.get(c)) or "sans motif"
+
+
 async def exchange_code(disco: dict, code: str, code_verifier: str) -> dict:
     """Échange du code d'autorisation contre les jetons (PKCE + secret client)."""
     endpoint = disco.get("token_endpoint")
@@ -242,7 +253,7 @@ async def exchange_code(disco: dict, code: str, code_verifier: str) -> dict:
         async with _client() as client:
             r = await client.post(endpoint, data=data, auth=auth)
         if r.status_code != 200:
-            log.warning("Échange du code refusé par le SSO", statut=r.status_code)
+            log.warning("Échange du code refusé par le SSO", statut=r.status_code, motif=_motif_refus(r))
             raise OidcError("echange_refuse")
         jetons = r.json()
     except OidcError:

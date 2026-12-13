@@ -137,6 +137,7 @@ const MESSAGES_ERREUR: Record<string, string> = {
   etat_invalide: "La connexion n'a pas pu être vérifiée (lien déjà utilisé ou navigateur différent). Recommencez.",
   etat_expire: "La connexion a pris trop de temps. Recommencez.",
   sso_refuse: "Le service de connexion du NAS a refusé la demande.",
+  echange_refuse: "Le service de connexion du NAS a refusé la connexion plusieurs fois de suite. Attendez une minute et recommencez.",
   non_configure: "La connexion n'est pas encore configurée (Paramètres › Authentification).",
   sso_indisponible: "Le service de connexion du NAS ne répond pas. Réessayez dans un instant.",
 }

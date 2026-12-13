@@ -384,9 +384,9 @@ async def deposer_brouillon(db, compte, msg: EmailMessage) -> str:
         raise ErreurReponse(connexion.traduire(e, "IMAP")) from e
 
 
-async def envoyer(db, compte, msg: EmailMessage) -> str | None:
-    """Envoi par le SMTP de la boîte, puis copie dans Envoyés si le fournisseur ne la fait pas. Rend le
-    dossier de la copie (ou None). Un échec de la copie n'annule pas l'envoi : il est seulement signalé."""
+async def envoyer_seul(db, compte, msg: EmailMessage) -> str:
+    """Envoi par le SMTP de la boîte, SANS copie dans Envoyés (un lien de connexion n'a pas à y rester).
+    Rend le secret de la boîte, pour qui veut ensuite y déposer une copie."""
     from services.mail import connexion
     from services.mail.releve import secret_de
     if not compte.smtp_hote:
@@ -399,6 +399,13 @@ async def envoyer(db, compte, msg: EmailMessage) -> str | None:
                                 compte.adresse)
     except Exception as e:  # noqa: BLE001
         raise ErreurReponse(connexion.traduire(e, "SMTP")) from e
+    return secret
+
+
+async def envoyer(db, compte, msg: EmailMessage) -> str | None:
+    """Envoi par le SMTP de la boîte, puis copie dans Envoyés si le fournisseur ne la fait pas. Rend le
+    dossier de la copie (ou None). Un échec de la copie n'annule pas l'envoi : il est seulement signalé."""
+    secret = await envoyer_seul(db, compte, msg)
     if compte.fournisseur in ENVOYES_PAR_LE_FOURNISSEUR:
         return None
     try:

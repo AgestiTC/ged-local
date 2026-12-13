@@ -226,7 +226,7 @@ par les deux routes. Puis CHANGELOG, ROADMAP, aide utilisateur. Déploiement **�
 
 **Acceptation** : parcours vert ; la prod n'est jamais verrouillée au déploiement.
 
-**Banc livré (04/11/2026) : `bash scripts/e2e-auth/lancer.sh` → « BANC VERT » (46 contrôles + secours).**
+**Banc livré (04/11/2026) : `bash scripts/e2e-auth/lancer.sh` → « BANC VERT » (46 contrôles + secours ; 73 depuis v1.325.0).**
 Pile jetable à préfixe propre (`verif-e6-*`) : PostgreSQL éphémère ; **SSO simulé**
 (`scripts/e2e-auth/idp_simule.py` — découverte, code + PKCE S256, secret client en Basic, JWKS,
 jeton RS256, claims à la Synology : `username`, `groups`, pas de `profile`) servi en **HTTPS**
@@ -253,6 +253,23 @@ Code : `services/cles_acces.py`, `routers/auth.py` ; routes : [api.md](api.md).
 - **Le NAS reste l'autorité** : pour ajouter une clé, session SSO de moins de 15 min ; pour s'en servir, une
   connexion SSO dans les 30 derniers jours. Un refus du SSO (groupe retiré) coupe les clés à l'instant.
 - **Défis en base** (`webauthn_defis`) : 5 min, usage unique, liés au navigateur par cookie.
+
+## Lien de connexion par mail
+
+Entrée de secours quand le SSO échoue ; éteinte par défaut (`auth_mail_active`, `auth_mail_compte`).
+Code : `services/connexion_mail.py`, `routers/auth_mail.py` ; routes : [api.md](api.md).
+
+- **Adresse** (`utilisateurs.mail_connexion`, unique) : saisie par la personne elle-même, session SSO de moins de
+  15 min, confirmée par un code. Un administrateur peut la retirer, jamais la saisir : il ouvrirait la session d'autrui.
+- **Lien** : 256 bits, empreinte seule en base (`liens_connexion`), 15 min, usage unique. Il est dans le fragment de
+  l'adresse (absent des journaux du proxy) et se confirme d'un clic (un antivirus qui suit les liens ne le consomme pas).
+- **Le NAS reste l'autorité** : connexion SSO dans les 30 derniers jours, comme pour les clés d'accès.
+- **Discrétion** : même réponse pour une adresse inconnue, envoi après la réponse ; par 15 min, 5 demandes par IP,
+  3 par personne, 40 au total.
+- **Limite** : qui lit la boîte du destinataire, ou les « messages envoyés » de la boîte d'envoi, peut utiliser le lien.
+
+**Échange refusé par le SSO** (`echange_refuse`, HTTP 400 intermittent) : deux nouveaux essais automatiques, comptés par
+le cookie `matotheque_reessai` ; le motif (`error`, `error_description`) est journalisé.
 
 ## Pièges connus
 

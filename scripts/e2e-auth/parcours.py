@@ -11,11 +11,15 @@ Sort en erreur au premier contrôle faux ; affiche chaque contrôle passé. Vari
 (défaut http://front), DOC_ID (document fictif inséré par lancer.sh).
 """
 
+import asyncio
 import os
+import re
 import sys
+import time
 from http.cookies import SimpleCookie
 from urllib.parse import parse_qs, urlencode, urlsplit
 
+import asyncpg
 import httpx
 
 FRONT = os.environ.get("FRONT", "http://front")
@@ -105,6 +109,8 @@ ok(admin.secure("matotheque_session"), "route TLS : cookie de session « Secure 
 r = admin.req("PUT", "/api/system/config", json={"auth_active": "true"})
 ok(r.status_code == 200, "authentification ACTIVÉE après la 1re connexion admin", r.text[:200])
 
+time.sleep(3)   # l'autre processus relit les réglages toutes les 2 s
+
 # ─── 3. Porte fermée, sur les deux routes ────────────────────────────────────────────────────────
 for nom, route in (("TLS", TLS), ("HTTP", HTTP)):
     n = Navigateur(route)
@@ -137,6 +143,8 @@ ok(r.status_code in (200, 201), "admin : écriture depuis l'application accepté
 ok(admin.req("DELETE", f"/api/prompts/{r.json()['id']}").status_code in (200, 204), "admin : suppression acceptée")
 
 # ─── 6. Tâches : propriétaire (étape 5) ──────────────────────────────────────────────────────────
+r = admin.req("POST", f"/api/auth/utilisateurs/{me['utilisateur']['id']}/acces", json={"type": "document", "valeur": DOC_ID})
+ok(r.status_code == 201, "admin : document ouvert à l'utilisatrice", r.text[:200])
 r = mlb.req("POST", "/api/generate/report", json={"document_ids": [DOC_ID], "prompt": "Résume.",
                                                   "model": "", "output_format": "markdown"})
 ok(r.status_code == 200, "utilisateur : rapport lancé", r.text[:200])
@@ -171,12 +179,104 @@ ok(any(a.startswith("auth_jeton") for a, _ in par_auteur), "journal : création 
 uid = mlb.req("GET", "/api/auth/me").json()["utilisateur"]["id"]
 ok(admin.req("POST", f"/api/auth/utilisateurs/{uid}/bloquer", json={"bloque": True}).status_code == 200,
    "admin : utilisatrice bloquée")
+time.sleep(6)   # cache de session de l'autre processus (TTL_SESSION_S)
 ok(mlb.req("GET", "/api/documents").status_code == 401, "bloquée : sa session est coupée (401)")
 ok(erreur_de(se_connecter(Navigateur(TLS), "mlb-e2e")) == "compte_bloque",
    "bloquée : le SSO a beau accepter, Matothèque refuse")
 ok(admin.req("POST", f"/api/auth/utilisateurs/{uid}/bloquer", json={"bloque": False}).status_code == 200,
    "admin : utilisatrice débloquée")
 ok(admin.req("POST", "/api/auth/logout").status_code == 200, "admin : déconnexion")
+time.sleep(6)   # cache de session de l'autre processus (TTL_SESSION_S)
 ok(admin.req("GET", "/api/documents").status_code == 401, "après déconnexion : refusé (401)")
+
+# ─── 10. Le SSO refuse l'échange (comme celui du NAS, parfois) : relance toute seule ──────────────
+def tour_sso(nav: Navigateur, chemin: str, refuser: bool) -> httpx.Response:
+    """Un aller-retour au SSO depuis `chemin` ; `refuser` : le code rendu sera refusé à l'échange."""
+    r = nav.req("GET", chemin)
+    suite = urlencode({"utilisateur": "tclement-e2e", **({"refuser": "1"} if refuser else {})})
+    retour = urlsplit(httpx.get(f"{r.headers['location']}&{suite}", verify=False, timeout=30).headers["location"])
+    return nav.req("GET", f"{retour.path}?{retour.query}")
+
+
+admin = Navigateur(TLS)
+r = tour_sso(admin, "/api/auth/login?retour=/ged", refuser=True)
+ok(r.headers["location"] == "/api/auth/login?retour=%2Fged", "échange refusé (400) : la connexion repart toute seule", r.headers)
+r = tour_sso(admin, r.headers["location"], refuser=False)
+ok(r.headers["location"] == "/ged" and "matotheque_session" in admin.cookies and "matotheque_reessai" not in admin.cookies,
+   "2e essai accepté : connecté, sur la page demandée", r.headers)
+tetu = Navigateur(TLS)
+lieux = [tour_sso(tetu, "/api/auth/login?retour=/ged", refuser=True).headers["location"] for _ in range(3)]
+ok(lieux[-1] == "/?auth_erreur=echange_refuse" and "login" in lieux[1], "refus répétés : on s'arrête après deux relances", lieux)
+
+# ─── 11. Connexion par un lien reçu par mail ─────────────────────────────────────────────────────
+ADRESSE = "camille@exemple.invalid"
+
+
+async def poser_boite() -> str:
+    """Une boîte d'envoi pour l'admin (la vraie création exige un serveur IMAP)."""
+    c = await asyncpg.connect(os.environ["BASE"])
+    try:
+        return str(await c.fetchval(
+            "INSERT INTO mail_comptes (id, utilisateur_id, fournisseur, libelle, adresse, imap_hote, imap_port, imap_chiffrement,"
+            " imap_verifier_tls, identifiant, smtp_hote, smtp_port, smtp_chiffrement, fenetre_jours, etiquette_imap, auth)"
+            " SELECT gen_random_uuid(), id, 'imap', 'Foyer', 'foyer@exemple.invalid', 'idp', 993, 'ssl', false, 'foyer', 'idp', 8465,"
+            " 'ssl', 7, false, 'mot_de_passe' FROM utilisateurs WHERE identifiant = 'tclement-e2e' RETURNING id"))
+    finally:
+        await c.close()
+
+
+def mails(attendus: int) -> list[dict]:
+    """Les mails reçus par le faux SMTP, en laissant le temps à l'envoi d'après-réponse."""
+    for _ in range(40):
+        lus = httpx.get("https://idp:8443/mails", verify=False).json()
+        if len(lus) >= attendus:
+            break
+        time.sleep(0.25)
+    return lus
+
+
+boite = asyncio.run(poser_boite())
+ok(admin.req("PUT", "/api/system/config", json={"reseau_hotes_autorises": "idp"}).status_code == 200, "serveur SMTP local autorisé")
+anonyme = Navigateur(TLS)
+ok(anonyme.req("GET", "/api/auth/me").json()["connexion_mail"] is False, "option éteinte : rien n'est proposé")
+ok(anonyme.req("POST", "/api/auth/mail/demande", json={"adresse": ADRESSE}).status_code == 503, "option éteinte : demande refusée")
+r = admin.req("PUT", "/api/auth/mail/reglages", json={"active": True, "compte_id": boite})
+ok(r.status_code == 200 and r.json()["active"], "admin : option allumée, boîte d'envoi choisie", r.text[:300])
+time.sleep(3)   # idem : les 2 processus ont relu les réglages
+ok(all(anonyme.req("GET", "/api/auth/me").json()["connexion_mail"] for _ in range(6)), "les 2 processus proposent le lien")
+mlb = Navigateur(TLS)
+se_connecter(mlb, "mlb-e2e")
+ok(mlb.req("PUT", "/api/auth/mail/reglages", json={"active": False}).status_code == 403, "utilisatrice : réglage refusé")
+r = mlb.req("POST", "/api/auth/mail/adresse", json={"adresse": ADRESSE})
+ok(r.status_code == 200, "utilisatrice : son adresse reçoit un code", r.text[:300])
+recu = mails(1)[-1]
+ok(recu["a"] == ADRESSE and "foyer@exemple.invalid" in recu["de"], "le code est parti par la boîte choisie", recu)
+code = re.search(r"^([A-Z2-9]{4} [A-Z2-9]{4})\s*$", recu["texte"], re.M).group(1)
+ok(mlb.req("POST", "/api/auth/mail/adresse/confirmer", json={"code": "AAAA AAAA"}).status_code == 422, "code faux refusé")
+r = mlb.req("POST", "/api/auth/mail/adresse/confirmer", json={"code": code})
+ok(r.status_code == 200 and r.json()["adresse"] == ADRESSE, "code juste : adresse confirmée", r.text[:200])
+
+inconnue = anonyme.req("POST", "/api/auth/mail/demande", json={"adresse": "inconnue@exemple.invalid"})
+connue = anonyme.req("POST", "/api/auth/mail/demande", json={"adresse": ADRESSE.upper(), "retour": "/mails"})
+ok((inconnue.status_code, inconnue.text) == (connue.status_code, connue.text) == (200, '{"demande":true}'),
+   "même réponse pour une adresse connue ou inconnue", (inconnue.text, connue.text))
+recus = mails(2)
+ok(len(recus) == 2 and recus[-1]["a"] == ADRESSE, "un seul lien est parti, à l'adresse connue", len(recus))
+jeton = re.search(r"https://ged\.test/connexion-mail#(\S+)", recus[-1]["texte"]).group(1)
+ok(anonyme.req("GET", "/connexion-mail").status_code == 200, "ouvrir le lien (antivirus compris) ne l'use pas")
+telephone = Navigateur(TLS)
+r = telephone.req("POST", "/api/auth/mail/connexion", json={"jeton": jeton})
+ok(r.status_code == 200 and r.json() == {"retour": "/mails"} and telephone.secure("matotheque_session"),
+   "lien confirmé : session ouverte, cookie « Secure »", r.text[:200])
+ok(telephone.req("GET", "/api/auth/me").json()["utilisateur"]["identifiant"] == "mlb-e2e", "c'est bien sa session")
+ok(telephone.req("GET", "/api/system/config").status_code == 403, "et son rôle, pas davantage")
+ok(telephone.req("POST", "/api/auth/mail/adresse", json={"adresse": "x@exemple.invalid"}).status_code == 403,
+   "une session ouverte par mail ne change pas l'adresse")
+ok(Navigateur(TLS).req("POST", "/api/auth/mail/connexion", json={"jeton": jeton}).status_code == 403, "lien déjà utilisé : refusé")
+codes = [anonyme.req("POST", "/api/auth/mail/demande", json={"adresse": "inconnue@exemple.invalid"}).status_code for _ in range(4)]
+ok(codes[-1] == 429, "trop de demandes : refusées (429)", codes)
+ok(admin.req("PUT", "/api/auth/mail/reglages", json={"active": False, "compte_id": boite}).status_code == 200, "admin : option éteinte")
+actions = {(e["action"], e["statut"] if "statut" in e else e.get("status")) for e in admin.req("GET", "/api/audit?limit=500").json()["events"]}
+ok({"auth_connexion_mail", "auth_lien_mail", "auth_adresse_mail"} <= {a for a, _ in actions}, "journal : envoi, connexion, adresse", actions)
 
 print(f"\nPARCOURS VERT — {compteur} contrôles.")
