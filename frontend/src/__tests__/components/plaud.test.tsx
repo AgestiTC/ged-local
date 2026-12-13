@@ -3,7 +3,8 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 
 vi.unmock('react')
 
-const { api, jobs, toasts } = vi.hoisted(() => ({
+const { api, ia, jobs, toasts } = vi.hoisted(() => ({
+  ia: { destination: 'local' },
   api: { lister: vi.fn(), detail: vi.fn(), urlSon: (id: string) => `/api/son/${id}`, creerTache: vi.fn(), ecarter: vi.fn(), publier: vi.fn(),
     relire: vi.fn(), transcrire: vi.fn(), synchroniser: vi.fn(), reglages: vi.fn(), regler: vi.fn(), tester: vi.fn() },
   jobs: { suivreJob: vi.fn() },
@@ -12,6 +13,7 @@ const { api, jobs, toasts } = vi.hoisted(() => ({
 vi.mock('../../api/plaud', () => ({ plaudApi: api }))
 vi.mock('../../api', () => ({ suivreJob: jobs.suivreJob, extractApiError: (_e: unknown, d = 'erreur') => d }))
 vi.mock('../../components/common/Toast', () => ({ useToast: () => toasts }))
+vi.mock('../../stores/iaDestinationStore', () => ({ useIaDestinationStore: (f: (s: unknown) => unknown) => f(ia) }))
 vi.mock('../../stores/authStore', () => ({ useAuthStore: (f: (s: unknown) => unknown) => f({ wikiUrl: null }) }))
 
 import { createRoot, type Root } from 'react-dom/client'
@@ -25,7 +27,7 @@ import { duree } from '../../components/plaud/format'
 let hote: HTMLDivElement
 let racine: Root
 beforeEach(() => {
-  vi.resetAllMocks(); vi.useFakeTimers()
+  vi.resetAllMocks(); vi.useFakeTimers(); ia.destination = 'local'
   hote = document.createElement('div'); document.body.appendChild(hote); racine = createRoot(hote)
 })
 afterEach(() => { act(() => racine.unmount()); hote.remove(); vi.useRealTimers() })
@@ -134,6 +136,18 @@ describe('fiche', () => {
     await ouvrir()
     expect(hote.textContent).toContain("Voxtral) n'est pas réglée")
     expect(bouton('Transcrire maintenant')).toBeUndefined()
+  })
+
+  it('le bouton dit qui va transcrire, selon IA LOCAL | IA GECO', async () => {
+    api.detail.mockResolvedValue({ ...FICHE, transcription: null, origine_texte: null, statut: 'a_transcrire' })
+    await ouvrir()
+    expect(bouton("Transcrire maintenant avec l'IA locale")).toBeTruthy()
+    ia.destination = 'geco'
+    await act(async () => { racine.render(<span />) })
+    api.lister.mockResolvedValue(liste({ voxtral: false }))
+    await ouvrir()
+    await cliquer('Transcrire maintenant avec IA GECO')
+    expect(api.transcrire).toHaveBeenCalledWith('e1')
   })
 })
 

@@ -23,7 +23,7 @@ export interface EnregistrementPlaud {
 export interface ActionPlaud { id: string; texte: string; etat: 'proposee' | 'creee' | 'ecartee' }
 export interface FichePlaud extends EnregistrementPlaud {
   resume: string | null; points_cles: string[]; transcription: string | null
-  origine_texte: 'openplaud' | 'plaud' | 'voxtral' | null; langue: string | null
+  origine_texte: 'openplaud' | 'plaud' | 'voxtral' | 'geco' | null; langue: string | null
   actions: ActionPlaud[]; transcription_en_cours: boolean
 }
 export interface EtatPlaud { reglages: ReglagesPlaud | null; voxtral: boolean }

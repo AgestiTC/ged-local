@@ -49,7 +49,7 @@ class PlaudEnregistrement(Base):
                                         comment="nouveau | a_transcrire | transcrit | sans_parole | erreur")
     erreur: Mapped[str | None] = mapped_column(Text)
     transcription: Mapped[str | None] = mapped_column(Text)
-    origine_texte: Mapped[str | None] = mapped_column(Text, comment="openplaud | plaud | voxtral")
+    origine_texte: Mapped[str | None] = mapped_column(Text, comment="openplaud | plaud | voxtral | geco")
     langue: Mapped[str | None] = mapped_column(Text)
     resume: Mapped[str | None] = mapped_column(Text)
     points_cles: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)

@@ -6,6 +6,29 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.327.0] — 2026-12-13 — Transcrire une réunion PLAUD avec IA GECO
+
+### Ajouté
+- **« Transcrire maintenant » suit le bouton IA LOCAL | IA GECO** de l'en-tête, et dit lequel des deux va travailler.
+  Revenir sur IA LOCAL arrête l'envoi à la partie suivante. Chaque envoi est inscrit au journal d'activité.
+
+### Corrigé
+- **Réunions longues** : le son est découpé en parties de 10 minutes environ. Une réunion de 81 minutes dépassait le
+  délai de 30 minutes et échouait.
+- **Type du son** : les enregistrements Plaud nommés « .mp3 » sont souvent de l'Ogg ; le navigateur reçoit le vrai type.
+- Une erreur dans les journaux à chaque écoute interrompue.
+
+### Choix assumés
+- La transcription automatique (au bout de 30 minutes) reste locale, même avec IA GECO activée. Si GECO échoue, l'IA
+  locale reprend la main 30 minutes plus tard.
+- Une transcription existante n'est jamais refaite.
+- La coupe tombe à heure fixe : un mot peut être abîmé entre deux parties.
+
+### Étapes applicatives
+- AIGUILLEUR › administration : ajouter `ged-local` au réglage `projets_transcription_geco` (aujourd'hui : `ha`).
+
+---
+
 ## [v1.326.0] — 2026-12-13 — Les réunions PLAUD arrivent dans la GED
 
 ### Ajouté

@@ -28,7 +28,7 @@ from models.plaud import SOURCE, PlaudAction, PlaudEnregistrement
 
 PARAGRAPHE_MAX = 900
 FUSEAU = "Europe/Paris"
-ORIGINES = {"openplaud": "OpenPlaud", "plaud": "Plaud", "voxtral": "Voxtral (IA locale)"}
+ORIGINES = {"openplaud": "OpenPlaud", "plaud": "Plaud", "voxtral": "Voxtral (IA locale)", "geco": "IA GECO"}
 _TRANSCRIPTION = "\n\n## Transcription\n\n"
 _STYLE = ("body{font-family:sans-serif;font-size:10.5pt;line-height:1.45}h1{font-size:17pt}h2{font-size:13pt;margin-top:14pt}"
           "p{margin:0 0 7pt 0}")

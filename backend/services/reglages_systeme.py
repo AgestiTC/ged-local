@@ -62,6 +62,7 @@ class ConfigUpdate(BaseModel):
     # Transcription audio (serveur compatible OpenAI /v1/audio/transcriptions). URL vide = off.
     transcription_url: str | None = None
     transcription_model: str | None = None
+    transcription_geco_modele: str | None = None   # modèle de transcription d'IA GECO
     transcription_langue: str | None = None
     transcription_api_key: str | None = None   # secret chiffré (souvent inutile en local)
     usage_models: str | None = None   # JSON {usage: modele} — routage dynamique par usage

@@ -7,11 +7,12 @@ import { ArrowLeft, Check, CheckSquare, Eye, FilePlus2, Loader2, RefreshCw, X } 
 import { extractApiError } from '../../api'
 import { plaudApi, type ActionPlaud, type FichePlaud } from '../../api/plaud'
 import { usePolling } from '../../hooks/usePolling'
+import { useIaDestinationStore } from '../../stores/iaDestinationStore'
 import { useToast } from '../common/Toast'
 import { duree, jour } from './format'
 
 const bouton = 'flex items-center gap-1 text-xs px-2 py-1.5 rounded-md border border-gray-300 hover:bg-gray-50 disabled:opacity-50'
-const ORIGINE = { openplaud: 'faite par OpenPlaud', plaud: 'faite par Plaud', voxtral: "faite par Voxtral, l'IA locale" }
+const ORIGINE = { openplaud: 'faite par OpenPlaud', plaud: 'faite par Plaud', voxtral: "faite par Voxtral, l'IA locale", geco: 'faite par IA GECO' }
 
 export default function FicheEnregistrement({ id, version, voxtral, onFermer, onChange }: {
   id: string
@@ -21,6 +22,7 @@ export default function FicheEnregistrement({ id, version, voxtral, onFermer, on
   onFermer: () => void; onChange: () => void
 }) {
   const toast = useToast()
+  const geco = useIaDestinationStore(s => s.destination === 'geco')   // bouton « IA LOCAL | IA GECO » de l'en-tête
   const [f, setF] = useState<FichePlaud | null>(null)
   const [echec, setEchec] = useState<string | null>(null)
   const [occupe, setOccupe] = useState<string | null>(null)
@@ -109,13 +111,13 @@ export default function FicheEnregistrement({ id, version, voxtral, onFermer, on
           ? <p className="text-sm whitespace-pre-wrap break-words bg-white border border-gray-200 rounded-lg p-3 max-h-[60vh] overflow-y-auto" tabIndex={0}>{f.transcription}</p>
           : (
             <div className="text-sm text-gray-600 space-y-2">
-              <p>{f.transcription_en_cours ? "L'IA locale transcrit cet enregistrement."
+              <p>{f.transcription_en_cours ? 'Transcription en cours…'
                 : f.statut === 'sans_parole' ? 'Aucune parole reconnue dans cet enregistrement.'
                   : voxtral ? "Pas encore de transcription. Sans nouvelle d'OpenPlaud, l'IA locale s'en charge au bout de 30 minutes."
                     : "Pas de transcription dans OpenPlaud, et la transcription locale (Voxtral) n'est pas réglée."}</p>
-              {!f.transcription_en_cours && voxtral && f.presente && (
+              {!f.transcription_en_cours && (voxtral || geco) && f.presente && (
                 <button type="button" className={bouton} disabled={!!occupe}
-                  onClick={() => void agir('transcrire', async () => { await plaudApi.transcrire(id); await charger(); onChange() })}>Transcrire maintenant</button>
+                  onClick={() => void agir('transcrire', async () => { await plaudApi.transcrire(id); await charger(); onChange() })} title="Suit le bouton IA LOCAL | IA GECO de l'en-tête">Transcrire maintenant avec {geco ? 'IA GECO' : "l'IA locale"}</button>
               )}
             </div>
           )}
