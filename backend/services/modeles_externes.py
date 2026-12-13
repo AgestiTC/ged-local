@@ -36,8 +36,12 @@ ORIGINE_MATO = "MATO"
 ORIGINE_GECO = "GECO"
 DESTINATION_LOCAL = "local"
 DESTINATION_GECO = "geco"
-# Types de jobs autorisés à envoyer vers GECO : l'interactif de « Créer » (jamais musique/vidéo ni les lots).
-TYPES_JOB_GECO = frozenset({"rapport", "fill_template", "comparatif", "analyse_regroupement", "presentation"})
+# Types de jobs autorisés à envoyer vers GECO : l'interactif de « Créer » (jamais musique/vidéo ni les lots), et la
+# transcription d'un enregistrement PLAUD demandée à l'écran (celle du planificateur n'a pas la marque : locale).
+TYPES_JOB_GECO = frozenset({"rapport", "fill_template", "comparatif", "analyse_regroupement", "presentation",
+                            "plaud_transcription"})
+# Porté par les paramètres d'une tâche de transcription GECO, pour passer le même recontrôle que les autres.
+MODELE_TRANSCRIPTION_GECO = "geco/transcription"
 
 ETAT_NON_CONFIGURE = "non_configure"
 ETAT_DISPONIBLE = "disponible"

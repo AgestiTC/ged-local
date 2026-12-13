@@ -127,6 +127,8 @@ _DEFAULTS = {
     # La clé d'API (souvent inutile en local) est chiffrée en base.
     "transcription_url": lambda: "",
     "transcription_model": lambda: "Systran/faster-whisper-large-v3",
+    # Modèle de transcription d'IA GECO, relayé par l'AIGUILLEUR (demandes faites à l'écran seulement).
+    "transcription_geco_modele": lambda: "RedHatAI/Voxtral-Small-24B-2507-FP8-dynamic",
     "transcription_langue": lambda: "fr",
     "transcription_api_key": lambda: "",
     # Seuils du gate de pertinence de la recherche (cosinus absolu) — cf. services/pertinence.py.

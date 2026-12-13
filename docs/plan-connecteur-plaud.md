@@ -50,7 +50,7 @@ Ce connecteur n'empêche pas le pont Bluetooth : le jour où il marche, il devie
 | C3 | Son | Pas copié dans la GED : il reste dans OpenPlaud, écoutable depuis la fiche. |
 | C4 | Qui voit | L'administrateur seul ; partage document par document avec « Partager avec… » (v1.321.0). |
 | C5 | Actions | Proposées, jamais créées sans un clic. |
-| C6 | IA | Locale seulement. Rien ne part vers GECO ni vers internet. |
+| C6 | IA | Locale par défaut. **Depuis la v1.327.0 (demande de Thomas, 13/12)** : « Transcrire maintenant » suit le bouton IA LOCAL \| IA GECO ; la transcription automatique reste locale. |
 | C7 | Suppression | Un enregistrement supprimé dans OpenPlaud reste dans la GED, avec la mention « supprimé à la source ». |
 
 ## Étapes

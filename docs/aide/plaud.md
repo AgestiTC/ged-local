@@ -1,7 +1,7 @@
 # Les enregistrements PLAUD
 
 > **À publier dans le wiki** : livre *Matothèque › Utilisation*, sous ce titre exact. Texte rédigé le
-> 13/12/2026 pour la v1.326.0.
+> 13/12/2026 pour la v1.326.0, mis à jour pour la v1.327.0.
 
 La page **PLAUD** (menu Documents, réservée à l'administrateur) montre vos réunions enregistrées : résumé, points clés,
 actions, transcription et son. Chaque enregistrement devient aussi **un document de la GED**, trouvable par ce qui s'y est
@@ -30,8 +30,15 @@ La clé est chiffrée et n'est jamais réaffichée. Vous pouvez la révoquer à 
 ## La transcription
 
 Matothèque reprend celle qu'OpenPlaud a faite, sinon celle de Plaud. S'il n'y en a aucune au bout de 30 minutes, l'IA locale
-(Voxtral) transcrit, un enregistrement à la fois ; **Transcrire maintenant** évite d'attendre. Le son est copié le temps de
-la transcription, puis effacé.
+(Voxtral) transcrit, un enregistrement à la fois. Le son est copié le temps de la transcription, puis effacé.
+
+Pour ne pas attendre, ouvrez la fiche et cliquez **Transcrire maintenant**. Le bouton **IA LOCAL | IA GECO**, en haut de
+l'écran, choisit qui s'en charge :
+
+- **IA LOCAL** : Voxtral, sur le PC-GAME. Le son ne quitte pas la maison.
+- **IA GECO** : plus rapide. Le son de la réunion est envoyé au service de GECO.
+
+La transcription automatique reste toujours locale. Une transcription déjà faite n'est pas refaite.
 
 Une transcription peut se tromper, surtout sur les noms et les chiffres : en cas de doute, **réécoutez** depuis la fiche.
 

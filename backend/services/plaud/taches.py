@@ -3,7 +3,8 @@ Les tâches PLAUD — synchronisation et transcription (docs/plan-connecteur-pla
 ====================================================================================
 - `plaud_synchro` (io) : liste OpenPlaud, relit ce qui a changé, met le document de la GED à jour ;
 - `plaud_transcription` (io, une à la fois : `transcription_service`) : un enregistrement sans transcription est transcrit
-  par Voxtral. Le son passe par un dossier provisoire, effacé même en cas d'échec.
+  par Voxtral, ou par IA GECO si la demande est faite à l'écran avec le bouton « IA GECO » activé. Le planificateur,
+  lui, reste local. Le son passe par un dossier provisoire, effacé même en cas d'échec.
 
 L'état est en base. Le planificateur passe chaque minute ; PC-GAME éteint = « injoignable », sans tâche ni alerte.
 """
@@ -25,7 +26,7 @@ from database import AsyncSessionLocal
 from logger import get_logger
 from models.job import Job
 from models.plaud import PlaudAction, PlaudConnecteur, PlaudEnregistrement
-from services import classement_echecs, crypto, runtime_config, transcription_service
+from services import classement_echecs, crypto, modeles_externes, runtime_config, transcription_service
 from services.job_worker import JobContext, register
 from services.plaud import client, documents
 from services.plaud.documents import propre
@@ -73,12 +74,13 @@ async def demander_synchro(db: AsyncSession) -> str | None:
     return await job_worker.enqueue(db, SYNCHRO, {"cible": "OpenPlaud"})
 
 
-async def demander_transcription(db: AsyncSession, e: PlaudEnregistrement) -> str | None:
+async def demander_transcription(db: AsyncSession, e: PlaudEnregistrement, *, geco: bool = False) -> str | None:
     from services import job_worker
     await _seul(db)
     if await en_file(db, TRANSCRIPTION, str(e.id)):
         return None
-    return await job_worker.enqueue(db, TRANSCRIPTION, {"enregistrement_id": str(e.id), "cible": e.titre})
+    marque = {"model": modeles_externes.MODELE_TRANSCRIPTION_GECO, "origine": modeles_externes.ORIGINE_GECO} if geco else {}
+    return await job_worker.enqueue(db, TRANSCRIPTION, {"enregistrement_id": str(e.id), "cible": e.titre, **marque})
 
 
 # ─── Lire ce que dit la source ──────────────────────────────────────────────────────────────────────
@@ -268,9 +270,15 @@ async def handler_synchro(ctx: JobContext) -> dict:
             f"{bilan['lus']} mis à jour" + (f", {bilan['erreurs']} en erreur" if bilan["erreurs"] else "") + "."}
 
 
-# ─── Sans transcription à la source : Voxtral ───────────────────────────────────────────────────────
+# ─── Sans transcription à la source : Voxtral, ou IA GECO ───────────────────────────────────────────────────────
 
-async def transcrire(eid: uuid.UUID, progres=None) -> dict:
+async def transcrire(eid: uuid.UUID, progres=None, garde_geco: transcription_service.GardeGeco | None = None) -> dict:
+    qui = "Voxtral" if garde_geco is None else "IA GECO"
+
+    async def avancer(i: int, n: int) -> None:
+        if progres is not None:
+            await progres(20 + 75 * i // n, f"{qui} transcrit…" + (f" partie {i + 1} / {n}" if n > 1 else ""))
+
     async with AsyncSessionLocal() as db:
         e, c = await db.get(PlaudEnregistrement, eid), await connecteur(db)
         if e is None or c is None or e.transcription:
@@ -283,9 +291,7 @@ async def transcrire(eid: uuid.UUID, progres=None) -> dict:
                 await progres(5, "Copie provisoire du son…")
             async with p:
                 son = await p.audio_vers(ident, Path(tmp))
-            if progres is not None:
-                await progres(20, "Voxtral transcrit…")
-            texte = propre(await transcription_service.transcribe(son))
+            texte = propre(await transcription_service.transcribe(son, garde_geco=garde_geco, progres=avancer))
     except (client.ErreurPlaud, transcription_service.TranscriptionError) as err:
         echec = str(err)[:500]
     async with AsyncSessionLocal() as db:
@@ -302,7 +308,7 @@ async def transcrire(eid: uuid.UUID, progres=None) -> dict:
         e.erreur, e.tentatives, e.prochain_essai = None, 0, None
         e.statut = "transcrit" if texte else "sans_parole"
         if texte:
-            e.transcription, e.origine_texte = texte, "voxtral"
+            e.transcription, e.origine_texte = texte, "voxtral" if garde_geco is None else "geco"
             await documents.publier(db, eid)
         await db.commit()
     return {"statut": "ok", "message": "Transcription prête." if texte else "Aucune parole reconnue."}
@@ -310,7 +316,12 @@ async def transcrire(eid: uuid.UUID, progres=None) -> dict:
 
 @register(TRANSCRIPTION)
 async def handler_transcription(ctx: JobContext) -> dict:
-    return await transcrire(uuid.UUID(ctx.parametres["enregistrement_id"]), ctx.report)
+    p = ctx.parametres
+    garde = None
+    if p.get("model") == modeles_externes.MODELE_TRANSCRIPTION_GECO:
+        async def garde() -> str | None:   # relu avant chaque part : revenir sur IA LOCAL arrête l'envoi
+            return await modeles_externes.controle_job(ctx.type, p)
+    return await transcrire(uuid.UUID(p["enregistrement_id"]), ctx.report, garde)
 
 
 # ─── Planificateur ──────────────────────────────────────────────────────────────────────────────────

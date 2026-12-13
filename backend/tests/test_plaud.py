@@ -19,7 +19,11 @@ from models.metadata import MetadonneeIA
 from models.plaud import PlaudAction, PlaudConnecteur, PlaudEnregistrement
 from models.taches import Tache, TacheListe
 from models.version import Version
-from services import acces, acces_ouvertures, categories, classement_echecs, crypto, runtime_config, transcription_service
+from routers import plaud as plaud_routes
+from services import (
+    acces, acces_ouvertures, audit, categories, classement_echecs, crypto, modeles_externes, runtime_config,
+    transcription_service,
+)
 from services.dav import carnet
 from services.plaud import client as openplaud
 from services.plaud import documents, taches
@@ -295,7 +299,7 @@ async def test_sans_transcription_voxtral_et_son_efface(base, faux, monkeypatch)
     assert e.statut == "a_transcrire" and await _tous(base, Document) == []
     vus: list[Path] = []
 
-    async def voxtral(son):
+    async def voxtral(son, **k):
         vus.append(Path(son))
         assert Path(son).read_bytes() == SON and Path(son).suffix == ".mp3"
         return "Bonjour, on commande."
@@ -317,7 +321,7 @@ async def test_voxtral_en_panne_son_efface_et_essais_comptes(base, faux, monkeyp
     await _synchro(base)
     e, vus = await _un(base), []
 
-    async def voxtral(son):
+    async def voxtral(son, **k):
         vus.append(Path(son))
         raise transcription_service.TranscriptionError("Voxtral est arrêté")
     monkeypatch.setattr(transcription_service, "transcribe", voxtral)
@@ -431,7 +435,7 @@ async def test_liste_recherche_et_fiche(base, client, faux):
     assert (await client.post("/api/plaud/synchroniser")).status_code == 409
 
 
-async def test_ecouter_avec_portion(base, client, faux):
+async def test_ecouter_avec_portion(base, client, faux, monkeypatch):
     faux.poser("r1")
     await _synchro(base)
     url = f"/api/plaud/enregistrements/{(await _un(base)).id}/audio"
@@ -439,6 +443,11 @@ async def test_ecouter_avec_portion(base, client, faux):
     assert r.status_code == 200 and r.content == SON and r.headers["content-type"] == "audio/mpeg"
     r = await client.get(url, headers={"Range": "bytes=10-19"})
     assert r.status_code == 206 and r.content == SON[10:20] and r.headers["content-range"] == f"bytes 10-19/{len(SON)}"
+    # OpenPlaud annonce « audio/mpeg » pour de l'Ogg : le navigateur reçoit le vrai type.
+    monkeypatch.setitem(globals(), "SON", b"OggS" + SON)
+    for entetes in ({}, {"Range": "bytes=0-"}):
+        r = await client.get(url, headers=entetes)
+        assert r.content == SON and r.headers["content-type"] == "audio/ogg"
     del faux.fiches["r1"]
     assert (await client.get(url)).status_code == 404
     faux.eteint = True
@@ -461,6 +470,45 @@ async def test_relire_et_transcrire_a_la_demande(base, client, faux, monkeypatch
     assert (await client.post(f"{url}/transcrire")).status_code == 409
     faux.eteint = True
     assert (await client.post(f"{url}/relire")).status_code == 503
+
+
+@pytest.mark.parametrize("bouton, role, vers_geco", [("geco", "admin", True), ("local", "admin", False), ("geco", "utilisateur", False)])
+async def test_transcrire_suit_le_bouton_ia(base, client, faux, monkeypatch, bouton, role, vers_geco):
+    faux.poser("r1", texte=None, resume=False)
+    await _synchro(base)
+
+    async def en_base():
+        return bouton
+    monkeypatch.setattr(plaud_routes, "destination_en_base", en_base)
+    monkeypatch.setattr(audit, "role_courant", lambda: role)
+    monkeypatch.setattr(audit, "auteur_courant", lambda: "personne-fictive")
+    monkeypatch.setattr(transcription_service, "is_enabled", lambda: not vers_geco)   # GECO n'a pas besoin de Voxtral
+    assert (await client.post(f"/api/plaud/enregistrements/{(await _un(base)).id}/transcrire")).status_code == 202
+    (job,) = await _tous(base, Job)
+    assert (job.parametres.get("model") == "geco/transcription") is vers_geco
+    assert (job.parametres.get("origine") == "GECO") is vers_geco
+
+
+async def test_transcription_geco_garde_relue_et_origine(base, faux, monkeypatch):
+    faux.poser("r1", texte=None, resume=False)
+    await _synchro(base)
+    e, controles = await _un(base), []
+
+    async def controle(type_job, p, *a):
+        controles.append((type_job, p["model"]))
+
+    async def geco(son, *, garde_geco, progres):
+        await progres(0, 2)
+        assert await garde_geco() is None
+        return "Bonjour."
+    monkeypatch.setattr(modeles_externes, "controle_job", controle)
+    monkeypatch.setattr(transcription_service, "transcribe", geco)
+    ctx = _Ctx()
+    ctx.type, ctx.parametres = taches.TRANSCRIPTION, {"enregistrement_id": str(e.id), "model": "geco/transcription", "origine": "GECO"}
+    await taches.handler_transcription(ctx)
+    assert controles == [("plaud_transcription", "geco/transcription")] and (await _un(base)).origine_texte == "geco"
+    (doc,) = await _tous(base, Document)
+    assert "IA GECO" in doc.texte_extrait
 
 
 # ─── Actions → tâches ───────────────────────────────────────────────────────────────────────────────

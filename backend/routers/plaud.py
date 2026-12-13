@@ -19,9 +19,11 @@ from __future__ import annotations
 
 import re
 import uuid
+from collections.abc import AsyncIterator
 from contextlib import AsyncExitStack
 from datetime import datetime
 
+import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
@@ -33,11 +35,13 @@ from logger import get_logger
 from models.dav import DavCompte
 from models.plaud import PlaudAction, PlaudConnecteur, PlaudEnregistrement
 from models.taches import TacheListe
-from services import acces, crypto, runtime_config, transcription_service
+from services import acces, crypto, modeles_externes, runtime_config, transcription_service
 from services.dav import carnet
 from services.dav.client import ErreurDav
+from services.ollama_service import destination_en_base
 from services.plaud import client, documents, taches
 from services.taches import creation
+from utils import son
 
 log = get_logger(__name__)
 router = APIRouter(prefix="/plaud")
@@ -210,6 +214,21 @@ async def fiche(eid: str, db: AsyncSession = Depends(get_db)) -> dict:
     return await _fiche_dict(db, await _enregistrement(db, eid))
 
 
+class _Ecoute(StreamingResponse):
+    """Le son relayé. La connexion à OpenPlaud se ferme ICI, une fois la réponse finie ou le lecteur parti : fermée
+    dans le générateur, elle l'était par le ramasse-miettes, en pleine lecture (« generator is already running »)."""
+
+    def __init__(self, pile: AsyncExitStack, contenu: AsyncIterator[bytes], **kw) -> None:
+        super().__init__(contenu, **kw)
+        self._pile = pile
+
+    async def __call__(self, scope, receive, send) -> None:
+        try:
+            await super().__call__(scope, receive, send)
+        finally:
+            await self._pile.aclose()
+
+
 @router.get("/enregistrements/{eid}/audio")
 async def ecouter(eid: str, request: Request, db: AsyncSession = Depends(get_db)) -> StreamingResponse:
     e, c = await _enregistrement(db, eid), await _connecteur(db)
@@ -220,22 +239,28 @@ async def ecouter(eid: str, request: Request, db: AsyncSession = Depends(get_db)
         await db.close()   # l'écoute peut durer une heure : elle ne garde pas de connexion à la base
         p = await pile.enter_async_context(p)
         rep = await pile.enter_async_context(p.audio(ident, portion if _PORTION.match(portion) else None))
+        morceaux = rep.aiter_raw()
+        premier = await anext(morceaux, b"")
     except (client.ErreurPlaud, crypto.ErreurCrypto) as err:
         await pile.aclose()
         raise _http(err) from err
+    except httpx.HTTPError as err:
+        await pile.aclose()
+        raise HTTPException(503, "OpenPlaud a coupé la lecture du son.") from err
 
     async def flux():
-        try:
-            async for morceau in rep.aiter_raw():
-                yield morceau
-        finally:
-            await pile.aclose()
+        yield premier
+        async for morceau in morceaux:
+            yield morceau
 
     genre = rep.headers.get("Content-Type", "").split(";")[0].strip().lower()
     gardes = {k: rep.headers[k] for k in ("Content-Length", "Content-Range", "Accept-Ranges") if k in rep.headers}
-    return StreamingResponse(flux(), status_code=rep.status_code,
-                             media_type=genre if genre in client.EXTENSIONS else "application/octet-stream",
-                             headers={**gardes, "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"})
+    # OpenPlaud annonce « audio/mpeg » pour de l'Ogg : on dit le vrai type, que certains navigateurs exigent.
+    if not portion.strip() or portion.strip().startswith("bytes=0-"):
+        genre = {"ogg": "audio/ogg", "mp3": "audio/mpeg"}.get(son.genre(premier) or "", genre)
+    return _Ecoute(pile, flux(), status_code=rep.status_code,
+                   media_type=genre if genre in client.EXTENSIONS else "application/octet-stream",
+                   headers={**gardes, "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"})
 
 
 @router.post("/enregistrements/{eid}/relire")
@@ -259,9 +284,11 @@ async def transcrire(eid: str, db: AsyncSession = Depends(get_db)) -> dict:
         raise HTTPException(409, "Cet enregistrement a déjà sa transcription.")
     if not e.presente:
         raise HTTPException(409, "Le son n'est plus dans OpenPlaud.")
-    if not transcription_service.is_enabled():
+    geco = (modeles_externes.acteur_administrateur()
+            and await destination_en_base() == modeles_externes.DESTINATION_GECO)   # le bouton de l'en-tête
+    if not geco and not transcription_service.is_enabled():
         raise HTTPException(409, "La transcription locale (Voxtral) n'est pas réglée dans Paramètres.")
-    job = await taches.demander_transcription(db, e)
+    job = await taches.demander_transcription(db, e, geco=geco)
     if job is None:
         raise HTTPException(409, "La transcription est déjà en cours.")
     e.statut, e.erreur, e.tentatives = "a_transcrire", None, 0

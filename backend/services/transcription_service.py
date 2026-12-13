@@ -13,11 +13,16 @@ Configuration (Paramètres → Transcription audio, surchargeable en base) :
   - `transcription_langue`  : langue attendue (ex. `fr`) — indice, améliore la précision ;
   - `transcription_api_key` : clé d'API éventuelle (chiffrée) — souvent inutile en local.
 
-Aucun envoi réseau externe : le seul flux part vers TON serveur de transcription.
+Les enregistrements longs sont découpés (`PART_S`) : une réunion de 81 min dépassait le délai de lecture
+de 30 min, recommençait, et n'aboutissait jamais (13/12/2026).
+
+IA GECO : `transcribe(…, garde_geco=…)` envoie chaque part à l'AIGUILLEUR au lieu du serveur local. Réservé
+à une demande faite à l'écran (`services.plaud.taches`) ; sans garde, rien ne sort.
 """
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Awaitable, Callable
 from contextlib import AbstractAsyncContextManager
 from pathlib import Path
 
@@ -25,6 +30,7 @@ import httpx
 
 from logger import get_logger
 from services import crypto, http_partage, runtime_config, verrou_partage
+from utils import son as decoupe
 from utils.erreurs import motif
 
 log = get_logger(__name__)
@@ -43,8 +49,17 @@ _TIMEOUT = httpx.Timeout(connect=10.0, read=1800.0, write=60.0, pool=10.0)
 _TIMEOUT_SONDE = httpx.Timeout(connect=2.0, read=3.0, write=3.0, pool=3.0)
 
 
+# Durée d'une part : bien sous le délai de lecture, et sous les 32 Mio acceptés par l'AIGUILLEUR.
+PART_S = 600
+PART_MAX_OCTETS = 31 * 1024 * 1024
+
+
 class TranscriptionError(RuntimeError):
     pass
+
+
+Progres = Callable[[int, int], Awaitable[None]]       # (part commencée, nombre de parts)
+GardeGeco = Callable[[], Awaitable[str | None]]       # motif de refus, ou None : relu avant CHAQUE envoi
 
 
 # Une transcription à la fois AU TOTAL (tous processus : verrou en base, `verrou_partage`, étape 12) :
@@ -111,45 +126,85 @@ def _extraire_texte(payload: object) -> str:
     return ""
 
 
-async def transcribe(file_path: str | Path) -> str:
-    """
-    Transcrit un fichier audio en texte via le serveur configuré. Lève `TranscriptionError`
-    si le service est indisponible ou répond en erreur (l'appelant retombe alors sur le
-    catalogage média sans texte).
-    """
-    base = _base_url()
-    if not base:
-        raise TranscriptionError("Transcription non configurée (URL manquante)")
+async def _envoyer(client: httpx.AsyncClient, url: str, nom: str, son: bytes, data: dict) -> str:
+    r = await client.post(url, data=data, files={"file": (nom, son, _content_type(nom.rsplit(".", 1)[-1]))})
+    if r.status_code >= 400:
+        raise TranscriptionError(f"Transcription HTTP {r.status_code} : {r.text[:200]}")
+    try:
+        payload = r.json()
+    except ValueError:
+        payload = r.text
+    return _extraire_texte(payload)
 
-    p = Path(file_path)
-    ext = p.suffix.lstrip(".").lower()
-    model = runtime_config.effective("transcription_model").strip()
-    langue = (runtime_config.effective("transcription_langue") or "").strip()
 
-    data = {"model": model, "response_format": "json"}
-    if langue:
-        data["language"] = langue
-
+async def _part_locale(nom: str, son: bytes, data: dict) -> str:
     try:
         async with _verrou_transcription():
-            with p.open("rb") as fh:
-                files = {"file": (p.name, fh, _content_type(ext))}
-                async with http_partage.vue("transcription", timeout=_TIMEOUT, headers=_headers()) as client:
-                    r = await client.post(f"{base}/v1/audio/transcriptions", data=data, files=files)
+            async with http_partage.vue("transcription", timeout=_TIMEOUT, headers=_headers()) as client:
+                return await _envoyer(client, f"{_base_url()}/v1/audio/transcriptions", nom, son, data)
     except verrou_partage.VerrouIndisponible as exc:
         raise TranscriptionError(f"Transcription occupée : {exc}") from exc
     except httpx.HTTPError as exc:
         raise TranscriptionError(f"Serveur de transcription injoignable : {motif(exc)}") from exc
 
-    if r.status_code >= 400:
-        raise TranscriptionError(f"Transcription HTTP {r.status_code} : {r.text[:200]}")
 
+async def _part_geco(nom: str, son: bytes, data: dict, garde: GardeGeco) -> str:
+    """Une part vers GECO, par l'AIGUILLEUR. Le doute refuse : garde relue, puis trace écrite, AVANT l'envoi."""
+    from services import audit
+    from services.ollama_contexte import entetes_projet
+    if refus := await garde():
+        raise TranscriptionError(refus)
+    if len(son) > PART_MAX_OCTETS:
+        raise TranscriptionError("Enregistrement trop gros pour IA GECO : repasse sur IA LOCAL et relance.")
     try:
-        payload = r.json()
-    except ValueError:
-        payload = r.text
-    texte = _extraire_texte(payload)
-    log.info("Transcription audio", fichier=p.name, modele=model, nb_chars=len(texte))
+        await audit.emit_strict("sortie_geco", "info", acteur="worker", cible="transcription",
+                                message=f"Envoi vers GECO (transcription) : {len(son)} octet(s) de son",
+                                detail={"usage": "transcription", "modele": data["model"], "nb_octets": len(son)})
+    except Exception as exc:  # noqa: BLE001 — pas de trace, pas d'envoi
+        raise TranscriptionError("Le journal d'activité est indisponible : rien n'est envoyé à IA GECO.") from exc
+    base = (runtime_config.effective("ollama_url") or "").strip().rstrip("/")
+    try:
+        async with http_partage.vue("transcription_geco", timeout=_TIMEOUT,
+                                    headers={**entetes_projet(), "X-AI-Usage": "transcription"}) as client:
+            return await _envoyer(client, f"{base}/v1/audio/transcriptions", nom, son, data)
+    except httpx.HTTPError as exc:
+        raise TranscriptionError(f"IA GECO injoignable : {motif(exc)}") from exc
+    except TranscriptionError as exc:
+        if "projet_non_autorise" in str(exc) or "n'est pas autoris" in str(exc):
+            raise TranscriptionError("L'AIGUILLEUR n'autorise pas encore Matothèque à transcrire avec IA GECO "
+                                     "(réglage « projets_transcription_geco » : y ajouter ged-local).") from exc
+        raise
+
+
+async def transcribe(file_path: str | Path, *, garde_geco: GardeGeco | None = None, progres: Progres | None = None) -> str:
+    """
+    Transcrit un fichier audio en texte. Serveur local, sauf si `garde_geco` est donnée (IA GECO). Lève
+    `TranscriptionError` si le service est indisponible ou répond en erreur (l'appelant retombe alors sur le
+    catalogage média sans texte).
+    """
+    if garde_geco is None and not _base_url():
+        raise TranscriptionError("Transcription non configurée (URL manquante)")
+
+    p = Path(file_path)
+    cle = "transcription_model" if garde_geco is None else "transcription_geco_modele"
+    data = {"model": runtime_config.effective(cle).strip(), "response_format": "json"}
+    if langue := (runtime_config.effective("transcription_langue") or "").strip():
+        data["language"] = langue
+
+    son = await asyncio.to_thread(p.read_bytes)
+    parts = await asyncio.to_thread(decoupe.decouper, son, PART_S)
+    if len(parts) < 2:
+        parts = [son]   # court, ou format qu'on ne sait pas couper : le fichier tel quel
+    vrai = decoupe.genre(son)
+    nom = f"{p.stem}.{vrai}" if vrai == "ogg" else p.name   # un « .mp3 » de Plaud est souvent de l'Ogg
+    textes = []
+    for i, part in enumerate(parts):
+        if progres is not None:
+            await progres(i, len(parts))
+        textes.append(await (_part_locale(nom, part, data) if garde_geco is None
+                             else _part_geco(nom, part, data, garde_geco)))
+    texte = "\n\n".join(t for t in textes if t)
+    log.info("Transcription audio", fichier=p.name, modele=data["model"], nb_chars=len(texte), parts=len(parts))
     return texte
 
 
