@@ -139,6 +139,7 @@ CLES_CONTENU_EXTERNE = frozenset({
     "comparatif.recommandation", "grille.critere", "grille.structure",
     "modele.remplissage", "presentation.slides", "version.diff_resume", "scan.rangement",
     "dossier.import_ressources", "dossier.resume_condense", "dossier.resume_decrit",
+    "rangement.nom_document",
     "modeles.resume_hf",   # fiche de modèle lue sur Internet
 })
 
@@ -1130,6 +1131,29 @@ _enregistrer(Prompt(
     '{{"sagas": [{{"nom": "<nom court>", "films": [<numéros>], "confiance": <entre 0 et 1>, '
     '"raison": "<une phrase>"}}]}}',
     variables=("rubrique", "liste"),
+))
+
+_enregistrer(Prompt(
+    cle="rangement.nom_document",
+    usage="analyse",
+    sortie="json",
+    description="Rangement du NAS : lire la date, l'émetteur et l'objet d'un document au nom qui ne dit rien (« SCAN_0001 »), pour lui proposer un nom (services/rangement/noms_documents_plan.py ; plan docs/plan-noms-documents.md).",
+    texte="Tu aides une famille à nommer ses documents. Le fichier « {nom} », dans le dossier « {dossier} », porte un "
+    "nom qui ne dit rien. Lis le début de son texte et dis ce que c'est. Tu n'inventes RIEN : un champ que le texte "
+    "ne montre pas vaut null.\n\n"
+    "Résumé déjà connu : {resume}\n\n"
+    "{texte}\n\n"
+    "Règles :\n"
+    "- \"date\" : la date du DOCUMENT (émission, signature), au format AAAA-MM-JJ, telle qu'elle est écrite dans le "
+    "texte ; pas une échéance, ni une date de naissance ; si seul le mois est écrit, le 1er de ce mois ; sinon null ;\n"
+    "- \"emetteur\" : qui a produit le document (entreprise, administration, personne), en 1 à 3 mots, écrit comme dans "
+    "le texte ; sinon null ;\n"
+    "- \"objet\" : ce que c'est, en français, en 2 à 6 mots, en commençant par le type de document (ex. « facture "
+    "électricité octobre », « attestation assurance habitation ») ; sans la date ni l'émetteur ; sinon null ;\n"
+    "- \"confiance\" : entre 0 et 1, basse si le texte est pauvre ou ambigu.\n\n"
+    "Réponds UNIQUEMENT en JSON : "
+    '{{"date": str|null, "emetteur": str|null, "objet": str|null, "confiance": nombre}}',
+    variables=("nom", "dossier", "resume", "texte"),
 ))
 
 _enregistrer(Prompt(

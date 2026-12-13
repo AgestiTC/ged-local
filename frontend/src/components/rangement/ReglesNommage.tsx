@@ -37,7 +37,7 @@ export default function ReglesNommage() {
     <div className="space-y-3">
       <p className="text-xs text-gray-500">
         Une règle par type de contenu : c'est ce qu'est le fichier (épisode, film, piste) qui fait un bon nom, l'extension
-        sert seulement à le reconnaître. Les formats sont ceux de Plex. Elles alimentent « Noms de fichiers » dans
+        sert seulement à le reconnaître. Les formats des médias sont ceux de Plex, celui des documents est celui des scans. Elles alimentent « Noms de fichiers » dans
         Rangement › Carte ; rien n'est renommé d'ici.
       </p>
       <ul className="space-y-2">

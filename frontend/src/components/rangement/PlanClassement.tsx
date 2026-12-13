@@ -21,6 +21,7 @@ import SagasFilms from './SagasFilms'
 import { dansLeDossier, normaliserDossier } from './choixRangement'
 import ChoixDossier from './ChoixDossier'
 import NomsPrevus from './NomsPrevus'
+import { BoutonNomsDocuments, BoutonNommer, NomsDocumentsADecider } from './NomsDocuments'
 import { cible, regrouperRenommages } from './renommages'
 import { SANS_DESTINATION } from '../../utils/commandeIndisponible'
 
@@ -82,6 +83,8 @@ export default function PlanClassement() {
 
   const emp = emplacements?.find(e => e.id === choisi) ?? null
   const partage = emp ? partageDe(emp) : ''
+  // Les partages de médias ont leurs propres noms (Plex) ; partout ailleurs, des documents à nommer.
+  const avecDocuments = partage !== 'media' && !/^musi(c|ques?)$/i.test(partage)
 
   useEffect(() => {
     inventaireApi.etat().then(r => {
@@ -123,7 +126,7 @@ export default function PlanClassement() {
   // Renommages d'épisodes encore ouverts, par série (`Series/<série>/S01/…`) : ils n'ont pas de règle,
   // donc pas de « Valider ses propositions » — sans ce regroupement, un clic par fichier.
   // Noms parlants des films (09/12/2026) : à part, par rubrique — ils ne se valident pas avec les épisodes.
-  const { parSerie: renommagesParSerie, parRubrique: parlantsParRubrique } = useMemo(
+  const { parSerie: renommagesParSerie, parRubrique: parlantsParRubrique, parDossier: documentsParDossier } = useMemo(
     () => regrouperRenommages(dansPerimetre), [dansPerimetre])
   const nbRenommages = renommagesParSerie.reduce((s, [, n]) => s + n, 0)
   const nbParlants = parlantsParRubrique.reduce((s, [, n]) => s + n, 0)
@@ -205,11 +208,11 @@ export default function PlanClassement() {
       )}
 
       {/* ── Propositions ──────────────────────────────────────────── */}
-      {emp && (noeuds.length > 0 || nbRenommages > 0) && (
+      {emp && (noeuds.length > 0 || props.length > 0 || avecDocuments) && (
         <section className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-sm font-semibold text-gray-700">{noeuds.length > 0 ? 'Où irait chaque grand dossier' : 'Renommages proposés'}</h2>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               {noeuds.length > 0 && <><button type="button" disabled={occupe}
                 onClick={() => void calculer(true)}
                 className="flex items-center gap-1 text-sm px-3 py-1.5 bg-blue-600 text-white rounded hover:bg-blue-700 disabled:opacity-50">
@@ -227,6 +230,7 @@ export default function PlanClassement() {
                 onClick={() => void action(() => planApi.nomsParlants(emp.id), 'Noms parlants demandés — ça se suit dans « Tâches ». Actualise ensuite.')}
                 className="flex items-center gap-1 text-sm px-3 py-1.5 border border-gray-300 rounded hover:bg-gray-50 disabled:opacity-50">
                 <Wand2 size={15} /> Noms parlants (films)</button></>}
+              {avecDocuments && <BoutonNomsDocuments emplacementId={emp.id} dossier={dossier} occupe={occupe} action={action} />}
               <button type="button" onClick={() => void charger()} aria-label="Actualiser"
                 className="px-2 py-1.5 border border-gray-300 rounded hover:bg-gray-50"><RefreshCw size={15} /></button>
             </div>
@@ -302,6 +306,9 @@ export default function PlanClassement() {
               </ul>
             </div>
           )}
+          {filtre === 'proposee' && documentsParDossier.length > 0 && (
+            <NomsDocumentsADecider emplacementId={emp.id} parDossier={documentsParDossier} occupe={occupe} action={action} />
+          )}
           {dansPerimetre.length === 0 && <p className="text-sm text-gray-500">
             {dossier ? `Aucune proposition dans « ${dossier} » : lance un calcul pour ce dossier.` : 'Pas encore de propositions : lance un calcul.'}</p>}
           {dansPerimetre.length > 0 && visibles.length === 0 && <p className="text-sm text-gray-500">Rien dans cette catégorie.</p>}
@@ -320,9 +327,10 @@ export default function PlanClassement() {
                     : p.par === 'plex' ? 'Par Plex' : p.par === 'musique' ? 'Album accepté'
                     : p.par === 'livres' ? 'Livre audio accepté' : p.par === 'numeros' ? "Pistes d'un livre audio"
                     : p.par === 'saga' ? 'Par une saga acceptée' : p.par === 'parlant' ? 'Nom parlant'
+                    : p.par === 'document' ? "Nom lu par l'IA"
                     : 'Aucune règle, pas d\'IA'}
                   {p.raison ? ` — ${p.raison}` : ''}
-                  {p.par === 'ia' && p.confiance !== null ? ` (confiance ${Math.round(p.confiance * 100)}\u00a0%)` : ''}
+                  {(p.par === 'ia' || (p.par === 'document' && p.nouveau_nom)) && p.confiance !== null ? ` (confiance ${Math.round(p.confiance * 100)}\u00a0%)` : ''}
                   {p.valide_par ? ` · décidé par ${p.valide_par}` : ''}
                 </p>
                 {p.noms_prevus && p.noms_prevus.noms.length > 0 && <NomsPrevus prevus={p.noms_prevus} />}
@@ -333,7 +341,8 @@ export default function PlanClassement() {
                       onClick={() => void action(() => planApi.decider(p.id, 'validee'))}
                       className="flex items-center gap-1 text-xs px-2 py-1 bg-green-600 text-white rounded hover:bg-green-700 disabled:opacity-50 disabled:hover:bg-green-600 disabled:cursor-not-allowed">
                       <Check size={13} /> Valider</button>
-                    {!p.nouveau_nom && <label className="flex items-center gap-1 text-xs">
+                    {p.par === 'document' && <BoutonNommer proposition={p} occupe={occupe} action={action} />}
+                    {!p.nouveau_nom && p.par !== 'document' && <label className="flex items-center gap-1 text-xs">
                       <span className="text-gray-600">Plutôt vers</span>
                       <select defaultValue="" disabled={occupe} aria-label={`Corriger la destination de ${p.chemin}`}
                         onChange={e => { const v = e.target.value; if (v) void action(() => planApi.decider(p.id, 'validee', v), 'Corrigé et validé.') }}
@@ -344,7 +353,7 @@ export default function PlanClassement() {
                     </label>}
                     <button type="button" disabled={occupe} onClick={() => void action(() => planApi.decider(p.id, 'refusee'))}
                       className="flex items-center gap-1 text-xs px-2 py-1 border border-gray-300 rounded hover:bg-gray-50 disabled:opacity-50">
-                      <X size={13} /> Laisser où il est</button>
+                      <X size={13} /> {p.par === 'document' ? 'Garder son nom' : 'Laisser où il est'}</button>
                   </div>
                 )}
               </li>

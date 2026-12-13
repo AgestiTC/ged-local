@@ -105,6 +105,25 @@ Spectacles et Film neveux.
 Les noms proposés se valident **par rubrique** dans l'encadré **Noms parlants à décider**, puis se
 rangent comme le reste (lot annulable). Conseil : en valider un ou deux, ranger, vérifier dans Plex.
 
+### Les documents : donner un nom à ceux qui n'en ont pas
+
+`SCAN_0001.pdf` devient `2026-11-12_EDF_facture-electricite.pdf` : la date, qui l'a émis, et ce que c'est. Bouton
+**Noms des documents (IA)**, pour tout emplacement qui n'est ni Médiathèque ni Musique.
+
+1. Choisissez un dossier dans **Limiter au dossier** pour commencer petit, puis cliquez sur le bouton. L'IA locale
+   lit au plus 200 documents à la fois ; relancez pour continuer, ce qui est déjà lu n'est pas relu.
+2. Relisez les noms proposés. **Valider** accepte, **Corriger le nom** valide le vôtre, **Garder son nom** refuse.
+   L'encadré **Noms de documents à décider** valide tout un dossier d'un coup.
+3. Rangez un lot, comme le reste : il s'annule d'un clic.
+
+- Seuls les noms qui **ne disent rien** sont visés : numéro de scanner, date et heure collées, « document (3) »,
+  « facture » tout court. Un nom que vous avez choisi n'est jamais touché.
+- La date et l'émetteur doivent être **écrits dans le document** ; sinon ils sont laissés de côté. Un document que
+  l'IA ne comprend pas va dans l'onglet **Sans place**, avec un bouton **Donner un nom**.
+- Le document doit déjà être dans la GED, avec son texte. Sa fiche le suit : étiquettes, corrections et partages
+  restent.
+- Le format (avec tirets, ou avec espaces et accents) se choisit dans **Paramètres › Rangement › Documents**.
+
 ## 3. Ranger par lots
 
 Sous le plan, **Ranger ce qui est validé** :

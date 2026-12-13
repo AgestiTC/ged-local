@@ -63,7 +63,7 @@ TYPES_ATTENDUS = [
     'inventaire_copies', 'inventaire_envoi', 'inventaire_import', 'inventaire_nuit', 'inventaire_scan',
     'mail_indesirables', 'mail_pj', 'mail_pj_direct', 'mail_pj_ranger', 'mail_releve', 'mail_tri',
     'musique', 'plan_livres', 'plan_livres_ia', 'plan_livres_numeros',
-    'plan_musique', 'plan_musique_ia', 'plan_musique_titres', 'plan_noms_parlants', 'plan_propositions', 'plan_regles', 'plan_sagas',
+    'plan_musique', 'plan_musique_ia', 'plan_musique_titres', 'plan_noms_documents', 'plan_noms_parlants', 'plan_propositions', 'plan_regles', 'plan_sagas',
     'plan_sagas_ia', 'plan_titres_episodes',
     'presentation', 'rangement_annuler', 'rangement_appliquer', 'rangement_retirer_vides', 'rapport',
     'rattrapage_nuit', 'reprise_texte', 'scan_capture', 'scan_finaliser', 'scan_proposition',

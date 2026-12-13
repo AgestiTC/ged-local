@@ -157,7 +157,7 @@ export interface PlanProposition {
   noeud_id: number | null
   regle_id: number | null
   /** `saga` : film proposé dans le dossier d'une saga acceptée (plan sagas, étape 3). */
-  par: 'regle' | 'ia' | 'humain' | 'saga' | 'plex' | 'musique' | 'livres' | 'numeros' | 'parlant' | null
+  par: 'regle' | 'ia' | 'humain' | 'saga' | 'plex' | 'musique' | 'livres' | 'numeros' | 'parlant' | 'document' | null
   raison: string | null
   confiance: number | null
   statut: StatutProposition
@@ -188,6 +188,17 @@ export const planApi = {
   /** Noms parlants des films (« Zootopie (2016) ») : des propositions de renommage, Plex facultatif. */
   nomsParlants: (emplacementId: number) =>
     apiClient.post<Lancement>(`/inventaire/plan/noms-parlants/${emplacementId}`).then(r => r.data),
+  /** Documents au nom qui ne dit rien (« SCAN_0001 ») : un nom proposé par l'IA locale, rien n'est renommé. */
+  nomsDocuments: (emplacementId: number, sous = '') =>
+    apiClient.post<Lancement>(`/inventaire/plan/noms-documents/${emplacementId}`, null,
+      { params: { sous: sous || undefined } }).then(r => r.data),
+  /** Le nom d'un document tapé à la main : validé tel quel (l'extension d'origine est gardée par le serveur). */
+  nommerDocument: (id: number, nouveau_nom: string) =>
+    apiClient.post<PlanProposition>(`/inventaire/plan/propositions/${id}/decision`, { statut: 'validee', nouveau_nom }).then(r => r.data),
+  /** Valide les noms de documents encore ouverts d'un dossier (celui-là seulement). */
+  validerNomsDocuments: (emplacementId: number, dossier: string) =>
+    apiClient.post<{ validees: number }>('/inventaire/plan/renommages/valider', null,
+      { params: { emplacement_id: emplacementId, dossier } }).then(r => r.data),
   /** `sous` : seulement ce dossier de l'emplacement (vide = tout). */
   calculer: (emplacementId: number, ia: boolean, sous = '') =>
     apiClient.post<Lancement>(`/inventaire/plan/calcul/${emplacementId}`, null,

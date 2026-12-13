@@ -367,6 +367,24 @@ async def _handler_noms_parlants(ctx: job_worker.JobContext) -> dict:
     return resultat
 
 
+@job_worker.register("plan_noms_documents")
+async def _handler_noms_documents(ctx: job_worker.JobContext) -> dict:
+    """Noms de documents lus par l'IA locale (13/12/2026) : des PROPOSITIONS de renommage, rien n'est renommé."""
+    from database import AsyncSessionLocal
+    from services.rangement import nommage, noms_documents_plan
+    depot = _depot()
+    emp = await depot.emplacement(int(ctx.parametres["emplacement_id"]))
+    if emp is None:
+        return {"statut": "refuse", "message": "emplacement inconnu"}
+    regle = nommage.lire()["documents"]
+    if not regle.actif:
+        return {"statut": "refuse", "message": "la règle « Documents » est éteinte (Paramètres › Rangement)"}
+    async with AsyncSessionLocal() as db:
+        return await noms_documents_plan.calculer(
+            db, depot, emp, sous=ctx.parametres.get("sous"), fmt=regle.format, arret=lambda: ctx.cancelled,
+            progres=lambda pct, texte: ctx.report(progress=pct, message=texte))
+
+
 @job_worker.register("plan_sagas")
 async def _handler_sagas(ctx: job_worker.JobContext) -> dict:
     """Sagas de films d'après Plex (classe `io`, tout de suite), puis enfile l'IA pour le reste

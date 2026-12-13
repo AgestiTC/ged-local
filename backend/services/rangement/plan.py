@@ -306,9 +306,13 @@ async def dossiers_series_a_renommer(depot: Depot, emp: Emplacement,
     return sortie
 
 
+#: Renommages qui ont leur propre calcul : films (`noms_parlants`) et documents (`noms_documents_plan`).
+PAR_NOMS = ("parlant", "document")
+
+
 def _pas_parlant():
-    """Filtre SQL : hors des noms parlants des films (`noms_parlants`, leur propre calcul, 09/12/2026)."""
-    return or_(PlanProposition.par.is_(None), PlanProposition.par != "parlant")
+    """Filtre SQL : hors des noms parlants des films (09/12/2026) et des noms de documents (13/12/2026)."""
+    return or_(PlanProposition.par.is_(None), PlanProposition.par.not_in(PAR_NOMS))
 
 
 async def _en_attente_de_renommage(db: AsyncSession, depot: Depot, emp: Emplacement) -> set[str]:
@@ -557,7 +561,7 @@ async def calculer(db: AsyncSession, depot: Depot, emp: Emplacement, *, ia: Prop
     # Noms parlants des films (09/12/2026) : un renommage sur place, calculé à part. Il tient tant que
     # l'élément reste où il est ; un DÉPLACEMENT proposé par le plan l'emporte sur lui.
     parlants = {p.chemin: p for p in (await db.execute(
-        select(PlanProposition).where(PlanProposition.emplacement_id == emp.id, PlanProposition.par == "parlant",
+        select(PlanProposition).where(PlanProposition.emplacement_id == emp.id, PlanProposition.par.in_(PAR_NOMS),
                                       PlanProposition.nouveau_nom.is_not(None)))).scalars().all()}
     racine, racines_series = _racines(noeuds)
     titres: dict[str, dict[str, str]] = {}   # nœud séries → ses dossiers de série existants
@@ -667,7 +671,7 @@ async def calculer(db: AsyncSession, depot: Depot, emp: Emplacement, *, ia: Prop
         compte[statut] += 1
     if not nouveaux_seulement and (arret is None or not arret()):
         for chemin, p in existantes.items():   # disparus de la carte : la proposition n'a plus d'objet
-            if chemin not in vus and not p.nouveau_nom and p.par not in ("musique", "livres") and dans_le_dossier(chemin, sous):
+            if chemin not in vus and not p.nouveau_nom and p.par not in ("musique", "livres", "document") and dans_le_dossier(chemin, sous):
                 # (un renommage d'épisode et un album ont leur propre calcul ; hors du dossier choisi, on ne sait rien)
                 await db.delete(p)
                 compte["retirees"] += 1
@@ -722,12 +726,22 @@ async def _renommer_dossiers_series(db: AsyncSession, depot: Depot, emp: Emplace
 
 async def decider(db: AsyncSession, proposition: PlanProposition, statut: str, par: str | None,
                   destination_corrigee: str | None = None, partage: str | None = None,
-                  corbeille_refus: str | None = None) -> PlanProposition:
+                  corbeille_refus: str | None = None, nouveau_nom: str | None = None) -> PlanProposition:
     """Valider, refuser ou corriger (= valider vers un autre nœud) une proposition.
+    `nouveau_nom` : le nom d'un document, tapé à la main (13/12/2026) — il est validé tel quel.
     `partage` (celui de l'emplacement) borne la correction à SON plan : sans lui, un élément « sans place »
     (aucun nœud) pouvait être corrigé vers le nœud homonyme d'un autre partage (28/11/2026)."""
     if statut not in ("validee", "refusee"):
         raise ValueError("statut attendu : validee ou refusee")
+    if nouveau_nom is not None and statut == "validee":
+        from services.rangement.noms_documents import nom_corrige
+        if proposition.par != "document" or destination_corrigee is not None:
+            raise ValueError("Seul le nom d'un document se corrige ici.")
+        dossier, actuel = posixpath.split(proposition.chemin)
+        corrige = nom_corrige(nouveau_nom, actuel)
+        if corrige == actuel:
+            raise ValueError("C'est déjà son nom : le laisser tel quel plutôt.")
+        proposition.destination, proposition.nouveau_nom, proposition.raison = dossier, corrige, "nom donné à la main"
     if destination_corrigee is not None and statut == "validee" and corbeille.est_suppression(destination_corrigee):
         # « Supprimer » (28/11/2026) : la corbeille du NAS, pas un dossier du plan. `corbeille_refus` : la
         # raison, calculée par l'appelant sur l'emplacement, qui interdit la corbeille (sous-dossier…).

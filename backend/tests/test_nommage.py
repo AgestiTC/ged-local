@@ -67,16 +67,16 @@ def test_musique_et_photos():
 
 
 def test_defauts_communs():
-    assert raisons("Documents/Facture (1).pdf") == ["copie"]
-    assert raisons("Documents/Facture - Copie.pdf") == ["copie"]
-    assert raisons("Documents/Copie de Facture.pdf") == ["copie"]
+    assert raisons("Documents/Facture (1).pdf") == ["document_vague", "copie"]   # « facture » seul ne dit pas de qui
+    assert raisons("Documents/Facture EDF - Copie.pdf") == ["copie"]
+    assert raisons("Documents/Copie de Facture EDF.pdf") == ["copie"]
     assert raisons("Documents/rapport_final_v2.pdf") == []        # « _ » toléré hors vidéo et musique
     assert raisons("Documents/Facture  mars.pdf") == ["espaces"]
     assert raisons("Documents/" + "x" * 151 + ".pdf") == ["long"]
     assert raisons("Videos perso/Le_Bon_Film.mp4") == ["separateurs"]
     assert raisons("Documents/French course.pdf") == []           # « French » : étiquette des vidéos seulement
     sans = {**D, "defauts": nm.Regle(False, "standard")}
-    assert raisons("Documents/Facture (1).pdf", sans) == []
+    assert raisons("Documents/Facture EDF (1).pdf", sans) == []
 
 
 def test_bilan():
@@ -85,10 +85,11 @@ def test_bilan():
     # « Dark.S01E01 » : un seul point entre lettres — il en faut deux pour parler de séparateurs.
     assert (b["fichiers"], b["analyses"], b["mal_nommes"], b["octets_mal_nommes"]) == (5, 4, 3, 17)
     assert [(c["code"], c["fichiers"], c["mal_nommes"]) for c in b["categories"]] == [
-        ("episodes", 1, 1), ("films", 2, 1), ("autre", 1, 1)]
+        ("episodes", 1, 1), ("films", 2, 1), ("documents", 1, 1)]
     assert {r["code"]: (r["nb"], r["exemples"]) for r in b["raisons"]} == {
         "episode_format": (1, ["Series/Dark/S01/Dark.S01E01.mkv"]),
         "film_annee": (1, ["Films/Barbie.mkv"]),
+        "document_vague": (1, ["Documents/a (1).pdf"]),
         "copie": (1, ["Documents/a (1).pdf"])}
 
 
@@ -134,7 +135,7 @@ async def test_routes_regles_et_statistiques(client, depot, tmp_path):
     assert rep.json()["fichiers"] == 2
 
     regles = (await client.get("/api/inventaire/nommage/regles")).json()["regles"]
-    assert [x["code"] for x in regles] == ["episodes", "films", "musique", "photos", "defauts"]
+    assert [x["code"] for x in regles] == ["episodes", "films", "musique", "documents", "photos", "defauts"]
     rep = await client.put("/api/inventaire/nommage/regles", json={"films": {"actif": True, "format": "titre"}})
     assert rep.status_code == 200
     assert next(x for x in rep.json()["regles"] if x["code"] == "films")["format"] == "titre"
