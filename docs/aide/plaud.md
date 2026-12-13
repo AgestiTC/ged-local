@@ -1,7 +1,7 @@
 # Les enregistrements PLAUD
 
 > **À publier dans le wiki** : livre *Matothèque › Utilisation*, sous ce titre exact. Texte rédigé le
-> 13/12/2026 pour la v1.326.0, mis à jour pour la v1.327.0.
+> 13/12/2026 pour la v1.326.0, mis à jour pour la v1.328.0.
 
 La page **PLAUD** (menu Documents, réservée à l'administrateur) montre vos réunions enregistrées : résumé, points clés,
 actions, transcription et son. Chaque enregistrement devient aussi **un document de la GED**, trouvable par ce qui s'y est
@@ -26,6 +26,12 @@ La clé est chiffrée et n'est jamais réaffichée. Vous pouvez la révoquer à 
 - Un titre, un résumé ou une transcription modifiés dans OpenPlaud mettent à jour le même document, sans doublon.
 - Un enregistrement effacé dans OpenPlaud **reste** dans Matothèque, avec la mention « supprimé à la source ».
 - Si vous supprimez le document de la GED, il ne revient pas tout seul. La fiche PLAUD permet de l'y remettre.
+
+## Mieux entendre une réunion
+
+Voix lointaines ou étouffées ? Cliquez **Voix plus claire**, sous le lecteur. Le réglage ne vaut que pour l'écoute :
+l'enregistrement n'est pas modifié. Le souffle peut monter un peu avec la voix ; cliquez à nouveau pour revenir au son
+d'origine.
 
 ## La transcription
 

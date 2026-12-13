@@ -10,6 +10,7 @@ import { usePolling } from '../../hooks/usePolling'
 import { useIaDestinationStore } from '../../stores/iaDestinationStore'
 import { useToast } from '../common/Toast'
 import { duree, jour } from './format'
+import LecteurSon from './LecteurSon'
 
 const bouton = 'flex items-center gap-1 text-xs px-2 py-1.5 rounded-md border border-gray-300 hover:bg-gray-50 disabled:opacity-50'
 const ORIGINE = { openplaud: 'faite par OpenPlaud', plaud: 'faite par Plaud', voxtral: "faite par Voxtral, l'IA locale", geco: 'faite par IA GECO' }
@@ -73,7 +74,7 @@ export default function FicheEnregistrement({ id, version, voxtral, onFermer, on
 
       {f.presente && (sonAbsent
         ? <p className="text-xs text-amber-700">Son indisponible : OpenPlaud ne répond pas (PC-GAME éteint ?). <button type="button" className="underline" onClick={() => setSonAbsent(false)}>Réessayer</button></p>
-        : <audio controls preload="none" className="w-full" src={plaudApi.urlSon(id)} aria-label={`Écouter ${f.titre}`} onError={() => setSonAbsent(true)} />)}
+        : <LecteurSon src={plaudApi.urlSon(id)} titre={f.titre} onAbsent={() => setSonAbsent(true)} />)}
 
       {f.actions.length > 0 && (
         <section>
