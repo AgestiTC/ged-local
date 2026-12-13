@@ -431,9 +431,9 @@ en GED et montré par la page (le Composeur Yealink), et un `manifeste.json` pub
 
 ### Idées
 
-#### 🎙️ Épic — Connecteur « PLAUD » : réunions enregistrées → GED (plan écrit le 13/12/2026)
+#### 🎙️ Épic — Connecteur « PLAUD » : réunions enregistrées → GED (v1.326.0, attend la clé d’API)
 
-- [ ] **Chantier**, par OpenPlaud : [docs/plan-connecteur-plaud.md](docs/plan-connecteur-plaud.md), 7 étapes. Attend la clé d’API OpenPlaud (**Thomas**).
+- [~] **Chantier**, par OpenPlaud : [docs/plan-connecteur-plaud.md](docs/plan-connecteur-plaud.md), 7 étapes livrées en v1.326.0 ; reste la clé d’API OpenPlaud et l’essai sur de vrais enregistrements (**Thomas**).
 - [ ] Pilotage du boîtier en Bluetooth : [docs/plan-menu-plaud.md](docs/plan-menu-plaud.md), en pause depuis le 27/11/2026.
 
 #### 📓 Épic — Menu « REMARKABLE » : notes manuscrites (v1.323.0, attend l’essai sur la vraie tablette)

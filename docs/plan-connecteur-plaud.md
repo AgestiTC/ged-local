@@ -1,7 +1,19 @@
 # Plan — Connecteur « PLAUD » : les réunions enregistrées arrivent dans la GED
 
-> **État :** plan écrit le 13/12/2026, rien n'est codé. Demandé par Thomas (« ajoute le connecteur PLAUD »).
-> **Attend de Thomas :** une clé d'API OpenPlaud (étape 1), et son accord sur les décisions ci-dessous.
+> **État :** étapes 1 à 7 livrées en v1.326.0 (13/12/2026), avec les décisions recommandées C1 à C7.
+> **Attend de Thomas :** une clé d'API OpenPlaud, saisie dans Paramètres › Intégrations › PLAUD, puis l'essai sur de vrais
+> enregistrements. Tout a été vérifié contre un **faux** OpenPlaud : les deux points « à confirmer » ci-dessous le restent.
+
+## Écarts avec le plan
+
+- Réglages dans la table `plaud_connecteurs`, pas dans la config générale : la clé reste hors de `/api/system/config`.
+- La liste d'OpenPlaud est relue en entier (100 fiches par requête), sans `updated_since` : c'est ce qui montre les
+  suppressions. Seules les fiches changées sont relues en détail.
+- Actions dans leur propre table `plaud_actions` : chacune a un état et une clé, donc ne revient pas.
+- Écarter une action ne refait pas le document tout de suite : il suit à sa prochaine mise à jour.
+- Voxtral attend 30 minutes (OpenPlaud transcrit souvent lui-même) et respecte la pause IA et la plage des lots.
+- C6 : les tâches PLAUD n'utilisent que l'IA locale, mais une question posée à la main avec IA GECO y envoie les passages
+  utiles, comme pour tout document.
 
 ## Besoin
 

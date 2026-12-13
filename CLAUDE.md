@@ -42,6 +42,8 @@ Le renvoi « §n » désigne la section n de l'index [docs/README.md](docs/READM
 - **HuggingFace\*** (`/huggingface`, si un jeton est présent). §7
 - **Connecteurs cloud** (Google Drive, WebDAV, Synology : `routers/connectors.py`) et **reMarkable** : comptes réglés
   dans Paramètres. §7
+- **PLAUD\*** (`/plaud`, `services/plaud/`) : réunions lues dans OpenPlaud, un document GED par enregistrement. Banc
+  `scripts/e2e-plaud/lancer.sh`. §7
 
 ### Administration
 - **Administration** (`/admin`) : liens d'administration et aide à la déclaration (visible au rôle utilisateur). §9

@@ -80,7 +80,8 @@ en cas de doute, la ROADMAP et le [CHANGELOG](../CHANGELOG.md) font foi sur les 
 | [plan-passerelle-wiki-multiprojets.md](plan-passerelle-wiki-multiprojets.md) | en cours (lots 4 et 5, hors GED-LOCAL) |
 | [plan-doc-applis-vers-bookstack.md](plan-doc-applis-vers-bookstack.md) | suspendu (étape 4, décision du 03/12/2026) |
 | [plan-reception-doc-applications.md](plan-reception-doc-applications.md) | terminé (v1.195.0), essai de bout en bout à faire |
-| [plan-remarkable.md](plan-remarkable.md) | jamais commencé (menu non codé ; connecteur de lecture en v1.39.0) |
+| [plan-remarkable.md](plan-remarkable.md) | livré (v1.323.0, v1.324.0), essai sur la vraie tablette à faire |
+| [plan-connecteur-plaud.md](plan-connecteur-plaud.md) | livré (v1.326.0), essai sur de vrais enregistrements à faire |
 | [plan-connecteurs-cloud-multicomptes.md](plan-connecteurs-cloud-multicomptes.md) | dormant depuis le 23/07/2026 |
 | [plan-wiki-livres-ged-pertinence.md](plan-wiki-livres-ged-pertinence.md) | terminé (v1.13.0) |
 
