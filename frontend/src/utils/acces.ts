@@ -32,11 +32,11 @@ export interface EtatAcces {
 /**
  * Pages réservées aux admins, d'après `services/acces.py` (REGLES) : /settings → /api/system/*,
  * /logs → /api/logs/*, /doublons → /api/duplicates/*, /rangement → /api/inventaire/*,
- * /remarkable → /api/remarkable/*,
+ * /remarkable → /api/remarkable/*, /plaud → /api/plaud/*,
  * /huggingface → /api/huggingface/*. /admin reste ouvert au rôle utilisateur (décision v1.147.0) ;
  * /reorganiser n'est qu'une redirection vers /rangement. À tenir alignée avec REGLES quand une page change de rôle.
  */
-export const CHEMINS_ADMIN = ['/settings', '/logs', '/doublons', '/rangement', '/remarkable', '/huggingface']
+export const CHEMINS_ADMIN = ['/settings', '/logs', '/doublons', '/rangement', '/remarkable', '/plaud', '/huggingface']
 
 export function cheminReserveAdmin(pathname: string): boolean {
   return CHEMINS_ADMIN.some(c => pathname === c || pathname.startsWith(c + '/'))

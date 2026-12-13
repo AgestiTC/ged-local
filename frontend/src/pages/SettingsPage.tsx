@@ -4,7 +4,7 @@
  * dont elle a besoin dans `ctx`, et la page lui donne `nav` (ouverture, recherche, section active).
  */
 import { useState } from 'react'
-import { AlertTriangle, Bell, BookOpen, Bot, ChevronLeft, Database, CalendarDays, Inbox, Send, FileText, Globe, HardDrive, Landmark, MessageSquare, Cast, FileSignature, Search, ShieldCheck, UserRound, type LucideIcon, Fingerprint, KeyRound, Tablet, Users, SquareTerminal } from 'lucide-react'
+import { AlertTriangle, Bell, BookOpen, Bot, ChevronLeft, Database, CalendarDays, Inbox, Send, FileText, Globe, HardDrive, Landmark, MessageSquare, Cast, FileSignature, Search, ShieldCheck, UserRound, type LucideIcon, Fingerprint, KeyRound, Mic, Tablet, Users, SquareTerminal } from 'lucide-react'
 import { PromptsSysteme } from '../components/settings/PromptsSysteme'
 import { clsx } from 'clsx'
 import { ConfirmationSortieInternet } from '../components/common/ConfirmationSortieInternet'
@@ -36,6 +36,7 @@ import WikiBookStack from '../components/settings/WikiBookStack'
 import HuggingFaceSection from '../components/settings/HuggingFaceSection'
 import AdministrationLiens from '../components/settings/AdministrationLiens'
 import RemarkableTablette from '../components/settings/RemarkableTablette'
+import PlaudReglages from '../components/settings/PlaudReglages'
 import LogsHistorique from '../components/settings/LogsHistorique'
 import AProposSection from '../components/settings/AProposSection'
 
@@ -63,6 +64,8 @@ const SETTINGS_SECTIONS: { id: string; groupe: ThemeParametres; title: string; I
   { id: 'set-hf', groupe: 'integrations',          title: 'HuggingFace 🤗',                    Icon: Bot,           color: 'text-yellow-500' },
   { id: 'set-remarkable', groupe: 'integrations',  title: 'reMarkable — tablette',            Icon: Tablet,        color: 'text-teal-600',
     mots: 'tablette note manuscrite carnet ssh wifi synchroniser transcription écriture' },
+  { id: 'set-plaud', groupe: 'integrations',       title: 'PLAUD — enregistrements',          Icon: Mic,           color: 'text-rose-600',
+    mots: 'openplaud réunion enregistreur dictaphone transcription audio clé api synchroniser' },
   { id: 'set-admin', groupe: 'integrations',       title: 'Administration — liens',           Icon: Landmark,      color: 'text-blue-600' },
   { id: 'set-maison', groupe: 'personnel',      title: 'Maison — diffusion',               Icon: Cast,          color: 'text-sky-600',
     mots: 'home assistant enceinte haut-parleur podcast diffuser cast media_player' },
@@ -250,6 +253,10 @@ export default function SettingsPage() {
 
       <CollapsibleSection {...secProps('set-remarkable')} id="set-remarkable" icon={<Tablet size={16} className="text-teal-600" />} title="reMarkable — tablette">
         {active === 'set-remarkable' && <div className="pt-1"><RemarkableTablette /></div>}
+      </CollapsibleSection>
+
+      <CollapsibleSection {...secProps('set-plaud')} id="set-plaud" icon={<Mic size={16} className="text-rose-600" />} title="PLAUD — enregistrements">
+        {active === 'set-plaud' && <div className="pt-1"><PlaudReglages /></div>}
       </CollapsibleSection>
 
       <AdministrationLiens ctx={ctx} nav={nav} />
