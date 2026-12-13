@@ -1,7 +1,7 @@
 # Les notes de la tablette reMarkable
 
 > **À publier dans le wiki** : livre *Matothèque › Utilisation*, sous ce titre exact. Texte rédigé le
-> 13/12/2026 pour la v1.323.0.
+> 13/12/2026 pour la v1.323.0, complété pour la v1.324.0 (pages « à vérifier »).
 
 La page **REMARKABLE** (menu Documents, réservée à l'administrateur) montre les notes de la tablette, leur
 écriture à gauche et leur texte à droite. L'IA locale lit l'écriture ; vous corrigez, puis vous rangez.
@@ -30,6 +30,17 @@ La page **REMARKABLE** (menu Documents, réservée à l'administrateur) montre l
 - **Revenir au texte lu** efface votre correction de la page.
 - Si vous modifiez une page sur la tablette, elle seule est relue. Votre ancienne correction est gardée : vous
   choisissez de la reprendre ou de garder la nouvelle lecture.
+
+## Les pages « à vérifier »
+
+Devant une écriture illisible, une IA peut **inventer** un texte qui a l'air juste. Chaque page est donc relue, un peu
+plus tard, par un **second modèle local**. Si les deux lectures divergent trop, ou si un **nombre** n'est pas lu
+pareil, la page est marquée **à vérifier** et la raison s'affiche.
+
+- **Voir la seconde lecture** montre l'autre texte ; **Choisir mot à mot** permet d'en reprendre les bons mots.
+- **C'est vérifié** retire la marque. Corriger le texte ne suffit pas : c'est vous qui dites que la page est bonne.
+- Sans marque, la page n'est pas garantie exacte : les deux modèles peuvent se tromper pareil. Relisez les montants et les
+  dates importants.
 
 Chaque note lue devient un PDF dans la GED, trouvable par son texte manuscrit.
 

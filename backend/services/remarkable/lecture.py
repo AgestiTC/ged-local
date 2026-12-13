@@ -20,6 +20,7 @@ log = get_logger(__name__)
 CLE_LECTURE = "remarkable.transcription"
 CLE_CORRECTION = "remarkable.correction"
 TEXTE_MAX = 12_000
+TAILLE_MAX_SECOND = 12_000_000_000   # octets : au-delà, un modèle pris d'office déborde des 16 Go de la carte
 _VIDE = re.compile(r"[(\[]?\s*(?:page\s+vide|aucun\s+texte)\s*[)\]]?\.?", re.IGNORECASE)
 
 
@@ -42,17 +43,20 @@ def nettoyer(brut: str) -> str:
     return re.sub(r"\n{3,}", "\n\n", "\n".join(lignes)).strip()
 
 
+async def _lire(png: bytes, modele: str) -> str:
+    image = base64.b64encode(png).decode()
+    return nettoyer(await OllamaService().generate(prompts.texte(CLE_LECTURE), model=modele, images=[image], num_predict=2500,
+                                                   options={"temperature": 0}, rejouer_apres_attente=False))
+
+
 @avec_usage("vision")
 async def lire_page(png: bytes) -> tuple[str, str]:
     """(transcription, modèle). `EchecPassager` si l'IA est occupée (à reprendre plus tard)."""
-    image = base64.b64encode(png).decode()
     candidats = await runtime_config.model_candidates("transcription_manuscrit")
     derniere: Exception | None = None
     for modele in candidats[:3]:
         try:
-            brut = await OllamaService().generate(prompts.texte(CLE_LECTURE), model=modele, images=[image],
-                                                  num_predict=2500, options={"temperature": 0}, rejouer_apres_attente=False)
-            return nettoyer(brut), modele
+            return await _lire(png, modele), modele
         except Exception as e:  # noqa: BLE001 — conduite selon la nature de l'échec
             if classement_echecs.classer_echec(e) == classement_echecs.PASSAGER:
                 raise classement_echecs.EchecPassager(classement_echecs.decrire_echec(e), "la lecture du manuscrit") from e
@@ -60,6 +64,36 @@ async def lire_page(png: bytes) -> tuple[str, str]:
             derniere = e
     raise LectureImpossible("Aucun modèle de vision local ne peut lire cette page (Paramètres › Services & modèles IA)"
                             + (f" : {classement_echecs.decrire_echec(derniere)}" if derniere else "."))
+
+
+async def second_lecteur(premier: str) -> str | None:
+    """Un AUTRE modèle local qui voit les images, pour contrôler `premier` : celui de l'usage `relecture_manuscrit`,
+    à défaut celui des rapports, à défaut le plus gros installé qui tient sur la carte. None s'il n'y en a pas."""
+    from services.ollama_service import est_geco
+    try:
+        installes = sorted(await OllamaService().list_models_detailed(), key=lambda m: -(m.get("size") or 0))
+        noms = [m["name"] for m in installes if m.get("name")]
+        choisis = [runtime_config.usage_model("relecture_manuscrit"), runtime_config.model_for("rapport")]
+        candidats = [m for m in choisis if m in noms] + [m["name"] for m in installes if 0 < (m.get("size") or 0) <= TAILLE_MAX_SECOND]
+        for modele in dict.fromkeys(m for m in candidats if m != premier and not est_geco(m)):
+            if await OllamaService().voit_les_images(modele):
+                return modele
+    except Exception as e:  # noqa: BLE001 — Ollama absent : on redemandera
+        if classement_echecs.classer_echec(e) == classement_echecs.PASSAGER:
+            raise classement_echecs.EchecPassager(classement_echecs.decrire_echec(e), "le contrôle du manuscrit") from e
+        raise
+    return None
+
+
+@avec_usage("vision")
+async def relire_page(png: bytes, modele: str) -> str:
+    """Seconde lecture, par `modele` et lui seul. `EchecPassager` si l'IA est occupée."""
+    try:
+        return await _lire(png, modele)
+    except Exception as e:  # noqa: BLE001
+        if classement_echecs.classer_echec(e) == classement_echecs.PASSAGER:
+            raise classement_echecs.EchecPassager(classement_echecs.decrire_echec(e), "le contrôle du manuscrit") from e
+        raise
 
 
 def _mots(texte: str) -> list[str]:

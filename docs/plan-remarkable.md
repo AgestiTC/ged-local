@@ -8,6 +8,8 @@
 - **Écarts avec le plan** : code dans `backend/services/remarkable/` ; lecture par `tar` sur SSH (pas de SFTP) ; rendu
   maison avec `pymupdf` (pas de `rmc`) ; « Ranger » passe par la boîte à scans, qui propose et attend la validation ;
   gabarit non dessiné ; PDF de la tablette copiés à la demande, EPUB ignorés.
+- **v1.324.0 — « à vérifier »** : un second modèle local contrôle chaque page (`services/remarkable/relecture.py`, seuil 0,80
+  mesuré sur des polices manuscrites déformées ; à recaler sur la vraie écriture).
 - **À valider sur la vraie tablette** : calage du fond des PDF annotés, qualité de lecture sur la vraie écriture
   (les essais ont été faits avec des polices manuscrites).
 

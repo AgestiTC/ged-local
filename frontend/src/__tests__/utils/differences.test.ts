@@ -1,6 +1,6 @@
 /** Tests — les différences proposées par l'IA sur une note : tout refuser = l'original, tout accepter = la proposition. */
 import { describe, it, expect } from 'vitest'
-import { appliquer, comparer } from '../../utils/differences'
+import { appliquer, comparer, commeLaPremiere } from '../../utils/differences'
 
 const tous = (m: ReturnType<typeof comparer>) => new Set(m.map((_, i) => i))
 
@@ -30,5 +30,15 @@ describe('comparer', () => {
     expect(comparer('a b', 'a b')).toEqual([{ type: 'egal', texte: 'a b' }])
     const m = comparer(Array(3000).fill('a').join(' '), Array(3000).fill('b').join(' ').replace(/ /g, '  '))
     expect(m).toHaveLength(1)
+  })
+})
+
+describe('commeLaPremiere', () => {
+  it('retire la mise en forme que la première lecture n\'a pas', () => {
+    expect(commeLaPremiere('- L’artisan veut la **chaux**\n  - contrat 77', "L'artisan veut la chaux\ncontrat 71")).toBe("L'artisan veut la chaux\ncontrat 77")
+  })
+  it('garde les tirets et le signe moins quand ils y sont déjà', () => {
+    expect(commeLaPremiere('- pain\n- sel', '- pain\n- miel')).toBe('- pain\n- sel')
+    expect(commeLaPremiere('-5 degrés', 'froid')).toBe('-5 degrés')
   })
 })

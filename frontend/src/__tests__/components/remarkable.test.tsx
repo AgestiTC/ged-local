@@ -4,7 +4,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 vi.unmock('react')
 
 const { api, jobs, toasts } = vi.hoisted(() => ({
-  api: { lister: vi.fn(), detail: vi.fn(), corriger: vi.fn(), proposerCorrection: vi.fn(), urlImage: () => 'image.png', ranger: vi.fn(),
+  api: { lister: vi.fn(), detail: vi.fn(), corriger: vi.fn(), proposerCorrection: vi.fn(), urlImage: () => 'image.png', ranger: vi.fn(), verifiee: vi.fn(),
     appareil: vi.fn(), regler: vi.fn(), tester: vi.fn(), synchroniser: vi.fn() },
   jobs: { suivreJob: vi.fn() },
   toasts: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
@@ -41,9 +41,9 @@ const ecrire = (el: HTMLTextAreaElement | HTMLInputElement, v: string) => act(as
 const avancer = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
 
 const PAGE: PageRemarkable = { numero: 1, vide: false, lue: true, texte: 'Réunon mardi', texte_brut: 'Réunon mardi', corrigee: false,
-  texte_precedent: null, modele: 'qwen', empreinte: 'abc' }
+  texte_precedent: null, modele: 'qwen', empreinte: 'abc', doute: null, texte_relu: null, modele_relu: null }
 const note = (c: object) => ({ id: 'n', nom: 'Note', dossier: null, type: 'notebook', origine: 'tablette', nb_pages: 3, modifie_tablette: null,
-  statut: 'transcrite', erreur: null, suivie: true, presente: true, document_id: null, pages_lues: 3, pages_corrigees: 0, pages_a_revoir: 0, rangement: null, ...c })
+  statut: 'transcrite', erreur: null, suivie: true, presente: true, document_id: null, pages_lues: 3, pages_corrigees: 0, pages_a_revoir: 0, pages_a_verifier: 0, rangement: null, ...c })
 
 describe('correction d\'une page', () => {
   beforeEach(() => { api.corriger.mockImplementation(async (_n, _p, t) => ({ texte: t ?? 'Réunon mardi', corrigee: t !== null })) })
@@ -95,6 +95,40 @@ describe('correction d\'une page', () => {
   })
 })
 
+describe('page à vérifier', () => {
+  const douteuse = { ...PAGE, texte: 'contrat 71 vu', texte_brut: 'contrat 71 vu', doute: "Un nombre n'est pas lu pareil.", texte_relu: 'contrat 77 vu', modele_relu: 'ministral' }
+  beforeEach(() => { api.corriger.mockImplementation(async (_n, _p, t) => ({ texte: t, corrigee: true })); api.verifiee.mockResolvedValue({}) })
+
+  it('dit pourquoi ; la seconde lecture se prend mot à mot, sans lever la marque', async () => {
+    const change = vi.fn()
+    await rendre(<TexteDePage noteId="n" page={douteuse} onChange={change} />)
+    for (const t of ['À vérifier', "Un nombre n'est pas lu pareil", 'contrôlée par ministral']) expect(hote.textContent).toContain(t)
+    await cliquer('Choisir mot à mot')
+    expect(hote.textContent).toContain('1 différence(s) avec la seconde lecture')
+    await cliquer('71')
+    await cliquer('Appliquer')
+    expect(api.corriger.mock.calls).toEqual([['n', 1, 'contrat 77 vu']])
+    expect(api.verifiee).not.toHaveBeenCalled()
+    expect(change.mock.calls.every(([c]) => !('doute' in c))).toBe(true)
+  })
+
+  it('« C\'est vérifié » lève la marque après avoir enregistré la frappe', async () => {
+    const change = vi.fn(), ordre: string[] = []
+    api.corriger.mockImplementation(async (_n, _p, t) => { ordre.push('texte'); return { texte: t, corrigee: true } })
+    api.verifiee.mockImplementation(async () => { ordre.push('verifiee') })
+    await rendre(<TexteDePage noteId="n" page={douteuse} onChange={change} />)
+    await ecrire(hote.querySelector('textarea')!, 'contrat 77')
+    await cliquer('C\'est vérifié')
+    expect(ordre).toEqual(['texte', 'verifiee'])
+    expect(change).toHaveBeenLastCalledWith({ doute: null })
+  })
+
+  it('aucun texte lu mais un doute : la page ne passe pas pour vide', async () => {
+    await rendre(<TexteDePage noteId="n" page={{ ...douteuse, vide: true, texte: '', texte_brut: '' }} onChange={() => {}} />)
+    expect(hote.textContent).toContain('À vérifier')
+  })
+})
+
 describe('liste des notes', () => {
   it('sans tablette : mène au réglage, pas de bouton Synchroniser', async () => {
     api.lister.mockResolvedValue({ notes: [], appareil: null, synchro_en_cours: false })
@@ -106,9 +140,9 @@ describe('liste des notes', () => {
   it('range par dossier et dit où en est chaque note', async () => {
     api.lister.mockResolvedValue({ appareil: null, synchro_en_cours: false, notes: [
       note({ id: 'a', nom: 'A', dossier: 'Travail', statut: 'rendue', pages_lues: 1 }), note({ id: 'b', nom: 'B', dossier: 'Travail', pages_a_revoir: 1 }),
-      note({ id: 'c', nom: 'C', rangement: 'range' }), note({ id: 'd', nom: 'D', origine: 'depot', suivie: false })] })
+      note({ id: 'c', nom: 'C', rangement: 'range' }), note({ id: 'd', nom: 'D', origine: 'depot', suivie: false }), note({ id: 'e', nom: 'E', pages_a_verifier: 2, rangement: 'range' })] })
     await rendre(<RemarkablePage />)
-    for (const t of ['Travail (2)', 'lecture 1/3', '1 page(s) à revoir', 'rangée', 'Déposées à la main (1)', 'non suivie']) expect(hote.textContent).toContain(t)
+    for (const t of ['Travail (2)', 'lecture 1/3', '1 page(s) à revoir', '2 page(s) à vérifier', 'rangée', 'Déposées à la main (1)', 'non suivie']) expect(hote.textContent).toContain(t)
   })
 })
 

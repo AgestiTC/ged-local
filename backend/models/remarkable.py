@@ -81,8 +81,18 @@ class RemarkablePage(Base):
     # La page a changé sur la tablette après une correction : celle-ci est gardée ici, jamais perdue.
     texte_precedent: Mapped[str | None] = mapped_column(Text)
     modele: Mapped[str | None] = mapped_column(Text)
+    # Contrôle par un second modèle (services/remarkable/relecture.py). `doute` = pourquoi la page est à vérifier ;
+    # il ne s'efface que si l'utilisateur dit « C'est vérifié », ou si la page est relue.
+    texte_relu: Mapped[str | None] = mapped_column(Text)
+    modele_relu: Mapped[str | None] = mapped_column(Text)
+    relue_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), comment="NULL = pas encore contrôlée")
+    doute: Mapped[str | None] = mapped_column(Text)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
     @property
     def texte(self) -> str:
         return (self.texte_corrige if self.texte_corrige is not None else self.texte_brut) or ""
+
+    def oublier_relecture(self) -> None:
+        """Le texte lu n'est plus le même : le contrôle est à refaire."""
+        self.texte_relu = self.modele_relu = self.relue_le = self.doute = None

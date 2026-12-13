@@ -553,6 +553,7 @@ _VISION_HINTS = ("vl", "llava", "vision", "ocr", "minicpm-v", "moondream", "bakl
 _EMBED_HINTS = ("embed", "nomic")
 _USAGE_FAMILLE = {
     "vision": "vision",
+    "relecture_manuscrit": "vision",       # second modèle qui contrôle la lecture ; sans réglage, celui des rapports
     "transcription_manuscrit": "vision",   # notes reMarkable ; sans réglage propre, le modèle « vision »
     "embeddings": "embeddings",
     "enrichissement": "texte",

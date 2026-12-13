@@ -28,6 +28,7 @@ function pastille(n: NoteRemarkable): { texte: string; cls: string } {
   if (n.statut === 'nouvelle') return { texte: 'à copier', cls: 'bg-blue-100 text-blue-700' }
   if (n.statut === 'rendue') return { texte: `lecture ${n.pages_lues}/${n.nb_pages}`, cls: 'bg-amber-100 text-amber-700' }
   if (n.pages_a_revoir) return { texte: `${n.pages_a_revoir} page(s) à revoir`, cls: 'bg-amber-100 text-amber-700' }
+  if (n.pages_a_verifier) return { texte: `${n.pages_a_verifier} page(s) à vérifier`, cls: 'bg-amber-100 text-amber-700' }
   if (n.rangement === 'range') return { texte: 'rangée', cls: 'bg-emerald-100 text-emerald-700' }
   if (n.rangement === 'boite') return { texte: 'rangement à valider', cls: 'bg-violet-100 text-violet-700' }
   return n.pages_corrigees ? { texte: 'corrigée', cls: 'bg-emerald-100 text-emerald-700' } : { texte: 'lue', cls: 'bg-teal-100 text-teal-700' }

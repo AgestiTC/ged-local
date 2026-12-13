@@ -45,6 +45,7 @@ GPU_TYPES: frozenset[str] = frozenset({
     "briefing",            # briefing « tasse de café » (plan mails/agenda, D8) : IA locale, un texte court
     "remarkable_transcription", "remarkable_lecture_directe",   # écriture manuscrite lue par la vision locale
     "remarkable_correction",
+    "remarkable_relecture",   # pages lues contrôlées par un second modèle local (« à vérifier ») : un lot de fond
     "mail_pj", "mail_pj_direct",   # rangement des pièces jointes proposé par l'IA locale (plan mails-tri-pj, M5)
 })
 # `indexation` et `index_connector` ne sont PLUS des tâches GPU (étape 3 du plan lots IA) : depuis que

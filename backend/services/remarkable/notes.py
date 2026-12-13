@@ -126,6 +126,7 @@ async def enregistrer_pages(db: AsyncSession, note: RemarkableNote, c: NoteCatal
             if p.texte_corrige is not None:
                 p.texte_precedent = p.texte_corrige
             p.texte_corrige = p.modele = None
+            p.oublier_relecture()
             p.empreinte, p.texte_tape = empreinte, lue.texte or None
             p.vide = lue.vide and connu == ""
             # Sans trait à déchiffrer, pas d'IA : le texte tapé (ou imprimé) est déjà exact.

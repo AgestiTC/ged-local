@@ -17,13 +17,16 @@ export interface NoteRemarkable {
   id: string; nom: string; dossier: string | null; type: string; origine: 'tablette' | 'depot'; nb_pages: number
   modifie_tablette: string | null; statut: 'nouvelle' | 'rendue' | 'transcrite' | 'erreur'; erreur: string | null
   suivie: boolean; presente: boolean; document_id: string | null
-  pages_lues: number; pages_corrigees: number; pages_a_revoir: number; rangement: 'boite' | 'range' | null
+  pages_lues: number; pages_corrigees: number; pages_a_revoir: number; pages_a_verifier: number; rangement: 'boite' | 'range' | null
 }
 export interface PageRemarkable {
   numero: number; vide: boolean; lue: boolean; texte: string; texte_brut: string | null; corrigee: boolean
   /** Correction mise de côté : la page a changé sur la tablette depuis. */
   texte_precedent: string | null
   modele: string | null; empreinte: string
+  /** Pourquoi la page est « à vérifier » (deux lectures qui divergent) ; null = rien à signaler, ou déjà vérifiée. */
+  doute: string | null
+  texte_relu: string | null; modele_relu: string | null
 }
 export interface NoteDetail extends NoteRemarkable { pages: PageRemarkable[] }
 export interface ListeRemarkable { notes: NoteRemarkable[]; appareil: AppareilRemarkable | null; synchro_en_cours: boolean }
@@ -42,6 +45,8 @@ export const remarkableApi = {
   /** null = revenir à ce que l'IA a lu. */
   corriger: (id: string, numero: number, texte: string | null) =>
     apiClient.put<{ texte: string; corrigee: boolean }>(`/remarkable/notes/${id}/pages/${numero}`, { texte }).then(r => r.data),
+  /** L'utilisateur a relu la page : la marque « à vérifier » s'en va, le texte ne change pas. */
+  verifiee: (id: string, numero: number) => apiClient.post(`/remarkable/notes/${id}/pages/${numero}/verifiee`).then(r => r.data),
   proposerCorrection: (id: string, numero: number) =>
     apiClient.post<{ job_id: string }>(`/remarkable/notes/${id}/pages/${numero}/proposer-correction`).then(r => r.data.job_id),
   lire: (id: string, tout = false) =>
