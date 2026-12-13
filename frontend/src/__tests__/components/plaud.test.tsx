@@ -130,6 +130,31 @@ describe('fiche', () => {
     expect(hote.querySelector('a[href="/ged?doc=d2"]')).toBeTruthy()
   })
 
+  it('« Voix plus claire » : choix gardé, son branché seulement quand il est demandé', async () => {
+    const noeud = () => ({ connect: vi.fn(), disconnect: vi.fn(), gain: {}, frequency: {}, Q: {}, threshold: {}, ratio: {}, attack: {}, release: {}, knee: {} })
+    const source = noeud(), sortie = {}, fermer = vi.fn()
+    const ouvrirContexte = vi.fn(() => ({ destination: sortie, createBiquadFilter: noeud, createDynamicsCompressor: noeud, createGain: noeud,
+      createMediaElementSource: () => source, resume: vi.fn(), close: fermer }))
+    vi.stubGlobal('AudioContext', function () { return ouvrirContexte() })
+    localStorage.removeItem('plaud-voix-claire')
+    try {
+      await ouvrir()
+      const jouer = () => act(async () => { hote.querySelector('audio')!.dispatchEvent(new Event('play')) })
+      await jouer()
+      expect(ouvrirContexte).not.toHaveBeenCalled()      // éteint : le lecteur du navigateur, intact
+      await cliquer('Voix plus claire')
+      expect(bouton('Voix plus claire').getAttribute('aria-pressed')).toBe('true')
+      expect(localStorage.getItem('plaud-voix-claire')).toBe('1')
+      expect(source.connect.mock.lastCall![0]).not.toBe(sortie)
+      await cliquer('Voix plus claire')
+      expect(source.connect.mock.lastCall![0]).toBe(sortie)
+      await jouer()
+      expect(ouvrirContexte).toHaveBeenCalledTimes(1)    // un lecteur ne se branche qu'une fois
+      await act(async () => { racine.render(<span />) })
+      expect(fermer).toHaveBeenCalledTimes(1)
+    } finally { vi.unstubAllGlobals(); localStorage.removeItem('plaud-voix-claire') }
+  })
+
   it('sans transcription ni Voxtral : le dit, sans bouton qui échouerait', async () => {
     api.lister.mockResolvedValue(liste({ voxtral: false }))
     api.detail.mockResolvedValue({ ...FICHE, transcription: null, origine_texte: null, statut: 'a_transcrire' })

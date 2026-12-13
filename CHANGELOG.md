@@ -6,6 +6,20 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.328.0] — 2026-12-13 — « Voix plus claire » à l'écoute d'une réunion
+
+### Ajouté
+- **Bouton « Voix plus claire »** sous le lecteur d'un enregistrement PLAUD : remonte les voix faibles ou étouffées.
+  Éteint par défaut, retenu par le navigateur. Le fichier et la transcription ne changent pas.
+
+### Choix assumés
+- Le souffle des passages faibles remonte avec la voix. Les aigus absents du fichier ne peuvent pas être recréés.
+
+### Étapes applicatives
+- Aucune.
+
+---
+
 ## [v1.327.0] — 2026-12-13 — Transcrire une réunion PLAUD avec IA GECO
 
 ### Ajouté
