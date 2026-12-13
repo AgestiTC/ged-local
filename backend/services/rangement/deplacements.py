@@ -5,8 +5,9 @@ Règles, chacune pour une raison :
 - **Déplacer, jamais supprimer** : un déplacement est un `os.rename` dans le MÊME partage (même
   montage). Entre deux montages (ex. vers l'autre NAS), `rename` échoue : refusé, jamais « copier
   puis effacer » ici.
-- **Jamais renommer ET déplacer** : le nom ne change que si la place est prise (`nom_(2)`), sinon la
-  GED verrait « supprimé + nouveau » et ré-extrairait le document.
+- **Jamais renommer ET déplacer** : le nom ne change que si la place est prise (`nom_(2)`), ou par un
+  renommage sur place validé. La fiche de la GED suit son fichier dans la même transaction que le journal
+  (`suivre_fiche`), sinon la synchronisation verrait « supprimé + nouveau » et ré-extrairait le document.
 - **Aperçu obligatoire** : un lot n'est que l'aperçu validé ; à l'application, chaque ligne est
   revérifiée sur le disque (source présente, pas un lien, rien hors de l'emplacement).
 - **Un seul journal** : `reorg_moves`, origine `rangement`, une ligne par déplacement, écrite et validée
@@ -38,6 +39,7 @@ from services.rangement.corbeille import CORBEILLE, CORBEILLE_ABSENTE, dossier_c
 from services.rangement.deplacements_smb import Coupure, EcritureRefusee, RangeurSmb, nom_libre_sans_casse
 from services.rangement.depot import Connu, Depot, Emplacement, chemin_enfant
 from services.rangement.erreurs import InventaireRefus, RangementRefuse
+from services.rangement.noms_documents_plan import suivre_fiche
 from services.rangement.plan import dans_le_dossier, normaliser_sous
 from services.rangement.scan import contient
 
@@ -238,6 +240,8 @@ async def _journaliser(db: AsyncSession, lot: PlanLot, op: dict, source: str, de
     p = await db.get(PlanProposition, op["proposition_id"])
     if p is not None:
         p.statut = "rangee"
+    if not op["est_dossier"] and not op.get("suppression"):
+        await suivre_fiche(db, source, destination)   # la GED garde la même fiche (13/12/2026)
     await db.commit()   # chaque déplacement journalisé aussitôt
     if op.get("suppression"):
         # Journal d'activité : qui a mis quoi à la corbeille, et combien (28/11/2026).
@@ -456,6 +460,8 @@ async def annuler(db: AsyncSession, lot: PlanLot, par: str | None, emp: Emplacem
                 erreurs.append(f"NAS injoignable ({exc}) : l'annulation s'arrête ici, à reprendre")
                 break
             m.annule_le, m.annule_par = datetime.now(timezone.utc), par
+            if not m.est_dossier:
+                await suivre_fiche(db, m.chemin_dest, m.chemin_source)
             await db.commit()
     finally:
         if session is not None:

@@ -276,7 +276,7 @@ Pistes retenues, à prioriser/chiffrer avant d'en faire des phases :
       (les épisodes le sont déjà depuis v1.187), **dossier du film compris** (décision du 24/11). Proposé, validé et rangé par Thomas. Plan en 5 étapes :
       [docs/plan-renommage-noms-parlants.md](docs/plan-renommage-noms-parlants.md).
 
-- [ ] **Renommage automatique** des fichiers selon une convention (date, thème, entités IA détectées) — proposition + validation, jamais en écrasant l'original sans confirmation
+- [x] **Renommage automatique** des fichiers selon une convention (date, émetteur, objet lus par l'IA locale) — proposition + validation, jamais en écrasant l'original *(rang 6, livré v1.322.1, 13/12/2026 : documents au nom qui ne dit rien ; décisions N1 à N5 dans [docs/plan-noms-documents.md](docs/plan-noms-documents.md))*. Reste, si l'usage le montre utile : une lecture automatique la nuit des nouveaux documents mal nommés.
 
 ---
 

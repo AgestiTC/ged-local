@@ -21,6 +21,7 @@ from services.rangement import plan as plan_classement
 from services.rangement import sagas as sagas_films
 from services.rangement.depot import Depot
 from services.rangement.erreurs import InventaireRefus
+from services.rangement.noms_documents import nom_corrige
 from services.rangement.service import depot_de_requete as obtenir_depot
 
 log = get_logger(__name__)
@@ -414,6 +415,7 @@ async def lister_propositions(emplacement_id: int, statut: str | None = None,
 class Decision(BaseModel):
     statut: str
     destination: str | None = None
+    nouveau_nom: str | None = Field(default=None, max_length=300)   # le nom d'un document, corrigé à la main
 
 
 @router.post("/plan/propositions/{proposition_id}/decision")
@@ -425,8 +427,13 @@ async def decider_proposition(proposition_id: int, corps: Decision, db: AsyncSes
     emp = await depot.emplacement(p.emplacement_id)
     partage = plan_classement.partage_de(emp) if emp is not None else None
     try:
+        if corps.nouveau_nom is not None and emp is not None:
+            dossier, _, actuel = p.chemin.rpartition("/")
+            voulu = nom_corrige(corps.nouveau_nom, actuel).casefold()
+            if voulu != actuel.casefold() and voulu in {n.casefold() for n in await depot.enfants(emp.id, dossier)}:
+                raise ValueError("Ce nom est déjà pris dans le même dossier.")
         await plan_classement.decider(db, p, corps.statut, audit.auteur_courant(), corps.destination, partage,
-                                      corbeille.corbeille_refusee(emp))
+                                      corbeille.corbeille_refusee(emp), corps.nouveau_nom)
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc
     return _proposition_json(p)
@@ -481,23 +488,50 @@ async def calculer_noms_parlants(emplacement_id: int, depot: Depot = Depends(obt
     return {"job_id": job_id, "statut": "demarre"}
 
 
+@router.post("/plan/noms-documents/{emplacement_id}", status_code=202)
+async def calculer_noms_documents(emplacement_id: int, sous: str | None = None, depot: Depot = Depends(obtenir_depot),
+                                  db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
+    """Propose un nom (« 2026-11-12_EDF_facture-electricite.pdf ») aux documents dont le nom ne dit rien, lus par
+    l'IA locale. `sous` : seulement ce dossier. Tâche du worker ; rien n'est renommé sans validation."""
+    if await depot.emplacement(emplacement_id) is None:
+        raise HTTPException(404, "Emplacement inconnu.")
+    try:
+        sous = plan_classement.normaliser_sous(sous)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    from models.job import Job
+    for jid, params in (await db.execute(_select(Job.id, Job.parametres).where(
+            Job.type == "plan_noms_documents", Job.statut == "pending"))).all():
+        params = params or {}
+        if params.get("emplacement_id") == emplacement_id and params.get("sous") == sous:
+            return {"job_id": str(jid), "statut": "deja_en_file"}
+    job_id = await job_worker.enqueue(db, "plan_noms_documents", {
+        "emplacement_id": emplacement_id, "sous": sous, "cible": f"emplacement:{emplacement_id}"})
+    await db.commit()
+    return {"job_id": job_id, "statut": "demarre"}
+
+
 @router.post("/plan/renommages/valider")
 async def valider_renommages(emplacement_id: int, serie: str | None = None, rubrique: str | None = None,
-                             db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
+                             dossier: str | None = None, db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
     """Valide d'un coup les RENOMMAGES d'épisodes encore ouverts — ceux d'une série
     (`<rubrique>/<série>/…`, casse ignorée) ou tous. Ils n'ont pas de règle : sans ça, un clic par fichier.
     `rubrique` (09/12/2026) : les NOMS PARLANTS d'une rubrique de films (dossiers et fichiers) ; sans elle,
-    ils ne sont jamais validés par ce bouton, qui reste celui des épisodes."""
+    ils ne sont jamais validés par ce bouton, qui reste celui des épisodes. `dossier` (13/12/2026) : les NOMS DE DOCUMENTS posés dans ce dossier."""
     q = _select(PlanProposition).where(
         PlanProposition.emplacement_id == emplacement_id, PlanProposition.nouveau_nom.is_not(None),
         PlanProposition.statut == "proposee")
-    if rubrique is not None:
+    if dossier is not None:
+        props = [p for p in (await db.execute(q.where(PlanProposition.par == "document"))).scalars().all()
+                 if p.chemin.rpartition("/")[0] == dossier]
+        serie = None
+    elif rubrique is not None:
         props = [p for p in (await db.execute(q.where(PlanProposition.par == "parlant"))).scalars().all()
                  if p.chemin.split("/", 1)[0].casefold() == rubrique.casefold()]
         serie = None
     else:
         props = [p for p in (await db.execute(q.where(PlanProposition.est_dossier.is_(False)))).scalars().all()
-                 if p.par != "parlant"]
+                 if p.par not in plan_classement.PAR_NOMS]
     if serie is not None:
         cible = serie.casefold()
         props = [p for p in props if len(p.chemin.split("/")) > 2 and p.chemin.split("/")[1].casefold() == cible]

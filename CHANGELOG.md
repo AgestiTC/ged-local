@@ -6,6 +6,27 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.322.1] — 2026-12-13 — Un nom pour les documents qui n'en ont pas
+
+> Le tag v1.322.0 est vide : posé par erreur avant la fusion, jamais déployé.
+
+### Ajouté
+- **Rangement › Plan, bouton « Noms des documents (IA) »** : `SCAN_0001.pdf` →
+  `2026-11-12_EDF_facture-electricite.pdf`. L'IA locale lit la date, l'émetteur et l'objet dans le texte que la GED
+  a déjà. Ce sont des propositions : valider, **corriger le nom** ou garder l'ancien, puis ranger par lot (annulable).
+- Seuls les noms qui **ne disent rien** sont visés (numéro de scanner, horodatage, « document (3) ») ; un nom choisi
+  à la main n'est jamais touché. 200 documents par passage, dossier au choix.
+- **L'IA n'est pas crue sur parole** : une date ou un émetteur absents du texte sont retirés du nom ; sans rien de
+  sûr, le document est « à nommer à la main ».
+- Paramètres › Rangement : règle « Documents » et son format. Rangement › Carte compte ces documents mal nommés.
+
+### Corrigé
+- **Un fichier renommé ou déplacé par un lot garde sa fiche dans la GED** (étiquettes, corrections, partages), et la
+  retrouve à l'annulation. Avant, un fichier renommé passait pour « disparu + nouveau » et repartait de zéro.
+
+### Étapes applicatives
+- Rien n'est lancé tout seul : choisir un petit dossier dans Rangement › Plan, puis « Noms des documents (IA) ».
+
 ## [v1.321.1] — 2026-12-13 — « Relancer » ré-extrait vraiment un document déposé
 
 ### Corrigé

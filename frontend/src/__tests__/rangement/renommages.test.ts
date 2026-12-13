@@ -26,6 +26,18 @@ describe('renommages du plan', () => {
     expect(parRubrique).toEqual([['Dessins Animes', 1], ['Films', 2]])
   })
 
+  it('met les noms de documents à part, par dossier', () => {
+    const r = regrouperRenommages([
+      prop('Tom/Papiers/SCAN_0001.pdf', '2026-11-12_EDF_facture.pdf', 'document'),
+      prop('Tom/Papiers/scan2.pdf', 'b.pdf', 'document'),
+      prop('SCAN_0009.pdf', 'c.pdf', 'document'),
+      prop('Tom/Papiers/scan3.pdf', 'd.pdf', 'document', 'validee'),
+      prop('Tom/Papiers/scan4.pdf', null, 'document', 'sans_place'),
+    ])
+    expect(r).toEqual({ parSerie: [], parRubrique: [], parDossier: [['', 1], ['Tom/Papiers', 2]] })
+    expect(cible(prop('a/SCAN.pdf', 'x.pdf', 'document'))).toBe('Renommer en « x.pdf »')
+  })
+
   it("annonce un nom parlant autrement qu'un titre d'épisode", () => {
     expect(cible(prop('Films/z.mkv', 'Zootopie (2016).mkv', 'parlant'))).toBe('Renommer en « Zootopie (2016).mkv »')
     expect(cible(prop('Series/Dark/S01/d1.mkv', 'Dark - S01E01.mkv', 'plex'))).toBe('Dark - S01E01.mkv (renommé sur place)')

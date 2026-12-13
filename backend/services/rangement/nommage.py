@@ -9,6 +9,8 @@ Médiathèque sert déjà :
 - **Épisodes de séries** : `Série - S01E01 - Titre.ext` (titre facultatif) — celui du Rangement ;
 - **Films** : `Titre (Année).ext`, ou `Titre.ext` si l'année n'est pas voulue ;
 - **Musique** : `01 - Titre.ext` (dans `Artiste/Album/`), ou `Artiste - Titre.ext` ;
+- **Documents** : `AAAA-MM-JJ_Emetteur_objet.pdf`, la convention des scans (ou la même, avec des espaces).
+  Seul un nom qui ne dit RIEN (`SCAN_0001`, « document (3) ») est en défaut, pas un nom d'une autre forme ;
 - **Photos** : `AAAA-MM-JJ …` — ÉTEINTE par défaut (un téléphone nomme `IMG_1234.jpg`) ;
 - **Défauts communs** (tous fichiers) : marque de copie, espaces en trop, nom trop long, et pour les
   vidéos et la musique, points ou « _ » à la place des espaces et étiquettes techniques (1080p, x264…).
@@ -27,6 +29,7 @@ from dataclasses import dataclass, field
 
 from services.rangement.carte import famille
 from services.rangement.noms import a_des_etiquettes
+from services.rangement.noms_documents import EXTENSIONS as EXTENSIONS_DOCUMENTS, vise
 
 CLE_CONFIG = "rangement_nommage"
 
@@ -57,6 +60,11 @@ CATEGORIES: tuple[Categorie, ...] = (
     Categorie("musique", "Musique", "Fichiers audio.",
               (Format("piste_titre", "01 - Titre", "01 - Bohemian Rhapsody.flac"),
                Format("artiste_titre", "Artiste - Titre", "Queen - Bohemian Rhapsody.flac"))),
+    Categorie("documents", "Documents",
+              "PDF, Word, Excel, PowerPoint… dont le nom ne dit rien (« SCAN_0001 », « document (3) »). Un nom choisi à la "
+              "main n'est jamais visé. Le format est celui des noms proposés par l'IA dans Rangement › Plan.",
+              (Format("scan", "Date_Émetteur_objet", "2026-11-12_EDF_facture-electricite.pdf"),
+               Format("lisible", "Date - Émetteur - Objet", "2026-11-12 - EDF - Facture d'électricité.pdf"))),
     Categorie("photos", "Photos", "Images (hors jaquettes des films et séries).",
               (Format("date", "AAAA-MM-JJ …", "2024-07-14 Feu d'artifice.jpg"),), actif_par_defaut=False),
     Categorie("defauts", "Défauts communs", "Tous les fichiers : copies, espaces, longueur ; vidéos et musique : "
@@ -71,6 +79,7 @@ RAISONS: dict[str, str] = {
     "film_annee": "Film sans « (Année) »",
     "musique_piste": "Piste sans numéro « 01 - Titre »",
     "musique_artiste": "Piste hors format « Artiste - Titre »",
+    "document_vague": "Document au nom qui ne dit rien (« SCAN_0001 »)",
     "photo_date": "Photo sans date « AAAA-MM-JJ » en tête",
     "separateurs": "Points ou « _ » à la place des espaces",
     "etiquettes": "Étiquettes techniques (1080p, x264, MULTi…)",
@@ -160,7 +169,7 @@ def lire() -> dict[str, Regle]:
 # Diagnostic d'un fichier                                                      #
 # --------------------------------------------------------------------------- #
 def categorie_de(chemin: str, rubriques_series: frozenset[str] = RUBRIQUES_SERIES) -> str | None:
-    """La catégorie d'un fichier (`episodes`, `films`, `musique`, `photos`), `autre`, ou None s'il
+    """La catégorie d'un fichier (`episodes`, `films`, `musique`, `documents`, `photos`), `autre`, ou None s'il
     n'est pas analysé (fichier système, dossier caché, compagnon ou jaquette d'un épisode ou d'un film)."""
     morceaux = chemin.split("/")
     nom = morceaux[-1]
@@ -182,7 +191,7 @@ def categorie_de(chemin: str, rubriques_series: frozenset[str] = RUBRIQUES_SERIE
         return None if sous_media else "photos"
     if ext in _COMPAGNONS and sous_media:
         return None
-    return "autre"
+    return "documents" if ext in EXTENSIONS_DOCUMENTS else "autre"
 
 
 def raisons(chemin: str, regles: dict[str, Regle], rubriques_series: frozenset[str] = RUBRIQUES_SERIES
@@ -204,6 +213,8 @@ def raisons(chemin: str, regles: dict[str, Regle], rubriques_series: frozenset[s
             sortie.append("musique_piste")
         elif cat == "musique" and r.format == "artiste_titre" and not _ARTISTE.match(tige):
             sortie.append("musique_artiste")
+        elif cat == "documents" and vise(nom):
+            sortie.append("document_vague")
         elif cat == "photos" and not _PHOTO.match(tige):
             sortie.append("photo_date")
     d = regles.get("defauts")
