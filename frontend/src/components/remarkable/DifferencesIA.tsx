@@ -10,8 +10,9 @@ import { appliquer, comparer } from '../../utils/differences'
 // Un changement d'espaces ou de saut de ligne ne se verrait pas : on l'écrit.
 const visible = (t: string) => (t.trim() ? t : t.replace(/\n/g, '↵').replace(/ /g, '␣'))
 
-export default function DifferencesIA({ avant, propose, onAppliquer, onFermer }: {
-  avant: string; propose: string; onAppliquer: (texte: string) => void; onFermer: () => void
+export default function DifferencesIA({ avant, propose, seconde = false, onAppliquer, onFermer }: {
+  /** `seconde` : `propose` est l'autre lecture de la page, pas une correction. */
+  avant: string; propose: string; seconde?: boolean; onAppliquer: (texte: string) => void; onFermer: () => void
 }) {
   const morceaux = useMemo(() => comparer(avant, propose), [avant, propose])
   const rangs = useMemo(() => morceaux.flatMap((m, i) => (m.type === 'change' ? [i] : [])), [morceaux])
@@ -21,7 +22,7 @@ export default function DifferencesIA({ avant, propose, onAppliquer, onFermer }:
   if (!rangs.length) {
     return (
       <div className="border border-emerald-200 bg-emerald-50 rounded-lg p-3 text-sm flex items-center justify-between gap-2">
-        <span>L'IA n'a rien à corriger sur cette page.</span>
+        <span>{seconde ? 'Les deux lectures sont identiques.' : "L'IA n'a rien à corriger sur cette page."}</span>
         <button type="button" onClick={onFermer} className="text-xs px-2 py-1 rounded border border-gray-300 bg-white">Fermer</button>
       </div>
     )
@@ -29,7 +30,9 @@ export default function DifferencesIA({ avant, propose, onAppliquer, onFermer }:
   return (
     <div className="border border-violet-200 rounded-lg bg-white flex flex-col min-h-0">
       <div className="px-3 py-2 border-b border-violet-100 text-xs text-gray-600 flex flex-wrap items-center gap-2">
-        <span className="flex-1 min-w-[12rem]">{rangs.length} correction(s) proposée(s). Clique celles que tu acceptes.</span>
+        <span className="flex-1 min-w-[12rem]">{seconde
+          ? `${rangs.length} différence(s) avec la seconde lecture. Clique celles où elle a raison.`
+          : `${rangs.length} correction(s) proposée(s). Clique celles que tu acceptes.`}</span>
         <button type="button" onClick={() => setOk(new Set(rangs))} className="underline">Tout accepter</button>
         {ok.size > 0 && <button type="button" onClick={() => setOk(new Set())} className="underline">Tout refuser</button>}
       </div>

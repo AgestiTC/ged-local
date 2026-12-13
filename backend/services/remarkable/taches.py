@@ -4,10 +4,11 @@ Les tâches reMarkable — synchronisation, transcription, correction (docs/plan
 - `remarkable_synchro` (io) : liste la tablette, copie ce qui a changé, dessine, met la lecture en file ;
 - `remarkable_transcription` (gpu, lot) : lit les pages à lire, enregistrées UNE PAR UNE ;
   `remarkable_lecture_directe` : la même, demandée à l'écran pour une note ;
+- `remarkable_relecture` (gpu, lot ; `relecture.py`) : un second modèle contrôle les pages lues ;
 - `remarkable_correction` (gpu) : propose une correction d'une page, sans rien écrire dans la note.
 
 Le planificateur passe chaque minute : synchro due et tablette RÉVEILLÉE (une tablette en veille ne crée
-pas de tâche), fiche GED mise à jour deux minutes après la dernière correction, lectures à reprendre.
+pas de tâche), fiche GED mise à jour deux minutes après la dernière correction, lectures à reprendre, notes à contrôler.
 """
 
 from __future__ import annotations
@@ -28,7 +29,7 @@ from logger import get_logger
 from models.remarkable import RemarkableAppareil, RemarkableNote, RemarkablePage
 from services import classement_echecs, crypto
 from services.job_worker import JobContext, register
-from services.remarkable import lecture, notes, rendu, tablette, traits, xochitl
+from services.remarkable import lecture, notes, relecture, rendu, tablette, traits, xochitl
 
 log = get_logger(__name__)
 
@@ -316,6 +317,7 @@ async def planifier() -> None:
                 RemarkableNote.updated_at < quand - DELAI_REPRISE).limit(50))).scalars().all():
             if await demander_lecture(db, note):
                 note.updated_at = quand   # prochaine reprise dans une demi-heure, pas à chaque minute
+        await relecture.planifier(db, quand)
         app = (await db.execute(select(RemarkableAppareil).where(RemarkableAppareil.actif.is_(True)).limit(1))).scalars().first()
         due = (app is not None and app.secret_chiffre and app.intervalle_minutes > 0
                and not (app.dernier_etat or "").startswith("erreur")   # mot de passe refusé : on n'insiste pas

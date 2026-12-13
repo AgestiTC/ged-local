@@ -14,6 +14,7 @@ const bouton = 'flex items-center gap-1 text-xs px-2 py-1.5 rounded-md border bo
 
 function suffixe(p: PageRemarkable): string {
   if (p.texte_precedent !== null) return ' — à revoir'
+  if (p.doute) return ' — à vérifier'
   if (p.corrigee) return ' — corrigée'
   if (p.vide) return ' — vide'
   return p.lue ? '' : ' — pas lue'

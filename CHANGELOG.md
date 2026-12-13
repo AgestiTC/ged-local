@@ -6,6 +6,25 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.324.0] — 2026-12-13 — reMarkable : les pages « à vérifier »
+
+### Ajouté
+- **Chaque page lue est contrôlée par un second modèle local** (celui des rapports s’il voit les images, sinon un autre modèle de vision installé). Si les deux
+  lectures s'accordent sur moins de 80 % des mots, ou si un nombre n'est pas lu pareil, la page est marquée
+  **« à vérifier »**, avec la raison, dans la liste et dans la note.
+- On voit la seconde lecture, on en reprend les bons mots un par un, puis **« C'est vérifié »** retire la marque.
+- Les notes déjà lues sont contrôlées aussi, en tâche de fond.
+
+### Pourquoi
+- Mesuré le 13/12/2026 sur 21 pages fictives : devant une page illisible, `qwen2.5vl:7b` invente un texte plausible sans
+  `[?]`. Deux modèles n'inventent pas la même chose : 93 % d'accord ou plus sur les pages bien lues, 48 % au plus sur
+  les autres.
+
+### Choix assumés
+- La lecture n'est jamais modifiée toute seule, et corriger ne vaut pas vérifier. Une page corrigée avant le contrôle
+  n'est pas contrôlée. Tout reste local : GECO n'est pas utilisée.
+- Deux modèles peuvent se tromper pareil : l'absence de marque n'est pas une garantie.
+
 ## [v1.323.0] — 2026-12-13 — Les notes de la reMarkable dans Matothèque
 
 ### Ajouté

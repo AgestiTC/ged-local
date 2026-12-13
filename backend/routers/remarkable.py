@@ -10,6 +10,7 @@ Router reMarkable — /api/remarkable (administrateur seulement : ce sont ses ca
   GET  /remarkable/notes/{id}/pages/{n}/image    la page manuscrite
   PUT  /remarkable/notes/{id}/pages/{n}          corriger la transcription (enregistrement automatique)
   POST /remarkable/notes/{id}/pages/{n}/proposer-correction   tâche, rien n'est écrit
+  POST /remarkable/notes/{id}/pages/{n}/verifiee  retirer la marque « à vérifier »
   POST /remarkable/notes/{id}/lire               lire maintenant (ou tout relire)
   POST /remarkable/notes/{id}/ranger             l'envoyer dans la boîte à scans (proposition de l'IA)
 
@@ -201,14 +202,15 @@ async def deposer(fichier: UploadFile = File(...), db: AsyncSession = Depends(ge
 # ─── Les notes ───────────────────────────────────────────────────────────────────────────────────────
 
 async def _compteurs(db: AsyncSession, ids: list | None = None) -> dict:
-    """{note_id: (pages lues, pages corrigées, pages à revoir)}."""
+    """{note_id: (pages lues, pages corrigées, pages à revoir, pages à vérifier)}."""
     q = select(RemarkablePage.note_id,
                func.sum(case((RemarkablePage.texte_brut.is_not(None), 1), else_=0)),
                func.sum(case((RemarkablePage.texte_corrige.is_not(None), 1), else_=0)),
-               func.sum(case((RemarkablePage.texte_precedent.is_not(None), 1), else_=0))).group_by(RemarkablePage.note_id)
+               func.sum(case((RemarkablePage.texte_precedent.is_not(None), 1), else_=0)),
+               func.sum(case((RemarkablePage.doute.is_not(None), 1), else_=0))).group_by(RemarkablePage.note_id)
     if ids is not None:
         q = q.where(RemarkablePage.note_id.in_(ids))
-    return {n: (int(a or 0), int(b or 0), int(c or 0)) for n, a, b, c in (await db.execute(q)).all()}
+    return {n: tuple(int(x or 0) for x in c) for n, *c in (await db.execute(q)).all()}
 
 
 async def _ranges(db: AsyncSession, docs: list) -> dict:
@@ -228,7 +230,8 @@ def _note_dict(n: RemarkableNote, compte: tuple, rangement: str | None) -> dict:
     return {"id": str(n.id), "nom": n.nom, "dossier": n.dossier, "type": n.type, "origine": n.origine, "nb_pages": n.nb_pages,
             "modifie_tablette": _iso(n.modifie_tablette), "statut": n.statut, "erreur": n.erreur, "suivie": n.suivie,
             "presente": n.presente, "document_id": str(n.document_id) if n.document_id else None,
-            "pages_lues": compte[0], "pages_corrigees": compte[1], "pages_a_revoir": compte[2], "rangement": rangement}
+            "pages_lues": compte[0], "pages_corrigees": compte[1], "pages_a_revoir": compte[2],
+            "pages_a_verifier": compte[3], "rangement": rangement}
 
 
 @router.get("/notes")
@@ -237,7 +240,7 @@ async def lister(db: AsyncSession = Depends(get_db)) -> dict:
         RemarkableNote.dossier, RemarkableNote.modifie_tablette.desc().nullslast(), RemarkableNote.nom))).scalars().all()
     comptes = await _compteurs(db)
     ranges = await _ranges(db, [n.document_id for n in liste if n.document_id])
-    return {"notes": [_note_dict(n, comptes.get(n.id, (0, 0, 0)), ranges.get(n.document_id)) for n in liste],
+    return {"notes": [_note_dict(n, comptes.get(n.id, (0, 0, 0, 0)), ranges.get(n.document_id)) for n in liste],
             **_appareil_dict(await _appareil(db)), "synchro_en_cours": await taches.en_file(db, ("remarkable_synchro",))}
 
 
@@ -247,10 +250,11 @@ async def detail(note_id: str, db: AsyncSession = Depends(get_db)) -> dict:
     pages = await notes.pages_de(db, n.id)
     comptes = await _compteurs(db, [n.id])
     ranges = await _ranges(db, [n.document_id] if n.document_id else [])
-    return {**_note_dict(n, comptes.get(n.id, (0, 0, 0)), ranges.get(n.document_id)),
+    return {**_note_dict(n, comptes.get(n.id, (0, 0, 0, 0)), ranges.get(n.document_id)),
             "pages": [{"numero": p.numero, "vide": p.vide, "lue": p.texte_brut is not None, "texte": p.texte,
                        "texte_brut": p.texte_brut, "corrigee": p.texte_corrige is not None,
-                       "texte_precedent": p.texte_precedent, "modele": p.modele, "empreinte": (p.empreinte or "")[:12]}
+                       "texte_precedent": p.texte_precedent, "modele": p.modele,
+                       "doute": p.doute, "texte_relu": p.texte_relu, "modele_relu": p.modele_relu, "empreinte": (p.empreinte or "")[:12]}
                       for p in pages]}
 
 
@@ -301,6 +305,14 @@ async def corriger(note_id: str, numero: int, body: TexteIn, db: AsyncSession = 
     return {"texte": p.texte, "corrigee": p.texte_corrige is not None}
 
 
+@router.post("/notes/{note_id}/pages/{numero}/verifiee")
+async def verifiee(note_id: str, numero: int, db: AsyncSession = Depends(get_db)) -> dict:
+    """L'utilisateur a relu la page : la marque « à vérifier » s'en va. Le texte n'est pas touché."""
+    (await _page(db, note_id, numero)).doute = None
+    await db.flush()
+    return {"doute": None}
+
+
 @router.post("/notes/{note_id}/pages/{numero}/proposer-correction", status_code=202)
 async def proposer_correction(note_id: str, numero: int, db: AsyncSession = Depends(get_db)) -> dict:
     from services import job_worker
@@ -323,6 +335,7 @@ async def lire(note_id: str, body: LireIn, db: AsyncSession = Depends(get_db)) -
             if p.texte_corrige is not None:
                 p.texte_precedent = p.texte_corrige
             p.texte_brut = p.texte_corrige = p.modele = None
+            p.oublier_relecture()
         a_lire += p.texte_brut is None
     if not a_lire and n.statut == "transcrite":
         return {"job_id": None, "message": "Toutes les pages sont déjà lues."}

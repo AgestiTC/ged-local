@@ -40,6 +40,7 @@ const LABEL: Record<string, string> = {
   remarkable_transcription: 'Lecture d’une note',
   remarkable_lecture_directe: 'Lecture d’une note',
   remarkable_correction: 'Correction d’une note',
+  remarkable_relecture: 'Contrôle d’une note',
   demo: 'Démo',
 }
 const lab = (t: string) => LABEL[t] ?? t

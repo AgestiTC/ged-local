@@ -446,6 +446,7 @@ une proposition de dossier par l'IA. Réglage dans Paramètres › **Intégratio
 - [x] **Étape 2 — Client de la tablette** (transport injectable, fausse tablette pour les tests, lecture seule)
 - [x] **Étape 3 — Rendu des pages** (`.rm` v6 → PDF pour la GED + PNG pour la vision, `rmscene`/`rmc` épinglés)
 - [x] **Étape 4 — Transcription manuscrite** (usage `transcription_manuscrit`, Markdown, `[?]` sur l'illisible)
+- [x] **Pages « à vérifier »** (v1.324.0) : contrôle par un second modèle local, l'utilisateur tranche
 - [x] **Étape 5 — Menu REMARKABLE** (arborescence, statuts, vue côte à côte manuscrit | transcription)
 - [x] **Étape 6 — Correction de la note** (enregistrement auto, différences IA à accepter, brut conservé)
 - [x] **Étape 7 — Ranger la note** (IA propose dossier, nom et tags ; déplacement par `deplacements.py`) — fait par la boîte à scans

@@ -105,6 +105,16 @@ class ModelesMixin:
         return repo, tag
 
 
+    async def voit_les_images(self, name: str) -> bool:
+        """Le modèle accepte-t-il des images (`capabilities` d'Ollama) ? Un modèle de texte les ignore sans le dire."""
+        async with self._get_client() as client:
+            response = await client.post("/api/show", json={"model": name})
+        if response.status_code == 404:
+            return False
+        response.raise_for_status()
+        return "vision" in (response.json().get("capabilities") or [])
+
+
     async def check_update(self, name: str, local_digest: str) -> bool | str:
         """
         Compare le digest local au manifest du registre Ollama.

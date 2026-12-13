@@ -66,3 +66,16 @@ export function comparer(avant: string, apres: string): Morceau[] {
 export function appliquer(morceaux: Morceau[], acceptees: ReadonlySet<number>): string {
   return morceaux.map((m, i) => (m.type === 'egal' ? m.texte : acceptees.has(i) ? m.apres : m.avant)).join('')
 }
+
+/**
+ * La seconde lecture d'une page, mise en forme comme la première : un modèle ajoute volontiers tirets, gras et
+ * apostrophes courbes. Sans ça, ces différences-là noient les mots lus autrement.
+ */
+export function commeLaPremiere(seconde: string, premiere: string): string {
+  let t = seconde.replace(/^[ \t]+/gm, '')
+  if (!premiere.includes('’')) t = t.replace(/’/g, "'")
+  if (!premiere.includes('**')) t = t.replace(/\*\*/g, '')
+  if (!/^\s*[-*] /m.test(premiere)) t = t.replace(/^[-*] (?:\[[ x]\] )?/gm, '')
+  if (!/^\s*#/m.test(premiere)) t = t.replace(/^#+ /gm, '')
+  return t
+}

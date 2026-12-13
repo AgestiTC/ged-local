@@ -18,7 +18,7 @@ from models.job import Job
 from models.remarkable import RemarkableAppareil, RemarkableNote
 from models.scan import Scan
 from services import classement_echecs, crypto, runtime_config
-from services.remarkable import lecture, notes, rendu, tablette, taches, traits, xochitl
+from services.remarkable import lecture, notes, relecture, rendu, tablette, taches, traits, xochitl
 from tests.fausse_tablette import CARNET, DOSSIER, LIVRE, VIEUX, FausseTablette, page_v5, page_v6, zigzag
 
 
@@ -26,6 +26,7 @@ from tests.fausse_tablette import CARNET, DOSSIER, LIVRE, VIEUX, FausseTablette,
 async def base(test_engine, db_session, tmp_path, monkeypatch):
     fabrique = async_sessionmaker(test_engine, class_=AsyncSession, expire_on_commit=False)
     monkeypatch.setattr(taches, "AsyncSessionLocal", fabrique)
+    monkeypatch.setattr(relecture, "AsyncSessionLocal", fabrique)
     monkeypatch.setattr(get_settings(), "storage_uploads", str(tmp_path))
     return db_session
 
@@ -362,6 +363,156 @@ async def test_correction_qui_reecrit_est_ecartee(monkeypatch):
     reponse["t"] = "Voici un résumé : il faut organiser des travaux de plomberie prochainement."
     with pytest.raises(lecture.LectureImpossible, match="réécrit"):
         await lecture.proposer_correction("Réunon mardi avec le plombler")
+
+
+# ─── Contrôle par un second modèle : « à vérifier » ─────────────────────────────────────────────────
+
+@pytest.mark.parametrize("a, b, doute", [
+    ("# Réunion\n- appeler le plombier\n- 1 376,50 €", "Reunion\n* Appeler le plombier\n* 1376,50 €", None),   # mise en forme, accents
+    ("- planter\n- arroser", "1. planter\n2. arroser", None),                                      # liste numérotée d'office
+    ("Le mur nord, contrat 71-49483, est vu", "Le mur nord, contrat 71-49983, est vu", "49483"),     # relevé au banc du 13/12
+    ("faire le ménage, pratiquer le yoga", "Cours : force et masse, grandeur vectorielle", "% des mots"),   # inventé
+    ("", "Réunion mardi", "aucun texte"), ("", "", None), ("[?]", "", None),
+])
+def test_comparer_les_deux_lectures(a, b, doute):
+    vu = relecture.comparer(a, b)
+    assert vu is None if doute is None else doute in (vu or "")
+
+
+async def _controler(db, note, lecteur, choisir) -> dict:
+    await db.commit()   # SQLite en mémoire : une seule connexion, à rendre avant la tâche
+    return await relecture.relire(note.id, lecteur, choisir)
+
+
+async def _second(premier):
+    assert premier == "vision:test"
+    return "second:test"
+
+
+async def test_page_douteuse_marquee_sans_toucher_au_texte_puis_verifiee(base, client):
+    t = FausseTablette()
+    t.note(CARNET, "Journal", [page_v5([zigzag()]), page_v5([zigzag(500)])])
+    note = await _transcrite(base, t)
+    lectures = iter(["Réunion mardi : appeler le plombier", "Rome 3, reine Margot"])
+
+    async def relit(png, modele):
+        assert png.startswith(b"\x89PNG") and modele == "second:test"
+        return next(lectures)
+
+    assert (await _controler(base, note, relit, _second))["a_verifier"] == 1
+    bonne, mauvaise = await _pages(base, note)
+    assert (bonne.doute, bonne.modele_relu) == (None, "second:test") and bonne.relue_le
+    assert mauvaise.doute and mauvaise.texte_relu == "Rome 3, reine Margot" and mauvaise.texte.startswith("Réunion mardi")
+    assert (await _controler(base, note, relit, _second))["relues"] == 0, "contrôlée une seule fois"
+
+    url = f"/api/remarkable/notes/{note.id}"
+    assert (await client.get("/api/remarkable/notes")).json()["notes"][0]["pages_a_verifier"] == 1
+    await client.put(f"{url}/pages/2", json={"texte": "Réunion jeudi"})
+    p = (await client.get(url)).json()["pages"][1]
+    assert p["doute"] and p["texte_relu"], "corriger ne vaut pas vérifier"
+    await client.post(f"{url}/pages/2/verifiee")
+    d = (await client.get(url)).json()
+    assert (d["pages_a_verifier"], d["pages"][1]["doute"], d["pages"][1]["texte"]) == (0, None, "Réunion jeudi")
+
+
+async def test_une_page_changee_ou_relue_est_a_controler_de_nouveau(base, client):
+    t = FausseTablette()
+    t.note(CARNET, "Journal", [page_v5([zigzag()])])
+    note = await _transcrite(base, t)
+
+    async def relit(png, modele):
+        return "tout autre chose"
+
+    await _controler(base, note, relit, _second)
+    t.note(CARNET, "Journal", [page_v5([zigzag(800)])], modifie=1_770_000_000_000)
+    await taches.copier_notes(base, t)
+    (p,) = await _pages(base, note)
+    assert (p.doute, p.texte_relu, p.relue_le) == (None, None, None)
+    await taches.transcrire(note.id, lecteur=_lecteur)
+    await _controler(base, note, relit, _second)
+    (p,) = await _pages(base, note)
+    assert p.doute
+    await client.post(f"/api/remarkable/notes/{note.id}/lire", json={"tout": True})
+    (p,) = await _pages(base, note)
+    assert (p.doute, p.relue_le) == (None, None)
+
+
+async def test_controle_ignore_le_texte_imprime_et_les_pages_corrigees(base):
+    t = FausseTablette()
+    t.note(LIVRE, "Notice", [page_v5([zigzag()])], genre="pdf", pdf=_pdf("Notice du four : 180 degres, chaleur tournante"))
+    await taches.copier_notes(base, t)
+    note = await _note(base, LIVRE)
+    note.suivie = True
+    await base.commit()
+    await taches.copier_notes(base, t)
+    await taches.transcrire(note.id, lecteur=_lecteur)
+
+    async def relit(png, modele):
+        return "Réunion mardi\n- appeler le plombier"
+
+    await _controler(base, note, relit, _second)
+    (p,) = await _pages(base, note)
+    assert "**Annotations**" in p.texte_brut and p.relue_le and p.doute is None
+    p.oublier_relecture()
+    p.texte_corrige = "corrigé à la main"
+    await base.commit()
+    assert (await _controler(base, note, relit, _second))["relues"] == 0
+
+
+async def test_sans_second_modele_et_ia_occupee(base):
+    t = FausseTablette()
+    t.note(CARNET, "Journal", [page_v5([zigzag()])])
+    note = await _transcrite(base, t)
+
+    async def occupe(png, modele):
+        raise classement_echecs.EchecPassager("HTTP 504")
+
+    with pytest.raises(classement_echecs.EchecPassager):
+        await _controler(base, note, occupe, _second)
+    (p,) = await _pages(base, note)
+    assert p.relue_le is None and (await _note(base)).statut == "transcrite"
+
+    async def aucun(premier):
+        return None
+
+    assert "Pas de second modèle" in (await _controler(base, note, occupe, aucun))["message"]
+    (p,) = await _pages(base, note)
+    assert p.relue_le and p.modele_relu is None and p.doute is None
+
+
+async def test_planifier_le_controle_une_fois_et_attendre_apres_un_echec(base):
+    t = FausseTablette()
+    t.note(CARNET, "Journal", [page_v5([zigzag()])])
+    await _transcrite(base, t)
+    assert await relecture.planifier(base, taches.maintenant()) == 1
+    assert await relecture.planifier(base, taches.maintenant()) == 0, "déjà en file"
+    job = (await base.execute(select(Job).where(Job.type == relecture.TYPE))).scalars().one()
+    job.statut = "failed"
+    await base.commit()
+    assert await relecture.planifier(base, taches.maintenant()) == 0
+    assert await relecture.planifier(base, taches.maintenant() + 2 * relecture.DELAI_APRES_ECHEC) == 1
+
+
+async def test_second_lecteur_local_different_et_qui_voit(monkeypatch):
+    voient = {"ministral", "enorme", "autre"}
+
+    class FauxOllama:
+        async def list_models_detailed(self):
+            return [{"name": n, "size": t * 10**9} for n, t in
+                    (("qwen2.5vl:7b", 6), ("ministral", 9), ("llama", 5), ("enorme", 22), ("autre", 7), ("geco/qwen4", 1))]
+
+        async def voit_les_images(self, nom):
+            return nom in voient
+
+    monkeypatch.setattr(lecture, "OllamaService", FauxOllama)
+    monkeypatch.setattr(runtime_config, "usage_model", lambda u: "geco/qwen4")
+    monkeypatch.setattr(runtime_config, "model_for", lambda u: "ministral")
+    assert await lecture.second_lecteur("qwen2.5vl:7b") == "ministral"
+    assert await lecture.second_lecteur("ministral") == "autre", "jamais deux fois le même, ni un modèle trop gros"
+    monkeypatch.setattr(runtime_config, "model_for", lambda u: "llama")
+    assert await lecture.second_lecteur("qwen2.5vl:7b") == "ministral", "modèle des rapports sans vision : repli"
+    voient.clear()
+    assert await lecture.second_lecteur("qwen2.5vl:7b") is None, "un modèle de texte n'est pas retenu"
 
 
 # ─── Dépôt à la main ────────────────────────────────────────────────────────────────────────────────
