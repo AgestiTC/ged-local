@@ -13,6 +13,7 @@ import { clesPossibles, creerCle, messageEchecCle } from '../../utils/clesAcces'
 import { saisirTexte, useConfirmation } from '../common/Confirmation'
 import LoadingSpinner from '../common/LoadingSpinner'
 import { useToast } from '../common/Toast'
+import MonAdresseConnexion from './MonAdresseConnexion'
 import { extractApiError } from './parametresUtils'
 
 const NOM_MAX = 60
@@ -161,6 +162,7 @@ export default function MesClesAcces() {
           ))}
         </ul>
       )}
+      <MonAdresseConnexion lienNas={lienNas} />
     </div>
   )
 }

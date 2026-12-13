@@ -3296,6 +3296,8 @@ export interface AuthEtat {
   adresse_connexion: string | null
   /** Lien du wiki (BookStack), pour le menu ; null si absent ou si personne n'est identifié. */
   wiki_url: string | null
+  /** L'écran de connexion peut proposer « Recevoir un lien par mail ». */
+  connexion_mail?: boolean
   utilisateur: AuthUtilisateur | null
   /** Présent pendant un accès de secours (authentification suspendue) : fin ISO. */
   suspension_jusqua?: string

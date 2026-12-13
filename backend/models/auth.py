@@ -10,6 +10,7 @@ d'un process sur deux. Matothèque ne stocke aucun mot de passe : les comptes vi
                        contient jamais le jeton lui-même (une fuite de base ne donne aucune session) ;
 - `cles_acces`       : clés d'accès (passkeys) d'une personne — clé PUBLIQUE seulement ;
 - `webauthn_defis`   : défis en cours d'une clé d'accès — usage unique, 5 min ;
+- `liens_connexion`  : liens (ou codes) envoyés par mail — empreinte seule, usage unique, 15 min ;
 - `oidc_tentatives`  : état d'une connexion en cours (state, nonce, PKCE) — usage unique, 10 min ;
 - `jetons_api`       : jetons des automates (scripts), empreinte seule, comme les sessions.
 """
@@ -48,6 +49,11 @@ class Utilisateur(Base):
         DateTime(timezone=True),
         comment="dernière connexion ACCEPTÉE par le SSO ; vidée quand il la refuse : sans elle, clés inutilisables")
 
+    mail_connexion: Mapped[str | None] = mapped_column(
+        Text, comment="adresse (minuscules) où CETTE personne reçoit un lien de connexion, confirmée par un code ; "
+                      "vide = pas de connexion par mail")
+
+    # `mail_connexion` est unique aussi : index posé par la migration 0021 (create_all échouerait sur une base existante).
     __table_args__ = (UniqueConstraint("emetteur", "sub", name="uq_utilisateurs_emetteur_sub"),)
 
 
@@ -61,7 +67,7 @@ class SessionAuth(Base):
     derniere_activite: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_maintenant)
     expire_max: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     methode: Mapped[str] = mapped_column(Text, nullable=False, default="sso", server_default="sso",
-                                         comment="sso | cle (clé d'accès) : comment la session a été ouverte")
+                                         comment="sso | cle (clé d'accès) | mail (lien reçu) : comment la session a été ouverte")
 
     __table_args__ = (Index("idx_sessions_auth_utilisateur", "utilisateur_id"),
                       Index("idx_sessions_auth_expire_max", "expire_max"))
@@ -129,6 +135,28 @@ class DefiWebauthn(Base):
     __table_args__ = (Index("idx_webauthn_defis_creee", "creee"),
                       Index("idx_webauthn_defis_ip_creee", "ip", "creee"),
                       Index("idx_webauthn_defis_utilisateur", "utilisateur_id"))
+
+
+class LienConnexion(Base):
+    """
+    Lien de connexion envoyé par mail, ou code qui confirme une adresse. Le secret n'existe en clair que dans le mail.
+    Une demande pour une adresse inconnue laisse une ligne sans personne : elle compte dans les limites, rien ne part.
+    """
+    __tablename__ = "liens_connexion"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    empreinte: Mapped[str] = mapped_column(Text, unique=True, nullable=False, comment="SHA-256 (hex) du secret")
+    usage: Mapped[str] = mapped_column(Text, nullable=False, comment="connexion | confirmation")
+    utilisateur_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("utilisateurs.id", ondelete="CASCADE"))
+    adresse: Mapped[str | None] = mapped_column(Text, comment="confirmation : l'adresse à confirmer")
+    retour: Mapped[str] = mapped_column(Text, nullable=False, default="/", comment="chemin relatif après connexion")
+    ip: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    creee: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_maintenant)
+    consomme: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    __table_args__ = (Index("idx_liens_connexion_creee", "creee"),
+                      Index("idx_liens_connexion_utilisateur", "utilisateur_id"))
 
 
 class OidcTentative(Base):

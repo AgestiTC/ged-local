@@ -31,6 +31,7 @@ interface AuthState {
   utilisateur: AuthUtilisateur | null
   adresseConnexion: string | null
   wikiUrl: string | null                // simple lien du wiki (menu), lisible par tous les rôles
+  connexionMail: boolean                // « Recevoir un lien par mail » proposé à l'écran de connexion
   suspensionJusqua: string | null       // accès de secours en cours
   alerte: string | null                 // « authentification éteinte » : bandeau rouge pour tous
   nonConnecte: boolean                  // un 401 a été vu alors que l'authentification est active
@@ -66,6 +67,7 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
   utilisateur: null,
   adresseConnexion: null,
   wikiUrl: null,
+  connexionMail: false,
   suspensionJusqua: null,
   alerte: null,
   nonConnecte: false,
@@ -88,6 +90,7 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
           utilisateur: e.utilisateur ?? null,
           adresseConnexion: e.adresse_connexion ?? null,
           wikiUrl: e.wiki_url ?? null,
+          connexionMail: e.connexion_mail === true,
           suspensionJusqua: e.suspension_jusqua ?? null,
           alerte: e.alerte ?? null,
           nonConnecte: false,   // `/me` fait foi : un 401 antérieur est levé si la session est bonne

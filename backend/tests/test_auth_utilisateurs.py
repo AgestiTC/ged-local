@@ -332,7 +332,7 @@ class TestMeIdentiteEtWiki:
         runtime_config._overrides.update(secrets)
         _, jeton = await personne(db_session, "admin")
         r = await client.get("/api/auth/me", headers=ck(jeton))
-        assert set(r.json()) == {"auth_active", "adresse_connexion", "wiki_url", "utilisateur"}
+        assert set(r.json()) == {"auth_active", "adresse_connexion", "connexion_mail", "wiki_url", "utilisateur"}
         assert set(r.json()["utilisateur"]) == {"id", "identifiant", "nom", "email", "role"}
         for v in ("secret-wiki-fictif", "id-wiki-fictif", "secret-oidc-fictif", "hf-fictif", "ha-fictif"):
             assert v not in r.text

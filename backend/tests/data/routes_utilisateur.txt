@@ -305,10 +305,14 @@ GET /api/documents/dossiers
 PUT /api/agenda/sources/{sid}/lecture-ical
 GET /api/wiki/index/etat
 GET /api/auth/cles
+GET /api/auth/mail/adresse
 POST /api/auth/cles
 POST /api/auth/cles/options
+POST /api/auth/mail/adresse
+POST /api/auth/mail/adresse/confirmer
 PATCH /api/auth/cles/{cle_id}
 DELETE /api/auth/cles/{cle_id}
+DELETE /api/auth/mail/adresse
 GET /api/dossiers/{ref}/indexation
 POST /api/dossiers/{ref}/indexer
 GET /api/dossiers/{ref}/episodes

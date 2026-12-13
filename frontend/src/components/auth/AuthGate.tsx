@@ -3,6 +3,7 @@
  *  - charge `/api/auth/me` une fois au démarrage (le seul appel ajouté quand l'authentification est éteinte) ;
  *  - authentification éteinte : rend l'application telle quelle, avec un bandeau ROUGE pour tous (l'API est ouverte) ;
  *  - active sans session (ou après un 401) : écran « Se connecter » plein écran ;
+ *  - `/connexion-mail` : le lien reçu par mail, à confirmer d'un clic ;
  *  - accès de secours en cours : bandeau, application visible ;
  *  - 403 « réservé aux administrateurs » : un avis, une seule fois.
  * Le serveur reste la barrière : rien ici n'est une protection.
@@ -14,6 +15,7 @@ import { useAuthStore } from '../../stores/authStore'
 import { doitSeConnecter, suspensionActive } from '../../utils/acces'
 import LoadingSpinner from '../common/LoadingSpinner'
 import EcranConnexion from './EcranConnexion'
+import EcranLienMail, { CHEMIN_LIEN_MAIL } from './EcranLienMail'
 
 function heure(iso: string): string {
   const d = new Date(iso)
@@ -33,6 +35,8 @@ export default function AuthGate({ children }: { children: ReactNode }) {
   if (!s.charge) {
     return <div className="flex items-center justify-center h-screen"><LoadingSpinner label="Chargement…" /></div>
   }
+  // Lien de connexion reçu par mail : avant tout le reste, qu'une session soit déjà ouverte ou non.
+  if (window.location.pathname === CHEMIN_LIEN_MAIL) return <EcranLienMail />
   if (doitSeConnecter(s)) return <EcranConnexion />
 
   return (

@@ -10,6 +10,10 @@ Servi en HTTPS (certificat auto-signé produit au démarrage, SAN = IDP_HOTE) : 
 tout émetteur en http. Le certificat est écrit dans `/certs/idp.pem` pour que le backend lui fasse
 confiance. Lancement : `python idp_simule.py` (variables IDP_HOTE, IDP_PORT, CLIENT_ID,
 CLIENT_SECRET, REDIRECT_URI).
+
+Deux ajouts pour la connexion par mail (13/12/2026) : `&refuser=1` à l'autorisation produit un code que l'échange
+refusera (HTTP 400, comme le fait parfois le SSO du NAS), et un mini-serveur SMTP en TLS (port 8465, tout identifiant
+accepté) dont les mails se lisent sur `GET /mails`.
 """
 
 import base64
@@ -18,7 +22,11 @@ import hashlib
 import json
 import os
 import secrets
+import socketserver
+import ssl
+import threading
 import time
+from email import message_from_bytes, policy
 from urllib.parse import urlencode
 
 import uvicorn
@@ -46,6 +54,7 @@ COMPTES = {
 
 CLE = rsa.generate_private_key(public_exponent=65537, key_size=2048)
 CODES: dict[str, dict] = {}   # code → tentative (usage unique)
+MAILS: list[dict] = []
 app = FastAPI(title="IdP simulé (e2e)")
 
 
@@ -105,7 +114,8 @@ def autoriser(request: Request):
         raise HTTPException(400, "compte inconnu (paramètre utilisateur)")
     code = secrets.token_urlsafe(24)
     CODES[code] = {"utilisateur": utilisateur, "nonce": q.get("nonce", ""),
-                   "challenge": q.get("code_challenge", ""), "redirect_uri": q["redirect_uri"]}
+                   "challenge": q.get("code_challenge", ""), "redirect_uri": q["redirect_uri"],
+                   "refuser": q.get("refuser") == "1"}
     return RedirectResponse(f"{REDIRECT_URI}?{urlencode({'code': code, 'state': q.get('state', '')})}", 302)
 
 
@@ -116,12 +126,55 @@ def echanger(authorization: str = Header(default=""), grant_type: str = Form(...
     if not secrets.compare_digest(authorization, attendu):
         return JSONResponse({"error": "invalid_client"}, status_code=401)
     tentative = CODES.pop(code, None)                   # usage unique
-    if grant_type != "authorization_code" or tentative is None or redirect_uri != tentative["redirect_uri"]:
+    if grant_type != "authorization_code" or tentative is None or tentative["refuser"] or redirect_uri != tentative["redirect_uri"]:
         return JSONResponse({"error": "invalid_grant"}, status_code=400)
     if b64u(hashlib.sha256(code_verifier.encode()).digest()) != tentative["challenge"]:
         return JSONResponse({"error": "invalid_grant", "error_description": "PKCE"}, status_code=400)
     return {"access_token": secrets.token_urlsafe(16), "token_type": "Bearer", "expires_in": 300,
             "id_token": jeton_identite(tentative["utilisateur"], tentative["nonce"])}
+
+
+@app.get("/mails")
+def mails() -> list[dict]:
+    return MAILS
+
+
+class Smtp(socketserver.StreamRequestHandler):
+    """Juste ce que `smtplib` demande : EHLO, AUTH (tout est accepté), MAIL, RCPT, DATA, QUIT."""
+
+    def dire(self, ligne: str) -> None:
+        self.wfile.write(ligne.encode() + b"\r\n")
+
+    def handle(self) -> None:
+        self.dire("220 smtp.e2e")
+        while ligne := self.rfile.readline():
+            mot = ligne.decode(errors="replace").strip().upper()
+            if mot.startswith("EHLO"):
+                self.dire("250-smtp.e2e")
+                self.dire("250 AUTH PLAIN")
+            elif mot.startswith("AUTH"):
+                self.dire("235 ok")
+            elif mot.startswith("DATA"):
+                self.dire("354 allez-y")
+                brut = b""
+                while (morceau := self.rfile.readline()) not in (b".\r\n", b""):
+                    brut += morceau[1:] if morceau.startswith(b"..") else morceau
+                m = message_from_bytes(brut, policy=policy.default)
+                MAILS.append({"a": m["To"], "de": m["From"], "objet": m["Subject"], "texte": m.get_content()})
+                self.dire("250 reçu".encode("ascii", "ignore").decode())
+            elif mot.startswith("QUIT"):
+                self.dire("221 au revoir")
+                return
+            else:
+                self.dire("250 ok")
+
+
+def servir_smtp(pem: str, cle: str) -> None:
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    ctx.load_cert_chain(pem, cle)
+    serveur = socketserver.ThreadingTCPServer(("0.0.0.0", 8465), Smtp)
+    serveur.socket = ctx.wrap_socket(serveur.socket, server_side=True)
+    threading.Thread(target=serveur.serve_forever, daemon=True).start()
 
 
 def certificat() -> tuple[str, str]:
@@ -146,4 +199,5 @@ def certificat() -> tuple[str, str]:
 
 if __name__ == "__main__":
     pem, cle_tls = certificat()
+    servir_smtp(pem, cle_tls)
     uvicorn.run(app, host="0.0.0.0", port=PORT, ssl_certfile=pem, ssl_keyfile=cle_tls, log_level="warning")

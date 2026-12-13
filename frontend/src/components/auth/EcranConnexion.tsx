@@ -15,6 +15,7 @@ import { lienAideWiki } from '../../utils/aideWiki'
 import { clesPossibles } from '../../utils/clesAcces'
 import Logo from '../layout/Logo'
 import BoutonCleAcces from './BoutonCleAcces'
+import DemandeLienMail from './DemandeLienMail'
 
 // Page « Se connecter à Matothèque » du wiki, trouvée par son titre (aucun identifiant figé).
 const PAGE_AIDE = 'Se connecter à Matothèque'
@@ -22,6 +23,7 @@ const PAGE_AIDE = 'Se connecter à Matothèque'
 export default function EcranConnexion() {
   const adresseConnexion = useAuthStore(s => s.adresseConnexion)
   const wikiUrl = useAuthStore(s => s.wikiUrl)
+  const connexionMail = useAuthStore(s => s.connexionMail)
   const sessionExpiree = useAuthStore(s => s.sessionExpiree)
   const { pathname, search, protocol } = window.location
   const { url, versRouteTls } = urlConnexion({
@@ -59,11 +61,14 @@ export default function EcranConnexion() {
             ? 'border border-gray-300 text-gray-700 hover:bg-gray-50' : 'bg-blue-600 text-white hover:bg-blue-700'}`}>
           <LogIn size={16} /> {parCle ? 'Se connecter avec le compte du NAS' : 'Se connecter'}
         </a>
+        {connexionMail && <DemandeLienMail />}
         <details className="text-left text-xs text-gray-600">
           <summary className="cursor-pointer text-gray-500 hover:text-gray-700 text-center">Besoin d'aide ?</summary>
           <ul className="mt-2 space-y-1.5 list-disc pl-4">
             {parCle && <li>Clé d'accès (empreinte, visage ou code de l'appareil) : connectez-vous d'abord avec le compte du
               {' '}NAS, puis ajoutez-la par l'icône d'empreinte, en haut à droite.</li>}
+            {connexionMail && <li>Lien par mail : pour les personnes qui ont déjà ajouté leur adresse (icône d'empreinte, en
+              {' '}haut à droite, une fois connecté).</li>}
             <li>Même identifiant et même mot de passe que sur le NAS (Matothèque n'en garde aucun).</li>
             <li>La session dure 12 h sans activité, 7 jours au plus : ensuite, reconnectez-vous.</li>
             <li>« Aucun groupe autorisé » : un administrateur doit vous ajouter à <code>matotheque-admin</code> ou

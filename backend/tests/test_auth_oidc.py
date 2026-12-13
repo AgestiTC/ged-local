@@ -234,6 +234,7 @@ class TestParcours:
     async def test_me_sans_session(self, client):
         r = await client.get("/api/auth/me")
         assert r.json() == {"auth_active": False, "adresse_connexion": "https://ged.tclement.fr", "wiki_url": "https://wiki.agesti.fr", "utilisateur": None,
+                           "connexion_mail": False,
                            "alerte": acces.ALERTE_AUTH_ETEINTE}
 
 

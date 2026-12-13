@@ -17,6 +17,7 @@ import { useAuthStore } from '../../stores/authStore'
 import { urlConnexion } from '../../utils/acces'
 import { useToast } from '../common/Toast'
 import LoadingSpinner from '../common/LoadingSpinner'
+import ConnexionMailAdmin from './ConnexionMailAdmin'
 
 const CHAMPS = [
   { cle: 'oidc_issuer', label: 'Émetteur (issuer)', placeholder: 'https://sso.exemple.fr/webman/sso',
@@ -238,6 +239,9 @@ export default function AuthentificationAdmin() {
           </button>
         )}
       </div>
+
+      {/* 4. Lien de connexion par mail */}
+      {moiAdmin && complet && <ConnexionMailAdmin />}
     </div>
   )
 }

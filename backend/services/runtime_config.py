@@ -42,6 +42,9 @@ _DEFAULTS = {
     "auth_session_inactivite_heures": lambda: "12",
     "auth_session_max_jours": lambda: "7",
     "auth_active": lambda: "false",
+    # Lien de connexion reçu par mail : éteint par défaut ; `compte` = boîte (id) d'un admin qui envoie.
+    "auth_mail_active": lambda: "false",
+    "auth_mail_compte": lambda: "",
     # Liste blanche des hôtes du LAN que le serveur a le droit de joindre (iCal, IMAP/SMTP, CalDAV) :
     # hôtes ou IP séparés par des virgules. Vide = tout le réseau local est refusé (anti-SSRF).
     # Pas un secret : visible en clair dans Paramètres.
@@ -614,7 +617,8 @@ async def model_candidates(usage: str) -> list[str]:
 
 
 # Clés d'usage interne : stockées comme les autres mais jamais renvoyées par l'API de configuration.
-INTERNAL_KEYS = {"oidc_secret_emetteur", "backup_chiffre", "backup_cle_publique", "backup_cle_privee"}
+INTERNAL_KEYS = {"oidc_secret_emetteur", "backup_chiffre", "backup_cle_publique", "backup_cle_privee",
+                 "auth_mail_active", "auth_mail_compte"}   # ces deux-là : /api/auth/mail/reglages
 
 
 def all_effective() -> dict[str, str]:
