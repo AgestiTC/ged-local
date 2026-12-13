@@ -94,7 +94,7 @@ class Scan(Base):
     utilisateur_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("utilisateurs.id", ondelete="SET NULL"))
     statut: Mapped[str] = mapped_column(Text, default="en_cours", comment="en_cours | recu | indexe | range | erreur")
-    origine: Mapped[str] = mapped_column(Text, default="escl", comment="escl (capturé) | boite (déposé dans le dossier)")
+    origine: Mapped[str] = mapped_column(Text, default="escl", comment="escl (capturé) | boite (déposé dans le dossier) | remarkable (note à ranger)")
     nb_pages: Mapped[int] = mapped_column(Integer, default=0)
     # Dossier des pages capturées pas encore assemblées (vitre : une page par passage).
     session_dir: Mapped[str | None] = mapped_column(Text)

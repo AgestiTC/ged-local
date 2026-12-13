@@ -6,6 +6,30 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.323.0] — 2026-12-13 — Les notes de la reMarkable dans Matothèque
+
+### Ajouté
+- **Page REMARKABLE** (administrateur) : les carnets de la tablette, l'écriture à gauche, le texte à droite. Copie en
+  **Wi-Fi local** par SSH, en lecture seule, à la demande et toutes les 30 minutes ; une tablette en veille n'est pas
+  une erreur. Sans Wi-Fi, on dépose un `.rmdoc` ou un PDF.
+- **Lecture de l'écriture par l'IA locale** (modèle de vision), page par page ; une page inchangée n'est jamais relue.
+  Sur un PDF annoté, l'IA ne reçoit que les annotations, et le texte imprimé est repris tel quel.
+- **Correction** enregistrée toute seule, et « Proposer une correction (IA) » avec des différences à accepter une par
+  une. Si la page change sur la tablette, l'ancienne correction est gardée.
+- Chaque note devient un **PDF de la GED**, avec son texte en couche invisible : cherchable même hors de Matothèque.
+- **Ranger** envoie la note dans la boîte à scans : l'IA propose nom, dossier et étiquettes, rien ne bouge sans
+  validation. Quand la note n'écrit pas l'année, c'est celle de la tablette qui sert, pas une année inventée.
+- Paramètres › Intégrations › reMarkable : adresse, mot de passe (chiffré, jamais réaffiché), rythme, test.
+
+### Choix assumés
+- Pas de cloud reMarkable, rien n'est écrit sur la tablette, adresse publique refusée. Le mot de passe n'est pas
+  envoyé à un appareil dont la clé a changé.
+- Le gabarit (lignes, carreaux) n'est pas dessiné ; les livres EPUB sont ignorés.
+
+### Étapes applicatives
+- Saisir l'adresse et le mot de passe de la tablette dans Paramètres › Intégrations, puis « Tester » et
+  « Synchroniser », tablette réveillée.
+
 ## [v1.322.1] — 2026-12-13 — Un nom pour les documents qui n'en ont pas
 
 > Le tag v1.322.0 est vide : posé par erreur avant la fusion, jamais déployé.

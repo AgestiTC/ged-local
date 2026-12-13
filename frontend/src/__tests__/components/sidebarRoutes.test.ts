@@ -38,7 +38,7 @@ describe('menu ↔ routes', () => {
     const tout = { admin: true, bookstack: true, huggingface: true, pageAdmin: true }
     expect(MENU.map(g => g.id)).toEqual(['creer', 'documents', 'communication', 'personnel', 'integrations', 'administration'])
     const noms = (id: string) => entreesVisibles(MENU.find(g => g.id === id)!, tout).map(e => e.label)
-    expect(noms('documents')).toEqual(['GED', 'Scans', 'Regroupements', 'Liens', 'Doublons', 'Rangement'])
+    expect(noms('documents')).toEqual(['GED', 'Scans', 'REMARKABLE', 'Regroupements', 'Liens', 'Doublons', 'Rangement'])
     expect(noms('communication')).toEqual(['Mails', 'Agenda', 'Tâches', 'Contacts'])
     expect(noms('personnel')).toEqual(['Dossiers'])
     expect(noms('integrations')).toEqual(['Wiki', 'HuggingFace'])
@@ -81,7 +81,7 @@ describe('menu ↔ routes', () => {
 
 describe('CHEMINS_ADMIN', () => {
   it('= exactement les pages réservées du menu (+ redirections exclues)', () => {
-    expect([...CHEMINS_ADMIN].sort()).toEqual(['/doublons', '/huggingface', '/logs', '/rangement', '/settings'])
+    expect([...CHEMINS_ADMIN].sort()).toEqual(['/doublons', '/huggingface', '/logs', '/rangement', '/remarkable', '/settings'])
   })
 
   it('toute entrée marquée admin est gardée, et inversement', () => {

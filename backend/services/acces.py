@@ -257,6 +257,9 @@ REGLES: list[tuple[str, str, str]] = [
     ("GET", "/api/scan/scanners", UTILISATEUR), ("*", "/api/scan/scanners", ADMIN), ("*", "/api/scan/scanners/*", ADMIN),
     ("*", "/api/scan/*", UTILISATEUR),
 
+    # — Notes reMarkable : les carnets personnels de l'administrateur, et le mot de passe de sa tablette —
+    ("*", "/api/remarkable/*", ADMIN),
+
     # — Notifications : la génération d'idées d'évolution est un réglage de fonctionnement — prudence —
     ("POST", "/api/notifications/idees/generer", ADMIN),
     ("*", "/api/notifications", UTILISATEUR), ("*", "/api/notifications/*", UTILISATEUR),

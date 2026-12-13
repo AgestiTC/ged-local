@@ -35,6 +35,7 @@ MODULES_HANDLERS: tuple[str, ...] = (
     "services.agenda.synchro",      # synchro des agendas
     "services.taches.synchro",      # synchro des listes de tâches
     "services.briefing",            # briefing « tasse de café », IA locale
+    "services.remarkable.taches",   # notes de la tablette : synchro, transcription, correction
 )
 
 

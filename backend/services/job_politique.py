@@ -43,6 +43,8 @@ GPU_TYPES: frozenset[str] = frozenset({
     "mail_tri",            # catégorie et statut proposés par l'IA locale (plan mails-tri-pj, M4) : un lot de fond
     "mail_indesirables",   # mails douteux tranchés par l'IA locale (plan mails-tri-pj, M2) : un lot de fond
     "briefing",            # briefing « tasse de café » (plan mails/agenda, D8) : IA locale, un texte court
+    "remarkable_transcription", "remarkable_lecture_directe",   # écriture manuscrite lue par la vision locale
+    "remarkable_correction",
     "mail_pj", "mail_pj_direct",   # rangement des pièces jointes proposé par l'IA locale (plan mails-tri-pj, M5)
 })
 # `indexation` et `index_connector` ne sont PLUS des tâches GPU (étape 3 du plan lots IA) : depuis que
@@ -114,6 +116,7 @@ INTERACTIF_TYPES: frozenset[str] = frozenset({
     "briefing",                  # tasse de café (D8) : demandé à l'écran, ou prêt pour le réveil
     "dossier_indexer",           # « Indexer ce dossier » : quelques dizaines de textes courts, attendus à l'écran
     "mail_pj_direct", "mail_pj_ranger",   # « Reproposer » / « Ranger » une pièce jointe de mail (M5)
+    "remarkable_lecture_directe", "remarkable_correction",   # « Lire maintenant » / « Proposer une correction »
     "extraction",                # fichier déposé / « Relancer » : l'utilisateur attend sa fiche
 })
 

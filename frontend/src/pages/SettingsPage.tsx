@@ -4,7 +4,7 @@
  * dont elle a besoin dans `ctx`, et la page lui donne `nav` (ouverture, recherche, section active).
  */
 import { useState } from 'react'
-import { AlertTriangle, Bell, BookOpen, Bot, ChevronLeft, Database, CalendarDays, Inbox, Send, FileText, Globe, HardDrive, Landmark, MessageSquare, Cast, FileSignature, Search, ShieldCheck, UserRound, type LucideIcon, Fingerprint, KeyRound, Users, SquareTerminal } from 'lucide-react'
+import { AlertTriangle, Bell, BookOpen, Bot, ChevronLeft, Database, CalendarDays, Inbox, Send, FileText, Globe, HardDrive, Landmark, MessageSquare, Cast, FileSignature, Search, ShieldCheck, UserRound, type LucideIcon, Fingerprint, KeyRound, Tablet, Users, SquareTerminal } from 'lucide-react'
 import { PromptsSysteme } from '../components/settings/PromptsSysteme'
 import { clsx } from 'clsx'
 import { ConfirmationSortieInternet } from '../components/common/ConfirmationSortieInternet'
@@ -35,6 +35,7 @@ import DemandesInternet from '../components/settings/DemandesInternet'
 import WikiBookStack from '../components/settings/WikiBookStack'
 import HuggingFaceSection from '../components/settings/HuggingFaceSection'
 import AdministrationLiens from '../components/settings/AdministrationLiens'
+import RemarkableTablette from '../components/settings/RemarkableTablette'
 import LogsHistorique from '../components/settings/LogsHistorique'
 import AProposSection from '../components/settings/AProposSection'
 
@@ -60,6 +61,8 @@ const SETTINGS_SECTIONS: { id: string; groupe: ThemeParametres; title: string; I
   { id: 'set-wiki', groupe: 'integrations',        title: 'Wiki BookStack',                   Icon: BookOpen,      color: 'text-purple-600',
     mots: 'passerelle publication projet jeton token api sapyn étagère bandeau' },
   { id: 'set-hf', groupe: 'integrations',          title: 'HuggingFace 🤗',                    Icon: Bot,           color: 'text-yellow-500' },
+  { id: 'set-remarkable', groupe: 'integrations',  title: 'reMarkable — tablette',            Icon: Tablet,        color: 'text-teal-600',
+    mots: 'tablette note manuscrite carnet ssh wifi synchroniser transcription écriture' },
   { id: 'set-admin', groupe: 'integrations',       title: 'Administration — liens',           Icon: Landmark,      color: 'text-blue-600' },
   { id: 'set-maison', groupe: 'personnel',      title: 'Maison — diffusion',               Icon: Cast,          color: 'text-sky-600',
     mots: 'home assistant enceinte haut-parleur podcast diffuser cast media_player' },
@@ -244,6 +247,10 @@ export default function SettingsPage() {
       <WikiBookStack ctx={ctx} nav={nav} />
 
       <HuggingFaceSection ctx={ctx} nav={nav} />
+
+      <CollapsibleSection {...secProps('set-remarkable')} id="set-remarkable" icon={<Tablet size={16} className="text-teal-600" />} title="reMarkable — tablette">
+        {active === 'set-remarkable' && <div className="pt-1"><RemarkableTablette /></div>}
+      </CollapsibleSection>
 
       <AdministrationLiens ctx={ctx} nav={nav} />
 

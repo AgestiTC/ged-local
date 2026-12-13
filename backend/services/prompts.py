@@ -139,7 +139,7 @@ CLES_CONTENU_EXTERNE = frozenset({
     "comparatif.recommandation", "grille.critere", "grille.structure",
     "modele.remplissage", "presentation.slides", "version.diff_resume", "scan.rangement",
     "dossier.import_ressources", "dossier.resume_condense", "dossier.resume_decrit",
-    "rangement.nom_document",
+    "rangement.nom_document", "remarkable.correction",
     "modeles.resume_hf",   # fiche de modèle lue sur Internet
 })
 
@@ -1551,4 +1551,39 @@ _enregistrer(Prompt(
     '"nouveau_profil": {{"nom": str, "destination": str}}|null, '
     '"confiance": nombre, "raison": "<une phrase : les indices lus>"}}',
     variables=("profils", "destinations", "indices", "exemples", "metadonnees", "texte"),
+))
+
+_enregistrer(Prompt(
+    cle="remarkable.transcription",
+    usage="vision",
+    sortie="texte",
+    description="Notes reMarkable : transcrire une page manuscrite en Markdown (services/remarkable/lecture.py ; plan docs/plan-remarkable.md).",
+    texte="Cette image est une page de notes MANUSCRITES, le plus souvent en français. Transcris-la fidèlement, en "
+    "Markdown.\n\n"
+    "Règles :\n"
+    "- recopie ce qui est écrit, dans l'ordre de lecture, sans rien ajouter, résumer ni commenter ;\n"
+    "- garde la langue, les abréviations, les chiffres, les dates et les noms propres tels quels ;\n"
+    "- un mot que tu ne lis pas vaut [?] : n'invente jamais un mot pour combler ;\n"
+    "- un titre souligné ou plus gros devient « # titre », une liste garde ses tirets « - », une case à cocher "
+    "devient « - [ ] » (cochée : « - [x] ») ;\n"
+    "- un dessin ou un schéma : recopie seulement les mots qu'il contient ;\n"
+    "- s'il n'y a aucune écriture, réponds seulement : (page vide)\n\n"
+    "Réponds uniquement par la transcription.",
+))
+
+_enregistrer(Prompt(
+    cle="remarkable.correction",
+    usage="analyse",
+    sortie="texte",
+    description="Notes reMarkable : corriger la transcription d'une page (fautes de lecture, orthographe), proposée en différences à accepter (services/remarkable/lecture.py).",
+    texte="Voici la transcription automatique d'une page de notes manuscrites. Elle contient des erreurs de LECTURE (une "
+    "lettre prise pour une autre, un mot coupé, un accent oublié) et peut-être des fautes d'orthographe.\n\n"
+    "{texte}\n\n"
+    "Rends le MÊME texte, corrigé :\n"
+    "- corrige un mot seulement si le contexte montre clairement le bon ;\n"
+    "- remplace [?] seulement si le mot est évident, sinon laisse [?] ;\n"
+    "- ne touche ni aux noms propres, ni aux chiffres, ni aux dates, ni aux abréviations ;\n"
+    "- garde les lignes, l'ordre et la mise en forme Markdown ; n'ajoute, ne résume et ne reformule rien.\n\n"
+    "Réponds uniquement par le texte corrigé, sans délimiteurs ni commentaire.",
+    variables=("texte",),
 ))

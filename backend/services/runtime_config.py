@@ -553,6 +553,7 @@ _VISION_HINTS = ("vl", "llava", "vision", "ocr", "minicpm-v", "moondream", "bakl
 _EMBED_HINTS = ("embed", "nomic")
 _USAGE_FAMILLE = {
     "vision": "vision",
+    "transcription_manuscrit": "vision",   # notes reMarkable ; sans réglage propre, le modèle « vision »
     "embeddings": "embeddings",
     "enrichissement": "texte",
     "rapport": "texte",
@@ -584,7 +585,7 @@ async def model_candidates(usage: str) -> list[str]:
 
     fam = _USAGE_FAMILLE.get(usage, "texte")
     if fam == "vision":
-        primaires = [usage_model("vision"), effective("vision_model")]
+        primaires = [usage_model(usage), usage_model("vision"), effective("vision_model")]
     elif fam == "embeddings":
         primaires = [modele_embeddings()]
     else:
