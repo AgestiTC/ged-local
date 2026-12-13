@@ -6,6 +6,30 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.326.0] — 2026-12-13 — Les réunions PLAUD arrivent dans la GED
+
+### Ajouté
+- **Page PLAUD** (menu Documents, administrateur) : les enregistrements reçus par OpenPlaud, avec résumé, points clés,
+  actions, transcription, recherche et lecteur audio.
+- **Un enregistrement = un document de la GED** (catégorie « réunion »), trouvable par ce qui s'y est dit. Une correction
+  faite dans OpenPlaud met à jour le même document.
+- **Les actions deviennent des tâches d'un clic**, dans la liste par défaut, avec le lien vers le document. Une action
+  traitée ou écartée n'est plus proposée.
+- **Sans transcription**, Voxtral s'en charge en local au bout de 30 minutes, ou tout de suite sur demande.
+
+### Choix assumés
+- Matothèque ne parle qu'à OpenPlaud, sur le réseau local, en lecture. Le son n'est jamais gardé dans la GED.
+- Visible de l'administrateur seul : un partage par catégorie ne montre jamais un enregistrement, seul un partage du
+  document lui-même le fait.
+- Les tâches PLAUD n'utilisent que l'IA locale. Une question posée à la main avec IA GECO y envoie en revanche les passages
+  utiles, comme pour tout document.
+- Supprimé dans OpenPlaud = gardé ici, avec « supprimé à la source ».
+
+### Étapes applicatives
+- Dans OpenPlaud : créer une clé d'API en lecture seule.
+- Paramètres › Intégrations › PLAUD : saisir l'adresse et la clé, **Enregistrer**, **Tester**, puis **Synchroniser** depuis
+  la page PLAUD. Sans cette clé, la page reste vide.
+
 ## [v1.325.0] — 2026-12-13 — Se connecter par un lien reçu par mail
 
 ### Ajouté

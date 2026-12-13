@@ -41,6 +41,8 @@ const LABEL: Record<string, string> = {
   remarkable_lecture_directe: 'Lecture d’une note',
   remarkable_correction: 'Correction d’une note',
   remarkable_relecture: 'Contrôle d’une note',
+  plaud_synchro: 'Enregistrements PLAUD',
+  plaud_transcription: 'Transcription d’un enregistrement',
   demo: 'Démo',
 }
 const lab = (t: string) => LABEL[t] ?? t

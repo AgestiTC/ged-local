@@ -7,7 +7,7 @@ from services import scheduler
 from services.scheduler import PLANIFICATEURS
 
 HANDLERS_TOUS = {"inventaire_nuit", "docs_cockpit", "rattrapage_nuit", "mail_releve", "contacts_synchro",
-                 "agenda_synchro", "taches_synchro", "remarkable_synchro"}
+                 "agenda_synchro", "taches_synchro", "remarkable_synchro", "plaud_synchro"}
 
 
 @pytest.fixture
@@ -31,9 +31,9 @@ def faux(monkeypatch):
 
 def test_noms_uniques_et_ordre_historique():
     noms = [p.nom for p in PLANIFICATEURS]
-    assert len(noms) == len(set(noms)) == 15
+    assert len(noms) == len(set(noms)) == 16
     assert noms[:7] == ["sauvegarde", "synchro", "prewarm", "notifications", "echeances", "matryoshka", "requetes"]
-    assert noms[-5:] == ["mail.releve", "contacts.synchro", "agenda.synchro", "taches.synchro", "remarkable"]
+    assert noms[-6:] == ["mail.releve", "contacts.synchro", "agenda.synchro", "taches.synchro", "remarkable", "plaud"]
     assert [p.nom for p in PLANIFICATEURS if p.apres] == ["requetes"]
 
 
@@ -45,7 +45,7 @@ async def test_sans_handler_sept_taches(faux):
         await scheduler.arreter(taches)
 
 
-async def test_avec_tous_les_handlers_quinze_taches(faux):
+async def test_avec_tous_les_handlers_seize_taches(faux):
     taches = scheduler.lancer(HANDLERS_TOUS)
     try:
         assert list(taches) == [p.nom for p in PLANIFICATEURS]
@@ -66,7 +66,7 @@ async def test_arreter_annule_les_quinze(faux):
     taches = scheduler.lancer(HANDLERS_TOUS)
     liste = list(taches.values())
     await scheduler.arreter(taches)
-    assert len(liste) == 15 and all(t.cancelled() for t in liste) and not taches
+    assert len(liste) == 16 and all(t.cancelled() for t in liste) and not taches
 
 
 async def test_une_tache_deja_en_echec_n_empeche_pas_l_annulation_des_autres(faux):

@@ -9,7 +9,7 @@
  */
 import {
   BookOpen, BookText, BookUser, Boxes, CalendarDays, CheckSquare, Copy, FolderOpen, HardDrive, Layers,
-  LayoutGrid, Library, Link2, Mail, Notebook, PenSquare, ScanLine, ScrollText, Settings, Tablet, Upload, Wrench,
+  LayoutGrid, Library, Link2, Mail, Mic, Notebook, PenSquare, ScanLine, ScrollText, Settings, Tablet, Upload, Wrench,
   type LucideIcon,
 } from 'lucide-react'
 import { themeParId } from '../../utils/themes'
@@ -62,6 +62,7 @@ export const MENU: readonly GroupeMenu[] = [
     { id: 'ged', to: '/ged', label: 'GED', Icon: FolderOpen },
     { id: 'scans', to: '/scans', label: 'Scans', Icon: ScanLine },
     { id: 'remarkable', to: '/remarkable', label: 'REMARKABLE', Icon: Tablet, admin: true },
+    { id: 'plaud', to: '/plaud', label: 'PLAUD', Icon: Mic, admin: true },
     { id: 'regroupements', to: '/regroupements', label: 'Regroupements', Icon: Layers },
     { id: 'liens', to: '/liens', label: 'Liens', Icon: Link2 },
     { id: 'doublons', to: '/doublons', label: 'Doublons', Icon: Copy, admin: true },

@@ -1,0 +1,125 @@
+/**
+ * Un enregistrement PLAUD : écouter, lire le résumé et la transcription, transformer une action en tâche.
+ */
+import { useCallback, useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { ArrowLeft, Check, CheckSquare, Eye, FilePlus2, Loader2, RefreshCw, X } from 'lucide-react'
+import { extractApiError } from '../../api'
+import { plaudApi, type ActionPlaud, type FichePlaud } from '../../api/plaud'
+import { usePolling } from '../../hooks/usePolling'
+import { useToast } from '../common/Toast'
+import { duree, jour } from './format'
+
+const bouton = 'flex items-center gap-1 text-xs px-2 py-1.5 rounded-md border border-gray-300 hover:bg-gray-50 disabled:opacity-50'
+const ORIGINE = { openplaud: 'faite par OpenPlaud', plaud: 'faite par Plaud', voxtral: "faite par Voxtral, l'IA locale" }
+
+export default function FicheEnregistrement({ id, version, voxtral, onFermer, onChange }: {
+  id: string
+  /** Change quand la liste a vu l'enregistrement évoluer : on relit. */
+  version: string
+  voxtral: boolean
+  onFermer: () => void; onChange: () => void
+}) {
+  const toast = useToast()
+  const [f, setF] = useState<FichePlaud | null>(null)
+  const [echec, setEchec] = useState<string | null>(null)
+  const [occupe, setOccupe] = useState<string | null>(null)
+  const [sonAbsent, setSonAbsent] = useState(false)
+
+  const charger = useCallback(async () => {
+    try { setF(await plaudApi.detail(id)); setEchec(null) } catch (e) { setEchec(extractApiError(e, 'Enregistrement introuvable')) }
+  }, [id])
+  useEffect(() => { void charger() }, [charger, version])
+  usePolling(charger, { intervalle: 5000, desactive: !f?.transcription_en_cours, immediat: false })
+
+  const agir = async (quoi: string, fn: () => Promise<unknown>) => {
+    setOccupe(quoi)
+    try { await fn() } catch (e) { toast.error(extractApiError(e)) } finally { setOccupe(null) }
+  }
+  const remplacer = (quoi: string, fn: () => Promise<FichePlaud>) => agir(quoi, async () => { setF(await fn()); onChange() })
+  const surAction = (a: ActionPlaud, fn: () => Promise<ActionPlaud>) => agir(a.id, async () => {
+    const n = await fn()
+    setF(x => x && { ...x, actions: x.actions.map(y => (y.id === n.id ? n : y)) })
+    onChange()
+  })
+
+  if (!f) return echec ? <p className="text-sm text-red-700">{echec} <button type="button" className="underline" onClick={onFermer}>Fermer</button></p>
+    : <div className="py-16 text-center text-gray-400"><Loader2 className="animate-spin mx-auto" /></div>
+  const sousTitre = [jour(f.enregistre_le), duree(f.duree_ms), f.appareil].filter(Boolean).join(' · ')
+
+  return (
+    <article className="flex flex-col gap-4 min-w-0">
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" onClick={onFermer} className={`${bouton} lg:hidden`}><ArrowLeft size={13} /> Enregistrements</button>
+        <div className="flex-1 min-w-[10rem]">
+          <h2 className="font-semibold break-words">{f.titre}</h2>
+          <p className="text-xs text-gray-500">{sousTitre}{!f.presente && ' · supprimé à la source'}</p>
+        </div>
+        {f.document_id && <Link to={`/ged?doc=${f.document_id}`} className={bouton}><Eye size={13} /> Voir dans la GED</Link>}
+        {!f.document_id && f.publie && (
+          <button type="button" className={bouton} disabled={!!occupe} title="Son document a été supprimé de la GED"
+            onClick={() => void remplacer('publier', () => plaudApi.publier(id))}><FilePlus2 size={13} /> Remettre dans la GED</button>
+        )}
+        {f.presente && (
+          <button type="button" className={bouton} disabled={!!occupe} title="Relire cet enregistrement dans OpenPlaud"
+            onClick={() => void remplacer('relire', () => plaudApi.relire(id))}>
+            <RefreshCw size={13} className={occupe === 'relire' ? 'animate-spin' : undefined} /> Relire</button>
+        )}
+      </div>
+
+      {f.erreur && <p className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg p-2 break-words">{f.erreur}</p>}
+
+      {f.presente && (sonAbsent
+        ? <p className="text-xs text-amber-700">Son indisponible : OpenPlaud ne répond pas (PC-GAME éteint ?). <button type="button" className="underline" onClick={() => setSonAbsent(false)}>Réessayer</button></p>
+        : <audio controls preload="none" className="w-full" src={plaudApi.urlSon(id)} aria-label={`Écouter ${f.titre}`} onError={() => setSonAbsent(true)} />)}
+
+      {f.actions.length > 0 && (
+        <section>
+          <h3 className="text-sm font-semibold mb-1">Actions</h3>
+          <ul className="space-y-1.5">
+            {f.actions.map(a => (
+              <li key={a.id} className="flex flex-wrap items-center gap-2 text-sm border border-gray-200 rounded-lg p-2 bg-white">
+                <span className={`flex-1 min-w-[12rem] break-words ${a.etat === 'ecartee' ? 'text-gray-400 line-through' : ''}`}>{a.texte}</span>
+                {a.etat === 'proposee' && (
+                  <span className="flex gap-1.5">
+                    <button type="button" className={bouton} disabled={!!occupe} onClick={() => void surAction(a, () => plaudApi.creerTache(a.id))}>
+                      {occupe === a.id ? <Loader2 size={13} className="animate-spin" /> : <CheckSquare size={13} />} Créer la tâche</button>
+                    <button type="button" className={bouton} disabled={!!occupe} aria-label={`Écarter : ${a.texte}`}
+                      onClick={() => void surAction(a, () => plaudApi.ecarter(a.id, true))}><X size={13} /> Écarter</button>
+                  </span>
+                )}
+                {a.etat === 'creee' && <span className="flex items-center gap-1 text-xs text-emerald-700"><Check size={13} /> dans <Link to="/taches" className="underline">Tâches</Link></span>}
+                {a.etat === 'ecartee' && <button type="button" className="text-xs text-gray-500 underline" disabled={!!occupe}
+                  onClick={() => void surAction(a, () => plaudApi.ecarter(a.id, false))}>Reprendre</button>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {f.resume && <section><h3 className="text-sm font-semibold mb-1">Résumé</h3><p className="text-sm whitespace-pre-wrap break-words">{f.resume}</p></section>}
+      {f.points_cles.length > 0 && (
+        <section><h3 className="text-sm font-semibold mb-1">Points clés</h3>
+          <ul className="list-disc pl-5 text-sm space-y-0.5">{f.points_cles.map(p => <li key={p} className="break-words">{p}</li>)}</ul></section>
+      )}
+
+      <section>
+        <h3 className="text-sm font-semibold mb-1">Transcription {f.origine_texte && <span className="font-normal text-xs text-gray-500">{ORIGINE[f.origine_texte]}</span>}</h3>
+        {f.transcription
+          ? <p className="text-sm whitespace-pre-wrap break-words bg-white border border-gray-200 rounded-lg p-3 max-h-[60vh] overflow-y-auto" tabIndex={0}>{f.transcription}</p>
+          : (
+            <div className="text-sm text-gray-600 space-y-2">
+              <p>{f.transcription_en_cours ? "L'IA locale transcrit cet enregistrement."
+                : f.statut === 'sans_parole' ? 'Aucune parole reconnue dans cet enregistrement.'
+                  : voxtral ? "Pas encore de transcription. Sans nouvelle d'OpenPlaud, l'IA locale s'en charge au bout de 30 minutes."
+                    : "Pas de transcription dans OpenPlaud, et la transcription locale (Voxtral) n'est pas réglée."}</p>
+              {!f.transcription_en_cours && voxtral && f.presente && (
+                <button type="button" className={bouton} disabled={!!occupe}
+                  onClick={() => void agir('transcrire', async () => { await plaudApi.transcrire(id); await charger(); onChange() })}>Transcrire maintenant</button>
+              )}
+            </div>
+          )}
+      </section>
+    </article>
+  )
+}

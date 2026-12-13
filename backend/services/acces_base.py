@@ -173,6 +173,7 @@ async def filtre_disponible() -> bool:
 # boucle documents → fonction → documents). `ROWS 1000` : l'estimation qui fait choisir au planificateur un
 # sous-plan HACHÉ (sans elle, il relit l'ensemble pour chaque ligne). Dossier : l'intervalle
 # [valeur/, valeur0) — « 0 » suit « / » dans l'ordre des octets — sert de préfixe indexable.
+# Catégorie : jamais un enregistrement PLAUD (une réunion ne s'ouvre que nommément, décision C4).
 _FONCTIONS = (
     f"""CREATE OR REPLACE FUNCTION matotheque_docs_visibles() RETURNS SETOF uuid
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public ROWS 1000 AS $$
@@ -184,6 +185,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public ROWS 1000 AS $$
   SELECT m.document_id FROM acces_ouvertures o
   JOIN metadonnees_ia m ON m.categorie = o.valeur
   WHERE o.utilisateur_id = {_QUI} AND o.type = 'categorie'
+    AND NOT EXISTS (SELECT 1 FROM documents p WHERE p.id = m.document_id AND p.source = 'plaud')
   UNION
   SELECT o.valeur::uuid FROM acces_ouvertures o
   WHERE o.utilisateur_id = {_QUI} AND o.type = 'document'

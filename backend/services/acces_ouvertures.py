@@ -13,7 +13,7 @@ from __future__ import annotations
 import uuid
 from dataclasses import dataclass
 
-from sqlalchemy import delete, false, func, or_, select
+from sqlalchemy import and_, delete, false, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -22,6 +22,7 @@ from models.document import Document
 from models.metadata import MetadonneeIA
 from models.auth import Utilisateur
 from models.notification import Notification
+from models.plaud import SOURCE as SOURCE_PLAUD
 from services.acces import ADMIN
 from services.erreurs_metier import Introuvable, Invalide
 from utils.sql_like import commence_par
@@ -67,7 +68,9 @@ def condition_visible(ouvertures: list[Ouverture]):
             clauses.append(Document.id == uuid.UUID(o.valeur))
     categories = sorted({o.valeur for o in ouvertures if o.type == "categorie"})
     if categories:
-        clauses.append(Document.id.in_(select(MetadonneeIA.document_id).where(MetadonneeIA.categorie.in_(categories))))
+        # Une réunion PLAUD ne s'ouvre que nommément (ou par son dossier), jamais par sa catégorie.
+        clauses.append(and_(Document.source != SOURCE_PLAUD, Document.id.in_(
+            select(MetadonneeIA.document_id).where(MetadonneeIA.categorie.in_(categories)))))
     return or_(*clauses) if clauses else false()
 
 

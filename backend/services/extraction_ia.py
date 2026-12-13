@@ -14,6 +14,7 @@ from config import get_settings
 from logger import get_logger
 from models.document import Document
 from models.metadata import MetadonneeIA
+from models.plaud import SOURCE as SOURCE_PLAUD
 from services import (
     categories,
     classement_echecs,
@@ -211,6 +212,8 @@ class EnrichissementMixin:
             if impose["categorie"] != categorie:
                 origine = None      # catégorie choisie par la règle, pas une correspondance
             categorie, sous_categorie, tags_finaux = impose["categorie"], impose["sous_categorie"], impose["tags"]
+        if doc.source == SOURCE_PLAUD:      # une réunion est une réunion, quel qu'en soit le sujet
+            categorie, origine = categories.REUNION, None
         return {"categorie": categorie, "origine": origine, "sous_categorie": sous_categorie, "tags": tags_finaux}
 
     async def _ecrire_metadonnees(self, doc: Document, data: dict, modele: str, classement: dict,

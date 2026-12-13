@@ -425,6 +425,28 @@ Secours quand le SSO échoue. Éteint par défaut.
 
 ---
 
+## PLAUD
+
+Enregistrements lus dans OpenPlaud. Administrateur seul, interdit aux jetons d'automates. La clé d'API n'est jamais rendue.
+
+| Route | Rôle |
+|-------|------|
+| `GET /plaud/reglages` | Réglage en place (`cle_definie`, dernier essai, dernier état) |
+| `PUT /plaud/reglages` | `{url, cle?, actif, intervalle_minutes}` ; adresse du réseau local seulement ; une nouvelle adresse exige de ressaisir la clé (`400`) |
+| `DELETE /plaud/reglages` | Oublie l'adresse et la clé ; les documents restent |
+| `POST /plaud/reglages/tester` | `{ok, message, …}` |
+| `POST /plaud/synchroniser` | `202 {job_id}` ; `409` si une synchronisation est déjà en cours |
+| `GET /plaud/enregistrements?q=&limite=&decalage=` | Liste, recherche dans titre, résumé et transcription |
+| `GET /plaud/enregistrements/{id}` | Fiche : résumé, points clés, actions, transcription |
+| `GET /plaud/enregistrements/{id}/audio` | Le son, relayé depuis OpenPlaud (`Range` accepté) ; `503` si OpenPlaud est éteint |
+| `POST /plaud/enregistrements/{id}/relire` | Relit cet enregistrement tout de suite |
+| `POST /plaud/enregistrements/{id}/transcrire` | `202` ; transcription locale, seulement s'il n'y en a pas (`409` sinon) |
+| `POST /plaud/enregistrements/{id}/publier` | Remet dans la GED le document qui en a été supprimé |
+| `POST /plaud/actions/{id}/tache` | Crée la tâche dans la liste par défaut ; rejouer n'en crée pas deux |
+| `PUT /plaud/actions/{id}/ecartee` | `{ecartee: true\|false}` |
+
+---
+
 ## Routes sans client dans l'interface
 
 Ces routes existent dans `backend/routers/` (vérifié) mais l'interface web ne les appelle pas : elles servent
