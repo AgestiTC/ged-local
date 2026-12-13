@@ -32,6 +32,8 @@ from models.metadata import MetadonneeIA
 log = get_logger(__name__)
 
 AUTRE = "autre"
+# Posée par Matothèque sur les enregistrements PLAUD ; pas dans `LISTE` : l'IA ne la propose pas.
+REUNION = "réunion"
 # Ordre = du plus fréquent au moins fréquent (relevé du 18/11/2026) ; « autre » en dernier.
 LISTE: tuple[str, ...] = (
     "contrat", "musique", "présentation", "livre", "image", "documentation technique", "rapport",
@@ -127,10 +129,10 @@ def texte_liste() -> str:
 
 
 async def valides_en_plus(db: AsyncSession) -> set[str]:
-    """Catégories imposées par les règles de classement : valides même hors de la liste."""
+    """Catégories imposées par les règles de classement ou par la source : valides même hors de la liste."""
     from models.regle_classement import RegleClassement
     lignes = (await db.execute(select(RegleClassement.categorie).where(RegleClassement.categorie.isnot(None))))
-    return {c for (c,) in lignes if c and c.strip()}
+    return {c for (c,) in lignes if c and c.strip()} | {REUNION}
 
 
 # ─── Regroupement des fiches existantes ───────────────────────────────────────────────────────────

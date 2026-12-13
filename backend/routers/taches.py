@@ -13,7 +13,6 @@ from __future__ import annotations
 import re
 import uuid
 from datetime import date, datetime, timezone
-from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -25,19 +24,17 @@ from logger import get_logger
 from models.dav import DavCompte
 from models.taches import Tache, TacheListe
 from services.acces import exiger_utilisateur
-from services import crypto
 from services.agenda import ical
 from services.dav import carnet
 from services.dav.client import ErreurDav
 from services.mail import depuis_mail
-from services.taches import home_assistant, synchro, vtodo
+from services.taches import creation, home_assistant, synchro, vtodo
 
 log = get_logger(__name__)
 router = APIRouter()
 
 COULEURS = ("#2563eb", "#16a34a", "#d97706", "#db2777", "#7c3aed", "#0d9488", "#dc2626", "#4b5563")
 MOTIF_COULEUR = r"^#[0-9a-fA-F]{6}$"
-_ICS = "text/calendar; charset=utf-8"
 _CONFLIT = ("Cette tâche a été modifiée ailleurs (téléphone, Home Assistant ?) depuis la dernière "
             "synchronisation : synchronisez, puis recommencez.")
 
@@ -124,11 +121,6 @@ async def _compte(db: AsyncSession, li: TacheListe) -> DavCompte:
     return compte
 
 
-def _client(compte: DavCompte):
-    secret = crypto.decrypt(compte.secret_chiffre) if compte.secret_chiffre else None
-    return carnet.client(compte.identifiant, secret, compte.tls_verifier)
-
-
 async def _synchro_immediate(db: AsyncSession, li: TacheListe) -> str | None:
     lid = li.id
     try:
@@ -163,12 +155,6 @@ def lire_echeance(v: str | None) -> date | datetime | None:
 
 def _erreur_http(err: ErreurDav) -> HTTPException:
     return HTTPException(409, _CONFLIT) if isinstance(err, carnet.ConflitDav) else HTTPException(502, str(err))
-
-
-def _appliquer(t: Tache, o: dict, etag: str | None) -> None:
-    t.etag, t.titre, t.description, t.echeance = etag, o["titre"], o["description"], o["echeance"]
-    t.echeance_journee, t.priorite, t.statut, t.fait = o["echeance_journee"], o["priorite"], o["statut"], o["fait"]
-    t.termine_le, t.recurrent = o["termine_le"], o["recurrent"]
 
 
 # ─── Listes ───────────────────────────────────────────────────────────────────────────
@@ -297,20 +283,13 @@ async def creer_tache(body: TacheIn, db: AsyncSession = Depends(get_db), qui=Dep
             raise HTTPException(409, "Ajoutez d'abord une liste de tâches (Paramètres › Agendas et contacts).")
     compte = await _compte(db, li)
     mail = await depuis_mail.mail_a_moi(db, body.mail_id, qui.id)   # vérifié AVANT d'écrire sur le serveur
-    texte, uid = vtodo.creer_tache(titre=body.titre.strip(), echeance=lire_echeance(body.echeance),
-                                   priorite=body.priorite, description=(body.description or "").strip() or None)
-    href = li.url.rstrip("/") + "/" + quote(re.sub(r"[^A-Za-z0-9._-]", "-", uid)) + ".ics"
     try:
-        async with _client(compte) as cl:
-            etag = await carnet.ecrire(cl, href, texte, None, type_contenu=_ICS)
+        t = await creation.creer(db, li, compte, titre=body.titre.strip(), echeance=lire_echeance(body.echeance),
+                                 priorite=body.priorite, description=(body.description or "").strip() or None)
     except ErreurDav as e:
         raise HTTPException(502, str(e)) from e
-    o = vtodo.lire_taches(texte)[0]
-    t = Tache(liste_id=li.id, utilisateur_id=qui.id, uid=uid, href=href, titre=o["titre"])
-    _appliquer(t, o, etag)
-    db.add(t)
     if mail is not None:
-        depuis_mail.lier(db, qui.id, mail, "tache", uid)
+        depuis_mail.lier(db, qui.id, mail, "tache", t.uid)
     await db.commit()
     log.info("Tâche créée", liste=str(li.id), depuis_mail=mail is not None)
     lien = depuis_mail.lien_du_mail(mail) if mail is not None else None
@@ -353,15 +332,15 @@ async def modifier_tache(tid: str, body: TachePatch, db: AsyncSession = Depends(
     if not champs:
         return _tache_dict(t, li)
     try:
-        async with _client(compte) as cl:
+        async with creation.client(compte) as cl:
             actuel, etag_serveur = await carnet.lire(cl, t.href)
             texte = vtodo.modifier_tache(actuel, champs)
-            etag = await carnet.ecrire(cl, t.href, texte, t.etag or etag_serveur or "*", type_contenu=_ICS)
+            etag = await carnet.ecrire(cl, t.href, texte, t.etag or etag_serveur or "*", type_contenu=creation.ICS)
     except ical.ErreurIcal as err:
         raise HTTPException(409, str(err)) from err
     except ErreurDav as err:
         raise _erreur_http(err) from err
-    _appliquer(t, vtodo.lire_taches(texte)[0], etag)
+    creation.appliquer(t, vtodo.lire_taches(texte)[0], etag)
     await db.commit()
     return _tache_dict(t, li)
 
@@ -371,7 +350,7 @@ async def supprimer_tache(tid: str, db: AsyncSession = Depends(get_db), qui=Depe
     """Supprime la tâche du serveur (donc de Home Assistant et du téléphone)."""
     t, _li, compte = await _tache_modifiable(db, tid, qui)
     try:
-        async with _client(compte) as cl:
+        async with creation.client(compte) as cl:
             await carnet.supprimer(cl, t.href, t.etag)
     except ErreurDav as err:
         raise _erreur_http(err) from err
@@ -421,7 +400,7 @@ async def reprendre_home_assistant(lid: str, body: RepriseIn, db: AsyncSession =
     connus = {home_assistant.normaliser(t) for t in (await db.execute(
         select(Tache.titre).where(Tache.liste_id == li.id))).scalars().all()}
     repris, doublons, faites_ignorees, echecs = 0, 0, 0, []
-    async with _client(compte) as cl:
+    async with creation.client(compte) as cl:
         for el in elements:
             if el["fait"] and not body.avec_faites:
                 faites_ignorees += 1
@@ -433,9 +412,9 @@ async def reprendre_home_assistant(lid: str, body: RepriseIn, db: AsyncSession =
             texte, uid = vtodo.creer_tache(titre=el["titre"], echeance=el["echeance"], description=el["description"])
             if el["fait"]:
                 texte = vtodo.modifier_tache(texte, {"fait": True})
-            href = li.url.rstrip("/") + "/" + quote(re.sub(r"[^A-Za-z0-9._-]", "-", uid)) + ".ics"
+            href = creation.adresse(li, uid)
             try:
-                await carnet.ecrire(cl, href, texte, None, type_contenu=_ICS)
+                await carnet.ecrire(cl, href, texte, None, type_contenu=creation.ICS)
             except ErreurDav as e:
                 echecs.append(f"{el['titre']} : {e}")
                 if len(echecs) >= 3:

@@ -197,7 +197,7 @@ async def main():
     async with moteur.connect() as c:
         sortie["nb_apres_second_init"] = await un(c, "SELECT count(*) FROM schema_migrations")
 
-    # Base « v1.302.0 » simulée : schéma complet, registre vide → les 16 migrations rejouent sans toucher au schéma.
+    # Base « v1.302.0 » simulée : schéma complet, registre vide → les migrations rejouent sans toucher au schéma.
     async with moteur.begin() as c:
         await c.execute(text("DELETE FROM schema_migrations"))
     vus = []
@@ -336,28 +336,29 @@ def test_postgres_base_vide_puis_v1_302_simulee(base_postgres_jetable):
     s = json.loads([l for l in r.stdout.splitlines() if l.startswith("SORTIE:")][-1][len("SORTIE:"):])
     noms = [m.NOM for m in migrations.lister()]
 
-    # Base vide → create_all + 16 migrations = schéma complet.
-    assert s["registrees"] == sorted(noms) and len(noms) == 16
+    # Base vide → create_all + toutes les migrations = schéma complet.
+    assert s["registrees"] == sorted(noms)
     assert s["manquantes"] == []
     assert s["tsv_documents"] and s["tsv_meta"] and s["trigger"] and s["tables_inv"]
     assert s["index"] == ["idx_documents_chemin_motif", "idx_documents_tsv", "idx_jobs_created", "idx_meta_tsv"]
     assert s["checks"] == ["documents_source_check", "documents_statut_check", "jobs_statut_check",
                            "templates_type_check"]
     # Second démarrage : rien à rejouer.
-    assert s["second_passage"] == [] and s["nb_apres_second_init"] == 16
+    assert s["second_passage"] == [] and s["nb_apres_second_init"] == len(noms)
 
-    # « v1.302.0 simulée » : les 16 rejouent, sans AUCUN ALTER / CREATE INDEX / DROP.
+    # « v1.302.0 simulée » : toutes rejouent, sans AUCUN ALTER / CREATE INDEX / DROP.
     assert s["rejouees"] == sorted(noms)
-    assert s["ddl_rejoue"] == []
+    # Sauf la liste des sources d'un document : 0001, 0019 et 0022 la posent tour à tour, la dernière gagne.
+    assert [d for d in s["ddl_rejoue"] if "documents_source_check" not in d] == []
     # Chaque migration, rejouée, ne fait aucun DDL.
     assert s["ddl_second"] == {}
-    # Verrou tenu par un autre : on saute sans lever ; une fois libéré, les 16 passent.
-    assert s["verrou_tenu"] == [] and s["apres_liberation"] == 16
+    # Verrou tenu par un autre : on saute sans lever ; une fois libéré, toutes passent.
+    assert s["verrou_tenu"] == [] and s["apres_liberation"] == len(noms)
     # Remplissage tsv borné : budget 0 → reporté (non enregistré, lignes encore sans tsv), puis terminé.
     assert s["budget_zero"] == [] and s["sans_tsv_apres_budget_zero"] == 1 and not s["enregistree_apres_budget_zero"]
     assert s["budget_normal"] == ["0011_metadonnees_ia_tsv"] and s["sans_tsv_final"] == 0
     # Base ancienne : tout ce qui manquait est rétabli.
-    assert s["ancienne_rejouees"] == 16
+    assert s["ancienne_rejouees"] == len(noms)
     assert all(s["restaure"].values()), s["restaure"]
     assert s["sso_vide_reste_vide"]
 

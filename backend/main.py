@@ -65,6 +65,7 @@ from routers import (
     notifications,
     organize,
     passerelle,
+    plaud,
     presentations,
     projets,
     prompts,
@@ -458,6 +459,7 @@ app.include_router(system_logs.router, prefix=API_PREFIX, tags=["Système"])
 app.include_router(jobs.router,       prefix=API_PREFIX, tags=["Jobs"])
 app.include_router(huggingface.router, prefix=API_PREFIX, tags=["HuggingFace"])
 app.include_router(passerelle.router, prefix=API_PREFIX, tags=["Passerelle"])
+app.include_router(plaud.router,      prefix=API_PREFIX, tags=["PLAUD"])
 app.include_router(remarkable.router, prefix=API_PREFIX, tags=["reMarkable"])
 app.include_router(scan.router,       prefix=API_PREFIX, tags=["Scan"])
 app.include_router(musique.router,    prefix=API_PREFIX, tags=["Musique"])

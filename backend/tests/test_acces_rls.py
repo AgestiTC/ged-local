@@ -321,3 +321,24 @@ async def _rien():
 
 async def _vrai():
     return True
+
+
+async def test_une_reunion_plaud_ne_s_ouvre_jamais_par_sa_categorie(base):
+    """Décision C4 du plan PLAUD : nommément seulement."""
+    from models.acces import AccesOuverture
+    from models.document import Document
+    from models.metadata import MetadonneeIA
+    lea = base["gens"]["lea"].id
+    async with base["fabrique"]() as s:
+        d = Document(nom="reunion.pdf", chemin="/app/storage/uploads/plaud/x/reunion.pdf", extension="pdf",
+                     hash_sha256="r", statut="enriched", source="plaud")
+        s.add(d)
+        await s.flush()
+        s.add(MetadonneeIA(document_id=d.id, categorie="Recettes", entites={}))
+        s.add(AccesOuverture(utilisateur_id=lea, type="categorie", valeur="Recettes"))
+        await s.commit()
+    assert await _comme(base, "lea", _noms) == {"recette.pdf", "facture.pdf"}
+    async with base["fabrique"]() as s:
+        s.add(AccesOuverture(utilisateur_id=lea, type="document", valeur=str(d.id)))
+        await s.commit()
+    assert "reunion.pdf" in await _comme(base, "lea", _noms)

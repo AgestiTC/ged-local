@@ -65,6 +65,11 @@ def _remarkable():
     return remarkable.planificateur()
 
 
+def _plaud():
+    from services.plaud import taches as plaud
+    return plaud.planificateur()
+
+
 # Même ordre que l'ancien `start()`. Les 5 derniers : import paresseux, là où leur tâche est enregistrée.
 PLANIFICATEURS: tuple[Planificateur, ...] = (
     Planificateur("sauvegarde", sauvegarde._backup_scheduler),                   # sauvegarde auto de la base
@@ -83,6 +88,7 @@ PLANIFICATEURS: tuple[Planificateur, ...] = (
     Planificateur("agenda.synchro", _agenda_synchro, exige_handler="agenda_synchro"),
     Planificateur("taches.synchro", _taches_synchro, exige_handler="taches_synchro"),
     Planificateur("remarkable", _remarkable, exige_handler="remarkable_synchro"),
+    Planificateur("plaud", _plaud, exige_handler="plaud_synchro"),
 )
 
 
