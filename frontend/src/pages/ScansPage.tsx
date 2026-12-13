@@ -40,6 +40,10 @@ const STATUTS: Record<ScanItem['statut'], { label: string; cls: string }> = {
   erreur: { label: 'erreur', cls: 'bg-red-100 text-red-700' },
 }
 
+const ORIGINES: Record<ScanItem['origine'], string> = {
+  escl: 'depuis Matothèque', boite: 'déposé dans la boîte', remarkable: 'depuis la reMarkable',
+}
+
 interface Choix { profil_id: string; nom: string; dossier: string }
 
 function quand(iso: string | null): string {
@@ -207,7 +211,7 @@ export default function ScansPage() {
               <li key={it.id} className={clsx('border rounded-lg p-3 bg-white', it.statut === 'erreur' ? 'border-red-200' : 'border-gray-200')}>
                 <div className="flex flex-wrap items-center gap-2">
                   <span className={clsx('text-xs px-2 py-0.5 rounded-full font-medium', st.cls)}>{st.label}</span>
-                  <span className="text-xs text-gray-400">{it.origine === 'escl' ? 'depuis Matothèque' : 'déposé dans la boîte'} · {quand(it.created_at)}{it.nb_pages ? ` · ${it.nb_pages} p.` : ''}</span>
+                  <span className="text-xs text-gray-400">{ORIGINES[it.origine]} · {quand(it.created_at)}{it.nb_pages ? ` · ${it.nb_pages} p.` : ''}</span>
                   <span className="flex-1" />
                   {it.document && (
                     <Link to={`/ged?doc=${it.document.id}`} className="text-xs text-blue-600 hover:underline flex items-center gap-1"><Eye size={12} /> voir dans la GED</Link>

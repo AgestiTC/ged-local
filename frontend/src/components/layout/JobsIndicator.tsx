@@ -36,6 +36,10 @@ const LABEL: Record<string, string> = {
   plan_regles: 'Plan de classement (règles seules)',
   inventaire_scan: 'Inventaire (scan)',
   inventaire_nuit: 'Inventaire (nuit)',
+  remarkable_synchro: 'Notes reMarkable',
+  remarkable_transcription: 'Lecture d’une note',
+  remarkable_lecture_directe: 'Lecture d’une note',
+  remarkable_correction: 'Correction d’une note',
   demo: 'Démo',
 }
 const lab = (t: string) => LABEL[t] ?? t

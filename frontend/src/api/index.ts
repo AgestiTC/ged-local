@@ -3228,7 +3228,7 @@ export interface ScanPropositionIA {
   mots_cles: { profil_id: string; nom: string } | null; accord_mots_cles: boolean
 }
 export interface ScanItem {
-  id: string; statut: 'en_cours' | 'recu' | 'indexe' | 'range' | 'erreur'; origine: 'escl' | 'boite'
+  id: string; statut: 'en_cours' | 'recu' | 'indexe' | 'range' | 'erreur'; origine: 'escl' | 'boite' | 'remarkable'
   nb_pages: number; erreur: string | null; reglages: ScanReglages
   created_at: string | null; range_at: string | null; profil_id: string | null; scanner_id: string | null
   document: ScanDocument | null; proposition: ScanProposition | null; pages_capturees?: number

@@ -1,5 +1,15 @@
 # Plan — Menu « REMARKABLE » : notes manuscrites dans Matothèque
-> **État :** jamais commencé — le menu « REMARKABLE » (notes manuscrites) n'est pas codé ; le connecteur de lecture existe depuis v1.39.0.
+> **État :** étapes 0 à 7 livrées en v1.323.0 (13/12/2026). Reste l'essai sur la vraie tablette (étape 9) ; étape 8 hors v1.
+
+## Tranché (13/12/2026)
+
+- **R1** : reMarkable 2. **R2** : A + C (SSH en Wi-Fi, dépôt à la main). **R3** : lecture seule. **R4** : bouton et essai
+  toutes les 30 minutes. **R5** : MyScript ignoré.
+- **Écarts avec le plan** : code dans `backend/services/remarkable/` ; lecture par `tar` sur SSH (pas de SFTP) ; rendu
+  maison avec `pymupdf` (pas de `rmc`) ; « Ranger » passe par la boîte à scans, qui propose et attend la validation ;
+  gabarit non dessiné ; PDF de la tablette copiés à la demande, EPUB ignorés.
+- **À valider sur la vraie tablette** : calage du fond des PDF annotés, qualité de lecture sur la vraie écriture
+  (les essais ont été faits avec des polices manuscrites).
 
 ## Besoin (mots de l'utilisateur, reformulés)
 

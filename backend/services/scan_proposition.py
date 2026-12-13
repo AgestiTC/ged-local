@@ -85,6 +85,28 @@ def lire_date(valeur: object, *, maintenant: datetime | None = None) -> datetime
     return d if 1900 <= d.year <= maintenant.year + 1 else None
 
 
+def annee_de_la_note(brut: object, texte: str, modifiee: datetime | None) -> object:
+    """Note manuscrite : « mardi 15 décembre » n'a pas d'année, et l'IA en invente une. Si l'année proposée n'est
+    pas écrite, on prend celle qui met la date au plus près de la dernière modification sur la tablette."""
+    date = lire_date(brut.get("date")) if isinstance(brut, dict) else None
+    if date is None or modifiee is None or re.search(rf"\b{date.year}\b|[/.-]{date.year % 100:02d}\b", texte):
+        return brut
+    if modifiee.tzinfo is None:
+        modifiee = modifiee.replace(tzinfo=timezone.utc)
+    candidates = []
+    for annee in (modifiee.year - 1, modifiee.year, modifiee.year + 1):
+        try:
+            candidates.append(date.replace(year=annee))
+        except ValueError:   # 29 février
+            continue
+    if not candidates:
+        return {**brut, "date": None}
+    juste = min(candidates, key=lambda d: abs(d - modifiee))
+    nom = brut.get("nom")
+    return {**brut, "date": juste.strftime("%Y-%m-%d"),
+            "nom": re.sub(rf"(?<!\d){date.year}(?!\d)", str(juste.year), nom) if isinstance(nom, str) else nom}
+
+
 def lire_tags(valeur: object) -> list[str]:
     """Tags courts, sans doublon (casse et accents ignorés), au plus `TAGS_MAX`."""
     if not isinstance(valeur, list):
@@ -458,6 +480,8 @@ async def calculer(db, scan, *, appel: AppelIA | None = None, lister: Lister | N
         exiger_taille(len(prompt.encode("utf-8")))   # 413 AVANT l'envoi, plafond de l'AIGUILLEUR
 
     brut = lire_objet(await (appel or _appel_ollama)(prompt, modele), strict=False)
+    if scan.origine == "remarkable":
+        brut = annee_de_la_note(brut, texte_ocr, doc.date_modification_fichier)
     prop = valider_proposition(brut, proposables, destinations, nom_origine=doc.nom, maintenant=maintenant)
     if prop is None:
         log.info("Scan — l'IA n'a rien proposé d'utilisable", scan=str(scan.id), modele=modele, par=par)

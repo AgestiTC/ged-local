@@ -45,6 +45,8 @@ python-dateutil==2.9.0
 cryptography==51.0.1            # Fernet : chiffrement des identifiants en base
 webauthn==3.0.1                  # py_webauthn : connexion par clé d'accès (passkeys)
 pysmb==1.2.10                    # Client SMB : lister partages + parcourir + lire (sources NAS)
+rmscene==0.8.0                   # pages `.rm` v6 de la tablette reMarkable — ÉPINGLÉ : le format suit le logiciel de la tablette
+asyncssh==2.24.0                 # lire la tablette reMarkable en SSH, sur le réseau local
 clamd==1.0.2                     # Client ClamAV (scan antivirus des fichiers à l'indexation)
 
 

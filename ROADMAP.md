@@ -431,9 +431,9 @@ en GED et montré par la page (le Composeur Yealink), et un `manifeste.json` pub
 
 ### Idées
 
-#### 📓 Épic — Menu « REMARKABLE » : notes manuscrites (plan écrit, POUR PLUS TARD)
+#### 📓 Épic — Menu « REMARKABLE » : notes manuscrites (v1.323.0, attend l’essai sur la vraie tablette)
 
-- [ ] **Chantier complet** (étapes 0 à 9) — demandé le 27/11/2026 ; rien n'est codé.
+- [~] **Chantier** : étapes 0 à 7 livrées en v1.323.0 (13/12/2026) ; reste l'essai sur la reMarkable 2 de Thomas.
 
 Plan : [docs/plan-remarkable.md](docs/plan-remarkable.md) (format prêt pour `/ecc:plan-orchestrate`).
 Récupérer les notes de la tablette **en local** (SSH en Wi-Fi ou dépôt manuel ; le cloud seulement en
@@ -441,16 +441,16 @@ repli, comme sortie Internet confirmée), les **transcrire** avec le modèle de 
 **corriger** (proposition IA, validée par Thomas), puis les **ranger** via le module Rangement avec
 une proposition de dossier par l'IA. Réglage dans Paramètres › **Intégrations**.
 
-- [ ] **Étape 0 — Cadrage** : modèle de tablette (Paper Pro : SSH = mode développeur, qui efface la tablette), mode d'accès, sens de synchro
-- [ ] **Étape 1 — Données et réglages** (`remarkable_appareils`, `remarkable_notes`, section Intégrations)
-- [ ] **Étape 2 — Client de la tablette** (transport injectable, fausse tablette pour les tests, lecture seule)
-- [ ] **Étape 3 — Rendu des pages** (`.rm` v6 → PDF pour la GED + PNG pour la vision, `rmscene`/`rmc` épinglés)
-- [ ] **Étape 4 — Transcription manuscrite** (usage `transcription_manuscrit`, Markdown, `[?]` sur l'illisible)
-- [ ] **Étape 5 — Menu REMARKABLE** (arborescence, statuts, vue côte à côte manuscrit | transcription)
-- [ ] **Étape 6 — Correction de la note** (enregistrement auto, différences IA à accepter, brut conservé)
-- [ ] **Étape 7 — Ranger la note** (IA propose dossier, nom et tags ; déplacement par `deplacements.py`) — **dépend de l'épic Rangement, étapes 8 à 10** ; d'ici là, tags seulement
+- [x] **Étape 0 — Cadrage** : modèle de tablette (Paper Pro : SSH = mode développeur, qui efface la tablette), mode d'accès, sens de synchro
+- [x] **Étape 1 — Données et réglages** (`remarkable_appareils`, `remarkable_notes`, section Intégrations)
+- [x] **Étape 2 — Client de la tablette** (transport injectable, fausse tablette pour les tests, lecture seule)
+- [x] **Étape 3 — Rendu des pages** (`.rm` v6 → PDF pour la GED + PNG pour la vision, `rmscene`/`rmc` épinglés)
+- [x] **Étape 4 — Transcription manuscrite** (usage `transcription_manuscrit`, Markdown, `[?]` sur l'illisible)
+- [x] **Étape 5 — Menu REMARKABLE** (arborescence, statuts, vue côte à côte manuscrit | transcription)
+- [x] **Étape 6 — Correction de la note** (enregistrement auto, différences IA à accepter, brut conservé)
+- [x] **Étape 7 — Ranger la note** (IA propose dossier, nom et tags ; déplacement par `deplacements.py`) — fait par la boîte à scans
 - [ ] **Étape 8 — (option) Envoyer un document vers la tablette** (action confirmée)
-- [ ] **Étape 9 — Recette, aide utilisateur, livraison**
+- [~] **Étape 9 — Recette, aide utilisateur, livraison** : reste l'essai réel (calage du fond des PDF annotés, qualité sur la vraie écriture)
 
 - Connecteurs cloud (Google Drive, Dropbox, WebDAV) : à reprendre seulement sur demande ([docs/plan-connecteurs-cloud-multicomptes.md](docs/plan-connecteurs-cloud-multicomptes.md)).
 - Envoi d'une liste de films et de séries à lycostorrent (note du 16/11/2026) : pas codé, reporté (voir 10).

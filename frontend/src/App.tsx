@@ -11,6 +11,7 @@ const DuplicatesPage = lazy(() => import('./pages/DuplicatesPage'))
 const RangementPage = lazy(() => import('./pages/RangementPage'))
 const ClesAccesPage = lazy(() => import('./pages/ClesAccesPage'))
 const ScansPage = lazy(() => import('./pages/ScansPage'))
+const RemarkablePage = lazy(() => import('./pages/RemarkablePage'))
 const MailsPage = lazy(() => import('./pages/MailsPage'))
 const MesBoitesPage = lazy(() => import('./pages/MesBoitesPage'))
 const ContactsPage = lazy(() => import('./pages/ContactsPage'))
@@ -117,6 +118,13 @@ export default function App() {
             <ErrorBoundary>
               <Suspense fallback={<PageLoader />}>
                 <ScansPage />
+              </Suspense>
+            </ErrorBoundary>
+          } />
+          <Route path="remarkable" element={
+            <ErrorBoundary>
+              <Suspense fallback={<PageLoader />}>
+                <RemarkablePage />
               </Suspense>
             </ErrorBoundary>
           } />

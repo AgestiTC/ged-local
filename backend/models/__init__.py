@@ -51,6 +51,7 @@ from models.rag_retour import RagRetour  # noqa: E402 — retours 👍/👎 sur 
 from models.fait_document import FaitDocument  # noqa: E402 — faits extraits par document, persistés (plan RAG, B6)
 from models.fusion import FusionFiche  # noqa: E402 — journal de la fusion home → homes (plan partages, étape 5)
 from models.regroupement import Regroupement  # noqa: E402 — regroupements de documents (déclare la table `regroupements`)
+from models.remarkable import RemarkableAppareil, RemarkableNote, RemarkablePage  # noqa: E402 — notes manuscrites (plan reMarkable)
 from models.schema_migration import SchemaMigration  # noqa: E402 — registre des migrations de schéma (backend/migrations)
 
 __all__ = [
@@ -134,6 +135,7 @@ __all__ = [
     "PlanAlbum",
     "PlanSaga",
     "Regroupement",
+    "RemarkableAppareil", "RemarkableNote", "RemarkablePage",
     "SchemaMigration",
     "DepotDocEtat",
 ]
