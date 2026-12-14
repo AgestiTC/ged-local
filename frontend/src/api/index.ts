@@ -882,9 +882,15 @@ export interface PreferencesNotifications {
   seuil_croissance_gio: number
   silence_debut: string | null
   silence_fin: string | null
+  /** Résumé quotidien par mail : heure d'envoi, null = éteint. */
+  mail_heure?: number | null
+  /** Motif du dernier envoi manqué. */
+  mail_erreur?: string | null
+  /** Adresse confirmée ; null = pas d'adresse, ou envoi non réglé par l'administrateur. */
+  mail_adresse?: string | null
 }
 
-export interface PreferencesNotificationsMaj extends Omit<PreferencesNotifications, 'alertes'> {
+export interface PreferencesNotificationsMaj extends Omit<PreferencesNotifications, 'alertes' | 'mail_erreur' | 'mail_adresse'> {
   alertes: Record<string, boolean>
 }
 

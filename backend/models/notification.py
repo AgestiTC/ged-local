@@ -15,9 +15,9 @@ En base et non en mémoire : l'API tourne sur plusieurs processus, le worker les
 """
 
 import uuid
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, Text
+from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Index, Integer, Text
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.sql import func, text
@@ -70,6 +70,12 @@ class NotificationPreference(Base):
     seuil_croissance_gio: Mapped[int] = mapped_column(Integer, nullable=False, default=5, server_default="5")
     silence_debut: Mapped[str | None] = mapped_column(Text, comment="HH:MM, heure du foyer")
     silence_fin: Mapped[str | None] = mapped_column(Text, comment="HH:MM, heure du foyer")
+    # Résumé par mail (services/alertes_mail.py).
+    mail_heure: Mapped[int | None] = mapped_column(Integer, comment="0-23, heure du foyer ; NULL = pas de mail")
+    mail_jour: Mapped[date | None] = mapped_column(Date, comment="dernier jour traité : un mail par jour au plus")
+    mail_dernier: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), comment="les alertes apparues depuis cet instant vont dans le prochain mail")
+    mail_erreur: Mapped[str | None] = mapped_column(Text, comment="motif du dernier envoi manqué")
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), server_default=func.now(),
         onupdate=lambda: datetime.now(timezone.utc))

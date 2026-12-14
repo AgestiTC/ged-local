@@ -1,5 +1,5 @@
 """
-Planificateur des échéances (planning, tâches), des alertes GED et des briefings du matin : un contrôle par heure.
+Planificateur des échéances (planning, tâches), des alertes GED, de leur résumé par mail et des briefings du matin : un contrôle par heure.
 
 Extrait de services/job_worker.py (plan cohérence-structure, étape 14, lot B) : corps, délais et journaux inchangés.
 """
@@ -38,6 +38,12 @@ async def _jalons_scheduler() -> None:
                 await alertes_ged.signaler(db)
         except Exception as e:  # noqa: BLE001
             log.warning("Alertes GED (nouveaux documents, échecs) échouées", erreur=str(e))
+        try:   # après les autres alertes : le mail compte aussi celles de cette passe
+            from services import alertes_mail
+            async with AsyncSessionLocal() as db:
+                await alertes_mail.envoyer_resumes(db)
+        except Exception as e:  # noqa: BLE001
+            log.warning("Résumé des alertes par mail échoué", erreur=str(e))
         try:
             from services import briefing
             async with AsyncSessionLocal() as db:
