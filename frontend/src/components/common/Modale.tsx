@@ -12,6 +12,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { X } from 'lucide-react'
 import clsx from 'clsx'
+import { useRetourFerme } from '../../hooks/useRetourFerme'
 
 type DispositionModale = 'centre' | 'tiroir-droite' | 'tiroir-gauche'
 type LargeurModale = 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl' | '4xl' | '5xl'
@@ -89,6 +90,9 @@ export default function Modale({
       if (avant && document.contains(avant)) avant.focus()
     }
   }, [avant])
+
+  // Téléphone : le geste « retour » ferme la fenêtre du dessus, comme Échap.
+  useRetourFerme(true, () => { if (!courant.current.occupe) courant.current.onFermer() })
 
   // Piège Tab simple : on boucle entre le premier et le dernier élément focalisable du panneau.
   const surTab = (e: React.KeyboardEvent) => {

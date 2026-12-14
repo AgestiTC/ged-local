@@ -11,11 +11,13 @@ import GenerationGuard from '../reports/GenerationGuard'
 import BandeauMiseAJour from './BandeauMiseAJour'
 import MessageErreurIa from '../ia/MessageErreurIa'
 import { useSuiviIaDestination } from '../../hooks/useSuiviIaDestination'
+import { useRetourFerme } from '../../hooks/useRetourFerme'
 import { useAuthStore } from '../../stores/authStore'
 import { cheminFermeEnfant, cheminReserveAdmin, estAdmin, estEnfant } from '../../utils/acces'
 
 export default function MainLayout() {
   const [drawerOpen, setDrawerOpen] = useState(false)
+  useRetourFerme(drawerOpen, () => setDrawerOpen(false), 767)
   useSuiviIaDestination()   // destination de l'IA : lue au montage, relue toutes les 45 s et au retour de focus
   const location = useLocation()
   // Confort : une page réservée aux admins n'est pas ouverte pour rien au rôle utilisateur (le serveur refuse de toute façon).
