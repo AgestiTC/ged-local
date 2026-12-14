@@ -183,7 +183,7 @@ export default function JobsIndicator() {
         {/* Mini-barre de progression : visible sans ouvrir le menu */}
         {enTete && (
           <span className="flex items-center gap-1" title={`${titre(enTete)} — ${enTete.progress}%`}>
-            <span className="w-12 h-1 bg-blue-100 rounded-full overflow-hidden">
+            <span className="hidden sm:block w-12 h-1 bg-blue-100 rounded-full overflow-hidden">
               <span className="block h-full bg-blue-500 transition-all" style={{ width: `${enTete.progress}%` }} />
             </span>
             <span className="tabular-nums text-[10px] text-blue-600">{enTete.progress}%</span>

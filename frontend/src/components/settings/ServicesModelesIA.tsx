@@ -201,13 +201,13 @@ export default function ServicesModelesIA({ ctx, nav }: { ctx: ParametresCtx; na
         </div>
 
         {/* Modèle par défaut + rafraîchir la liste */}
-        <div className="flex items-center gap-2 pt-1 border-t border-gray-100">
+        <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-gray-100">
           <label className="text-sm w-24 shrink-0 text-gray-600">Modèle</label>
           <select
             value={config.default_model ?? ''}
             onChange={e => setConfig(c => ({ ...c, default_model: e.target.value }))}
             title="Modèle IA par défaut"
-            className="flex-1 text-sm border border-gray-200 rounded-md px-2 py-1.5 bg-white focus:outline-none focus:ring-1 focus:ring-blue-400"
+            className="flex-1 min-w-[9rem] text-sm border border-gray-200 rounded-md px-2 py-1.5 bg-white focus:outline-none focus:ring-1 focus:ring-blue-400"
           >
             {config.default_model && !models.some(m => m.name === config.default_model) && (
               <option value={config.default_model}>{config.default_model}</option>

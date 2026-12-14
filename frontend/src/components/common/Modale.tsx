@@ -132,10 +132,10 @@ export default function Modale({
         {enTete ? (
           <div className="flex items-center gap-2 px-4 py-3 border-b border-gray-100">
             {icone}
-            <h2 id={idTitre} className="text-base font-semibold text-gray-900 break-words flex-1">{titre}</h2>
+            <h2 id={idTitre} className="text-base font-semibold text-gray-900 [overflow-wrap:anywhere] min-w-0 flex-1">{titre}</h2>
             {extraEnTete}
             {!occupe && (
-              <button type="button" data-modale-fermer onClick={fermer} aria-label="Fermer" className="text-gray-400 hover:text-gray-600"><X size={16} /></button>
+              <button type="button" data-modale-fermer onClick={fermer} aria-label="Fermer" className="shrink-0 p-2 -m-2 text-gray-400 hover:text-gray-600"><X size={16} /></button>
             )}
           </div>
         ) : etiquette ? null : (

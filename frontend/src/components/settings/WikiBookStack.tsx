@@ -29,7 +29,7 @@ export default function WikiBookStack({ ctx, nav }: { ctx: ParametresCtx; nav: P
       </p>
       <div className="bg-white border border-gray-200 rounded-lg p-4 space-y-3">
         {/* URL + statut + test */}
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {statuts.bookstack === null ? <LoadingSpinner size={16} />
             : statuts.bookstack ? <CheckCircle size={16} className="text-green-500 shrink-0" />
             : <XCircle size={16} className="text-gray-300 shrink-0" />}
@@ -39,7 +39,7 @@ export default function WikiBookStack({ ctx, nav }: { ctx: ParametresCtx; nav: P
             value={config.bookstack_url ?? ''}
             onChange={e => setConfig(c => ({ ...c, bookstack_url: e.target.value }))}
             placeholder="https://wiki.agesti.fr"
-            className="flex-1 text-sm border border-gray-200 rounded-md px-2 py-1.5 font-mono focus:outline-none focus:ring-1 focus:ring-purple-400"
+            className="flex-1 min-w-[9rem] text-sm border border-gray-200 rounded-md px-2 py-1.5 font-mono focus:outline-none focus:ring-1 focus:ring-purple-400"
           />
           <button
             type="button"
@@ -61,7 +61,7 @@ export default function WikiBookStack({ ctx, nav }: { ctx: ParametresCtx; nav: P
             value={config.bookstack_token_id ?? ''}
             onChange={e => setConfig(c => ({ ...c, bookstack_token_id: e.target.value }))}
             placeholder="Identifiant du jeton"
-            className="flex-1 text-sm border border-gray-200 rounded-md px-2 py-1.5 font-mono focus:outline-none focus:ring-1 focus:ring-purple-400"
+            className="flex-1 min-w-0 text-sm border border-gray-200 rounded-md px-2 py-1.5 font-mono focus:outline-none focus:ring-1 focus:ring-purple-400"
           />
         </div>
 
@@ -74,7 +74,7 @@ export default function WikiBookStack({ ctx, nav }: { ctx: ParametresCtx; nav: P
             value={config.bookstack_token_secret ?? ''}
             onChange={e => setConfig(c => ({ ...c, bookstack_token_secret: e.target.value }))}
             placeholder={placeholderSecret(secretsDefinis.bookstack_token_secret, "••• laisser vide pour conserver le secret existant •••")}
-            className="flex-1 text-sm border border-gray-200 rounded-md px-2 py-1.5 font-mono focus:outline-none focus:ring-1 focus:ring-purple-400"
+            className="flex-1 min-w-0 text-sm border border-gray-200 rounded-md px-2 py-1.5 font-mono focus:outline-none focus:ring-1 focus:ring-purple-400"
           />
         </div>
         <SecretEnregistre defini={secretsDefinis.bookstack_token_secret} className="ml-28" />

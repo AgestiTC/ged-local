@@ -124,7 +124,7 @@ export default function AgendaPage() {
           Ajoutez vos agendas (Synology Calendar, ou un agenda Gmail par son adresse iCal) : ils s'afficheront ici,
           tous ensemble, chacun dans sa couleur.
         </p>
-        <Link to="/settings#set-dav" className="mt-2 px-4 py-2 rounded-md bg-blue-600 text-white text-sm hover:bg-blue-700">
+        <Link to="/settings?section=set-dav" className="mt-2 px-4 py-2 rounded-md bg-blue-600 text-white text-sm hover:bg-blue-700">
           Paramètres › Agendas et contacts
         </Link>
       </div>
@@ -135,7 +135,7 @@ export default function AgendaPage() {
   const entetes = vue === 'mois' ? NOMS_JOURS : jours.map(j => j.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric' }))
 
   return (
-    <div className="flex flex-col gap-3 h-[calc(100vh-7rem)] min-h-[520px]">
+    <div className="flex flex-col gap-3 p-3 lg:p-4 h-full lg:h-[calc(100vh-5rem)] min-h-[520px]">
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="text-lg font-semibold text-gray-800 flex items-center gap-2 mr-2"><CalendarDays size={20} /> Agenda</h1>
         <div className="flex items-center gap-1">
@@ -154,17 +154,18 @@ export default function AgendaPage() {
               className={clsx('px-3 py-1.5 capitalize', vue === v ? 'bg-blue-600 text-white' : 'hover:bg-gray-50')}>{v}</button>
           ))}
         </div>
+        {/* Sous `sm` : icônes seules, sauf « Nouveau rendez-vous ». */}
         <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
           <button type="button" onClick={synchroniser} disabled={synchro}
             className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-md border border-gray-200 hover:bg-gray-50 disabled:opacity-60">
-            <RefreshCw size={13} className={clsx(synchro && 'animate-spin')} /> Synchroniser
+            <RefreshCw size={13} className={clsx(synchro && 'animate-spin')} /> <span className="max-sm:sr-only">Synchroniser</span>
           </button>
           <button type="button" onClick={() => setRappels(x => !x)} aria-expanded={rappels}
             className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-md border border-gray-200 hover:bg-gray-50">
-            <Volume2 size={13} /> Rappels vocaux
+            <Volume2 size={13} /> <span className="max-sm:sr-only">Rappels vocaux</span>
           </button>
-          <Link to="/settings#set-dav" className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-md border border-gray-200 hover:bg-gray-50">
-            <Settings size={13} /> Mes agendas
+          <Link to="/settings?section=set-dav" className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-md border border-gray-200 hover:bg-gray-50">
+            <Settings size={13} /> <span className="max-sm:sr-only">Mes agendas</span>
           </Link>
           <button type="button" onClick={() => setNouveau({ jour: cleJour(vue === 'jour' ? ref : new Date()) })} disabled={!ecriture}
             title={ecriture ? `Dans « ${ecriture.libelle} »` : "Choisissez d'abord l'agenda Matothèque dans Paramètres"}
@@ -206,19 +207,31 @@ export default function AgendaPage() {
             onNouveau={ecriture ? heure => setNouveau({ jour: cleJour(ref), heure }) : undefined} />
         ) : (
           <>
-            <div className="grid grid-cols-7 border-b border-gray-100 text-[11px] text-gray-500 uppercase">
-              {entetes.map(n => <div key={n} className="px-2 py-1.5">{n}</div>)}
+            <div className={clsx('grid grid-cols-7 border-b border-gray-100 text-[11px] text-gray-500 uppercase', vue === 'semaine' && 'max-sm:hidden')}>
+              {entetes.map(n => <div key={n} className="px-2 py-1.5 max-sm:px-0 max-sm:text-center">{n}</div>)}
             </div>
-            <div className={clsx('flex-1 min-h-0 grid grid-cols-7', vue === 'mois' ? 'grid-rows-6' : 'grid-rows-1')}>
+            {/* Téléphone : une colonne fait 48 px, aucun titre n'y tient. Le mois montre des points (toucher un
+                jour l'ouvre) ; la semaine devient une liste, jour après jour. */}
+            <div className={clsx('flex-1 min-h-0 grid', vue === 'mois' ? 'grid-cols-7 grid-rows-6'
+              : 'grid-cols-1 auto-rows-min overflow-y-auto sm:grid-cols-7 sm:auto-rows-auto sm:grid-rows-1 sm:overflow-visible')}>
               {jours.map(j => {
                 const cle = cleJour(j)
                 const evs = duJour(visibles, j)
                 const max = vue === 'mois' ? 3 : 50
                 const horsMois = vue === 'mois' && j.getMonth() !== ref.getMonth()
                 return (
-                  <div key={cle} className={clsx('group border-r border-b border-gray-100 min-h-0 flex flex-col p-1 gap-0.5',
+                  <div key={cle} className={clsx('group relative border-r border-b border-gray-100 min-h-0 flex flex-col p-1 gap-0.5',
                     horsMois && 'bg-gray-50/60', vue === 'semaine' ? 'overflow-y-auto' : 'overflow-hidden')}>
+                    {vue === 'mois' && (
+                      <button type="button" onClick={() => { setRef(j); setVue('jour') }} className="absolute inset-0 z-10 sm:hidden"
+                        aria-label={`${j.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })} : ${evs.length} rendez-vous`} />
+                    )}
                     <div className="flex items-center justify-between">
+                      {vue === 'semaine' && (
+                        <span className={clsx('sm:hidden text-xs font-medium capitalize px-1', cle === aujourdhui ? 'text-blue-600' : 'text-gray-700')}>
+                          {j.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}
+                        </span>
+                      )}
                       {vue === 'mois' && (
                         <span className={clsx('text-xs w-6 h-6 flex items-center justify-center rounded-full',
                           cle === aujourdhui ? 'bg-blue-600 text-white' : horsMois ? 'text-gray-400' : 'text-gray-700')}>
@@ -227,14 +240,21 @@ export default function AgendaPage() {
                       )}
                       {ecriture && (
                         <button type="button" onClick={() => setNouveau({ jour: cle })} aria-label={`Nouveau rendez-vous le ${cle}`}
-                          className="ml-auto opacity-0 group-hover:opacity-100 focus:opacity-100 text-gray-400 hover:text-blue-600 p-0.5">
+                          className={clsx('ml-auto opacity-0 group-hover:opacity-100 focus:opacity-100 text-gray-400 hover:text-blue-600 p-0.5',
+                            vue === 'mois' ? 'max-sm:hidden' : 'max-sm:opacity-100 max-sm:p-2')}>
                           <Plus size={12} />
                         </button>
                       )}
                     </div>
+                    {vue === 'mois' && evs.length > 0 && (
+                      <span className="sm:hidden flex flex-wrap gap-0.5 px-1" aria-hidden>
+                        {evs.slice(0, 6).map(e => <span key={e.id} className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: e.couleur }} />)}
+                      </span>
+                    )}
                     {evs.slice(0, max).map(e => (
                       <button key={e.id} type="button" onClick={() => setDetail(e)}
                         className={clsx('text-left text-[11px] leading-tight rounded px-1 py-0.5 truncate shrink-0',
+                          vue === 'mois' ? 'max-sm:hidden' : 'max-sm:text-sm max-sm:py-1.5',
                           e.journee ? 'text-white' : 'text-gray-800 hover:bg-gray-100')}
                         style={e.journee ? { backgroundColor: e.couleur } : undefined} title={`${plage(e)} · ${e.titre}`}>
                         {!e.journee && <span className="inline-block w-1.5 h-1.5 rounded-full mr-1 align-middle" style={{ backgroundColor: e.couleur }} />}
@@ -244,7 +264,7 @@ export default function AgendaPage() {
                     ))}
                     {evs.length > max && (
                       <button type="button" onClick={() => { setVue('semaine'); setRef(j) }}
-                        className="text-[10px] text-blue-600 hover:underline text-left px-1">
+                        className="max-sm:hidden text-[10px] text-blue-600 hover:underline text-left px-1">
                         +{evs.length - max} autre{evs.length - max > 1 ? 's' : ''}
                       </button>
                     )}
@@ -385,12 +405,12 @@ function FormulaireRendezVous({ jour, heure, existant, agenda, onFermer, onFini 
             <label className="text-xs text-gray-500 flex flex-col gap-0.5">Au<input type="date" value={v.jourFin} onChange={maj('jourFin')} className={cls} /></label>
           </div>
         ) : (
-          <div className="grid grid-cols-3 gap-2">
-            <label className="text-xs text-gray-500 flex flex-col gap-0.5">Le<input type="date" value={v.jour} onChange={majJour} className={cls} /></label>
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+            <label className="col-span-2 sm:col-span-1 text-xs text-gray-500 flex flex-col gap-0.5">Le<input type="date" value={v.jour} onChange={majJour} className={cls} /></label>
             <label className="text-xs text-gray-500 flex flex-col gap-0.5">De<input type="time" value={v.heure} onChange={maj('heure')} className={cls} /></label>
             <label className="text-xs text-gray-500 flex flex-col gap-0.5">À<input type="time" value={v.heureFin} onChange={maj('heureFin')} className={cls} /></label>
             {surDeuxJours && (
-              <label className="col-span-3 text-xs text-gray-500 flex flex-col gap-0.5">Se termine le
+              <label className="col-span-2 sm:col-span-3 text-xs text-gray-500 flex flex-col gap-0.5">Se termine le
                 <input type="date" value={v.jourFin} min={v.jour} onChange={maj('jourFin')} className={cls} /></label>
             )}
           </div>

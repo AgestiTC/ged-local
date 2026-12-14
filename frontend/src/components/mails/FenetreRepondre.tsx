@@ -184,8 +184,9 @@ export default function FenetreRepondre({ cible, onFermer, onEnvoye }: Props) {
   // Un transfert peut partir sans mot d'accompagnement ; les autres non.
   const pretAPartir = Boolean(pret && a.trim() && objet.trim() && (texte.trim() || mode === 'transferer') && !tropLourd)
   const { libelle, Icone } = TITRES[mode]
-  const champ = 'border border-gray-300 rounded-md px-2 py-1.5'
-  const ligne = 'grid grid-cols-[9.5rem_1fr] items-center gap-2'
+  const champ = 'w-full min-w-0 border border-gray-300 rounded-md px-2 py-1.5'
+  // Téléphone : le nom du champ passe au-dessus ; à côté, il repoussait le champ hors de la fenêtre.
+  const ligne = 'grid grid-cols-1 sm:grid-cols-[9.5rem_minmax(0,1fr)] sm:items-center gap-1 sm:gap-2'
 
   return (
     <Modale titre={`${libelle}${mail ? ` — ${pret?.objet ?? mail.objet ?? '(sans objet)'}` : ''}`} etiquette={libelle}
@@ -239,14 +240,14 @@ export default function FenetreRepondre({ cible, onFermer, onEnvoye }: Props) {
             )}
 
             {(mode === 'repondre' || mode === 'tous') && (
-              <div className="grid grid-cols-[9.5rem_1fr_auto] items-center gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-[9.5rem_minmax(0,1fr)_auto] sm:items-center gap-1 sm:gap-2">
                 <span className="font-semibold text-gray-700">Consigne pour l'IA</span>
                 <input value={consigne} onChange={e => setConsigne(e.target.value)} aria-label="Consigne pour l'IA"
                   placeholder="ex. tutoie-la, accepte le rendez-vous de mardi"
                   onKeyDown={e => { if (e.key === 'Enter' && !occupe) { e.preventDefault(); void rediger() } }}
                   className={champ} />
                 <button type="button" onClick={() => void rediger()} disabled={occupe}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-violet-600 text-white hover:bg-violet-700 disabled:opacity-60">
+                  className="flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-md bg-violet-600 text-white hover:bg-violet-700 disabled:opacity-60">
                   {action === 'rediger' ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />} Rédiger
                 </button>
               </div>

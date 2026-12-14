@@ -5,6 +5,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Search, X, FolderOpen, FolderTree, List, Trash2, FolderMinus, Loader2, MonitorPlay, ChevronDown, Sparkles, Layers, SlidersHorizontal } from 'lucide-react'
 import { clsx } from 'clsx'
+import { VOLET_PLEIN_ECRAN } from '../utils/voletPleinEcran'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useGEDStore } from '../stores/gedStore'
 import { useDocumentStore } from '../stores/documentStore'
@@ -437,8 +438,9 @@ export default function GEDPage() {
 
         {/* Barre de recherche */}
         <div className="bg-white border-b border-gray-200 p-3">
-          <form onSubmit={handleSearch} className="flex gap-2">
-            <div className="flex-1 relative">
+          {/* Sous `sm`, le champ prend toute la première ligne et les boutons passent dessous. */}
+          <form onSubmit={handleSearch} className="flex flex-wrap sm:flex-nowrap gap-2">
+            <div className="w-full sm:w-auto sm:flex-1 relative">
               <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
               <input
                 ref={inputRef}
@@ -458,7 +460,7 @@ export default function GEDPage() {
             <button
               type="submit"
               disabled={!query.trim() || loading || assistantLoading || answerLoading}
-              className={clsx('flex items-center gap-1.5 px-4 py-2 text-white text-sm font-medium rounded-lg disabled:opacity-40 transition-colors',
+              className={clsx('flex items-center gap-1.5 px-3 sm:px-4 py-2 text-white text-sm font-medium rounded-lg disabled:opacity-40 transition-colors',
                 assistantMode ? 'bg-violet-600 hover:bg-violet-700' : 'bg-blue-600 hover:bg-blue-700')}
             >
               {assistantMode
@@ -469,7 +471,7 @@ export default function GEDPage() {
               type="button"
               onClick={toutAfficher}
               className={clsx(
-                'flex items-center gap-1.5 px-3 py-2 text-sm font-medium rounded-lg border transition-colors',
+                'flex items-center gap-1.5 px-2.5 sm:px-3 py-2 text-sm font-medium rounded-lg border transition-colors',
                 showAll ? 'bg-blue-50 text-blue-700 border-blue-300' : 'text-gray-600 border-gray-200 hover:bg-gray-50',
               )}
               title="Voir tous les documents indexés"
@@ -481,7 +483,7 @@ export default function GEDPage() {
               onClick={ouvrirDossiers}
               aria-pressed={vueDossiers}
               className={clsx(
-                'flex items-center gap-1.5 px-3 py-2 text-sm font-medium rounded-lg border transition-colors',
+                'flex items-center gap-1.5 px-2.5 sm:px-3 py-2 text-sm font-medium rounded-lg border transition-colors',
                 vueDossiers ? 'bg-blue-50 text-blue-700 border-blue-300' : 'text-gray-600 border-gray-200 hover:bg-gray-50',
               )}
               title="Parcourir les documents dossier par dossier"
@@ -829,7 +831,8 @@ export default function GEDPage() {
 
       {/* ── Panneau latéral fiche document ───────────────── */}
       {selectedDocId && (
-        <div className="w-80 shrink-0 overflow-hidden border-l border-gray-200">
+        // Sous `md`, la fiche couvre l'écran : à côté, il ne restait à la liste qu'une bande de 40 px.
+        <div className={clsx(VOLET_PLEIN_ECRAN, 'bg-white md:static md:z-auto md:w-80 md:shrink-0 overflow-hidden md:border-l border-gray-200')}>
           <FicheDocument
             documentId={selectedDocId}
             onClose={() => setSelectedDocId(null)}

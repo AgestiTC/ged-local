@@ -17,6 +17,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties }
 import { usePolling } from '../hooks/usePolling'
 import { Link, useSearchParams } from 'react-router-dom'
 import { clsx } from 'clsx'
+import BarreRetour from '../components/common/BarreRetour'
+import { VOLET_PLEIN_ECRAN } from '../utils/voletPleinEcran'
 import {
   AlertTriangle, CalendarPlus, CheckCheck, FileText, Forward, Inbox, ListPlus, Loader2, Mail, MailOpen, Newspaper, Paperclip,
   PenSquare, RefreshCw, Reply, ReplyAll, Search, Settings, ShieldCheck,
@@ -267,12 +269,13 @@ export default function MailsPage() {
   }
 
   return (
-    <div className="flex flex-col gap-3 h-[calc(100vh-7rem)] min-h-[480px]">
+    // Sous `lg`, c'est la PAGE qui défile : une hauteur fixe ne laissait à la liste que la place d'un mail.
+    <div className="flex flex-col gap-3 p-3 lg:p-4 lg:h-[calc(100vh-5rem)] lg:min-h-[480px]">
       {/* En-tête : titre, filtre par boîte, recherche, actions */}
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="text-lg font-semibold text-gray-800 flex items-center gap-2 mr-2"><Mail size={20} /> Mes mails</h1>
         <select value={compteId} onChange={e => { setCompteId(e.target.value); setOuvert(null); setLecture(null) }}
-          aria-label="Boîte" className="text-sm border border-gray-200 rounded-md px-2 py-1.5 bg-white">
+          aria-label="Boîte" className="max-w-full text-sm border border-gray-200 rounded-md px-2 py-1.5 bg-white">
           <option value="">Toutes les boîtes ({boites.length})</option>
           {boites.map(b => <option key={b.id} value={b.id}>{b.libelle} — {b.adresse}</option>)}
         </select>
@@ -281,7 +284,8 @@ export default function MailsPage() {
           <input value={recherche} onChange={e => setRecherche(e.target.value)} placeholder="Objet ou expéditeur…"
             className="w-full text-sm border border-gray-200 rounded-md pl-7 pr-2 py-1.5" />
         </label>
-        <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+        {/* Sous `sm`, les actions secondaires se réduisent à leur icône : une seule rangée au lieu de trois. */}
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-2 max-sm:w-full max-sm:justify-start">
           <button type="button" onClick={() => setNouveauMail(true)}
             title="Écrire un mail depuis une de vos boîtes"
             className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-md bg-teal-600 text-white hover:bg-teal-700">
@@ -294,22 +298,22 @@ export default function MailsPage() {
           <button type="button" onClick={() => setModelesOuvert(true)}
             title="Vos modèles de mail : les retoucher, en créer, revenir au texte par défaut"
             className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-md border border-gray-200 hover:bg-gray-50">
-            <FileText size={13} /> Modèles
+            <FileText size={13} /> <span className="max-sm:sr-only">Modèles</span>
           </button>
           {modelesOuvert && <MesModelesMail onFermer={() => setModelesOuvert(false)} />}
           <button type="button" onClick={() => { setPiecesOuvert(false); setAbonnementsOuvert(o => !o) }} aria-pressed={abonnementsOuvert}
             title="Les lettres d'info, un expéditeur par ligne : tout marquer lu, se désinscrire"
             className={clsx('flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-md border hover:bg-gray-50',
               abonnementsOuvert ? 'border-blue-400 bg-blue-50' : 'border-gray-200')}>
-            <Newspaper size={13} /> Abonnements{tableau?.compteurs.lettres_info ? ` (${tableau.compteurs.lettres_info})` : ''}
+            <Newspaper size={13} /> <span className="max-sm:sr-only">Abonnements</span>{tableau?.compteurs.lettres_info ? ` (${tableau.compteurs.lettres_info})` : ''}
           </button>
           <button type="button" onClick={releverMaintenant} disabled={releve}
             className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-md border border-gray-200 hover:bg-gray-50 disabled:opacity-60">
-            <RefreshCw size={13} className={clsx(releve && 'animate-spin')} /> Relever maintenant
+            <RefreshCw size={13} className={clsx(releve && 'animate-spin')} /> <span className="max-sm:sr-only">Relever maintenant</span>
           </button>
           <Link to="/mails/boites"
             className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-md border border-gray-200 hover:bg-gray-50">
-            <Settings size={13} /> Mes boîtes
+            <Settings size={13} /> <span className="max-sm:sr-only">Mes boîtes</span>
           </Link>
           {aide && (
             <a href={aide} target="_blank" rel="noopener noreferrer" className="text-xs text-blue-600 underline">
@@ -327,7 +331,7 @@ export default function MailsPage() {
       ))}
 
       {/* Tuiles de compteurs (cliquables = filtre) */}
-      <div className="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-9 gap-2">
+      <div className="flex overflow-x-auto pb-1 sm:pb-0 sm:grid sm:grid-cols-5 lg:grid-cols-9 gap-2">
         {TUILES.map(t => {
           // « Total » = ni statut ni catégorie ; « Prioritaires » = la catégorie ; une tuile de statut se
           // combine avec la catégorie choisie dans les puces ; « PJ à ranger » ouvre son panneau.
@@ -346,7 +350,7 @@ export default function MailsPage() {
           }
           return (
             <button key={t.label} type="button" onClick={cliquer} aria-pressed={actif}
-              className={clsx('rounded-lg border px-3 py-2 text-left transition-colors',
+              className={clsx('rounded-lg border px-3 py-2 text-left transition-colors max-sm:shrink-0',
                 actif ? 'border-blue-400 bg-blue-50' : 'border-gray-200 bg-white hover:bg-gray-50')}>
               <div className="text-xl font-semibold text-gray-800">{tableau?.compteurs[t.compteur] ?? '—'}</div>
               <div className="text-xs text-gray-500">
@@ -374,9 +378,9 @@ export default function MailsPage() {
         <PiecesARanger compteId={compteId} onFermer={() => setPiecesOuvert(false)} onChange={chargerTableau} />
       )}
 
-      {/* Liste | séparateur réglable | lecture. Sur petit écran, les volets s'empilent (pas de séparateur). */}
+      {/* Liste | séparateur réglable | lecture. Sous `lg`, la liste prend toute la page et le mail ouvert couvre l'écran. */}
       <div ref={zoneVolets} style={{ '--mails-liste': `${largeurListe}%` } as CSSProperties}
-        className={clsx('flex-1 min-h-0 grid grid-cols-1 gap-3 lg:gap-0 lg:grid-cols-[minmax(280px,var(--mails-liste))_14px_minmax(0,1fr)]',
+        className={clsx('lg:flex-1 lg:min-h-0 grid grid-cols-1 gap-3 lg:gap-0 lg:grid-cols-[minmax(280px,var(--mails-liste))_14px_minmax(0,1fr)]',
           (abonnementsOuvert || piecesOuvert) && 'hidden')}>
         {/* Liste */}
         <section className="min-h-0 flex flex-col border border-gray-200 rounded-lg bg-white overflow-hidden">
@@ -394,7 +398,7 @@ export default function MailsPage() {
               <CheckCheck size={12} /> Marquer la liste traitée
             </button>
           </div>
-          <ul className="flex-1 overflow-y-auto divide-y divide-gray-100">
+          <ul className="lg:flex-1 lg:overflow-y-auto divide-y divide-gray-100">
             {chargement && <li className="p-4 text-sm text-gray-400 flex items-center gap-2"><Loader2 size={14} className="animate-spin" /> Chargement…</li>}
             {!chargement && messages.length === 0 && (
               <li className="p-6 text-sm text-gray-400 text-center">Aucun mail{filtre !== 'tous' || recherche || categorie ? ' pour ce filtre' : ''}.</li>
@@ -461,7 +465,11 @@ export default function MailsPage() {
           libelle="Largeur de la boîte de réception" className="hidden lg:flex" />
 
         {/* Volet de lecture */}
-        <section className="min-h-0 flex flex-col border border-gray-200 rounded-lg bg-white overflow-hidden">
+        <section className={clsx('min-h-0 flex-col lg:flex lg:static lg:z-auto border-gray-200 lg:border lg:rounded-lg bg-white lg:overflow-hidden',
+          ouvert ? `flex overflow-y-auto ${VOLET_PLEIN_ECRAN}` : 'hidden')}>
+          {ouvert && (
+            <BarreRetour libelle="Mes mails" onRetour={() => { setOuvert(null); setLecture(null) }} className="sticky top-0 z-10 lg:hidden" />
+          )}
           {!ouvert && (
             <div className="flex-1 flex flex-col items-center justify-center text-sm text-gray-400 gap-2">
               <MailOpen size={28} className="text-gray-300" /> Choisissez un mail pour le lire.
@@ -494,7 +502,7 @@ function VoletLecture({ m, l, boite, enCours, erreur, onStatut, onJugement, onTr
   const de = c?.de || (m.expediteur_nom ? `${m.expediteur_nom} <${m.expediteur ?? ''}>` : m.expediteur ?? '')
   const objet = c?.objet ?? m.objet
   return (
-    <div className="flex-1 min-h-0 flex flex-col">
+    <div className="flex-1 lg:min-h-0 flex flex-col">
       <div className="px-4 py-3 border-b border-gray-100 flex flex-col gap-1">
         <h2 className="text-base font-semibold text-gray-900 break-words">{objet || '(sans objet)'}</h2>
         <div className="text-xs text-gray-600 break-words"><span className="text-gray-400">De :</span> {de}
@@ -587,7 +595,7 @@ function CorpsMail({ c }: { c: MailLecture['contenu'] }) {
       {c.html ? (
         // sandbox SANS allow-scripts ni allow-same-origin : le mail ne peut rien exécuter ni lire la page.
         <iframe title="Contenu du mail" srcDoc={c.html} sandbox="allow-popups allow-popups-to-escape-sandbox"
-          referrerPolicy="no-referrer" className="flex-1 min-h-[240px] w-full border-0" />
+          referrerPolicy="no-referrer" className="flex-1 min-h-[70vh] lg:min-h-[240px] w-full border-0" />
       ) : (
         <p className="p-4 text-sm text-gray-400">Ce mail n'a pas de contenu lisible.</p>
       )}

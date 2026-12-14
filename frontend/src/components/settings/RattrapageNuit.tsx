@@ -58,7 +58,7 @@ export function RattrapageNuit() {
   const champ = 'text-sm border border-gray-200 rounded-md px-2 py-1.5 bg-white'
   return (
     <div className="flex items-start justify-between px-4 py-3 gap-4 border-t border-gray-100 flex-wrap">
-      <div className="min-w-[16rem] flex-1">
+      <div className="min-w-[14rem] flex-1">
         <p className="text-sm font-medium text-gray-700 flex items-center gap-1.5">
           <RotateCcw size={14} className="text-indigo-500" /> Rattrapage de nuit
         </p>
@@ -69,7 +69,7 @@ export function RattrapageNuit() {
         </p>
         <p className="text-xs mt-1 text-gray-600">{libelleDernier(etat)}</p>
       </div>
-      <div className="flex items-center gap-2 shrink-0 flex-wrap">
+      <div className="flex items-center gap-2 sm:shrink-0 flex-wrap">
         <label className="text-xs text-gray-500 flex items-center gap-1">à
           <input type="time" value={heure} onChange={e => setHeure(e.target.value)}
             aria-label="Heure du rattrapage de nuit" className={champ} />
