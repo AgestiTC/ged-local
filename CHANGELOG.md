@@ -6,6 +6,26 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.329.0] — 2026-12-14 — Être prévenu de ses alertes par mail
+
+### Ajouté
+- **« Me prévenir aussi par mail, une fois par jour »** dans cloche › Régler mes alertes : à l'heure choisie, un mail
+  signale les alertes non lues apparues depuis le précédent. Rien de nouveau : pas de mail.
+- Si l'envoi échoue, le motif s'affiche au même endroit ; les alertes partent dans le mail du lendemain.
+
+### Choix assumés
+- **Éteint par défaut**, et chacun ne règle que le sien. Il faut une adresse confirmée (v1.325.0).
+- Ce mail sort du foyer : il dit combien d'alertes et de quel genre, **jamais** un nom de document, de dossier ou de
+  rendez-vous.
+- Un mail par jour au plus, même si le premier envoi a échoué. Contrôle chaque heure : « vers 8 h », pas 8 h pile.
+- Pas de webhook : le mail, la cloche et les notifications Windows couvrent le besoin.
+
+### Étapes applicatives
+- Paramètres › Authentification › 4 : choisir la boîte d'envoi et activer la connexion par mail.
+- Puis chacun : icône d'empreinte › Connexion par mail (confirmer son adresse), et cloche › Régler mes alertes.
+
+---
+
 ## [v1.328.0] — 2026-12-13 — « Voix plus claire » à l'écoute d'une réunion
 
 ### Ajouté

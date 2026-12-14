@@ -30,13 +30,16 @@ export default function PreferencesNotificationsSection() {
   const nombre = (cle: 'seuil_disque_pct' | 'seuil_croissance_pct' | 'seuil_croissance_gio', v: string) =>
     setPrefs({ ...prefs, [cle]: Math.max(0, parseInt(v, 10) || 0) })
 
+  const mailPossible = !!prefs.mail_adresse
+  const parMail = prefs.mail_heure != null
   const silence = !!(prefs.silence_debut && prefs.silence_fin)
 
   const enregistrer = async () => {
     setEnregistrement(true)
     try {
+      const { mail_erreur: _erreur, mail_adresse: _adresse, ...choix } = prefs
       const r = await notificationsApi.enregistrerPreferences({
-        ...prefs,
+        ...choix,
         alertes: Object.fromEntries(prefs.alertes.map(a => [a.type, a.active])),
         silence_debut: silence ? prefs.silence_debut : null,
         silence_fin: silence ? prefs.silence_fin : null,
@@ -107,6 +110,32 @@ export default function PreferencesNotificationsSection() {
               className="px-1.5 py-0.5 border border-gray-300 rounded" aria-label="Fin du silence" />
             <span className="text-gray-400">— les alertes apparaissent à la fin du silence</span>
           </div>
+        )}
+      </div>
+
+      <div className="space-y-1.5">
+        <label className={`flex items-center gap-2 text-xs text-gray-700 ${mailPossible || parMail ? 'cursor-pointer' : ''}`}>
+          <input type="checkbox" checked={parMail} disabled={!mailPossible && !parMail} className="rounded"
+            onChange={() => setPrefs({ ...prefs, mail_heure: parMail ? null : 8 })} />
+          Me prévenir aussi par mail, une fois par jour
+        </label>
+        {parMail && (
+          <div className="ml-6 flex flex-wrap items-center gap-1.5 text-xs text-gray-500">
+            vers
+            <select value={prefs.mail_heure ?? 8} onChange={e => setPrefs({ ...prefs, mail_heure: Number(e.target.value) })}
+              className="px-1.5 py-0.5 border border-gray-300 rounded" aria-label="Heure du mail">
+              {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{h} h</option>)}
+            </select>
+            {prefs.mail_adresse && <span className="break-all">à {prefs.mail_adresse}</span>}
+          </div>
+        )}
+        <p className="ml-6 text-xs text-gray-500">
+          {mailPossible
+            ? 'Seulement s\'il y a du nouveau non lu. Le mail dit combien d\'alertes et de quel genre, jamais un nom de document ou de rendez-vous.'
+            : 'Il faut une adresse confirmée (icône d\'empreinte en haut › Connexion par mail), une fois la connexion par mail activée par l\'administrateur.'}
+        </p>
+        {parMail && prefs.mail_erreur && (
+          <p className="ml-6 text-xs text-red-600">Dernier mail non envoyé : {prefs.mail_erreur}</p>
         )}
       </div>
 

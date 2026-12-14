@@ -53,10 +53,10 @@ ETEINTE = "La connexion par mail n'est pas activée."
 def active() -> bool:
     """Option allumée, boîte d'envoi désignée et adresse du site connue (le lien doit mener quelque part)."""
     return (runtime_config.effective("auth_mail_active") == "true" and bool(runtime_config.effective("auth_mail_compte"))
-            and oidc_service.configure() and bool(_origine()))
+            and oidc_service.configure() and bool(adresse_site()))
 
 
-def _origine() -> str | None:
+def adresse_site() -> str | None:
     """L'adresse du site vient du RÉGLAGE, jamais de la requête : un en-tête Host forgé détournerait le lien."""
     return acces.origine_http(runtime_config.effective("oidc_redirect_uri"))
 
@@ -130,7 +130,7 @@ async def _limiter(db: AsyncSession, ip: str, now) -> None:
         raise TropDeDemandes("Trop de demandes, réessayez dans un quart d'heure.")
 
 
-async def _envoyer(db: AsyncSession, adresse: str, objet: str, texte: str) -> None:
+async def envoyer(db: AsyncSession, adresse: str, objet: str, texte: str) -> None:
     """Un mail court par la boîte désignée, sans copie dans Envoyés. Lève `ErreurReponse` (motif lisible)."""
     boite = await _boite(db)
     if boite is None:
@@ -190,8 +190,8 @@ async def envoyer_lien(utilisateur_id: UUID, jeton: str) -> None:
             return
         qui, adresse = cles_acces._qui(user), user.mail_connexion
         try:
-            await _envoyer(db, adresse, "Votre lien de connexion à Matothèque", (
-                f"Bonjour,\n\nPour ouvrir votre session Matothèque, suivez ce lien :\n\n{_origine()}{PAGE}#{jeton}\n\n"
+            await envoyer(db, adresse, "Votre lien de connexion à Matothèque", (
+                f"Bonjour,\n\nPour ouvrir votre session Matothèque, suivez ce lien :\n\n{adresse_site()}{PAGE}#{jeton}\n\n"
                 "Il sert une seule fois, pendant 15 minutes.\n\n"
                 "Vous n'avez rien demandé ? Ne cliquez pas et ignorez ce mail : sans ce lien, personne n'entre.\n"))
         except Exception as e:  # noqa: BLE001 — hors requête : tout échec doit finir au journal
@@ -276,7 +276,7 @@ async def proposer_adresse(db: AsyncSession, sess: SessionAuth, user: Utilisateu
                          creee=now, utilisateur_id=ident, adresse=propre))
     await db.commit()
     try:
-        await _envoyer(db, propre, "Votre code Matothèque", (
+        await envoyer(db, propre, "Votre code Matothèque", (
             f"Bonjour,\n\nCode à recopier dans Matothèque pour confirmer cette adresse :\n\n{code[:4]} {code[4:]}\n\n"
             "Il est valable 15 minutes. Vous n'avez rien demandé ? Ignorez ce mail.\n"))
     except Exception as e:  # noqa: BLE001 — la personne doit savoir que le code n'arrivera pas

@@ -22,8 +22,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from database import get_db
 from logger import get_logger
+from models.auth import Utilisateur
 from models.notification import POSTE_LOCAL, Notification, NotificationPreference
-from services import notifier
+from services import alertes_mail, notifier
 
 log = get_logger(__name__)
 router = APIRouter()
@@ -99,6 +100,8 @@ class PreferencesIn(BaseModel):
     seuil_croissance_gio: int = Field(default=5, ge=0, le=10_000)
     silence_debut: str | None = None
     silence_fin: str | None = None
+    #: Résumé par mail : heure d'envoi, None = éteint. Absent : le choix enregistré ne change pas.
+    mail_heure: int | None = Field(default=None, ge=0, le=23)
 
     @field_validator("silence_debut", "silence_fin")
     @classmethod
@@ -133,17 +136,27 @@ def _peut_admin(request: Request) -> bool:
     return not _auth_active() or (u is not None and u.role == notifier.ADMIN)
 
 
-def _prefs_dict(p: NotificationPreference, admin: bool) -> dict:
+async def _mon_adresse(request: Request, db: AsyncSession) -> str | None:
+    """L'adresse qui recevrait mon résumé par mail, ou None. Lue en base : la session en cache n'a pas l'adresse."""
+    qui = _qui(request)
+    fiche = await db.get(Utilisateur, qui.id, populate_existing=True) if qui is not None else None
+    return fiche.mail_connexion if alertes_mail.disponible(fiche) else None
+
+
+def _prefs_dict(p: NotificationPreference, admin: bool, adresse: str | None) -> dict:
     catalogue = [{"type": t, "libelle": d["libelle"], "active": notifier.alerte_active(p, t)}
                  for t, d in notifier.TYPES.items() if admin or not d.get("admin")]
     return {"alertes": catalogue, "seuil_disque_pct": p.seuil_disque_pct,
             "seuil_croissance_pct": p.seuil_croissance_pct, "seuil_croissance_gio": p.seuil_croissance_gio,
-            "silence_debut": p.silence_debut, "silence_fin": p.silence_fin}
+            "silence_debut": p.silence_debut, "silence_fin": p.silence_fin,
+            "mail_heure": p.mail_heure, "mail_erreur": p.mail_erreur,
+            "mail_adresse": adresse}
 
 
 @router.get("/notifications/preferences")
 async def lire_preferences(request: Request, db: AsyncSession = Depends(get_db)):
-    return _prefs_dict(await notifier.preferences(db, _uid(request)), _peut_admin(request))
+    return _prefs_dict(await notifier.preferences(db, _uid(request)), _peut_admin(request),
+                       await _mon_adresse(request, db))
 
 
 @router.put("/notifications/preferences")
@@ -155,6 +168,10 @@ async def enregistrer_preferences(request: Request, body: PreferencesIn, db: Asy
         raise HTTPException(status_code=403, detail="Alertes réservées aux administrateurs")
     if (body.silence_debut is None) != (body.silence_fin is None):
         raise HTTPException(status_code=422, detail="Heures de silence : début ET fin, ou aucune")
+    regle_mail = "mail_heure" in body.model_fields_set
+    adresse = await _mon_adresse(request, db)
+    if regle_mail and body.mail_heure is not None and adresse is None:
+        raise HTTPException(status_code=422, detail="Confirmez d'abord votre adresse mail (icône d'empreinte, en haut)")
     p = await db.get(NotificationPreference, uid)
     if p is None:
         p = NotificationPreference(utilisateur_id=uid, alertes={})
@@ -163,8 +180,10 @@ async def enregistrer_preferences(request: Request, body: PreferencesIn, db: Asy
     p.seuil_disque_pct, p.seuil_croissance_pct = body.seuil_disque_pct, body.seuil_croissance_pct
     p.seuil_croissance_gio = body.seuil_croissance_gio
     p.silence_debut, p.silence_fin = body.silence_debut, body.silence_fin
+    if regle_mail:
+        alertes_mail.regler(p, body.mail_heure, notifier._maintenant_local())
     await db.commit()
-    return _prefs_dict(p, admin)
+    return _prefs_dict(p, admin, adresse)
 
 
 # --------------------------------------------------------------------------- #

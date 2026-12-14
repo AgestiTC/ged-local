@@ -129,7 +129,7 @@ dossiers différents ; cible = la colonne de droite de Rangement › Carte, gén
 
 ### À faire
 
-#### 🔍 Épic — Rendre les Dossiers trouvables depuis la GED (lot 1 livré, lots 2-3 à faire)
+#### 🔍 Épic — Rendre les Dossiers trouvables depuis la GED (3 lots livrés, v1.313.0 à v1.315.0)
 
 **Plan détaillé : [docs/plan-ged-dossiers.md](docs/plan-ged-dossiers.md)** — demandé le 06/09/2026.
 
@@ -553,7 +553,7 @@ Déploiement, sauvegardes, journaux, performance, paramètres, cohérence du cod
 
 ### En cours
 
-- [~] *(audit 24/11 : cloche (v1.178.0) + notifications Windows (v1.218.0) ; « nouveau document » + « échec d'indexation » faits en v1.320.0 (résumé du jour dans la cloche, 12/12/2026) ; reste : mail ; le webhook n8n est sans objet.)* **Alertes / notifications** : nouveau document, doublon détecté, échec d'indexation (mail + webhook n8n/Discord, cf. modèle)
+- [x] *(cloche v1.178.0, notifications Windows v1.218.0, « nouveau document » + « échec d'indexation » v1.320.0, résumé quotidien par mail v1.329.0, éteint tant que chacun ne l'allume pas ; webhook n8n sans objet.)* **Alertes / notifications** : nouveau document, doublon détecté, échec d'indexation (mail + webhook n8n/Discord, cf. modèle)
 
 - [x] **💾 Sauvegarde de la base de données — Phase 2 AUTO livrée (17/07)** :
   - **🔴 Bug racine corrigé** : ni le backend ni le worker ne montaient `storage/backups` (compose prod)
