@@ -13,6 +13,7 @@ import re
 
 from logger import get_logger
 from services import classement_echecs, prompts, runtime_config
+from services.carte_occupee import ATTENTE_PREMIER_MOT_S
 from services.ollama_service import OllamaService, avec_usage
 
 log = get_logger(__name__)
@@ -121,7 +122,8 @@ async def proposer_correction(texte: str) -> tuple[str, str]:
     if est_geco(modele):
         modele = runtime_config.effective("default_model")   # une note personnelle reste locale
     brut = await OllamaService().generate(prompts.rendre_cadre(CLE_CORRECTION, texte=prompts.encadrer_donnee(texte, "note")),
-                                          model=modele, num_predict=4000, options={"temperature": 0})
+                                          model=modele, num_predict=4000, options={"temperature": 0},
+                                          rejouer_apres_attente=False, attente_max=ATTENTE_PREMIER_MOT_S)
     propose = nettoyer(brut).replace("<<<FIN_DONNEE>>>", "").strip()
     if not correction_credible(texte, propose):
         raise LectureImpossible("L'IA a réécrit la note au lieu de la corriger : proposition écartée.")

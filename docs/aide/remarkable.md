@@ -38,6 +38,7 @@ document, décrit plus bas, y ajoute un fichier, et seulement quand vous le dema
 
 - Écrivez directement dans la colonne de droite : tout **s'enregistre seul**. Un mot que l'IA n'a pas su lire est noté `[?]`.
 - **Proposer une correction (IA)** : les changements s'affichent un par un, cliquez ceux que vous acceptez.
+  Si un jeu ou une autre tâche occupe la carte graphique, un message le dit au bout de 90 secondes : réessayez plus tard.
 - **Revenir au texte lu** efface votre correction de la page.
 - Si vous modifiez une page sur la tablette, elle seule est relue. Votre ancienne correction est gardée : vous
   choisissez de la reprendre ou de garder la nouvelle lecture.

@@ -11,6 +11,9 @@ import { uuid } from '../../utils/uuid'
 
 type ToastType = 'success' | 'error' | 'info'
 
+// Une erreur peut tomber longtemps après le clic (IA qui ne répond pas) : il faut le temps de la voir et de la lire.
+const DUREE_MS: Record<ToastType, number> = { success: 4000, info: 4000, error: 12000 }
+
 interface ToastItem {
   id: string
   type: ToastType
@@ -29,7 +32,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   const addToast = useCallback((message: string, type: ToastType = 'info') => {
     const id = uuid()
     setToasts(t => [...t, { id, type, message }])
-    setTimeout(() => setToasts(t => t.filter(x => x.id !== id)), 4000)
+    setTimeout(() => setToasts(t => t.filter(x => x.id !== id)), DUREE_MS[type])
   }, [])
 
   const remove = (id: string) => setToasts(t => t.filter(x => x.id !== id))

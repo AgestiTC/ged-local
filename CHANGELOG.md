@@ -6,6 +6,16 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.334.1] — 2026-12-14 — « La carte graphique est occupée »
+
+### Corrigé
+- **Proposer une correction** d'une note : quand la carte graphique est prise par un jeu ou une autre tâche, l'écran le
+  dit au bout de **90 secondes** (« La carte graphique est occupée… Réessaie plus tard. »). Avant, il fallait attendre
+  deux fois 5 minutes pour lire « échec ». Dès que l'IA commence à répondre, cette limite ne joue plus.
+- Les autres tâches de l'IA (rapport, présentation…) qui finissent sans réponse affichent une phrase claire à la place
+  d'une erreur technique. Leur durée d'attente ne change pas.
+- Les messages d'erreur restent affichés **12 secondes** (au lieu de 4) : on a le temps de les voir.
+
 ## [v1.334.0] — 2026-12-14 — Les réponses de l'IA, à voix haute
 
 ### Ajouté
