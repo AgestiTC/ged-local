@@ -214,7 +214,7 @@ function LigneTache({ t, aujourdhui, retard, plusieursListes, ouverte, ouvrir, c
         <button type="button" onClick={cocher} disabled={!t.modifiable}
           aria-label={t.fait ? `Décocher « ${t.titre} »` : `Cocher « ${t.titre} »`}
           title={t.modifiable ? undefined : 'Tâche répétée : cochez-la depuis votre appli de tâches'}
-          className={clsx('w-5 h-5 shrink-0 rounded-full border-2 flex items-center justify-center disabled:opacity-40',
+          className={clsx('cible-large w-5 h-5 max-md:w-6 max-md:h-6 shrink-0 rounded-full border-2 flex items-center justify-center disabled:opacity-40',
             t.fait ? 'bg-green-600 border-green-600 text-white' : 'border-gray-300 hover:border-green-600')}>
           {t.fait && <Check size={12} strokeWidth={3} />}
         </button>

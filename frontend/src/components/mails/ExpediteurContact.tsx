@@ -29,12 +29,12 @@ export default function ExpediteurContact({ email, nom }: { email: string | null
   if (!lien) return null
   return contact ? (
     <Link to={lien} title="Ouvrir sa fiche contact"
-      className="inline-flex items-center gap-1 ml-2 text-[11px] text-emerald-700 hover:underline">
+      className="inline-flex items-center gap-1 ml-2 max-lg:py-2 text-[11px] text-emerald-700 hover:underline">
       <UserCheck size={11} /> {contact.nom_affiche || 'Contact'}
     </Link>
   ) : (
     <Link to={lien} title="Cet expéditeur n'est pas dans vos contacts : créer sa fiche (nom et e-mail pré-remplis)"
-      className="inline-flex items-center gap-1 ml-2 text-[11px] text-blue-700 hover:underline">
+      className="inline-flex items-center gap-1 ml-2 max-lg:py-2 text-[11px] text-blue-700 hover:underline">
       <UserPlus size={11} /> Créer le contact
     </Link>
   )

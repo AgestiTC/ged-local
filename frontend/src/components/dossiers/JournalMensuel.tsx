@@ -151,7 +151,7 @@ export default function JournalMensuel({ contratId }: { contratId: string }) {
                   <td className="py-0.5 px-1.5 text-center">
                     <button type="button" onClick={() => saisir(m.mois, 'declare', !m.declare)}
                       title={m.declare ? 'Déclaré — cliquer pour décocher' : 'Marquer comme déclaré'}
-                      className={clsx('w-5 h-5 rounded border inline-flex items-center justify-center',
+                      className={clsx('cible-large w-5 h-5 rounded border inline-flex items-center justify-center',
                         m.declare ? 'bg-emerald-600 border-emerald-600 text-white'
                                   : 'border-gray-300 text-transparent hover:border-emerald-400')}>
                       <Check size={12} />

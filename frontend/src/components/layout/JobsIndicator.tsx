@@ -180,10 +180,10 @@ export default function JobsIndicator() {
           Tâches{stats.running ? ` · ${stats.running.toLocaleString('fr-FR')} en cours` : ''}
           {stats.pending ? <span className="text-blue-400"> · {stats.pending.toLocaleString('fr-FR')} en file</span> : ''}
         </span>
-        {/* Mini-barre de progression : visible sans ouvrir le menu */}
+        {/* Mini-barre de progression : visible sans ouvrir le menu. Sur téléphone, l'icône qui tourne suffit. */}
         {enTete && (
-          <span className="flex items-center gap-1" title={`${titre(enTete)} — ${enTete.progress}%`}>
-            <span className="hidden sm:block w-12 h-1 bg-blue-100 rounded-full overflow-hidden">
+          <span className="hidden sm:flex items-center gap-1" title={`${titre(enTete)} — ${enTete.progress}%`}>
+            <span className="w-12 h-1 bg-blue-100 rounded-full overflow-hidden">
               <span className="block h-full bg-blue-500 transition-all" style={{ width: `${enTete.progress}%` }} />
             </span>
             <span className="tabular-nums text-[10px] text-blue-600">{enTete.progress}%</span>
