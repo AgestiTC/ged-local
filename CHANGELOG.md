@@ -6,6 +6,31 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.333.0] — 2026-12-14 — Matothèque sur téléphone
+
+### Modifié
+- **Mails** : la liste occupe toute la page (un seul mail était visible) ; le mail ouvert prend l'écran, avec
+  « ← Mes mails » pour revenir. Les compteurs défilent sur une ligne, les actions secondaires deviennent des icônes.
+- **Contacts** et **fiche d'un document** : même principe, en plein écran.
+- **Agenda** : le mois montre un point par rendez-vous et toucher un jour l'ouvre ; la semaine devient une liste.
+- **En-tête** : une seule ligne. Thème, clés d'accès et déconnexion sont derrière l'icône du compte, et seuls les
+  services en panne s'affichent. Sur tablette, les boutons de gauche ne sont plus coupés.
+- **GED** : le champ de recherche prend toute la largeur. **Wiki › Publier** : le formulaire passe avant l'arborescence.
+- **Paramètres** (Maintenance, Services, Wiki) : plus aucun bouton hors de l'écran.
+
+### Corrigé
+- Fenêtre « Nouveau mail » : les champs sortaient de la fenêtre sur téléphone.
+- Les liens « Mes agendas » et « Agendas et contacts » ouvraient le sommaire des Paramètres au lieu de la section.
+
+### À savoir
+- Sur ordinateur, seules les marges de Mails, Contacts et Agenda changent : ces pages ne touchent plus les bords.
+- Le geste « retour » du téléphone quitte la page : pour fermer un mail ou une fiche, utiliser la flèche ou la croix.
+
+### Étapes applicatives
+- Aucune.
+
+---
+
 ## [v1.332.0] — 2026-12-14 — Envoyer un document sur la reMarkable
 
 ### Ajouté

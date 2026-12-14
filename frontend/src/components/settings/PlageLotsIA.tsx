@@ -50,7 +50,7 @@ export function PlageLotsIA({ debut, fin, onEnregistre }: Props) {
   const bouton = 'text-xs px-2 py-1.5 rounded-md border border-gray-200 text-gray-600 hover:bg-gray-50 disabled:opacity-40'
   return (
     <div className="flex items-start justify-between px-4 py-3 gap-4 border-t border-gray-100 flex-wrap">
-      <div className="min-w-[16rem] flex-1">
+      <div className="min-w-[14rem] flex-1">
         <p className="text-sm font-medium text-gray-700 flex items-center gap-1.5">
           <Moon size={14} className="text-indigo-500" /> Tâches de fond : plage horaire
         </p>
@@ -60,7 +60,7 @@ export function PlageLotsIA({ debut, fin, onEnregistre }: Props) {
         </p>
         <p className={`text-xs mt-1 ${erreur ? 'text-red-600' : 'text-gray-600'}`}>{erreur ?? libellePlage(d, f)}</p>
       </div>
-      <div className="flex items-center gap-2 shrink-0 flex-wrap">
+      <div className="flex items-center gap-2 sm:shrink-0 flex-wrap">
         <label className="text-xs text-gray-500 flex items-center gap-1">de
           <input type="time" value={d} onChange={e => setD(e.target.value)} aria-label="Début de la plage des tâches de fond" className={champ} />
         </label>

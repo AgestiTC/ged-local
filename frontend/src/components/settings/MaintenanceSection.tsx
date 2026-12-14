@@ -235,7 +235,7 @@ export default function MaintenanceSection({ ctx, nav }: { ctx: ParametresCtx; n
     <section>
       <div className="bg-white border border-gray-200 rounded-lg divide-y divide-gray-100">
         {/* Pause / reprise de l'IA — libère Ollama pour un autre usage (ex. FOULEE). */}
-        <div className={clsx('flex items-center justify-between px-4 py-3 gap-4', iaPause && 'bg-amber-50/60')}>
+        <div className={clsx('flex flex-col items-start sm:flex-row sm:items-center sm:justify-between px-4 py-3 gap-2 sm:gap-4', iaPause && 'bg-amber-50/60')}>
           <div>
             <p className="text-sm font-medium text-gray-700 flex items-center gap-2">
               {iaPause ? <Pause size={15} className="text-amber-600" /> : <Bot size={15} className="text-emerald-600" />}
@@ -275,7 +275,7 @@ export default function MaintenanceSection({ ctx, nav }: { ctx: ParametresCtx; n
             )}
           </div>
         </div>
-        <div className="flex items-center justify-between px-4 py-3 gap-4">
+        <div className="flex flex-col items-start sm:flex-row sm:items-center sm:justify-between px-4 py-3 gap-2 sm:gap-4">
           <div>
             <p className="text-sm font-medium text-gray-700">Relancer l'IA sur les documents non analysés</p>
             <p className="text-xs text-gray-400 mt-0.5">
@@ -304,7 +304,7 @@ export default function MaintenanceSection({ ctx, nav }: { ctx: ParametresCtx; n
             {reenrichingLot ? 'Envoi…' : `Relancer l'IA${nonAnalyses ? ` (${nonAnalyses})` : ''}`}
           </button>
         </div>
-        <div className="flex items-center justify-between px-4 py-3 gap-4">
+        <div className="flex flex-col items-start sm:flex-row sm:items-center sm:justify-between px-4 py-3 gap-2 sm:gap-4">
           <div>
             <p className="text-sm font-medium text-gray-700">Indexer les documents sans vecteurs</p>
             <p className="text-xs text-gray-400 mt-0.5">
@@ -328,7 +328,7 @@ export default function MaintenanceSection({ ctx, nav }: { ctx: ParametresCtx; n
             {embeddingLot ? 'Envoi…' : `Indexer${counts?.sans_embeddings ? ` (${counts.sans_embeddings})` : ''}`}
           </button>
         </div>
-        <div className="flex items-center justify-between px-4 py-3 gap-4">
+        <div className="flex flex-col items-start sm:flex-row sm:items-center sm:justify-between px-4 py-3 gap-2 sm:gap-4">
           <div>
             <p className="text-sm font-medium text-gray-700">Ré-analyser les documents sans contenu</p>
             <p className="text-xs text-gray-400 mt-0.5">
@@ -425,7 +425,7 @@ export default function MaintenanceSection({ ctx, nav }: { ctx: ParametresCtx; n
           </div>
         </div>
         <div className="px-4 py-3">
-          <div className="flex items-center justify-between gap-4">
+          <div className="flex flex-col items-start sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-4">
             <div>
               <p className="text-sm font-medium text-gray-700">Purger les doublons</p>
               <p className="text-xs text-gray-400 mt-0.5">
@@ -489,7 +489,7 @@ export default function MaintenanceSection({ ctx, nav }: { ctx: ParametresCtx; n
         </div>
 
         {/* Normalisation tags/catégories */}
-        <div className="flex items-center justify-between px-4 py-3 gap-4">
+        <div className="flex flex-col items-start sm:flex-row sm:items-center sm:justify-between px-4 py-3 gap-2 sm:gap-4">
           <div>
             <p className="text-sm font-medium text-gray-700">Normaliser les tags & catégories</p>
             <p className="text-xs text-gray-400 mt-0.5">
@@ -521,7 +521,7 @@ export default function MaintenanceSection({ ctx, nav }: { ctx: ParametresCtx; n
         <CategoriesListeFermee />
 
         {/* Sauvegarde de la base */}
-        <div className="flex items-center justify-between px-4 py-3 gap-4">
+        <div className="flex flex-col items-start sm:flex-row sm:items-center sm:justify-between px-4 py-3 gap-2 sm:gap-4">
           <div>
             <p className="text-sm font-medium text-gray-700">Sauvegarder la base de données</p>
             <p className="text-xs text-gray-400 mt-0.5">
@@ -542,7 +542,7 @@ export default function MaintenanceSection({ ctx, nav }: { ctx: ParametresCtx; n
         </div>
 
         {/* Sauvegarde AUTOMATIQUE (worker) */}
-        <div className="flex items-center justify-between px-4 py-3 gap-4">
+        <div className="flex flex-col items-start sm:flex-row sm:items-center sm:justify-between px-4 py-3 gap-2 sm:gap-4">
           <div>
             <p className="text-sm font-medium text-gray-700">Sauvegarde automatique</p>
             <p className="text-xs text-gray-400 mt-0.5">
@@ -577,7 +577,7 @@ export default function MaintenanceSection({ ctx, nav }: { ctx: ParametresCtx; n
         <ProtectionSauvegardes etat={protection.etat} recharger={protection.recharger} />
 
         {/* Concurrence du worker (tâches en parallèle) — réglable à chaud */}
-        <div className="flex items-center justify-between px-4 py-3 gap-4 border-t border-gray-100">
+        <div className="flex flex-col items-start sm:flex-row sm:items-center sm:justify-between px-4 py-3 gap-2 sm:gap-4 border-t border-gray-100">
           <div>
             <p className="text-sm font-medium text-gray-700">Tâches en parallèle</p>
             <p className="text-xs text-gray-400 mt-0.5">
@@ -616,7 +616,7 @@ export default function MaintenanceSection({ ctx, nav }: { ctx: ParametresCtx; n
         <DocumentsEnErreur />
 
         {/* Prewarm — garder le modèle de rapport chaud (réglable à chaud) */}
-        <div className="flex items-center justify-between px-4 py-3 gap-4 border-t border-gray-100">
+        <div className="flex flex-col items-start sm:flex-row sm:items-center sm:justify-between px-4 py-3 gap-2 sm:gap-4 border-t border-gray-100">
           <div>
             <p className="text-sm font-medium text-gray-700">Garder le modèle de rapport « chaud »</p>
             <p className="text-xs text-gray-400 mt-0.5">

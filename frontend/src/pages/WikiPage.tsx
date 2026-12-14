@@ -137,9 +137,9 @@ export default function WikiPage() {
   const selectCls = inputCls + ' bg-white'
 
   return (
-    <div className="flex h-full">
-      {/* ─── Arborescence du wiki ─── */}
-      <aside className="w-72 border-r border-gray-200 bg-gray-50 flex flex-col shrink-0">
+    <div className="flex flex-col md:flex-row md:h-full">
+      {/* ─── Arborescence du wiki (sous `md` : après le formulaire, sur toute la largeur) ─── */}
+      <aside className="order-2 md:order-none w-full md:w-72 border-t md:border-t-0 md:border-r border-gray-200 bg-gray-50 flex flex-col shrink-0">
         <div className="flex items-center justify-between px-4 py-3 border-b border-gray-200">
           <h2 className="text-sm font-semibold text-gray-700 flex items-center gap-2">
             <BookOpen size={15} className="text-purple-600" /> Wiki
@@ -175,7 +175,7 @@ export default function WikiPage() {
       </aside>
 
       {/* ─── Composer ─── */}
-      <main className="flex-1 overflow-y-auto">
+      <main className="min-w-0 md:flex-1 md:overflow-y-auto">
         <div className="max-w-3xl mx-auto p-3 sm:p-6 space-y-5">
           <div>
             <h1 className="text-lg font-semibold text-gray-800">Créer un tuto</h1>

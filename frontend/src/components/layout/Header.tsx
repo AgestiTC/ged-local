@@ -2,6 +2,7 @@
  * Header — Barre du haut avec indicateurs d'état des services
  */
 import { useState } from 'react'
+import { clsx } from 'clsx'
 import { useNavigate } from 'react-router-dom'
 import { usePolling } from '../../hooks/usePolling'
 import { ChevronLeft, ChevronRight, Menu, Moon, Pause, RefreshCw, Sun } from 'lucide-react'
@@ -37,6 +38,19 @@ function StatusDot({ ok, etat, libelle }: { ok?: boolean | null; etat?: string |
   return <span className={`w-2 h-2 rounded-full inline-block ${cls}`} title={title} />
 }
 
+/** Un service : pastille + nom. Sous `lg`, seuls ceux qui ont un souci s'affichent — la place manque, et
+ *  quatre pastilles vertes sans nom n'apprennent rien. */
+function Voyant({ nom, titre, ok, etat, libelle }: {
+  nom: string; titre?: string; ok?: boolean | null; etat?: string | null; libelle?: string | null
+}) {
+  const souci = ok === false || etat === 'down' || etat === 'busy'
+  return (
+    <span className={clsx('items-center gap-1.5', souci ? 'flex' : 'hidden lg:flex')} title={titre ?? nom}>
+      <StatusDot ok={ok} etat={etat} libelle={libelle} /> <span>{nom}</span>
+    </span>
+  )
+}
+
 /** Bascule clair / sombre (soleil ↔ lune). */
 function ThemeToggle() {
   const { theme, toggle } = useThemeStore()
@@ -57,6 +71,8 @@ export default function Header({ onBurger }: { onBurger?: () => void }) {
   const voirServices = useAuthStore(s => estAdmin(s))
   // Rôle « enfant » : ni mails, ni briefing (agenda, mails, tâches) — le serveur répond 403.
   const enfant = useAuthStore(s => estEnfant(s))
+  // Connecté : sous `sm`, le thème se change dans le menu du compte (une icône de moins ici).
+  const connecte = useAuthStore(s => s.authActive && !!s.utilisateur)
   const [status, setStatus] = useState<ServiceStatus>({ tika: null, ollama: null, ollamaLibelle: null, clamav: null, transcription: null })
 
   const check = async () => {
@@ -89,7 +105,7 @@ export default function Header({ onBurger }: { onBurger?: () => void }) {
   usePolling(lireIaStatus, { intervalle: 30_000 })
 
   return (
-    <header className="min-h-11 sm:h-11 py-1 sm:py-0 bg-white border-b border-gray-200 flex items-center justify-between gap-1 px-2 sm:px-4 shrink-0">
+    <header className="min-h-11 lg:h-11 py-1 lg:py-0 bg-white border-b border-gray-200 flex items-center justify-between gap-1 px-2 sm:px-4 shrink-0">
       {/* Navigation : burger (mobile) + précédent / suivant */}
       <div className="flex items-center gap-1">
         <button type="button" onClick={onBurger} title="Menu"
@@ -105,19 +121,19 @@ export default function Header({ onBurger }: { onBurger?: () => void }) {
           <ChevronRight size={16} />
         </button>
       </div>
-      {/* Statuts : libellés masqués sous `sm` (juste les pastilles) pour tenir sur smartphone.
-          Sous `sm`, précédent / suivant / rafraîchir sont masqués (geste retour et « tirer pour
-          rafraîchir » du téléphone), et la barre passe sur deux lignes si les boutons du compte ne
-          tiennent pas : sinon la cloche et les voyants sortaient de l'écran (09/12/2026).
+      {/* Sous `sm`, tout tient sur UNE ligne : précédent / suivant / rafraîchir sont masqués (gestes du
+          téléphone), le thème et le compte sont dans un menu, et seuls les services en panne se montrent.
+          Le passage à la ligne reste permis : plusieurs pannes à la fois ne doivent pas pousser la cloche
+          hors de l'écran (09/12/2026), et sur tablette il n'y a pas la place de tout aligner.
           Pas de défilement horizontal ici : il couperait les menus déroulants (tâches, cloche…). */}
-      <div className="flex flex-wrap sm:flex-nowrap items-center justify-end gap-x-1.5 gap-y-1 sm:gap-4 text-xs text-gray-500 min-w-0">
+      <div className="flex flex-wrap lg:flex-nowrap items-center justify-end gap-x-1.5 gap-y-1 sm:gap-4 text-xs text-gray-500 min-w-0">
         {/* Rafraîchir : recharge la page (données à jour, sans passer par le menu du navigateur). */}
         <button type="button" onClick={() => window.location.reload()}
           title="Rafraîchir la page" aria-label="Rafraîchir la page"
           className="hidden sm:block p-1.5 text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded-md">
           <RefreshCw size={15} />
         </button>
-        <ThemeToggle />
+        <span className={clsx(connecte && 'hidden sm:inline-flex')}><ThemeToggle /></span>
         {/* Bouton IA LOCAL / IA GECO : visible de tous, actionnable par l'admin ; à côté de « IA en pause » (même famille). */}
         <BoutonIaDestination />
         {iaPause && (
@@ -138,7 +154,8 @@ export default function Header({ onBurger }: { onBurger?: () => void }) {
             <Moon size={13} /> <span className="hidden sm:inline">Tâches de fond à {plageLots.debut}</span>
           </button>
         )}
-        {!enfant && <BoutonReleveMails />}
+        {/* Sous `sm` : « Relever maintenant » est dans la page Mes mails, ouverte par le ✉ voisin. */}
+        {!enfant && <span className="hidden sm:inline-flex"><BoutonReleveMails /></span>}
         <JobsIndicator />
         {/* ☕ Briefing du jour (plan mails/agenda, D8) : agenda, tâches, mails prioritaires, échéances. */}
         {!enfant && <BoutonBriefing />}
@@ -147,20 +164,12 @@ export default function Header({ onBurger }: { onBurger?: () => void }) {
         {/* Cloche entre « Tâches » et « Tika » : bilan « idées d'évolution » (11/10/2026). */}
         <NotificationsBell />
         {voirServices && (<>
-        <span className="flex items-center gap-1.5" title="Tika">
-          <StatusDot ok={status.tika} /> <span className="hidden sm:inline">Tika</span>
-        </span>
-        <span className="flex items-center gap-1.5" title="Ollama">
-          <StatusDot etat={status.ollama} libelle={status.ollamaLibelle} /> <span className="hidden sm:inline">Ollama</span>
-        </span>
-        <span className="flex items-center gap-1.5" title="Antivirus">
-          <StatusDot ok={status.clamav} /> <span className="hidden sm:inline">Antivirus</span>
-        </span>
+        <Voyant nom="Tika" ok={status.tika} />
+        <Voyant nom="Ollama" etat={status.ollama} libelle={status.ollamaLibelle} />
+        <Voyant nom="Antivirus" ok={status.clamav} />
         {/* Transcription : badge affiché uniquement si un serveur est configuré. */}
         {status.transcription !== null && (
-          <span className="flex items-center gap-1.5" title="Transcription audio (parole → texte)">
-            <StatusDot ok={status.transcription} /> <span className="hidden sm:inline">Transcription</span>
-          </span>
+          <Voyant nom="Transcription" titre="Transcription audio (parole → texte)" ok={status.transcription} />
         )}
         </>)}
         <MenuUtilisateur />

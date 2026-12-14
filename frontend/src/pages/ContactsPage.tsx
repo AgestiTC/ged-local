@@ -10,6 +10,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { clsx } from 'clsx'
+import BarreRetour from '../components/common/BarreRetour'
+import { VOLET_PLEIN_ECRAN } from '../utils/voletPleinEcran'
 import {
   AlertTriangle, BookUser, Building2, Cake, CalendarDays, Copy, Loader2, Mail, MapPin, Pencil, Phone, Plus, RefreshCw,
   Search, Trash2, Users, X,
@@ -120,7 +122,7 @@ export default function ContactsPage() {
           Connectez votre serveur de contacts (Synology Contacts…) et cliquez « Tester » : ses carnets apparaîtront ici,
           et ce que vous y faites se retrouvera sur votre téléphone.
         </p>
-        <Link to="/settings#set-dav" className="mt-2 px-4 py-2 rounded-md bg-blue-600 text-white text-sm hover:bg-blue-700">
+        <Link to="/settings?section=set-dav" className="mt-2 px-4 py-2 rounded-md bg-blue-600 text-white text-sm hover:bg-blue-700">
           Paramètres › Agendas et contacts
         </Link>
       </div>
@@ -128,7 +130,7 @@ export default function ContactsPage() {
   }
 
   return (
-    <div className="flex flex-col gap-3 h-[calc(100vh-7rem)] min-h-[480px]">
+    <div className="flex flex-col gap-3 p-3 lg:p-4 lg:h-[calc(100vh-5rem)] lg:min-h-[480px]">
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="text-lg font-semibold text-gray-800 flex items-center gap-2 mr-2"><BookUser size={20} /> Contacts</h1>
         <label className="relative flex-1 min-w-[180px] max-w-sm">
@@ -136,7 +138,7 @@ export default function ContactsPage() {
           <input value={recherche} onChange={e => setRecherche(e.target.value)} placeholder="Nom, organisation, e-mail, téléphone…"
             className="w-full text-sm border border-gray-200 rounded-md pl-7 pr-2 py-1.5" />
         </label>
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex flex-wrap items-center gap-2">
           {groupes.length > 0 && (
             <button type="button" onClick={() => setVoirDoublons(v => !v)}
               className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-md border border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100">
@@ -164,12 +166,12 @@ export default function ContactsPage() {
         <PanneauDoublons groupes={groupes} onFusionner={fusionner} onFermer={() => setVoirDoublons(false)} />
       )}
 
-      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[minmax(300px,2fr)_3fr] gap-3">
+      <div className="lg:flex-1 lg:min-h-0 grid grid-cols-1 lg:grid-cols-[minmax(300px,2fr)_3fr] gap-3">
         <section className="min-h-0 flex flex-col border border-gray-200 rounded-lg bg-white overflow-hidden">
           <div className="px-3 py-2 border-b border-gray-100 text-xs text-gray-500">
             {liste ? `${liste.total} contact${liste.total > 1 ? 's' : ''}` : 'Chargement…'}
           </div>
-          <ul className="flex-1 overflow-y-auto divide-y divide-gray-100">
+          <ul className="lg:flex-1 lg:overflow-y-auto divide-y divide-gray-100">
             {!liste && <li className="p-4 text-sm text-gray-400 flex items-center gap-2"><Loader2 size={14} className="animate-spin" /> Chargement…</li>}
             {liste && liste.contacts.length === 0 && (
               <li className="p-6 text-sm text-gray-400 text-center">Aucun contact{recherche ? ' pour cette recherche' : ''}.</li>
@@ -191,7 +193,12 @@ export default function ContactsPage() {
           </ul>
         </section>
 
-        <section className="min-h-0 overflow-y-auto border border-gray-200 rounded-lg bg-white">
+        {/* Sous `lg`, la fiche ou le formulaire couvre l'écran ; la liste reste dessous, à la même hauteur. */}
+        <section className={clsx('min-h-0 overflow-y-auto lg:block lg:static lg:z-auto border-gray-200 lg:border lg:rounded-lg bg-white',
+          edition || contact ? VOLET_PLEIN_ECRAN : 'hidden')}>
+          {(edition || contact) && (
+            <BarreRetour libelle="Contacts" onRetour={() => { setEdition(null); setChoisi(null) }} className="sticky top-0 z-10 lg:hidden" />
+          )}
           {/* Attendre les carnets : ouvert depuis un lien (« Créer le contact »), le formulaire choisirait sinon un carnet vide. */}
           {edition === 'nouveau' && carnets.length > 0 && (
             <FormulaireContact carnets={carnets} initial={preRempli} onAnnuler={() => setEdition(null)}
@@ -219,7 +226,7 @@ function FicheContact({ c, onModifier, onSupprimer }: { c: Contact; onModifier: 
   return (
     <div className="p-4 flex flex-col gap-4">
       <div className="flex items-center gap-3">
-        <span className={clsx('w-12 h-12 rounded-full flex items-center justify-center text-base font-semibold',
+        <span className={clsx('w-12 h-12 shrink-0 rounded-full flex items-center justify-center text-base font-semibold',
           couleurAvatar(c.nom_affiche))}>{initiales(c.nom_affiche)}</span>
         <div className="min-w-0">
           <h2 className="text-base font-semibold text-gray-900 break-words">{c.nom_affiche}</h2>

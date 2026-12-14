@@ -650,18 +650,11 @@ Déploiement, sauvegardes, journaux, performance, paramètres, cohérence du cod
 > Pistes à mûrir. Rien ici ne doit être implémenté tant que l'utilisateur ne l'a pas explicitement
 > sorti de cette section.
 
-- 🅿️ **Responsive / multi-équipement (PC · tablette · smartphone)** — *⏸️ pour plus tard, ne pas
-  coder sans validation* — **MAJ 23/07 : l'utilisateur veut désormais l'adaptation smartphone**
-  (« Matothèque n'est pas du tout adaptée au smartphone »). Remplace la position du 01/07 (« on
-  garde la nav verticale »). Chantier à cadrer :
-  - **Menu burger** : la sidebar verticale (`w-52` fixe) se replie en menu hamburger dès qu'une
-    largeur / un zoom franchit un seuil (breakpoint Tailwind, ex. `< md`) ;
-  - **Marges automatiques** : espacements et gouttières qui s'adaptent à la largeur (padding
-    responsive, pas de valeurs fixes qui débordent sur petit écran) ;
-  - **Audit page par page** : Créer (3 colonnes → empilées), GED (grille adaptative), Paramètres,
-    Sources, Doublons… ; grilles/tuiles fluides, tableaux qui scrollent horizontalement,
-    champs & modals tactiles (zones de tap ≥ 44 px) ;
-  - viser un vrai **mobile-first sur les écrans étroits** sans dégrader le desktop.
+- [x] **Petit écran (smartphone)** — validé par Thomas le 14/12/2026, livré en v1.333.0. Relevé de 27 pages et
+  25 sections de Paramètres à 360 px, puis corrections : Mails, Contacts et fiche GED en plein écran avec retour,
+  Agenda (mois en points, semaine en liste), en-tête sur une ligne, Wiki empilé, fenêtres et trois sections de
+  Paramètres. Reste à l'usage : agrandir les petits boutons (< 44 px) là où Thomas en sera gêné ; le geste
+  « retour » du téléphone quitte la page au lieu de fermer la fiche ou le mail ouvert.
 
 ---
 
