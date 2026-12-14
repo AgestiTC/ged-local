@@ -24,6 +24,7 @@ from services.rangement.depot import (
     DoublonRacine,
     Element,
     Emplacement,
+    EnDouble,
     EnvoiEnCours,
     Fichier,
     Groupe,
@@ -357,6 +358,32 @@ class DepotMemoire:
                 if len(g.copies) > n:
                     total[1] += g.taille * n
         return {lieu: RecuperableLieu(i, a) for lieu, (i, a) in cumul.items()}
+
+    async def en_double_par_emplacement(self, emplacements: list[int]) -> dict[int, tuple[int, int]]:
+        cumul: dict[int, tuple[int, int]] = {}
+        for g in self._groupes(emplacements):
+            for c in g.copies:
+                o, n = cumul.get(c.emplacement_id, (0, 0))
+                cumul[c.emplacement_id] = (o + g.taille, n + 1)
+        return cumul
+
+    async def en_double_par_enfant(self, emplacements: list[int], emplacement_id: int, dossier: str,
+                                   limite: int) -> tuple[list[EnDouble], EnDouble, int]:
+        pre = f"{dossier}/" if dossier else ""
+        cumul: dict[tuple[str, bool], tuple[int, int, bytes]] = {}
+        for g in self._groupes(emplacements):
+            for c in g.copies:
+                if c.emplacement_id == emplacement_id and c.chemin.startswith(pre):
+                    seg, barre, _ = c.chemin[len(pre):].partition("/")
+                    o, n, _e = cumul.get((seg, bool(barre)), (0, 0, b""))
+                    cumul[(seg, bool(barre))] = (o + g.taille, n + 1, g.empreinte)
+        lignes = [EnDouble(seg, d, o, n, None if d else e) for (seg, d), (o, n, e) in cumul.items()]
+        lignes.sort(key=lambda x: (-x.octets, x.nom))
+        total = EnDouble(dossier, True, sum(x.octets for x in lignes), sum(x.nb for x in lignes))
+        return lignes[:limite], total, max(0, len(lignes) - limite)
+
+    async def copies_de(self, emplacements: list[int], empreintes: list[bytes]) -> dict[bytes, list[Copie]]:
+        return {g.empreinte: list(g.copies) for g in self._groupes(emplacements) if g.empreinte in empreintes}
 
     async def empreintes_a_calculer(self, emplacement_id: int, emplacements: list[int], taille_min: int,
                                     limite: int) -> list[tuple[Fichier, str]]:

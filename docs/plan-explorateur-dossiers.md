@@ -1,5 +1,5 @@
 # Plan — Un seul explorateur de dossiers (maquette A)
-> **État :** terminé (v1.272.0) — étapes 1 à 5 ; maquettes B, C et Doublons reportées.
+> **État :** terminé — étapes 1 à 5 en v1.272.0, maquettes B et C en v1.300.0, Doublons en v1.330.0.
 
 ## Constat (relevé du 28/11/2026)
 
@@ -96,9 +96,9 @@ NAS-MATO, c'est 283 522 lignes par clic. Inacceptable pour une vue pleine page.
 - Livraison par `/livrer` puis `scripts/deployer.ps1` ; **verdict** `verifier-deploiement.ps1`.
 - **Fin** : la prod sert la version, et la vue « Dossiers » répond sur NAS-MATO.
 
-## Pour plus tard
+## La suite (reportée par D3, faite depuis)
 
-- **Maquette B** — Créer › Parcourir en descente par dossier, pied « Voir la sélection ».
-- **Maquette C** — fenêtre « Choisir un dossier » (remplace `SmbFolderPicker`, `FolderSelector`,
-  `ChoixDossier`).
-- **Doublons › Copies sur disque** dans l'explorateur (part en octets en double).
+- **Maquette B** ✅ v1.300.0 — Créer › Parcourir en descente par dossier.
+- **Maquette C** ✅ v1.300.0 — `SmbFolderPicker` rendu par l'explorateur ; `FolderSelector` a disparu. `ChoixDossier`
+  reste une saisie avec suggestions : il nomme des dossiers du plan qui n'existent pas encore.
+- **Doublons › Copies sur disque** ✅ v1.330.0 — vue « Par dossier », part en volume des fichiers ayant une copie.

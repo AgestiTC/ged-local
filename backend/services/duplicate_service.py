@@ -85,6 +85,48 @@ async def copies_sur_disque(depot: Depot, limite: int = 200) -> dict:
     }
 
 
+#: Lignes montrées par niveau de dossier, et autres copies citées par fichier.
+LIGNES_PAR_NIVEAU = 300
+COPIES_CITEES = 3
+
+
+async def copies_par_dossier(depot: Depot, emplacement_id: int | None, dossier: str = "") -> dict | None:
+    """
+    Où sont les fichiers qui existent en plusieurs exemplaires, dossier par dossier (plan explorateur, « Doublons »).
+    Sans emplacement : les emplacements. `None` : emplacement inconnu ou désactivé.
+
+    `octets` = volume des fichiers qui ont une copie QUELQUE PART, pas ce qu'on gagnerait à les ranger : deux dossiers
+    identiques comptent chacun en entier, puisqu'on ne sait pas lequel sera gardé.
+    """
+    emplacements = {e.id: e for e in await depot.emplacements(actifs_seulement=True)}
+    ids = sorted(emplacements)
+    if emplacement_id is None:
+        volumes = await depot.en_double_par_emplacement(ids) if ids else {}
+        lignes = [{"emplacement_id": i, "chemin": "", "nom": emplacements[i].libelle, "est_dossier": True,
+                   "octets": o, "fichiers": n} for i, (o, n) in volumes.items() if i in emplacements]
+        lignes.sort(key=lambda x: (-x["octets"], x["nom"].lower()))
+        return {"lignes": lignes, "reste": 0, "octets": sum(x["octets"] for x in lignes),
+                "fichiers": sum(x["fichiers"] for x in lignes)}
+    if emplacement_id not in emplacements:
+        return None
+    dossier = dossier.strip("/")
+    enfants, total, reste = await depot.en_double_par_enfant(ids, emplacement_id, dossier, LIGNES_PAR_NIVEAU)
+    exemplaires = await depot.copies_de(ids, list({e.empreinte for e in enfants if e.empreinte}))
+    lignes = []
+    for e in enfants:
+        chemin = f"{dossier}/{e.nom}" if dossier else e.nom
+        ligne = {"emplacement_id": emplacement_id, "chemin": chemin, "nom": e.nom, "est_dossier": e.est_dossier,
+                 "octets": e.octets, "fichiers": e.nb}
+        if e.empreinte:
+            autres = [c for c in exemplaires.get(e.empreinte, [])
+                      if c.emplacement_id in emplacements and (c.emplacement_id, c.chemin) != (emplacement_id, chemin)]
+            ligne["autres"] = [{"emplacement": emplacements[c.emplacement_id].libelle, "chemin": c.chemin}
+                               for c in autres[:COPIES_CITEES]]
+            ligne["nb_autres"] = len(autres)
+        lignes.append(ligne)
+    return {"lignes": lignes, "reste": reste, "octets": total.octets, "fichiers": total.nb}
+
+
 def _safe_destination(dest_dir: Path, name: str) -> Path:
     """Évite d'écraser un fichier existant dans la quarantaine (suffixe _1, _2…)."""
     candidate = dest_dir / name

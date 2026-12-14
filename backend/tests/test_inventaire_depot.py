@@ -31,6 +31,7 @@ from services.rangement.depot import (
     DossierEnvoye,
     DoublonRacine,
     Element,
+    EnDouble,
     EnvoiEnCours,
     Groupe,
     LigneInstantane,
@@ -383,6 +384,16 @@ async def test_copies_sur_disque(banc):
     assert await d.recuperable_par_emplacement(ids) == {a.id: RecuperableLieu(2000, 4000),
                                                         b.id: RecuperableLieu(0, 2000)}
 
+    # Les mêmes, vues dossier par dossier (racine plate : des fichiers seulement).
+    assert await d.en_double_par_emplacement(ids) == {a.id: (4000, 2), b.id: (2000, 1)}
+    assert await d.en_double_par_enfant(ids, a.id, "", 10) == (
+        [EnDouble("copie.mp4", False, 2000, 1, b"c1"), EnDouble("film.mp4", False, 2000, 1, b"c1")],
+        EnDouble("", True, 4000, 2), 0)
+    assert (await d.en_double_par_enfant(ids, a.id, "", 1))[2] == 1
+    assert await d.en_double_par_enfant([b.id], b.id, "", 10) == ([], EnDouble("", True, 0, 0), 0)
+    assert await d.copies_de(ids, [b"c1", b"inconnu"]) == {b"c1": list(groupe.copies)}
+    assert await d.copies_de(ids, []) == {}
+
     # Un fichier modifié depuis n'est plus cru sur parole : son empreinte ne compte plus.
     await d.modifier(a.id, scan_a, "", [Element("film.mp4", False, 2001, T + 1)])
     assert not (await d.fichier(par_chemin[(a.id, "film.mp4")])).complete_valide
@@ -392,6 +403,22 @@ async def test_copies_sur_disque(banc):
     # Un fichier disparu sort des copies.
     await d.marquer_disparus(b.id, scan_b, "", ["film.mp4"])
     assert await d.groupes_identiques(ids, 10) == [] and await d.fichier(par_chemin[(b.id, "film.mp4")]) is None
+
+
+async def test_copies_par_dossier_noms_pieges(banc):
+    """« 100%_a » ne doit pas ramasser « 100xxa » : le préfixe est échappé ; les sous-dossiers se cumulent."""
+    d = banc.depot
+    e = await d.creer_emplacement("Famille", "/mnt/famille")
+    scan = await d.ouvrir_scan(e.id, "manuel")
+    for parent in ("100%_a", "100%_a/sous", "100xxa"):
+        await d.ajouter(e.id, scan, parent, [Element("v.mp4", False, 2000, T)])
+    for f in await d.fichiers_de_taille([e.id], 2000):
+        await d.enregistrer_empreinte(f.id, b"p", b"c", 2000, T)
+    racine, total, _ = await d.en_double_par_enfant([e.id], e.id, "", 10)
+    assert [(x.nom, x.est_dossier, x.octets, x.nb, x.empreinte) for x in racine] == [
+        ("100%_a", True, 4000, 2, None), ("100xxa", True, 2000, 1, None)] and total.nb == 3
+    dedans, total, _ = await d.en_double_par_enfant([e.id], e.id, "100%_a", 10)
+    assert [(x.nom, x.est_dossier) for x in dedans] == [("sous", True), ("v.mp4", False)] and total.octets == 4000
 
 
 async def test_passes_de_recherche_des_copies(banc):

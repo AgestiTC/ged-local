@@ -6,6 +6,7 @@ Détection des fichiers en double sur le volume documents + mise en quarantaine
 
 Endpoints :
   GET  /duplicates              → copies sur disque, lues dans l'inventaire (rien n'est parcouru)
+  GET  /duplicates/dossiers     → les mêmes, vues dossier par dossier
   POST /duplicates/quarantine   → déplace les fichiers choisis vers la quarantaine (volume documents)
 """
 
@@ -58,6 +59,25 @@ class QuarantineRequest(BaseModel):
     chemins: list[str] = Field(default_factory=list, min_length=1)
 
 
+def _depot():
+    from services.rangement import service as inventaire
+    depot = inventaire.fabrique()
+    if depot is None:
+        # On le DIT, plutôt qu'une liste vide lue « Aucun doublon 🎉 » (audit du 28/09/2026, M3).
+        raise HTTPException(status_code=503, detail="Inventaire indisponible (PostgreSQL requis) : rien n'a été analysé.")
+    return depot
+
+
+@router.get("/duplicates/dossiers", tags=["Doublons"])
+async def copies_par_dossier(emplacement: int | None = Query(default=None, ge=1, le=2**31 - 1),
+                             chemin: str = Query(default="", max_length=4096)) -> dict:
+    """Copies sur disque, dossier par dossier : sans `emplacement`, la liste des emplacements. Ne modifie rien."""
+    niveau = await duplicate_service.copies_par_dossier(_depot(), emplacement, chemin)
+    if niveau is None:
+        raise HTTPException(status_code=404, detail="Emplacement introuvable ou désactivé.")
+    return niveau
+
+
 @router.get("/duplicates", tags=["Doublons"])
 async def list_duplicates(limite: int = Query(default=200, ge=1, le=2000)) -> dict:
     """
@@ -65,12 +85,7 @@ async def list_duplicates(limite: int = Query(default=200, ge=1, le=2000)) -> di
     NAS, PC équipés de l'agent), du plus gros gisement au plus petit. Ne lit rien sur le disque : les
     empreintes sont calculées la nuit (étape 6 du plan rangement). Ne modifie rien.
     """
-    from services.rangement import service as inventaire
-    depot = inventaire.fabrique()
-    if depot is None:
-        # On le DIT, plutôt qu'une liste vide lue « Aucun doublon 🎉 » (audit du 28/09/2026, M3).
-        raise HTTPException(status_code=503, detail="Inventaire indisponible (PostgreSQL requis) : rien n'a été analysé.")
-    reponse = await duplicate_service.copies_sur_disque(depot, limite)
+    reponse = await duplicate_service.copies_sur_disque(_depot(), limite)
     reponse["dossier_quarantaine"] = settings.duplicates_dirname
     return reponse
 
