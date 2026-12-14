@@ -22,6 +22,7 @@ import { BadgeIaChat, PhraseVideChat } from '../ia/BadgesIa'
 import PropositionRepli from '../ia/PropositionRepli'
 import { FenetreJournalQuestions } from '../ia/JournalQuestions'
 import RetourReponse from '../ia/RetourReponse'
+import LireVoix from '../ia/LireVoix'
 import { useIaDestinationStore } from '../../stores/iaDestinationStore'
 import { libelleAuto, modeleChatValide, sansEmbeddings } from '../../utils/iaDestination'
 
@@ -169,6 +170,9 @@ export default function ChatPanel() {
               {m.role === 'assistant' && m.journalId && !(streaming && i === messages.length - 1) && (
                 <RetourReponse journalId={m.journalId} sources={m.gedSources ?? []}
                   valeur={m.retour ?? null} onChange={r => noterRetour(i, r)} />
+              )}
+              {m.role === 'assistant' && m.content && !m.erreurIaLocale && !(streaming && i === messages.length - 1) && (
+                <LireVoix texte={m.content} />
               )}
               {/* IA locale injoignable : propose (jamais ne fait) le passage sur IA GECO — admin, dernier message. */}
               {m.role === 'assistant' && i === messages.length - 1 && (

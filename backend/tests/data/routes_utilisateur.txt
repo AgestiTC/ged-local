@@ -319,3 +319,8 @@ GET /api/dossiers/{ref}/episodes
 POST /api/dossiers/{ref}/episodes/lire
 GET /api/documents/{document_id}/propositions
 GET /api/dossiers/jalons/{jid}/propositions
+GET /api/maison/lecture
+PUT /api/maison/lecture
+POST /api/maison/lecture
+GET /api/maison/lecture/appareils
+POST /api/maison/lecture/arreter

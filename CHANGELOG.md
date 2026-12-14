@@ -6,6 +6,31 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.334.0] — 2026-12-14 — Les réponses de l'IA, à voix haute
+
+### Ajouté
+- Un bouton **🔊 « Lire à voix haute »** sous les réponses du chat, sous les réponses de la GED (« Poser une question »)
+  et dans le rendu d'un rapport. Au premier clic, on choisit l'appareil parmi ceux de Home Assistant (assistant vocal
+  ou enceinte) ; le choix est retenu pour chaque compte, la petite flèche permet d'en changer.
+- Le texte est préparé pour l'oreille : ni dièses, ni astérisques, ni adresses épelées ; un tableau ou un extrait de
+  code est annoncé « à l'écran ». Au-delà de 3 000 caractères (environ 3 min 30), la lecture s'arrête et le dit.
+- « Arrêter » sur une enceinte. Home Assistant ne permet pas d'interrompre l'annonce d'un assistant vocal.
+
+### Confidentialité
+- Une voix qui n'est pas connue comme installée à la maison (Google, Nabu Casa, ou la voix d'un assistant vocal, que
+  Matothèque ne peut pas connaître) demande une **confirmation à chaque lecture**, sauf si on la déclare « installée
+  chez moi ». Le texte lu n'est jamais écrit dans les journaux. Bouton absent des comptes enfant.
+
+### Corrigé
+- Sur petit écran, la barre d'outils d'un rapport passe à la ligne au lieu de cacher ses onglets.
+
+### Étapes applicatives
+- Home Assistant doit être relié (Paramètres › Maison — diffusion) et connaître l'appareil ; sinon le bouton n'apparaît
+  pas, ou l'appareil manque dans la liste.
+- Pour une enceinte, Home Assistant a besoin d'une voix (`tts.*`) : Piper fonctionne sans Internet.
+
+---
+
 ## [v1.333.3] — 2026-12-14 — Des boutons à la taille du doigt
 
 ### Corrigé

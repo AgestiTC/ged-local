@@ -351,6 +351,7 @@ Dossiers, Nounou, congés, fiscalité, podcasts, briefing du foyer.
 - v1.229.0 et v1.230.0 — Fiche nounou : place, vacances, grille d'horaires ; le contrat reprend les heures de la grille.
 - v1.242.0 — Dossiers : sous-dossiers thématiques, sections déplaçables ; v1.245.0 — le nom s'enregistre seul.
 - v1.267.0 et v1.268.0 — Jalons « Concerne » ; v1.284.0 — briefing du foyer pour Home Assistant (en 7).
+- v1.334.0 — Réponses de l'IA lues à voix haute sur un assistant vocal ou une enceinte (chat, GED, rapports) ; reste l'essai de Thomas sur HA-JABRA et HA-GOOGLEHOME.
 - Carte des intervenants et abonnement au calendrier : refusés (voir 10).
 
 #### Épic « Nounou » (livré, détail)

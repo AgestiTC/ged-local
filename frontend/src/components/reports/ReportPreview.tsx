@@ -19,6 +19,7 @@ import { useDocumentStore } from '../../stores/documentStore'
 import LoadingSpinner from '../common/LoadingSpinner'
 import FileIA from '../common/FileIA'
 import PublishBookStackModal from '../common/PublishBookStackModal'
+import LireVoix from '../ia/LireVoix'
 import ReportHistory from './ReportHistory'
 import { useToast } from '../common/Toast'
 import { copierTexte } from '../../utils/clipboard'
@@ -134,7 +135,7 @@ export default function ReportPreview() {
   return (
     <div className="flex flex-col h-full">
       {/* Barre d'outils */}
-      <div className="flex items-center justify-between mb-2 shrink-0">
+      <div className="flex flex-wrap items-center justify-between gap-y-1 mb-2 shrink-0">
         <div className="flex rounded-md border border-gray-200 overflow-hidden text-xs">
           {ongletsDispo.map(m => (
             <button
@@ -150,10 +151,11 @@ export default function ReportPreview() {
 
         {/* Actions d'export : uniquement dans l'onglet Rendu, quand il y a du contenu. */}
         {mode === 'rendu' && contenu && (
-          <div className="flex items-center gap-1">
+          <div className="flex flex-wrap items-center gap-1">
             <button onClick={copier} title="Copier" className="p-1.5 text-gray-400 hover:text-gray-700 rounded-md hover:bg-gray-100">
               <Copy size={13} />
             </button>
+            <LireVoix texte={contenu} disabled={isGenerating || !!error} />
             {/* Mail : la messagerie de l'utilisateur s'ouvre, préremplie — Matothèque n'envoie rien. */}
             {isCourrier && courrier.genre === 'mail' && (
               <a href={lienMailto(contenu, courrier.objet)} title="Ouvrir dans ma messagerie (objet et texte préremplis — rien n'est envoyé)"
