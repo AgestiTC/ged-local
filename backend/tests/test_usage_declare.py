@@ -20,7 +20,6 @@ ATTENDUS = [
     ("services.compare_service", "_deduire_colonnes", "analyse", True),
     ("services.compare_service", "_analyser_groupe", "analyse", True),
     ("services.compare_service", "_synthetiser_ecarts", "analyse", True),
-    ("routers.organize", "_proposer_dossiers", "analyse", True),
     ("routers.system_modeles", "_resume_ia", "resume", True),
     ("services.dossier_import", "parser_ressources", "analyse", True),
     ("services.dossier_resume", "resumer_ressource", "resume", True),

@@ -88,6 +88,10 @@ quand**. Une règle proposée par l'IA reste inactive tant qu'elle n'est pas val
 | `statut` | `proposee` → `validee` / `refusee` → (étape 10) `rangee` |
 | `valide_par`, `valide_le` | trace de la décision humaine |
 
+> **Fait le 14/12/2026 (v1.331.0)** : type `categorie_ged` (`services/rangement/plan_categories.py` ; un dossier suit la
+> règle à 80 % de documents de la catégorie, 3 au moins) ; API `/organize/*` retirée. `reorg_plan` n'est pas recopiée : ses
+> dossiers, inventés par l'IA par catégorie, ne sont pas des nœuds du plan. Table gardée, plus lue ni écrite.
+
 `reorg_plan` (une ligne par document) **migre** dans `plan_propositions` à l'étape 9 ; la table est
 retirée à l'étape 10 avec *Réorganiser*.
 

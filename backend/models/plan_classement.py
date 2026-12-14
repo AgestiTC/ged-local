@@ -56,7 +56,7 @@ class PlanRegle(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     priorite: Mapped[int] = mapped_column(Integer, nullable=False, default=100, comment="la plus petite gagne")
-    type: Mapped[str] = mapped_column(Text, nullable=False, comment="famille | extension | motif_nom | motif_chemin")
+    type: Mapped[str] = mapped_column(Text, nullable=False, comment="famille | extension | motif_nom | motif_chemin | categorie_ged")
     valeur: Mapped[str] = mapped_column(Text, nullable=False)
     noeud_id: Mapped[int] = mapped_column(ForeignKey("plan_noeuds.id", ondelete="CASCADE"), nullable=False)
     active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)

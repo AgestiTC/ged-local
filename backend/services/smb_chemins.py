@@ -59,17 +59,6 @@ def normaliser_rel(rel: str | None) -> str:
 
 # --- Formes historiques (comportement figé, ne pas utiliser dans le code neuf) --------------------
 
-def ancien_organize(chemin: str | None) -> tuple[str, str, str] | None:
-    """Réorganisation : exige `smb://h/p/…` (une barre après le partage), garde la barre finale,
-    tolère un hôte ou un partage vide."""
-    if not chemin or not chemin.startswith(PREFIXE):
-        return None
-    hote, s1, partage, s2, queue = _morceaux(chemin[len(PREFIXE):])
-    if not s1 or not s2:
-        return None
-    return hote, partage, "/" + queue
-
-
 def ancien_acces(chemin: str) -> tuple[str, str, str]:
     """Accès aux fichiers / corbeille : lève ValueError si hôte ou partage vide ; garde la barre
     finale ; ne vérifie pas le préfixe (les appelants l'ont fait)."""

@@ -3,6 +3,9 @@ ReorgPlan — plan de réorganisation PERSISTÉ (Phase 2, vue logique/virtuelle)
 ============================================================================
 Chaque document reçoit un `dossier_cible` (arborescence virtuelle). Éditable (drag & drop).
 Aucun fichier n'est déplacé à ce stade — l'application physique (NAS) est la Phase 3.
+
+Depuis la v1.331.0 plus rien ne l'écrit : les règles « Catégorie GED » du plan de classement
+(services/rangement/plan_categories.py) l'ont remplacé. La table et ses lignes sont gardées.
 """
 
 import uuid

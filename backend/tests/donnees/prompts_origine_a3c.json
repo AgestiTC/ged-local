@@ -92,22 +92,6 @@
   "prompt": "Résume en FRANÇAIS, en 1 à 2 phrases claires, CE QUE FAIT ce modèle d'IA (sa fonction, ses points forts). Réponds directement, sans introduction ni formule de politesse.\n\nNom : org-fictive/modele-fictif\nType : text-classification\nDescription (souvent en anglais) :\nA small model for text classification. It is fast and accurate on short texts.",
   "system": null
  },
- "rangement.dossiers": {
-  "entrees": {
-   "consigne": null
-  },
-  "niveau": "appel",
-  "prompt": "Tu organises une GED. Voici les catégories de documents détectées :\nfacture, contrat, recette.\n\nConsigne utilisateur : range les documents dans une arborescence claire et logique.\n\nRéponds UNIQUEMENT en JSON : {\"criteres\": \"<phrase expliquant le rangement>\", \"dossiers\": {\"<catégorie>\": \"<NomDossier>\"}} où chaque catégorie reçoit un nom de dossier court et lisible (sans accent ni slash).",
-  "system": null
- },
- "rangement.dossiers#consigne": {
-  "entrees": {
-   "consigne": "par année"
-  },
-  "niveau": "appel",
-  "prompt": "Tu organises une GED. Voici les catégories de documents détectées :\nfacture, contrat, recette.\n\nConsigne utilisateur : par année.\n\nRéponds UNIQUEMENT en JSON : {\"criteres\": \"<phrase expliquant le rangement>\", \"dossiers\": {\"<catégorie>\": \"<NomDossier>\"}} où chaque catégorie reçoit un nom de dossier court et lisible (sans accent ni slash).",
-  "system": null
- },
  "modeles.resume_local": {
   "entrees": {
    "parametres": "7B",

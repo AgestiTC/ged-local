@@ -123,7 +123,7 @@ export interface PlanNoeud {
 export interface PlanRegle {
   id: number
   priorite: number
-  type: 'famille' | 'extension' | 'motif_nom' | 'motif_chemin' | string
+  type: 'famille' | 'extension' | 'motif_nom' | 'motif_chemin' | 'categorie_ged' | string
   valeur: string
   noeud_id: number
   active: boolean

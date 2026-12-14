@@ -28,7 +28,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from logger import get_logger
 from models.plan_classement import PlanNoeud, PlanProposition, PlanRegle
 from services.rangement import corbeille
-from services.rangement import series, titres_episodes
+from services.rangement import plan_categories, series, titres_episodes
 from services.rangement.carte import famille
 from services.rangement.depot import Connu, Depot, Emplacement, chemin_enfant
 from services.rangement.scan import contient
@@ -36,7 +36,7 @@ from services.rangement.scan import contient
 log = get_logger(__name__)
 
 A_TRIER = "00-A-TRIER"
-TYPES_REGLE = ("famille", "extension", "motif_nom", "motif_chemin")
+TYPES_REGLE = ("famille", "extension", "motif_nom", "motif_chemin", plan_categories.TYPE)
 STATUTS = ("proposee", "validee", "refusee", "en_place", "sans_place")
 #: C6 (Thomas, 13/11/2026) : dans `media`, ces dossiers se rangent comme le reste — ce ne sont pas
 #: des rubriques du plan.
@@ -92,6 +92,7 @@ class Candidat:
     famille: str | None = None
     extension: str | None = None
     annee: int | None = None
+    categorie: str | None = None   # catégorie GED, cherchée seulement si une règle active s'en sert
     apercu: list[str] = field(default_factory=list)
     #: Règle des séries : la destination est déjà connue (`Series/<Titre>/S01`), sans règle ni IA.
     serie_dest: str | None = None
@@ -120,6 +121,8 @@ def correspond(regle: PlanRegle, c: Candidat) -> bool:
         return fnmatch.fnmatchcase(c.nom.casefold(), v.casefold())
     if regle.type == "motif_chemin":
         return fnmatch.fnmatchcase(c.chemin.casefold(), v.casefold())
+    if regle.type == plan_categories.TYPE:
+        return (c.categorie or "").casefold() == v.casefold()
     return False
 
 
@@ -555,6 +558,7 @@ async def calculer(db: AsyncSession, depot: Depot, emp: Emplacement, *, ia: Prop
     regles = [r for r in (await db.execute(select(PlanRegle).where(PlanRegle.active.is_(True))
                                            .order_by(PlanRegle.priorite, PlanRegle.id))).scalars().all()
               if r.noeud_id in par_id]
+    par_categorie = any(r.type == plan_categories.TYPE for r in regles)
     existantes = {p.chemin: p for p in (await db.execute(
         select(PlanProposition).where(PlanProposition.emplacement_id == emp.id,
                                       PlanProposition.nouveau_nom.is_(None)))).scalars().all()}
@@ -610,6 +614,8 @@ async def calculer(db: AsyncSession, depot: Depot, emp: Emplacement, *, ia: Prop
             continue
         dest = noeud_id = regle_id = None
         par, raison, confiance = None, None, None
+        if par_categorie and not c.serie_dest:
+            c.categorie = await plan_categories.categorie_de(db, emp, c.chemin, c.est_dossier)
         regle = None if c.serie_dest else next((r for r in regles if correspond(r, c)), None)
         if ia is None and regle is None and not c.serie_dest and p is not None and p.par == "ia"                 and p.taille == c.taille:
             # « Règles seules » : ce qu'aucune règle ne place garde la proposition de l'IA déjà faite
@@ -624,7 +630,7 @@ async def calculer(db: AsyncSession, depot: Depot, emp: Emplacement, *, ia: Prop
         elif regle is not None:
             n = par_id[regle.noeud_id]
             dest, noeud_id, regle_id, par = destination(n, c, await titres_de(n)), n.id, regle.id, "regle"
-            raison = regle.description or f"règle « {regle.type} = {regle.valeur} »"
+            raison = regle.description or (f"catégorie GED « {regle.valeur} »" if regle.type == plan_categories.TYPE else f"règle « {regle.type} = {regle.valeur} »")
             confiance = 1.0
         elif ia is not None and ia_hors_service:
             raison = ia_hors_service

@@ -69,7 +69,7 @@ class FauxOllama:
 # Modules qui détiennent `OllamaService` en nom global (les autres l'importent localement depuis
 # services.ollama_service, patché aussi).
 _MODULES_OLLAMA = [
-    "services.ollama_service", "routers.assistant", "routers.organize", "routers.system_modeles", "routers.system_services",
+    "services.ollama_service", "routers.assistant", "routers.system_modeles", "routers.system_services",
     "services.dossier_import", "services.dossier_resume", "services.jalon_ia",
     "services.presentation_service",
 ]
@@ -207,13 +207,6 @@ async def _resume_hf():
     with patch.object(huggingface.httpx, "AsyncClient", FauxClient), \
             patch.object(huggingface, "_token", lambda: None):
         await huggingface.model_detail(id="org-fictive/modele-fictif")
-
-
-def _rangement_dossiers(consigne):
-    async def f():
-        from routers.organize import _proposer_dossiers
-        await _proposer_dossiers(["facture", "contrat", "recette"], consigne)
-    return f
 
 
 def _resume_local(m):
@@ -432,8 +425,6 @@ SCENARIOS: list[tuple[str, dict, object, list[str] | None]] = [
      None),
     ("rapport.systeme", {"prompt": "Fais une synthèse."}, _rapport_systeme, None),
     ("modeles.resume_hf", {"id": "org-fictive/modele-fictif"}, _resume_hf, None),
-    ("rangement.dossiers", {"consigne": None}, _rangement_dossiers(None), None),
-    ("rangement.dossiers#consigne", {"consigne": "par année"}, _rangement_dossiers("par année"), None),
     ("modeles.resume_local", {"parametres": "7B", "moe": False},
      _resume_local({"parametres": "7B", "taille_go": 4.5, "quantisation": "Q4_K_M", "moe": False,
                     "capacites": ["completion", "tools"]}), None),
