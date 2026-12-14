@@ -6,6 +6,17 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.333.2] — 2026-12-14 — « Abandonner ce mail ? »
+
+### Corrigé
+- **Un mail commencé ne se perd plus d'un geste** : la croix, « Annuler », Échap, un clic à côté et le « retour » du
+  téléphone demandent « Abandonner ce mail ? ». Si rien n'a été écrit, la fenêtre se ferme sans question.
+
+### Étapes applicatives
+- Aucune.
+
+---
+
 ## [v1.333.1] — 2026-12-14 — Le geste « retour » du téléphone
 
 ### Corrigé

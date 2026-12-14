@@ -32,12 +32,12 @@ let demanderGlobal: ((o: OptionsConfirmation) => Promise<boolean>) | null = null
  * Remplaçant direct de `confirm(message)` : 1re ligne = titre, le reste = texte (sauts de ligne gardés).
  * Sans fournisseur monté (tests unitaires d'un composant seul), retombe sur `window.confirm`.
  */
-export function confirmerTexte(message: string, confirmer?: string): Promise<boolean> {
+export function confirmerTexte(message: string, confirmer?: string, annuler?: string): Promise<boolean> {
   if (!demanderGlobal) return Promise.resolve(window.confirm(message))
   const [titre, ...reste] = message.split('\n')
   const texte = reste.join('\n').trim()
   return demanderGlobal({
-    titre, confirmer,
+    titre, confirmer, annuler,
     contenu: texte ? <p className="whitespace-pre-line">{texte}</p> : undefined,
   })
 }
