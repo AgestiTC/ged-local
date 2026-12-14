@@ -56,7 +56,8 @@ export default function RemarkableTablette() {
       <p className="text-xs text-gray-500 leading-relaxed">
         Matothèque copie les notes par le Wi-Fi de la maison, sans passer par Internet et sans rien écrire sur la tablette.
         L'adresse et le mot de passe s'affichent sur la reMarkable 2, dans <strong>Réglages › Aide › Copyrights et licences</strong>,
-        en bas de la page « GPLv3 Compliance ». Les notes arrivent dans <Link to="/remarkable" className="text-blue-600 underline">REMARKABLE</Link>.
+        en bas de la page « GPLv3 Compliance ». Sur les versions récentes, l'accès par le Wi-Fi est coupé d'origine : branche-la une fois
+        en USB à un ordinateur et lance <code className="bg-gray-100 px-1 rounded [overflow-wrap:anywhere]">ssh root@10.11.99.1 "rm-ssh-over-wlan on"</code>. Les notes arrivent dans <Link to="/remarkable" className="text-blue-600 underline">REMARKABLE</Link>.
       </p>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
         <label className="flex flex-col gap-0.5"><span className="text-xs font-medium text-gray-600">Nom</span>

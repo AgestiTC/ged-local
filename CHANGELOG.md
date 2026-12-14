@@ -6,6 +6,21 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.330.1] — 2026-12-14 — reMarkable : dire quand l'accès par le Wi-Fi est coupé
+
+### Corrigé
+- **« Tester »** disait de réveiller la tablette alors qu'elle était bien là et refusait la connexion : les versions
+  récentes coupent l'accès SSH par le Wi-Fi. Le message donne maintenant la commande à lancer une fois en USB.
+- La synchronisation automatique l'affiche aussi, et reprend seule dès que l'accès est rouvert.
+
+### Documentation
+- Aide « Les notes de la tablette reMarkable » et écran de réglage : l'étape USB est décrite.
+
+### Étapes applicatives
+- Aucune.
+
+---
+
 ## [v1.330.0] — 2026-12-14 — Les copies sur disque, dossier par dossier
 
 ### Ajouté

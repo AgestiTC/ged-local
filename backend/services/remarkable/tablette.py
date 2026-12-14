@@ -44,6 +44,17 @@ class TabletteEnVeille(ErreurTablette):
     """Injoignable : éteinte, en veille, ou hors du Wi-Fi de la maison."""
 
 
+class SshFerme(ErreurTablette):
+    """Éveillée et sur le réseau, mais le port SSH refuse : l'accès par le Wi-Fi est coupé (défaut du système
+    de la reMarkable 2 depuis la version 3.20 environ)."""
+
+    MESSAGE = ("La tablette est sur le réseau, mais son accès SSH par le Wi-Fi est coupé. Branche-la en USB à un "
+               "ordinateur et lance une fois : ssh root@10.11.99.1 \"rm-ssh-over-wlan on\" (même mot de passe).")
+
+    def __init__(self) -> None:
+        super().__init__(self.MESSAGE)
+
+
 class CleHoteChangee(ErreurTablette):
     """L'appareil qui répond n'est pas celui du premier contact."""
 
@@ -69,10 +80,13 @@ async def adresse_locale(adresse: str, port: int) -> str:
 
 
 async def joignable(adresse: str, port: int, delai: float = 4) -> bool:
-    """La tablette est-elle réveillée ? Une simple ouverture de connexion, sans mot de passe."""
+    """La tablette est-elle réveillée ? Une simple ouverture de connexion, sans mot de passe. Lève `SshFerme`
+    si elle répond mais refuse : la dire « en veille » ferait chercher au mauvais endroit."""
     try:
         ip = await adresse_locale(adresse, port)
         _, ecriture = await asyncio.wait_for(asyncio.open_connection(ip, port), delai)
+    except ConnectionRefusedError as e:
+        raise SshFerme from e
     except (ErreurTablette, OSError, TimeoutError, asyncio.TimeoutError):
         return False
     ecriture.close()
@@ -137,6 +151,8 @@ class TabletteSSH:
         except asyncssh.PermissionDenied as e:
             raise ErreurTablette("Mot de passe refusé par la tablette. Il change à chaque remise à zéro : relis-le sur "
                                  "la tablette.") from e
+        except ConnectionRefusedError as e:
+            raise SshFerme from e
         except (OSError, TimeoutError, asyncio.TimeoutError, asyncssh.ConnectionLost) as e:
             raise TabletteEnVeille("La tablette ne répond pas : réveille-la et vérifie qu'elle est sur le Wi-Fi de la "
                                    "maison.") from e

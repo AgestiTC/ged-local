@@ -38,6 +38,7 @@ DELAI_REPRISE = timedelta(minutes=30)
 DEPOT_MAX = 100 * 1024 * 1024
 DEPOT_DEBALLE_MAX = 400 * 1024 * 1024
 _LOCK = 724100731
+_ETAT_SSH_FERME = f"erreur : {tablette.SshFerme.MESSAGE}"
 TYPES_LECTURE = ("remarkable_transcription", "remarkable_lecture_directe")
 
 
@@ -303,6 +304,23 @@ async def deposer(db: AsyncSession, nom: str, contenu: bytes) -> RemarkableNote:
 
 # ─── Planificateur ─────────────────────────────────────────────────────────────────────────────────
 
+def a_retenter(etat: str | None) -> bool:
+    """Mot de passe refusé, clé changée : on n'insiste pas. SSH coupé : si, l'essai n'envoie aucun mot de passe
+    et la liaison reprend seule dès que l'accès est rouvert."""
+    return not (etat or "").startswith("erreur") or etat == _ETAT_SSH_FERME
+
+
+async def sonder(app: RemarkableAppareil) -> bool:
+    """La tablette peut-elle être lue maintenant ? Sinon, note pourquoi dans `dernier_etat`."""
+    try:
+        if await tablette.joignable(app.adresse, app.port):
+            return True
+        app.dernier_etat = "en_veille"
+    except tablette.SshFerme:
+        app.dernier_etat = _ETAT_SSH_FERME
+    return False
+
+
 async def planifier() -> None:
     from services import job_worker
     async with AsyncSessionLocal() as db:
@@ -320,13 +338,11 @@ async def planifier() -> None:
         await relecture.planifier(db, quand)
         app = (await db.execute(select(RemarkableAppareil).where(RemarkableAppareil.actif.is_(True)).limit(1))).scalars().first()
         due = (app is not None and app.secret_chiffre and app.intervalle_minutes > 0
-               and not (app.dernier_etat or "").startswith("erreur")   # mot de passe refusé : on n'insiste pas
+               and a_retenter(app.dernier_etat)
                and (app.dernier_essai is None or app.dernier_essai < quand - timedelta(minutes=app.intervalle_minutes)))
         if due and not await en_file(db, ("remarkable_synchro",)):
-            if await tablette.joignable(app.adresse, app.port):
+            if await sonder(app):
                 await job_worker.enqueue(db, "remarkable_synchro", {"cible": app.nom})
-            else:
-                app.dernier_etat = "en_veille"
             app.dernier_essai = quand
         await db.commit()
 
