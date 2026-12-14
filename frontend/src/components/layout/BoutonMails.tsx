@@ -40,7 +40,7 @@ export default function BoutonMails() {
 
   return (
     <Link to={urgent ? '/mails?categorie=prioritaire' : '/mails'} title={titre} aria-label={titre}
-      className="relative p-1.5 rounded-md text-gray-500 hover:text-blue-600 hover:bg-gray-100 dark:hover:bg-gray-800">
+      className="relative flex items-center justify-center min-w-[2.125rem] lg:min-w-0 p-1.5 rounded-md text-gray-500 hover:text-blue-600 hover:bg-gray-100 dark:hover:bg-gray-800">
       <Mail size={16} />
       {pastille && (
         <span className={clsx(

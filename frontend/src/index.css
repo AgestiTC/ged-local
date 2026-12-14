@@ -8,6 +8,34 @@
   }
 }
 
+/* ─── Doigt plutôt que souris (14/12/2026) ────────────────────────────────────
+   Téléphone, et tablette tactile : 40 px au moins pour tout ce qui se touche. Les boutons de l'interface sont
+   dessinés pour une souris (24 à 30 px) ; une règle ici vaut mieux que des centaines de classes à ne pas oublier.
+   En couche `base`, donc un composant reprend la main avec une simple classe (`min-h-0 min-w-0`). */
+@layer base {
+  @media (max-width: 767px), (pointer: coarse) and (max-width: 1023px) {
+    button, select, summary, [role="button"], a[class*="rounded"],
+    input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="hidden"]) {
+      min-height: 2.5rem;
+    }
+    button { min-width: 2.5rem; }
+    /* L'en-tête tient sur UNE ligne à 360 px : sept boutons, un peu moins larges. */
+    header.entete button { min-width: 2.125rem; }
+    /* Lien-bouton (icône seule ou texte nu) : centré dans sa nouvelle hauteur. */
+    a[class*="rounded"]:not([class*="flex"], :has(> :not(svg))) {
+      display: inline-flex; align-items: center; justify-content: center; min-width: 2.5rem;
+    }
+    /* Forme à garder (interrupteur, rond d'une tâche) : seule la zone touchée s'agrandit, sans se voir. */
+    button[role="switch"], button.cible-large { min-width: 0; min-height: 0; position: relative; }
+    button[role="switch"]::after, button.cible-large::after { content: ''; position: absolute; inset: -0.75rem; }
+    /* Icône seule : recentrée dans le bouton élargi (un svg est un bloc, il resterait collé à gauche). */
+    button:not(.w-full, .flex-1, .text-left) > svg:only-child { margin-inline: auto; }
+    button:has(> svg + .hidden:last-child) { justify-content: center; } /* libellé masqué sur petit écran */
+    input:is([type="checkbox"], [type="radio"]) { width: 1.25rem; height: 1.25rem; flex-shrink: 0; }
+    label:has(> input:is([type="checkbox"], [type="radio"])) { min-height: 2.5rem; align-items: center; }
+  }
+}
+
 /* ─── Mode sombre — 1ʳᵉ passe ────────────────────────────────────────────────
    Remap GLOBAL des surfaces/textes/bordures les plus courants : `.dark .bg-white`
    (spécificité 0,2,0) l'emporte sur l'utilitaire `.bg-white` (0,1,0), sans `!important`.

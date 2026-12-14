@@ -6,6 +6,19 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.333.3] — 2026-12-14 — Des boutons à la taille du doigt
+
+### Corrigé
+- Sur téléphone et tablette tactile, **boutons, listes et champs font au moins 40 px de haut** (24 à 30 avant).
+  Interrupteurs et ronds des tâches gardent leur forme : seule la zone qui répond au doigt s'agrandit.
+- L'en-tête reste sur une ligne à 360 px de large tant qu'aucun service n'est en panne.
+- Sur ordinateur, rien ne change.
+
+### Étapes applicatives
+- Aucune.
+
+---
+
 ## [v1.333.2] — 2026-12-14 — « Abandonner ce mail ? »
 
 ### Corrigé

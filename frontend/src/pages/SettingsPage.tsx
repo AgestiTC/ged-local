@@ -144,7 +144,7 @@ export default function SettingsPage() {
           <button
             type="button"
             onClick={() => setActive(null)}
-            className="flex items-center gap-1.5 self-start text-sm text-gray-500 hover:text-gray-800"
+            className="flex items-center gap-1.5 self-start text-left text-sm text-gray-500 hover:text-gray-800"
           >
             <ChevronLeft size={16} /> Tous les paramètres
             {activeMeta && <span className="text-gray-300">/ {libelleTheme(activeMeta.groupe)} / {activeMeta.title}</span>}

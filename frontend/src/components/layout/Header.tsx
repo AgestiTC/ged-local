@@ -105,7 +105,7 @@ export default function Header({ onBurger }: { onBurger?: () => void }) {
   usePolling(lireIaStatus, { intervalle: 30_000 })
 
   return (
-    <header className="min-h-11 lg:h-11 py-1 lg:py-0 bg-white border-b border-gray-200 flex items-center justify-between gap-1 px-2 sm:px-4 shrink-0">
+    <header className="entete min-h-11 lg:h-11 py-1 lg:py-0 bg-white border-b border-gray-200 flex items-center justify-between gap-1 px-2 sm:px-4 shrink-0">
       {/* Navigation : burger (mobile) + précédent / suivant */}
       <div className="flex items-center gap-1">
         <button type="button" onClick={onBurger} title="Menu"

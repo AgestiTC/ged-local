@@ -653,7 +653,8 @@ Déploiement, sauvegardes, journaux, performance, paramètres, cohérence du cod
 - [x] **Petit écran (smartphone)** — validé par Thomas le 14/12/2026, livré en v1.333.0. Relevé de 27 pages et
   25 sections de Paramètres à 360 px, puis corrections : Mails, Contacts et fiche GED en plein écran avec retour,
   Agenda (mois en points, semaine en liste), en-tête sur une ligne, Wiki empilé, fenêtres et trois sections de
-  Paramètres. Reste à l'usage : agrandir les petits boutons (< 44 px) là où Thomas en sera gêné.
+  Paramètres. Boutons, listes et champs à 40 px au doigt depuis v1.333.3
+  (règle unique dans `index.css`).
   Le geste « retour » ferme ce qui est ouvert avant de quitter la page (v1.333.1, `hooks/useRetourFerme.ts`).
 
 ---

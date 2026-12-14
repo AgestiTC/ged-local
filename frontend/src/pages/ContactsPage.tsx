@@ -249,11 +249,11 @@ function FicheContact({ c, onModifier, onSupprimer }: { c: Contact; onModifier: 
       <dl className="flex flex-col gap-2 text-sm">
         {c.emails.map(e => (
           <div key={e} className="flex items-center gap-2"><Mail size={13} className="text-gray-400" />
-            <a href={`mailto:${e}`} className="text-blue-700 hover:underline break-all">{e}</a></div>
+            <a href={`mailto:${e}`} className="text-blue-700 hover:underline break-all max-lg:py-2.5">{e}</a></div>
         ))}
         {c.telephones.map(t => (
           <div key={t} className="flex items-center gap-2"><Phone size={13} className="text-gray-400" />
-            <a href={lienTel(t)} className="text-blue-700 hover:underline">{t}</a></div>
+            <a href={lienTel(t)} className="text-blue-700 hover:underline max-lg:py-2.5">{t}</a></div>
         ))}
         {c.adresses.map(a => (
           <div key={a} className="flex items-center gap-2 text-gray-700"><MapPin size={13} className="text-gray-400" /> {a}</div>

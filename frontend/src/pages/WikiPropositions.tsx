@@ -91,7 +91,7 @@ export default function WikiPropositions() {
     <div className="h-full flex flex-col">
       <div className="px-4 py-3 border-b border-gray-200 bg-white flex items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <Link to="/wiki/livres" className="text-gray-400 hover:text-gray-600"><ArrowLeft size={18} /></Link>
+          <Link to="/wiki/livres" aria-label="Retour aux livres" className="p-3 -m-3 text-gray-400 hover:text-gray-600"><ArrowLeft size={18} /></Link>
           <h1 className="text-base font-bold text-gray-800">Wiki — Propositions de modification</h1>
         </div>
         <label className="text-xs text-gray-600 flex items-center gap-1.5">
