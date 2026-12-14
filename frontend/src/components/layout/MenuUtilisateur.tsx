@@ -6,6 +6,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Fingerprint, LogOut, Moon, Sun, UserRound } from 'lucide-react'
+import { useRetourFerme } from '../../hooks/useRetourFerme'
 import { useAuthStore } from '../../stores/authStore'
 import { useThemeStore } from '../../stores/themeStore'
 import { libelleRole } from '../../utils/acces'
@@ -16,6 +17,7 @@ export default function MenuUtilisateur() {
   const deconnecter = useAuthStore(s => s.deconnecter)
   const [enCours, setEnCours] = useState(false)
   const [ouvert, setOuvert] = useState(false)
+  useRetourFerme(ouvert, () => setOuvert(false), 639)
   const { theme, toggle } = useThemeStore()
   if (!authActive || !utilisateur) return null
 

@@ -6,6 +6,18 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.333.1] — 2026-12-14 — Le geste « retour » du téléphone
+
+### Corrigé
+- Sur téléphone et tablette, **« retour » ferme ce qui est ouvert** (fenêtre, mail, contact, fiche, menu) au lieu de
+  quitter la page. Il quitte la page quand il n'y a plus rien à fermer.
+- Sur ordinateur, le bouton « précédent » garde son effet habituel.
+
+### Étapes applicatives
+- Aucune.
+
+---
+
 ## [v1.333.0] — 2026-12-14 — Matothèque sur téléphone
 
 ### Modifié

@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Search, X, FolderOpen, FolderTree, List, Trash2, FolderMinus, Loader2, MonitorPlay, ChevronDown, Sparkles, Layers, SlidersHorizontal } from 'lucide-react'
 import { clsx } from 'clsx'
 import { VOLET_PLEIN_ECRAN } from '../utils/voletPleinEcran'
+import { useRetourFerme } from '../hooks/useRetourFerme'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useGEDStore } from '../stores/gedStore'
 import { useDocumentStore } from '../stores/documentStore'
@@ -49,6 +50,7 @@ export default function GEDPage() {
   const toast = useToast()
   const inputRef = useRef<HTMLInputElement>(null)
   const [selectedDocId, setSelectedDocId] = useState<string | null>(null)
+  useRetourFerme(selectedDocId !== null, () => setSelectedDocId(null), 767)
   const [preview, setPreview] = useState<Document | null>(null)  // aperçu fichier (résultats de recherche)
 
   const telecharger = (id: string, nom: string) => {

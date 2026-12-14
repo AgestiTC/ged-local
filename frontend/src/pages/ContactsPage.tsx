@@ -12,6 +12,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { clsx } from 'clsx'
 import BarreRetour from '../components/common/BarreRetour'
 import { VOLET_PLEIN_ECRAN } from '../utils/voletPleinEcran'
+import { useRetourFerme } from '../hooks/useRetourFerme'
 import {
   AlertTriangle, BookUser, Building2, Cake, CalendarDays, Copy, Loader2, Mail, MapPin, Pencil, Phone, Plus, RefreshCw,
   Search, Trash2, Users, X,
@@ -61,6 +62,7 @@ export default function ContactsPage() {
   const carnets = useMemo(() => (liste?.comptes ?? []).flatMap(c => c.carnets.map(k => ({ ...k, compte: c.libelle }))),
     [liste])
   const contact = liste?.contacts.find(c => c.id === choisi) ?? null
+  useRetourFerme(!!(edition || contact), () => { setEdition(null); setChoisi(null) })
 
   const synchroniser = async () => {
     setSynchro(true)

@@ -19,6 +19,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { clsx } from 'clsx'
 import BarreRetour from '../components/common/BarreRetour'
 import { VOLET_PLEIN_ECRAN } from '../utils/voletPleinEcran'
+import { useRetourFerme } from '../hooks/useRetourFerme'
 import {
   AlertTriangle, CalendarPlus, CheckCheck, FileText, Forward, Inbox, ListPlus, Loader2, Mail, MailOpen, Newspaper, Paperclip,
   PenSquare, RefreshCw, Reply, ReplyAll, Search, Settings, ShieldCheck,
@@ -109,6 +110,7 @@ export default function MailsPage() {
   const [total, setTotal] = useState(0)
   const [chargement, setChargement] = useState(true)
   const [ouvert, setOuvert] = useState<string | null>(null)
+  useRetourFerme(ouvert !== null, () => { setOuvert(null); setLecture(null) })
   const [lecture, setLecture] = useState<MailLecture | null>(null)
   const [lectureErreur, setLectureErreur] = useState<string | null>(null)
   const [lectureEnCours, setLectureEnCours] = useState(false)
