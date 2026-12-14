@@ -14,7 +14,7 @@ REPONSE_REDIGEE = 3_000
 OPTIONS_ANTI_BOUCLE = {"repeat_penalty": 1.2, "repeat_last_n": 256, "temperature": 0.5}
 
 BOUCLE = "l'IA s'est mise à répéter le même texte en boucle (Ollama l'a coupée)"
-DELAI = "délai dépassé : l'IA n'a pas répondu à temps (GPU très chargé ?)"
+DELAI = "délai dépassé : l'IA n'a pas répondu à temps (carte graphique sans doute occupée)"
 INJOIGNABLE = "IA injoignable (Ollama / AIGUILLEUR)"
 COUPEE = ("réponse trop longue, coupée avant la fin : l'IA rédige au lieu de remplir les champs — "
           "vos consignes demandent sans doute un rapport complet ; le comparatif attend une valeur courte par critère")
@@ -42,7 +42,8 @@ def cause_erreur(e: BaseException) -> str:
             pass
     if "repeat" in texte:   # Ollama : « prediction aborted, token repeat limit reached »
         return BOUCLE
-    if isinstance(e, httpx.TimeoutException) or "timeout" in type(e).__name__.lower():
+    if (isinstance(e, httpx.TimeoutException) or "timeout" in type(e).__name__.lower()
+            or (isinstance(e, httpx.HTTPStatusError) and e.response.status_code == 504)):   # coupée par la passerelle
         return DELAI
     if isinstance(e, httpx.ConnectError) or "connect" in type(e).__name__.lower():
         return INJOIGNABLE

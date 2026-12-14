@@ -27,7 +27,7 @@ from tenacity import retry, stop_after_attempt, wait_exponential
 
 from database import AsyncSessionLocal
 from logger import get_logger
-from services import http_partage, ia_echecs, runtime_config
+from services import carte_occupee, http_partage, ia_echecs, runtime_config
 from services.ollama_contexte import (  # noqa: F401 — ré-exportés : importés depuis `ollama_service` partout
     _PRIORITE_IA,
     _USAGE_DEFAUT,
@@ -275,6 +275,7 @@ class OllamaService(EmbeddingsMixin, ModelesMixin):
         keep_alive: int | str | None = None,
         options: dict | None = None,
         rejouer_apres_attente: bool = True,
+        attente_max: float | None = None,
     ) -> str:
         """
         Génère une réponse LLM (mode non-streaming).
@@ -286,6 +287,8 @@ class OllamaService(EmbeddingsMixin, ModelesMixin):
             system: Prompt système (optionnel)
             stream: Si True, utiliser generate_stream() à la place
             images: Images en base64 (modèles vision : glm-ocr, llava…) — OCR / description
+            attente_max: secondes accordées au PREMIER mot (geste attendu à l'écran) ; au-delà,
+                `CarteOccupee` sans second essai. None = comportement habituel.
             num_predict: plafond de tokens produits. Sans lui, un prompt qui remplit presque le
                 contexte fait « glisser » la fenêtre et le modèle peut écrire sans fin, en bloquant
                 la file d'Ollama (grille d'analyse, 01/10/2026 : 300 s puis 504, à chaque appel).
@@ -317,9 +320,12 @@ class OllamaService(EmbeddingsMixin, ModelesMixin):
 
         try:
             async with self._get_client() as client:
-                response = await client.post("/api/generate", json=payload)
-                response.raise_for_status()
-                data = response.json()
+                if attente_max:
+                    data = await carte_occupee.generer_sans_attendre(client, payload, attente_max)
+                else:
+                    response = await client.post("/api/generate", json=payload)
+                    response.raise_for_status()
+                    data = response.json()
         except Exception as e:
             await ia_echecs.noter(model, "generate", e, base_url=self.base_url)
             raise

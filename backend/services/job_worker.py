@@ -33,7 +33,7 @@ from database import AsyncSessionLocal
 from logger import get_logger
 from models.file_ia_etat import FileIAEtat
 from models.job import Job
-from services import acces_base, classement_echecs
+from services import acces_base, carte_occupee, classement_echecs
 # Politique pure (classes, concurrences, priorités, étapes IA, reprises) : extraite dans `job_politique` ;
 # ré-exportée ici, où le reste du code et les tests la cherchent depuis toujours.
 from services.job_politique import (  # noqa: F401
@@ -347,8 +347,10 @@ async def _run(job_id: str) -> None:
                 log.error("Job abandonné (IA indisponible)", job_id=job_id, type=ctx.type, motif=motif)
             else:
                 log.error("Job échoué", job_id=job_id, type=ctx.type, erreur=str(e))
-                await _finaliser(job_id, "failed", erreur=str(e))
-                await _apres(ctx, "failed", None, str(e))
+                # Délai de l'IA dépassé : l'écran dit « carte occupée », le journal garde l'erreur technique.
+                message = carte_occupee.SANS_DOUTE_OCCUPEE if carte_occupee.delai_ia_depasse(e) else str(e)
+                await _finaliser(job_id, "failed", erreur=message)
+                await _apres(ctx, "failed", None, message)
             await audit.emit(ctx.type, "error", acteur="worker", correlation_id=cid, cible=cible,
                              duree_ms=_ms(), message=f"{type(e).__name__}: {e}")
     finally:

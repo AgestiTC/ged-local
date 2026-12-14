@@ -11,6 +11,7 @@ import unicodedata
 import httpx
 
 from logger import get_logger
+from services.carte_occupee import CarteOccupee
 
 log = get_logger(__name__)
 
@@ -125,7 +126,7 @@ def _rejouable(exc: BaseException, rejouer_apres_attente: bool = True) -> bool:
         return False
     # Un refus ou un échec GECO ne se rejoue JAMAIS : rejouer, ce serait renvoyer le contenu sur
     # Internet une seconde fois (et journaliser deux envois pour une seule demande).
-    if isinstance(exc, ErreurGeco):
+    if isinstance(exc, (ErreurGeco, CarteOccupee)):   # carte occupée : on vient d'attendre, l'écran doit le dire
         return False
     return rejouer_apres_attente or not _attente_deja_longue(exc)
 

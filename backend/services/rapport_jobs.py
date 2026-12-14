@@ -19,6 +19,7 @@ from database import AsyncSessionLocal
 from logger import get_logger
 from models.document import Document
 from models.job import Job
+from services import carte_occupee
 from services.job_worker import JobContext, register
 
 log = get_logger(__name__)
@@ -140,6 +141,8 @@ async def handler_rapport(ctx: JobContext) -> dict:
         cause = f"{type(e).__name__}: {str(e) or repr(e) or '(aucun message)'}"
         log.error("Erreur génération rapport", job_id=ctx.job_id, type_erreur=type(e).__name__,
                   erreur=cause, modele=model, exc_info=True)
+        if carte_occupee.delai_ia_depasse(e):
+            raise carte_occupee.CarteOccupee(carte_occupee.SANS_DOUTE_OCCUPEE) from e
         raise RuntimeError(cause) from e
 
     # Sources listées À LA FIN (reprises dans tous les exports : PDF/DOCX/MD/Wiki).
