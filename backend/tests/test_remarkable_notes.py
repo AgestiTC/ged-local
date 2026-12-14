@@ -658,14 +658,34 @@ async def test_ssh_cle_changee_le_mot_de_passe_ne_part_pas(serveur_ssh):
     assert essais == []
 
 
-async def test_ssh_mauvais_mot_de_passe_et_tablette_endormie(serveur_ssh):
+async def test_ssh_mauvais_mot_de_passe_et_tablette_endormie(serveur_ssh, monkeypatch):
     port, _, _ = serveur_ssh
     with pytest.raises(tablette.ErreurTablette, match="Mot de passe refusé"):
         async with tablette.TabletteSSH("rm", port, "faux"):
             pass
+    import asyncssh
+
+    async def muette(*a, **k):
+        raise OSError("No route to host")
+
+    monkeypatch.setattr(asyncssh, "connect", muette)
     with pytest.raises(tablette.TabletteEnVeille):
+        async with tablette.TabletteSSH("rm", port, "bon"):
+            pass
+
+
+async def test_ssh_coupe_en_wifi_n_est_pas_une_veille(serveur_ssh):
+    """Vécu le 14/12/2026 : la tablette répondait au réseau mais refusait le port 22, et Matothèque disait de la réveiller."""
+    from types import SimpleNamespace
+    with pytest.raises(tablette.SshFerme, match="rm-ssh-over-wlan on"):
         async with tablette.TabletteSSH("rm", 9, "bon"):
             pass
+    app = SimpleNamespace(adresse="rm", port=9, dernier_etat=None)
+    assert await taches.sonder(app) is False
+    assert "rm-ssh-over-wlan on" in app.dernier_etat and app.dernier_etat.startswith("erreur : ")
+    assert taches.a_retenter(app.dernier_etat), "la liaison doit reprendre seule une fois l'accès rouvert"
+    assert not taches.a_retenter("erreur : Mot de passe refusé par la tablette.")
+    assert taches.a_retenter(None) and taches.a_retenter("en_veille")
 
 
 async def test_adresse_publique_refusee():

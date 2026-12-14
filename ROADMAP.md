@@ -440,7 +440,7 @@ en GED et montré par la page (le Composeur Yealink), et un `manifeste.json` pub
 
 #### 📓 Épic — Menu « REMARKABLE » : notes manuscrites (v1.323.0, attend l’essai sur la vraie tablette)
 
-- [~] **Chantier** : étapes 0 à 7 livrées en v1.323.0 (13/12/2026) ; reste l'essai sur la reMarkable 2 de Thomas.
+- [~] **Chantier** : étapes 0 à 7 livrées en v1.323.0 (13/12/2026) ; première synchronisation réelle réussie le 14/12/2026 (126 lectures, aucune erreur) ; reste à juger la lecture sur l'écriture de Thomas.
 
 Plan : [docs/plan-remarkable.md](docs/plan-remarkable.md) (format prêt pour `/ecc:plan-orchestrate`).
 Récupérer les notes de la tablette **en local** (SSH en Wi-Fi ou dépôt manuel ; le cloud seulement en

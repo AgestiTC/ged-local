@@ -1,7 +1,8 @@
 # Les notes de la tablette reMarkable
 
 > **À publier dans le wiki** : livre *Matothèque › Utilisation*, sous ce titre exact. Texte rédigé le
-> 13/12/2026 pour la v1.323.0, complété pour la v1.324.0 (pages « à vérifier »).
+> 13/12/2026 pour la v1.323.0, complété pour la v1.324.0 (pages « à vérifier »)
+> et la v1.330.1 (accès SSH par le Wi-Fi).
 
 La page **REMARKABLE** (menu Documents, réservée à l'administrateur) montre les notes de la tablette, leur
 écriture à gauche et leur texte à droite. L'IA locale lit l'écriture ; vous corrigez, puis vous rangez.
@@ -11,9 +12,18 @@ La page **REMARKABLE** (menu Documents, réservée à l'administrateur) montre l
 
 1. Sur la reMarkable 2 : **Réglages › Aide › Copyrights et licences**. En bas de la page « GPLv3 Compliance »
    s'affichent l'adresse (`192.168.…`) et le mot de passe.
-2. Dans Matothèque : **Paramètres › Intégrations › reMarkable — tablette**. Saisissez les deux, puis
+2. Ouvrez l'accès par le Wi-Fi : il est coupé d'origine sur les versions récentes de la tablette (au-delà de la 3.20
+   environ). Branchez-la en USB à un ordinateur, réveillée, et lancez une fois dans un terminal (PowerShell sous Windows) :
+
+   ```
+   ssh root@10.11.99.1 "rm-ssh-over-wlan on"
+   ```
+
+   Répondez `yes` si on vous le demande, puis tapez le mot de passe de l'étape 1 : rien ne s'affiche pendant la saisie.
+   Débranchez ensuite : le réglage reste, même après une mise à jour de la tablette.
+3. Dans Matothèque : **Paramètres › Intégrations › reMarkable — tablette**. Saisissez les deux, puis
    **Enregistrer** et **Tester**, tablette allumée et sur le Wi-Fi de la maison.
-3. Conseil : réservez cette adresse à la tablette dans votre box ou votre routeur, sinon elle peut changer.
+4. Conseil : réservez cette adresse à la tablette dans votre box ou votre routeur, sinon elle peut changer.
 
 ## Synchroniser
 
@@ -55,6 +65,7 @@ la nouvelle version arrive comme un nouveau document.
 | Message | Que faire |
 |---|---|
 | La tablette ne répond pas | La réveiller, vérifier le Wi-Fi et l'adresse |
+| Accès SSH par le Wi-Fi coupé | La tablette est bien là, mais refuse : lancer la commande de l'étape 2 ci-dessus, en USB |
 | Mot de passe refusé | Il change à chaque remise à zéro : relisez-le sur la tablette |
 | Pas la tablette connue | Après une remise à zéro : Paramètres, **Tester**, puis « C'est bien ma tablette ». Sinon, vérifiez l'adresse |
 | Version inconnue du format | Le logiciel de la tablette est plus récent que Matothèque : déposez la note en PDF en attendant |
