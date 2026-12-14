@@ -18,6 +18,7 @@ import {
   duplicatesApi, corbeilleApi, sourcesApi, documentsApi, extractApiError,
   type DuplicatesResponse, type IndexedDupResponse, type Source, type BlurryImage,
 } from '../api'
+import CopiesParDossier from '../components/doublons/CopiesParDossier'
 import SmbFolderPicker from '../components/ged/SmbFolderPicker'
 import DocumentPreview from '../components/ged/DocumentPreview'
 import { useToast } from '../components/common/Toast'
@@ -328,6 +329,8 @@ function DiskDuplicates({ toast }: { toast: ReturnType<typeof useToast> }) {
   const [data, setData] = useState<DuplicatesResponse | null>(null)
   const [chargement, setChargement] = useState(false)
   const [lancement, setLancement] = useState(false)
+  const [vue, setVue] = useState<'groupes' | 'dossiers'>('groupes')
+  const [relecture, setRelecture] = useState(0)   // « Actualiser » relit aussi la vue par dossier
 
   const charger = async () => {
     setChargement(true)
@@ -363,7 +366,7 @@ function DiskDuplicates({ toast }: { toast: ReturnType<typeof useToast> }) {
             className="flex items-center gap-2 px-3 py-2 text-sm rounded-lg border border-gray-300 hover:bg-gray-50 disabled:opacity-50">
             {lancement ? <Loader2 size={16} className="animate-spin" /> : <Sparkles size={16} />} Chercher maintenant
           </button>
-          <button type="button" onClick={charger} disabled={chargement}
+          <button type="button" onClick={() => { setRelecture(r => r + 1); void charger() }} disabled={chargement}
             className="flex items-center gap-2 px-3 py-2 bg-blue-600 text-white text-sm rounded-lg hover:bg-blue-700 disabled:opacity-50">
             {chargement ? <Loader2 size={16} className="animate-spin" /> : <RefreshCw size={16} />} Actualiser
           </button>
@@ -405,7 +408,17 @@ function DiskDuplicates({ toast }: { toast: ReturnType<typeof useToast> }) {
         </div>
       )}
 
-      <div className="space-y-4 pb-8">
+      {data && data.nb_groupes > 0 && (
+        <div className="inline-flex mb-4 text-sm rounded-lg border border-gray-300 overflow-hidden" role="group" aria-label="Affichage">
+          {([['groupes', 'Par fichier'], ['dossiers', 'Par dossier']] as const).map(([v, texte]) => (
+            <button key={v} type="button" aria-pressed={vue === v} onClick={() => setVue(v)}
+              className={clsx('px-3 py-1.5', vue === v ? 'bg-blue-600 text-white' : 'bg-white hover:bg-gray-50')}>{texte}</button>
+          ))}
+        </div>
+      )}
+      {data && data.nb_groupes > 0 && vue === 'dossiers' && <div className="pb-8"><CopiesParDossier key={relecture} /></div>}
+
+      <div className={clsx('space-y-4 pb-8', vue === 'dossiers' && 'hidden')}>
         {data?.groupes.map(g => (
           <div key={g.hash} className="border border-gray-200 rounded-lg overflow-hidden">
             <div className="bg-gray-50 px-4 py-2 text-xs text-gray-500 flex justify-between">

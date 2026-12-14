@@ -368,6 +368,21 @@ export interface DuplicatesResponse {
   dossier_quarantaine: string
 }
 
+/** Copies vues dossier par dossier : un emplacement, un dossier ou un fichier. */
+export interface LigneCopies {
+  emplacement_id: number
+  chemin: string
+  nom: string
+  est_dossier: boolean
+  /** Volume des fichiers qui ont une copie quelque part. */
+  octets: number
+  fichiers: number
+  /** Pour un fichier : ses premiers autres exemplaires, et leur nombre total. */
+  autres?: { emplacement: string; chemin: string }[]
+  nb_autres?: number
+}
+export interface NiveauCopies { lignes: LigneCopies[]; reste: number; octets: number; fichiers: number }
+
 export interface QuarantineResponse {
   deplaces: Array<{ chemin: string; destination: string }>
   erreurs: Array<{ chemin: string; erreur: string }>
@@ -388,6 +403,10 @@ export interface IndexedDupResponse {
 export const duplicatesApi = {
   // Copies sur disque : lues dans l'inventaire (étape 6), rien n'est parcouru à l'ouverture
   scan: () => apiClient.get<DuplicatesResponse>('/duplicates').then(r => r.data),
+
+  /** Les mêmes copies, dossier par dossier ; sans emplacement, la liste des emplacements. */
+  copiesParDossier: (emplacement?: number, chemin?: string) =>
+    apiClient.get<NiveauCopies>('/duplicates/dossiers', { params: { emplacement, chemin } }).then(r => r.data),
 
   // Passe des copies tout de suite (sinon : chaque nuit, après la tournée de l'inventaire)
   lancerPasseCopies: () =>

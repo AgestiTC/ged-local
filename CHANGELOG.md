@@ -6,6 +6,22 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.330.0] — 2026-12-14 — Les copies sur disque, dossier par dossier
+
+### Ajouté
+- **Doublons › Copies sur disque › « Par dossier »** : quels emplacements, puis quels dossiers, concentrent des fichiers
+  présents en plusieurs exemplaires. Au bout, chaque fichier dit où sont ses autres copies.
+
+### Choix assumés
+- Chaque exemplaire compte là où il se trouve : le volume affiché n'est pas la place à gagner (elle reste en haut de
+  page), puisque rien ne dit quel exemplaire sera gardé.
+- Lecture seule, depuis l'inventaire : rien n'est lu sur le NAS, rien n'est déplacé.
+
+### Étapes applicatives
+- Aucune.
+
+---
+
 ## [v1.329.0] — 2026-12-14 — Être prévenu de ses alertes par mail
 
 ### Ajouté

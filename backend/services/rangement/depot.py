@@ -215,6 +215,18 @@ class RecuperableLieu:
     ailleurs: int = 0
 
 
+@dataclass(frozen=True)
+class EnDouble:
+    """Une ligne d'un niveau de dossier : ce qu'il contient de fichiers ayant une copie ailleurs (n'importe où dans
+    l'inventaire, y compris dans le même dossier). `empreinte` : pour un fichier seulement."""
+
+    nom: str
+    est_dossier: bool
+    octets: int
+    nb: int
+    empreinte: bytes | None = None
+
+
 @dataclass
 class ResumePasse:
     octets_lus: int = 0
@@ -304,6 +316,10 @@ class Depot(Protocol):
                                  emplacement_id: int | None = None) -> list[Groupe]: ...
     async def bilan_identiques(self, emplacements: list[int]) -> Bilan: ...
     async def recuperable_par_emplacement(self, emplacements: list[int]) -> dict[int, RecuperableLieu]: ...
+    async def en_double_par_emplacement(self, emplacements: list[int]) -> dict[int, tuple[int, int]]: ...
+    async def en_double_par_enfant(self, emplacements: list[int], emplacement_id: int, dossier: str,
+                                   limite: int) -> tuple[list[EnDouble], EnDouble, int]: ...
+    async def copies_de(self, emplacements: list[int], empreintes: list[bytes]) -> dict[bytes, list[Copie]]: ...
     async def empreintes_a_calculer(self, emplacement_id: int, emplacements: list[int], taille_min: int,
                                     limite: int) -> list[tuple[Fichier, str]]: ...
     async def ouvrir_passe(self) -> int: ...

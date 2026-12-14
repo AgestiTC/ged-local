@@ -216,3 +216,29 @@ async def test_declarer_un_emplacement_dedans_relance_le_scan_du_parent(client, 
     assert r.status_code == 201 and r.json()["rescans"] == [1]
     job = (await db_session.execute(select(Job).where(Job.type == service.JOB_SCAN))).scalar_one()
     assert job.parametres["emplacement_id"] == 1
+
+
+async def test_copies_par_dossier(client, depot, nas):
+    """Emplacements → dossiers → fichier, avec l'adresse de ses autres exemplaires."""
+    e1, e2, _, _ = nas
+    await _passe(depot)
+    r = (await client.get("/api/duplicates/dossiers")).json()
+    assert [(x["nom"], x["octets"], x["fichiers"]) for x in r["lignes"]] == [
+        ("Médiathèque", 2 * MO, 1), ("NAS 2", 2 * MO, 1)] and r["octets"] == 4 * MO
+    r = (await client.get("/api/duplicates/dossiers", params={"emplacement": e1.id})).json()
+    assert [(x["chemin"], x["est_dossier"], "autres" in x) for x in r["lignes"]] == [("Films", True, False)]
+    r = (await client.get("/api/duplicates/dossiers", params={"emplacement": e1.id, "chemin": "/Films/"})).json()
+    assert len(r["lignes"]) == 1                                # « presque.mkv » n'est pas une copie
+    film = r["lignes"][0]
+    assert (film["chemin"], film["nb_autres"]) == ("Films/film.mkv", 1)
+    assert film["autres"] == [{"emplacement": "NAS 2", "chemin": "Sauvegarde/film (copie).mkv"}]
+    assert (await client.get("/api/duplicates/dossiers",
+                             params={"emplacement": e1.id, "chemin": "inconnu"})).json()["lignes"] == []
+    await depot.activer_emplacement(e2.id, False)               # plus de copie active : plus rien en double
+    assert (await client.get("/api/duplicates/dossiers")).json()["lignes"] == []
+    assert (await client.get("/api/duplicates/dossiers", params={"emplacement": e2.id})).status_code == 404
+
+
+async def test_copies_par_dossier_sans_inventaire(client, monkeypatch):
+    monkeypatch.setattr(service, "fabrique", lambda: None)
+    assert (await client.get("/api/duplicates/dossiers")).status_code == 503

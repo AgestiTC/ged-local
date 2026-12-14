@@ -69,7 +69,7 @@ Indexation, partages NAS, explorateur, recherche, scans, doublons, regroupements
 - v1.287.0 — Outil de fusion `home` → `homes/Tom`, fusion faite en prod le 04/12/2026 ([docs/plan-partages-nas.md](docs/plan-partages-nas.md)).
 - Plan partages NAS terminé le 05/12/2026 : étape 8, le NAS est lu avec le compte `svc-ged`.
 
-#### 🗂️ Épic — Un seul explorateur de dossiers (maquette A) — **✅ LIVRÉ en v1.272.0** (B, C et Doublons pour plus tard)
+#### 🗂️ Épic — Un seul explorateur de dossiers (maquette A) — **✅ LIVRÉ en v1.272.0** (B et C en v1.300.0, Doublons en v1.330.0)
 
 Plan : [docs/plan-explorateur-dossiers.md](docs/plan-explorateur-dossiers.md). Sept navigateurs de
 dossiers différents ; cible = la colonne de droite de Rangement › Carte, généralisée. **Partir de `main`.**
@@ -155,7 +155,7 @@ qu'un épisode n'a pas) ; ne pas rafraîchir les flux automatiquement (sortie r�
 contraire à l'invariant du projet) ; ne pas indexer les descriptions complètes d'épisodes
 d'emblée (pavés de sponsors identiques d'un épisode à l'autre → bruit).
 
-- [ ] **Pour plus tard** (décision D3) : maquette B (Créer › Parcourir), maquette C (fenêtre « Choisir un dossier »), Doublons › Copies sur disque dans l'explorateur.
+- [x] **Suite reportée par D3** : maquettes B (Créer › Parcourir) et C (« Choisir un dossier ») livrées en v1.300.0 ; Doublons › Copies sur disque « Par dossier » en v1.330.0.
 
 ### Idées
 

@@ -41,6 +41,7 @@ from services.rangement.depot import (
     DoublonRacine,
     Element,
     Emplacement,
+    EnDouble,
     EnvoiEnCours,
     Fichier,
     Groupe,
@@ -497,6 +498,50 @@ class DepotPostgres:
             "FROM lieu l JOIN total t USING (emp_complete, taille) GROUP BY l.emplacement_id",
             {"emps": emplacements})
         return {int(r[0]): RecuperableLieu(int(r[1]), int(r[2])) for r in lignes}
+
+    #: Les contenus présents au moins deux fois, dans tous les emplacements pris en compte.
+    _DOUBLES = (f"WITH doubles AS (SELECT emp_complete, taille FROM inv_entrees WHERE {_PRESENTS} AND {_VALIDE} "  # noqa: S608
+                "GROUP BY emp_complete, taille HAVING count(*) >= 2) ")
+
+    async def en_double_par_emplacement(self, emplacements: list[int]) -> dict[int, tuple[int, int]]:
+        """{emplacement: (octets, fichiers)} des fichiers qui ont une copie quelque part."""
+        lignes = await self._lignes(
+            f"{self._DOUBLES}SELECT emplacement_id, sum(taille), count(*) FROM inv_entrees "  # noqa: S608
+            f"JOIN doubles USING (emp_complete, taille) WHERE {_PRESENTS} AND {_VALIDE} GROUP BY emplacement_id",
+            {"emps": emplacements})
+        return {int(r[0]): (int(r[1]), int(r[2])) for r in lignes}
+
+    async def en_double_par_enfant(self, emplacements: list[int], emplacement_id: int, dossier: str,
+                                   limite: int) -> tuple[list[EnDouble], EnDouble, int]:
+        """Le contenu direct de `dossier`, du plus gros volume en double au plus petit : (lignes, total du dossier,
+        nombre de lignes au-delà de `limite`)."""
+        params: dict[str, Any] = {"emps": emplacements, "emp": emplacement_id, "limite": limite,
+                                  "debut": len(dossier) + 2 if dossier else 1}
+        sous = ""
+        if dossier:
+            sous, params["motif"] = " AND chemin LIKE :motif", _motif_prefixe(dossier)
+        lignes = await self._lignes(
+            f"{self._DOUBLES}, dedans AS (SELECT substr(chemin, :debut) AS reste, taille, emp_complete "  # noqa: S608
+            f"FROM inv_entrees JOIN doubles USING (emp_complete, taille) WHERE {_PRESENTS} AND {_VALIDE} "
+            f"AND emplacement_id = :emp{sous}) "
+            "SELECT split_part(reste, '/', 1) AS seg, strpos(reste, '/') > 0 AS dossier, sum(taille) AS octets, "
+            "count(*) AS nb, (array_agg(emp_complete))[1], sum(sum(taille)) OVER (), sum(count(*)) OVER (), "
+            "count(*) OVER () FROM dedans GROUP BY seg, dossier ORDER BY octets DESC, seg LIMIT :limite", params)
+        if not lignes:
+            return [], EnDouble(dossier, True, 0, 0), 0
+        sortie = [EnDouble(r[0], bool(r[1]), int(r[2]), int(r[3]), None if r[1] else _octets(r[4])) for r in lignes]
+        return sortie, EnDouble(dossier, True, int(lignes[0][5]), int(lignes[0][6])), int(lignes[0][7]) - len(sortie)
+
+    async def copies_de(self, emplacements: list[int], empreintes: list[bytes]) -> dict[bytes, list[Copie]]:
+        """Tous les exemplaires de ces contenus."""
+        lignes = await self._lignes(
+            f"SELECT emp_complete, emplacement_id, chemin FROM inv_entrees WHERE {_PRESENTS} AND {_VALIDE} "  # noqa: S608
+            "AND emp_complete = ANY(:empreintes) ORDER BY emplacement_id, chemin",
+            {"emps": emplacements, "empreintes": empreintes}) if empreintes else []
+        sortie: dict[bytes, list[Copie]] = {}
+        for r in lignes:
+            sortie.setdefault(bytes(r[0]), []).append(Copie(int(r[1]), r[2]))
+        return sortie
 
     async def empreintes_a_calculer(self, emplacement_id: int, emplacements: list[int], taille_min: int,
                                     limite: int) -> list[tuple[Fichier, str]]:
