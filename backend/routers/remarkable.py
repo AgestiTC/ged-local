@@ -13,8 +13,9 @@ Router reMarkable — /api/remarkable (administrateur seulement : ce sont ses ca
   POST /remarkable/notes/{id}/pages/{n}/verifiee  retirer la marque « à vérifier »
   POST /remarkable/notes/{id}/lire               lire maintenant (ou tout relire)
   POST /remarkable/notes/{id}/ranger             l'envoyer dans la boîte à scans (proposition de l'IA)
+  POST /remarkable/envoyer/{document_id}         ajouter un PDF ou un EPUB de la GED sur la tablette (tâche)
 
-Rien n'est jamais écrit sur la tablette.
+La synchronisation ne fait que lire. Seul « envoyer » écrit sur la tablette, sur un clic confirmé.
 """
 
 from __future__ import annotations
@@ -31,10 +32,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from database import get_db
 from logger import get_logger
+from models.document import Document
 from models.remarkable import RemarkableAppareil, RemarkableNote, RemarkablePage
 from models.scan import Scan
 from services import crypto
-from services.remarkable import notes, rendu, tablette, taches, xochitl
+from services.remarkable import envoi, notes, rendu, tablette, taches, xochitl
 
 log = get_logger(__name__)
 router = APIRouter(prefix="/remarkable")
@@ -185,6 +187,26 @@ async def synchroniser(db: AsyncSession = Depends(get_db)) -> dict:
     if await taches.en_file(db, ("remarkable_synchro",)):
         raise HTTPException(409, "Une synchronisation est déjà en cours.")
     return {"job_id": await job_worker.enqueue(db, "remarkable_synchro", {"cible": a.nom})}
+
+
+@router.post("/envoyer/{document_id}", status_code=202)
+async def envoyer(document_id: str, db: AsyncSession = Depends(get_db)) -> dict:
+    """Ajoute le document sur la tablette. L'écran a demandé confirmation : la tablette se recharge ensuite."""
+    from services import job_worker
+    try:
+        doc = await db.get(Document, uuid.UUID(document_id))
+    except ValueError:
+        doc = None
+    if doc is None:
+        raise HTTPException(404, "Document introuvable")
+    if envoi.genre_de(doc) is None:
+        raise HTTPException(422, "Seuls les PDF et les EPUB peuvent être envoyés sur la tablette.")
+    a = await _appareil(db)
+    if a is None or not a.secret_chiffre or not a.cle_hote:
+        raise HTTPException(409, "Règle et teste d'abord la tablette dans Paramètres › Intégrations › reMarkable.")
+    if await taches.en_file(db, (envoi.TYPE,)):
+        raise HTTPException(409, "Un envoi vers la tablette est déjà en cours : attends qu'il se termine.")
+    return {"job_id": await job_worker.enqueue(db, envoi.TYPE, {"document_id": str(doc.id), "cible": doc.nom})}
 
 
 @router.post("/deposer", status_code=201)

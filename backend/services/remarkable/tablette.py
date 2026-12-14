@@ -1,8 +1,10 @@
 """
-Lire la tablette en SSH, sur le réseau local — LECTURE SEULE
-=============================================================
-Rien n'est jamais écrit sur la tablette : deux commandes, `ls` et `tar` vers la sortie standard (pas de
-SFTP, absent de certains logiciels reMarkable).
+La tablette en SSH, sur le réseau local
+========================================
+- **Lire** (synchronisation) : `ls` et `tar` vers la sortie standard (pas de SFTP, absent de certains logiciels
+  reMarkable). Une synchronisation n'écrit jamais rien.
+- **Ajouter un document** (`ajouter`, appelé seulement par `envoi.py`, sur demande confirmée) : un document NEUF,
+  jamais un remplacement ni une suppression. Il est préparé à côté, contrôlé, puis mis en place d'un coup.
 
 - **Réseau local seulement** : une adresse publique est refusée (Matothèque reste 100 % locale).
 - **Clé d'hôte retenue au premier contact** : si elle change (autre appareil à cette adresse, tablette
@@ -13,8 +15,10 @@ SFTP, absent de certains logiciels reMarkable).
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import io
 import ipaddress
+import json
 import socket
 import tarfile
 import tempfile
@@ -27,6 +31,9 @@ from services.remarkable.xochitl import PAGE_TABLETTE, UUID_TABLETTE
 log = get_logger(__name__)
 
 DOSSIER = "/home/root/.local/share/remarkable/xochitl"
+# Même partition que DOSSIER : un envoi interrompu reste là, invisible pour la tablette, et est effacé au suivant.
+PREPARATION = "/home/root/.matotheque-envoi"
+RESERVE_OCTETS = 200 * 1024 * 1024   # place toujours laissée libre sur la tablette
 UTILISATEUR = "root"
 DELAI_CONNEXION_S = 8
 DELAI_LECTURE_S = 60
@@ -200,3 +207,86 @@ class TabletteSSH:
             if archive.tell():
                 archive.seek(0)
                 await asyncio.to_thread(deballer_note, archive, uid, dossier)
+
+    async def _commande(self, commande: str, entree: bytes | Path | None = None) -> tuple[int, bytes]:
+        """(code de sortie, sortie standard) d'une commande courte, avec `entree` sur son entrée standard."""
+        import asyncssh
+
+        async def alimenter(proc) -> None:
+            if isinstance(entree, Path):
+                with entree.open("rb") as f:
+                    while bloc := await asyncio.to_thread(f.read, 256 * 1024):
+                        proc.stdin.write(bloc)
+                        await asyncio.wait_for(proc.stdin.drain(), DELAI_LECTURE_S)
+            elif entree:
+                proc.stdin.write(entree)
+            proc.stdin.write_eof()
+
+        try:
+            async with self._cnx.create_process(commande, encoding=None) as proc:
+                await alimenter(proc)
+                sortie = await asyncio.wait_for(proc.stdout.read(), DELAI_LECTURE_S)   # jusqu'à la fin
+                await asyncio.wait_for(proc.wait_closed(), DELAI_LECTURE_S)
+                return (proc.exit_status if proc.exit_status is not None else -1), sortie
+        except (OSError, TimeoutError, asyncio.TimeoutError, asyncssh.Error) as e:
+            raise TabletteEnVeille("La tablette s'est endormie pendant l'envoi : réveille-la et recommence.") from e
+
+    async def etat_document(self, uid: str) -> tuple[bool, dict]:
+        """(cet identifiant est-il déjà pris ?, son `.metadata`). Pris sans metadata = reste d'un document effacé."""
+        _exiger_uuid(uid)
+        code, sortie = await self._commande(
+            f"cd {DOSSIER} || exit 9; ls -d {uid}* 2>/dev/null | head -n 1; cat {uid}.metadata 2>/dev/null; true")
+        if code:
+            raise ErreurTablette("Dossier des documents introuvable : est-ce bien une tablette reMarkable ?")
+        premiere, _, reste = sortie.partition(b"\n")
+        try:
+            meta = json.loads(reste)
+        except ValueError:
+            meta = {}
+        return bool(premiere.strip()), meta if isinstance(meta, dict) else {}
+
+    async def ajouter(self, uid: str, genre: str, source: Path, metadata: bytes, content: bytes) -> None:
+        """Ajoute un document neuf. Le `.metadata` arrive en DERNIER : sans lui, la tablette ignore le reste."""
+        _exiger_uuid(uid)
+        if genre not in ("pdf", "epub"):
+            raise ErreurTablette("Seuls les PDF et les EPUB peuvent être envoyés.")
+        code, sortie = await self._commande(
+            f"rm -rf {PREPARATION} && mkdir -p {PREPARATION} && df -Pk {DOSSIER} | tail -n 1 | awk '{{print $4}}'")
+        libre = sortie.strip()
+        if code or not libre.isdigit():
+            raise ErreurTablette("Impossible de préparer l'envoi sur la tablette.")
+        if int(libre) * 1024 < source.stat().st_size + RESERVE_OCTETS:
+            raise ErreurTablette("Plus assez de place sur la tablette pour ce document.")
+        for ext, donnees in ((genre, source), ("content", content), ("metadata", metadata)):
+            attendu = await asyncio.to_thread(_sha256, donnees)
+            fichier = f"{PREPARATION}/{uid}.{ext}"
+            code, sortie = await self._commande(f"cat > {fichier} && sha256sum {fichier}", donnees)
+            if code or sortie.split(b" ")[0].decode("ascii", "replace") != attendu:
+                raise ErreurTablette("Le document est mal arrivé sur la tablette : rien n'a été ajouté. Recommence.")
+        code, _ = await self._commande(
+            f"cd {PREPARATION} && [ -z \"$(ls -d {DOSSIER}/{uid}* 2>/dev/null)\" ] && "
+            f"mv {uid}.{genre} {uid}.content {DOSSIER}/ && sync && mv {uid}.metadata {DOSSIER}/ && sync && "
+            f"cd / && rmdir {PREPARATION}")
+        if code:
+            raise ErreurTablette("La tablette a refusé d'enregistrer le document.")
+
+    async def recharger(self) -> bool:
+        """Relance l'application de la tablette, seule façon connue de lui faire voir un document ajouté.
+        `reset-failed` d'abord : plusieurs relances rapprochées mettraient sinon le service en échec."""
+        try:
+            code, _ = await self._commande("systemctl reset-failed xochitl; systemctl restart xochitl")
+        except ErreurTablette:
+            return False
+        return code == 0
+
+
+def _exiger_uuid(uid: str) -> None:
+    if not UUID_TABLETTE.fullmatch(uid):   # jamais autre chose qu'un identifiant dans une commande
+        raise ErreurTablette("Identifiant de document invalide")
+
+
+def _sha256(donnees: bytes | Path) -> str:
+    if isinstance(donnees, bytes):
+        return hashlib.sha256(donnees).hexdigest()
+    with donnees.open("rb") as f:
+        return hashlib.file_digest(f, "sha256").hexdigest()

@@ -1,6 +1,6 @@
 /**
  * Paramètres › Intégrations › reMarkable : l'adresse Wi-Fi de la tablette, son mot de passe SSH (chiffré,
- * jamais réaffiché) et le rythme des essais. Réseau local seulement ; rien n'est écrit sur la tablette.
+ * jamais réaffiché) et le rythme des essais. Réseau local seulement ; la synchronisation ne fait que lire.
  */
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -54,7 +54,8 @@ export default function RemarkableTablette() {
   return (
     <div className="flex flex-col gap-3 text-sm">
       <p className="text-xs text-gray-500 leading-relaxed">
-        Matothèque copie les notes par le Wi-Fi de la maison, sans passer par Internet et sans rien écrire sur la tablette.
+        Matothèque copie les notes par le Wi-Fi de la maison, sans passer par Internet et sans rien modifier sur la tablette.
+        Seul le bouton « Envoyer sur la reMarkable » d'une fiche de la GED y ajoute un document, après confirmation.
         L'adresse et le mot de passe s'affichent sur la reMarkable 2, dans <strong>Réglages › Aide › Copyrights et licences</strong>,
         en bas de la page « GPLv3 Compliance ». Sur les versions récentes, l'accès par le Wi-Fi est coupé d'origine : branche-la une fois
         en USB à un ordinateur et lance <code className="bg-gray-100 px-1 rounded [overflow-wrap:anywhere]">ssh root@10.11.99.1 "rm-ssh-over-wlan on"</code>. Les notes arrivent dans <Link to="/remarkable" className="text-blue-600 underline">REMARKABLE</Link>.

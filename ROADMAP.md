@@ -457,7 +457,7 @@ une proposition de dossier par l'IA. Réglage dans Paramètres › **Intégratio
 - [x] **Étape 5 — Menu REMARKABLE** (arborescence, statuts, vue côte à côte manuscrit | transcription)
 - [x] **Étape 6 — Correction de la note** (enregistrement auto, différences IA à accepter, brut conservé)
 - [x] **Étape 7 — Ranger la note** (IA propose dossier, nom et tags ; déplacement par `deplacements.py`) — fait par la boîte à scans
-- [ ] **Étape 8 — (option) Envoyer un document vers la tablette** (action confirmée)
+- [~] **Étape 8 — Envoyer un document vers la tablette** (action confirmée) : livrée en v1.332.0, reste un premier envoi réel
 - [~] **Étape 9 — Recette, aide utilisateur, livraison** : reste l'essai réel (calage du fond des PDF annotés, qualité sur la vraie écriture)
 
 - Connecteurs cloud (Google Drive, Dropbox, WebDAV) : à reprendre seulement sur demande ([docs/plan-connecteurs-cloud-multicomptes.md](docs/plan-connecteurs-cloud-multicomptes.md)).

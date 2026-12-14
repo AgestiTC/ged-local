@@ -1,5 +1,6 @@
 # Plan — Menu « REMARKABLE » : notes manuscrites dans Matothèque
-> **État :** étapes 0 à 7 livrées en v1.323.0 (13/12/2026). Reste l'essai sur la vraie tablette (étape 9) ; étape 8 hors v1.
+> **État :** étapes 0 à 7 livrées en v1.323.0 (13/12/2026). Étape 8 (envoi d'un document) livrée en v1.332.0
+> (14/12/2026), essayée sur une fausse tablette seulement : reste un premier envoi réel par Thomas.
 
 ## Tranché (13/12/2026)
 
@@ -130,6 +131,13 @@ Thomas utilise une tablette **reMarkable**. Il veut :
 ### Étape 8 — (option) Envoyer un document vers la tablette
 - **Objectif** : depuis une fiche GED, « Envoyer sur la reMarkable » (PDF/EPUB) ; seulement si R3
   dit aller-retour. Écriture sur la tablette = action **confirmée**, jamais automatique.
+- **Fait (v1.332.0)** : `services/remarkable/envoi.py`, tâche `remarkable_envoi`. On ajoute un document neuf (fichier
+  préparé à côté, empreinte contrôlée, `.metadata` posé en dernier), puis `systemctl restart xochitl`. L'identifiant
+  vient du contenu : renvoyer le même fichier ne touche pas aux annotations. `reset-failed` avant chaque relance,
+  sinon systemd met le service en échec après quelques relances rapprochées.
+- **À savoir** : une tablette reliée à un compte reMarkable envoie elle-même le document dans son cloud ; la
+  confirmation le dit.
+- **À valider sur la vraie tablette** : le document apparaît-il après la relance, et s'ouvre-t-il (PDF, puis EPUB) ?
 
 ### Étape 9 — Recette et documentation
 - **Objectif** : `/verify` sur une pile jetable avec la fausse tablette ; essai réel sur la tablette
