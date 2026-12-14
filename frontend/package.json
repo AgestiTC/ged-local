@@ -1,7 +1,7 @@
 {
   "name": "docflow-frontend",
   "private": true,
-  "version": "1.331.0",
+  "version": "1.332.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
