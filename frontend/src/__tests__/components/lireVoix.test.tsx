@@ -63,7 +63,7 @@ describe('Lire à voix haute', () => {
 
   it("lit d'un clic, puis s'arrête", async () => {
     await rendre(CHOIX); await cliquer('Lire à voix haute')
-    expect(api.lire).toHaveBeenCalledWith('Bonjour', false)
+    expect(api.lire).toHaveBeenCalledWith('Bonjour', false, false)
     await cliquer('Arrêter la lecture')
     expect(api.arreter).toHaveBeenCalled()
     expect(bouton('Lire à voix haute')).toBeTruthy()
@@ -83,7 +83,7 @@ describe('Lire à voix haute', () => {
     expect(hote.querySelector('input[type=checkbox]')).toBeNull()   // Piper est reconnu local
     await cliquer('Choisir et lire')
     expect(api.choisir).toHaveBeenCalledWith({ cible: 'media_player.g', nom: 'HA-GOOGLEHOME', tts: 'tts.piper', voix_locale: false })
-    expect(api.lire).toHaveBeenCalledWith('Bonjour', false)
+    expect(api.lire).toHaveBeenCalledWith('Bonjour', false, false)
   })
 
   it("changer d'appareil pendant une lecture retire « Arrêter », qui viserait le nouveau", async () => {
@@ -101,7 +101,21 @@ describe('Lire à voix haute', () => {
     expect(hote.textContent).toContain('envoyé sur Internet')
     vi.setSystemTime(Date.now() + 1000)
     await cliquer('Continuer')
-    expect(api.lire).toHaveBeenCalledWith('Bonjour', true)
+    expect(api.lire).toHaveBeenCalledWith('Bonjour', true, false)
+  })
+
+  it("un document : son texte est cherché au clic, et un document sans texte le dit", async () => {
+    const chercher = vi.fn().mockResolvedValueOnce('a'.repeat(40_000)).mockResolvedValueOnce(' ')
+    await act(async () => {
+      useLectureVoixStore.setState({ etat: { configure: true, choix: { ...CHOIX, arretable: false } } as never, enLecture: null })
+      racine.render(<LireVoix document texte={chercher} />)
+    })
+    expect(chercher).not.toHaveBeenCalled()
+    await cliquer('Lire à voix haute')
+    expect(api.lire).toHaveBeenCalledWith('a'.repeat(31_000), false, true)
+    await cliquer('Lire à voix haute')
+    expect(api.lire).toHaveBeenCalledTimes(1)
+    expect(toast.info).toHaveBeenCalledWith(expect.stringContaining('Aucun texte à lire'))
   })
 
   it("dit l'échec et rend le bouton", async () => {

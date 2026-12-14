@@ -82,6 +82,23 @@ def texte_a_lire(markdown: str) -> str:
     return (coupe[:fin + 1] if fin > LONGUEUR_MAX // 2 else coupe.rsplit(" ", 1)[0] + "…") + SUITE
 
 
+def phrases_de_document(texte: str) -> str:
+    """
+    Texte extrait d'un PDF → lignes à dire. Un PDF coupe ses phrases au bord de la page : sans recoller, la voix
+    marquerait une pause à chaque ligne. On recolle quand la ligne suivante continue en minuscule, et les mots coupés.
+    """
+    sortie: list[str] = []
+    for brute in (texte or "")[:BRUT_MAX + 1].replace("\r\n", "\n").split("\n"):
+        ligne = re.sub(r"\s+", " ", brute).strip()
+        precedente = sortie[-1] if sortie else ""
+        if ligne and precedente and ligne[0].islower() and precedente[-1] not in ".!?:;":
+            coupe = len(precedente) > 1 and precedente[-1] in "-\u00ad" and precedente[-2].isalpha()
+            sortie[-1] = precedente[:-1] + ligne if coupe else f"{precedente} {ligne}"
+        else:
+            sortie.append(ligne)
+    return "\n".join(sortie)
+
+
 async def appareils() -> dict:
     """Assistants vocaux, enceintes et voix que Home Assistant connaît."""
     e = await rappels_vocaux.entites()

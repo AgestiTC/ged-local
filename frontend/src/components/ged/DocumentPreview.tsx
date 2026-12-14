@@ -12,6 +12,7 @@ import { useToast } from '../common/Toast'
 import type { Document } from '../../types'
 import { copierTexte } from '../../utils/clipboard'
 import Modale from '../common/Modale'
+import LireVoix from '../ia/LireVoix'
 
 const IMAGES = new Set(['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'svg'])
 const IMAGES_NON_WEB = new Set(['heic', 'heif', 'tiff', 'tif'])  // non rendus par le navigateur
@@ -35,13 +36,6 @@ export default function DocumentPreview({ doc, onClose }: { doc: Document; onClo
       .catch(() => setTexte(''))
       .finally(() => setLoadingTexte(false))
   }, [doc.id, besoinTexte])
-
-  // Fermer sur Échap
-  useEffect(() => {
-    const h = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
-    window.addEventListener('keydown', h)
-    return () => window.removeEventListener('keydown', h)
-  }, [onClose])
 
   const copier = async () => {
     const chemin = doc.chemin_copie || doc.chemin
@@ -93,6 +87,7 @@ export default function DocumentPreview({ doc, onClose }: { doc: Document; onClo
       extraEnTete={<>
         <span className="text-xs text-gray-400 shrink-0">{ext.toUpperCase()}</span>
         <div className="flex items-center gap-1 shrink-0">
+          <LireVoix document taille={16} texte={async () => texte ?? (await documentsApi.getText(doc.id)).texte} />
           <button onClick={copier} title="Copier le chemin (UNC)" className="p-1.5 text-gray-500 hover:text-gray-800 hover:bg-gray-100 rounded">
             <Copy size={16} />
           </button>
