@@ -94,12 +94,23 @@ export default function FenetreRepondre({ cible, onFermer, onEnvoye }: Props) {
     return () => { actif = false }
   }, [mailId, mode, compteId])
 
-  // Échap ferme la fenêtre, sauf pendant une action (un envoi ne s'interrompt pas).
-  useEffect(() => {
-    const touche = (e: KeyboardEvent) => { if (e.key === 'Escape' && !action) onFermer() }
-    window.addEventListener('keydown', touche)
-    return () => window.removeEventListener('keydown', touche)
-  }, [action, onFermer])
+  // Tout ce que la personne a saisi ou fait écrire ; ce que la fenêtre a pré-rempli elle-même ne compte pas.
+  const commence = Boolean(texte.trim() || consigne.trim() || fichiers.length
+    || a !== (pret?.a ?? '') || cc !== (pret?.cc ?? '') || objet !== (pret?.objet ?? ''))
+  const questionPosee = useRef(false)
+  /** Croix, Annuler, Échap, clic à côté et geste « retour » : on demande avant de perdre un mail commencé. */
+  const abandonner = async () => {
+    if (questionPosee.current) return
+    if (commence) {
+      questionPosee.current = true
+      const oui = await confirmerTexte(
+        `Abandonner ce mail ?\nCe que vous avez écrit sera perdu. « Créer le brouillon » le garde dans votre boîte.`,
+        'Abandonner', 'Continuer à écrire')
+      questionPosee.current = false
+      if (!oui) return
+    }
+    onFermer()
+  }
 
   const poidsAjout = useMemo(() => fichiers.reduce((s, f) => s + f.size, 0), [fichiers])
   const tropLourd = poidsAjout > AJOUT_MAX
@@ -190,7 +201,7 @@ export default function FenetreRepondre({ cible, onFermer, onEnvoye }: Props) {
 
   return (
     <Modale titre={`${libelle}${mail ? ` — ${pret?.objet ?? mail.objet ?? '(sans objet)'}` : ''}`} etiquette={libelle}
-      onFermer={onFermer} occupe={occupe} largeur="2xl" classePanneau="text-sm"
+      onFermer={() => void abandonner()} occupe={occupe} largeur="2xl" classePanneau="text-sm"
       icone={<Icone size={18} className="shrink-0 text-teal-700" />}>
       <div className="flex flex-col gap-3">
         {mode === 'nouveau' && comptesEnvoi.length > 1 && (
@@ -317,7 +328,7 @@ export default function FenetreRepondre({ cible, onFermer, onEnvoye }: Props) {
             </p>
 
             <div className="flex flex-wrap justify-end gap-2">
-              <button type="button" onClick={onFermer} disabled={occupe}
+              <button type="button" onClick={() => void abandonner()} disabled={occupe}
                 className="px-3 py-1.5 rounded-md border border-gray-300 text-gray-700 hover:bg-gray-50 disabled:opacity-60">
                 Annuler
               </button>

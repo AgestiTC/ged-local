@@ -88,6 +88,27 @@ describe('FenetreRepondre', () => {
     expect(api.redigerReponse).not.toHaveBeenCalled()
   })
 
+  it('rien d’écrit : se ferme sans question', async () => {
+    const { onFermer } = await rendre()
+    await act(async () => { bouton('Annuler')!.click() })
+    expect(confirmer).not.toHaveBeenCalled()
+    expect(onFermer).toHaveBeenCalledOnce()
+  })
+
+  it('mail commencé : demande avant de l’abandonner, une seule fois par geste', async () => {
+    const { onFermer } = await rendre()
+    await act(async () => { saisir(champ('Texte du mail'), 'Mon texte') })
+    confirmer.mockResolvedValue(false)
+    await act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })) })
+    expect(confirmer).toHaveBeenCalledOnce()
+    expect(confirmer.mock.calls[0][0]).toContain('Abandonner ce mail ?')
+    expect(onFermer).not.toHaveBeenCalled()
+    expect((champ('Texte du mail') as HTMLTextAreaElement).value).toBe('Mon texte')
+    confirmer.mockResolvedValue(true)
+    await act(async () => { bouton('Annuler')!.click() })
+    expect(onFermer).toHaveBeenCalledOnce()
+  })
+
   it('envoie, puis signale le mail traité', async () => {
     api.envoyerReponse.mockResolvedValue({ envoye: true, copie: null, mail: { ...MAIL, statut: 'traite' } })
     const { onFermer, onEnvoye } = await rendre()
