@@ -9,6 +9,7 @@ import { useState, type ReactNode } from 'react'
 import { Brain, ChevronDown, ChevronRight, FileText, Loader2, Search, SearchX } from 'lucide-react'
 import type { QAReponse, QADocument, Confiance } from '../../api'
 import RetourReponse from '../ia/RetourReponse'
+import LireVoix from '../ia/LireVoix'
 import FicheValidee from '../ia/FicheValidee'
 
 // Tranches de pertinence (mêmes seuils que le classement de la recherche GED) pour ranger les
@@ -250,6 +251,7 @@ function CorpsReponse({
               {answer.confiance}
             </span>
           </div>
+          <LireVoix texte={answer.reponse} className="-ml-1.5 mt-1" />
           {listeDocs}
         </div>
       </div>

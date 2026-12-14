@@ -60,6 +60,7 @@ from routers import (
     jobs,
     journal_questions,
     links,
+    lecture_voix,
     maison,
     musique,
     notifications,
@@ -435,6 +436,7 @@ app.include_router(dossiers_veille.router,   prefix=API_PREFIX, tags=["Dossiers"
 app.include_router(dossiers_planning.router, prefix=API_PREFIX, tags=["Dossiers"])
 app.include_router(dossiers_indexation.router, prefix=API_PREFIX, tags=["Dossiers"])
 app.include_router(maison.router,     prefix=API_PREFIX, tags=["Maison"])
+app.include_router(lecture_voix.router, prefix=API_PREFIX, tags=["Maison"])
 app.include_router(fiscalite.router,  prefix=API_PREFIX, tags=["Fiscalité"])
 app.include_router(emploi_domicile.router, prefix=API_PREFIX, tags=["Emploi à domicile"])
 app.include_router(emploi_domicile_visites.router, prefix=API_PREFIX, tags=["Emploi à domicile"])
