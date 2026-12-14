@@ -271,12 +271,12 @@ class TestRoles:
     @pytest.mark.parametrize("chemin", [
         "/api/system/config", "/api/logs/tail", "/api/audit", "/api/system/backups",
         "/api/system/backup-db", "/api/sources", "/api/duplicates", "/api/passerelle/projets",
-        "/api/folders", "/api/connectors", "/api/documents/analyze-batch", "/api/organize/apply",
+        "/api/folders", "/api/connectors", "/api/documents/analyze-batch",
         "/api/system/models/pull", "/api/docs", "/api/openapi.json", "/api/redoc",
     ])
     async def test_sensibles_classees_admin(self, chemin):
         m = "POST" if chemin in ("/api/system/backup-db", "/api/documents/analyze-batch",
-                                 "/api/organize/apply", "/api/system/models/pull") else "GET"
+                                 "/api/system/models/pull") else "GET"
         assert acces.classer(m, chemin) == acces.ADMIN
 
     @pytest.mark.asyncio

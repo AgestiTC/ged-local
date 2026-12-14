@@ -39,7 +39,10 @@ Onglet **Plan de classement**.
      `00-A-TRIER` est ajouté.
    - Pour commencer petit, saisissez le dossier à trier dans **Limiter au dossier** avant de calculer.
 2. Ajoutez vos **règles** au besoin : par famille de fichiers, par extension, par motif de nom ou
-   de chemin, chacune vers un dossier du plan, avec une priorité.
+   de chemin, ou par **catégorie GED**, chacune vers un dossier du plan, avec une priorité.
+   - **Catégorie GED** (ex. *facture* → `10-ADMINISTRATIF`) : pour les documents déjà dans la GED, d'après la
+     catégorie que l'IA ou vous leur avez donnée. Un dossier part entier : il suit la règle si au moins
+     8 documents sur 10 ont cette catégorie, et s'il en contient au moins 3. Sinon, rien n'est proposé par elle.
 3. **Calculer (règles + IA)** : chaque fichier ou dossier mal placé reçoit une *proposition* — une
    destination et la raison (la règle appliquée, ou l'avis de l'IA locale). Ce qui est déjà au bon
    endroit est marqué « en place » ; ce qui n'a pas de place évidente, « sans place ».

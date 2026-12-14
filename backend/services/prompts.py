@@ -1084,22 +1084,6 @@ _enregistrer(Prompt(
 ))
 
 _enregistrer(Prompt(
-    cle="rangement.dossiers",
-    usage="analyse",
-    sortie="json",
-    description="Réorganisation GED : nom de dossier cible pour chaque catégorie (routers/organize.py, _proposer_dossiers).",
-    texte="Tu organises une GED. Voici les catégories de documents détectées :\n"
-    "{categories}"
-    ".\n\nConsigne utilisateur : "
-    "{consigne}"
-    ".\n\nRéponds UNIQUEMENT en JSON : "
-    '{{"criteres": "<phrase expliquant le rangement>", '
-    '"dossiers": {{"<catégorie>": "<NomDossier>"}}}} '
-    "où chaque catégorie reçoit un nom de dossier court et lisible (sans accent ni slash).",
-    variables=("categories", "consigne"),
-))
-
-_enregistrer(Prompt(
     cle="rangement.plan",
     usage="analyse",
     sortie="json",

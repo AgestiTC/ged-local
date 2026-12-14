@@ -20,6 +20,7 @@ import MusiqueAlbums from './MusiqueAlbums'
 import SagasFilms from './SagasFilms'
 import { dansLeDossier, normaliserDossier } from './choixRangement'
 import ChoixDossier from './ChoixDossier'
+import FormulaireRegle, { LIBELLES_TYPE } from './FormulaireRegle'
 import NomsPrevus from './NomsPrevus'
 import { BoutonNomsDocuments, BoutonNommer, NomsDocumentsADecider } from './NomsDocuments'
 import { cible, regrouperRenommages } from './renommages'
@@ -29,9 +30,6 @@ const LIGNES_PAR_PAGE = 300
 
 const LIBELLES_STATUT: Record<StatutProposition, string> = {
   proposee: 'À décider', validee: 'Validées', refusee: 'Refusées', en_place: 'Déjà bien placés', sans_place: 'Sans place',
-}
-const LIBELLES_TYPE: Record<string, string> = {
-  famille: 'Type de contenu', extension: 'Extension', motif_nom: 'Nom (motif)', motif_chemin: 'Chemin (motif)',
 }
 
 /** Le partage dont l'emplacement suit le plan — même règle que `plan.partage_de` côté serveur :
@@ -72,7 +70,6 @@ export default function PlanClassement() {
   const [props, setProps] = useState<PlanProposition[]>([])
   const [filtre, setFiltre] = useState<StatutProposition>('proposee')
   const [occupe, setOccupe] = useState(false)
-  const [nouvelleRegle, setNouvelleRegle] = useState({ type: 'motif_nom', valeur: '', noeud_id: 0, priorite: 50 })
   // Choisir ce qu'on range (14/11/2026) : un dossier de l'emplacement limite la liste, le calcul et le lot.
   const [sous, setSous] = useState('')
   const dossier = normaliserDossier(sous)
@@ -441,27 +438,12 @@ export default function PlanClassement() {
                 </li>
               ))}
             </ul>
-            <form className="grid gap-2 mt-3 sm:grid-cols-2" onSubmit={e => { e.preventDefault(); void action(async () => {
-              await planApi.creerRegle({ ...nouvelleRegle, noeud_id: nouvelleRegle.noeud_id || noeuds[0].id })
-              setNouvelleRegle(r => ({ ...r, valeur: '' }))
-            }, 'Règle ajoutée (active). Relance un calcul pour l\'appliquer.') }}>
-              <select value={nouvelleRegle.type} onChange={e => setNouvelleRegle(r => ({ ...r, type: e.target.value }))}
-                aria-label="Type de règle" className="px-2 py-1 text-sm border border-gray-300 rounded">
-                {Object.entries(LIBELLES_TYPE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-              </select>
-              <input value={nouvelleRegle.valeur} onChange={e => setNouvelleRegle(r => ({ ...r, valeur: e.target.value }))} required
-                placeholder={nouvelleRegle.type === 'extension' ? 'iso,img' : nouvelleRegle.type === 'famille' ? 'Logiciels' : '*facture*'}
-                aria-label="Valeur de la règle" className="px-2 py-1 text-sm border border-gray-300 rounded" />
-              <select value={nouvelleRegle.noeud_id || ''} onChange={e => setNouvelleRegle(r => ({ ...r, noeud_id: Number(e.target.value) }))}
-                aria-label="Dossier cible" className="px-2 py-1 text-sm border border-gray-300 rounded">
-                {noeuds.map(n => <option key={n.id} value={n.id}>{n.chemin}</option>)}
-              </select>
-              <div className="flex gap-2">
-                <input type="number" value={nouvelleRegle.priorite} onChange={e => setNouvelleRegle(r => ({ ...r, priorite: Number(e.target.value) }))}
-                  aria-label="Priorité" className="w-20 px-2 py-1 text-sm border border-gray-300 rounded" />
-                <button type="submit" disabled={occupe} className="flex-1 text-sm px-3 py-1 bg-blue-600 text-white rounded hover:bg-blue-700 disabled:opacity-50">Ajouter la règle</button>
-              </div>
-            </form>
+            <FormulaireRegle noeuds={noeuds} occupe={occupe} ajouter={async regle => {
+              let enregistree = false
+              await action(async () => { await planApi.creerRegle(regle); enregistree = true },
+                'Règle ajoutée (active). Relance un calcul pour l\'appliquer.')
+              return enregistree
+            }} />
           </section>
         </div>
       )}

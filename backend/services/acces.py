@@ -86,7 +86,7 @@ SANS_CSRF = frozenset({"/api/passerelle/publish", "/api/securite/csp-rapport"})
 NON_TRACEES = frozenset({
     ("POST", "/api/assistant/pieces"), ("POST", "/api/assistant/question"),
     ("POST", "/api/bookstack/suggest"), ("POST", "/api/generate/chat"),
-    ("POST", "/api/organize/propose"), ("POST", "/api/prompts/relire"),
+    ("POST", "/api/prompts/relire"),
     ("POST", "/api/scan/{scan_id}/proposer"), ("POST", "/api/sources/test"),
     ("POST", "/api/connectors/{source_id}/test"), ("POST", "/api/scan/scanners/{scanner_id}/test"),
     ("POST", "/api/system/test/{service}"),
@@ -190,7 +190,6 @@ REGLES: list[tuple[str, str, str]] = [
     ("*", "/api/connectors", ADMIN), ("*", "/api/connectors/*", ADMIN),   # comptes cloud, OAuth
     ("*", "/api/folders", ADMIN), ("*", "/api/folders/*", ADMIN),         # dossiers surveillés + navigation disque
     ("*", "/api/duplicates", ADMIN), ("*", "/api/duplicates/*", ADMIN),   # quarantaine, suppression
-    ("*", "/api/organize/*", ADMIN),                                       # réorganisation physique
     ("*", "/api/passerelle/projets", ADMIN), ("*", "/api/passerelle/projets/*", ADMIN),  # jetons des projets
     ("POST", "/api/passerelle/docs-cockpit/relever", ADMIN),   # relevé des dépôts du cockpit (BookStack)
     ("*", "/api/huggingface/*", ADMIN),                                    # catalogue de modèles (sortie internet)

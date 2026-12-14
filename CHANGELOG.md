@@ -6,6 +6,25 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.331.0] — 2026-12-14 — Ranger d'après la catégorie des documents
+
+### Ajouté
+- **Rangement › Plan de classement › Règles : « Catégorie GED »**. Exemple : tout ce que la GED a classé *facture* va dans
+  `10-ADMINISTRATIF`. La catégorie se choisit dans la liste. Comme les autres règles, elle ne fait que proposer.
+
+### Choix assumés
+- Un dossier part entier : il suit la règle seulement si 80 % de ses documents ont cette catégorie, avec 3 documents au
+  moins. Un dossier mélangé est laissé aux autres règles, à l'IA ou à vous.
+
+### Retiré
+- L'ancienne API `/api/organize/*` (écran retiré en v1.177.1) : les règles par catégorie la remplacent. La table
+  `reorg_plan` et ses lignes sont gardées.
+
+### Étapes applicatives
+- Facultatif : créer les règles voulues, puis relancer un calcul.
+
+---
+
 ## [v1.330.1] — 2026-12-14 — reMarkable : dire quand l'accès par le Wi-Fi est coupé
 
 ### Corrigé

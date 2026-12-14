@@ -1,7 +1,7 @@
 """
 Chemins `smb://hote/partage/rel` (étape 2 du plan Rangement sur Sources SMB, 14/11/2026).
 
-Trois parseurs copiés vivaient dans le code (réorganisation, accès aux fichiers, scans), chacun avec
+Des parseurs copiés vivaient dans le code (accès aux fichiers, scans), chacun avec
 ses cas limites. Ils passent désormais par `services.smb_chemins` : les tests de CARACTÉRISATION
 ci-dessous figent leurs sorties d'avant, cas limites compris, pour qu'aucun appelant ne change de
 comportement. Données fictives.
@@ -9,29 +9,24 @@ comportement. Données fictives.
 
 import pytest
 
-from routers import organize
 from services import file_access, scan_service, smb_chemins
 
-# entrée → (organize.parse_smb, scan_service.parse_smb, file_access._parse_smb ou "ValueError")
+# entrée → (scan_service.parse_smb, file_access._parse_smb ou "ValueError")
 CAS = {
-    "smb://nas/Documents/Factures/2026": (("nas", "Documents", "/Factures/2026"),
-                                          ("nas", "Documents", "/Factures/2026"),
-                                          ("nas", "Documents", "/Factures/2026")),
-    "smb://nas/Documents": (None, ("nas", "Documents", "/"), ("nas", "Documents", "/")),
-    "smb://nas/Documents/": (("nas", "Documents", "/"), ("nas", "Documents", "/"), ("nas", "Documents", "/")),
-    "smb://nas/Documents/a/": (("nas", "Documents", "/a/"), ("nas", "Documents", "/a"),
-                               ("nas", "Documents", "/a/")),
-    "smb://nas": (None, None, "ValueError"),
-    "smb://nas/": (None, None, "ValueError"),
-    "smb:///Documents/x": (("", "Documents", "/x"), None, "ValueError"),
-    "smb://nas//x": (("nas", "", "/x"), None, "ValueError"),
+    "smb://nas/Documents/Factures/2026": (("nas", "Documents", "/Factures/2026"), ("nas", "Documents", "/Factures/2026")),
+    "smb://nas/Documents": (("nas", "Documents", "/"), ("nas", "Documents", "/")),
+    "smb://nas/Documents/": (("nas", "Documents", "/"), ("nas", "Documents", "/")),
+    "smb://nas/Documents/a/": (("nas", "Documents", "/a"), ("nas", "Documents", "/a/")),
+    "smb://nas": (None, "ValueError"),
+    "smb://nas/": (None, "ValueError"),
+    "smb:///Documents/x": (None, "ValueError"),
+    "smb://nas//x": (None, "ValueError"),
 }
 
 
 @pytest.mark.parametrize("chemin", list(CAS))
-def test_les_trois_parseurs_gardent_leur_comportement(chemin):
-    attendu_org, attendu_scan, attendu_fa = CAS[chemin]
-    assert organize.parse_smb(chemin) == attendu_org
+def test_les_deux_parseurs_gardent_leur_comportement(chemin):
+    attendu_scan, attendu_fa = CAS[chemin]
     assert scan_service.parse_smb(chemin) == attendu_scan
     if attendu_fa == "ValueError":
         with pytest.raises(ValueError):
@@ -42,7 +37,6 @@ def test_les_trois_parseurs_gardent_leur_comportement(chemin):
 
 @pytest.mark.parametrize("valeur", [None, "", "/app/documents/x", "SMB://nas/x/y"])
 def test_ce_qui_n_est_pas_smb(valeur):
-    assert organize.parse_smb(valeur) is None
     assert scan_service.parse_smb(valeur) is None
 
 
