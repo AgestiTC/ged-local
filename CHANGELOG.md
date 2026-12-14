@@ -6,6 +6,24 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.332.0] — 2026-12-14 — Envoyer un document sur la reMarkable
+
+### Ajouté
+- **Fiche d'un document (PDF ou EPUB) › « Envoyer sur la reMarkable »**, pour l'administrateur. Après confirmation, le
+  document est copié par le Wi-Fi de la maison, puis l'écran de la tablette se recharge. Il arrive dans « Mes fichiers ».
+
+### Choix assumés
+- C'est la seule écriture sur la tablette : elle ajoute un document, sans jamais remplacer ni effacer, et ne part jamais
+  seule. Un document déjà présent n'est pas renvoyé, ses annotations restent intactes.
+- Si la tablette est reliée à un compte reMarkable, elle enverra elle-même le document dans ce cloud : la confirmation
+  le dit.
+- 100 Mo au plus ; un PDF protégé par un mot de passe est refusé.
+
+### Étapes applicatives
+- Aucune si la tablette est déjà réglée et testée.
+
+---
+
 ## [v1.331.0] — 2026-12-14 — Ranger d'après la catégorie des documents
 
 ### Ajouté

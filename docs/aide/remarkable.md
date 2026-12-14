@@ -2,11 +2,12 @@
 
 > **À publier dans le wiki** : livre *Matothèque › Utilisation*, sous ce titre exact. Texte rédigé le
 > 13/12/2026 pour la v1.323.0, complété pour la v1.324.0 (pages « à vérifier »)
-> et la v1.330.1 (accès SSH par le Wi-Fi).
+> puis la v1.330.1 (accès SSH par le Wi-Fi) et la v1.332.0 (envoyer un document).
 
 La page **REMARKABLE** (menu Documents, réservée à l'administrateur) montre les notes de la tablette, leur
 écriture à gauche et leur texte à droite. L'IA locale lit l'écriture ; vous corrigez, puis vous rangez.
-**Rien ne passe par Internet et rien n'est jamais écrit sur la tablette.**
+Matothèque **ne passe pas par Internet**, et la synchronisation **ne modifie rien sur la tablette**. Seul l'envoi d'un
+document, décrit plus bas, y ajoute un fichier, et seulement quand vous le demandez.
 
 ## Connecter la tablette (une fois)
 
@@ -60,12 +61,30 @@ Chaque note lue devient un PDF dans la GED, trouvable par son texte manuscrit.
 sans votre validation**. Une note déjà rangée n'est plus retouchée ; si vous la modifiez ensuite sur la tablette,
 la nouvelle version arrive comme un nouveau document.
 
+## Envoyer un document sur la tablette
+
+Pour lire ou annoter un **PDF** ou un **EPUB** de la GED sur la reMarkable :
+
+1. Réveillez la tablette et **fermez la note en cours**.
+2. Dans la GED, ouvrez la fiche du document, puis **Envoyer sur la reMarkable**, et confirmez.
+3. L'écran de la tablette se recharge quelques secondes (il peut redemander votre code). Le document est dans **Mes
+   fichiers**, à la racine.
+
+- Le document est **ajouté** : rien n'est remplacé ni effacé. Un document déjà présent n'est pas envoyé deux fois, et vos
+  annotations dessus ne risquent rien.
+- 100 Mo au plus. Un PDF protégé par un mot de passe est refusé.
+- Pour récupérer vos annotations : **Synchroniser**, ouvrez le PDF dans **REMARKABLE**, puis « Copier et lire cette note ».
+- **Attention :** si la tablette est reliée à un compte reMarkable, c'est **elle** qui enverra ensuite le document dans le
+  cloud de reMarkable. Matothèque ne peut pas l'en empêcher.
+
 ## Si ça ne marche pas
 
 | Message | Que faire |
 |---|---|
 | La tablette ne répond pas | La réveiller, vérifier le Wi-Fi et l'adresse |
 | Accès SSH par le Wi-Fi coupé | La tablette est bien là, mais refuse : lancer la commande de l'étape 2 ci-dessus, en USB |
+| La tablette s'est endormie pendant l'envoi | La réveiller et recommencer : un envoi interrompu ne laisse pas de document à moitié copié |
+| Document copié, mais l'écran ne s'est pas rechargé | Éteindre puis rallumer la tablette |
 | Mot de passe refusé | Il change à chaque remise à zéro : relisez-le sur la tablette |
 | Pas la tablette connue | Après une remise à zéro : Paramètres, **Tester**, puis « C'est bien ma tablette ». Sinon, vérifiez l'adresse |
 | Version inconnue du format | Le logiciel de la tablette est plus récent que Matothèque : déposez la note en PDF en attendant |

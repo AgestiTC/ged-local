@@ -117,7 +117,7 @@ INTERACTIF_TYPES: frozenset[str] = frozenset({
     "briefing",                  # tasse de café (D8) : demandé à l'écran, ou prêt pour le réveil
     "dossier_indexer",           # « Indexer ce dossier » : quelques dizaines de textes courts, attendus à l'écran
     "mail_pj_direct", "mail_pj_ranger",   # « Reproposer » / « Ranger » une pièce jointe de mail (M5)
-    "remarkable_lecture_directe", "remarkable_correction",   # « Lire maintenant » / « Proposer une correction »
+    "remarkable_lecture_directe", "remarkable_correction", "remarkable_envoi",   # « Lire maintenant » / « Proposer une correction » / « Envoyer »
     "extraction",                # fichier déposé / « Relancer » : l'utilisateur attend sa fiche
 })
 

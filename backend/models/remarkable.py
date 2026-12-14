@@ -2,7 +2,8 @@
 Modèles reMarkable — la tablette, ses notes, leurs pages (docs/plan-remarkable.md, 13/12/2026)
 ==============================================================================================
 - **RemarkableAppareil** : la tablette, jointe en SSH sur le réseau local (mot de passe chiffré,
-  empreinte de la clé d'hôte retenue au premier contact). LECTURE SEULE : rien n'y est jamais écrit.
+  empreinte de la clé d'hôte retenue au premier contact). La synchronisation ne fait que lire ;
+  seul un envoi confirmé (`services/remarkable/envoi.py`) y ajoute un document.
 - **RemarkableNote** : un carnet ou un PDF annoté, reconnu par son identifiant sur la tablette.
 - **RemarkablePage** : une page et sa transcription. Le texte lu par l'IA (`texte_brut`) et le texte
   corrigé à la main (`texte_corrige`) vivent côte à côte : la correction n'écrase jamais l'original.

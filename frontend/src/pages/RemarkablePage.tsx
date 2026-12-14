@@ -1,7 +1,7 @@
 /**
  * Page REMARKABLE — les notes manuscrites de la tablette (docs/plan-remarkable.md)
  * ================================================================================
- * Copiées en Wi-Fi local (lecture seule), lues par l'IA locale, corrigées ici, puis rangées par la boîte à
+ * Copiées en Wi-Fi local (sans rien modifier), lues par l'IA locale, corrigées ici, puis rangées par la boîte à
  * scans. La tablette dort presque tout le temps : « en veille » n'est pas une erreur.
  */
 import { useCallback, useMemo, useRef, useState } from 'react'

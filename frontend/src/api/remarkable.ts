@@ -53,6 +53,9 @@ export const remarkableApi = {
     apiClient.post<{ job_id: string | null; message: string }>(`/remarkable/notes/${id}/lire`, { tout }).then(r => r.data),
   ranger: (id: string) => apiClient.post<{ scan_id: string }>(`/remarkable/notes/${id}/ranger`).then(r => r.data),
   synchroniser: () => apiClient.post<{ job_id: string }>('/remarkable/synchroniser').then(r => r.data.job_id),
+  /** Ajoute un PDF ou un EPUB de la GED sur la tablette : à confirmer avant, son écran se recharge. */
+  envoyer: (documentId: string) =>
+    apiClient.post<{ job_id: string }>(`/remarkable/envoyer/${documentId}`).then(r => r.data.job_id),
   deposer: (fichier: File) => {
     const corps = new FormData()
     corps.append('fichier', fichier)

@@ -24,6 +24,7 @@ import { formatOctets } from '../../utils/format'
 import Modale from '../common/Modale'
 import { useAuthStore } from '../../stores/authStore'
 import PartagerAvec from './PartagerAvec'
+import EnvoyerTablette from '../remarkable/EnvoyerTablette'
 import PropositionsDossiers from '../dossiers/PropositionsDossiers'
 
 interface Props {
@@ -378,11 +379,11 @@ export default function FicheDocument({ documentId, onClose, onUseInReport, onOp
                 )}
 
                 {/* Actions */}
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   {onUseInReport && (
                     <button
                       onClick={handleUseInReport}
-                      className="flex-1 flex items-center justify-center gap-1.5 text-xs py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors font-medium"
+                      className="flex-1 flex items-center justify-center gap-1.5 text-xs py-2 px-3 whitespace-nowrap bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors font-medium"
                     >
                       <ExternalLink size={12} />
                       Utiliser dans un rapport
@@ -395,6 +396,7 @@ export default function FicheDocument({ documentId, onClose, onUseInReport, onOp
                       Partager avec…
                     </button>
                   )}
+                  <EnvoyerTablette key={doc.id} documentId={doc.id} nom={doc.nom} extension={doc.extension} />
                   {doc.statut === 'error' && (
                     <button
                       onClick={() => void relancerExtraction()}
