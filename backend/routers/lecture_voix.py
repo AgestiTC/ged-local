@@ -38,6 +38,7 @@ class ChoixIn(BaseModel):
 class LireIn(BaseModel):
     texte: str = Field(min_length=1, max_length=400_000)
     confirme_internet: bool = False
+    document: bool = False                        # texte extrait d'un document, pas une réponse en Markdown
 
 
 def _dict(r: LectureVoix | None) -> dict | None:
@@ -91,9 +92,9 @@ async def lire(body: LireIn, db: AsyncSession = Depends(get_db), qui=Depends(exi
     if not choix["locale"] and not body.confirme_internet:
         raise HTTPException(409, "Cette voix n'est peut-être pas locale : le texte pourrait sortir sur Internet. "
                                  "Confirmez la lecture.")
-    texte = lecture.texte_a_lire(body.texte)
+    texte = lecture.texte_a_lire(lecture.phrases_de_document(body.texte) if body.document else body.texte)
     if not texte:
-        raise HTTPException(422, "Il n'y a rien à lire dans cette réponse.")
+        raise HTTPException(422, "Il n'y a rien à lire ici.")
     cible, tts, nom = r.cible, r.tts, r.nom
     await db.commit()                             # ne pas garder la connexion pendant l'attente de Home Assistant
     try:

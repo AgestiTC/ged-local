@@ -32,6 +32,19 @@ class TestTexte:
     def test_nettoyage(self, md, dit):
         assert lv.texte_a_lire(md) == dit
 
+    @pytest.mark.parametrize("brut,dit", [
+        ("Une phrase coupée\nau bord de la page.\nLa suite", "Une phrase coupée au bord de la page. La suite."),
+        ("une démons-\ntration et peut-être", "une démonstration et peut-être."),
+        ("BOUTIQUE\nMAGASIN FICTIF\n\nMontant : 9,00 EUR", "BOUTIQUE. MAGASIN FICTIF. Montant : 9,00 EUR."),
+        ("Fin.\nminuscule", "Fin. minuscule."),
+        ("", ""),
+    ])
+    def test_document_lignes_recollees(self, brut, dit):
+        assert lv.texte_a_lire(lv.phrases_de_document(brut)) == dit
+
+    def test_document_tres_long_dit_que_la_suite_est_a_l_ecran(self):
+        assert lv.texte_a_lire(lv.phrases_de_document("mot\n" * 100_000)).endswith(lv.SUITE)
+
     def test_coupe_a_une_fin_de_phrase(self):
         t = lv.texte_a_lire("Une phrase fictive. " * 500)
         assert t.endswith("fictive." + lv.SUITE) and len(t) <= lv.LONGUEUR_MAX + len(lv.SUITE)

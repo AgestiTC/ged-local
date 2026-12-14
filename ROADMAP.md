@@ -352,6 +352,7 @@ Dossiers, Nounou, congés, fiscalité, podcasts, briefing du foyer.
 - v1.242.0 — Dossiers : sous-dossiers thématiques, sections déplaçables ; v1.245.0 — le nom s'enregistre seul.
 - v1.267.0 et v1.268.0 — Jalons « Concerne » ; v1.284.0 — briefing du foyer pour Home Assistant (en 7).
 - v1.334.0 — Réponses de l'IA lues à voix haute sur un assistant vocal ou une enceinte (chat, GED, rapports) ; reste l'essai de Thomas sur HA-JABRA et HA-GOOGLEHOME.
+- v1.335.0 — 🔊 dans l'aperçu d'un document (texte extrait, 3 min 30 au plus).
 - v1.334.1 — « La carte graphique est occupée » : dit en 90 s pour la correction d'une note, en clair pour les autres tâches IA.
 - Carte des intervenants et abonnement au calendrier : refusés (voir 10).
 

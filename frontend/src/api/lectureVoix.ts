@@ -1,4 +1,4 @@
-/** API — Lire une réponse de l'IA à voix haute, par Home Assistant (/api/maison/lecture). */
+/** API — Lire une réponse de l'IA ou un document à voix haute, par Home Assistant (/api/maison/lecture). */
 import { apiClient, apiClientLong } from './client'
 import type { EntiteHA } from './index'
 
@@ -23,8 +23,9 @@ export const lectureVoixApi = {
   etat: () => apiClient.get<EtatLecture>('/maison/lecture').then(r => r.data),
   appareils: () => apiClient.get<AppareilsLecture>('/maison/lecture/appareils').then(r => r.data),
   choisir: (c: ChoixVoix) => apiClient.put<EtatLecture>('/maison/lecture', c).then(r => r.data),
-  lire: (texte: string, confirme_internet: boolean) =>
-    apiClientLong.post<{ nom: string; coupe: boolean; secondes: number }>('/maison/lecture', { texte, confirme_internet })
+  /** `document` : texte extrait d'un fichier (lignes coupées au bord de la page), pas une réponse de l'IA. */
+  lire: (texte: string, confirme_internet: boolean, document = false) =>
+    apiClientLong.post<{ nom: string; coupe: boolean; secondes: number }>('/maison/lecture', { texte, confirme_internet, document })
       .then(r => r.data),
   arreter: () => apiClient.post('/maison/lecture/arreter').then(r => r.data),
 }

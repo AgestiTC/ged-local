@@ -6,6 +6,21 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.335.0] — 2026-12-14 — Un document lu à voix haute
+
+### Ajouté
+- **🔊 « Lire à voix haute »** dans l'aperçu d'un document (PDF, Word, Excel, texte…), à côté de « Copier le chemin ».
+  L'appareil est celui déjà choisi pour le chat ; même confirmation quand la voix n'est pas connue comme locale.
+- Les phrases coupées au bord d'une page PDF sont recollées, et les mots coupés par un tiret aussi.
+- Un document sans texte (photo, scan pas encore lu) le dit au lieu de se taire.
+
+### Limites
+- C'est le texte extrait qui est lu, du début, sur environ 3 min 30 (3 000 caractères) ; la voix annonce que la suite
+  est à l'écran.
+
+### Corrigé
+- Dans l'aperçu, la touche Échap ferme une seule fenêtre à la fois.
+
 ## [v1.334.1] — 2026-12-14 — « La carte graphique est occupée »
 
 ### Corrigé
