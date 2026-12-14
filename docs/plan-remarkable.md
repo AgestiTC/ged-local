@@ -1,6 +1,6 @@
 # Plan — Menu « REMARKABLE » : notes manuscrites dans Matothèque
 > **État :** étapes 0 à 7 livrées en v1.323.0 (13/12/2026). Étape 8 (envoi d'un document) livrée en v1.332.0
-> (14/12/2026), essayée sur une fausse tablette seulement : reste un premier envoi réel par Thomas.
+> (14/12/2026), premier envoi réel réussi le jour même (PDF) ; EPUB pas encore essayé sur la vraie tablette.
 
 ## Tranché (13/12/2026)
 
@@ -137,7 +137,7 @@ Thomas utilise une tablette **reMarkable**. Il veut :
   sinon systemd met le service en échec après quelques relances rapprochées.
 - **À savoir** : une tablette reliée à un compte reMarkable envoie elle-même le document dans son cloud ; la
   confirmation le dit.
-- **À valider sur la vraie tablette** : le document apparaît-il après la relance, et s'ouvre-t-il (PDF, puis EPUB) ?
+- **Validé sur la vraie tablette (14/12/2026)** : un PDF apparaît après la relance et s'ouvre. Reste à essayer un EPUB.
 
 ### Étape 9 — Recette et documentation
 - **Objectif** : `/verify` sur une pile jetable avec la fausse tablette ; essai réel sur la tablette
