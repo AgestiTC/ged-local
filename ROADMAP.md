@@ -464,7 +464,7 @@ une proposition de dossier par l'IA. Réglage dans Paramètres › **Intégratio
 - [~] **Étape 9 — Recette, aide utilisateur, livraison** : reste l'essai réel (calage du fond des PDF annotés, qualité sur la vraie écriture)
 
 - Connecteurs cloud (Google Drive, Dropbox, WebDAV) : à reprendre seulement sur demande ([docs/plan-connecteurs-cloud-multicomptes.md](docs/plan-connecteurs-cloud-multicomptes.md)).
-- Envoi d'une liste de films et de séries à lycostorrent (note du 16/11/2026) : pas codé, reporté (voir 10).
+- Intégrer lycostorrent et SeedMover (15/12/2026) : plan proposé, décisions D1 à D7 à valider par Thomas ([docs/plan-integration-lycostorrent-seedmover.md](docs/plan-integration-lycostorrent-seedmover.md)). Reprend l’envoi de listes de films et séries (note du 16/11/2026).
 
 ---
 
