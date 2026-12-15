@@ -601,11 +601,11 @@ Déploiement, sauvegardes, journaux, performance, paramètres, cohérence du cod
 
 ### À faire
 
-#### 🎨 Barre de navigation en haut et thèmes des saisons — **plan proposé le 15/12/2026, décisions T1 à T6 à valider par Thomas**
+#### 🎨 Barre de navigation en haut et thèmes des saisons — **décisions T1 à T6 validées le 15/12/2026, étape 1 faite**
 
 > Plan : [docs/plan-navbar-themes-saisons.md](docs/plan-navbar-themes-saisons.md)
 
-- [ ] **Étape 1 — Cadrage : valider T1 à T6**
+- [x] **Étape 1 — Cadrage : valider T1 à T6** (15/12/2026 : recommandations retenues)
 - [ ] **Étape 2 — Couleurs en variables**
 - [ ] **Étape 3 — Barre de navigation en haut**
 - [ ] **Étape 4 — Catalogue des thèmes et frises**

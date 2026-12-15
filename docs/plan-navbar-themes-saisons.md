@@ -1,6 +1,6 @@
 # Plan — Barre de navigation en haut et thèmes des saisons et des fêtes
 
-> **État :** proposé le 15/12/2026, **décisions T1 à T6 à valider par Thomas** avant toute ligne de code.
+> **État :** décisions T1 à T6 **validées par Thomas le 15/12/2026** (toutes les recommandations retenues) ; étape 1 faite, prochaine étape : 2.
 > Origine : capture de la barre de Dolibarr (barre verte en haut, menus déroulants, pastilles à droite,
 > guirlande de Noël sous la barre) et demande de thèmes par saison ou grande fête, avec un bouton
 > « Laisser Matothèque suivre le calendrier ».
@@ -18,7 +18,7 @@
 - **CSP bloquante** (v1.308.0) : images seulement depuis `CSP_IMG_SRC`, styles en ligne permis. Les
   décors doivent donc être **embarqués dans l'appli** (SVG), jamais chargés depuis Internet.
 
-## Décisions à valider (T1 à T6)
+## Décisions (T1 à T6, validées le 15/12/2026 : colonne « Recommandation » retenue)
 
 | # | Sujet | Recommandation | Autre choix possible |
 |---|---|---|---|
@@ -60,7 +60,7 @@ Chaque thème a sa version **claire et sombre** : le choix clair/sombre actuel r
 ## Étapes
 
 ### Étape 1 — Cadrage : valider T1 à T6
-Thomas tranche les décisions et corrige la liste des thèmes et des périodes. *Hors champ : tout code.*
+**Fait le 15/12/2026** : Thomas suit toutes les recommandations ; liste des thèmes et périodes gardée telle quelle.
 
 ### Étape 2 — Couleurs en variables
 Les couleurs `primary` de Tailwind deviennent des variables CSS, avec une palette par thème, en clair et
