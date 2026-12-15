@@ -51,14 +51,16 @@ def _peut_admin(request: Request) -> bool:
 
 
 def choix_ia() -> dict | None:
-    """Le thème choisi par l'IA cette nuit (étape 7) : {jour, theme, raison}, ou None."""
+    """Le thème choisi cette nuit (étape 7) : {jour, theme, raison, par}, ou None. `par` : « ia », ou
+    « calendrier » quand l'IA n'a pas eu à trancher (un seul thème possible) ou n'a pas pu."""
     try:
         c = json.loads(runtime_config.effective(CLE_CHOIX_IA) or "null")
     except ValueError:
         return None
     if not isinstance(c, dict) or c.get("theme") not in theme_saison.THEMES or not c.get("jour"):
         return None
-    return {"jour": str(c["jour"]), "theme": c["theme"], "raison": str(c.get("raison") or "")}
+    return {"jour": str(c["jour"]), "theme": c["theme"], "raison": str(c.get("raison") or ""),
+            "par": "ia" if c.get("par") == "ia" else "calendrier"}
 
 
 @router.get("/apparence", tags=["Apparence"])

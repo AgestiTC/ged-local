@@ -31,4 +31,10 @@ async def _rattrapage_scheduler() -> None:
             await wiki_auto.planifier()
         except Exception as e:  # noqa: BLE001
             log.error("Planification de la réindexation du wiki échouée", erreur=str(e))
+        try:
+            # Thème des saisons du lendemain (plan thèmes, étape 7) : même rythme, une fois par nuit.
+            from services import theme_ia
+            await theme_ia.planifier()
+        except Exception as e:  # noqa: BLE001
+            log.error("Planification du thème du jour échouée", erreur=str(e))
         await asyncio.sleep(TICK_RATTRAPAGE_S)

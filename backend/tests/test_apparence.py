@@ -111,7 +111,7 @@ def test_choix_ia_ignore_un_theme_invente(monkeypatch):
     assert route.choix_ia() is None
     monkeypatch.setitem(runtime_config._overrides, route.CLE_CHOIX_IA,
                         json.dumps({"jour": "2026-12-15", "theme": "noel", "raison": "Noël approche"}))
-    assert route.choix_ia() == {"jour": "2026-12-15", "theme": "noel", "raison": "Noël approche"}
+    assert route.choix_ia() == {"jour": "2026-12-15", "theme": "noel", "raison": "Noël approche", "par": "calendrier"}
     monkeypatch.setitem(runtime_config._overrides, route.CLE_CHOIX_IA, "pas du json")
     assert route.choix_ia() is None
 

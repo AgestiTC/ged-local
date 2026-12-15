@@ -870,6 +870,23 @@ _enregistrer(Prompt(
 ))
 
 _enregistrer(Prompt(
+    cle="apparence.theme_du_jour",
+    usage="analyse",
+    sortie="json",
+    description="Thème des saisons : l'IA locale choisit, la nuit, le thème du lendemain dans une liste courte "
+                "(fête du calendrier et fêtes voisines). Ne reçoit que la date. Réponse hors liste = calendrier "
+                "(services/theme_ia.py ; plan navbar-themes-saisons, étape 7).",
+    texte="Tu choisis la décoration d'une application familiale pour la journée du {jour}. "
+    "D'après le calendrier, c'est le thème « {calendrier} ».\n\n"
+    "Thèmes possibles (identifiant : ce qu'il évoque) :\n{choix}\n\n"
+    "Garde le thème du calendrier, sauf si un autre de la liste convient manifestement mieux à cette date "
+    "(veille d'une fête, fête du jour plus marquante). Choisis UNIQUEMENT un identifiant de la liste.\n\n"
+    "Réponds UNIQUEMENT par un objet JSON, en français, sans texte autour :\n"
+    '{{"theme": "<identifiant>", "raison": "<une phrase courte, sans guillemets>"}}',
+    variables=("jour", "calendrier", "choix"),
+))
+
+_enregistrer(Prompt(
     cle="mail.pj_rangement",
     usage="analyse",
     sortie="json",

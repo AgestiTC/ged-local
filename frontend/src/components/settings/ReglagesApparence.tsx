@@ -11,7 +11,7 @@ import { Check, RotateCcw, Sparkles } from 'lucide-react'
 import { THEMES } from '../../themes/palettes.js'
 import { DECORS, Frise } from '../../themes/Frise'
 import { PLAGES_PAR_DEFAUT, libelleBorne, plagesEffectives, type Borne, type Plage } from '../../themes/calendrier'
-import { themeAffiche, useApparenceStore, type PreferencesApparence } from '../../stores/apparenceStore'
+import { jourIso, themeAffiche, useApparenceStore, type PreferencesApparence } from '../../stores/apparenceStore'
 
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre']
 
@@ -53,7 +53,9 @@ export default function ReglagesApparence() {
   const plages = plagesEffectives(s.plages)
   const duJour = themeAffiche(prefs, s.choixIa)
   const nomDuJour = THEMES.find(t => t.id === duJour)?.nom ?? duJour
-  const iaAujourdhui = s.mode === 'calendrier' && s.choixIa && s.choixIa.theme === duJour
+  // « Choisi par l'IA » seulement si elle a vraiment tranché, pour aujourd'hui, et que c'est ce thème qui s'affiche.
+  const iaAujourdhui = s.mode === 'calendrier' && s.choixIa?.par === 'ia' && s.choixIa.jour === jourIso(new Date())
+    && s.choixIa.theme === duJour
 
   const changerPlage = (id: string, p: Plage) => void s.changer({ plages: { ...s.plages, [id]: p } })
   const retablirPlage = (id: string) => {

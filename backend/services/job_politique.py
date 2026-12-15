@@ -43,6 +43,7 @@ GPU_TYPES: frozenset[str] = frozenset({
     "mail_tri",            # catégorie et statut proposés par l'IA locale (plan mails-tri-pj, M4) : un lot de fond
     "mail_indesirables",   # mails douteux tranchés par l'IA locale (plan mails-tri-pj, M2) : un lot de fond
     "briefing",            # briefing « tasse de café » (plan mails/agenda, D8) : IA locale, un texte court
+    "theme_saison",        # thème du lendemain choisi par l'IA locale, un lot de nuit (plan thèmes, étape 7)
     "remarkable_transcription", "remarkable_lecture_directe",   # écriture manuscrite lue par la vision locale
     "remarkable_correction",
     "remarkable_relecture",   # pages lues contrôlées par un second modèle local (« à vérifier ») : un lot de fond

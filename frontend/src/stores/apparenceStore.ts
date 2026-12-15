@@ -41,14 +41,14 @@ export const PREFERENCES_PAR_DEFAUT: PreferencesApparence = {
 
 interface ApparenceState extends PreferencesApparence {
   /** Choix de l'IA pour aujourd'hui (étape 7), lu sur le serveur ; null = le calendrier décide. */
-  choixIa: { jour: string; theme: string; raison?: string } | null
+  choixIa: { jour: string; theme: string; raison?: string; par?: 'ia' | 'calendrier' } | null
   /** La personne n'a rien choisi : le défaut de la maison s'applique. */
   suitDefaut: boolean
   defautMaison: PreferencesApparence
   peutAdmin: boolean
   setDisposition: (d: Disposition) => void
   modifier: (p: Partial<PreferencesApparence>) => void
-  setChoixIa: (c: { jour: string; theme: string; raison?: string } | null) => void
+  setChoixIa: (c: { jour: string; theme: string; raison?: string; par?: 'ia' | 'calendrier' } | null) => void
   /** Modifie ET enregistre sur le serveur (une erreur réseau laisse le choix sur l'appareil). */
   changer: (p: Partial<PreferencesApparence>) => Promise<void>
   chargerServeur: () => Promise<void>

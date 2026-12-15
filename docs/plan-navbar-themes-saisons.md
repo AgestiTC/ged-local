@@ -1,6 +1,6 @@
 # Plan — Barre de navigation en haut et thèmes des saisons et des fêtes
 
-> **État :** décisions T1 à T6 **validées par Thomas le 15/12/2026** (toutes les recommandations retenues) ; étapes 1 à 6 faites, prochaine étape : 7.
+> **État :** décisions T1 à T6 **validées par Thomas le 15/12/2026** (toutes les recommandations retenues) ; étapes 1 à 7 faites, prochaine étape : 8.
 > Origine : capture de la barre de Dolibarr (barre verte en haut, menus déroulants, pastilles à droite,
 > guirlande de Noël sous la barre) et demande de thèmes par saison ou grande fête, avec un bouton
 > « Laisser Matothèque suivre le calendrier ».
@@ -137,6 +137,18 @@ le thème du jour reste aussi sur l'appareil pour s'afficher sans clignotement a
 Tâche de nuit : l'IA locale choisit le thème du lendemain parmi la liste, d'après la date et le
 calendrier ; repli sur le calendrier exact si l'IA ne répond pas ou répond hors liste. Le choix et sa
 raison sont visibles dans Apparence.
+
+**Fait le 15/12/2026.** `backend/services/theme_ia.py` : lot GPU `theme_saison` enfilé une fois par nuit à
+`theme_ia_heure` (23:30, heure de Paris ; `theme_ia_actif` = « false » le coupe), pour le lendemain.
+Calendrier serveur dans `theme_saison.py` (Pâques = `_paques` des congés), comparé par un test à celui de
+l'écran. **Garde-fous** : l'IA ne reçoit que la date et une liste courte (thème du calendrier + fêtes à
+moins de 7 jours devant ou 3 derrière ; le « neutre » seulement hors fête, l'IA ne peut donc pas éteindre
+Noël) ; **un seul thème possible = aucun appel** (presque toute l'année) ; réponse hors liste, IA absente
+ou modèle GECO = calendrier. Prompt `apparence.theme_du_jour` (modifiable dans Paramètres › Prompts),
+usage modèle `theme_saison` (sans réglage : le modèle par défaut). Le choix est rangé dans
+`theme_ia_choix` avec `par` (« ia » ou « calendrier ») : l'écran n'écrit « choisi par l'IA » que si elle
+a vraiment tranché, pour ce jour-là. Essai réel sur llama3.1 (31/12, 2/1, 18/6) : réponses dans la
+liste, ~1 s chacune.
 
 ### Étape 8 — Recette et aide
 Parcours sur pile jetable (dates simulées : 6 janvier, Mardi gras, Pâques, 31 octobre, 24 décembre),

@@ -45,7 +45,7 @@ def test_tout_module_qui_enregistre_un_handler_est_dans_le_registre():
 
 
 def test_le_registre_ne_contient_pas_de_doublon():
-    assert len(set(jobs_registry.MODULES_HANDLERS)) == len(jobs_registry.MODULES_HANDLERS) == 25
+    assert len(set(jobs_registry.MODULES_HANDLERS)) == len(jobs_registry.MODULES_HANDLERS) == 26
 
 
 def test_charger_handlers_enregistre_tous_les_types():
@@ -68,7 +68,7 @@ TYPES_ATTENDUS = [
     'presentation', 'rangement_annuler', 'rangement_appliquer', 'rangement_retirer_vides', 'rapport',
     'rattrapage_nuit', 'remarkable_correction', 'remarkable_envoi', 'remarkable_lecture_directe', 'remarkable_relecture', 'remarkable_synchro', 'remarkable_transcription',
     'reprise_texte', 'scan_capture', 'scan_finaliser', 'scan_proposition',
-    'scan_proposition_direct', 'scan_ranger', 'sync_source', 'taches_synchro', 'video',
+    'scan_proposition_direct', 'scan_ranger', 'sync_source', 'taches_synchro', 'theme_saison', 'video',
 ]
 
 

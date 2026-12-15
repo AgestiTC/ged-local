@@ -10,7 +10,7 @@ export interface PreferencesServeur {
   frise: boolean
   animations: boolean
 }
-export interface ChoixIaTheme { jour: string; theme: string; raison: string }
+export interface ChoixIaTheme { jour: string; theme: string; raison: string; par?: 'ia' | 'calendrier' }
 export interface EtatApparence {
   /** null : la personne suit le défaut de la maison. */
   preferences: PreferencesServeur | null

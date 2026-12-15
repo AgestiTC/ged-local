@@ -165,6 +165,9 @@ _DEFAULTS = {
     # {jour, theme, raison}). Gérés par /api/apparence, pas par l'écran générique des Paramètres.
     "apparence_defaut": lambda: "",
     "theme_ia_choix": lambda: "",
+    # Choix nocturne du thème par l'IA locale (services/theme_ia.py) : « false » le coupe (calendrier seul).
+    "theme_ia_actif": lambda: "true",
+    "theme_ia_heure": lambda: "23:30",
     # Dossiers thematiques — Parents : date du TERME (AAAA-MM-JJ). Ancre du retroplanning
     # du dossier « Devenir parent » : toutes les fenetres de mois se calculent depuis elle.
     # Vide = planning affiche sans dates (rangs de mois seulement), jamais en erreur.
@@ -570,6 +573,7 @@ _USAGE_FAMILLE = {
     "rapport": "texte",
     "resume_modele": "texte",
     "classement_plan": "texte",   # plan de classement du Rangement (étape 9)
+    "theme_saison": "texte",      # thème du lendemain (plan thèmes des saisons, étape 7)
 }
 
 
