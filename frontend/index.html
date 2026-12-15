@@ -6,8 +6,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Matothèque — Gestion documentaire locale</title>
     <meta name="description" content="Plateforme locale de gestion documentaire intelligente" />
-    <!-- Applique le thème sombre AVANT le rendu (anti-flash) d'après le choix persistant. -->
-    <script>try{if((localStorage.getItem('matotheque-theme')||'').includes('"theme":"dark"'))document.documentElement.classList.add('dark')}catch(e){}</script>
+    <!-- Applique le thème sombre et le thème des saisons AVANT le rendu (anti-flash) d'après le dernier choix.
+         ⚠️ Toute modification de ce script change son empreinte : la recopier dans frontend/security-csp.conf.template
+         (backend/tests/test_nginx_entetes.py le vérifie). -->
+    <script>try{var l=localStorage,h=document.documentElement;if((l.getItem('matotheque-theme')||'').includes('"theme":"dark"'))h.classList.add('dark');var t=l.getItem('matotheque-theme-du-jour');if(t&&t!=='neutre'&&/^[a-z-]{2,20}$/.test(t))h.dataset.theme=t}catch(e){}</script>
   </head>
   <body>
     <div id="root"></div>

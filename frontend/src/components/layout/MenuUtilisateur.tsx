@@ -5,7 +5,7 @@
  */
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Fingerprint, LogOut, Moon, Sun, UserRound } from 'lucide-react'
+import { Fingerprint, LogOut, Moon, Palette, Sun, UserRound } from 'lucide-react'
 import { useRetourFerme } from '../../hooks/useRetourFerme'
 import { useAuthStore } from '../../stores/authStore'
 import { useThemeStore } from '../../stores/themeStore'
@@ -42,6 +42,7 @@ export default function MenuUtilisateur() {
             <button type="button" onClick={toggle} className={ligne}>
               {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />} {theme === 'dark' ? 'Thème clair' : 'Thème sombre'}
             </button>
+            <Link to="/apparence" onClick={() => setOuvert(false)} className={ligne}><Palette size={16} /> Apparence</Link>
             <Link to="/cles-acces" onClick={() => setOuvert(false)} className={ligne}><Fingerprint size={16} /> Mes clés d'accès</Link>
             <button type="button" disabled={enCours} onClick={quitter} className={ligne}><LogOut size={16} /> Se déconnecter</button>
           </div>
@@ -54,6 +55,10 @@ export default function MenuUtilisateur() {
       <span className="text-[11px] px-1.5 py-0.5 rounded-full bg-gray-100 text-gray-500">
         {libelleRole(utilisateur.role)}
       </span>
+      <Link to="/apparence" title="Apparence : menu, thème des saisons" aria-label="Apparence"
+        className="p-1.5 text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded-md">
+        <Palette size={15} />
+      </Link>
       <Link to="/cles-acces" title="Mes clés d'accès" aria-label="Mes clés d'accès"
         className="p-1.5 text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded-md">
         <Fingerprint size={15} />

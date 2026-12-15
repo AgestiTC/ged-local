@@ -1,3 +1,14 @@
+import plugin from 'tailwindcss/plugin'
+import { NUANCES, reglesCss } from './src/themes/palettes.js'
+
+/**
+ * Couleur d'accent en variables CSS (étape 2 du plan thèmes des saisons).
+ * `blue` (la vraie couleur d'accent de l'appli) et `primary` (alias, pour le code neuf) pointent sur
+ * `--accent-<nuance>`, définies par thème dans src/themes/palettes.js. `<alpha-value>` garde les
+ * opacités (`bg-blue-50/40`).
+ */
+const accent = Object.fromEntries(NUANCES.map((n) => [n, `rgb(var(--accent-${n}) / <alpha-value>)`]))
+
 /** @type {import('tailwindcss').Config} */
 export default {
   darkMode: 'class',   // bascule clair/sombre pilotée par la classe `dark` sur <html>
@@ -8,15 +19,8 @@ export default {
   theme: {
     extend: {
       colors: {
-        // Couleurs DocFlow AI
-        primary: {
-          50:  '#f0f4ff',
-          100: '#dbe4ff',
-          500: '#4f76f6',
-          600: '#3b5fe0',
-          700: '#2a46c4',
-          900: '#1a2d7a',
-        },
+        blue: accent,
+        primary: accent,
       },
       fontFamily: {
         sans: ['Inter', 'system-ui', 'sans-serif'],
@@ -24,5 +28,8 @@ export default {
       },
     },
   },
-  plugins: [],
+  plugins: [
+    // :root = thème Neutre (bleu de Tailwind à l'identique), html[data-theme="<id>"] = les autres.
+    plugin(({ addBase }) => addBase(reglesCss())),
+  ],
 }

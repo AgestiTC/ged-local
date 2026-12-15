@@ -12,6 +12,7 @@ const AUTORISES: Record<string, string> = {
   'components/layout/JobsIndicator.tsx': "voile invisible qui ferme le menu déroulant des tâches (pas une modale)",
   'components/layout/MainLayout.tsx': "fond du tiroir de navigation mobile, piloté par le layout (md:hidden)",
   'components/layout/MenuUtilisateur.tsx': "voile invisible qui ferme le menu du compte sur téléphone (pas une modale)",
+  'themes/Frise.tsx': "calque décoratif des particules (neige, confettis), sans clic ni focus : pas une modale",
   'pages/PresentationViewer.tsx': "visionneuse plein écran (reveal.js) et son écran d'attente : pas une fenêtre sur une page",
   'utils/voletPleinEcran.ts': "volet de détail d'une page (fiche, mail, contact), en pleine page sur téléphone : pas une fenêtre",
 }

@@ -40,7 +40,9 @@
    Remap GLOBAL des surfaces/textes/bordures les plus courants : `.dark .bg-white`
    (spécificité 0,2,0) l'emporte sur l'utilitaire `.bg-white` (0,1,0), sans `!important`.
    Couvre l'essentiel de l'UI d'un coup ; les accents colorés (badges bleu/vert…) sont
-   conservés volontairement. À affiner composant par composant ensuite. */
+   conservés volontairement. À affiner composant par composant ensuite.
+   Les remaps de l'accent (`blue`) passent par `--accent-*` : ils suivent le thème des saisons
+   (valeurs identiques au bleu d'origine pour le thème Neutre). */
 .dark { color-scheme: dark; }
 .dark body { background-color: #0f172a; color: #e5e7eb; }
 
@@ -70,7 +72,7 @@
    n'étaient PAS remappés → ils restaient très clairs et « éblouissaient » en sombre
    (ex. cadre « 1. Choisis un dossier »). On garde la teinte SÉMANTIQUE mais en faible
    luminance (tint sombre translucide sur le fond ardoise). */
-.dark .bg-blue-50, .dark .bg-blue-50\/40, .dark .bg-blue-50\/50, .dark .bg-blue-50\/60 { background-color: rgba(30, 58, 138, .22); }
+.dark .bg-blue-50, .dark .bg-blue-50\/40, .dark .bg-blue-50\/50, .dark .bg-blue-50\/60 { background-color: rgb(var(--accent-900) / .22); }
 .dark .bg-sky-50   { background-color: rgba(7, 89, 133, .22); }
 .dark .bg-indigo-50 { background-color: rgba(49, 46, 129, .32); }
 .dark .bg-violet-50, .dark .bg-violet-50\/40, .dark .bg-violet-50\/50 { background-color: rgba(76, 29, 149, .30); }
@@ -85,7 +87,7 @@
 .dark .bg-teal-50  { background-color: rgba(17, 94, 89, .22); }
 
 /* Bordures teintées « -100 / -200 » → versions sombres discrètes de la même teinte. */
-.dark .border-blue-100, .dark .border-blue-200 { border-color: rgba(59, 130, 246, .30); }
+.dark .border-blue-100, .dark .border-blue-200 { border-color: rgb(var(--accent-500) / .30); }
 .dark .border-sky-100, .dark .border-sky-200 { border-color: rgba(14, 165, 233, .30); }
 .dark .border-indigo-100, .dark .border-indigo-200 { border-color: rgba(99, 102, 241, .32); }
 .dark .border-violet-100, .dark .border-violet-200 { border-color: rgba(139, 92, 246, .32); }
@@ -100,7 +102,7 @@
 .dark .border-teal-100, .dark .border-teal-200 { border-color: rgba(20, 184, 166, .30); }
 
 /* Textes d'accent les plus SOMBRES (-800) → éclaircis pour rester lisibles sur tint sombre. */
-.dark .text-blue-800 { color: #93c5fd; }
+.dark .text-blue-800 { color: rgb(var(--accent-300)); }
 .dark .text-red-800 { color: #fca5a5; }
 .dark .text-green-800, .dark .text-emerald-800 { color: #86efac; }
 .dark .text-amber-800, .dark .text-yellow-800 { color: #fcd34d; }
@@ -121,3 +123,27 @@
 .wiki-content pre { background: #f3f4f6; padding: .75rem; border-radius: .375rem; overflow-x: auto; margin: .5rem 0; }
 .wiki-content code { background: #f3f4f6; padding: .1rem .3rem; border-radius: .25rem; font-size: .9em; }
 .wiki-content blockquote { border-left: 3px solid #d1d5db; padding-left: .75rem; color: #6b7280; margin: .5rem 0; }
+
+/* ─── Thèmes des saisons : neige et confettis (étape 4, décision T2) ─────────────────────────
+   Seulement si l'utilisateur les allume (Apparence) ; JAMAIS si le système demande de réduire les
+   animations. Ils ne captent aucun clic (`pointer-events-none` sur le conteneur). */
+.particule {
+  position: absolute;
+  top: -12px;
+  border-radius: 9999px;
+  opacity: .85;
+  animation-name: particule-chute;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+/* Flocons blancs : liseré gris-bleu, sinon invisibles sur les pages claires. */
+.particule-neige { box-shadow: 0 0 0 1px rgba(148, 163, 184, .75), 0 0 4px rgba(100, 116, 139, .6); }
+.particule-confettis { border-radius: 1px; }
+@keyframes particule-chute {
+  from { transform: translate3d(0, 0, 0) rotate(0deg); }
+  50%  { transform: translate3d(14px, 50vh, 0) rotate(180deg); }
+  to   { transform: translate3d(-6px, 102vh, 0) rotate(360deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .particules { display: none; }
+}

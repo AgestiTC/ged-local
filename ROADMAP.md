@@ -601,6 +601,19 @@ Déploiement, sauvegardes, journaux, performance, paramètres, cohérence du cod
 
 ### À faire
 
+#### 🎨 Barre de navigation en haut et thèmes des saisons — **décisions T1 à T6 validées le 15/12/2026, étapes 1 à 8 faites**
+
+> Plan : [docs/plan-navbar-themes-saisons.md](docs/plan-navbar-themes-saisons.md)
+
+- [x] **Étape 1 — Cadrage : valider T1 à T6** (15/12/2026 : recommandations retenues)
+- [x] **Étape 2 — Couleurs en variables** (15/12/2026 : l'accent réel est `blue` — ≈1 000 emplois — passé en variables `--accent-*`, palettes des 10 thèmes dans `src/themes/palettes.js`, contrastes testés ; rien de visible)
+- [x] **Étape 3 — Barre de navigation en haut** (15/12/2026 : `BarreNavigation.tsx`, en-tête en capsule à droite, bascule ▯ menu latéral, tiroir gardé sur téléphone, clavier ; vu sur pile jetable à 390, 1024 et 1440 px, clair et sombre)
+- [x] **Étape 4 — Catalogue des thèmes et frises** (15/12/2026 : 9 frises SVG embarquées, neige/confettis en option et coupés si « réduire les animations », thème du jour appliqué sans flash — empreinte CSP du script de index.html mise à jour)
+- [x] **Étape 5 — Calendrier des fêtes** (15/12/2026 : `src/themes/calendrier.ts`, Pâques 2024-2035 testées, plages modifiables, la plus courte gagne en cas de chevauchement)
+- [x] **Étape 6 — Réglages Apparence** (15/12/2026 : préférences par personne en base, défaut de la maison par l'admin, Paramètres › Système › Apparence et page `/apparence`)
+- [x] **Étape 7 — Choix du thème par l’IA** (15/12/2026 : lot de nuit `theme_saison` à 23:30, liste courte, aucun appel quand un seul thème est possible, repli calendrier)
+- [x] **Étape 8 — Recette et aide** (15/12/2026 : dates simulées, téléphone, aide `docs/aide/apparence.md` à publier au wiki)
+
 #### 🧭 Épic — Cohérence, structure, sécurité et performance (audit du 05/12/2026) — **17 étapes livrées (v1.290.0 → v1.304.0), tous les « bis » livrés (v1.305.0, v1.306.0), 3 ter livré (v1.308.0)**
 
 > Plan : [docs/plan-coherence-structure-2026-12.md](docs/plan-coherence-structure-2026-12.md) — cinq relectures

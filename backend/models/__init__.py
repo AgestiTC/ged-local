@@ -43,6 +43,7 @@ from models.agenda import AgendaEvenement, AgendaPublication, AgendaSource  # no
 from models.taches import Tache, TacheListe  # noqa: E402 — listes de tâches (plan mails/agenda, D6)
 from models.rappels import RappelVocal  # noqa: E402 — rappels vocaux par HA (plan mails/agenda, D7)
 from models.lecture_voix import LectureVoix  # noqa: E402 — lecture à voix haute des réponses de l'IA
+from models.apparence import ApparenceUtilisateur  # noqa: E402 — barre ou menu, thème des saisons (par personne)
 from models.briefing import Briefing, BriefingAcces  # noqa: E402 — briefing « tasse de café » (D8)
 from models.mail import MailCompte, MailLien, MailListeExpediteur, MailMessage, MailModele, MailPiece, MailTriExemple  # noqa: E402 — boîtes mail (plan mails, étapes 13-14 ; PJ M5 ; modèles étape 16)
 
@@ -126,6 +127,7 @@ __all__ = [
     "Tache",
     "RappelVocal",
     "LectureVoix",
+    "ApparenceUtilisateur",
     "Briefing",
     "BriefingAcces",
     "MailCompte",

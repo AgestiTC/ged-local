@@ -4,7 +4,7 @@
  * dont elle a besoin dans `ctx`, et la page lui donne `nav` (ouverture, recherche, section active).
  */
 import { useState } from 'react'
-import { AlertTriangle, Bell, BookOpen, Bot, ChevronLeft, Database, CalendarDays, Inbox, Send, FileText, Globe, HardDrive, Landmark, MessageSquare, Cast, FileSignature, Search, ShieldCheck, UserRound, type LucideIcon, Fingerprint, KeyRound, Mic, Tablet, Users, SquareTerminal } from 'lucide-react'
+import { AlertTriangle, Bell, BookOpen, Bot, ChevronLeft, Database, CalendarDays, Inbox, Send, FileText, Globe, HardDrive, Landmark, MessageSquare, Cast, FileSignature, Search, ShieldCheck, UserRound, type LucideIcon, Fingerprint, KeyRound, Mic, Tablet, Users, SquareTerminal, Palette } from 'lucide-react'
 import { PromptsSysteme } from '../components/settings/PromptsSysteme'
 import { clsx } from 'clsx'
 import { ConfirmationSortieInternet } from '../components/common/ConfirmationSortieInternet'
@@ -14,6 +14,7 @@ import ReglesNommage from '../components/rangement/ReglesNommage'
 import UtilisateursAdmin from '../components/settings/UtilisateursAdmin'
 import JetonsAdmin from '../components/settings/JetonsAdmin'
 import MesClesAcces from '../components/settings/MesClesAcces'
+import ReglagesApparence from '../components/settings/ReglagesApparence'
 import AuthentificationAdmin from '../components/settings/AuthentificationAdmin'
 import AgendasEtContacts from '../components/settings/AgendasEtContacts'
 import BoitesMail from '../components/settings/BoitesMail'
@@ -90,6 +91,8 @@ const SETTINGS_SECTIONS: { id: string; groupe: ThemeParametres; title: string; I
     mots: 'passkey clé accès empreinte visage code pin connexion webauthn sans mot de passe' },
   { id: 'set-utilisateurs', groupe: 'securite', title: 'Utilisateurs',                  Icon: Users,         color: 'text-indigo-600',
     mots: 'personnes comptes connexion sso nas groupe rôle bloquer déconnecter sessions authentification' },
+  { id: 'set-apparence', groupe: 'systeme',     title: 'Apparence',                        Icon: Palette,       color: 'text-blue-600',
+    mots: 'thème saison fête noël pâques halloween couleur barre menu latéral haut frise guirlande neige confettis calendrier' },
   { id: 'set-apropos', groupe: 'systeme',     title: 'À propos',                         Icon: FileText,      color: 'text-gray-500' },
 ]
 
@@ -278,6 +281,10 @@ export default function SettingsPage() {
           {active === 'set-utilisateurs' && <><UtilisateursAdmin /><JetonsAdmin /></>}
         </CollapsibleSection>
       )}
+
+      <CollapsibleSection {...secProps('set-apparence')} id="set-apparence" icon={<Palette size={16} className="text-blue-600" />} title="Apparence">
+        {active === 'set-apparence' && <div className="pt-1"><ReglagesApparence /></div>}
+      </CollapsibleSection>
 
       <AProposSection nav={nav} />
 

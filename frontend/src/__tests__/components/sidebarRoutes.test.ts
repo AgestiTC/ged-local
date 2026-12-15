@@ -15,7 +15,7 @@ const toutes = ['/', ...routesApp]   // la route index (Créer) n'a pas de `path
 
 // Sous-écrans : atteints depuis une page du menu, pas depuis le menu.
 const estSousEcran = (p: string) =>
-  p === '*' || p === '/mails/boites' || p === '/cles-acces' || p === '/reorganiser' || p.startsWith('/presentation/') ||
+  p === '*' || p === '/mails/boites' || p === '/cles-acces' || p === '/apparence' || p === '/reorganiser' || p.startsWith('/presentation/') ||
   p.startsWith('/dossiers/') || (p.startsWith('/wiki/') && p !== '/wiki/livres')
 
 describe('menu ↔ routes', () => {
