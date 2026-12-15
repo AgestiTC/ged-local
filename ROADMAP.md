@@ -601,7 +601,7 @@ Déploiement, sauvegardes, journaux, performance, paramètres, cohérence du cod
 
 ### À faire
 
-#### 🎨 Barre de navigation en haut et thèmes des saisons — **décisions T1 à T6 validées le 15/12/2026, étapes 1 à 7 faites**
+#### 🎨 Barre de navigation en haut et thèmes des saisons — **décisions T1 à T6 validées le 15/12/2026, étapes 1 à 8 faites**
 
 > Plan : [docs/plan-navbar-themes-saisons.md](docs/plan-navbar-themes-saisons.md)
 
@@ -612,7 +612,7 @@ Déploiement, sauvegardes, journaux, performance, paramètres, cohérence du cod
 - [x] **Étape 5 — Calendrier des fêtes** (15/12/2026 : `src/themes/calendrier.ts`, Pâques 2024-2035 testées, plages modifiables, la plus courte gagne en cas de chevauchement)
 - [x] **Étape 6 — Réglages Apparence** (15/12/2026 : préférences par personne en base, défaut de la maison par l'admin, Paramètres › Système › Apparence et page `/apparence`)
 - [x] **Étape 7 — Choix du thème par l’IA** (15/12/2026 : lot de nuit `theme_saison` à 23:30, liste courte, aucun appel quand un seul thème est possible, repli calendrier)
-- [ ] **Étape 8 — Recette et aide**
+- [x] **Étape 8 — Recette et aide** (15/12/2026 : dates simulées, téléphone, aide `docs/aide/apparence.md` à publier au wiki)
 
 #### 🧭 Épic — Cohérence, structure, sécurité et performance (audit du 05/12/2026) — **17 étapes livrées (v1.290.0 → v1.304.0), tous les « bis » livrés (v1.305.0, v1.306.0), 3 ter livré (v1.308.0)**
 

@@ -1,6 +1,6 @@
 # Plan — Barre de navigation en haut et thèmes des saisons et des fêtes
 
-> **État :** décisions T1 à T6 **validées par Thomas le 15/12/2026** (toutes les recommandations retenues) ; étapes 1 à 7 faites, prochaine étape : 8.
+> **État :** décisions T1 à T6 **validées par Thomas le 15/12/2026** (toutes les recommandations retenues) ; étapes 1 à 8 faites ; reste la livraison et la publication de l'aide au wiki.
 > Origine : capture de la barre de Dolibarr (barre verte en haut, menus déroulants, pastilles à droite,
 > guirlande de Noël sous la barre) et demande de thèmes par saison ou grande fête, avec un bouton
 > « Laisser Matothèque suivre le calendrier ».
@@ -153,3 +153,10 @@ liste, ~1 s chacune.
 ### Étape 8 — Recette et aide
 Parcours sur pile jetable (dates simulées : 6 janvier, Mardi gras, Pâques, 31 octobre, 24 décembre),
 par la route HTTP du LAN et sur téléphone ; aide `docs/aide/apparence.md` à publier au wiki.
+
+**Fait le 15/12/2026** sur pile jetable, horloge du navigateur simulée : 6 janvier → Épiphanie, 15 et
+24 décembre → Noël, choix de l'IA rangé en base pour le 31 décembre → appliqué et annoncé avec sa raison ;
+calendrier serveur vérifié sur Mardi gras, Pâques, 31 octobre et le chevauchement Chandeleur/Mardi gras
+de 2035 (tests). Téléphone (390 px) : tiroir, pas de frise, écran Apparence lisible. Clair et sombre,
+1024 et 1440 px vus à l'étape 3. La pile jetable étant servie en HTTP, aucune API réservée au contexte
+sécurisé n'est utilisée. Aide écrite : `docs/aide/apparence.md` (à publier au wiki après livraison).
