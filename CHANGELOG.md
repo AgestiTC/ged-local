@@ -6,6 +6,31 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.336.0] — 2026-12-15 — Le menu en haut et les thèmes des saisons
+
+### Ajouté
+- **Le menu passe en haut** : une barre avec un menu déroulant par rubrique (au clavier : flèches, Échap) ;
+  le bouton en forme de panneau remet l'ancien menu à gauche. Sur téléphone, le menu reste dans le tiroir ☰.
+- **Thèmes des saisons et des fêtes** : couleurs et petite frise sous la barre pour Noël, le Jour de l'an,
+  l'Épiphanie, la Chandeleur, Mardi gras, Pâques, l'été, la rentrée et Halloween ; le bleu habituel le reste
+  du temps. Les dates de Mardi gras et de Pâques sont calculées chaque année.
+- **Écran Apparence** (menu du compte › palette, ou Paramètres › Système › Apparence) : menu en haut ou à
+  gauche, suivre le calendrier ou garder un thème, dates de chaque thème modifiables, frise, neige et
+  confettis en option. Les réglages suivent chaque personne d'un appareil à l'autre ; un administrateur
+  peut en faire le défaut de la maison.
+- **Chaque nuit à 23 h 30, l'IA locale choisit le thème du lendemain** parmi une courte liste (le calendrier
+  et les fêtes toutes proches). Elle ne reçoit que la date ; quand un seul thème est possible, elle n'est pas
+  appelée. Si elle ne répond pas, le calendrier décide.
+
+### Limites
+- Neige et confettis sont désactivés par défaut, et jamais affichés si l'ordinateur demande moins
+  d'animations. La frise ne s'affiche pas sur téléphone.
+- L'IA ne peut pas « éteindre » une fête en cours : elle tranche seulement entre fêtes voisines.
+
+### Étapes applicatives
+- Aucune : la table `apparence_utilisateur` se crée au démarrage. Le thème de Noël s'affiche dès le
+  déploiement. Aide à publier au wiki : `docs/aide/apparence.md`.
+
 ## [v1.335.0] — 2026-12-14 — Un document lu à voix haute
 
 ### Ajouté
