@@ -601,6 +601,19 @@ Déploiement, sauvegardes, journaux, performance, paramètres, cohérence du cod
 
 ### À faire
 
+#### 🎨 Barre de navigation en haut et thèmes des saisons — **plan proposé le 15/12/2026, décisions T1 à T6 à valider par Thomas**
+
+> Plan : [docs/plan-navbar-themes-saisons.md](docs/plan-navbar-themes-saisons.md)
+
+- [ ] **Étape 1 — Cadrage : valider T1 à T6**
+- [ ] **Étape 2 — Couleurs en variables**
+- [ ] **Étape 3 — Barre de navigation en haut**
+- [ ] **Étape 4 — Catalogue des thèmes et frises**
+- [ ] **Étape 5 — Calendrier des fêtes**
+- [ ] **Étape 6 — Réglages Apparence**
+- [ ] **Étape 7 — Choix du thème par l’IA**
+- [ ] **Étape 8 — Recette et aide**
+
 #### 🧭 Épic — Cohérence, structure, sécurité et performance (audit du 05/12/2026) — **17 étapes livrées (v1.290.0 → v1.304.0), tous les « bis » livrés (v1.305.0, v1.306.0), 3 ter livré (v1.308.0)**
 
 > Plan : [docs/plan-coherence-structure-2026-12.md](docs/plan-coherence-structure-2026-12.md) — cinq relectures

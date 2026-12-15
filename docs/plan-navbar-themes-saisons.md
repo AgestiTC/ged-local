@@ -1,0 +1,93 @@
+# Plan — Barre de navigation en haut et thèmes des saisons et des fêtes
+
+> **État :** proposé le 15/12/2026, **décisions T1 à T6 à valider par Thomas** avant toute ligne de code.
+> Origine : capture de la barre de Dolibarr (barre verte en haut, menus déroulants, pastilles à droite,
+> guirlande de Noël sous la barre) et demande de thèmes par saison ou grande fête, avec un bouton
+> « Laisser Matothèque suivre le calendrier ».
+
+## Ce qui existe aujourd'hui
+
+- **Menu latéral** : `components/layout/Sidebar.tsx` (375 lignes), alimenté par `menuDefinition.ts`
+  (`MENU` : 6 groupes — Créer, Documents, Communication, Personnel & foyer, Intégrations,
+  Administration), repliable par le logo, tiroir sur téléphone (v1.333.3).
+- **En-tête** : `Header.tsx` (cloche, mails, briefing, tâches en cours, menu utilisateur).
+- **Thème** : clair / sombre seulement (`stores/themeStore.ts`, classe `dark` sur `<html>`, choix
+  gardé dans le navigateur, pas en base).
+- **Couleurs figées** : `primary` est écrit en dur dans `tailwind.config.js` : impossible de changer de
+  palette sans reconstruire l'écran.
+- **CSP bloquante** (v1.308.0) : images seulement depuis `CSP_IMG_SRC`, styles en ligne permis. Les
+  décors doivent donc être **embarqués dans l'appli** (SVG), jamais chargés depuis Internet.
+
+## Décisions à valider (T1 à T6)
+
+| # | Sujet | Recommandation | Autre choix possible |
+|---|---|---|---|
+| T1 | **Menu** | **Barre en haut par défaut**, comme Dolibarr : un menu déroulant par groupe, pastilles et menu utilisateur à droite. Le menu latéral reste un **choix** dans Paramètres. Sur téléphone, le tiroir actuel est gardé | Remplacer le menu latéral partout, sans choix |
+| T2 | **Décor** | Une **frise sous la barre** propre à chaque thème (guirlande, citrouilles, œufs…), légère, en SVG embarqué ; neige ou confettis seulement si l'utilisateur les allume ; rien ne bouge si le système demande « réduire les animations » | Décor plus présent (fond de page, logo modifié) |
+| T3 | **Dates des fêtes** | **Calculées exactement** par l'appli : Pâques par le calcul du comput, Mardi gras = Pâques − 47 jours, Chandeleur le 2 février, Épiphanie le 6 janvier… Chaque thème a une **plage modifiable** par l'utilisateur | Plages fixes, non modifiables |
+| T4 | **Rôle de l'IA** dans « Suivre le calendrier » | L'IA locale **choisit une fois par jour, la nuit**, le thème **parmi la liste**, d'après la date, le mois, la saison et les fêtes ; elle ne peut pas inventer de thème. Si l'IA ne répond pas, le calendrier exact (T3) décide. Les dates des fêtes ne sont jamais laissées à l'IA (elle peut se tromper sur Pâques) | Pas d'IA : le calendrier seul décide (exact, instantané, ne charge pas la carte graphique) |
+| T5 | **Pour qui** | **Chaque utilisateur** choisit son thème (gardé en base, suit d'un appareil à l'autre) ; l'administrateur fixe le thème par défaut | Un seul thème pour toute la maison |
+| T6 | **Où dans Paramètres** | Nouvelle section **Apparence**, thème **Système** (barre en haut ou menu latéral, clair/sombre, thème des saisons, décor) | Thème **Personnel & foyer** |
+
+## Les thèmes proposés
+
+| Thème | Période par défaut (modifiable) | Couleurs | Frise |
+|---|---|---|---|
+| Neutre | hors fête | bleu actuel | aucune |
+| Jour de l'an | 31 déc. → 2 janv. | nuit et or | confettis, serpentins |
+| Épiphanie | 3 → 10 janv. | or et crème | couronnes, fèves |
+| Chandeleur | 1er → 3 févr. | beurre et caramel | crêpes |
+| Mardi gras | Pâques − 52 → Pâques − 47 | violet, vert, or | masques |
+| Pâques | Pâques − 7 → Pâques + 1 | pastels | œufs, cloches |
+| Été | 21 juin → 20 août | turquoise et soleil | soleils, vagues |
+| Rentrée | 21 août → 15 sept. | bleu cartable et rouge | crayons, cahiers |
+| Halloween | 24 oct. → 1er nov. | orange et nuit | citrouilles, chauves-souris |
+| Noël | 1er → 30 déc. | vert sapin et rouge | guirlande (comme la capture) |
+
+Chaque thème a sa version **claire et sombre** : le choix clair/sombre actuel reste valable.
+
+## Points de vigilance
+
+- **Lisibilité d'abord** : chaque palette passe un contrôle de contraste (texte sur barre, boutons) ; une
+  palette illisible n'est pas livrée.
+- **Pas d'image venue d'Internet** (CSP, 100 % local) : décors en SVG dans le code de l'écran.
+- **Pas de flash au chargement** : le thème du jour est appliqué avant le premier rendu, comme le
+  clair/sombre aujourd'hui (`index.html`).
+- **Téléphone** : la frise est réduite ou cachée sous une certaine largeur ; boutons d'au moins 44 px.
+- **IA** : usage `theme_saison` déclaré dans `runtime_config`, lot de nuit, réponse limitée à un
+  identifiant de la liste ; aucune donnée personnelle dans la question.
+
+## Étapes
+
+### Étape 1 — Cadrage : valider T1 à T6
+Thomas tranche les décisions et corrige la liste des thèmes et des périodes. *Hors champ : tout code.*
+
+### Étape 2 — Couleurs en variables
+Les couleurs `primary` de Tailwind deviennent des variables CSS, avec une palette par thème, en clair et
+en sombre. **Aucun changement visible** à cette étape : le thème Neutre reprend les couleurs actuelles.
+
+### Étape 3 — Barre de navigation en haut
+Nouveau composant de barre : un menu déroulant par groupe de `MENU` (mêmes droits, mêmes conditions que
+le menu latéral), pastilles, cloche et menu utilisateur à droite, entrée active marquée. Choix « barre en
+haut / menu latéral » ; tiroir gardé sur téléphone. Navigation au clavier dans les menus déroulants.
+
+### Étape 4 — Catalogue des thèmes et frises
+Les 10 thèmes (palette + frise SVG), la frise sous la barre, la neige ou les confettis en option,
+respect de « réduire les animations ».
+
+### Étape 5 — Calendrier des fêtes
+Calcul exact des dates (comput de Pâques, Mardi gras, fêtes fixes, saisons), plages modifiables, thème
+du jour. Tests sur les années 2026 à 2035 (Pâques connues).
+
+### Étape 6 — Réglages Apparence
+Préférences par utilisateur en base (thème fixe ou « Laisser Matothèque suivre le calendrier », plages,
+décor, barre ou menu), défaut fixé par l'administrateur, section **Système › Apparence** avec aperçu.
+
+### Étape 7 — Choix du thème par l'IA
+Tâche de nuit : l'IA locale choisit le thème du lendemain parmi la liste, d'après la date et le
+calendrier ; repli sur le calendrier exact si l'IA ne répond pas ou répond hors liste. Le choix et sa
+raison sont visibles dans Apparence.
+
+### Étape 8 — Recette et aide
+Parcours sur pile jetable (dates simulées : 6 janvier, Mardi gras, Pâques, 31 octobre, 24 décembre),
+par la route HTTP du LAN et sur téléphone ; aide `docs/aide/apparence.md` à publier au wiki.
