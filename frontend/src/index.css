@@ -123,3 +123,26 @@
 .wiki-content pre { background: #f3f4f6; padding: .75rem; border-radius: .375rem; overflow-x: auto; margin: .5rem 0; }
 .wiki-content code { background: #f3f4f6; padding: .1rem .3rem; border-radius: .25rem; font-size: .9em; }
 .wiki-content blockquote { border-left: 3px solid #d1d5db; padding-left: .75rem; color: #6b7280; margin: .5rem 0; }
+
+/* ─── Thèmes des saisons : neige et confettis (étape 4, décision T2) ─────────────────────────
+   Seulement si l'utilisateur les allume (Apparence) ; JAMAIS si le système demande de réduire les
+   animations. Ils ne captent aucun clic (`pointer-events-none` sur le conteneur). */
+.particule {
+  position: absolute;
+  top: -12px;
+  border-radius: 9999px;
+  opacity: .85;
+  animation-name: particule-chute;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+.particule-neige { box-shadow: 0 0 2px rgba(15, 23, 42, .35); }
+.particule-confettis { border-radius: 1px; }
+@keyframes particule-chute {
+  from { transform: translate3d(0, 0, 0) rotate(0deg); }
+  50%  { transform: translate3d(14px, 50vh, 0) rotate(180deg); }
+  to   { transform: translate3d(-6px, 102vh, 0) rotate(360deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .particules { display: none; }
+}

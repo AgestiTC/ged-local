@@ -1,6 +1,6 @@
 # Plan — Barre de navigation en haut et thèmes des saisons et des fêtes
 
-> **État :** décisions T1 à T6 **validées par Thomas le 15/12/2026** (toutes les recommandations retenues) ; étapes 1, 2, 3 et 5 faites, prochaine étape : 4.
+> **État :** décisions T1 à T6 **validées par Thomas le 15/12/2026** (toutes les recommandations retenues) ; étapes 1 à 5 faites, prochaine étape : 6.
 > Origine : capture de la barre de Dolibarr (barre verte en haut, menus déroulants, pastilles à droite,
 > guirlande de Noël sous la barre) et demande de thèmes par saison ou grande fête, avec un bouton
 > « Laisser Matothèque suivre le calendrier ».
@@ -95,6 +95,18 @@ Limite : « Dossiers » est un simple lien dans la barre (l'arborescence reste d
 ### Étape 4 — Catalogue des thèmes et frises
 Les 10 thèmes (palette + frise SVG), la frise sous la barre, la neige ou les confettis en option,
 respect de « réduire les animations ».
+
+**Fait le 15/12/2026.** `frontend/src/themes/Frise.tsx` : `DECORS` (motif SVG en tuile 40 × 18 répétée,
+libellé, particules éventuelles), `Frise` (bande sous la barre, cachée sous `sm`), `Particules` (neige à
+Noël, confettis au Jour de l'an et à Mardi gras ; `pointer-events-none` ; coupées par
+`prefers-reduced-motion` dans `index.css`). `stores/apparenceStore.ts` porte désormais les préférences
+(disposition, mode calendrier/fixe, thème fixe, plages, frise, animations) et `themeAffiche()` (fixe →
+calendrier, ou choix de l'IA s'il vise CE jour et un thème de la liste ; des plages modifiées priment sur
+l'IA). `hooks/useThemeSaison.ts` pose `data-theme` sur `<html>` (recalcul toutes les 10 min, pour passer
+minuit). **Anti-flash** : le script en ligne de `index.html` pose aussi le dernier thème
+(`matotheque-theme-du-jour`) — son empreinte a été recopiée dans `security-csp.conf.template`
+(`test_nginx_entetes.py` vert). ⚠️ Conséquence à la livraison : **le thème Noël s'affiche dès le
+déploiement** (calendrier par défaut, 1er → 30 déc.).
 
 ### Étape 5 — Calendrier des fêtes
 Calcul exact des dates (comput de Pâques, Mardi gras, fêtes fixes, saisons), plages modifiables, thème

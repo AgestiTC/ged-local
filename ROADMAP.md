@@ -601,14 +601,14 @@ Déploiement, sauvegardes, journaux, performance, paramètres, cohérence du cod
 
 ### À faire
 
-#### 🎨 Barre de navigation en haut et thèmes des saisons — **décisions T1 à T6 validées le 15/12/2026, étapes 1, 2, 3 et 5 faites**
+#### 🎨 Barre de navigation en haut et thèmes des saisons — **décisions T1 à T6 validées le 15/12/2026, étapes 1 à 5 faites**
 
 > Plan : [docs/plan-navbar-themes-saisons.md](docs/plan-navbar-themes-saisons.md)
 
 - [x] **Étape 1 — Cadrage : valider T1 à T6** (15/12/2026 : recommandations retenues)
 - [x] **Étape 2 — Couleurs en variables** (15/12/2026 : l'accent réel est `blue` — ≈1 000 emplois — passé en variables `--accent-*`, palettes des 10 thèmes dans `src/themes/palettes.js`, contrastes testés ; rien de visible)
 - [x] **Étape 3 — Barre de navigation en haut** (15/12/2026 : `BarreNavigation.tsx`, en-tête en capsule à droite, bascule ▯ menu latéral, tiroir gardé sur téléphone, clavier ; vu sur pile jetable à 390, 1024 et 1440 px, clair et sombre)
-- [ ] **Étape 4 — Catalogue des thèmes et frises**
+- [x] **Étape 4 — Catalogue des thèmes et frises** (15/12/2026 : 9 frises SVG embarquées, neige/confettis en option et coupés si « réduire les animations », thème du jour appliqué sans flash — empreinte CSP du script de index.html mise à jour)
 - [x] **Étape 5 — Calendrier des fêtes** (15/12/2026 : `src/themes/calendrier.ts`, Pâques 2024-2035 testées, plages modifiables, la plus courte gagne en cas de chevauchement)
 - [ ] **Étape 6 — Réglages Apparence**
 - [ ] **Étape 7 — Choix du thème par l’IA**

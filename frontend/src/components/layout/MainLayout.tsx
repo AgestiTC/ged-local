@@ -12,6 +12,8 @@ import Sidebar from './Sidebar'
 import Header from './Header'
 import BarreNavigation from './BarreNavigation'
 import { useApparenceStore } from '../../stores/apparenceStore'
+import { useThemeSaison } from '../../hooks/useThemeSaison'
+import { Frise, Particules } from '../../themes/Frise'
 import GenerationGuard from '../reports/GenerationGuard'
 import BandeauMiseAJour from './BandeauMiseAJour'
 import MessageErreurIa from '../ia/MessageErreurIa'
@@ -33,6 +35,10 @@ export default function MainLayout() {
   // Referme le tiroir à chaque navigation (sur mobile, on clique un lien → on veut voir la page).
   useEffect(() => { setDrawerOpen(false) }, [location.pathname])
   const haut = useApparenceStore(s => s.disposition === 'haut')
+  // Thème des saisons du jour (couleurs posées sur <html>) ; frise et particules selon les préférences.
+  const theme = useThemeSaison()
+  const frise = useApparenceStore(s => s.frise)
+  const animations = useApparenceStore(s => s.animations)
   const burger = () => setDrawerOpen(o => !o)
 
   return (
@@ -47,6 +53,7 @@ export default function MainLayout() {
         {haut
           ? <BarreNavigation><Header integre onBurger={burger} /></BarreNavigation>
           : <Header onBurger={burger} />}
+        {frise && <Frise theme={theme} />}
         {/* Bascule refusée (403/422…) : message du serveur, persistant et effaçable. */}
         <MessageErreurIa />
         <main className="flex-1 overflow-auto bg-gray-50">
@@ -57,6 +64,7 @@ export default function MainLayout() {
           ) : <Outlet />}
         </main>
       </div>
+      {animations && <Particules theme={theme} />}
       {/* Avertit tant qu'un rapport se génère (SSE lié à l'onglet) */}
       <GenerationGuard />
       {/* Prévient qu'une version plus récente est servie — sans recharger de force. */}

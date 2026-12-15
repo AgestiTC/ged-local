@@ -1,24 +1,91 @@
 /**
- * Store Apparence — disposition du menu (plan thèmes des saisons, décision T1)
- * ============================================================================
- * « haut » (défaut, T1) : barre de navigation en haut, un menu déroulant par groupe, comme Dolibarr.
- * « lateral » : le menu latéral d'avant. Sur téléphone, le tiroir reste dans les deux cas.
+ * Store Apparence — disposition du menu et thème des saisons (plan docs/plan-navbar-themes-saisons.md)
+ * =====================================================================================================
+ * - disposition : « haut » (défaut, T1) = barre de navigation en haut ; « lateral » = menu latéral d'avant.
+ *   Sur téléphone, le tiroir reste dans les deux cas.
+ * - mode : « calendrier » (défaut) = « Laisser Matothèque suivre le calendrier » (T3/T4) ; « fixe » = le
+ *   thème choisi (`themeFixe`).
+ * - plages : plages des fêtes modifiées par l'utilisateur (fusionnées sur les défauts, cf. calendrier.ts).
+ * - frise : décor sous la barre (T2, allumé par défaut) ; animations : neige / confettis (T2, ÉTEINT par
+ *   défaut, et jamais si le système demande de réduire les animations).
+ *
  * Gardé sur l'appareil ; l'étape 6 le range en base, par utilisateur (T5).
+ * Le thème appliqué est recopié dans `matotheque-theme-du-jour`, que le script de index.html pose AVANT
+ * le premier rendu (pas de flash de couleur au chargement).
  */
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
+import { THEMES, THEME_PAR_DEFAUT } from '../themes/palettes.js'
+import { plagesEffectives, themeDuCalendrier } from '../themes/calendrier'
 
 export type Disposition = 'haut' | 'lateral'
+export type ModeTheme = 'calendrier' | 'fixe'
 
-interface ApparenceState {
+/** Clé lue par le script anti-flash de index.html : à garder synchrone avec lui. */
+export const CLE_THEME_DU_JOUR = 'matotheque-theme-du-jour'
+
+export interface PreferencesApparence {
   disposition: Disposition
+  mode: ModeTheme
+  themeFixe: string
+  plages: Record<string, unknown>
+  frise: boolean
+  animations: boolean
+}
+
+export const PREFERENCES_PAR_DEFAUT: PreferencesApparence = {
+  disposition: 'haut', mode: 'calendrier', themeFixe: THEME_PAR_DEFAUT, plages: {}, frise: true, animations: false,
+}
+
+interface ApparenceState extends PreferencesApparence {
+  /** Choix de l'IA pour aujourd'hui (étape 7), lu sur le serveur ; null = le calendrier décide. */
+  choixIa: { jour: string; theme: string } | null
   setDisposition: (d: Disposition) => void
+  modifier: (p: Partial<PreferencesApparence>) => void
+  setChoixIa: (c: { jour: string; theme: string } | null) => void
+}
+
+export const themeExiste = (id: string): boolean => THEMES.some(t => t.id === id)
+
+/** « 2026-12-15 » pour un jour LOCAL. */
+export function jourIso(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+/**
+ * Thème à afficher ce jour-là :
+ *  - mode fixe → le thème choisi (s'il existe) ;
+ *  - calendrier → le choix de l'IA s'il porte sur CE jour et désigne un thème de la liste (T4 : jamais un
+ *    thème inventé), sinon le calendrier exact.
+ * Une plage modifiée par l'utilisateur prime sur l'IA : l'IA ne connaît que les plages par défaut.
+ */
+export function themeAffiche(p: PreferencesApparence, choixIa: ApparenceState['choixIa'], jour = new Date()): string {
+  if (p.mode === 'fixe') return themeExiste(p.themeFixe) ? p.themeFixe : THEME_PAR_DEFAUT
+  const plagesPerso = Object.keys(p.plages ?? {}).length > 0
+  if (!plagesPerso && choixIa && choixIa.jour === jourIso(jour) && themeExiste(choixIa.theme)) return choixIa.theme
+  return themeDuCalendrier(jour, plagesEffectives(p.plages))
+}
+
+/** Pose le thème sur <html> et le recopie pour le script anti-flash. */
+export function appliquerTheme(id: string): void {
+  const racine = document.documentElement
+  if (id === THEME_PAR_DEFAUT) delete racine.dataset.theme
+  else racine.dataset.theme = id
+  try { localStorage.setItem(CLE_THEME_DU_JOUR, id) } catch { /* navigation privée : le thème vaut pour la visite */ }
 }
 
 export const useApparenceStore = create<ApparenceState>()(persist(
   (set) => ({
-    disposition: 'haut',
+    ...PREFERENCES_PAR_DEFAUT,
+    choixIa: null,
     setDisposition: (disposition) => set({ disposition }),
+    modifier: (p) => set(p),
+    setChoixIa: (choixIa) => set({ choixIa }),
   }),
-  { name: 'matotheque-apparence' },
+  {
+    name: 'matotheque-apparence',
+    // Le choix de l'IA n'est pas une préférence : il est relu sur le serveur.
+    partialize: ({ disposition, mode, themeFixe, plages, frise, animations }) =>
+      ({ disposition, mode, themeFixe, plages, frise, animations }),
+  },
 ))

@@ -4,7 +4,7 @@
 # Content-Security-Policy — chaque directive vérifiée dans le code frontend :
 #  default-src 'self'      : tout le reste est same-origin (API et SSE passent par /api, fetch/EventSource relatifs).
 #  script-src 'self' 'sha256-…' : bundle Vite same-origin + le SEUL script inline de index.html (thème sombre
-#                            anti-flash), autorisé par son empreinte. Si ce script change, recalculer l'empreinte
+#                            et thème des saisons, anti-flash), autorisé par son empreinte. Si ce script change, recalculer l'empreinte
 #                            (backend/tests/test_nginx_entetes.py la contrôle). Ni unsafe-inline ni unsafe-eval.
 #  style-src 'self' 'unsafe-inline' : Tailwind produit un CSS externe, mais React pose des style="…" inline
 #                            (barres de progression, couleurs d'agenda…) et le HTML des mails/wiki en porte.
@@ -30,4 +30,4 @@
 #    La valeur de CSP_IMG_SRC ne doit contenir ni guillemet double ni point-virgule.
 # BLOQUANTE depuis la v1.308.0 (observation seule de la v1.295.0 à la v1.307.0). Les violations sont toujours
 # journalisées (événement `csp_violation`). Retour arrière : renommer l'en-tête en Content-Security-Policy-Report-Only.
-add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'sha256-xKSHkepLhY2xrkfXr31uO0V+uydpIE3UZj2InIuMKt0='; style-src 'self' 'unsafe-inline'; img-src ${CSP_IMG_SRC}; font-src 'self' data:; media-src 'self' blob:; connect-src 'self'; frame-src 'self'; worker-src 'self' blob:; frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; report-uri /api/securite/csp-rapport" always;
+add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'sha256-xE5vlHsj9ahKANR/DDU9rPgNx8rApeWl9jX2SlN5qLg='; style-src 'self' 'unsafe-inline'; img-src ${CSP_IMG_SRC}; font-src 'self' data:; media-src 'self' blob:; connect-src 'self'; frame-src 'self'; worker-src 'self' blob:; frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; report-uri /api/securite/csp-rapport" always;
