@@ -1,6 +1,6 @@
 # Plan — Barre de navigation en haut et thèmes des saisons et des fêtes
 
-> **État :** décisions T1 à T6 **validées par Thomas le 15/12/2026** (toutes les recommandations retenues) ; étape 1 faite, prochaine étape : 2.
+> **État :** décisions T1 à T6 **validées par Thomas le 15/12/2026** (toutes les recommandations retenues) ; étapes 1 et 2 faites, prochaine étape : 3.
 > Origine : capture de la barre de Dolibarr (barre verte en haut, menus déroulants, pastilles à droite,
 > guirlande de Noël sous la barre) et demande de thèmes par saison ou grande fête, avec un bouton
 > « Laisser Matothèque suivre le calendrier ».
@@ -65,6 +65,16 @@ Chaque thème a sa version **claire et sombre** : le choix clair/sombre actuel r
 ### Étape 2 — Couleurs en variables
 Les couleurs `primary` de Tailwind deviennent des variables CSS, avec une palette par thème, en clair et
 en sombre. **Aucun changement visible** à cette étape : le thème Neutre reprend les couleurs actuelles.
+
+**Fait le 15/12/2026.** Constat : `primary` n'était utilisé nulle part ; la vraie couleur d'accent est la
+palette `blue` de Tailwind (≈1 000 emplois dans 176 fichiers, `sky` et `indigo` à la marge). C'est donc
+`blue` (et `primary`, gardé en alias) qui pointe sur `--accent-50` … `--accent-950`, avec l'opacité
+(`bg-blue-50/40`). Les palettes des 10 thèmes sont dans `frontend/src/themes/palettes.js` (source unique,
+lue par `tailwind.config.js`) : `:root` = Neutre = le bleu de Tailwind à l'identique, `html[data-theme]`
+pour les autres. Une seule échelle sert le clair et le sombre ; `palettes.test.ts` vérifie les contrastes
+des deux modes (texte, boutons, pastilles). Thèmes chauds : échelle décalée d'un cran (Épiphanie de deux
+à partir de 500). `sky`/`indigo` et les couleurs écrites en hexadécimal (graphiques) ne suivent pas le
+thème : à reprendre au cas par cas si la recette le demande.
 
 ### Étape 3 — Barre de navigation en haut
 Nouveau composant de barre : un menu déroulant par groupe de `MENU` (mêmes droits, mêmes conditions que
