@@ -1,6 +1,6 @@
 # Plan — Barre de navigation en haut et thèmes des saisons et des fêtes
 
-> **État :** décisions T1 à T6 **validées par Thomas le 15/12/2026** (toutes les recommandations retenues) ; étapes 1, 2 et 5 faites, prochaine étape : 3.
+> **État :** décisions T1 à T6 **validées par Thomas le 15/12/2026** (toutes les recommandations retenues) ; étapes 1, 2, 3 et 5 faites, prochaine étape : 4.
 > Origine : capture de la barre de Dolibarr (barre verte en haut, menus déroulants, pastilles à droite,
 > guirlande de Noël sous la barre) et demande de thèmes par saison ou grande fête, avec un bouton
 > « Laisser Matothèque suivre le calendrier ».
@@ -80,6 +80,17 @@ thème : à reprendre au cas par cas si la recette le demande.
 Nouveau composant de barre : un menu déroulant par groupe de `MENU` (mêmes droits, mêmes conditions que
 le menu latéral), pastilles, cloche et menu utilisateur à droite, entrée active marquée. Choix « barre en
 haut / menu latéral » ; tiroir gardé sur téléphone. Navigation au clavier dans les menus déroulants.
+
+**Fait le 15/12/2026.** `components/layout/BarreNavigation.tsx` dessine `MENU` (mêmes droits via
+`entreesVisibles`) ; le chargement du contexte (rôle, wiki, HuggingFace, page Administration) est sorti de
+la Sidebar dans `hooks/useContexteMenu.ts`, partagé. Fond de barre = `bg-blue-700` (donc l'accent du thème) ;
+l'en-tête existant se loge à droite dans une capsule blanche (`Header integre`). Disposition dans
+`stores/apparenceStore.ts` (défaut « haut », gardée sur l'appareil jusqu'à l'étape 6) ; bouton ▯ dans
+l'en-tête pour basculer. Sur téléphone, rien ne change (tiroir). Libellés des groupes seulement ≥ 1536 px,
+icônes en dessous ; sous 1280 px, nom de l'appli, précédent / suivant / rafraîchir masqués dans la barre ;
+si la place manque encore, la capsule passe à la ligne au lieu de recouvrir le menu (défaut vu à 1440 px
+lors de la vérification). Le logo et trois remaps du mode sombre (`index.css`) suivent aussi l'accent.
+Limite : « Dossiers » est un simple lien dans la barre (l'arborescence reste dans le menu latéral).
 
 ### Étape 4 — Catalogue des thèmes et frises
 Les 10 thèmes (palette + frise SVG), la frise sous la barre, la neige ou les confettis en option,

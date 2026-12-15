@@ -1,13 +1,16 @@
 /**
  * Header — Barre du haut avec indicateurs d'état des services
+ * Barre de navigation en haut (thèmes des saisons, étape 3) : l'en-tête se loge à droite de la barre
+ * (`integre`), dans une capsule blanche, sur ordinateur ; sur téléphone il reste pleine largeur.
  */
 import { useState } from 'react'
 import { clsx } from 'clsx'
 import { useNavigate } from 'react-router-dom'
 import { usePolling } from '../../hooks/usePolling'
-import { ChevronLeft, ChevronRight, Menu, Moon, Pause, RefreshCw, Sun } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Menu, Moon, PanelLeft, PanelTop, Pause, RefreshCw, Sun } from 'lucide-react'
 import { systemApi } from '../../api'
 import { useThemeStore } from '../../stores/themeStore'
+import { useApparenceStore } from '../../stores/apparenceStore'
 import JobsIndicator from './JobsIndicator'
 import BoutonReleveMails from './BoutonReleveMails'
 import BoutonMails from './BoutonMails'
@@ -65,7 +68,21 @@ function ThemeToggle() {
   )
 }
 
-export default function Header({ onBurger }: { onBurger?: () => void }) {
+/** Barre en haut ↔ menu latéral (ordinateur seulement : sur téléphone, c'est toujours le tiroir). */
+function DispositionToggle() {
+  const { disposition, setDisposition } = useApparenceStore()
+  const haut = disposition === 'haut'
+  return (
+    <button type="button" onClick={() => setDisposition(haut ? 'lateral' : 'haut')}
+      title={haut ? 'Passer au menu latéral' : 'Passer à la barre de menu en haut'}
+      aria-label={haut ? 'Passer au menu latéral' : 'Passer à la barre de menu en haut'}
+      className="hidden md:inline-flex p-1.5 text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded-md">
+      {haut ? <PanelLeft size={16} /> : <PanelTop size={16} />}
+    </button>
+  )
+}
+
+export default function Header({ onBurger, integre = false }: { onBurger?: () => void; integre?: boolean }) {
   const navigate = useNavigate()
   // Les voyants des services lisent /api/system/services (admin) : masqués pour le rôle utilisateur.
   const voirServices = useAuthStore(s => estAdmin(s))
@@ -105,7 +122,11 @@ export default function Header({ onBurger }: { onBurger?: () => void }) {
   usePolling(lireIaStatus, { intervalle: 30_000 })
 
   return (
-    <header className="entete min-h-11 lg:h-11 py-1 lg:py-0 bg-white border-b border-gray-200 flex items-center justify-between gap-1 px-2 sm:px-4 shrink-0">
+    <header className={clsx(
+      'entete min-h-11 py-1 bg-white border-b border-gray-200 flex items-center justify-between gap-1 px-2 sm:px-4 shrink-0',
+      // Dans la barre du haut (ordinateur) : capsule à droite, hauteur de la barre.
+      integre ? 'md:min-h-9 md:py-0.5 md:px-2 md:gap-3 md:rounded-lg md:border-0 md:shadow-sm' : 'lg:h-11 lg:py-0',
+    )}>
       {/* Navigation : burger (mobile) + précédent / suivant */}
       <div className="flex items-center gap-1">
         <button type="button" onClick={onBurger} title="Menu"
@@ -113,11 +134,11 @@ export default function Header({ onBurger }: { onBurger?: () => void }) {
           <Menu size={18} />
         </button>
         <button type="button" onClick={() => navigate(-1)} title="Précédent"
-          className="hidden sm:block p-1.5 text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded-md">
+          className={clsx('hidden sm:block', integre && 'md:hidden xl:block', 'p-1.5 text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded-md')}>
           <ChevronLeft size={16} />
         </button>
         <button type="button" onClick={() => navigate(1)} title="Suivant"
-          className="hidden sm:block p-1.5 text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded-md">
+          className={clsx('hidden sm:block', integre && 'md:hidden xl:block', 'p-1.5 text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded-md')}>
           <ChevronRight size={16} />
         </button>
       </div>
@@ -130,10 +151,11 @@ export default function Header({ onBurger }: { onBurger?: () => void }) {
         {/* Rafraîchir : recharge la page (données à jour, sans passer par le menu du navigateur). */}
         <button type="button" onClick={() => window.location.reload()}
           title="Rafraîchir la page" aria-label="Rafraîchir la page"
-          className="hidden sm:block p-1.5 text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded-md">
+          className={clsx('hidden sm:block', integre && 'md:hidden xl:block', 'p-1.5 text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded-md')}>
           <RefreshCw size={15} />
         </button>
         <span className={clsx(connecte && 'hidden sm:inline-flex')}><ThemeToggle /></span>
+        <DispositionToggle />
         {/* Bouton IA LOCAL / IA GECO : visible de tous, actionnable par l'admin ; à côté de « IA en pause » (même famille). */}
         <BoutonIaDestination />
         {iaPause && (

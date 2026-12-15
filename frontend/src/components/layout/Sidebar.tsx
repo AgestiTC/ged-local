@@ -23,14 +23,12 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { ChevronDown, ChevronRight, ExternalLink, Folder, X } from 'lucide-react'
-import { dossiersApi, fiscaliteApi, systemApi, type DossierResume } from '../../api'
+import { dossiersApi, type DossierResume } from '../../api'
 import { DOSSIERS_MAJ } from '../../utils/evenements'
 import Logo from './Logo'
 import { MentionSidebar } from '../ia/BadgesIa'
-import { useIaDestinationStore } from '../../stores/iaDestinationStore'
-import { useAuthStore } from '../../stores/authStore'
-import { estAdmin, estEnfant } from '../../utils/acces'
-import { MENU, cheminActif, entreeContient, entreesVisibles, type ContexteMenu, type EntreeMenu } from './menuDefinition'
+import { useContexteMenu } from '../../hooks/useContexteMenu'
+import { MENU, cheminActif, entreeContient, entreesVisibles, type EntreeMenu } from './menuDefinition'
 
 /** Clé du choix « menu réduit », par appareil. */
 export const CLE_MENU_REDUIT = 'mtq_menu_reduit'
@@ -61,21 +59,15 @@ function lireGroupesFermes(): Record<string, boolean> {
   return r
 }
 
-export default function Sidebar({ drawerOpen = false, onClose }: { drawerOpen?: boolean; onClose?: () => void }) {
+export default function Sidebar({ drawerOpen = false, onClose, tiroirSeulement = false }: {
+  drawerOpen?: boolean
+  onClose?: () => void
+  /** Barre du haut choisie (étape 3 des thèmes) : le menu latéral ne sert plus que de tiroir sur téléphone. */
+  tiroirSeulement?: boolean
+}) {
   const location = useLocation()
-  // Confort seulement : le serveur refuse de toute façon (403) ce que le rôle utilisateur n'a pas.
-  const admin = useAuthStore(s => estAdmin(s))
-  const enfant = useAuthStore(s => estEnfant(s))
-  const [version, setVersion] = useState<string | null>(null)
-  const destination = useIaDestinationStore(s => s.destination)
-  // Lien du wiki : donné par /api/auth/me à tous les rôles ; la config (admin) le précise si elle est lue.
-  const wikiUrl = useAuthStore(s => s.wikiUrl)
-  const [bookstackCfg, setBookstackCfg] = useState<string | null>(null)
-  const bookstackUrl = bookstackCfg ?? wikiUrl ?? ''
-  const [hfConfig, setHfConfig] = useState(false)
-  const [adminCount, setAdminCount] = useState(0)
-  // Administration porte aussi l'aide à la déclaration : elle suffit à justifier le menu.
-  const [fiscaliteDispo, setFiscaliteDispo] = useState(false)
+  // Rôle, services configurés, version : partagé avec la barre du haut.
+  const { ctx, bookstackUrl, version, destination } = useContexteMenu()
   // État déplié/replié du menu Wiki, mémorisé entre les visites.
   const [wikiOpen, setWikiOpen] = useState(() => lireBool('mtq_wiki_open', true))
   // Groupes repliés (true = replié), mémorisés par groupe.
@@ -136,32 +128,19 @@ export default function Sidebar({ drawerOpen = false, onClose }: { drawerOpen?: 
     })
   }
 
-  useEffect(() => { systemApi.version().then(v => setVersion(v.version)).catch(() => {}) }, [])
-  useEffect(() => {
-    fiscaliteApi.disponible().then(d => setFiscaliteDispo(d.disponible)).catch(() => {})
-  }, [])
-  useEffect(() => {
-    if (!admin) return   // /api/system/config est réservé aux admins : pas d'appel voué au 403
-    systemApi.getConfig().then(c => {
-      setBookstackCfg(c.bookstack_url?.valeur ?? '')
-      setHfConfig(!!(c.huggingface_token?.defini || c.huggingface_token?.valeur))
-      try { setAdminCount((JSON.parse(c.admin_links?.valeur || '[]') as unknown[]).length) } catch { setAdminCount(0) }
-    }).catch(() => {})
-  }, [admin])
-
-  // Ce qui décide de l'affichage (rôle, services) ; les groupes eux-mêmes sont dans menuDefinition.ts.
-  const ctx: ContexteMenu = { admin, enfant, bookstack: !!bookstackUrl, huggingface: hfConfig, pageAdmin: adminCount > 0 || fiscaliteDispo }
   // Un groupe sans entrée visible (droits, configuration) disparaît.
   const groupes = MENU.map(g => ({ g, entrees: entreesVisibles(g, ctx) })).filter(x => x.entrees.length > 0)
 
+  // Tiroir seulement : jamais réduit (la réduction n'a de sens qu'en colonne sur ordinateur).
+  const reduitAffiche = reduit && !tiroirSeulement
   // Réduit : l'icône seule, centrée (ordinateur seulement — `md:`).
   const cls = (active: boolean) =>
-    `flex items-center gap-2.5 px-3 py-2 rounded-md text-sm transition-colors ${reduit ? 'md:justify-center md:px-0' : ''} ${
+    `flex items-center gap-2.5 px-3 py-2 rounded-md text-sm transition-colors ${reduitAffiche ? 'md:justify-center md:px-0' : ''} ${
       active ? 'bg-blue-600 text-white' : 'text-gray-300 hover:bg-gray-800 hover:text-white'
     }`
   // Le texte d'une entrée disparaît en mode réduit ; son nom reste en infobulle (`title`) et pour les lecteurs d'écran.
-  const texte = reduit ? 'md:sr-only' : ''
-  const titre = (label: string) => (reduit ? label : undefined)
+  const texte = reduitAffiche ? 'md:sr-only' : ''
+  const titre = (label: string) => (reduitAffiche ? label : undefined)
 
   // « Dossiers » est actif sur la liste ET sur n'importe quel dossier ouvert.
   const dansDossiers = location.pathname === '/dossiers' || location.pathname.startsWith('/dossiers/')
@@ -189,14 +168,14 @@ export default function Sidebar({ drawerOpen = false, onClose }: { drawerOpen?: 
             onClick={() => setDossiersOpen(o => { localStorage.setItem('mtq_dossiers_open', String(!o)); return !o })}
             aria-expanded={dossiersOpen}
             title={dossiersOpen ? "Replier l'arborescence" : "Déplier l'arborescence"}
-            className={`px-2 py-2 text-gray-500 hover:text-white ${reduit ? 'md:hidden' : ''}`}>
+            className={`px-2 py-2 text-gray-500 hover:text-white ${reduitAffiche ? 'md:hidden' : ''}`}>
             <ChevronDown size={14} className={`transition-transform ${dossiersOpen ? '' : '-rotate-90'}`} />
           </button>
         )}
       </div>
 
       {dossiersOpen && racines.length > 0 && (
-        <ul className={`mt-0.5 ml-4 pl-2 border-l border-gray-800 space-y-0.5 ${reduit ? 'md:hidden' : ''}`}>
+        <ul className={`mt-0.5 ml-4 pl-2 border-l border-gray-800 space-y-0.5 ${reduitAffiche ? 'md:hidden' : ''}`}>
           {racines.map(d => (
             <li key={d.id}>
               <div className="flex items-center rounded-md">
@@ -247,7 +226,7 @@ export default function Sidebar({ drawerOpen = false, onClose }: { drawerOpen?: 
     const ouvert = wikiOpen || force
     return (
       <>
-        {reduit && (
+        {reduitAffiche && (
           <div className="hidden md:block">
             <Link to={subs[0].to} title="Wiki" className={cls(entreeContient(e, location.pathname))}>
               <e.Icon size={15} className="shrink-0" />
@@ -255,7 +234,7 @@ export default function Sidebar({ drawerOpen = false, onClose }: { drawerOpen?: 
             </Link>
           </div>
         )}
-        <div className={reduit ? 'md:hidden' : ''}>
+        <div className={reduitAffiche ? 'md:hidden' : ''}>
           <button
             type="button"
             onClick={() => { if (!force) setWikiOpen(o => { try { localStorage.setItem('mtq_wiki_open', String(!o)) } catch { /* visite seulement */ } return !o }) }}
@@ -300,19 +279,19 @@ export default function Sidebar({ drawerOpen = false, onClose }: { drawerOpen?: 
       // Desktop (≥ md) : colonne fixe (208 px, ou 56 px réduite). Mobile : tiroir off-canvas glissant, masqué par défaut.
       'w-60 max-w-[80vw] bg-gray-900 text-white flex flex-col shrink-0 z-40 ' +
       'fixed inset-y-0 left-0 transform transition-[transform,width] duration-200 md:static md:translate-x-0 ' +
-      (reduit ? 'md:w-14 ' : 'md:w-52 ') +
+      (reduitAffiche ? 'md:w-14 ' : 'md:w-52 ') + (tiroirSeulement ? 'md:hidden ' : '') +
       (drawerOpen ? 'translate-x-0' : '-translate-x-full')
     }>
-      <div className={`p-4 border-b border-gray-700 flex items-center justify-between shrink-0 ${reduit ? 'md:px-0 md:justify-center' : ''}`}>
+      <div className={`p-4 border-b border-gray-700 flex items-center justify-between shrink-0 ${reduitAffiche ? 'md:px-0 md:justify-center' : ''}`}>
         <div className="flex items-center gap-2.5">
           {/* Clic sur le logo = réduire le menu (ordinateur). En mode réduit, il ne fait rien : on rouvre par ⟩. */}
-          <button type="button" onClick={() => { if (!reduit && ecranLarge()) changerReduit(true) }}
-            title={reduit ? 'Matothèque' : 'Réduire le menu'} aria-label={reduit ? 'Matothèque' : 'Réduire le menu'}
-            className={`shrink-0 rounded-md ${reduit ? 'cursor-default' : 'md:hover:opacity-80 md:cursor-pointer'}`}>
+          <button type="button" onClick={() => { if (!reduitAffiche && ecranLarge()) changerReduit(true) }}
+            title={reduitAffiche ? 'Matothèque' : 'Réduire le menu'} aria-label={reduitAffiche ? 'Matothèque' : 'Réduire le menu'}
+            className={`shrink-0 rounded-md ${reduitAffiche ? 'cursor-default' : 'md:hover:opacity-80 md:cursor-pointer'}`}>
             {/* En thème sombre, on atténue le badge (feuilles blanches pleines) pour retirer la sur-brillance. */}
             <Logo size={32} className="shrink-0 dark:brightness-75" />
           </button>
-          <div className={reduit ? 'md:hidden' : ''}>
+          <div className={reduitAffiche ? 'md:hidden' : ''}>
             <h1 className="font-bold text-base tracking-tight">Matothèque</h1>
             <p className="text-xs text-gray-500 mt-0.5"><MentionSidebar version={version ?? ''} destination={destination} /></p>
           </div>
@@ -324,7 +303,7 @@ export default function Sidebar({ drawerOpen = false, onClose }: { drawerOpen?: 
       </div>
       {/* La liste défile quand le menu dépasse la hauteur de l'écran (dossiers et wiki dépliés) :
           sans `min-h-0`, un enfant flex ne rétrécit pas sous son contenu et le bas était coupé. */}
-      <ul className={`flex-1 min-h-0 overflow-y-auto [scrollbar-width:thin] [scrollbar-color:#4b5563_transparent] p-2 space-y-0.5 ${reduit ? 'md:px-1.5' : ''}`}>
+      <ul className={`flex-1 min-h-0 overflow-y-auto [scrollbar-width:thin] [scrollbar-color:#4b5563_transparent] p-2 space-y-0.5 ${reduitAffiche ? 'md:px-1.5' : ''}`}>
         {groupes.map(({ g, entrees }) => {
           if (g.seul) return entrees.map(e => <li key={e.id}>{lienSimple(e)}</li>)
           // La page en cours n'est jamais cachée : son groupe s'ouvre d'office, sans effacer le choix mémorisé.
@@ -333,7 +312,7 @@ export default function Sidebar({ drawerOpen = false, onClose }: { drawerOpen?: 
           return (
             <li key={g.id}>
               {/* Réduit : l'icône du groupe (nom en infobulle) sert de repère ; ses entrées restent toutes accessibles. */}
-              {reduit && (
+              {reduitAffiche && (
                 <div title={g.libelle} className="hidden md:flex justify-center py-1.5 text-gray-500">
                   <g.Icon size={13} aria-hidden="true" />
                 </div>
@@ -341,14 +320,14 @@ export default function Sidebar({ drawerOpen = false, onClose }: { drawerOpen?: 
               <button type="button" onClick={() => { if (!force) basculerGroupe(g.id, ouvert) }} aria-expanded={ouvert}
                 aria-disabled={force || undefined}
                 title={force ? 'Page en cours' : ouvert ? `Replier ${g.libelle}` : `Déplier ${g.libelle}`}
-                className={`w-full flex items-center gap-2.5 px-3 py-1.5 rounded-md text-gray-500 hover:text-white transition-colors ${reduit ? 'md:hidden' : ''}`}>
+                className={`w-full flex items-center gap-2.5 px-3 py-1.5 rounded-md text-gray-500 hover:text-white transition-colors ${reduitAffiche ? 'md:hidden' : ''}`}>
                 <g.Icon size={14} className="shrink-0" />
                 <span className="flex-1 text-left text-xs font-semibold uppercase tracking-wide">{g.libelle}</span>
                 <ChevronDown size={14} className={`transition-transform ${ouvert ? '' : '-rotate-90'}`} />
               </button>
               {/* Réduit, un groupe replié garde ses entrées sur ordinateur (`md:block`) : sans elles, les pages deviendraient inatteignables. */}
-              {(ouvert || reduit) && (
-                <ul className={`space-y-0.5 ${reduit ? '' : 'mt-0.5'} ${ouvert ? '' : 'hidden md:block'}`}>
+              {(ouvert || reduitAffiche) && (
+                <ul className={`space-y-0.5 ${reduitAffiche ? '' : 'mt-0.5'} ${ouvert ? '' : 'hidden md:block'}`}>
                   {entrees.map(e => (
                     <li key={e.id}>
                       {e.id === 'dossiers' ? blocDossiers(e) : e.sousEntrees ? blocWiki(e) : lienSimple(e)}
@@ -362,7 +341,7 @@ export default function Sidebar({ drawerOpen = false, onClose }: { drawerOpen?: 
       </ul>
       {/* Pied : seul le bouton ⟩ (réduit, ordinateur). L'ancienne ligne « Ollama · Tika · pgvector » n'était qu'un
           décor figé — la version, elle, est déjà sous le nom en haut. */}
-      {reduit && (
+      {reduitAffiche && (
         <div className="hidden md:flex justify-center p-2 border-t border-gray-700 shrink-0">
           <button type="button" onClick={() => changerReduit(false)} title="Rouvrir le menu" aria-label="Rouvrir le menu"
             className="p-2 rounded-md text-gray-400 hover:bg-gray-800 hover:text-white">

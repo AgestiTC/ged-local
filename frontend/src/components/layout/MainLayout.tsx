@@ -1,12 +1,17 @@
 /**
- * Layout principal — Sidebar + Header + contenu.
- * Responsive : au-delà de `md` la sidebar est fixe ; en dessous (tablette/smartphone) elle
- * devient un tiroir off-canvas ouvert par le bouton burger du Header (avec fond assombri).
+ * Layout principal — menu + Header + contenu.
+ * Deux dispositions (thèmes des saisons, étape 3, décision T1) :
+ *  - « haut » (défaut) : barre de navigation en haut (BarreNavigation), l'en-tête logé à sa droite ;
+ *  - « lateral » : la Sidebar en colonne, comme avant.
+ * Sous `md` (tablette/smartphone), dans les deux cas, le menu est le tiroir off-canvas de la Sidebar,
+ * ouvert par le bouton burger du Header (avec fond assombri).
  */
 import { useEffect, useState } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
 import Sidebar from './Sidebar'
 import Header from './Header'
+import BarreNavigation from './BarreNavigation'
+import { useApparenceStore } from '../../stores/apparenceStore'
 import GenerationGuard from '../reports/GenerationGuard'
 import BandeauMiseAJour from './BandeauMiseAJour'
 import MessageErreurIa from '../ia/MessageErreurIa'
@@ -27,6 +32,8 @@ export default function MainLayout() {
 
   // Referme le tiroir à chaque navigation (sur mobile, on clique un lien → on veut voir la page).
   useEffect(() => { setDrawerOpen(false) }, [location.pathname])
+  const haut = useApparenceStore(s => s.disposition === 'haut')
+  const burger = () => setDrawerOpen(o => !o)
 
   return (
     <div className="flex h-screen overflow-hidden">
@@ -34,9 +41,12 @@ export default function MainLayout() {
       {drawerOpen && (
         <div className="fixed inset-0 z-30 bg-black/40 md:hidden" onClick={() => setDrawerOpen(false)} aria-hidden />
       )}
-      <Sidebar drawerOpen={drawerOpen} onClose={() => setDrawerOpen(false)} />
+      {/* Barre en haut : la Sidebar n'est plus que le tiroir du téléphone (cachée dès `md`). */}
+      <Sidebar drawerOpen={drawerOpen} onClose={() => setDrawerOpen(false)} tiroirSeulement={haut} />
       <div className="flex flex-col flex-1 overflow-hidden min-w-0">
-        <Header onBurger={() => setDrawerOpen(o => !o)} />
+        {haut
+          ? <BarreNavigation><Header integre onBurger={burger} /></BarreNavigation>
+          : <Header onBurger={burger} />}
         {/* Bascule refusée (403/422…) : message du serveur, persistant et effaçable. */}
         <MessageErreurIa />
         <main className="flex-1 overflow-auto bg-gray-50">
