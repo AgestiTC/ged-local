@@ -1,6 +1,6 @@
 # Plan — Barre de navigation en haut et thèmes des saisons et des fêtes
 
-> **État :** décisions T1 à T6 **validées par Thomas le 15/12/2026** (toutes les recommandations retenues) ; étapes 1 et 2 faites, prochaine étape : 3.
+> **État :** décisions T1 à T6 **validées par Thomas le 15/12/2026** (toutes les recommandations retenues) ; étapes 1, 2 et 5 faites, prochaine étape : 3.
 > Origine : capture de la barre de Dolibarr (barre verte en haut, menus déroulants, pastilles à droite,
 > guirlande de Noël sous la barre) et demande de thèmes par saison ou grande fête, avec un bouton
 > « Laisser Matothèque suivre le calendrier ».
@@ -88,6 +88,13 @@ respect de « réduire les animations ».
 ### Étape 5 — Calendrier des fêtes
 Calcul exact des dates (comput de Pâques, Mardi gras, fêtes fixes, saisons), plages modifiables, thème
 du jour. Tests sur les années 2026 à 2035 (Pâques connues).
+
+**Fait le 15/12/2026** (avancée avant l'étape 3 : calcul pur, dont dépendent les étapes 4, 6 et 7).
+`frontend/src/themes/calendrier.ts` : comput grégorien, bornes « date fixe » ou « Pâques ± n jours »,
+plage qui enjambe le 1er janvier, plages de l'utilisateur fusionnées sur les défauts (une plage mal
+formée garde son défaut). **Chevauchement** (Mardi gras sur la Chandeleur quand Pâques tombe tôt, ex.
+2035) : la plage la plus courte gagne. Pâques 2024-2035 vérifiées ; côté serveur, l'étape 7 reprendra
+`_paques` de `services/conges/regles.py` avec les mêmes dates de référence.
 
 ### Étape 6 — Réglages Apparence
 Préférences par utilisateur en base (thème fixe ou « Laisser Matothèque suivre le calendrier », plages,
