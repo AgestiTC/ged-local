@@ -70,7 +70,8 @@ function ThemeToggle() {
 
 /** Barre en haut ↔ menu latéral (ordinateur seulement : sur téléphone, c'est toujours le tiroir). */
 function DispositionToggle() {
-  const { disposition, setDisposition } = useApparenceStore()
+  const disposition = useApparenceStore(s => s.disposition)
+  const setDisposition = useApparenceStore(s => s.setDisposition)
   const haut = disposition === 'haut'
   return (
     <button type="button" onClick={() => setDisposition(haut ? 'lateral' : 'haut')}

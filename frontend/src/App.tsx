@@ -10,6 +10,7 @@ const GEDPage = lazy(() => import('./pages/GEDPage'))
 const DuplicatesPage = lazy(() => import('./pages/DuplicatesPage'))
 const RangementPage = lazy(() => import('./pages/RangementPage'))
 const ClesAccesPage = lazy(() => import('./pages/ClesAccesPage'))
+const ApparencePage = lazy(() => import('./pages/ApparencePage'))
 const ScansPage = lazy(() => import('./pages/ScansPage'))
 const RemarkablePage = lazy(() => import('./pages/RemarkablePage'))
 const PlaudPage = lazy(() => import('./pages/PlaudPage'))
@@ -112,6 +113,14 @@ export default function App() {
             <ErrorBoundary>
               <Suspense fallback={<PageLoader />}>
                 <ClesAccesPage />
+              </Suspense>
+            </ErrorBoundary>
+          } />
+          {/* Apparence (barre ou menu, thème des saisons) : ouvert à tous, depuis le menu du compte. */}
+          <Route path="apparence" element={
+            <ErrorBoundary>
+              <Suspense fallback={<PageLoader />}>
+                <ApparencePage />
               </Suspense>
             </ErrorBoundary>
           } />

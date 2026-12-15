@@ -138,7 +138,7 @@ export function Particules({ theme }: { theme: string }) {
         const gauche = (i * 37) % 100
         const duree = 9 + ((i * 7) % 8)
         const retard = -((i * 13) % 17)
-        const taille = type === 'neige' ? 3 + (i % 4) : 5
+        const taille = type === 'neige' ? 4 + (i % 4) : 6
         return (
           <span key={i} className={`particule particule-${type}`} style={{
             left: `${gauche}%`, width: taille, height: type === 'neige' ? taille : taille * 0.5,

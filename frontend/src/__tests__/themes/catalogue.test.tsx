@@ -5,11 +5,11 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { DECORS, Frise, Particules } from './Frise'
-import { THEMES } from './palettes.js'
+import { DECORS, Frise, Particules } from '../../themes/Frise'
+import { THEMES } from '../../themes/palettes.js'
 import {
   CLE_THEME_DU_JOUR, PREFERENCES_PAR_DEFAUT, appliquerTheme, jourIso, themeAffiche,
-} from '../stores/apparenceStore'
+} from '../../stores/apparenceStore'
 
 const j = (a: number, m: number, d: number) => new Date(a, m - 1, d, 12)
 
@@ -37,7 +37,7 @@ describe('catalogue', () => {
   })
 
   it('les particules s’arrêtent quand le système demande de réduire les animations', () => {
-    const css = readFileSync(resolve(__dirname, '../index.css'), 'utf-8')
+    const css = readFileSync(resolve(__dirname, '../../index.css'), 'utf-8')
     expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)\s*\{\s*\.particules\s*\{\s*display:\s*none/)
   })
 })
@@ -83,7 +83,7 @@ describe('application et anti-flash', () => {
   })
 
   it('le script de index.html lit la même clé', () => {
-    const html = readFileSync(resolve(__dirname, '../../index.html'), 'utf-8')
+    const html = readFileSync(resolve(__dirname, '../../../index.html'), 'utf-8')
     expect(html).toContain(`getItem('${CLE_THEME_DU_JOUR}')`)
   })
 })

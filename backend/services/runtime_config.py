@@ -160,6 +160,11 @@ _DEFAULTS = {
     "plex_url": lambda: "",
     "plex_token": lambda: "",
     "usage_models": lambda: "{}",
+    # Thèmes des saisons (plan docs/plan-navbar-themes-saisons.md) : apparence par défaut de la maison (JSON
+    # PreferencesApparence, fixé par l'admin dans Système › Apparence) et choix de l'IA de la nuit (étape 7,
+    # {jour, theme, raison}). Gérés par /api/apparence, pas par l'écran générique des Paramètres.
+    "apparence_defaut": lambda: "",
+    "theme_ia_choix": lambda: "",
     # Dossiers thematiques — Parents : date du TERME (AAAA-MM-JJ). Ancre du retroplanning
     # du dossier « Devenir parent » : toutes les fenetres de mois se calculent depuis elle.
     # Vide = planning affiche sans dates (rangs de mois seulement), jamais en erreur.
@@ -620,7 +625,8 @@ async def model_candidates(usage: str) -> list[str]:
 
 # Clés d'usage interne : stockées comme les autres mais jamais renvoyées par l'API de configuration.
 INTERNAL_KEYS = {"oidc_secret_emetteur", "backup_chiffre", "backup_cle_publique", "backup_cle_privee",
-                 "auth_mail_active", "auth_mail_compte"}   # ces deux-là : /api/auth/mail/reglages
+                 "auth_mail_active", "auth_mail_compte",   # ces deux-là : /api/auth/mail/reglages
+                 "apparence_defaut", "theme_ia_choix"}     # ces deux-là : /api/apparence
 
 
 def all_effective() -> dict[str, str]:

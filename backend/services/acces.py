@@ -306,6 +306,9 @@ REGLES: list[tuple[str, str, str]] = [
     ("*", "/api/musique", UTILISATEUR), ("*", "/api/musique/*", UTILISATEUR),
     ("*", "/api/video", UTILISATEUR), ("*", "/api/video/*", UTILISATEUR),
     ("*", "/api/assistant/*", UTILISATEUR),
+    # Apparence (thèmes des saisons) : chacun la sienne ; le défaut de la maison est vérifié par la route
+    # elle-même (admin, ou poste local quand l'authentification est éteinte).
+    ("*", "/api/apparence", UTILISATEUR), ("*", "/api/apparence/*", UTILISATEUR),
 ]
 
 

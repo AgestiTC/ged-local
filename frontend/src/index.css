@@ -136,7 +136,8 @@
   animation-timing-function: linear;
   animation-iteration-count: infinite;
 }
-.particule-neige { box-shadow: 0 0 2px rgba(15, 23, 42, .35); }
+/* Flocons blancs : liseré gris-bleu, sinon invisibles sur les pages claires. */
+.particule-neige { box-shadow: 0 0 0 1px rgba(148, 163, 184, .75), 0 0 4px rgba(100, 116, 139, .6); }
 .particule-confettis { border-radius: 1px; }
 @keyframes particule-chute {
   from { transform: translate3d(0, 0, 0) rotate(0deg); }

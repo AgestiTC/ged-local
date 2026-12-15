@@ -601,7 +601,7 @@ Déploiement, sauvegardes, journaux, performance, paramètres, cohérence du cod
 
 ### À faire
 
-#### 🎨 Barre de navigation en haut et thèmes des saisons — **décisions T1 à T6 validées le 15/12/2026, étapes 1 à 5 faites**
+#### 🎨 Barre de navigation en haut et thèmes des saisons — **décisions T1 à T6 validées le 15/12/2026, étapes 1 à 6 faites**
 
 > Plan : [docs/plan-navbar-themes-saisons.md](docs/plan-navbar-themes-saisons.md)
 
@@ -610,7 +610,7 @@ Déploiement, sauvegardes, journaux, performance, paramètres, cohérence du cod
 - [x] **Étape 3 — Barre de navigation en haut** (15/12/2026 : `BarreNavigation.tsx`, en-tête en capsule à droite, bascule ▯ menu latéral, tiroir gardé sur téléphone, clavier ; vu sur pile jetable à 390, 1024 et 1440 px, clair et sombre)
 - [x] **Étape 4 — Catalogue des thèmes et frises** (15/12/2026 : 9 frises SVG embarquées, neige/confettis en option et coupés si « réduire les animations », thème du jour appliqué sans flash — empreinte CSP du script de index.html mise à jour)
 - [x] **Étape 5 — Calendrier des fêtes** (15/12/2026 : `src/themes/calendrier.ts`, Pâques 2024-2035 testées, plages modifiables, la plus courte gagne en cas de chevauchement)
-- [ ] **Étape 6 — Réglages Apparence**
+- [x] **Étape 6 — Réglages Apparence** (15/12/2026 : préférences par personne en base, défaut de la maison par l'admin, Paramètres › Système › Apparence et page `/apparence`)
 - [ ] **Étape 7 — Choix du thème par l’IA**
 - [ ] **Étape 8 — Recette et aide**
 

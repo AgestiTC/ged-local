@@ -1,6 +1,6 @@
 # Plan — Barre de navigation en haut et thèmes des saisons et des fêtes
 
-> **État :** décisions T1 à T6 **validées par Thomas le 15/12/2026** (toutes les recommandations retenues) ; étapes 1 à 5 faites, prochaine étape : 6.
+> **État :** décisions T1 à T6 **validées par Thomas le 15/12/2026** (toutes les recommandations retenues) ; étapes 1 à 6 faites, prochaine étape : 7.
 > Origine : capture de la barre de Dolibarr (barre verte en haut, menus déroulants, pastilles à droite,
 > guirlande de Noël sous la barre) et demande de thèmes par saison ou grande fête, avec un bouton
 > « Laisser Matothèque suivre le calendrier ».
@@ -122,6 +122,16 @@ formée garde son défaut). **Chevauchement** (Mardi gras sur la Chandeleur quan
 ### Étape 6 — Réglages Apparence
 Préférences par utilisateur en base (thème fixe ou « Laisser Matothèque suivre le calendrier », plages,
 décor, barre ou menu), défaut fixé par l'administrateur, section **Système › Apparence** avec aperçu.
+
+**Fait le 15/12/2026.** Table `apparence_utilisateur` (une ligne JSON par personne ; « poste local »
+quand l'authentification est coupée), routes `GET/PUT/DELETE /api/apparence` et `PUT /api/apparence/defaut`
+(administrateur seul), défaut de la maison et choix de l'IA dans la configuration interne
+(`apparence_defaut`, `theme_ia_choix`). Écran `components/settings/ReglagesApparence.tsx`, servi dans
+**Paramètres › Système › Apparence** et en page `/apparence` (menu du compte, icône palette) : menu
+en haut ou à gauche, thème fixe ou calendrier, cartes des 10 thèmes avec couleurs et frise, période
+modifiable par thème, frise et neige/confettis (coupées si le système demande moins d'animations),
+« Revenir à l'apparence par défaut ». Les préférences suivent la personne d'un appareil à l'autre ;
+le thème du jour reste aussi sur l'appareil pour s'afficher sans clignotement au chargement.
 
 ### Étape 7 — Choix du thème par l'IA
 Tâche de nuit : l'IA locale choisit le thème du lendemain parmi la liste, d'après la date et le
