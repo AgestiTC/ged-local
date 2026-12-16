@@ -34,6 +34,23 @@ class CleRefusee(ErreurLyco):
     """Clé d'API absente, fausse, ou non définie côté lycostorrent."""
 
 
+MESSAGE_INCERTAIN = "L'envoi a peut-être abouti : vérifie dans le client torrent avant de réessayer."
+
+
+class ClientIntrouvable(ErreurLyco):
+    """Le client torrent demandé n'existe pas (ou plus) dans lycostorrent."""
+
+
+class EnvoiRefuse(ErreurLyco):
+    """lycostorrent n'a pas pu confier le lien au client torrent. Message VOLONTAIREMENT générique : l'exception de
+    lycostorrent peut recopier le lien (donc une clé d'indexeur)."""
+
+
+class EnvoiIncertain(ErreurLyco):
+    """L'envoi (non idempotent) a pu partir : délai dépassé, coupure en cours de route, réponse inexploitable.
+    Réessayer à l'aveugle risque un doublon dans le client torrent."""
+
+
 def lire_url(url: str) -> str:
     """Forme canonique `http(s)://hôte[:port]`. Lève `ErreurLyco`."""
     try:
@@ -114,7 +131,9 @@ class ClientLyco:
         except ValueError as e:
             raise ErreurLyco("Réponse de lycostorrent illisible (pas du JSON).") from e
 
-    async def appeler(self, methode: str, chemin: str, *, json: Any = None, params: dict | None = None) -> Any:
+    async def appeler(self, methode: str, chemin: str, *, json: Any = None, params: dict | None = None,
+                      refus: dict[int, ErreurLyco] | None = None) -> Any:
+        """`refus` : codes HTTP à traduire en une erreur précise, avant le jugement général (`_juger`)."""
         if not chemin.startswith("/api/lyco/"):
             raise ErreurLyco("Seule l'API de lycostorrent est appelée.")
         if self._http is None:
@@ -125,6 +144,8 @@ class ClientLyco:
             raise LycoInjoignable("lycostorrent ne répond pas : est-il démarré ?") from e
         except httpx.TransportError as e:
             raise LycoInjoignable(f"Échange réseau avec lycostorrent interrompu ({type(e).__name__}).") from e
+        if refus and rep.status_code in refus:
+            raise refus[rep.status_code]
         return self._juger(rep)
 
     @staticmethod
@@ -154,3 +175,34 @@ class ClientLyco:
         if not isinstance(d, dict):
             raise ErreurLyco("Réponse de lycostorrent inattendue.")
         return d
+
+    async def envoyer(self, lien: str, client_id: str, categorie: str | None = None) -> str:
+        """Confie `lien` (magnet: ou http(s)) au client torrent ; rend le nom du client. Le lien ne va que dans le corps
+        de la requête : il n'est ni journalisé ni repris dans une erreur (et les erreurs rendues n'en portent pas la trace :
+        elles sont levées HORS de tout `except`, donc sans __context__)."""
+        # lycostorrent numérote ses clients en entiers : on lui rend ce qu'il a donné (entier seulement si l'aller-retour est exact).
+        try:
+            ident: Any = int(client_id) if str(int(client_id)) == client_id else client_id
+        except ValueError:
+            ident = client_id
+        corps: dict[str, Any] = {"url": lien, "client_id": ident}
+        if categorie:
+            corps["category"] = categorie
+        incertain = False
+        try:
+            d = await self.appeler("POST", "/api/lyco/download", json=corps, refus={
+                404: ClientIntrouvable("Client torrent introuvable dans lycostorrent, ou lycostorrent trop ancien pour l'envoi."),
+                400: EnvoiRefuse("lycostorrent a refusé l'envoi (client, catégorie ou lien).")})
+        except LycoInjoignable as e:
+            # Pas de connexion établie = rien n'est parti : l'erreur ordinaire suffit. Sinon l'envoi a pu aboutir.
+            if isinstance(e.__cause__, (httpx.ConnectError, httpx.ConnectTimeout)):
+                raise
+            incertain = True
+        if incertain:
+            raise EnvoiIncertain(MESSAGE_INCERTAIN)
+        if isinstance(d, dict) and d.get("ok") is False:
+            raise EnvoiRefuse("lycostorrent a refusé l'envoi (client, catégorie ou lien).")
+        nom = d.get("client") if isinstance(d, dict) else None
+        if not isinstance(nom, str) or not nom.strip():
+            raise EnvoiIncertain("Réponse inattendue de lycostorrent : " + MESSAGE_INCERTAIN[0].lower() + MESSAGE_INCERTAIN[1:])
+        return nom.strip()
