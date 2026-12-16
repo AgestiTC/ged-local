@@ -17,6 +17,8 @@ import { Link, useLocation } from 'react-router-dom'
 import { ChevronDown, ExternalLink } from 'lucide-react'
 import Logo from './Logo'
 import { MentionSidebar } from '../ia/BadgesIa'
+import { Particules } from '../../themes/Frise'
+import ScenesBarre from '../../themes/ScenesBarre'
 import { useContexteMenu } from '../../hooks/useContexteMenu'
 import { MENU, cheminActif, entreeContient, entreesVisibles, type EntreeMenu } from './menuDefinition'
 
@@ -119,7 +121,17 @@ function MenuDeroulant({ groupe, ouvert, onOuvrir, onFermer, bookstackUrl }: {
   )
 }
 
-export default function BarreNavigation({ children }: { children: ReactNode }) {
+interface PropsBarre {
+  children: ReactNode
+  /** Thème du jour (pour les particules et les scènes de la barre) ; absent = aucun décor animé. */
+  theme?: string
+  /** Neige / confettis dans la barre (interrupteur « animations »). */
+  particules?: boolean
+  /** Scènes animées qui traversent la barre (interrupteur « Scènes animées dans la barre »). */
+  scenes?: boolean
+}
+
+export default function BarreNavigation({ children, theme, particules = false, scenes = false }: PropsBarre) {
   const location = useLocation()
   const { ctx, bookstackUrl, version, destination } = useContexteMenu()
   const [ouvert, setOuvert] = useState<string | null>(null)
@@ -142,8 +154,16 @@ export default function BarreNavigation({ children }: { children: ReactNode }) {
   const groupes = MENU.map(g => ({ g, entrees: entreesVisibles(g, ctx) })).filter(x => x.entrees.length > 0)
 
   return (
-    <div className="shrink-0 flex flex-wrap items-center gap-x-1 gap-y-1 md:px-2 md:py-1 md:bg-blue-700 md:dark:bg-blue-900 md:border-b md:border-blue-800">
-      <nav ref={racine} aria-label="Menu principal" className="hidden md:flex items-center gap-1 shrink-0">
+    <div className="relative shrink-0 flex flex-wrap items-center gap-x-1 gap-y-1 md:px-2 md:py-1 md:bg-blue-700 md:dark:bg-blue-900 md:border-b md:border-blue-800">
+      {/* Calque décoratif : neige / confettis et scènes, clippés à la barre, DERRIÈRE le menu (qui est `relative`,
+          donc peint après lui), sans clic. Seule la barre colorée (≥ md) en a un : plus bas, la place est comptée. */}
+      {theme && (
+        <div data-calque-barre aria-hidden="true" className="hidden md:block absolute inset-0 overflow-hidden pointer-events-none">
+          {particules && <Particules theme={theme} zone="barre" />}
+          <ScenesBarre theme={theme} actif={scenes} />
+        </div>
+      )}
+      <nav ref={racine} aria-label="Menu principal" className="relative hidden md:flex items-center gap-1 shrink-0">
         <Link to="/" title={`Matothèque${version ? ` · v${version}` : ''}`}
           className="flex items-center gap-2 pr-2 mr-1 rounded-md text-white outline-none focus-visible:ring-2 focus-visible:ring-white/80">
           <Logo size={30} className="shrink-0 rounded-lg ring-1 ring-white/40 dark:brightness-90" />
@@ -175,7 +195,7 @@ export default function BarreNavigation({ children }: { children: ReactNode }) {
       </nav>
       {/* L'en-tête (pastilles, cloche, compte) : à droite sur ordinateur, seul et pleine largeur sur téléphone.
           Jamais par-dessus le menu : faute de place (tablette), il passe à la ligne (`md:min-w-max`). */}
-      <div className="flex-1 min-w-0 md:min-w-max md:flex md:justify-end">{children}</div>
+      <div className="relative flex-1 min-w-0 md:min-w-max md:flex md:justify-end">{children}</div>
     </div>
   )
 }

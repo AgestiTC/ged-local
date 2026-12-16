@@ -58,7 +58,7 @@ async def test_sans_choix_le_defaut_de_la_maison(client):
 
 async def test_enregistrer_relire_puis_revenir_au_defaut(client):
     prefs = {"disposition": "lateral", "mode": "fixe", "theme_fixe": "halloween", "plages": {"noel": NOEL},
-             "frise": False, "animations": True}
+             "frise": False, "animations": True, "scenes": False}
     assert (await client.put("/api/apparence", json=prefs)).status_code == 200
     assert (await client.get("/api/apparence")).json()["preferences"] == prefs
     prefs["theme_fixe"] = "ete"

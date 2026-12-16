@@ -48,6 +48,7 @@ class PreferencesApparence(BaseModel):
     plages: dict[str, Plage] = Field(default_factory=dict)
     frise: bool = True
     animations: bool = False
+    scenes: bool = True   # scènes animées dans la barre (T2 bis)
 
     @field_validator("theme_fixe")
     @classmethod

@@ -6,7 +6,7 @@
  *   0 px de haut : la mise en page ne bouge pas, la guirlande déborde sur le contenu sans capter un
  *   clic. SVG dans le code de l'écran, jamais une image chargée d'ailleurs (CSP, 100 % local).
  *   Cachée sur téléphone (< sm) : la place y est comptée. Neutre n'en a pas.
- * - Particules : neige ou confettis, SEULEMENT si l'utilisateur les allume, et jamais quand le système
+ * - Particules : neige ou confettis (sur l'écran, et aussi dans la barre), SEULEMENT si l'utilisateur les allume, et jamais quand le système
  *   demande de réduire les animations (CSS `prefers-reduced-motion`, index.css). Elles ne captent aucun clic.
  */
 import type { ReactNode } from 'react'
@@ -298,19 +298,25 @@ export function Frise({ theme }: { theme: string }) {
 
 const COULEURS_CONFETTIS = ['#f43f5e', '#eab308', '#22c55e', '#6366f1', '#06b6d4', '#a855f7']
 
-/** Neige ou confettis qui tombent ; positions fixes (pas de hasard d'un rendu à l'autre). */
-export function Particules({ theme }: { theme: string }) {
+/**
+ * Neige ou confettis qui tombent ; positions fixes (pas de hasard d'un rendu à l'autre).
+ * zone « ecran » (défaut) : sur toute la fenêtre ; zone « barre » : dans le calque de la barre (parent
+ * positionné et clippé), derrière le texte et les boutons, chute courte et moins de grains.
+ */
+export function Particules({ theme, zone = 'ecran' }: { theme: string; zone?: 'ecran' | 'barre' }) {
   const type = DECORS[theme]?.particules
   if (!type) return null
+  const barre = zone === 'barre'
   return (
-    <div aria-hidden="true" data-particules={type} className="particules pointer-events-none fixed inset-0 z-20 overflow-hidden">
-      {Array.from({ length: 28 }, (_, i) => {
+    <div aria-hidden="true" data-particules={type} data-zone={zone}
+      className={`particules pointer-events-none overflow-hidden ${barre ? 'absolute inset-0' : 'fixed inset-0 z-20'}`}>
+      {Array.from({ length: barre ? 16 : 28 }, (_, i) => {
         const gauche = (i * 37) % 100
-        const duree = 9 + ((i * 7) % 8)
+        const duree = barre ? 3 + ((i * 7) % 4) : 9 + ((i * 7) % 8)
         const retard = -((i * 13) % 17)
         const taille = type === 'neige' ? 4 + (i % 4) : 6
         return (
-          <span key={i} className={`particule particule-${type}`} style={{
+          <span key={i} className={`particule particule-${type}${barre ? ' particule-barre' : ''}`} style={{
             left: `${gauche}%`, width: taille, height: type === 'neige' ? taille : taille * 0.5,
             animationDuration: `${duree}s`, animationDelay: `${retard}s`,
             background: type === 'neige' ? '#ffffff' : COULEURS_CONFETTIS[i % COULEURS_CONFETTIS.length],

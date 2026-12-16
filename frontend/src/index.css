@@ -144,6 +144,36 @@
   50%  { transform: translate3d(14px, 50vh, 0) rotate(180deg); }
   to   { transform: translate3d(-6px, 102vh, 0) rotate(360deg); }
 }
+/* Dans la barre : chute courte (la barre fait ~44 px), clippée par le calque de la barre. */
+.particule-barre { animation-name: particule-chute-barre; }
+@keyframes particule-chute-barre {
+  from { transform: translate3d(0, 0, 0) rotate(0deg); }
+  to   { transform: translate3d(5px, 52px, 0) rotate(240deg); }
+}
+
+/* Scènes animées qui traversent la barre (themes/ScenesBarre.tsx) : traversée ou apparition, puis plus rien. */
+.scene-traverse { left: -180px; animation-name: scene-traverse; animation-timing-function: linear; animation-fill-mode: forwards; }
+@keyframes scene-traverse { from { left: -180px; } to { left: 100%; } }
+.scene-ponctuelle { animation-name: scene-apparition; animation-timing-function: ease-in-out; animation-fill-mode: forwards; }
+@keyframes scene-apparition {
+  0%   { opacity: 0; transform: scale(.7); }
+  12%  { opacity: 1; transform: scale(1); }
+  88%  { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(.9); }
+}
+.scene-vol { animation: scene-vol 1.2s ease-in-out infinite; }
+@keyframes scene-vol { 0%, 100% { transform: translateY(-1.5px); } 50% { transform: translateY(1.5px); } }
+.scene-galop { animation: scene-galop .5s ease-in-out infinite; }
+@keyframes scene-galop { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-1.6px); } }
+.scene-aile { transform-box: fill-box; transform-origin: center; animation: scene-aile .35s ease-in-out infinite; }
+@keyframes scene-aile { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(.35); } }
+.scene-helice { transform-box: fill-box; transform-origin: center; animation: scene-helice .12s linear infinite; }
+@keyframes scene-helice { from { transform: scaleY(1); } to { transform: scaleY(.2); } }
+.scene-boule-a { animation: scene-boule-a 1.8s ease-in-out infinite; }
+.scene-boule-b { animation: scene-boule-b 1.8s ease-in-out infinite; }
+@keyframes scene-boule-a { 0% { transform: translate(0, 0); opacity: 1; } 45% { transform: translate(20px, -9px); } 50%, 100% { transform: translate(40px, 0); opacity: 0; } }
+@keyframes scene-boule-b { 0%, 50% { transform: translate(0, 0); opacity: 0; } 51% { opacity: 1; } 95% { transform: translate(-40px, 0); opacity: 1; } 100% { transform: translate(-40px, 0); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
   .particules { display: none; }
+  .scene-barre { display: none; }
 }

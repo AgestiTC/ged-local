@@ -48,7 +48,7 @@ export default function ReglagesApparence() {
   const [edition, setEdition] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
   const prefs: PreferencesApparence = {
-    disposition: s.disposition, mode: s.mode, themeFixe: s.themeFixe, plages: s.plages, frise: s.frise, animations: s.animations,
+    disposition: s.disposition, mode: s.mode, themeFixe: s.themeFixe, plages: s.plages, frise: s.frise, animations: s.animations, scenes: s.scenes,
   }
   const plages = plagesEffectives(s.plages)
   const duJour = themeAffiche(prefs, s.choixIa)
@@ -173,6 +173,12 @@ export default function ReglagesApparence() {
           <input type="checkbox" checked={s.animations} onChange={e => void s.changer({ animations: e.target.checked })} className="mt-0.5" />
           <span>Neige à Noël, confettis au Jour de l'an et à Mardi gras
             <span className="block text-xs text-gray-500">Jamais si votre appareil demande de réduire les animations.</span>
+          </span>
+        </label>
+        <label className={radio}>
+          <input type="checkbox" checked={s.scenes} onChange={e => void s.changer({ scenes: e.target.checked })} className="mt-0.5" />
+          <span>Scènes animées dans la barre
+            <span className="block text-xs text-gray-500">De temps en temps, le Père Noël, une chauve-souris… traversent la barre. Jamais si votre appareil demande de réduire les animations ; absent sur téléphone.</span>
           </span>
         </label>
       </section>
