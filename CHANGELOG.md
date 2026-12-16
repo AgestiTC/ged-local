@@ -6,6 +6,15 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.340.1] — 2026-12-16 — Des scènes plus légères à animer
+
+### Corrigé
+- **Les scènes qui traversent la barre (traîneau, chauve-souris, cloche, avion) glissent désormais sans
+  recalculer la page à chaque image** : le navigateur les anime comme une simple image qui se déplace. Le
+  trajet et la durée ne changent pas ; l'ordinateur travaille moins pendant leur passage.
+
+---
+
 ## [v1.340.0] — 2026-12-16 — Une barre plus festive
 
 ### Modifié
