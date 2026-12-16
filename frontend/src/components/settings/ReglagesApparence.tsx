@@ -171,7 +171,7 @@ export default function ReglagesApparence() {
         </label>
         <label className={radio}>
           <input type="checkbox" checked={s.animations} onChange={e => void s.changer({ animations: e.target.checked })} className="mt-0.5" />
-          <span>Neige à Noël, confettis au Jour de l'an et à Mardi gras
+          <span>Neige à Noël, confettis au Jour de l'an et à Mardi gras, dans la barre du haut
             <span className="block text-xs text-gray-500">Jamais si votre appareil demande de réduire les animations.</span>
           </span>
         </label>
