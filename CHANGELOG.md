@@ -6,6 +6,20 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.343.0] — 2026-12-16 — Une scène pour chaque fête
+
+### Ajouté
+- **Les trois dernières fêtes ont leur scène dans la barre** :
+  - **Épiphanie** : les trois rois mages traversent la barre, couronne en tête, guidés par une étoile qui
+    scintille ;
+  - **Chandeleur** : une poêle fait sauter une crêpe, qui se retourne en l'air et retombe ;
+  - **rentrée** : un avion en papier traverse la barre en ondulant, suivi d'une traînée en pointillés.
+- Chaque fête décorée a désormais sa scène. Mêmes règles que les autres : moment tiré au hasard, aucun clic
+  capté, réglage « Scènes animées dans la barre » dans Paramètres › Apparence, et rien ne bouge si
+  l'ordinateur demande de réduire les animations.
+
+---
+
 ## [v1.342.0] — 2026-12-16 — Un char de carnaval pour Mardi gras
 
 ### Ajouté
