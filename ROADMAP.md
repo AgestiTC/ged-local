@@ -469,7 +469,7 @@ une proposition de dossier par l'IA. Réglage dans Paramètres › **Intégratio
   - [x] **Étape 2 — SeedMover : connexion** (réglages chiffrés, session + CSRF gardée en base, Tester)
   - [x] **Étape 3 — SeedMover : écran Téléchargements (lecture)**
   - [x] **Étape 4 — SeedMover : actions** (pause, annuler, règles, lancer maintenant confirmé)
-  - [ ] **Étape 5 — SeedMover : relève et cloche**
+  - [x] **Étape 5 — SeedMover : relève et cloche**
   - [ ] **Étape 6 — lycostorrent : connexion et recherche**
   - [ ] **Étape 7 — lycostorrent : envoi, Nouveautés, Veille**
   - [ ] **Étape 8 — Recette et aide**

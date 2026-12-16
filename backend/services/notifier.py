@@ -56,6 +56,9 @@ TYPES: dict[str, dict] = {
                                "admin": True, "defaut": True},
     "ged_echec_indexation": {"libelle": "Documents en échec d'indexation (résumé du jour)",
                              "admin": True, "defaut": True},
+    # Téléchargements (services/telechargements/releve.py) : une notification par relève qui trouve du nouveau.
+    "telechargements_termines": {"libelle": "Téléchargements terminés (SeedMover)", "admin": True, "defaut": True},
+    "telechargements_echecs": {"libelle": "Téléchargements en échec (SeedMover)", "admin": True, "defaut": True},
 }
 
 _HEURE = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)$")

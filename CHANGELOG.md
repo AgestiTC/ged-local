@@ -6,6 +6,25 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.339.0] — 2026-12-16 — Les téléchargements dans la cloche
+
+### Ajouté
+- **La cloche prévient quand un téléchargement de SeedMover se termine ou échoue.** Matothèque relit
+  SeedMover toutes les 5 minutes (lecture seule) : une notification « 3 téléchargements terminés » avec
+  les noms, une autre pour les échecs avec leur raison ; un clic ouvre la page Téléchargements. Chaque
+  transfert n'est signalé qu'une fois.
+- Deux alertes réglables séparément dans vos préférences de notification : « Téléchargements terminés »
+  et « Téléchargements en échec » (administrateurs).
+
+### Refus assumés
+- À la première relève, l'historique existant n'est pas déversé dans la cloche : seuls les transferts qui
+  finissent ensuite sont signalés.
+- Un transfert annulé n'est pas signalé : quelqu'un l'a annulé.
+- SeedMover éteint : rien, sans bruit. Mot de passe refusé : la relève s'arrête au lieu d'insister (SeedMover
+  bloque au-delà de 5 connexions par minute) ; « Tester » dans les Paramètres la relance.
+
+---
+
 ## [v1.338.0] — 2026-12-16 — Piloter SeedMover depuis Matothèque
 
 ### Ajouté

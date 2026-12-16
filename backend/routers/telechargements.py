@@ -55,14 +55,7 @@ def _reglages_dict(c: SeedmoverConnecteur | None) -> dict:
         "dernier_essai": _iso(c.dernier_essai), "dernier_etat": c.dernier_etat}}
 
 
-def etat_de(e: Exception) -> str:
-    if isinstance(e, client.SeedMoverInjoignable):
-        return "injoignable"
-    if isinstance(e, client.IdentifiantsRefuses):
-        return "refuse"
-    if isinstance(e, client.TropDeConnexions):
-        return "trop_de_connexions"
-    return f"erreur : {e}"
+etat_de = reglages.etat_de
 
 
 @router.get("/reglages")

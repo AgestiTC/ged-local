@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.telechargements import SeedmoverConnecteur
 from services import crypto
+from services.telechargements import client
 from services.telechargements.client import ClientSeedMover, ErreurSeedMover
 
 
@@ -50,3 +51,14 @@ async def ouvrir(db: AsyncSession, c: SeedmoverConnecteur) -> AsyncIterator[Clie
 
 def oublier_session(c: SeedmoverConnecteur) -> None:
     c.session_chiffree = None
+
+
+def etat_de(e: Exception) -> str:
+    """L'état court d'un connecteur après une erreur de SeedMover (affiché et relu par la relève)."""
+    if isinstance(e, client.SeedMoverInjoignable):
+        return "injoignable"
+    if isinstance(e, client.IdentifiantsRefuses):
+        return "refuse"
+    if isinstance(e, client.TropDeConnexions):
+        return "trop_de_connexions"
+    return f"erreur : {e}"
