@@ -131,7 +131,12 @@ export default function ReglagesApparence() {
                     </span>
                   </span>
                 </button>
-                {DECORS[t.id] && <Frise theme={t.id} />}
+                {/* Aperçu : la frise pend (conteneur de 0 px) ; on lui réserve ici une bande pour la voir en entier. */}
+                {DECORS[t.id] && (
+                  <div className="hidden sm:block relative h-8 pt-2 bg-gray-100 border-t border-gray-200 overflow-hidden">
+                    <Frise theme={t.id} />
+                  </div>
+                )}
                 {plage && (
                   <div className="px-2.5 py-1.5 border-t border-gray-100 bg-gray-50 text-xs">
                     {edition === t.id ? (
