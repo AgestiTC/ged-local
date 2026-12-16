@@ -176,6 +176,22 @@
 .scene-boule-b { animation: scene-boule-b 1.8s ease-in-out infinite; }
 @keyframes scene-boule-a { 0% { transform: translate(0, 0); opacity: 1; } 45% { transform: translate(20px, -9px); } 50%, 100% { transform: translate(40px, 0); opacity: 0; } }
 @keyframes scene-boule-b { 0%, 50% { transform: translate(0, 0); opacity: 0; } 51% { opacity: 1; } 95% { transform: translate(-40px, 0); opacity: 1; } 100% { transform: translate(-40px, 0); opacity: 0; } }
+/* Jour de l'an : la fusée monte et s'éteint, puis la gerbe éclate (grossit, brille, retombe). Cycle de 2,4 s,
+   décalé gerbe par gerbe (animation-delay en ligne). Seulement transform et opacity : rien n'est remis en page. */
+.scene-fusee { opacity: 0; animation: scene-fusee 2.4s ease-out infinite; }
+@keyframes scene-fusee {
+  0%   { opacity: 0; transform: translateY(0); }
+  5%   { opacity: 1; }
+  22%  { opacity: 1; transform: translateY(-18px); }
+  26%, 100% { opacity: 0; transform: translateY(-20px); }
+}
+.scene-gerbe { opacity: 0; transform-box: fill-box; transform-origin: center; animation: scene-gerbe 2.4s ease-out infinite; }
+@keyframes scene-gerbe {
+  0%, 24% { opacity: 0; transform: scale(.15); }
+  32%  { opacity: 1; transform: scale(1); }
+  62%  { opacity: .9; transform: scale(1.12) translateY(1px); }
+  80%, 100% { opacity: 0; transform: scale(1.2) translateY(3px); }
+}
 @media (prefers-reduced-motion: reduce) {
   .particules { display: none; }
   .scene-barre { display: none; }

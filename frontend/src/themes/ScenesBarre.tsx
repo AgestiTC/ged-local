@@ -108,6 +108,39 @@ const BOULES_DE_NEIGE = (
   </Svg>
 )
 
+/* ─── Jour de l'an ─────────────────────────────────────────────────────────────────────────── */
+
+/** Une gerbe qui éclate en (x, y) : rayons + paillettes, une couleur dominante et une pointe d'or.
+ *  `retard` décale l'éclatement (CSS .scene-gerbe : grossit, brille, retombe en s'éteignant). */
+function Gerbe({ x, y, couleur, retard }: { x: number; y: number; couleur: string; retard: number }) {
+  const rayons = Array.from({ length: 12 }, (_, i) => (i * Math.PI) / 6)
+  return (
+    <g transform={`translate(${x} ${y})`}>
+      {/* La fusée monte depuis le bas avant que la gerbe n'éclate. */}
+      <line className="scene-fusee" x1="0" y1={40 - y} x2="0" y2={34 - y} stroke="#fde68a" strokeWidth="1"
+        strokeLinecap="round" style={{ animationDelay: `${retard}s` }} />
+      <g className="scene-gerbe" style={{ animationDelay: `${retard}s` }}>
+        {rayons.map((a, i) => (
+          <line key={i} x1={Math.cos(a) * 2.5} y1={Math.sin(a) * 2.5} x2={Math.cos(a) * 9} y2={Math.sin(a) * 9}
+            stroke={i % 3 === 0 ? '#facc15' : couleur} strokeWidth="1.1" strokeLinecap="round" />
+        ))}
+        {rayons.map((a, i) => (
+          <circle key={`p${i}`} cx={Math.cos(a + 0.26) * 11} cy={Math.sin(a + 0.26) * 11} r="0.8" fill={couleur} />
+        ))}
+        <circle cx="0" cy="0" r="1.4" fill="#ffffff" />
+      </g>
+    </g>
+  )
+}
+
+const FEU_D_ARTIFICE = (
+  <Svg largeur={90} hauteur={40}>
+    <Gerbe x={18} y={14} couleur="#f43f5e" retard={0} />
+    <Gerbe x={48} y={11} couleur="#38bdf8" retard={0.9} />
+    <Gerbe x={74} y={16} couleur="#a3e635" retard={1.7} />
+  </Svg>
+)
+
 /* ─── Autres thèmes ────────────────────────────────────────────────────────────────────────── */
 
 const CHAUVE_SOURIS = (
@@ -168,6 +201,7 @@ export const SCENES: Record<string, Scene[]> = {
   halloween: [{ id: 'chauve-souris', duree: 9, mode: 'traverse', rendu: CHAUVE_SOURIS }],
   paques: [{ id: 'cloche-volante', duree: 10, mode: 'traverse', rendu: CLOCHE_VOLANTE }],
   ete: [{ id: 'avion-banderole', duree: 12, mode: 'traverse', rendu: AVION_BANDEROLE }],
+  'nouvel-an': [{ id: 'feu-d-artifice', duree: 8, mode: 'ponctuelle', rendu: FEU_D_ARTIFICE }],
 }
 
 /** Le système demande de réduire les animations ? (matchMedia absent = non). */
