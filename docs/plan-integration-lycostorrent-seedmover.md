@@ -115,6 +115,7 @@ automatique coupé par défaut (D4).
   (`/api/lyco/latest/…`, `/api/lyco/discover/…`, `/veille/…`) n'acceptent que la session navigateur
   (`@login_required`), pas la clé d'API. À demander à la session lycostorrent (via Thomas) : les ouvrir en
   `api_or_token`, et pour la Veille ajouter des routes JSON de lecture des propositions et de validation.
+  Demande rédigée, prête à donner à une session lycostorrent : [`demande-lycostorrent-etape-7b.md`](demande-lycostorrent-etape-7b.md).
 
 ### Étape 8 — Recette et aide
 Pile jetable avec faux SeedMover et faux lycostorrent ; aide `docs/aide/telechargements.md` à publier au
