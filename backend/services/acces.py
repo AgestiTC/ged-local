@@ -136,7 +136,9 @@ INTERDIT_AUX_JETONS = ("/api/auth/*", "/api/fiscalite/*", "/api/emploi-domicile/
                        # Briefing (D8) : le résumé personnel du jour (Home Assistant a son propre jeton).
                        "/api/assistant/briefing", "/api/assistant/briefing/*",
                        # PLAUD : réunions enregistrées (son et transcription).
-                       "/api/plaud/*")
+                       "/api/plaud/*",
+                       # Téléchargements : le mot de passe de SeedMover, une autre appli.
+                       "/api/telechargements/*")
 
 # Jetons de POSTE (agent Go du rangement) — décision d'architecture n° 2 : un jeton de portée `agent`
 # n'atteint QUE ce préfixe, et ce préfixe n'accepte QUE ces jetons (ni session, ni autre jeton).
@@ -268,6 +270,8 @@ REGLES: list[tuple[str, str, str]] = [
     ("*", "/api/remarkable/*", ADMIN),
     # — PLAUD : des réunions enregistrées, et la clé d'OpenPlaud —
     ("*", "/api/plaud/*", ADMIN),
+    # — Téléchargements : SeedMover piloté par Matothèque, avec son mot de passe —
+    ("*", "/api/telechargements/*", ADMIN),
 
     # — Notifications : la génération d'idées d'évolution est un réglage de fonctionnement — prudence —
     ("POST", "/api/notifications/idees/generer", ADMIN),

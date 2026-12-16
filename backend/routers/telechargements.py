@@ -1,0 +1,123 @@
+"""
+Router Téléchargements — /api/telechargements (administrateur seulement : secrets d'une autre appli)
+=====================================================================================================
+Matothèque cliente de SeedMover (plan docs/plan-integration-lycostorrent-seedmover.md, D1).
+
+  GET/PUT/DELETE /telechargements/reglages        l'adresse de SeedMover, le compte, le secret chiffré
+  POST           /telechargements/reglages/tester  se connecter et lire la version de SeedMover
+"""
+from __future__ import annotations
+
+from datetime import datetime, timezone
+from typing import Literal
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from database import get_db
+from logger import get_logger
+from models.telechargements import SeedmoverConnecteur
+from services import crypto
+from services.telechargements import client, reglages
+
+log = get_logger(__name__)
+router = APIRouter(prefix="/telechargements")
+
+_PAS_REGLE = "Règle d'abord SeedMover dans Paramètres › Intégrations › Téléchargements."
+
+
+class ReglagesIn(BaseModel):
+    url: str = Field(min_length=8, max_length=300)
+    mode: Literal["compte", "jeton"] = "compte"
+    compte: str | None = Field(default=None, max_length=200)
+    # Absent ou vide = inchangé : il n'est jamais renvoyé à l'écran.
+    secret: str | None = Field(default=None, max_length=1000)
+
+
+def _iso(d: datetime | None) -> str | None:
+    return d.isoformat() if d else None
+
+
+def _reglages_dict(c: SeedmoverConnecteur | None) -> dict:
+    return {"reglages": None if c is None else {
+        "url": c.url, "mode": c.mode, "compte": c.compte, "secret_defini": bool(c.secret_chiffre),
+        "session_ouverte": bool(c.session_chiffree), "version": c.version,
+        "dernier_essai": _iso(c.dernier_essai), "dernier_etat": c.dernier_etat}}
+
+
+def etat_de(e: Exception) -> str:
+    if isinstance(e, client.SeedMoverInjoignable):
+        return "injoignable"
+    if isinstance(e, client.IdentifiantsRefuses):
+        return "refuse"
+    if isinstance(e, client.TropDeConnexions):
+        return "trop_de_connexions"
+    return f"erreur : {e}"
+
+
+@router.get("/reglages")
+async def lire_reglages(db: AsyncSession = Depends(get_db)) -> dict:
+    return _reglages_dict(await reglages.connecteur(db))
+
+
+@router.put("/reglages")
+async def regler(body: ReglagesIn, db: AsyncSession = Depends(get_db)) -> dict:
+    nouveau = (body.secret or "").strip()
+    if nouveau and (not nouveau.isascii() or not nouveau.isprintable()):
+        raise HTTPException(400, "Secret illisible : recopie-le.")
+    compte = (body.compte or "").strip() or None
+    if body.mode == "compte" and not compte:
+        raise HTTPException(400, "Saisis le nom du compte SeedMover.")
+    try:
+        url = client.lire_url(body.url)
+        await client.verifier_adresse(url)
+    except client.ErreurSeedMover as e:
+        raise HTTPException(400, str(e)) from e
+    c = await reglages.connecteur(db)
+    if not nouveau:
+        if c is None or not c.secret_chiffre:
+            raise HTTPException(400, "Saisis le mot de passe (ou le jeton) de SeedMover.")
+        if c.url != url or c.mode != body.mode or (c.compte or None) != compte:
+            raise HTTPException(400, "Adresse, mode ou compte changé : ressaisis le secret, l'ancien n'est pas "
+                                     "envoyé ailleurs.")
+    if c is None:
+        c = SeedmoverConnecteur(url=url)
+        db.add(c)
+    c.url, c.mode, c.compte = url, body.mode, compte if body.mode == "compte" else None
+    if nouveau:
+        c.secret_chiffre = crypto.encrypt(nouveau)
+    reglages.oublier_session(c)                 # nouveaux réglages : la session suivante est rouverte
+    c.dernier_etat = c.dernier_essai = c.version = None
+    await db.commit()
+    return _reglages_dict(c)
+
+
+@router.delete("/reglages")
+async def oublier(db: AsyncSession = Depends(get_db)) -> dict:
+    """Oublie l'adresse, le compte, le secret et la session. Rien n'est touché dans SeedMover."""
+    c = await reglages.connecteur(db)
+    if c is not None:
+        await db.delete(c)
+        await db.commit()
+    return {"supprime": c is not None}
+
+
+@router.post("/reglages/tester")
+async def tester(db: AsyncSession = Depends(get_db)) -> dict:
+    c = await reglages.connecteur(db)
+    if c is None:
+        raise HTTPException(409, _PAS_REGLE)
+    c.dernier_essai = datetime.now(timezone.utc)
+    try:
+        async with reglages.ouvrir(db, c) as sm:
+            c.version = await sm.version()
+        ok, c.dernier_etat = True, "ok"
+        message = f"Connexion réussie : SeedMover {c.version}."
+    except client.ErreurSeedMover as e:
+        ok, c.dernier_etat, message = False, etat_de(e), str(e)
+        if isinstance(e, client.IdentifiantsRefuses):
+            reglages.oublier_session(c)
+        log.info("SeedMover : essai de connexion échoué", etat=c.dernier_etat.split(" :")[0])
+    await db.commit()
+    return {"ok": ok, "message": message, **_reglages_dict(c)}

@@ -54,6 +54,7 @@ from models.fait_document import FaitDocument  # noqa: E402 — faits extraits p
 from models.fusion import FusionFiche  # noqa: E402 — journal de la fusion home → homes (plan partages, étape 5)
 from models.regroupement import Regroupement  # noqa: E402 — regroupements de documents (déclare la table `regroupements`)
 from models.plaud import PlaudAction, PlaudConnecteur, PlaudEnregistrement  # noqa: E402 — enregistrements PLAUD (OpenPlaud)
+from models.telechargements import SeedmoverConnecteur  # noqa: E402 — SeedMover piloté par Matothèque
 from models.remarkable import RemarkableAppareil, RemarkableNote, RemarkablePage  # noqa: E402 — notes manuscrites (plan reMarkable)
 from models.schema_migration import SchemaMigration  # noqa: E402 — registre des migrations de schéma (backend/migrations)
 
@@ -141,6 +142,7 @@ __all__ = [
     "PlanSaga",
     "Regroupement",
     "PlaudAction", "PlaudConnecteur", "PlaudEnregistrement",
+    "SeedmoverConnecteur",
     "RemarkableAppareil", "RemarkableNote", "RemarkablePage",
     "SchemaMigration",
     "DepotDocEtat",
