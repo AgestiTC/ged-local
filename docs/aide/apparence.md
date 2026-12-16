@@ -49,8 +49,9 @@ pas si vous avez fixé un thème ou modifié des périodes.
 
 - **Guirlande qui pend sous la barre** : sapin et boules à Noël, citrouilles, œufs, fanions… Elle laisse
   passer les clics et ne se montre pas sur téléphone.
-- **Neige à Noël, confettis au Jour de l'an et à Mardi gras** : désactivé par défaut. Quand c'est coché, ça
-  tombe aussi dans la barre elle-même.
+- **Neige à Noël, confettis au Jour de l'an et à Mardi gras** : désactivé par défaut. Quand c'est coché, ils
+  tombent dans la barre du haut, et seulement là : jamais par-dessus les pages. Avec le menu sur le côté,
+  il n'y a donc ni neige ni confettis.
 - **Scènes animées dans la barre** : de temps en temps, une petite scène de la fête passe dans la barre :
   - Noël : le Père Noël sur son traîneau, ou une bataille de boules de neige ;
   - Jour de l'an : un feu d'artifice ;

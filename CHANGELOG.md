@@ -6,6 +6,18 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.343.1] — 2026-12-16 — La neige reste dans la barre
+
+### Modifié
+- **La neige et les confettis tombent seulement dans la barre du haut**, plus par-dessus toutes les pages. Le
+  réglage s'intitule désormais « Neige à Noël, confettis au Jour de l'an et à Mardi gras, dans la barre du
+  haut ».
+
+### Refus assumés
+- Avec le menu sur le côté (pas de barre du haut), il n'y a plus ni neige ni confettis.
+
+---
+
 ## [v1.343.0] — 2026-12-16 — Une scène pour chaque fête
 
 ### Ajouté
