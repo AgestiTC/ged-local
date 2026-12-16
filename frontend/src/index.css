@@ -200,6 +200,20 @@
   0%, 100% { opacity: 1; transform: translate(0, 0) rotate(0deg); }
   50%  { opacity: .55; transform: translate(-3px, 3px) rotate(180deg); }
 }
+/* Épiphanie : l'étoile des rois mages scintille. */
+.scene-etoile { transform-box: fill-box; transform-origin: center; animation: scene-etoile 1.4s ease-in-out infinite; }
+@keyframes scene-etoile {
+  0%, 100% { opacity: 1; transform: scale(1) rotate(0deg); }
+  50%  { opacity: .7; transform: scale(.82) rotate(18deg); }
+}
+/* Chandeleur : la crêpe saute, se retourne (scaleY négatif) et retombe dans la poêle. */
+.scene-crepe { transform-box: fill-box; transform-origin: center; animation: scene-crepe 1.6s ease-in-out infinite; }
+@keyframes scene-crepe {
+  0%, 15%, 100% { transform: translateY(0) scaleY(1); }
+  45%  { transform: translateY(-18px) scaleY(-1); }
+  75%  { transform: translateY(0) scaleY(1); }
+  82%  { transform: translateY(-2px) scaleY(1); }
+}
 @media (prefers-reduced-motion: reduce) {
   .particules { display: none; }
   .scene-barre { display: none; }
