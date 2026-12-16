@@ -6,6 +6,28 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.345.0] — 2026-12-16 — Envoyer un résultat au client torrent
+
+### Ajouté
+- **Téléchargements › Recherche › Envoyer** : chaque résultat s'envoie au client torrent de lycostorrent
+  (choix du client, catégorie facultative). Le téléchargement sort sur Internet : Matothèque le demande
+  d'abord. La ligne affiche ensuite « Envoyé à … ».
+- Le lien de téléchargement ne passe jamais par le navigateur : Matothèque relit le résultat chez
+  lycostorrent et le transmet elle-même (un lien d'indexeur peut contenir sa clé d'API).
+
+### Refus assumés
+- Une recherche de plus de 15 minutes a expiré chez lycostorrent : il faut la relancer avant d'envoyer.
+- Si lycostorrent ne répond pas à temps pendant un envoi, l'écran dit que l'envoi a **peut-être** abouti :
+  vérifier le client torrent avant de réessayer, pour éviter un doublon.
+- Nouveautés, Découvrir et Veille ne sont pas encore là : lycostorrent ne les ouvre pas encore à la clé
+  d'API de Matothèque.
+
+### Étapes applicatives (Thomas)
+- Aucune nouvelle : celles de la v1.344.0 suffisent (clé `LYCO_API_KEY`, réglage dans Paramètres). Au moins
+  un client torrent doit être configuré et activé dans lycostorrent.
+
+---
+
 ## [v1.344.0] — 2026-12-16 — Chercher un film ou une série depuis Matothèque
 
 ### Ajouté

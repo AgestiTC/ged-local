@@ -107,6 +107,15 @@ masqué (D7), « déjà possédé » d'après l'index Plex de Matothèque (D6).
 Envoi au client torrent sur clic ; Nouveautés et Découvrir ; Veille avec propositions à valider, envoi
 automatique coupé par défaut (D4).
 
+- **7a — Envoi : fait (16/12/2026, v1.345.0).** `POST /api/medias/envoi {cle, guid, client_id, categorie?}` :
+  le serveur relit la recherche chez lycostorrent, retrouve le résultat par `guid`, refuse l'adulte, puis
+  appelle `POST /api/lyco/download`. Le lien (magnet ou adresse d'indexeur) ne passe jamais par le navigateur.
+  Confirmation Internet (D3) avant l'envoi. Une recherche de plus de 15 min a expiré chez lycostorrent (410).
+- **7b — Nouveautés, Découvrir, Veille : bloqué côté lycostorrent.** Leurs routes
+  (`/api/lyco/latest/…`, `/api/lyco/discover/…`, `/veille/…`) n'acceptent que la session navigateur
+  (`@login_required`), pas la clé d'API. À demander à la session lycostorrent (via Thomas) : les ouvrir en
+  `api_or_token`, et pour la Veille ajouter des routes JSON de lecture des propositions et de validation.
+
 ### Étape 8 — Recette et aide
 Pile jetable avec faux SeedMover et faux lycostorrent ; aide `docs/aide/telechargements.md` à publier au
 wiki. Essai réel par Thomas sur ses deux applis.
