@@ -31,21 +31,22 @@ def faux(monkeypatch):
 
 def test_noms_uniques_et_ordre_historique():
     noms = [p.nom for p in PLANIFICATEURS]
-    assert len(noms) == len(set(noms)) == 16
+    assert len(noms) == len(set(noms)) == 17
     assert noms[:7] == ["sauvegarde", "synchro", "prewarm", "notifications", "echeances", "matryoshka", "requetes"]
-    assert noms[-6:] == ["mail.releve", "contacts.synchro", "agenda.synchro", "taches.synchro", "remarkable", "plaud"]
+    assert noms[-7:] == ["mail.releve", "contacts.synchro", "agenda.synchro", "taches.synchro", "remarkable", "plaud",
+                         "seedmover"]
     assert [p.nom for p in PLANIFICATEURS if p.apres] == ["requetes"]
 
 
-async def test_sans_handler_sept_taches(faux):
+async def test_sans_handler_huit_taches(faux):
     taches = scheduler.lancer(set())
     try:
-        assert len(taches) == 7 and "inventaire" not in taches
+        assert len(taches) == 8 and "inventaire" not in taches and "seedmover" in taches
     finally:
         await scheduler.arreter(taches)
 
 
-async def test_avec_tous_les_handlers_seize_taches(faux):
+async def test_avec_tous_les_handlers_dix_sept_taches(faux):
     taches = scheduler.lancer(HANDLERS_TOUS)
     try:
         assert list(taches) == [p.nom for p in PLANIFICATEURS]
@@ -62,11 +63,11 @@ async def test_requetes_recoit_la_tache_matryoshka(faux):
         await scheduler.arreter(taches)
 
 
-async def test_arreter_annule_les_quinze(faux):
+async def test_arreter_annule_les_dix_sept(faux):
     taches = scheduler.lancer(HANDLERS_TOUS)
     liste = list(taches.values())
     await scheduler.arreter(taches)
-    assert len(liste) == 16 and all(t.cancelled() for t in liste) and not taches
+    assert len(liste) == 17 and all(t.cancelled() for t in liste) and not taches
 
 
 async def test_une_tache_deja_en_echec_n_empeche_pas_l_annulation_des_autres(faux):
