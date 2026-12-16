@@ -6,6 +6,16 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.341.0] — 2026-12-16 — Un feu d'artifice pour le Jour de l'an
+
+### Ajouté
+- **Au Jour de l'an, un feu d'artifice éclate de temps en temps dans la barre** : trois fusées montent l'une
+  après l'autre et s'ouvrent en gerbes rose, bleue et verte, piquées d'or. Comme les autres scènes : à un
+  moment tiré au hasard, sans gêner les clics, réglage « Scènes animées dans la barre » dans Paramètres ›
+  Apparence, et rien ne bouge si l'ordinateur demande de réduire les animations.
+
+---
+
 ## [v1.340.1] — 2026-12-16 — Des scènes plus légères à animer
 
 ### Corrigé

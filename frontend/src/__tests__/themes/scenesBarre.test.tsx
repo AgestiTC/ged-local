@@ -121,7 +121,7 @@ describe('lancement', () => {
   })
 
   it('les autres thèmes décorés ont leur scène', async () => {
-    for (const t of ['halloween', 'paques', 'ete']) {
+    for (const t of ['halloween', 'paques', 'ete', 'nouvel-an']) {
       expect(SCENES[t]?.length, t).toBeGreaterThan(0)
     }
     await rendre({ theme: 'halloween' })
@@ -243,5 +243,29 @@ describe('animation composée par le navigateur (pas de recalcul de mise en page
     expect(images).toMatch(/translateX\(-180px\)/)
     expect(images).toMatch(/translateX\(100%\)/)
     expect(images).not.toMatch(/\bleft\s*:/)
+  })
+})
+
+describe('Jour de l’an', () => {
+  it('un feu d’artifice, ponctuel, qui éclate en gerbes de couleur', async () => {
+    const feu = SCENES['nouvel-an']?.find(sc => sc.id === 'feu-d-artifice')
+    expect(feu?.mode).toBe('ponctuelle')
+    const html = renderToStaticMarkup(<>{feu!.rendu}</>)
+    expect((html.match(/scene-gerbe/g) ?? []).length).toBeGreaterThanOrEqual(3)
+    expect(html).toContain('scene-fusee')
+    await rendre({ theme: 'nouvel-an' })
+    await avancer(LANCE())
+    expect(scene()!.getAttribute('data-scene')).toBe('feu-d-artifice')
+  })
+
+  it('index.css : les gerbes et les fusées animent transform et opacity seulement', async () => {
+    const { readFileSync } = await import('node:fs')
+    const { resolve } = await import('node:path')
+    const css = readFileSync(resolve(__dirname, '../../index.css'), 'utf-8')
+    for (const nom of ['scene-gerbe', 'scene-fusee']) {
+      const images = css.match(new RegExp(`@keyframes ${nom}\\s*\\{[^@]*?\\}\\s*\\}`))?.[0] ?? ''
+      expect(images, nom).toMatch(/transform/)
+      expect(images, nom).not.toMatch(/\b(left|top|width|height)\s*:/)
+    }
   })
 })
