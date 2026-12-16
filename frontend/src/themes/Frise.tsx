@@ -314,7 +314,7 @@ export function Particules({ theme, zone = 'ecran' }: { theme: string; zone?: 'e
         const gauche = (i * 37) % 100
         const duree = barre ? 8 + ((i * 7) % 5) : 9 + ((i * 7) % 8)
         const retard = -((i * 13) % 17)
-        const taille = type === 'neige' ? 4 + (i % 4) : 6
+        const taille = type === 'neige' ? (barre ? 6 : 4) + (i % 4) : 6
         return (
           <span key={i} className={`particule particule-${type}${barre ? ' particule-barre' : ''}`} style={{
             left: `${gauche}%`, width: taille, height: type === 'neige' ? taille : taille * 0.5,

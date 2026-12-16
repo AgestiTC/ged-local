@@ -349,3 +349,18 @@ describe('neige dans la barre : chute lente', () => {
     expect(new Set(durees).size).toBeGreaterThan(2)
   })
 })
+
+describe('neige dans la barre : flocons un peu plus gros', () => {
+  it('chaque flocon fait 6 à 9 px, de tailles variées ; les confettis ne changent pas', () => {
+    const html = renderToStaticMarkup(<Particules theme="noel" zone="barre" />)
+    const tailles = [...html.matchAll(/width:\s*([\d.]+)px/g)].map(m => Number(m[1]))
+    expect(tailles.length).toBeGreaterThan(0)
+    for (const t of tailles) {
+      expect(t).toBeGreaterThanOrEqual(6)
+      expect(t).toBeLessThanOrEqual(9)
+    }
+    expect(new Set(tailles).size).toBeGreaterThan(2)
+    const confettis = renderToStaticMarkup(<Particules theme="nouvel-an" zone="barre" />)
+    for (const m of confettis.matchAll(/width:\s*([\d.]+)px/g)) expect(Number(m[1])).toBe(6)
+  })
+})
