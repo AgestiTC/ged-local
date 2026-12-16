@@ -4,7 +4,7 @@
  * dont elle a besoin dans `ctx`, et la page lui donne `nav` (ouverture, recherche, section active).
  */
 import { useState } from 'react'
-import { AlertTriangle, Bell, BookOpen, Bot, ChevronLeft, Database, CalendarDays, Inbox, Send, FileText, Globe, HardDrive, Landmark, MessageSquare, Cast, FileSignature, Search, ShieldCheck, UserRound, type LucideIcon, Fingerprint, KeyRound, Mic, Tablet, Users, SquareTerminal, Palette } from 'lucide-react'
+import { AlertTriangle, Bell, BookOpen, Bot, ChevronLeft, Database, CalendarDays, Inbox, Send, FileText, Globe, HardDrive, Landmark, MessageSquare, Cast, FileSignature, Search, ShieldCheck, UserRound, type LucideIcon, Fingerprint, KeyRound, Mic, Tablet, Users, SquareTerminal, Palette, Download } from 'lucide-react'
 import { PromptsSysteme } from '../components/settings/PromptsSysteme'
 import { clsx } from 'clsx'
 import { ConfirmationSortieInternet } from '../components/common/ConfirmationSortieInternet'
@@ -38,6 +38,7 @@ import HuggingFaceSection from '../components/settings/HuggingFaceSection'
 import AdministrationLiens from '../components/settings/AdministrationLiens'
 import RemarkableTablette from '../components/settings/RemarkableTablette'
 import PlaudReglages from '../components/settings/PlaudReglages'
+import TelechargementsReglages from '../components/settings/TelechargementsReglages'
 import LogsHistorique from '../components/settings/LogsHistorique'
 import AProposSection from '../components/settings/AProposSection'
 
@@ -67,6 +68,8 @@ const SETTINGS_SECTIONS: { id: string; groupe: ThemeParametres; title: string; I
     mots: 'tablette note manuscrite carnet ssh wifi synchroniser transcription écriture' },
   { id: 'set-plaud', groupe: 'integrations',       title: 'PLAUD — enregistrements',          Icon: Mic,           color: 'text-rose-600',
     mots: 'openplaud réunion enregistreur dictaphone transcription audio clé api synchroniser' },
+  { id: 'set-telechargements', groupe: 'integrations', title: 'Téléchargements — SeedMover',  Icon: Download,      color: 'text-indigo-600',
+    mots: 'seedmover seedbox transfert torrent nas file compte mot de passe' },
   { id: 'set-admin', groupe: 'integrations',       title: 'Administration — liens',           Icon: Landmark,      color: 'text-blue-600' },
   { id: 'set-maison', groupe: 'personnel',      title: 'Maison — diffusion',               Icon: Cast,          color: 'text-sky-600',
     mots: 'home assistant enceinte haut-parleur podcast diffuser cast media_player' },
@@ -260,6 +263,10 @@ export default function SettingsPage() {
 
       <CollapsibleSection {...secProps('set-plaud')} id="set-plaud" icon={<Mic size={16} className="text-rose-600" />} title="PLAUD — enregistrements">
         {active === 'set-plaud' && <div className="pt-1"><PlaudReglages /></div>}
+      </CollapsibleSection>
+
+      <CollapsibleSection {...secProps('set-telechargements')} id="set-telechargements" icon={<Download size={16} className="text-indigo-600" />} title="Téléchargements — SeedMover">
+        {active === 'set-telechargements' && <div className="pt-1"><TelechargementsReglages /></div>}
       </CollapsibleSection>
 
       <AdministrationLiens ctx={ctx} nav={nav} />
