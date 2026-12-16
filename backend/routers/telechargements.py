@@ -11,6 +11,9 @@ Matothèque cliente de SeedMover (plan docs/plan-integration-lycostorrent-seedmo
   PUT            /telechargements/regles/{id}/active
   POST           /telechargements/regles/{id}/essai   essai à blanc (SeedMover liste la seedbox : confirmé à l'écran)
   POST           /telechargements/regles/{id}/lancer  lancer maintenant (idem)
+  GET            /telechargements/regles/options   connexions, rangements, destinations du plan de classement (D5)
+  POST           /telechargements/regles           créer une règle (arrêtée)
+  PUT/DELETE     /telechargements/regles/{id}      la modifier, la supprimer
 """
 from __future__ import annotations
 
@@ -25,7 +28,7 @@ from database import get_db
 from logger import get_logger
 from models.telechargements import SeedmoverConnecteur
 from services import crypto
-from services.telechargements import actions, client, lecture, reglages
+from services.telechargements import actions, client, lecture, reglages, regles
 
 log = get_logger(__name__)
 router = APIRouter(prefix="/telechargements")
@@ -204,3 +207,52 @@ async def essai(regle: int, db: AsyncSession = Depends(get_db)) -> dict:
 @router.post("/regles/{regle}/lancer")
 async def lancer(regle: int, db: AsyncSession = Depends(get_db)) -> dict:
     return await _agir(db, "lancer", lambda sm: actions.lancer(sm, regle))
+
+
+class RegleIn(BaseModel):
+    nom: str = Field(min_length=1, max_length=200)
+    source_conn: str = Field(min_length=1, max_length=100)
+    sous_dossier: str | None = Field(default=None, max_length=300)
+    filtre: str | None = Field(default=None, max_length=300)
+    dest_conn: str = Field(min_length=1, max_length=100)
+    noeud_id: int
+    strategie: str = Field(default="flat", min_length=1, max_length=50)
+    si_existe: Literal["skip", "overwrite", "newer", "rename"] = "skip"
+
+
+@router.get("/regles/options")
+async def options_regles(db: AsyncSession = Depends(get_db)) -> dict:
+    return await _agir(db, "options_regles", lambda sm: regles.options(db, sm))
+
+
+async def _corps(db: AsyncSession, sm: client.ClientSeedMover, body: RegleIn) -> dict:
+    try:
+        return await regles.corps_seedmover(db, sm, body)
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
+
+
+@router.post("/regles")
+async def creer_regle(body: RegleIn, db: AsyncSession = Depends(get_db)) -> dict:
+    async def faire(sm):
+        corps = {**await _corps(db, sm, body), "enabled": False}     # arrêtée : essai à blanc d'abord
+        r = await sm.appeler("POST", "/api/auto-download/rules", json=corps)
+        return {"id": int((r or {}).get("id") or 0), "active": False}
+    return await _agir(db, "regle_creee", faire)
+
+
+@router.put("/regles/{regle}")
+async def modifier_regle(regle: int, body: RegleIn, db: AsyncSession = Depends(get_db)) -> dict:
+    async def faire(sm):
+        r = await sm.appeler("PUT", f"/api/auto-download/rules/{regle}", json=await _corps(db, sm, body))
+        return {"id": regle, "active": bool((r or {}).get("enabled"))}
+    return await _agir(db, "regle_modifiee", faire)
+
+
+@router.delete("/regles/{regle}")
+async def supprimer_regle(regle: int, db: AsyncSession = Depends(get_db)) -> dict:
+    """SeedMover oublie aussi la liste de ce que la règle a déjà récupéré ; rien n'est effacé sur le NAS."""
+    async def faire(sm):
+        await sm.appeler("DELETE", f"/api/auto-download/rules/{regle}")
+        return {"id": regle, "supprimee": True}
+    return await _agir(db, "regle_supprimee", faire)

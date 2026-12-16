@@ -62,6 +62,12 @@ def _regle(r: dict, noms: dict[str, str]) -> dict:
                        f"{_texte(r.get('dest_root'), 300) or '/'}",
         "si_existe": _texte(r.get("on_existing"), 20),
         "deja_vus": _entier(r.get("seen_count")),
+        # Les valeurs brutes, pour modifier la règle.
+        "source_conn": _texte(r.get("source_conn"), 100),
+        "sous_dossier": _texte(r.get("source_subfolder"), 300),
+        "dest_conn": _texte(r.get("dest_conn"), 100),
+        "dest_root": _texte(r.get("dest_root"), 300),
+        "strategie": _texte(r.get("strategy"), 50),
     }
 
 

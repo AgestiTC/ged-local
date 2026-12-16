@@ -60,7 +60,9 @@ async def test_etat_lu_et_remis_en_forme(api, faux):
                                   "destination": "NAS", "octets_faits": 50, "octets_total": 200}
     assert r["historique"][0]["erreur"] == "disque plein"
     assert r["regles"] == [{"id": 1, "nom": "Films", "active": True, "source": "Seedbox › films", "filtre": ".*",
-                            "destination": "NAS › /Films", "si_existe": "skip", "deja_vus": 3}]
+                            "destination": "NAS › /Films", "si_existe": "skip", "deja_vus": 3,
+                            "source_conn": "sb", "sous_dossier": "films", "dest_conn": "nas", "dest_root": "/Films",
+                            "strategie": "flat"}]
     # Rien de `extra` (hôte, compte de la seedbox) ne sort de Matothèque.
     assert "hote-fictif" not in str(r) and "compte-fictif" not in str(r)
     assert faux.connexions == 1

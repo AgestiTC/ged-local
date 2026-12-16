@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import clsx from 'clsx'
-import { Download, ExternalLink, FlaskConical, Loader2, Pause, Play, Rocket, Settings, X } from 'lucide-react'
+import { Download, ExternalLink, FlaskConical, Loader2, Pause, Pencil, Play, Plus, Rocket, Settings, X } from 'lucide-react'
 import { extractApiError } from '../api'
 import {
   lireEtatTelechargements, seedmoverActions, type EssaiABlanc, type EtatTelechargements, type RegleRecuperation, type Transfert,
@@ -17,6 +17,7 @@ import { useToast } from '../components/common/Toast'
 import { confirmerTexte } from '../components/common/Confirmation'
 import { ConfirmationSortieInternet } from '../components/common/ConfirmationSortieInternet'
 import Interrupteur from '../components/common/Interrupteur'
+import FormulaireRegle from '../components/telechargements/FormulaireRegle'
 
 const REGLAGE = '/settings?section=set-telechargements'
 
@@ -44,10 +45,13 @@ function Pastille({ statut }: { statut: string }) {
   return <span className={clsx('text-[11px] px-1.5 py-0.5 rounded font-medium whitespace-nowrap', s.cls)}>{s.libelle}</span>
 }
 
-function Bloc({ titre, nombre, children }: { titre: string; nombre?: number; children: ReactNode }) {
+function Bloc({ titre, nombre, action, children }: { titre: string; nombre?: number; action?: ReactNode; children: ReactNode }) {
   return (
     <section className="bg-white rounded-xl border border-gray-200 p-3 sm:p-4">
-      <h2 className="text-sm font-semibold text-gray-800 mb-2">{titre}{nombre !== undefined && <span className="ml-1.5 text-gray-400 font-normal">{nombre}</span>}</h2>
+      <div className="flex items-center justify-between gap-2 mb-2">
+        <h2 className="text-sm font-semibold text-gray-800">{titre}{nombre !== undefined && <span className="ml-1.5 text-gray-400 font-normal">{nombre}</span>}</h2>
+        {action}
+      </div>
       {children}
     </section>
   )
@@ -91,6 +95,8 @@ export default function TelechargementsPage() {
   const [occupe, setOccupe] = useState<string | null>(null)       // clé de l'action en cours
   const [aConfirmer, setAConfirmer] = useState<{ regle: RegleRecuperation; quoi: 'essai' | 'lancer' } | null>(null)
   const [essais, setEssais] = useState<Record<number, EssaiABlanc>>({})
+  /** undefined = fermé, null = nouvelle règle. */
+  const [edition, setEdition] = useState<RegleRecuperation | null | undefined>(undefined)
 
   const charger = useCallback(async () => {
     try {
@@ -170,7 +176,9 @@ export default function TelechargementsPage() {
               onAnnuler={etat?.erreur ? undefined : () => void annuler(t)} />)}</ul>
               : <p className="text-sm text-gray-400">Rien en cours.</p>}
           </Bloc>
-          <Bloc titre="Règles de récupération" nombre={d.regles?.length ?? 0}>
+          <Bloc titre="Règles de récupération" nombre={d.regles?.length ?? 0}
+            action={!etat?.erreur && <button type="button" onClick={() => setEdition(null)} disabled={occupe !== null}
+              className="flex items-center gap-1 text-xs px-2 py-1 rounded-md border border-gray-200 hover:bg-gray-50 disabled:opacity-50"><Plus size={12} /> Nouvelle règle</button>}>
             {d.regles?.length ? (
               <ul>{d.regles.map(r => (
                 <li key={r.id} className="py-2 border-b border-gray-100 last:border-0">
@@ -188,6 +196,8 @@ export default function TelechargementsPage() {
                   </div>
                   <div className="flex flex-wrap items-center gap-2 mt-1">
                     <span className="text-xs text-gray-400 mr-auto">{r.deja_vus} élément{r.deja_vus > 1 ? 's' : ''} déjà récupéré{r.deja_vus > 1 ? 's' : ''}</span>
+                    <button type="button" disabled={occupe !== null || !!etat?.erreur} onClick={() => setEdition(r)} aria-label={`Modifier la règle ${r.nom}`}
+                      className="flex items-center gap-1 text-xs px-2 py-1 rounded-md border border-gray-200 hover:bg-gray-50 disabled:opacity-50"><Pencil size={12} /> Modifier</button>
                     <button type="button" disabled={occupe !== null || !!etat?.erreur} onClick={() => setAConfirmer({ regle: r, quoi: 'essai' })}
                       className="flex items-center gap-1 text-xs px-2 py-1 rounded-md border border-gray-200 hover:bg-gray-50 disabled:opacity-50">
                       {occupe === `essai-${r.id}` ? <Loader2 size={12} className="animate-spin" /> : <FlaskConical size={12} />} Essai à blanc</button>
@@ -209,6 +219,11 @@ export default function TelechargementsPage() {
                 {c.nom} <span className="text-gray-400">· {c.type}{c.lecture_seule ? ' · lecture seule' : ''}</span></li>))}</ul>
           </Bloc>
         </div>
+      )}
+
+      {edition !== undefined && (
+        <FormulaireRegle regle={edition} onFermer={() => setEdition(undefined)}
+          onFait={() => { setEdition(undefined); void charger() }} />
       )}
 
       {aConfirmer && (

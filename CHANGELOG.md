@@ -6,6 +6,27 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.338.0] — 2026-12-16 — Piloter SeedMover depuis Matothèque
+
+### Ajouté
+- **Page Téléchargements : agir sans ouvrir SeedMover.**
+  - Mettre la file en pause ou la reprendre ; annuler un transfert (avec confirmation : ce qui est déjà copié reste).
+  - Mettre une règle en marche ou l'arrêter d'un interrupteur.
+  - **Essai à blanc** : ce que la règle prendrait aujourd'hui et où chaque élément irait, sans rien copier.
+  - **Lancer maintenant** : bilan « N ajoutés à la file sur M trouvés ».
+- **Créer, modifier et supprimer une règle.** La destination ne se tape plus : elle se choisit parmi les
+  dossiers du **plan de classement** du Rangement visibles depuis la connexion de SeedMover choisie, et
+  Matothèque calcule le chemin. Une règle créée part **arrêtée**, pour passer d'abord par l'essai à blanc.
+
+### Refus assumés
+- L'essai à blanc et « Lancer maintenant » font lister la seedbox par SeedMover : ils passent par la fenêtre
+  de sortie internet de Matothèque, comme toute action qui sort.
+- Un dossier du plan n'est proposé que si la racine de la connexion de SeedMover le montre vraiment (racine
+  « / », « /volume1 » ou le partage lui-même) : Matothèque ne devine pas un montage.
+- Supprimer une règle fait oublier à SeedMover ce qu'elle a déjà récupéré ; rien n'est effacé sur le NAS.
+
+---
+
 ## [v1.337.0] — 2026-12-16 — Les téléchargements de SeedMover dans Matothèque
 
 ### Ajouté
