@@ -1,8 +1,9 @@
 # Choisir l'apparence de Matothèque
 
-Matothèque se décore au fil de l'année : un thème de couleurs et une petite frise sous la barre du haut
-pour Noël, le Jour de l'an, l'Épiphanie, la Chandeleur, Mardi gras, Pâques, l'été, la rentrée et Halloween.
-Le reste du temps, elle garde son bleu habituel.
+Matothèque se décore au fil de l'année pour Noël, le Jour de l'an, l'Épiphanie, la Chandeleur, Mardi gras,
+Pâques, l'été, la rentrée et Halloween : la barre du haut prend les couleurs de la fête, une guirlande pend
+sous elle, et de temps en temps une petite scène la traverse (le Père Noël sur son traîneau, une bataille de
+boules de neige…). Le reste du temps, Matothèque garde son bleu habituel.
 
 Chacun règle son apparence : vos choix vous suivent d'un ordinateur à l'autre, sans changer ceux des autres.
 
