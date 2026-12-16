@@ -22,7 +22,7 @@ let racine: Root
 beforeEach(() => { hote = document.createElement('div'); document.body.appendChild(hote); racine = createRoot(hote) })
 afterEach(() => { act(() => racine.unmount()); hote.remove() })
 
-describe('menu du compte sur téléphone', () => {
+describe('menu du compte', () => {
   const deconnecter = vi.fn(async () => {})
   beforeEach(() => {
     useAuthStore.setState({
@@ -31,16 +31,22 @@ describe('menu du compte sur téléphone', () => {
     } as never)
   })
   const icone = () => hote.querySelector<HTMLButtonElement>('button[aria-label="Mon compte : Camille Fictif"]')!
-  const entree = (t: string) => Array.from(hote.querySelectorAll<HTMLElement>('.sm\\:hidden button, .sm\\:hidden a'))
+  const entree = (t: string) => Array.from(hote.querySelectorAll<HTMLElement>('[role="menuitem"]'))
     .find(e => e.textContent?.includes(t))
 
-  it('replie thème, clés d\'accès et déconnexion derrière une icône', async () => {
+  it('un seul bouton : thème, apparence, menu, clés d\'accès et déconnexion dans le menu', async () => {
     await act(async () => { racine.render(<MemoryRouter><MenuUtilisateur /></MemoryRouter>) })
+    expect(icone().textContent).toContain('C')                       // l'initiale
     expect(entree('Se déconnecter')).toBeUndefined()
     await act(async () => { icone().click() })
     expect(icone().getAttribute('aria-expanded')).toBe('true')
     expect(entree('Thème')).toBeTruthy()
+    expect(entree('Apparence')?.getAttribute('href')).toBe('/apparence')
+    expect(entree('Menu à gauche')).toBeTruthy()
     expect(entree("Mes clés d'accès")?.getAttribute('href')).toBe('/cles-acces')
+    await act(async () => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })) })
+    expect(icone().getAttribute('aria-expanded')).toBe('false')
+    await act(async () => { icone().click() })
     await act(async () => { entree('Se déconnecter')!.click() })
     expect(deconnecter).toHaveBeenCalledOnce()
   })

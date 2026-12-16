@@ -17,6 +17,7 @@ import BoutonMails from './BoutonMails'
 import BoutonBriefing from './BoutonBriefing'
 import NotificationsBell from './NotificationsBell'
 import MenuUtilisateur from './MenuUtilisateur'
+import VoyantServices, { type EtatService } from './VoyantServices'
 import BoutonIaDestination from '../ia/BoutonIaDestination'
 import { useAuthStore } from '../../stores/authStore'
 import { estAdmin, estEnfant } from '../../utils/acces'
@@ -30,29 +31,7 @@ interface ServiceStatus {
   transcription: boolean | null
 }
 
-// Voyant : 🟢 ok · 🟠 occupé (joignable mais lent) · 🔴 injoignable (éteint) ·
-// ⚪ inconnu (la passerelle ne sait pas, ou ne répond pas : ce n'est PAS une panne de l'IA).
-function StatusDot({ ok, etat, libelle }: { ok?: boolean | null; etat?: string | null; libelle?: string | null }) {
-  const s: string | null = etat ?? (ok === null || ok === undefined ? null : ok ? 'ok' : 'down')
-  const cls = s === 'ok' ? 'bg-green-400' : s === 'busy' ? 'bg-amber-400'
-    : s === null || s === 'inconnu' ? 'bg-gray-300' : 'bg-red-400'
-  const title = libelle || (s === 'ok' ? 'Disponible' : s === 'busy' ? 'Occupé' : s === null ? '…'
-    : s === 'inconnu' ? 'État inconnu' : 'Indisponible')
-  return <span className={`w-2 h-2 rounded-full inline-block ${cls}`} title={title} />
-}
-
-/** Un service : pastille + nom. Sous `lg`, seuls ceux qui ont un souci s'affichent — la place manque, et
- *  quatre pastilles vertes sans nom n'apprennent rien. */
-function Voyant({ nom, titre, ok, etat, libelle }: {
-  nom: string; titre?: string; ok?: boolean | null; etat?: string | null; libelle?: string | null
-}) {
-  const souci = ok === false || etat === 'down' || etat === 'busy'
-  return (
-    <span className={clsx('items-center gap-1.5', souci ? 'flex' : 'hidden lg:flex')} title={titre ?? nom}>
-      <StatusDot ok={ok} etat={etat} libelle={libelle} /> <span>{nom}</span>
-    </span>
-  )
-}
+const etatDe = (ok: boolean | null): EtatService => (ok === null ? null : ok ? 'ok' : 'down')
 
 /** Bascule clair / sombre (soleil ↔ lune). */
 function ThemeToggle() {
@@ -135,11 +114,11 @@ export default function Header({ onBurger, integre = false }: { onBurger?: () =>
           <Menu size={18} />
         </button>
         <button type="button" onClick={() => navigate(-1)} title="Précédent"
-          className={clsx('hidden sm:block', integre && 'md:hidden xl:block', 'p-1.5 text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded-md')}>
+          className={clsx('hidden sm:block', integre && 'md:hidden', 'p-1.5 text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded-md')}>
           <ChevronLeft size={16} />
         </button>
         <button type="button" onClick={() => navigate(1)} title="Suivant"
-          className={clsx('hidden sm:block', integre && 'md:hidden xl:block', 'p-1.5 text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded-md')}>
+          className={clsx('hidden sm:block', integre && 'md:hidden', 'p-1.5 text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded-md')}>
           <ChevronRight size={16} />
         </button>
       </div>
@@ -152,11 +131,11 @@ export default function Header({ onBurger, integre = false }: { onBurger?: () =>
         {/* Rafraîchir : recharge la page (données à jour, sans passer par le menu du navigateur). */}
         <button type="button" onClick={() => window.location.reload()}
           title="Rafraîchir la page" aria-label="Rafraîchir la page"
-          className={clsx('hidden sm:block', integre && 'md:hidden xl:block', 'p-1.5 text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded-md')}>
+          className={clsx('hidden sm:block', integre && 'md:hidden', 'p-1.5 text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded-md')}>
           <RefreshCw size={15} />
         </button>
-        <span className={clsx(connecte && 'hidden sm:inline-flex')}><ThemeToggle /></span>
-        <DispositionToggle />
+        {/* Connecté : thème et disposition du menu sont dans le menu du compte (une barre sur une ligne). */}
+        {!connecte && <><ThemeToggle /><DispositionToggle /></>}
         {/* Bouton IA LOCAL / IA GECO : visible de tous, actionnable par l'admin ; à côté de « IA en pause » (même famille). */}
         <BoutonIaDestination />
         {iaPause && (
@@ -178,7 +157,9 @@ export default function Header({ onBurger, integre = false }: { onBurger?: () =>
           </button>
         )}
         {/* Sous `sm` : « Relever maintenant » est dans la page Mes mails, ouverte par le ✉ voisin. */}
-        {!enfant && <span className="hidden sm:inline-flex"><BoutonReleveMails /></span>}
+        {/* « Relever maintenant » : dans la page Mes mails sur téléphone et dans la barre du haut, où ce
+            second ↻ se confondait avec « Rafraîchir la page » (16/12/2026). */}
+        {!enfant && <span className={clsx('hidden sm:inline-flex', integre && 'md:hidden')}><BoutonReleveMails /></span>}
         <JobsIndicator />
         {/* ☕ Briefing du jour (plan mails/agenda, D8) : agenda, tâches, mails prioritaires, échéances. */}
         {!enfant && <BoutonBriefing />}
@@ -186,15 +167,13 @@ export default function Header({ onBurger, integre = false }: { onBurger?: () =>
         {!enfant && <BoutonMails />}
         {/* Cloche entre « Tâches » et « Tika » : bilan « idées d'évolution » (11/10/2026). */}
         <NotificationsBell />
-        {voirServices && (<>
-        <Voyant nom="Tika" ok={status.tika} />
-        <Voyant nom="Ollama" etat={status.ollama} libelle={status.ollamaLibelle} />
-        <Voyant nom="Antivirus" ok={status.clamav} />
-        {/* Transcription : badge affiché uniquement si un serveur est configuré. */}
-        {status.transcription !== null && (
-          <Voyant nom="Transcription" titre="Transcription audio (parole → texte)" ok={status.transcription} />
-        )}
-        </>)}
+        {voirServices && <VoyantServices services={[
+          { nom: 'Tika', titre: 'Tika (lecture des documents)', etat: etatDe(status.tika) },
+          { nom: 'Ollama', titre: 'Ollama (IA locale)', etat: (status.ollama as EtatService) ?? null, libelle: status.ollamaLibelle },
+          { nom: 'Antivirus', etat: etatDe(status.clamav) },
+          // Transcription : listée seulement si un serveur est configuré.
+          ...(status.transcription !== null ? [{ nom: 'Transcription', titre: 'Transcription audio (parole → texte)', etat: etatDe(status.transcription) }] : []),
+        ]} />}
         <MenuUtilisateur />
       </div>
     </header>

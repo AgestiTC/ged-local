@@ -6,6 +6,21 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.336.1] — 2026-12-16 — Une barre du haut plus simple
+
+### Modifié
+- **La barre du haut tient sur une ligne**, même sur un écran large avec le menu en haut.
+- **Un seul voyant « Services »** remplace les quatre pastilles (lecture des documents, IA, antivirus,
+  transcription) : il reste discret quand tout va bien, et dit en clair ce qui ne va pas (« Ollama en
+  panne », « 2 services en panne »). Un clic donne le détail de chaque service et un lien vers
+  Paramètres › Services et modèles IA.
+- **Un seul menu du compte** (initiale + nom) regroupe : thème sombre ou clair, Apparence, menu à gauche
+  ou en haut, Mes clés d'accès, Se déconnecter.
+- Avec le menu en haut, les boutons Précédent / Suivant / Actualiser et le second « relever les mails »
+  disparaissent de la barre : ils doublaient ceux du navigateur et de la page Mails.
+
+---
+
 ## [v1.336.0] — 2026-12-15 — Le menu en haut et les thèmes des saisons
 
 ### Ajouté
