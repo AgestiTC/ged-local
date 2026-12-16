@@ -6,6 +6,28 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.337.0] — 2026-12-16 — Les téléchargements de SeedMover dans Matothèque
+
+### Ajouté
+- **Page Téléchargements** (menu Intégrations, administrateur) : les transferts de SeedMover (seedbox → NAS)
+  en cours avec leur progression, les règles de récupération, les derniers transferts et leurs échecs, les
+  connexions de SeedMover. Relue toutes les 5 secondes quand un transfert tourne, sinon chaque minute. Si
+  SeedMover ne répond pas, la page le dit et garde la dernière lecture. Bouton « Ouvrir SeedMover » pour le reste.
+- **Paramètres › Intégrations › Téléchargements — SeedMover** : adresse sur le réseau local, compte et mot
+  de passe (chiffré, jamais réaffiché, redemandé si l'adresse ou le compte change), bouton « Tester ».
+  Matothèque est **cliente** de SeedMover : elle passe par son API, comme son écran, et n'en reprend pas le code.
+
+### Refus assumés
+- Lecture seule pour l'instant : pause, annulation et règles arrivent à l'étape suivante du plan.
+- Matothèque ne parle à SeedMover que sur le réseau local ; elle garde la session ouverte pour respecter sa
+  limite de 5 connexions par minute.
+
+### Étapes applicatives
+- Régler SeedMover dans Paramètres › Intégrations › Téléchargements (adresse `http://192.168.42.83:8780`).
+  De préférence avec un compte SeedMover créé pour Matothèque.
+
+---
+
 ## [v1.336.1] — 2026-12-16 — Une barre du haut plus simple
 
 ### Modifié
