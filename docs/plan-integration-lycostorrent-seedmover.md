@@ -119,3 +119,8 @@ automatique coupé par défaut (D4).
 ### Étape 8 — Recette et aide
 Pile jetable avec faux SeedMover et faux lycostorrent ; aide `docs/aide/telechargements.md` à publier au
 wiki. Essai réel par Thomas sur ses deux applis.
+
+**Recette faite le 16/12/2026 (v1.346.0)** : `bash scripts/e2e-telechargements/lancer.sh` — pile jetable
+(PostgreSQL éphémère, API en 2 processus + worker réel), faux SeedMover (login, CSRF, 401, limite de
+connexions) et faux lycostorrent (`X-Api-Key`, recherche, envoi) : **56 contrôles verts**, aucun défaut trouvé
+dans Matothèque. Aide `docs/aide/telechargements.md` publiée au wiki. **Reste : l'essai réel par Thomas.**
