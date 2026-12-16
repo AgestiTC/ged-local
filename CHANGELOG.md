@@ -6,6 +6,16 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.346.1] — 2026-12-16 — lycostorrent : lire ses réponses telles qu'il les envoie
+
+### Corrigé
+- **Recherche et envoi lycostorrent** : lycostorrent emballe toutes ses réponses (`{"ok": true, "data": …}`), ce
+  que Matothèque ne lisait pas. Avec la vraie clé, **Tester**, la recherche et l'envoi auraient tous répondu
+  « Réponse de lycostorrent inattendue ». Les faux lycostorrent des tests et du banc reprennent désormais
+  cette forme (sans la correction, 36 tests échouent). Une réponse non emballée reste lue.
+
+---
+
 ## [v1.346.0] — 2026-12-16 — Recette des Téléchargements et aide
 
 ### Ajouté

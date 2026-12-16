@@ -211,6 +211,10 @@ lyco = {"recherches": {}, "envois": [], "demarrages": []}
 
 
 class FauxLyco(Base):
+    def _api(self, statut, data):
+        """Comme le vrai lycostorrent (`@json_api`) : succès = `{"ok": true, "data": …}`, refus = `{"ok": false, "error"}`."""
+        return self._rendre(statut, {"ok": True, "data": data} if statut < 400 else {"ok": False, **data})
+
     def _traiter(self, methode: str) -> None:
         corps = self._corps() if methode != "GET" else b""
         u = urlsplit(self.path)
@@ -223,31 +227,31 @@ class FauxLyco(Base):
             if self.headers.get("X-Api-Key") != CLE_LYCO:
                 return self._rendre(302, b"", "text/html", Location=f"/login?next={u.path}")
             if u.path == "/api/lyco/trackers":
-                return self._rendre(200, {"trackers": [{"id": "yggfictif", "label": "Tracker fictif A", "enabled": True},
+                return self._api(200, {"trackers": [{"id": "yggfictif", "label": "Tracker fictif A", "enabled": True},
                                                        {"id": "tpbfictif", "label": "Tracker fictif B", "enabled": True}]})
             if u.path == "/api/lyco/clients":
-                return self._rendre(200, {"clients": [{"id": 1, "label": "qBittorrent fictif", "provider": "qbittorrent"}]})
+                return self._api(200, {"clients": [{"id": 1, "label": "qBittorrent fictif", "provider": "qbittorrent"}]})
             if u.path == "/api/lyco/search/start" and methode == "POST":
                 d = json.loads(corps or b"{}")
                 lyco["demarrages"].append(d)
                 cle = f"rech-{len(lyco['demarrages'])}"
                 lyco["recherches"][cle] = 0
-                return self._rendre(200, {"key": cle})
+                return self._api(200, {"key": cle})
             if u.path == "/api/lyco/search/results":
                 cle = parse_qs(u.query).get("key", [""])[0]
                 if cle not in lyco["recherches"]:
-                    return self._rendre(200, {"status": "unknown", "running": False, "count": 0, "results": []})
+                    return self._api(200, {"status": "unknown", "running": False, "count": 0, "results": []})
                 lyco["recherches"][cle] += 1
                 if lyco["recherches"][cle] == 1:
-                    return self._rendre(200, {"status": "running", "results": []})
-                return self._rendre(200, {"status": "done", "results": RESULTATS})
+                    return self._api(200, {"status": "running", "results": []})
+                return self._api(200, {"status": "done", "results": RESULTATS})
             if u.path == "/api/lyco/download" and methode == "POST":
                 d = json.loads(corps or b"{}")
                 lyco["envois"].append(d)
                 if d.get("client_id") != 1:
-                    return self._rendre(404, {"ok": False, "error": "client inconnu"})
-                return self._rendre(200, {"client": "qBittorrent fictif"})   # comme le vrai : {"client": label}
-            return self._rendre(404, {"error": "introuvable"})
+                    return self._api(404, {"ok": False, "error": "client inconnu"})
+                return self._api(200, {"client": "qBittorrent fictif"})   # comme le vrai : {"client": label}
+            return self._api(404, {"error": "introuvable"})
 
     def do_GET(self):
         self._traiter("GET")
