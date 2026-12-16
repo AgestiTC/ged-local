@@ -6,6 +6,16 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.342.0] — 2026-12-16 — Un char de carnaval pour Mardi gras
+
+### Ajouté
+- **À Mardi gras, un char de carnaval traverse la barre de temps en temps** : un grand masque violet et or à
+  plumes, une jupe à franges, des serpentins, des roues qui tournent et une traînée de confettis. Comme les
+  autres scènes : à un moment tiré au hasard, sans gêner les clics, réglage « Scènes animées dans la barre »
+  dans Paramètres › Apparence, et rien ne bouge si l'ordinateur demande de réduire les animations.
+
+---
+
 ## [v1.341.0] — 2026-12-16 — Un feu d'artifice pour le Jour de l'an
 
 ### Ajouté
