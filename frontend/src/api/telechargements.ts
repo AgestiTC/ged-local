@@ -40,3 +40,21 @@ export interface EtatTelechargements {
 
 export const lireEtatTelechargements = () =>
   apiClientLong.get<EtatTelechargements>('/telechargements/etat').then(r => r.data)
+
+export interface EssaiABlanc {
+  erreur: string | null
+  elements: { nom: string; taille: number; destination: string; rangement_par_defaut: boolean }[]
+}
+export interface BilanLancement { trouves: number; ajoutes: number; deja_vus: number; deja_presents: number; erreurs: string[] }
+
+/** Actions : chacune est un appel à l'API de SeedMover, comme son propre écran. */
+export const seedmoverActions = {
+  pause: (en_pause: boolean) => apiClient.post<{ en_pause: boolean }>('/telechargements/pause', { en_pause }).then(r => r.data),
+  annuler: (id: number) => apiClient.post<{ id: number; statut: string }>(`/telechargements/transferts/${id}/annuler`).then(r => r.data),
+  activer: (id: number, active: boolean) =>
+    apiClient.put<{ id: number; active: boolean }>(`/telechargements/regles/${id}/active`, { active }).then(r => r.data),
+  /** SeedMover liste la seedbox : sortie sur Internet, à confirmer avant. */
+  essai: (id: number) => apiClientLong.post<EssaiABlanc>(`/telechargements/regles/${id}/essai`).then(r => r.data),
+  /** SeedMover liste la seedbox et met en file : sortie sur Internet, à confirmer avant. */
+  lancer: (id: number) => apiClientLong.post<BilanLancement>(`/telechargements/regles/${id}/lancer`).then(r => r.data),
+}

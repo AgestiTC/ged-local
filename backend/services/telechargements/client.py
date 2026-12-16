@@ -191,7 +191,8 @@ class ClientSeedMover:
             return donnees.get("data")
         return donnees
 
-    async def appeler(self, methode: str, chemin: str, *, json: Any = None, params: dict | None = None) -> Any:
+    async def appeler(self, methode: str, chemin: str, *, json: Any = None, params: dict | None = None,
+                      lecture_s: float | None = None) -> Any:
         """Un appel à `/api/…`. Mode compte : ouvre la session s'il le faut, reconnecte UNE fois après un 401."""
         if not chemin.startswith("/api/"):
             raise ErreurSeedMover("Seule l'API de SeedMover est appelée.")
@@ -202,7 +203,8 @@ class ClientSeedMover:
             entetes = {}
             if self._mode == "compte" and methode.upper() != "GET":
                 entetes["X-CSRF-Token"] = (self._session or {}).get("csrf", "")
-            rep = await self._envoyer(methode, chemin, json=json, params=params, headers=entetes)
+            extra = {"timeout": httpx.Timeout(connect=5, read=lecture_s, write=10, pool=10)} if lecture_s else {}
+            rep = await self._envoyer(methode, chemin, json=json, params=params, headers=entetes, **extra)
             if rep.status_code == 401 and self._mode == "compte" and essai + 1 < essais:
                 self._session = None       # session expirée chez SeedMover : on la rouvre une fois
                 continue

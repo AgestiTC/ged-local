@@ -6,11 +6,17 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import clsx from 'clsx'
-import { Download, ExternalLink, Loader2, Settings } from 'lucide-react'
+import { Download, ExternalLink, FlaskConical, Loader2, Pause, Play, Rocket, Settings, X } from 'lucide-react'
 import { extractApiError } from '../api'
-import { lireEtatTelechargements, type EtatTelechargements, type Transfert } from '../api/telechargements'
+import {
+  lireEtatTelechargements, seedmoverActions, type EssaiABlanc, type EtatTelechargements, type RegleRecuperation, type Transfert,
+} from '../api/telechargements'
 import { usePolling } from '../hooks/usePolling'
 import { formatOctets } from '../utils/format'
+import { useToast } from '../components/common/Toast'
+import { confirmerTexte } from '../components/common/Confirmation'
+import { ConfirmationSortieInternet } from '../components/common/ConfirmationSortieInternet'
+import Interrupteur from '../components/common/Interrupteur'
 
 const REGLAGE = '/settings?section=set-telechargements'
 
@@ -47,7 +53,7 @@ function Bloc({ titre, nombre, children }: { titre: string; nombre?: number; chi
   )
 }
 
-function LigneTransfert({ t, enCours }: { t: Transfert; enCours: boolean }) {
+function LigneTransfert({ t, enCours, onAnnuler, occupe }: { t: Transfert; enCours: boolean; onAnnuler?: () => void; occupe?: boolean }) {
   const pc = pourcentage(t)
   return (
     <li className="py-2 border-b border-gray-100 last:border-0">
@@ -59,6 +65,8 @@ function LigneTransfert({ t, enCours }: { t: Transfert; enCours: boolean }) {
           </div>
         </div>
         <Pastille statut={t.statut} />
+        {onAnnuler && <button type="button" onClick={onAnnuler} disabled={occupe} title="Annuler ce transfert" aria-label={`Annuler ${t.nom}`}
+          className="p-1 -m-0.5 rounded text-gray-400 hover:text-red-700 hover:bg-red-50 disabled:opacity-40"><X size={14} /></button>}
       </div>
       {enCours && t.statut === 'queued' && <div className="text-xs text-gray-400 mt-0.5">En file depuis {quand(t.mis_en_file)}{t.octets_total > 0 && <> · {formatOctets(t.octets_total)}</>}</div>}
       {enCours && t.statut !== 'queued' && pc !== null && (
@@ -79,6 +87,10 @@ export default function TelechargementsPage() {
   const [etat, setEtat] = useState<EtatTelechargements | null>(null)
   const [lu, setLu] = useState<EtatTelechargements | null>(null)   // dernière lecture réussie
   const [echec, setEchec] = useState<string | null>(null)
+  const toast = useToast()
+  const [occupe, setOccupe] = useState<string | null>(null)       // clé de l'action en cours
+  const [aConfirmer, setAConfirmer] = useState<{ regle: RegleRecuperation; quoi: 'essai' | 'lancer' } | null>(null)
+  const [essais, setEssais] = useState<Record<number, EssaiABlanc>>({})
 
   const charger = useCallback(async () => {
     try {
@@ -90,6 +102,32 @@ export default function TelechargementsPage() {
   useEffect(() => { void charger() }, [charger])
   const actif = !!lu?.file?.some(t => t.statut === 'running' || t.statut === 'queued')
   usePolling(charger, { intervalle: 5000, intervalleAuRepos: 60_000, actif, immediat: false })
+
+  const agir = async (cle: string, fn: () => Promise<unknown>, reussite?: string) => {
+    setOccupe(cle)
+    try { await fn(); if (reussite) toast.success(reussite) } catch (e) { toast.error(extractApiError(e)) }
+    finally { setOccupe(null); void charger() }
+  }
+  const annuler = async (t: Transfert) => {
+    if (!await confirmerTexte(`Annuler « ${t.nom} » ?\nSeedMover arrête ce transfert. Ce qui est déjà copié reste sur le NAS.`, 'Annuler le transfert', 'Garder')) return
+    await agir(`annuler-${t.id}`, () => seedmoverActions.annuler(t.id), 'Transfert annulé')
+  }
+  const confirmer = async () => {
+    if (!aConfirmer) return
+    const { regle, quoi } = aConfirmer
+    setAConfirmer(null)
+    if (quoi === 'essai') {
+      await agir(`essai-${regle.id}`, async () => { const e = await seedmoverActions.essai(regle.id); setEssais(x => ({ ...x, [regle.id]: e })) })
+    } else {
+      await agir(`lancer-${regle.id}`, async () => {
+        const b = await seedmoverActions.lancer(regle.id)
+        const texte = `${b.ajoutes} ajouté${b.ajoutes > 1 ? 's' : ''} à la file sur ${b.trouves} trouvé${b.trouves > 1 ? 's' : ''}`
+          + (b.deja_vus + b.deja_presents ? ` (${b.deja_vus + b.deja_presents} déjà récupéré${b.deja_vus + b.deja_presents > 1 ? 's' : ''})` : '')
+        if (b.erreurs.length) toast.error(`${texte} — ${b.erreurs.length} erreur${b.erreurs.length > 1 ? 's' : ''} : ${b.erreurs[0]}`)
+        else toast.success(texte)
+      })
+    }
+  }
 
   const d = lu
   const ligne = echec ?? (etat?.erreur
@@ -106,6 +144,11 @@ export default function TelechargementsPage() {
         </div>
         <div className="flex items-center gap-2">
           <Link to={REGLAGE} className="p-2 rounded-md border border-gray-300 hover:bg-gray-50" title="Régler SeedMover" aria-label="Régler SeedMover"><Settings size={14} /></Link>
+          {d && !etat?.erreur && <button type="button" disabled={occupe !== null}
+            onClick={() => void agir('pause', () => seedmoverActions.pause(!d.en_pause), d.en_pause ? 'File reprise' : 'File en pause')}
+            className="flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-lg border border-gray-300 hover:bg-gray-50 disabled:opacity-50">
+            {occupe === 'pause' ? <Loader2 size={14} className="animate-spin" /> : d.en_pause ? <Play size={14} /> : <Pause size={14} />}
+            {d.en_pause ? 'Reprendre la file' : 'Mettre en pause'}</button>}
           {etat?.url && <a href={etat.url} target="_blank" rel="noopener noreferrer"
             className="flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-lg border border-gray-300 hover:bg-gray-50">
             <ExternalLink size={14} /> Ouvrir SeedMover</a>}
@@ -123,7 +166,8 @@ export default function TelechargementsPage() {
       {d && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <Bloc titre="En cours" nombre={d.file?.length ?? 0}>
-            {d.file?.length ? <ul>{d.file.map(t => <LigneTransfert key={t.id} t={t} enCours />)}</ul>
+            {d.file?.length ? <ul>{d.file.map(t => <LigneTransfert key={t.id} t={t} enCours occupe={occupe !== null}
+              onAnnuler={etat?.erreur ? undefined : () => void annuler(t)} />)}</ul>
               : <p className="text-sm text-gray-400">Rien en cours.</p>}
           </Bloc>
           <Bloc titre="Règles de récupération" nombre={d.regles?.length ?? 0}>
@@ -136,10 +180,22 @@ export default function TelechargementsPage() {
                       <div className="text-xs text-gray-500 break-words">{r.source} → {r.destination}</div>
                       {r.filtre && r.filtre !== '.*' && <div className="text-xs text-gray-400 break-all">Noms : <code>{r.filtre}</code></div>}
                     </div>
-                    <span className={clsx('text-[11px] px-1.5 py-0.5 rounded font-medium', r.active ? 'bg-emerald-100 text-emerald-800' : 'bg-gray-100 text-gray-600')}>
+                    <span className="flex items-center gap-1.5 text-xs text-gray-600">
+                      <Interrupteur actif={r.active} libelle={`Règle ${r.nom} active`} desactive={occupe !== null || !!etat?.erreur}
+                        occupe={occupe === `active-${r.id}`}
+                        onChange={v => void agir(`active-${r.id}`, () => seedmoverActions.activer(r.id, v), v ? `Règle « ${r.nom} » active` : `Règle « ${r.nom} » arrêtée`)} />
                       {r.active ? 'Active' : 'Arrêtée'}</span>
                   </div>
-                  <div className="text-xs text-gray-400 mt-0.5">{r.deja_vus} élément{r.deja_vus > 1 ? 's' : ''} déjà récupéré{r.deja_vus > 1 ? 's' : ''}</div>
+                  <div className="flex flex-wrap items-center gap-2 mt-1">
+                    <span className="text-xs text-gray-400 mr-auto">{r.deja_vus} élément{r.deja_vus > 1 ? 's' : ''} déjà récupéré{r.deja_vus > 1 ? 's' : ''}</span>
+                    <button type="button" disabled={occupe !== null || !!etat?.erreur} onClick={() => setAConfirmer({ regle: r, quoi: 'essai' })}
+                      className="flex items-center gap-1 text-xs px-2 py-1 rounded-md border border-gray-200 hover:bg-gray-50 disabled:opacity-50">
+                      {occupe === `essai-${r.id}` ? <Loader2 size={12} className="animate-spin" /> : <FlaskConical size={12} />} Essai à blanc</button>
+                    <button type="button" disabled={occupe !== null || !!etat?.erreur} onClick={() => setAConfirmer({ regle: r, quoi: 'lancer' })}
+                      className="flex items-center gap-1 text-xs px-2 py-1 rounded-md border border-gray-200 hover:bg-gray-50 disabled:opacity-50">
+                      {occupe === `lancer-${r.id}` ? <Loader2 size={12} className="animate-spin" /> : <Rocket size={12} />} Lancer maintenant</button>
+                  </div>
+                  {essais[r.id] && <ResultatEssai essai={essais[r.id]} onFermer={() => setEssais(x => { const y = { ...x }; delete y[r.id]; return y })} />}
                 </li>))}</ul>
             ) : <p className="text-sm text-gray-400">Aucune règle.</p>}
           </Bloc>
@@ -154,6 +210,35 @@ export default function TelechargementsPage() {
           </Bloc>
         </div>
       )}
+
+      {aConfirmer && (
+        <ConfirmationSortieInternet
+          titre={aConfirmer.quoi === 'essai' ? `Essai à blanc de « ${aConfirmer.regle.nom} »` : `Lancer « ${aConfirmer.regle.nom} » maintenant`}
+          message={aConfirmer.quoi === 'essai'
+            ? <p>SeedMover va lister la seedbox ({aConfirmer.regle.source}) pour montrer ce que la règle prendrait. Rien n'est copié.</p>
+            : <p>SeedMover va lister la seedbox ({aConfirmer.regle.source}) et mettre en file ce que la règle prend, vers {aConfirmer.regle.destination}. Ce qui est déjà récupéré est sauté.</p>}
+          onAnnuler={() => setAConfirmer(null)} onConfirmer={() => void confirmer()} />
+      )}
+    </div>
+  )
+}
+
+function ResultatEssai({ essai, onFermer }: { essai: EssaiABlanc; onFermer: () => void }) {
+  return (
+    <div className="mt-2 rounded-md bg-gray-50 border border-gray-200 p-2 text-xs" role="status">
+      <div className="flex items-center justify-between gap-2 mb-1">
+        <span className="font-medium text-gray-700">
+          {essai.erreur ? 'Essai impossible' : `Essai à blanc : ${essai.elements.length} élément${essai.elements.length > 1 ? 's' : ''} pris`}
+        </span>
+        <button type="button" onClick={onFermer} aria-label="Fermer le résultat de l'essai" className="p-0.5 rounded text-gray-400 hover:text-gray-700"><X size={12} /></button>
+      </div>
+      {essai.erreur && <p className="text-red-700 break-words">{essai.erreur}</p>}
+      {!essai.erreur && essai.elements.length === 0 && <p className="text-gray-500">La règle ne prendrait rien aujourd'hui.</p>}
+      <ul className="max-h-48 overflow-y-auto">{essai.elements.map(e => (
+        <li key={e.nom + e.destination} className="py-0.5">
+          <span className="text-gray-800 break-words">{e.nom}</span> <span className="text-gray-400">· {formatOctets(e.taille)}</span>
+          <div className="text-gray-500 break-all">→ {e.destination}{e.rangement_par_defaut && <span className="text-amber-700"> (rangement par défaut)</span>}</div>
+        </li>))}</ul>
     </div>
   )
 }

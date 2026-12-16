@@ -3,9 +3,17 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 
 vi.unmock('react')
 
-const { lire } = vi.hoisted(() => ({ lire: vi.fn() }))
-vi.mock('../../api/telechargements', () => ({ lireEtatTelechargements: lire }))
+const { lire, actions, toasts, conf } = vi.hoisted(() => ({
+  lire: vi.fn(),
+  actions: { pause: vi.fn(), annuler: vi.fn(), activer: vi.fn(), essai: vi.fn(), lancer: vi.fn() },
+  toasts: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
+  conf: { confirmerTexte: vi.fn() },
+}))
+vi.mock('../../api/telechargements', () => ({ lireEtatTelechargements: lire, seedmoverActions: actions }))
 vi.mock('../../api', () => ({ extractApiError: (_e: unknown, d = 'erreur') => d }))
+vi.mock('../../components/common/Toast', () => ({ useToast: () => toasts }))
+vi.mock('../../components/common/Confirmation', () => conf)
+vi.mock('../../stores/iaDestinationStore', () => ({ useIaDestinationStore: (f: (s: unknown) => unknown) => f({ destination: 'local' }) }))
 
 import { createRoot, type Root } from 'react-dom/client'
 import { act } from 'react-dom/test-utils'
@@ -55,6 +63,55 @@ describe('page Téléchargements', () => {
       expect(hote.textContent).toContain('dernière lecture affichée')
       expect(hote.textContent).toContain('Film fictif')
     } finally { vi.useRealTimers() }
+  })
+})
+
+describe('actions', () => {
+  const bouton = (t: string) => Array.from(document.querySelectorAll('button')).find(b => b.textContent?.includes(t)) as HTMLButtonElement
+  beforeEach(() => { lire.mockResolvedValue(ETAT) })
+
+  it('met la file en pause', async () => {
+    actions.pause.mockResolvedValue({ en_pause: true })
+    await rendre()
+    await act(async () => { bouton('Mettre en pause').click() })
+    expect(actions.pause).toHaveBeenCalledWith(true)
+    expect(toasts.success).toHaveBeenCalledWith('File en pause')
+  })
+
+  it('annule un transfert seulement après confirmation', async () => {
+    conf.confirmerTexte.mockResolvedValueOnce(false).mockResolvedValueOnce(true)
+    actions.annuler.mockResolvedValue({ id: 7, statut: 'cancelled' })
+    await rendre()
+    const x = hote.querySelector<HTMLButtonElement>('button[aria-label="Annuler Film fictif"]')!
+    await act(async () => { x.click() })
+    expect(actions.annuler).not.toHaveBeenCalled()
+    await act(async () => { x.click() })
+    expect(actions.annuler).toHaveBeenCalledWith(7)
+  })
+
+  it('essai à blanc : rien ne part avant la confirmation de sortie internet', async () => {
+    actions.essai.mockResolvedValue({ erreur: null, elements: [{ nom: 'Nouveau film', taille: 10, destination: '/Films/Nouveau', rangement_par_defaut: false }] })
+    await rendre()
+    await act(async () => { bouton('Essai à blanc').click() })
+    expect(actions.essai).not.toHaveBeenCalled()
+    expect(document.body.textContent).toContain('SeedMover va lister la seedbox')
+    await act(async () => { await new Promise(r => setTimeout(r, 350)) })
+    await act(async () => { bouton('Annuler').click() })
+    expect(actions.essai).not.toHaveBeenCalled()
+    await act(async () => { bouton('Essai à blanc').click() })
+    await act(async () => { await new Promise(r => setTimeout(r, 350)) })   // clics ignorés juste après l'ouverture
+    await act(async () => { bouton('Continuer').click() })
+    expect(actions.essai).toHaveBeenCalledWith(1)
+    expect(hote.textContent).toContain('Nouveau film')
+  })
+
+  it('lancer maintenant : bilan lisible', async () => {
+    actions.lancer.mockResolvedValue({ trouves: 3, ajoutes: 1, deja_vus: 2, deja_presents: 0, erreurs: [] })
+    await rendre()
+    await act(async () => { bouton('Lancer maintenant').click() })
+    await act(async () => { await new Promise(r => setTimeout(r, 350)) })
+    await act(async () => { bouton('Continuer').click() })
+    expect(toasts.success).toHaveBeenCalledWith('1 ajouté à la file sur 3 trouvés (2 déjà récupérés)')
   })
 })
 

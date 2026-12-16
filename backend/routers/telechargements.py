@@ -6,11 +6,16 @@ Matothèque cliente de SeedMover (plan docs/plan-integration-lycostorrent-seedmo
   GET/PUT/DELETE /telechargements/reglages        l'adresse de SeedMover, le compte, le secret chiffré
   POST           /telechargements/reglages/tester  se connecter et lire la version de SeedMover
   GET            /telechargements/etat             file, historique, règles et connexions (écran Téléchargements)
+  POST           /telechargements/pause            mettre en pause ou reprendre la file
+  POST           /telechargements/transferts/{id}/annuler
+  PUT            /telechargements/regles/{id}/active
+  POST           /telechargements/regles/{id}/essai   essai à blanc (SeedMover liste la seedbox : confirmé à l'écran)
+  POST           /telechargements/regles/{id}/lancer  lancer maintenant (idem)
 """
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from typing import Literal
+from typing import Any, Awaitable, Callable, Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -20,7 +25,7 @@ from database import get_db
 from logger import get_logger
 from models.telechargements import SeedmoverConnecteur
 from services import crypto
-from services.telechargements import client, lecture, reglages
+from services.telechargements import actions, client, lecture, reglages
 
 log = get_logger(__name__)
 router = APIRouter(prefix="/telechargements")
@@ -144,3 +149,58 @@ async def lire_etat(db: AsyncSession = Depends(get_db)) -> dict:
             reglages.oublier_session(c)
         await db.commit()
         return {**base, "erreur": str(e), "etat_connexion": c.dernier_etat.split(" :")[0]}
+
+
+class PauseIn(BaseModel):
+    en_pause: bool
+
+
+class ActiveIn(BaseModel):
+    active: bool
+
+
+async def _agir(db: AsyncSession, quoi: str, fn: Callable[[client.ClientSeedMover], Awaitable[Any]]) -> Any:
+    """Une action sur SeedMover, dans la session gardée. Un refus de SeedMover est rendu tel quel (502)."""
+    c = await reglages.connecteur(db)
+    if c is None:
+        raise HTTPException(409, _PAS_REGLE)
+    try:
+        async with reglages.ouvrir(db, c) as sm:
+            resultat = await fn(sm)
+        c.dernier_etat = "ok"
+        await db.commit()
+    except client.ErreurSeedMover as e:
+        c.dernier_etat = etat_de(e)
+        if isinstance(e, client.IdentifiantsRefuses):
+            reglages.oublier_session(c)
+        await db.commit()
+        log.info("SeedMover : action refusée", action=quoi, etat=c.dernier_etat.split(" :")[0])
+        raise HTTPException(502, str(e)) from e
+    log.info("SeedMover : action faite", action=quoi)
+    return resultat
+
+
+@router.post("/pause")
+async def pause(body: PauseIn, db: AsyncSession = Depends(get_db)) -> dict:
+    return await _agir(db, "pause" if body.en_pause else "reprise", lambda sm: actions.mettre_en_pause(sm, body.en_pause))
+
+
+@router.post("/transferts/{transfert}/annuler")
+async def annuler(transfert: int, db: AsyncSession = Depends(get_db)) -> dict:
+    return await _agir(db, "annuler", lambda sm: actions.annuler(sm, transfert))
+
+
+@router.put("/regles/{regle}/active")
+async def activer(regle: int, body: ActiveIn, db: AsyncSession = Depends(get_db)) -> dict:
+    return await _agir(db, "regle_active" if body.active else "regle_coupee",
+                       lambda sm: actions.activer_regle(sm, regle, body.active))
+
+
+@router.post("/regles/{regle}/essai")
+async def essai(regle: int, db: AsyncSession = Depends(get_db)) -> dict:
+    return await _agir(db, "essai_a_blanc", lambda sm: actions.essai_a_blanc(sm, regle))
+
+
+@router.post("/regles/{regle}/lancer")
+async def lancer(regle: int, db: AsyncSession = Depends(get_db)) -> dict:
+    return await _agir(db, "lancer", lambda sm: actions.lancer(sm, regle))
