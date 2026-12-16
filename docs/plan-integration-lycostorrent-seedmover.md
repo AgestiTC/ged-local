@@ -87,6 +87,22 @@ de Matothèque, une seule fois.
 Même client que l'étape 2 ; recherche multi-indexeurs depuis Matothèque (confirmation Internet), adulte
 masqué (D7), « déjà possédé » d'après l'index Plex de Matothèque (D6).
 
+**Fait le 16/12/2026 (v1.344.0).** Constats et choix :
+- lycostorrent accepte déjà une **clé d'API** (`X-Api-Key` = `LYCO_API_KEY` de son environnement) : pas de
+  CSRF ni de limite de connexion. Matothèque n'utilise **que** cette clé (pas de repli sur la session :
+  `/login` peut exiger la double authentification). **Tester** lit `/api/lyco/trackers` (la route de version
+  de lycostorrent exige une session).
+- Recherche en deux temps (`/api/lyco/search/start` puis `/results`) : la clé de recherche est celle de
+  lycostorrent, le navigateur la relit toutes les 2 s (rien en mémoire chez Matothèque).
+- **Adulte** : catégorie refusée (422), résultats Torznab 6000-6999 ou libellés « xxx/adult » retirés, aucune
+  option à l'écran.
+- **Liens** : seuls les `magnet:` vont au navigateur (les URL d'indexeur peuvent porter leur `apikey`) ;
+  l'étape 7 enverra côté serveur, à partir de la clé de recherche et du `guid`.
+- **« Déjà dans Plex » (D6)** : Matothèque n'avait pas d'index Plex stocké. Un **cache de titres** (films :
+  titre normalisé + année ; séries : titre) est rafraîchi par le worker (planificateur `plex_titres`, au plus
+  toutes les 6 h, un seul processus à la fois) ; la recherche ne lit jamais Plex. Séries : badge « Série dans
+  Plex » (la saison n'est pas vérifiée).
+
 ### Étape 7 — lycostorrent : envoi, Nouveautés, Veille
 Envoi au client torrent sur clic ; Nouveautés et Découvrir ; Veille avec propositions à valider, envoi
 automatique coupé par défaut (D4).
