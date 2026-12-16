@@ -13,7 +13,7 @@ import Header from './Header'
 import BarreNavigation from './BarreNavigation'
 import { useApparenceStore } from '../../stores/apparenceStore'
 import { useThemeSaison } from '../../hooks/useThemeSaison'
-import { Frise, Particules } from '../../themes/Frise'
+import { Frise } from '../../themes/Frise'
 import GenerationGuard from '../reports/GenerationGuard'
 import BandeauMiseAJour from './BandeauMiseAJour'
 import MessageErreurIa from '../ia/MessageErreurIa'
@@ -35,7 +35,8 @@ export default function MainLayout() {
   // Referme le tiroir à chaque navigation (sur mobile, on clique un lien → on veut voir la page).
   useEffect(() => { setDrawerOpen(false) }, [location.pathname])
   const haut = useApparenceStore(s => s.disposition === 'haut')
-  // Thème des saisons du jour (couleurs posées sur <html>) ; frise et particules selon les préférences.
+  // Thème des saisons du jour (couleurs posées sur <html>) ; frise selon les préférences, neige/confettis
+  // et scènes dans la barre du haut seulement (jamais sur tout l'écran : demande du 16/12/2026).
   const theme = useThemeSaison()
   const frise = useApparenceStore(s => s.frise)
   const animations = useApparenceStore(s => s.animations)
@@ -65,7 +66,6 @@ export default function MainLayout() {
           ) : <Outlet />}
         </main>
       </div>
-      {animations && <Particules theme={theme} />}
       {/* Avertit tant qu'un rapport se génère (SSE lié à l'onglet) */}
       <GenerationGuard />
       {/* Prévient qu'une version plus récente est servie — sans recharger de force. */}
