@@ -152,8 +152,11 @@
 }
 
 /* Scènes animées qui traversent la barre (themes/ScenesBarre.tsx) : traversée ou apparition, puis plus rien. */
-.scene-traverse { left: -180px; animation-name: scene-traverse; animation-timing-function: linear; animation-fill-mode: forwards; }
-@keyframes scene-traverse { from { left: -180px; } to { left: 100%; } }
+/* Traversée : le conteneur couvre toute la barre (left/right 0), donc translateX(100%) = largeur de la
+   barre ; on anime `transform` (composé par le navigateur) et non `left` (mise en page à chaque image). */
+.scene-traverse { left: 0; right: 0; transform: translateX(-180px); will-change: transform;
+  animation-name: scene-traverse; animation-timing-function: linear; animation-fill-mode: forwards; }
+@keyframes scene-traverse { from { transform: translateX(-180px); } to { transform: translateX(100%); } }
 .scene-ponctuelle { animation-name: scene-apparition; animation-timing-function: ease-in-out; animation-fill-mode: forwards; }
 @keyframes scene-apparition {
   0%   { opacity: 0; transform: scale(.7); }

@@ -225,3 +225,23 @@ describe('neige et confettis dans la barre', () => {
     expect(renderToStaticMarkup(<Particules theme="ete" zone="barre" />)).toBe('')
   })
 })
+
+describe('animation composée par le navigateur (pas de recalcul de mise en page)', () => {
+  it('la traversée ne pose aucun `left` en ligne : elle couvre la barre et glisse en translateX', async () => {
+    await rendre({ alea: () => 0 })
+    await avancer(LANCE())
+    const el = scene() as HTMLElement
+    expect(el.className).toContain('scene-traverse')
+    expect(el.style.left).toBe('')
+  })
+
+  it('index.css : la traversée anime `transform`, jamais `left`', async () => {
+    const { readFileSync } = await import('node:fs')
+    const { resolve } = await import('node:path')
+    const css = readFileSync(resolve(__dirname, '../../index.css'), 'utf-8')
+    const images = css.match(/@keyframes scene-traverse\s*\{[^@]*?\}\s*\}/)?.[0] ?? ''
+    expect(images).toMatch(/translateX\(-180px\)/)
+    expect(images).toMatch(/translateX\(100%\)/)
+    expect(images).not.toMatch(/\bleft\s*:/)
+  })
+})
