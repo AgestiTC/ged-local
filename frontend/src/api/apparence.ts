@@ -9,6 +9,8 @@ export interface PreferencesServeur {
   plages: Record<string, unknown>
   frise: boolean
   animations: boolean
+  /** Absent chez un serveur plus ancien : l'écran retombe sur « allumé ». */
+  scenes?: boolean
 }
 export interface ChoixIaTheme { jour: string; theme: string; raison: string; par?: 'ia' | 'calendrier' }
 export interface EtatApparence {

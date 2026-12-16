@@ -21,6 +21,7 @@ import VoyantServices, { type EtatService } from './VoyantServices'
 import BoutonIaDestination from '../ia/BoutonIaDestination'
 import { useAuthStore } from '../../stores/authStore'
 import { estAdmin, estEnfant } from '../../utils/acces'
+import { EnteteIntegreContext, boutonIntegre } from './enteteIntegre'
 
 interface ServiceStatus {
   tika: boolean | null
@@ -34,21 +35,21 @@ interface ServiceStatus {
 const etatDe = (ok: boolean | null): EtatService => (ok === null ? null : ok ? 'ok' : 'down')
 
 /** Bascule clair / sombre (soleil ↔ lune). */
-function ThemeToggle() {
+function ThemeToggle({ integre }: { integre: boolean }) {
   const { theme, toggle } = useThemeStore()
   const sombre = theme === 'dark'
   return (
     <button type="button" onClick={toggle}
       title={sombre ? 'Passer en thème clair' : 'Passer en thème sombre'}
       aria-label="Basculer le thème clair/sombre"
-      className="p-1.5 text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded-md">
+      className={clsx('p-1.5 text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded-md', boutonIntegre(integre))}>
       {sombre ? <Sun size={16} /> : <Moon size={16} />}
     </button>
   )
 }
 
 /** Barre en haut ↔ menu latéral (ordinateur seulement : sur téléphone, c'est toujours le tiroir). */
-function DispositionToggle() {
+function DispositionToggle({ integre }: { integre: boolean }) {
   const disposition = useApparenceStore(s => s.disposition)
   const setDisposition = useApparenceStore(s => s.setDisposition)
   const haut = disposition === 'haut'
@@ -56,13 +57,13 @@ function DispositionToggle() {
     <button type="button" onClick={() => setDisposition(haut ? 'lateral' : 'haut')}
       title={haut ? 'Passer au menu latéral' : 'Passer à la barre de menu en haut'}
       aria-label={haut ? 'Passer au menu latéral' : 'Passer à la barre de menu en haut'}
-      className="hidden md:inline-flex p-1.5 text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded-md">
+      className={clsx('hidden md:inline-flex p-1.5 text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded-md', boutonIntegre(integre))}>
       {haut ? <PanelLeft size={16} /> : <PanelTop size={16} />}
     </button>
   )
 }
 
-export default function Header({ onBurger, integre = false }: { onBurger?: () => void; integre?: boolean }) {
+export default function Header({ onBurger, integre = false, theme }: { onBurger?: () => void; integre?: boolean; theme?: string }) {
   const navigate = useNavigate()
   // Les voyants des services lisent /api/system/services (admin) : masqués pour le rôle utilisateur.
   const voirServices = useAuthStore(s => estAdmin(s))
@@ -102,10 +103,11 @@ export default function Header({ onBurger, integre = false }: { onBurger?: () =>
   usePolling(lireIaStatus, { intervalle: 30_000 })
 
   return (
+    <EnteteIntegreContext.Provider value={{ integre, theme }}>
     <header className={clsx(
       'entete min-h-11 py-1 bg-white border-b border-gray-200 flex items-center justify-between gap-1 px-2 sm:px-4 shrink-0',
-      // Dans la barre du haut (ordinateur) : capsule à droite, hauteur de la barre.
-      integre ? 'md:min-h-9 md:py-0.5 md:px-2 md:gap-3 md:rounded-lg md:border-0 md:shadow-sm' : 'lg:h-11 lg:py-0',
+      // Dans la barre du haut (ordinateur) : fondu dans la barre colorée (fond transparent, ni ombre ni bordure).
+      integre ? 'entete-integree md:min-h-9 md:py-0.5 md:px-2 md:gap-2 md:bg-transparent md:border-0 md:shadow-none' : 'lg:h-11 lg:py-0',
     )}>
       {/* Navigation : burger (mobile) + précédent / suivant */}
       <div className="flex items-center gap-1">
@@ -127,7 +129,7 @@ export default function Header({ onBurger, integre = false }: { onBurger?: () =>
           Le passage à la ligne reste permis : plusieurs pannes à la fois ne doivent pas pousser la cloche
           hors de l'écran (09/12/2026), et sur tablette il n'y a pas la place de tout aligner.
           Pas de défilement horizontal ici : il couperait les menus déroulants (tâches, cloche…). */}
-      <div className="flex flex-wrap lg:flex-nowrap items-center justify-end gap-x-1.5 gap-y-1 sm:gap-4 text-xs text-gray-500 min-w-0">
+      <div className={clsx('flex flex-wrap lg:flex-nowrap items-center justify-end gap-x-1.5 gap-y-1 sm:gap-4 text-xs text-gray-500 min-w-0', integre && 'md:gap-x-1.5')}>
         {/* Rafraîchir : recharge la page (données à jour, sans passer par le menu du navigateur). */}
         <button type="button" onClick={() => window.location.reload()}
           title="Rafraîchir la page" aria-label="Rafraîchir la page"
@@ -135,7 +137,7 @@ export default function Header({ onBurger, integre = false }: { onBurger?: () =>
           <RefreshCw size={15} />
         </button>
         {/* Connecté : thème et disposition du menu sont dans le menu du compte (une barre sur une ligne). */}
-        {!connecte && <><ThemeToggle /><DispositionToggle /></>}
+        {!connecte && <><ThemeToggle integre={integre} /><DispositionToggle integre={integre} /></>}
         {/* Bouton IA LOCAL / IA GECO : visible de tous, actionnable par l'admin ; à côté de « IA en pause » (même famille). */}
         <BoutonIaDestination />
         {iaPause && (
@@ -177,5 +179,6 @@ export default function Header({ onBurger, integre = false }: { onBurger?: () =>
         <MenuUtilisateur />
       </div>
     </header>
+    </EnteteIntegreContext.Provider>
   )
 }

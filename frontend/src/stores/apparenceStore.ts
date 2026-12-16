@@ -33,10 +33,12 @@ export interface PreferencesApparence {
   plages: Record<string, unknown>
   frise: boolean
   animations: boolean
+  /** Scènes animées qui traversent la barre (T2 bis, allumé par défaut, jamais si réduction des animations). */
+  scenes: boolean
 }
 
 export const PREFERENCES_PAR_DEFAUT: PreferencesApparence = {
-  disposition: 'haut', mode: 'calendrier', themeFixe: THEME_PAR_DEFAUT, plages: {}, frise: true, animations: false,
+  disposition: 'haut', mode: 'calendrier', themeFixe: THEME_PAR_DEFAUT, plages: {}, frise: true, animations: false, scenes: true,
 }
 
 interface ApparenceState extends PreferencesApparence {
@@ -59,20 +61,20 @@ interface ApparenceState extends PreferencesApparence {
 export function depuisServeur(p: PreferencesServeur): PreferencesApparence {
   return {
     disposition: p.disposition, mode: p.mode, themeFixe: p.theme_fixe, plages: p.plages ?? {},
-    frise: p.frise, animations: p.animations,
+    frise: p.frise, animations: p.animations, scenes: p.scenes ?? true,
   }
 }
 
 export function versServeur(p: PreferencesApparence): PreferencesServeur {
   return {
     disposition: p.disposition, mode: p.mode, theme_fixe: p.themeFixe, plages: p.plages,
-    frise: p.frise, animations: p.animations,
+    frise: p.frise, animations: p.animations, scenes: p.scenes,
   }
 }
 
 const preferencesDe = (s: PreferencesApparence): PreferencesApparence => ({
   disposition: s.disposition, mode: s.mode, themeFixe: s.themeFixe, plages: s.plages, frise: s.frise,
-  animations: s.animations,
+  animations: s.animations, scenes: s.scenes,
 })
 
 export const themeExiste = (id: string): boolean => THEMES.some(t => t.id === id)
@@ -140,7 +142,7 @@ export const useApparenceStore = create<ApparenceState>()(persist(
   {
     name: 'matotheque-apparence',
     // Le choix de l'IA n'est pas une préférence : il est relu sur le serveur.
-    partialize: ({ disposition, mode, themeFixe, plages, frise, animations, suitDefaut }) =>
-      ({ disposition, mode, themeFixe, plages, frise, animations, suitDefaut }),
+    partialize: ({ disposition, mode, themeFixe, plages, frise, animations, scenes, suitDefaut }) =>
+      ({ disposition, mode, themeFixe, plages, frise, animations, scenes, suitDefaut }),
   },
 ))

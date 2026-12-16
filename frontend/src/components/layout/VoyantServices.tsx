@@ -7,6 +7,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { clsx } from 'clsx'
+import { boutonIntegre, useEntete } from './enteteIntegre'
 
 /** ok · busy (joignable mais lent) · down (injoignable) · inconnu (la passerelle ne sait pas) · null (pas encore lu). */
 export type EtatService = 'ok' | 'busy' | 'down' | 'inconnu' | null
@@ -27,6 +28,7 @@ export function resumeServices(services: Service[]): { etat: EtatService; texte:
 }
 
 export default function VoyantServices({ services }: { services: Service[] }) {
+  const { integre } = useEntete()
   const [ouvert, setOuvert] = useState(false)
   const zone = useRef<HTMLSpanElement>(null)
   const { etat, texte } = resumeServices(services)
@@ -46,7 +48,8 @@ export default function VoyantServices({ services }: { services: Service[] }) {
       <button type="button" onClick={() => setOuvert(o => !o)} aria-expanded={ouvert} aria-haspopup="dialog"
         title="État des services" aria-label={`État des services : ${texte}`}
         className={clsx('flex items-center gap-1.5 px-2 py-1 rounded-md hover:bg-gray-100',
-          souci ? 'font-medium ' + (etat === 'down' ? 'text-red-700' : 'text-amber-800') : 'text-gray-500')}>
+          souci ? 'font-medium ' + (etat === 'down' ? 'text-red-700' : 'text-amber-800') : 'text-gray-500',
+          boutonIntegre(integre))}>
         <span aria-hidden className={clsx('w-2 h-2 rounded-full inline-block', etat ? COULEUR[etat] : 'bg-gray-300')} />
         {/* Sans souci, le mot ne s'affiche que sur grand écran : une pastille verte suffit ailleurs. */}
         <span className={clsx(!souci && 'hidden 2xl:inline')}>{texte}</span>

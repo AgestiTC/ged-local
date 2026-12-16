@@ -50,6 +50,21 @@ afterEach(() => {
 })
 
 describe('barre de navigation en haut', () => {
+  it('calque décoratif : neige dans la barre derrière le menu, sans clic ; rien sans thème', async () => {
+    await act(async () => {
+      racine.render(<MemoryRouter><BarreNavigation theme="noel" particules scenes><span>entete</span></BarreNavigation></MemoryRouter>)
+    })
+    const calque = hote.querySelector('[data-calque-barre]')!
+    expect(calque.className).toMatch(/pointer-events-none/)
+    expect(calque.className).toMatch(/overflow-hidden/)
+    expect(calque.className).toMatch(/hidden md:block/)
+    expect(calque.getAttribute('aria-hidden')).toBe('true')
+    expect(calque.querySelector('[data-particules="neige"][data-zone="barre"]')).not.toBeNull()
+    expect(hote.querySelector('nav')!.className).toContain('relative')   // peint après le calque
+    await rendre('/')
+    expect(hote.querySelector('[data-calque-barre]')).toBeNull()
+  })
+
   it('un bouton par groupe, Créer en lien direct, l’en-tête à droite', async () => {
     await rendre('/ged')
     for (const g of ['Documents', 'Communication', 'Intégrations']) expect(groupe(g)).toBeDefined()

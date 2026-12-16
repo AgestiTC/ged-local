@@ -17,6 +17,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import ReactMarkdown from 'react-markdown'
 import { ArrowRight, Bell, CheckCheck, Settings } from 'lucide-react'
 import { clsx } from 'clsx'
+import { boutonIntegre, useEntete } from './enteteIntegre'
 import { notificationsApi, type NotificationItem } from '../../api'
 import { lienInterne } from '../../utils/lienInterne'
 import { useAuthStore } from '../../stores/authStore'
@@ -30,6 +31,7 @@ import Modale from '../common/Modale'
 const RAFRAICHIR_MS = 60_000
 
 export default function NotificationsBell() {
+  const { integre } = useEntete()
   const [items, setItems] = useState<NotificationItem[]>([])
   const [nonLues, setNonLues] = useState(0)
   const [ouvert, setOuvert] = useState(false)
@@ -112,11 +114,11 @@ export default function NotificationsBell() {
         onClick={() => setOuvert(o => !o)}
         title={nonLues ? `${nonLues} notification(s) non lue(s)` : 'Notifications'}
         aria-label="Notifications"
-        className="relative p-1.5 text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded-md"
+        className={clsx('relative p-1.5 text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded-md', boutonIntegre(integre))}
       >
         <Bell size={15} />
         {nonLues > 0 && (
-          <span className="absolute -top-0.5 -right-0.5 min-w-[15px] h-[15px] px-0.5 rounded-full bg-red-500 text-white text-[10px] leading-[15px] text-center font-semibold">
+          <span className="absolute -top-0.5 -right-0.5 min-w-[15px] h-[15px] px-0.5 rounded-full bg-red-600 text-white text-[10px] leading-[15px] text-center font-semibold">
             {nonLues > 9 ? '9+' : nonLues}
           </span>
         )}

@@ -46,9 +46,14 @@ pas si vous avez fixé un thème ou modifié des périodes.
 
 ## Le décor
 
-- **Frise sous la barre** : guirlande, citrouilles, œufs… Elle ne se montre pas sur téléphone.
-- **Neige à Noël, confettis au Jour de l'an et à Mardi gras** : désactivé par défaut. Si votre ordinateur
-  demande de réduire les animations, rien ne tombe, même coché.
+- **Guirlande qui pend sous la barre** : sapin et boules à Noël, citrouilles, œufs, fanions… Elle laisse
+  passer les clics et ne se montre pas sur téléphone.
+- **Neige à Noël, confettis au Jour de l'an et à Mardi gras** : désactivé par défaut. Quand c'est coché, ça
+  tombe aussi dans la barre elle-même.
+- **Scènes animées dans la barre** : de temps en temps, le Père Noël passe sur son traîneau, une bataille de
+  boules de neige éclate, une chauve-souris (Halloween), une cloche (Pâques) ou un avion (été) traverse la
+  barre. Activé par défaut ; à décocher si cela vous distrait.
+- Si votre ordinateur demande de réduire les animations, rien ne bouge, même coché.
 
 ## Revenir en arrière
 
