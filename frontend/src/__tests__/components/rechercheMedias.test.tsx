@@ -1,10 +1,10 @@
-/** Tests — Recherche de médias (lycostorrent, étape 6) : confirmation Internet, polling, badge Plex, panne lisible, jamais d'Adulte. */
+/** Tests — Recherche de médias (lycostorrent, étapes 6 et 7) : confirmation Internet, polling, badge Plex, panne lisible, jamais d'Adulte, envoi au client torrent. */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 
 vi.unmock('react')
 
 const { api, toasts } = vi.hoisted(() => ({
-  api: { trackers: vi.fn(), lancer: vi.fn(), lire: vi.fn() },
+  api: { trackers: vi.fn(), lancer: vi.fn(), lire: vi.fn(), clients: vi.fn(), envoyer: vi.fn() },
   toasts: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
 }))
 vi.mock('../../api/medias', () => ({ mediasApi: api }))
@@ -232,5 +232,192 @@ describe('recherche de médias', () => {
     await clic(bouton('Réessayer la lecture'))
     expect(api.lancer).toHaveBeenCalledTimes(1)                        // pas de nouvelle recherche ni de confirmation
     expect(hote.textContent).toContain('ENFIN')
+  })
+
+  describe('envoi au client torrent (étape 7)', () => {
+    const CLIENTS = { clients: [{ id: '1', label: 'qbit', provider: 'qbittorrent' }, { id: '2', label: 'deluge', provider: 'deluge' }] }
+    async function aLaListe(resultats: object[] = [R()]) {
+      api.lancer.mockResolvedValue({ cle: 'abc', aucun_tracker: false })
+      api.lire.mockResolvedValue({ statut: 'terminee', adultes_masques: 0, plex: 'ok', resultats })
+      await chercher(); await clic(bouton('Continuer')); await avancer(2100)
+    }
+    const choisirClient = (id: string) => act(async () => {
+      const sel = hote.querySelector<HTMLSelectElement>('[role=dialog] select')!
+      sel.value = id; sel.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+
+    it('Envoyer → client → confirmation Internet → appel avec cle, guid, client_id (jamais le lien)', async () => {
+      api.clients.mockResolvedValue(CLIENTS)
+      api.envoyer.mockResolvedValue({ envoye: true, client: 'deluge' })
+      await aLaListe()
+      await clic(bouton('Envoyer'))
+      expect(api.clients).toHaveBeenCalledTimes(1)
+      expect(hote.querySelector('[role=dialog]')).not.toBeNull()
+      await choisirClient('2')
+      await act(async () => {
+        const t = hote.querySelector<HTMLInputElement>('[role=dialog] input[type=text]')!
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(t, 'films')
+        t.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+      await clic(bouton('Envoyer au client'))
+      expect(api.envoyer).not.toHaveBeenCalled()
+      expect(hote.querySelector('[role=alertdialog]')).not.toBeNull()
+      expect(hote.textContent).toContain('va télécharger depuis Internet')
+      await clic(bouton('Continuer'))
+      expect(api.envoyer).toHaveBeenCalledWith({ cle: 'abc', guid: 'g', client_id: '2', categorie: 'films' })
+      expect(JSON.stringify(api.envoyer.mock.calls)).not.toContain('magnet')
+      expect(hote.textContent).toContain('Envoyé à deluge')
+      expect(hote.querySelector('[role=dialog]')).toBeNull()
+    })
+
+    it('annuler la confirmation : aucun appel d\'envoi', async () => {
+      api.clients.mockResolvedValue(CLIENTS)
+      await aLaListe()
+      await clic(bouton('Envoyer')); await clic(bouton('Envoyer au client'))
+      await clic(bouton('Annuler'))
+      expect(api.envoyer).not.toHaveBeenCalled()
+      expect(hote.querySelector('[role=alertdialog]')).toBeNull()
+      expect(hote.querySelector('[role=dialog]')).not.toBeNull()
+    })
+
+    it('sans catégorie saisie : la clé « categorie » n\'est pas envoyée', async () => {
+      api.clients.mockResolvedValue(CLIENTS)
+      api.envoyer.mockResolvedValue({ envoye: true, client: 'qbit' })
+      await aLaListe()
+      await clic(bouton('Envoyer')); await clic(bouton('Envoyer au client')); await clic(bouton('Continuer'))
+      expect(api.envoyer).toHaveBeenCalledWith({ cle: 'abc', guid: 'g', client_id: '1' })
+    })
+
+    it('erreur lisible, puis on peut réessayer', async () => {
+      api.clients.mockResolvedValue(CLIENTS)
+      api.envoyer.mockRejectedValueOnce({ response: { status: 502 }, detail: 'Le client torrent a refusé l\'envoi : vérifie qu\'il est démarré' })
+        .mockResolvedValueOnce({ envoye: true, client: 'qbit' })
+      await aLaListe()
+      await clic(bouton('Envoyer')); await clic(bouton('Envoyer au client')); await clic(bouton('Continuer'))
+      expect(hote.textContent).toContain('a refusé l\'envoi')
+      expect(hote.textContent).not.toContain('Envoyé à')
+      await clic(bouton('Réessayer l\'envoi')); await clic(bouton('Continuer'))
+      expect(api.envoyer).toHaveBeenCalledTimes(2)
+      expect(hote.textContent).toContain('Envoyé à qbit')
+    })
+
+    it('aucun client torrent : message, pas d\'envoi possible', async () => {
+      api.clients.mockResolvedValue({ clients: [] })
+      await aLaListe()
+      await clic(bouton('Envoyer'))
+      expect(hote.textContent).toContain('Aucun client torrent dans lycostorrent')
+      expect(bouton('Envoyer au client').disabled).toBe(true)
+      expect(api.envoyer).not.toHaveBeenCalled()
+    })
+
+    it('clients illisibles : message et Réessayer', async () => {
+      api.clients.mockRejectedValueOnce({ detail: 'lycostorrent ne répond pas' }).mockResolvedValue(CLIENTS)
+      await aLaListe()
+      await clic(bouton('Envoyer'))
+      expect(hote.textContent).toContain('lycostorrent ne répond pas')
+      await clic(bouton('Réessayer'))
+      expect(hote.textContent).toContain('qbit')
+    })
+
+    it('résultat sans guid : bouton Envoyer désactivé', async () => {
+      await aLaListe([R({ guid: null })])
+      expect(bouton('Envoyer').disabled).toBe(true)
+      await clic(bouton('Envoyer'))
+      expect(api.clients).not.toHaveBeenCalled()
+    })
+
+    it('le bouton porte un nom accessible avec le titre du résultat', async () => {
+      await aLaListe()
+      expect(hote.querySelector('button[aria-label^="Envoyer « Dune.2021.1080p"]')).not.toBeNull()
+    })
+
+    const ouvrirEtConfirmer = async () => { await clic(bouton('Envoyer')); await clic(bouton('Envoyer au client')) }
+    const echap = () => act(async () => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })) })
+
+    it('relancer une recherche est impossible pendant un envoi', async () => {
+      api.clients.mockResolvedValue(CLIENTS)
+      let fin: (v: unknown) => void = () => {}
+      api.envoyer.mockReturnValue(new Promise(r => { fin = r }))
+      await aLaListe()
+      await ouvrirEtConfirmer(); await clic(bouton('Continuer'))
+      expect(bouton('Rechercher').disabled).toBe(true)
+      await act(async () => { fin({ envoye: true, client: 'qbit' }) })
+      expect(bouton('Rechercher').disabled).toBe(false)
+    })
+
+    it('Échap est ignoré pendant l\'appel, et la fenêtre reste', async () => {
+      api.clients.mockResolvedValue(CLIENTS)
+      let fin: (v: unknown) => void = () => {}
+      api.envoyer.mockReturnValue(new Promise(r => { fin = r }))
+      await aLaListe()
+      await ouvrirEtConfirmer(); await clic(bouton('Continuer'))
+      await echap()
+      expect(hote.querySelector('[role=dialog]')).not.toBeNull()
+      expect(bouton('Fermer').disabled).toBe(true)
+      await act(async () => { fin({ envoye: true, client: 'qbit' }) })
+      expect(hote.querySelector('[role=dialog]')).toBeNull()
+    })
+
+    it('double clic sur Continuer : un seul appel', async () => {
+      api.clients.mockResolvedValue(CLIENTS)
+      api.envoyer.mockReturnValue(new Promise(() => {}))
+      await aLaListe()
+      await ouvrirEtConfirmer()
+      const continuer = bouton('Continuer')
+      await act(async () => { continuer.click(); continuer.click() })
+      await clic(continuer)
+      expect(api.envoyer).toHaveBeenCalledTimes(1)
+    })
+
+    it('l\'état « Envoyé » n\'apparaît pas sur une autre recherche', async () => {
+      api.clients.mockResolvedValue(CLIENTS)
+      api.envoyer.mockResolvedValue({ envoye: true, client: 'qbit' })
+      api.lancer.mockResolvedValueOnce({ cle: 'abc', aucun_tracker: false }).mockResolvedValueOnce({ cle: 'def', aucun_tracker: false })
+      api.lire.mockResolvedValue({ statut: 'terminee', adultes_masques: 0, plex: 'ok', resultats: [R()] })
+      await chercher(); await clic(bouton('Continuer')); await avancer(2100)
+      await ouvrirEtConfirmer(); await clic(bouton('Continuer'))
+      expect(hote.textContent).toContain('Envoyé à qbit')
+      await clic(bouton('Rechercher')); await clic(bouton('Continuer')); await avancer(2100)
+      expect(api.lire).toHaveBeenCalledWith('def')
+      expect(hote.textContent).not.toContain('Envoyé à')               // même guid, autre recherche
+      expect(bouton('Envoyer')).toBeDefined()
+      await clic(bouton('Envoyer')); await clic(bouton('Envoyer au client')); await clic(bouton('Continuer'))
+      expect(api.envoyer).toHaveBeenLastCalledWith({ cle: 'def', guid: 'g', client_id: '1' })
+    })
+
+    it('après succès, « Envoyé à X » est un status qui reçoit le focus', async () => {
+      api.clients.mockResolvedValue(CLIENTS)
+      api.envoyer.mockResolvedValue({ envoye: true, client: 'qbit' })
+      await aLaListe()
+      await ouvrirEtConfirmer(); await clic(bouton('Continuer'))
+      const mention = Array.from(hote.querySelectorAll('[role=status]')).find(e => e.textContent?.includes('Envoyé à qbit')) as HTMLElement
+      expect(mention).toBeDefined()
+      expect(mention.tabIndex).toBe(-1)
+      expect(document.activeElement).toBe(mention)
+    })
+
+    it('délai ou coupure pendant l\'envoi : invite à vérifier le client torrent avant de réessayer', async () => {
+      api.clients.mockResolvedValue(CLIENTS)
+      api.envoyer.mockRejectedValue({ code: 'ECONNABORTED', message: 'timeout of 30000ms exceeded' })     // aucune réponse
+      await aLaListe()
+      await ouvrirEtConfirmer(); await clic(bouton('Continuer'))
+      expect(hote.textContent).toContain('L\'envoi a peut-être abouti : vérifie dans le client torrent avant de réessayer.')
+      expect(hote.textContent).not.toContain('timeout of')
+      expect(bouton('Réessayer l\'envoi')).toBeDefined()
+    })
+
+    it('clients : une panne tardive s’affiche, puis Réessayer la remplace', async () => {
+      let ancien: (v: unknown) => void = () => {}
+      api.clients.mockReturnValueOnce(new Promise((_r, rej) => { ancien = rej }))
+        .mockResolvedValueOnce({ clients: [{ id: '1', label: 'qbit', provider: '' }] })
+      await aLaListe()
+      await clic(bouton('Envoyer'))                                    // 1er chargement en vol
+      expect(api.clients).toHaveBeenCalledTimes(1)
+      await act(async () => { ancien({ detail: 'vieille panne' }) })
+      expect(hote.textContent).toContain('vieille panne')              // seul chargement : l'erreur compte
+      await clic(bouton('Réessayer'))
+      expect(hote.textContent).toContain('qbit')
+      expect(hote.textContent).not.toContain('vieille panne')
+    })
   })
 })

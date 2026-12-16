@@ -6,14 +6,16 @@ Matothèque cliente de lycostorrent (plan docs/plan-integration-lycostorrent-see
   GET/PUT/DELETE /medias/reglages          l'adresse de lycostorrent et sa clé d'API (chiffrée, jamais rendue)
   POST           /medias/reglages/tester   lire les trackers (prouve l'adresse ET la clé)
   GET            /medias/trackers          les trackers interrogeables
-  GET            /medias/clients           les clients torrent de lycostorrent (pour l'envoi, étape 7)
+  GET            /medias/clients           les clients torrent de lycostorrent (pour l'envoi)
   POST           /medias/recherche         lance une recherche → clé (lycostorrent sort sur Internet : confirmé à l'écran)
   GET            /medias/recherche/{cle}   statut + résultats ; le navigateur interroge, rien n'est gardé ici
+  POST           /medias/envoi             envoie un résultat au client torrent (étape 7) : le lien est relu CHEZ lycostorrent
 
 Aucun état de recherche chez Matothèque (uvicorn --workers 2) : la clé est celle de lycostorrent.
 """
 from __future__ import annotations
 
+import re
 from datetime import datetime, timezone
 from typing import Annotated, Any, Awaitable, Callable, Literal
 
@@ -31,7 +33,8 @@ log = get_logger(__name__)
 router = APIRouter(prefix="/medias")
 
 _PAS_REGLE = "Règle d'abord lycostorrent dans Paramètres › Intégrations › Recherche de médias."
-IdTracker = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_.\-]{1,50}$")]
+IdSimple = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_.\-]{1,50}$")]     # identifiant de tracker ou de client
+CleRecherche = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_.\-]{1,100}$")]
 
 
 class ReglagesIn(BaseModel):
@@ -92,6 +95,13 @@ async def oublier(db: AsyncSession = Depends(get_db)) -> dict:
     return {"supprime": c is not None}
 
 
+async def _noter_ok(db: AsyncSession, c: LycoConnecteur) -> None:
+    """N'écrit que sur changement : la lecture d'une recherche revient toutes les 2 s."""
+    if c.dernier_etat != "ok":
+        c.dernier_etat = "ok"
+        await db.commit()
+
+
 async def _agir(db: AsyncSession, quoi: str, fn: Callable[[client.ClientLyco], Awaitable[Any]]) -> Any:
     """Un appel à lycostorrent. Une panne ou un refus est rendu lisiblement (502), jamais une page blanche."""
     c = await reglages.connecteur(db)
@@ -100,15 +110,16 @@ async def _agir(db: AsyncSession, quoi: str, fn: Callable[[client.ClientLyco], A
     try:
         async with reglages.ouvrir(c) as lyco:
             resultat = await fn(lyco)
-        # N'écrit que sur changement : la lecture d'une recherche revient toutes les 2 s.
-        if c.dernier_etat != "ok":
-            c.dernier_etat = "ok"
-            await db.commit()
+    except HTTPException:
+        # Refus fonctionnel (404, 409, 410, 422…) levé APRÈS une réponse de lycostorrent : il répond, l'état est « ok ».
+        await _noter_ok(db, c)
+        raise
     except client.ErreurLyco as e:
         c.dernier_etat = reglages.etat_de(e)
         await db.commit()
         log.info("lycostorrent : appel refusé", action=quoi, etat=c.dernier_etat.split(" :")[0])
         raise HTTPException(502, str(e)) from e
+    await _noter_ok(db, c)
     return resultat
 
 
@@ -148,7 +159,7 @@ class RechercheIn(BaseModel):
     q: str = Field(min_length=1, max_length=200)
     # D7 : « adult » n'existe pas ici — la validation le refuse (422) avant tout appel.
     cat: Literal["video", "music", "game", "app", "other"] | None = None
-    trackers: list[IdTracker] = Field(default_factory=list, max_length=50)
+    trackers: list[IdSimple] = Field(default_factory=list, max_length=50)
 
     @field_validator("q")
     @classmethod
@@ -207,3 +218,62 @@ async def _etat_plex(db: AsyncSession, possedes: possession.Possedes | None) -> 
         return await possession.etat_plex(db)
     except Exception:  # noqa: BLE001
         return "indisponible"
+
+
+class EnvoiIn(BaseModel):
+    cle: CleRecherche
+    guid: str = Field(min_length=1, max_length=500)
+    client_id: IdSimple
+    categorie: str | None = Field(default=None, max_length=100)
+
+    @field_validator("categorie")
+    @classmethod
+    def _categorie(cls, v: str | None) -> str | None:
+        if v is None:
+            return None
+        v = v.strip()
+        if v and not re.fullmatch(r"[\w .\-]{1,100}", v):       # ni « / » ni « \\ » ni caractère de contrôle
+            raise ValueError("Catégorie illisible : lettres, chiffres, espace, point, tiret.")
+        return v or None
+
+
+async def _lien_a_envoyer(lyco: client.ClientLyco, cle: str, guid: str) -> str:
+    """Relit la recherche chez lycostorrent et en tire le lien du résultat `guid`. Le navigateur n'en voit JAMAIS la forme."""
+    brut = await lyco.resultats(cle)
+    statut = str(brut.get("status"))
+    if statut == "unknown":
+        raise HTTPException(410, "La recherche a expiré : relance-la.")
+    if statut != "done":
+        raise HTTPException(409, "La recherche n'est pas terminée.")
+    trouves = [i for i in (brut.get("results") or []) if isinstance(i, dict) and str(i.get("guid") or "") == guid]
+    if not trouves:
+        raise HTTPException(404, "Résultat introuvable dans cette recherche : relance-la.")
+    item = trouves[0]
+    if any(resultats.est_adulte(i) for i in trouves):
+        raise HTTPException(422, "Envoi refusé : Matothèque n'envoie pas de contenu pour adultes.")
+    lien = str(item.get("download") or "").strip()
+    bas = lien.lower()
+    if (not bas.startswith(("magnet:", "http://", "https://")) or len(lien) > 8000
+            or any(ord(c) < 32 or ord(c) == 127 for c in lien)):
+        raise HTTPException(422, "Ce résultat n'a pas de lien d'envoi utilisable.")
+    return lien
+
+
+@router.post("/envoi")
+async def envoyer(body: EnvoiIn, db: AsyncSession = Depends(get_db)) -> dict:
+    """Envoie un résultat au client torrent. Lycostorrent télécharge depuis Internet : l'écran demande la confirmation
+    Internet avant (D3). Le lien est relu chez lycostorrent, jamais reçu du navigateur."""
+    async def agir(lyco: client.ClientLyco) -> str:
+        lien = await _lien_a_envoyer(lyco, body.cle, body.guid)
+        refus: HTTPException | None = None
+        try:
+            return await lyco.envoyer(lien, body.client_id, body.categorie)
+        except client.ClientIntrouvable as e:
+            refus = HTTPException(404, str(e))
+        except (client.EnvoiRefuse, client.EnvoiIncertain) as e:
+            refus = HTTPException(502, str(e))
+        # Levée HORS du `except` : ni __cause__ ni __context__, donc rien du lien ne survit dans la chaîne d'exceptions.
+        raise refus
+    nom = await _agir(db, "envoi", agir)
+    log.info("lycostorrent : résultat envoyé au client torrent", client_id=body.client_id)
+    return {"envoye": True, "client": nom[:100]}
