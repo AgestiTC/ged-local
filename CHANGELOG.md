@@ -6,6 +6,14 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.343.3] — 2026-12-16 — Des flocons un peu plus gros
+
+### Modifié
+- **Les flocons de neige de la barre du haut sont un peu plus gros** : 6 à 9 pixels (contre 4 à 7), toujours
+  de tailles variées. Les confettis ne changent pas.
+
+---
+
 ## [v1.343.2] — 2026-12-16 — Une neige plus douce
 
 ### Modifié
