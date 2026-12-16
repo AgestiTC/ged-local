@@ -121,7 +121,7 @@ describe('lancement', () => {
   })
 
   it('les autres thèmes décorés ont leur scène', async () => {
-    for (const t of ['halloween', 'paques', 'ete', 'nouvel-an', 'mardi-gras']) {
+    for (const t of ['halloween', 'paques', 'ete', 'nouvel-an', 'mardi-gras', 'epiphanie', 'chandeleur', 'rentree']) {
       expect(SCENES[t]?.length, t).toBeGreaterThan(0)
     }
     await rendre({ theme: 'halloween' })
@@ -294,6 +294,42 @@ describe('Mardi gras', () => {
     const { resolve } = await import('node:path')
     const css = readFileSync(resolve(__dirname, '../../index.css'), 'utf-8')
     for (const nom of ['scene-roue', 'scene-confetti']) {
+      const images = css.match(new RegExp(`@keyframes ${nom}\\s*\\{[^@]*?\\}\\s*\\}`))?.[0] ?? ''
+      expect(images, nom).toMatch(/transform/)
+      expect(images, nom).not.toMatch(/\b(left|top|width|height)\s*:/)
+    }
+  })
+})
+
+describe('Épiphanie, Chandeleur, rentrée', () => {
+  const CAS: [string, string, 'traverse' | 'ponctuelle', string[]][] = [
+    ['epiphanie', 'rois-mages', 'traverse', ['scene-etoile', 'scene-galop']],
+    ['chandeleur', 'crepe-sautee', 'ponctuelle', ['scene-crepe']],
+    ['rentree', 'avion-papier', 'traverse', ['scene-vol']],
+  ]
+
+  it.each(CAS)('%s : la scène %s (%s) avec ses animations', async (theme, id, mode, classes) => {
+    const sc = SCENES[theme]?.find(x => x.id === id)
+    expect(sc?.mode).toBe(mode)
+    const html = renderToStaticMarkup(<>{sc!.rendu}</>)
+    for (const c of classes) expect(html, c).toContain(c)
+    const largeur = Number(html.match(/<svg[^>]*width="([\d.]+)"/)?.[1])
+    expect(largeur).toBeGreaterThan(0)
+    expect(largeur).toBeLessThanOrEqual(180)
+    await rendre({ theme })
+    await avancer(LANCE())
+    expect(scene()!.getAttribute('data-scene')).toBe(id)
+  })
+
+  it('toutes les fêtes décorées ont désormais une scène', () => {
+    for (const t of Object.keys(DECORS)) expect(SCENES[t]?.length, t).toBeGreaterThan(0)
+  })
+
+  it('index.css : étoile et crêpe animent transform et opacity seulement', async () => {
+    const { readFileSync } = await import('node:fs')
+    const { resolve } = await import('node:path')
+    const css = readFileSync(resolve(__dirname, '../../index.css'), 'utf-8')
+    for (const nom of ['scene-etoile', 'scene-crepe']) {
       const images = css.match(new RegExp(`@keyframes ${nom}\\s*\\{[^@]*?\\}\\s*\\}`))?.[0] ?? ''
       expect(images, nom).toMatch(/transform/)
       expect(images, nom).not.toMatch(/\b(left|top|width|height)\s*:/)

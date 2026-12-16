@@ -190,6 +190,64 @@ const CHAR_CARNAVAL = (
   </Svg>
 )
 
+/* ─── Épiphanie ────────────────────────────────────────────────────────────────────────────── */
+
+/** Un roi mage en marche (manteau, couronne d'or, présent dans les mains), posé en x ; `retard` décale son pas. */
+function Roi({ x, manteau, peau, retard }: { x: number; manteau: string; peau: string; retard: number }) {
+  return (
+    <g className="scene-galop" style={{ animationDelay: `${retard}s` }}>
+      <path d={`M${x - 6} 38 Q${x - 5} 20 ${x} 18 Q${x + 5} 20 ${x + 6} 38 Z`} fill={manteau} />
+      <rect x={x - 6} y="30" width="12" height="1.6" fill="#facc15" />
+      <circle cx={x} cy="14" r="3.6" fill={peau} />
+      <path d={`M${x - 3.6} 11 L${x - 3.6} 7 L${x - 1.6} 9 L${x} 6.2 L${x + 1.6} 9 L${x + 3.6} 7 L${x + 3.6} 11 Z`} fill="#facc15" stroke="#a16207" strokeWidth="0.5" />
+      <rect x={x + 3} y="22" width="4" height="3.4" rx="0.6" fill="#facc15" stroke="#a16207" strokeWidth="0.5" />
+    </g>
+  )
+}
+
+const ROIS_MAGES = (
+  <Svg largeur={110} hauteur={40}>
+    <Roi x={14} manteau="#1d4ed8" peau="#fcd9a8" retard={0} />
+    <Roi x={38} manteau="#b91c1c" peau="#8d5524" retard={0.17} />
+    <Roi x={62} manteau="#15803d" peau="#e0ac69" retard={0.34} />
+    {/* L'étoile qui les guide, devant eux, avec sa traîne. */}
+    <path d="M90 6 L78 13" stroke="#fde68a" strokeWidth="0.9" strokeLinecap="round" opacity="0.8" />
+    <g className="scene-etoile">
+      <path d="M92 0 L93.6 4.4 L98 4.6 L94.6 7.4 L95.8 11.8 L92 9.2 L88.2 11.8 L89.4 7.4 L86 4.6 L90.4 4.4 Z" fill="#facc15" stroke="#fef9c3" strokeWidth="0.5" />
+    </g>
+  </Svg>
+)
+
+/* ─── Chandeleur ───────────────────────────────────────────────────────────────────────────── */
+
+const CREPE_SAUTEE = (
+  <Svg largeur={60} hauteur={40}>
+    {/* La crêpe monte, se retourne et retombe dans la poêle (CSS .scene-crepe). */}
+    <g className="scene-crepe">
+      <ellipse cx="24" cy="28" rx="10" ry="2.6" fill="#f5d08a" stroke="#c2853f" strokeWidth="0.7" />
+      <circle cx="20" cy="27.6" r="0.9" fill="#c2853f" opacity="0.7" />
+      <circle cx="27" cy="28.4" r="1" fill="#c2853f" opacity="0.6" />
+    </g>
+    <path d="M12 30 Q24 37 36 30 Z" fill="#374151" />
+    <rect x="35" y="29.2" width="20" height="2.6" rx="1.3" fill="#78350f" transform="rotate(-8 35 30.5)" />
+    <circle cx="8" cy="10" r="1.2" fill="#fef3c7" /><circle cx="44" cy="6" r="1" fill="#fef3c7" />
+  </Svg>
+)
+
+/* ─── Rentrée ──────────────────────────────────────────────────────────────────────────────── */
+
+const AVION_PAPIER = (
+  <Svg largeur={90} hauteur={30}>
+    <path d="M2 22 Q14 14 26 20 T50 16" fill="none" stroke="#ffffff" strokeWidth="1" strokeDasharray="2 3" opacity="0.8" />
+    <g className="scene-vol">
+      <path d="M54 15 L86 8 L66 24 Z" fill="#ffffff" stroke="#94a3b8" strokeWidth="0.6" />
+      <path d="M66 24 L70 16 L86 8 Z" fill="#e2e8f0" stroke="#94a3b8" strokeWidth="0.6" />
+      <path d="M54 15 L70 16" stroke="#94a3b8" strokeWidth="0.6" />
+      <path d="M60 14.6 L66 14.4" stroke="#60a5fa" strokeWidth="0.5" />
+    </g>
+  </Svg>
+)
+
 /* ─── Autres thèmes ────────────────────────────────────────────────────────────────────────── */
 
 const CHAUVE_SOURIS = (
@@ -239,7 +297,7 @@ const AVION_BANDEROLE = (
 )
 
 /**
- * Scènes par thème. Pas d'entrée = pas de scène (Neutre, et les fêtes sans scène : la frise suffit).
+ * Scènes par thème : chaque fête décorée a la sienne. Pas d'entrée = pas de scène (Neutre).
  * L'ordre compte pour le hasard (alea bas = première, alea haut = dernière) : le traîneau passe en premier.
  */
 export const SCENES: Record<string, Scene[]> = {
@@ -252,6 +310,9 @@ export const SCENES: Record<string, Scene[]> = {
   ete: [{ id: 'avion-banderole', duree: 12, mode: 'traverse', rendu: AVION_BANDEROLE }],
   'nouvel-an': [{ id: 'feu-d-artifice', duree: 8, mode: 'ponctuelle', rendu: FEU_D_ARTIFICE }],
   'mardi-gras': [{ id: 'char-carnaval', duree: 12, mode: 'traverse', rendu: CHAR_CARNAVAL }],
+  epiphanie: [{ id: 'rois-mages', duree: 12, mode: 'traverse', rendu: ROIS_MAGES }],
+  chandeleur: [{ id: 'crepe-sautee', duree: 8, mode: 'ponctuelle', rendu: CREPE_SAUTEE }],
+  rentree: [{ id: 'avion-papier', duree: 9, mode: 'traverse', rendu: AVION_PAPIER }],
 }
 
 /** Le système demande de réduire les animations ? (matchMedia absent = non). */
