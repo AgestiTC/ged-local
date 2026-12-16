@@ -621,6 +621,7 @@ Déploiement, sauvegardes, journaux, performance, paramètres, cohérence du cod
 - [x] **Étape 6 — Réglages Apparence** (15/12/2026 : préférences par personne en base, défaut de la maison par l'admin, Paramètres › Système › Apparence et page `/apparence`)
 - [x] **Étape 7 — Choix du thème par l’IA** (15/12/2026 : lot de nuit `theme_saison` à 23:30, liste courte, aucun appel quand un seul thème est possible, repli calendrier)
 - [x] **Étape 8 — Recette et aide** (15/12/2026 : dates simulées, téléphone, aide `docs/aide/apparence.md` à publier au wiki)
+- [x] **Étape 9 — Barre plus festive** (16/12/2026, v1.340.0 : guirlandes qui pendent sur la barre, neige dans la barre, scènes animées aléatoires — traîneau, boules de neige…, zone droite sans fond blanc en 11 px, bonnet de Noël sur l'avatar ; aspect à juger par Thomas)
 
 #### 🧭 Épic — Cohérence, structure, sécurité et performance (audit du 05/12/2026) — **17 étapes livrées (v1.290.0 → v1.304.0), tous les « bis » livrés (v1.305.0, v1.306.0), 3 ter livré (v1.308.0)**
 

@@ -6,6 +6,29 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.340.0] — 2026-12-16 — Une barre plus festive
+
+### Modifié
+- **Les frises sont devenues de vraies guirlandes qui pendent sur le bas de la barre**, au lieu d'une bande
+  grise en dessous : à Noël, branches de sapin en festons, nœuds rouges, boules rouges et dorées, petites
+  lumières ; les huit autres thèmes sont refaits dans le même esprit (fanions, lampions, toiles d'araignée…).
+  La guirlande laisse passer les clics.
+- **La zone de droite de la barre n'a plus de cadre blanc** : elle se fond dans la couleur du thème, chaque
+  bouton (tâches, mails, cloche, services, compte) dans un petit carré translucide, l'écriture plus petite.
+  À Noël, l'avatar porte un bonnet de Père Noël. Téléphone et menu latéral : inchangés.
+
+### Ajouté
+- **Des scènes animées traversent la barre de temps en temps**, à un moment tiré au hasard : le Père Noël sur
+  son traîneau, une bataille de boules de neige ; une chauve-souris à Halloween, une cloche à Pâques, un avion
+  à banderole l'été. Réglage « Scènes animées dans la barre » dans Paramètres › Apparence, activé par défaut.
+- Quand la neige ou les confettis sont activés, ils tombent aussi dans la barre elle-même.
+
+### Refus assumés
+- Rien ne bouge si l'ordinateur demande de réduire les animations, ni quand l'onglet est en arrière-plan.
+- Pas de scène pour le Jour de l'an, l'Épiphanie, la Chandeleur, Mardi gras ni la rentrée : la guirlande suffit.
+
+---
+
 ## [v1.339.0] — 2026-12-16 — Les téléchargements dans la cloche
 
 ### Ajouté
