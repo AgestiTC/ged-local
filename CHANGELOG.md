@@ -6,6 +6,15 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.343.2] — 2026-12-16 — Une neige plus douce
+
+### Modifié
+- **La neige tombe plus lentement dans la barre du haut** : chaque flocon met 8 à 12 secondes à la traverser
+  (contre 3 à 6 auparavant), chacun à sa vitesse. Les confettis du Jour de l'an et de Mardi gras suivent le
+  même rythme.
+
+---
+
 ## [v1.343.1] — 2026-12-16 — La neige reste dans la barre
 
 ### Modifié
