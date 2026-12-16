@@ -55,6 +55,7 @@ from models.fusion import FusionFiche  # noqa: E402 — journal de la fusion hom
 from models.regroupement import Regroupement  # noqa: E402 — regroupements de documents (déclare la table `regroupements`)
 from models.plaud import PlaudAction, PlaudConnecteur, PlaudEnregistrement  # noqa: E402 — enregistrements PLAUD (OpenPlaud)
 from models.telechargements import SeedmoverConnecteur  # noqa: E402 — SeedMover piloté par Matothèque
+from models.medias_recherche import LycoConnecteur, PlexTitre, PlexTitresReleve  # noqa: E402 — lycostorrent piloté (recherche) + cache Plex
 from models.remarkable import RemarkableAppareil, RemarkableNote, RemarkablePage  # noqa: E402 — notes manuscrites (plan reMarkable)
 from models.schema_migration import SchemaMigration  # noqa: E402 — registre des migrations de schéma (backend/migrations)
 
@@ -143,6 +144,7 @@ __all__ = [
     "Regroupement",
     "PlaudAction", "PlaudConnecteur", "PlaudEnregistrement",
     "SeedmoverConnecteur",
+    "LycoConnecteur", "PlexTitre", "PlexTitresReleve",
     "RemarkableAppareil", "RemarkableNote", "RemarkablePage",
     "SchemaMigration",
     "DepotDocEtat",
