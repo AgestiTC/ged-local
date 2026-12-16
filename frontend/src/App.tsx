@@ -14,6 +14,7 @@ const ApparencePage = lazy(() => import('./pages/ApparencePage'))
 const ScansPage = lazy(() => import('./pages/ScansPage'))
 const RemarkablePage = lazy(() => import('./pages/RemarkablePage'))
 const PlaudPage = lazy(() => import('./pages/PlaudPage'))
+const TelechargementsPage = lazy(() => import('./pages/TelechargementsPage'))
 const MailsPage = lazy(() => import('./pages/MailsPage'))
 const MesBoitesPage = lazy(() => import('./pages/MesBoitesPage'))
 const ContactsPage = lazy(() => import('./pages/ContactsPage'))
@@ -142,6 +143,13 @@ export default function App() {
             <ErrorBoundary>
               <Suspense fallback={<PageLoader />}>
                 <PlaudPage />
+              </Suspense>
+            </ErrorBoundary>
+          } />
+          <Route path="telechargements" element={
+            <ErrorBoundary>
+              <Suspense fallback={<PageLoader />}>
+                <TelechargementsPage />
               </Suspense>
             </ErrorBoundary>
           } />

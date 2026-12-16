@@ -72,6 +72,17 @@ async def verifier_adresse(url: str) -> str:
         raise ErreurSeedMover("L'adresse de SeedMover doit être sur le réseau local (ex. http://192.168.…:8780).") from e
 
 
+def _message_erreur(rep: httpx.Response) -> str | None:
+    """Le message d'erreur que SeedMover joint à un refus (« {"ok": false, "error": …} »), s'il y en a un."""
+    try:
+        corps = rep.json()
+    except ValueError:
+        return None
+    if isinstance(corps, dict) and isinstance(corps.get("error"), str) and corps["error"].strip():
+        return f"SeedMover : {corps['error'].strip()[:300]}"
+    return None
+
+
 class ClientSeedMover:
     """`async with ClientSeedMover(url, mode="compte", compte=…, secret=…, session=…) as sm: await sm.version()`
 
@@ -166,13 +177,19 @@ class ClientSeedMover:
         if rep.status_code == 404:
             raise ErreurSeedMover("Introuvable dans SeedMover.")
         if not 200 <= rep.status_code < 300:
-            raise ErreurSeedMover(f"Réponse inattendue de SeedMover (HTTP {rep.status_code}).")
+            raise ErreurSeedMover(_message_erreur(rep) or f"Réponse inattendue de SeedMover (HTTP {rep.status_code}).")
         if len(rep.content) > REPONSE_MAX:
             raise ErreurSeedMover("Réponse de SeedMover trop grande.")
         try:
-            return rep.json() if rep.content else None
+            donnees = rep.json() if rep.content else None
         except ValueError as e:
             raise ErreurSeedMover("Réponse de SeedMover illisible (pas du JSON).") from e
+        # L'API de SeedMover enveloppe ses réponses : {"ok": true, "data": …} ou {"ok": false, "error": …}.
+        if isinstance(donnees, dict) and isinstance(donnees.get("ok"), bool) and ("data" in donnees or "error" in donnees):
+            if not donnees["ok"]:
+                raise ErreurSeedMover(f"SeedMover : {str(donnees.get('error') or 'refus')[:300]}")
+            return donnees.get("data")
+        return donnees
 
     async def appeler(self, methode: str, chemin: str, *, json: Any = None, params: dict | None = None) -> Any:
         """Un appel à `/api/…`. Mode compte : ouvre la session s'il le faut, reconnecte UNE fois après un 401."""

@@ -467,7 +467,7 @@ une proposition de dossier par l'IA. Réglage dans Paramètres › **Intégratio
 - **Piloter SeedMover et lycostorrent depuis Matothèque** ([docs/plan-integration-lycostorrent-seedmover.md](docs/plan-integration-lycostorrent-seedmover.md)) — décisions D1 à D7 validées le 16/12/2026, **Matothèque cliente** de leur API (D1), SeedMover d'abord. Reprend l’envoi de listes de films et séries (note du 16/11/2026).
   - [x] **Étape 1 — Cadrage** (16/12/2026)
   - [x] **Étape 2 — SeedMover : connexion** (réglages chiffrés, session + CSRF gardée en base, Tester)
-  - [ ] **Étape 3 — SeedMover : écran Téléchargements (lecture)**
+  - [x] **Étape 3 — SeedMover : écran Téléchargements (lecture)**
   - [ ] **Étape 4 — SeedMover : actions** (pause, annuler, règles, lancer maintenant confirmé)
   - [ ] **Étape 5 — SeedMover : relève et cloche**
   - [ ] **Étape 6 — lycostorrent : connexion et recherche**

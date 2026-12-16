@@ -41,7 +41,7 @@ describe('menu ↔ routes', () => {
     expect(noms('documents')).toEqual(['GED', 'Scans', 'REMARKABLE', 'PLAUD', 'Regroupements', 'Liens', 'Doublons', 'Rangement'])
     expect(noms('communication')).toEqual(['Mails', 'Agenda', 'Tâches', 'Contacts'])
     expect(noms('personnel')).toEqual(['Dossiers'])
-    expect(noms('integrations')).toEqual(['Wiki', 'HuggingFace'])
+    expect(noms('integrations')).toEqual(['Wiki', 'HuggingFace', 'Téléchargements'])
     expect(noms('administration')).toEqual(['Administration', 'Journaux', 'Paramètres'])
   })
 
@@ -81,7 +81,7 @@ describe('menu ↔ routes', () => {
 
 describe('CHEMINS_ADMIN', () => {
   it('= exactement les pages réservées du menu (+ redirections exclues)', () => {
-    expect([...CHEMINS_ADMIN].sort()).toEqual(['/doublons', '/huggingface', '/logs', '/plaud', '/rangement', '/remarkable', '/settings'])
+    expect([...CHEMINS_ADMIN].sort()).toEqual(['/doublons', '/huggingface', '/logs', '/plaud', '/rangement', '/remarkable', '/settings', '/telechargements'])
   })
 
   it('toute entrée marquée admin est gardée, et inversement', () => {

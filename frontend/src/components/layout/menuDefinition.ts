@@ -8,7 +8,7 @@
  * Un seul nom par page : `/doc-applications` s'appelle « Réception des docs » partout, sous Intégrations › Wiki.
  */
 import {
-  BookOpen, BookText, BookUser, Boxes, CalendarDays, CheckSquare, Copy, FolderOpen, HardDrive, Layers,
+  BookOpen, BookText, BookUser, Boxes, CalendarDays, CheckSquare, Copy, Download, FolderOpen, HardDrive, Layers,
   LayoutGrid, Library, Link2, Mail, Mic, Notebook, PenSquare, ScanLine, ScrollText, Settings, Tablet, Upload, Wrench,
   type LucideIcon,
 } from 'lucide-react'
@@ -86,6 +86,7 @@ export const MENU: readonly GroupeMenu[] = [
         titre: 'Docs déposées par les applications : publication dans le wiki, versions' },
     ] },
     { id: 'huggingface', to: '/huggingface', label: 'HuggingFace', Icon: Boxes, admin: true, condition: 'huggingface' },
+    { id: 'telechargements', to: '/telechargements', label: 'Téléchargements', Icon: Download, admin: true },
   ] },
   { id: 'administration', libelle: 'Administration', Icon: Wrench, entrees: [
     // Ouverte au rôle utilisateur : la page porte l'aide à la déclaration (décision v1.147.0, MLB y accède).

@@ -5,6 +5,7 @@ Matothèque cliente de SeedMover (plan docs/plan-integration-lycostorrent-seedmo
 
   GET/PUT/DELETE /telechargements/reglages        l'adresse de SeedMover, le compte, le secret chiffré
   POST           /telechargements/reglages/tester  se connecter et lire la version de SeedMover
+  GET            /telechargements/etat             file, historique, règles et connexions (écran Téléchargements)
 """
 from __future__ import annotations
 
@@ -19,7 +20,7 @@ from database import get_db
 from logger import get_logger
 from models.telechargements import SeedmoverConnecteur
 from services import crypto
-from services.telechargements import client, reglages
+from services.telechargements import client, lecture, reglages
 
 log = get_logger(__name__)
 router = APIRouter(prefix="/telechargements")
@@ -121,3 +122,25 @@ async def tester(db: AsyncSession = Depends(get_db)) -> dict:
         log.info("SeedMover : essai de connexion échoué", etat=c.dernier_etat.split(" :")[0])
     await db.commit()
     return {"ok": ok, "message": message, **_reglages_dict(c)}
+
+
+@router.get("/etat")
+async def lire_etat(db: AsyncSession = Depends(get_db)) -> dict:
+    """L'état de SeedMover pour l'écran. Une panne de SeedMover n'est pas une erreur de Matothèque : elle est dite
+    dans `erreur`, et l'écran garde sa dernière lecture."""
+    c = await reglages.connecteur(db)
+    if c is None:
+        return {"reglee": False}
+    base = {"reglee": True, "url": c.url}
+    try:
+        async with reglages.ouvrir(db, c) as sm:
+            donnees = await lecture.etat(sm)
+        c.dernier_etat = "ok"
+        await db.commit()
+        return {**base, "erreur": None, "version": c.version, **donnees}
+    except client.ErreurSeedMover as e:
+        c.dernier_etat = etat_de(e)
+        if isinstance(e, client.IdentifiantsRefuses):
+            reglages.oublier_session(c)
+        await db.commit()
+        return {**base, "erreur": str(e), "etat_connexion": c.dernier_etat.split(" :")[0]}

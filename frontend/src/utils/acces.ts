@@ -36,7 +36,7 @@ export interface EtatAcces {
  * /huggingface → /api/huggingface/*. /admin reste ouvert au rôle utilisateur (décision v1.147.0) ;
  * /reorganiser n'est qu'une redirection vers /rangement. À tenir alignée avec REGLES quand une page change de rôle.
  */
-export const CHEMINS_ADMIN = ['/settings', '/logs', '/doublons', '/rangement', '/remarkable', '/plaud', '/huggingface']
+export const CHEMINS_ADMIN = ['/settings', '/logs', '/doublons', '/rangement', '/remarkable', '/plaud', '/huggingface', '/telechargements']
 
 export function cheminReserveAdmin(pathname: string): boolean {
   return CHEMINS_ADMIN.some(c => pathname === c || pathname.startsWith(c + '/'))
