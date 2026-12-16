@@ -52,8 +52,8 @@ pas si vous avez fixé un thème ou modifié des périodes.
 - **Neige à Noël, confettis au Jour de l'an et à Mardi gras** : désactivé par défaut. Quand c'est coché, ça
   tombe aussi dans la barre elle-même.
 - **Scènes animées dans la barre** : de temps en temps, le Père Noël passe sur son traîneau, une bataille de
-  boules de neige éclate, un feu d'artifice illumine la barre (Jour de l'an), une chauve-souris (Halloween),
-  une cloche (Pâques) ou un avion (été) la traverse. Activé par défaut ; à décocher si cela vous distrait.
+  boules de neige éclate, un feu d'artifice illumine la barre (Jour de l'an), un char de carnaval (Mardi gras),
+  une chauve-souris (Halloween), une cloche (Pâques) ou un avion (été) la traverse. Activé par défaut ; à décocher si cela vous distrait.
 - Si votre ordinateur demande de réduire les animations, rien ne bouge, même coché.
 
 ## Revenir en arrière
