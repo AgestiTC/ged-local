@@ -280,7 +280,7 @@ export default function TelechargementsPage() {
       {recherche
         ? <div className="p-3 sm:p-6 max-w-7xl mx-auto">
             <h1 className="text-xl font-bold flex items-center gap-2"><Search size={20} className="text-indigo-600" /> Recherche de médias</h1>
-            <p className="text-sm text-gray-500 mb-4">Cherche sur les indexeurs de lycostorrent. L'envoi au client torrent viendra ensuite.</p>
+            <p className="text-sm text-gray-500 mb-4">Cherche sur les indexeurs de lycostorrent, puis envoie un résultat au client torrent.</p>
             <RechercheMedias />
           </div>
         : <Transferts />}

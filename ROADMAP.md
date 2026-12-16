@@ -472,7 +472,7 @@ une proposition de dossier par l'IA. Réglage dans Paramètres › **Intégratio
   - [x] **Étape 5 — SeedMover : relève et cloche**
   - [x] **Étape 6 — lycostorrent : connexion et recherche** (16/12/2026, v1.344.0 : clé d'API `X-Api-Key`, onglet Recherche, adulte bloqué, « Déjà dans Plex » par cache de titres rafraîchi par le worker ; attend `LYCO_API_KEY` côté lycostorrent + saisie dans Paramètres par Thomas)
   - [~] **Étape 7 — lycostorrent : envoi, Nouveautés, Veille** (7a envoi au client torrent fait le 16/12/2026, v1.345.0 ; 7b Nouveautés/Découvrir/Veille bloqué : routes lycostorrent en `login_required`, à ouvrir à la clé d'API côté lycostorrent)
-  - [ ] **Étape 8 — Recette et aide**
+  - [~] **Étape 8 — Recette et aide** (16/12/2026, v1.346.0 : banc `scripts/e2e-telechargements` 56 contrôles verts, aide publiée au wiki ; reste l'essai réel par Thomas)
 
 ---
 

@@ -6,6 +6,24 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.346.0] — 2026-12-16 — Recette des Téléchargements et aide
+
+### Ajouté
+- **Aide « Téléchargements : SeedMover et lycostorrent »** (`docs/aide/telechargements.md`), publiée dans le
+  wiki (Matothèque › Utilisation) : suivre les transferts, les règles, la cloche, chercher, envoyer, réglages
+  et messages d'erreur.
+- **Banc de bout en bout** `scripts/e2e-telechargements/` : pile jetable avec un faux SeedMover et un faux
+  lycostorrent, 56 contrôles (sessions et CSRF, relève vers la cloche sans doublon, recherche sans adulte,
+  envoi côté serveur, expirations). Aucun défaut trouvé.
+
+### Modifié
+- Le sous-titre de l'onglet Recherche ne dit plus que l'envoi « viendra ensuite ».
+
+### Étapes applicatives (Thomas)
+- Aucune nouvelle. Reste l'**essai réel** sur SeedMover et lycostorrent (réglages de la v1.344.0).
+
+---
+
 ## [v1.345.0] — 2026-12-16 — Envoyer un résultat au client torrent
 
 ### Ajouté
