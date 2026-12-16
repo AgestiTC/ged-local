@@ -69,10 +69,22 @@ class FauxLyco:
         return httpx.Response(404)
 
 
+def enveloppe(gerer):
+    """Comme le vrai lycostorrent (`@json_api`) : un JSON 2xx est rendu dans `{"ok": true, "data": …}`."""
+    def emballer(req: httpx.Request) -> httpx.Response:
+        rep = gerer(req)
+        if 200 <= rep.status_code < 300 and rep.headers.get("content-type", "").startswith("application/json"):
+            corps = json.loads(rep.content)
+            if isinstance(corps, dict) and "ok" not in corps:
+                return httpx.Response(rep.status_code, json={"ok": True, "data": corps})
+        return rep
+    return emballer
+
+
 @pytest.fixture
 def faux(monkeypatch):
     f = FauxLyco()
-    monkeypatch.setattr(lyco_client, "TRANSPORT", httpx.MockTransport(f))
+    monkeypatch.setattr(lyco_client, "TRANSPORT", httpx.MockTransport(enveloppe(f)))
     return f
 
 

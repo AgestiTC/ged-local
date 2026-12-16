@@ -146,7 +146,16 @@ class ClientLyco:
             raise LycoInjoignable(f"Échange réseau avec lycostorrent interrompu ({type(e).__name__}).") from e
         if refus and rep.status_code in refus:
             raise refus[rep.status_code]
-        return self._juger(rep)
+        return self._deballer(self._juger(rep))
+
+    @staticmethod
+    def _deballer(d: Any) -> Any:
+        """lycostorrent emballe toute réponse JSON (`@json_api`) : `{"ok": true, "data": {...}}`. On rend `data`.
+        Un `{"ok": false, …}` est rendu tel quel (chaque appelant le refuse à sa façon) ; une réponse sans enveloppe
+        aussi (ancienne version, ou route hors `@json_api`)."""
+        if isinstance(d, dict) and d.get("ok") is True and "data" in d:
+            return d["data"]
+        return d
 
     @staticmethod
     def _liste(donnees: Any, cle: str) -> list[dict]:
