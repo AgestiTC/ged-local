@@ -121,7 +121,7 @@ describe('lancement', () => {
   })
 
   it('les autres thèmes décorés ont leur scène', async () => {
-    for (const t of ['halloween', 'paques', 'ete', 'nouvel-an']) {
+    for (const t of ['halloween', 'paques', 'ete', 'nouvel-an', 'mardi-gras']) {
       expect(SCENES[t]?.length, t).toBeGreaterThan(0)
     }
     await rendre({ theme: 'halloween' })
@@ -263,6 +263,37 @@ describe('Jour de l’an', () => {
     const { resolve } = await import('node:path')
     const css = readFileSync(resolve(__dirname, '../../index.css'), 'utf-8')
     for (const nom of ['scene-gerbe', 'scene-fusee']) {
+      const images = css.match(new RegExp(`@keyframes ${nom}\\s*\\{[^@]*?\\}\\s*\\}`))?.[0] ?? ''
+      expect(images, nom).toMatch(/transform/)
+      expect(images, nom).not.toMatch(/\b(left|top|width|height)\s*:/)
+    }
+  })
+})
+
+describe('Mardi gras', () => {
+  it('un char de carnaval traverse la barre : masque, roues qui tournent, confettis', async () => {
+    const char = SCENES['mardi-gras']?.find(sc => sc.id === 'char-carnaval')
+    expect(char?.mode).toBe('traverse')
+    const html = renderToStaticMarkup(<>{char!.rendu}</>)
+    expect(html).toContain('scene-roue')
+    expect((html.match(/scene-confetti/g) ?? []).length).toBeGreaterThanOrEqual(5)
+    await rendre({ theme: 'mardi-gras' })
+    await avancer(LANCE())
+    expect(scene()!.getAttribute('data-scene')).toBe('char-carnaval')
+  })
+
+  it('le char reste dans le départ hors champ (≤ 180 px de large)', () => {
+    const char = SCENES['mardi-gras']!.find(sc => sc.id === 'char-carnaval')!
+    const largeur = Number(renderToStaticMarkup(<>{char.rendu}</>).match(/<svg[^>]*width="([\d.]+)"/)?.[1])
+    expect(largeur).toBeGreaterThan(0)
+    expect(largeur).toBeLessThanOrEqual(180)
+  })
+
+  it('index.css : roues et confettis animent transform et opacity seulement', async () => {
+    const { readFileSync } = await import('node:fs')
+    const { resolve } = await import('node:path')
+    const css = readFileSync(resolve(__dirname, '../../index.css'), 'utf-8')
+    for (const nom of ['scene-roue', 'scene-confetti']) {
       const images = css.match(new RegExp(`@keyframes ${nom}\\s*\\{[^@]*?\\}\\s*\\}`))?.[0] ?? ''
       expect(images, nom).toMatch(/transform/)
       expect(images, nom).not.toMatch(/\b(left|top|width|height)\s*:/)

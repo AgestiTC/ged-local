@@ -141,6 +141,55 @@ const FEU_D_ARTIFICE = (
   </Svg>
 )
 
+/* ─── Mardi gras ───────────────────────────────────────────────────────────────────────────── */
+
+/** Roue à rayons qui tourne sur place (CSS .scene-roue). */
+function Roue({ x }: { x: number }) {
+  return (
+    <g className="scene-roue">
+      <circle cx={x} cy="34" r="5" fill="#1f2937" />
+      <circle cx={x} cy="34" r="3.6" fill="#facc15" />
+      <path d={`M${x - 3.6} 34 H${x + 3.6} M${x} 30.4 V37.6`} stroke="#1f2937" strokeWidth="0.9" />
+      <circle cx={x} cy="34" r="1" fill="#1f2937" />
+    </g>
+  )
+}
+
+/** Confettis qui sautillent derrière le char (il roule vers la droite) ; `retard` décale chacun. */
+const CONFETTIS: { x: number; y: number; c: string; r: number }[] = [
+  { x: 4, y: 8, c: '#f43f5e', r: 0 }, { x: 10, y: 15, c: '#22c55e', r: 0.3 }, { x: 3, y: 21, c: '#facc15', r: 0.6 },
+  { x: 13, y: 5, c: '#6366f1', r: 0.9 }, { x: 8, y: 26, c: '#06b6d4', r: 0.45 }, { x: 16, y: 18, c: '#f97316', r: 0.75 },
+]
+
+const CHAR_CARNAVAL = (
+  <Svg largeur={120} hauteur={40}>
+    {CONFETTIS.map((k, i) => (
+      <rect key={i} className="scene-confetti" x={k.x} y={k.y} width="2.4" height="1.6" rx="0.3" fill={k.c}
+        style={{ animationDelay: `${k.r}s` }} />
+    ))}
+    <g className="scene-galop">
+      {/* Serpentins qui flottent à l'arrière du char. */}
+      <path d="M26 22 Q22 16 26 12 T24 4" fill="none" stroke="#22c55e" strokeWidth="1.1" strokeLinecap="round" />
+      <path d="M30 22 Q27 17 31 14 T29 7" fill="none" stroke="#f43f5e" strokeWidth="1.1" strokeLinecap="round" />
+      {/* Plateau violet à galon d'or, jupe à franges. */}
+      <rect x="20" y="22" width="84" height="8" rx="1.5" fill="#7e22ce" />
+      <rect x="20" y="22" width="84" height="1.8" fill="#facc15" />
+      {Array.from({ length: 14 }, (_, i) => (
+        <path key={i} d={`M${22 + i * 6} 30 l3 3.5 l3 -3.5 Z`} fill={i % 2 ? '#16a34a' : '#facc15'} />
+      ))}
+      {/* Le grand masque de carnaval, plumes comprises. */}
+      <path d="M62 8 Q58 0 61 -4 M66 7 Q66 -2 70 -5 M70 8 Q74 1 78 0" fill="none" stroke="#16a34a" strokeWidth="1.6" strokeLinecap="round" />
+      <path d="M48 11 Q66 3 84 11 Q83 21 73 19.5 Q66 15 59 19.5 Q49 21 48 11 Z" fill="#7e22ce" stroke="#facc15" strokeWidth="1.2" />
+      <ellipse cx="58" cy="13" rx="4" ry="2.4" fill="#faf5ff" />
+      <ellipse cx="74" cy="13" rx="4" ry="2.4" fill="#faf5ff" />
+      <circle cx="66" cy="9" r="1.4" fill="#f43f5e" />
+      <path d="M66 22 V16" stroke="#a16207" strokeWidth="1.4" />
+    </g>
+    <Roue x={32} />
+    <Roue x={92} />
+  </Svg>
+)
+
 /* ─── Autres thèmes ────────────────────────────────────────────────────────────────────────── */
 
 const CHAUVE_SOURIS = (
@@ -202,6 +251,7 @@ export const SCENES: Record<string, Scene[]> = {
   paques: [{ id: 'cloche-volante', duree: 10, mode: 'traverse', rendu: CLOCHE_VOLANTE }],
   ete: [{ id: 'avion-banderole', duree: 12, mode: 'traverse', rendu: AVION_BANDEROLE }],
   'nouvel-an': [{ id: 'feu-d-artifice', duree: 8, mode: 'ponctuelle', rendu: FEU_D_ARTIFICE }],
+  'mardi-gras': [{ id: 'char-carnaval', duree: 12, mode: 'traverse', rendu: CHAR_CARNAVAL }],
 }
 
 /** Le système demande de réduire les animations ? (matchMedia absent = non). */
