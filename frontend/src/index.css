@@ -144,7 +144,7 @@
   50%  { transform: translate3d(14px, 50vh, 0) rotate(180deg); }
   to   { transform: translate3d(-6px, 102vh, 0) rotate(360deg); }
 }
-/* Dans la barre : chute courte (la barre fait ~44 px), clippée par le calque de la barre. */
+/* Dans la barre : chute courte (la barre fait ~44 px) et lente (8 à 12 s, Frise.tsx), clippée par le calque de la barre. */
 .particule-barre { animation-name: particule-chute-barre; }
 @keyframes particule-chute-barre {
   from { transform: translate3d(0, 0, 0) rotate(0deg); }

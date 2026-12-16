@@ -312,7 +312,7 @@ export function Particules({ theme, zone = 'ecran' }: { theme: string; zone?: 'e
       className={`particules pointer-events-none overflow-hidden ${barre ? 'absolute inset-0' : 'fixed inset-0 z-20'}`}>
       {Array.from({ length: barre ? 16 : 28 }, (_, i) => {
         const gauche = (i * 37) % 100
-        const duree = barre ? 3 + ((i * 7) % 4) : 9 + ((i * 7) % 8)
+        const duree = barre ? 8 + ((i * 7) % 5) : 9 + ((i * 7) % 8)
         const retard = -((i * 13) % 17)
         const taille = type === 'neige' ? 4 + (i % 4) : 6
         return (

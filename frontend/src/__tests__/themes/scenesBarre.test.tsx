@@ -336,3 +336,16 @@ describe('Épiphanie, Chandeleur, rentrée', () => {
     }
   })
 })
+
+describe('neige dans la barre : chute lente', () => {
+  it('chaque flocon met 8 à 12 s à traverser la barre, avec des vitesses variées', () => {
+    const html = renderToStaticMarkup(<Particules theme="noel" zone="barre" />)
+    const durees = [...html.matchAll(/animation-duration:\s*([\d.]+)s/g)].map(m => Number(m[1]))
+    expect(durees.length).toBeGreaterThan(0)
+    for (const d of durees) {
+      expect(d).toBeGreaterThanOrEqual(8)
+      expect(d).toBeLessThanOrEqual(12)
+    }
+    expect(new Set(durees).size).toBeGreaterThan(2)
+  })
+})
