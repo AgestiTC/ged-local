@@ -6,6 +6,33 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.344.0] — 2026-12-16 — Chercher un film ou une série depuis Matothèque
+
+### Ajouté
+- **Téléchargements › Recherche** : chercher un film, une série, de la musique, un jeu ou une application sur
+  les indexeurs de **lycostorrent**, sans quitter Matothèque. Catégorie, choix des trackers, résultats triés
+  par sources, taille, date, lien « Voir ». La recherche fait sortir lycostorrent sur Internet : Matothèque
+  le demande d'abord (confirmation habituelle).
+- **« Déjà dans Plex »** sur les films que vous avez déjà, **« Série dans Plex »** sur les séries présentes
+  (la saison n'est pas vérifiée). Matothèque garde la liste des titres de Plex et la relit au plus toutes les
+  6 heures, en arrière-plan.
+- **Paramètres › Intégrations › Recherche de médias — lycostorrent** : adresse et clé d'API (chiffrée, jamais
+  réaffichée), bouton Tester (nombre de trackers interrogeables). Réservé à l'administrateur.
+
+### Refus assumés
+- Le contenu pour adultes n'est jamais demandé ni affiché.
+- Pas encore d'envoi au client torrent, ni de Nouveautés ni de Veille : c'est la prochaine étape.
+- Juste après un redémarrage, le repérage Plex met quelques minutes à se préparer (une note le dit).
+
+### Étapes applicatives (Thomas)
+1. Dans **lycostorrent** : définir `LYCO_API_KEY` (une longue chaîne aléatoire) dans son environnement, puis
+   le redémarrer. Sans elle, lycostorrent refuse tout appel de Matothèque.
+2. Dans **Matothèque** : Paramètres › Intégrations › Recherche de médias — adresse `http://192.168.42.83:5002`
+   et la même clé, puis Enregistrer.
+3. Plex doit déjà être réglé dans Matothèque pour voir les badges « Déjà dans Plex ».
+
+---
+
 ## [v1.343.3] — 2026-12-16 — Des flocons un peu plus gros
 
 ### Modifié

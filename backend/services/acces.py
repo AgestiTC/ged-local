@@ -138,7 +138,9 @@ INTERDIT_AUX_JETONS = ("/api/auth/*", "/api/fiscalite/*", "/api/emploi-domicile/
                        # PLAUD : réunions enregistrées (son et transcription).
                        "/api/plaud/*",
                        # Téléchargements : le mot de passe de SeedMover, une autre appli.
-                       "/api/telechargements/*")
+                       "/api/telechargements/*",
+                       # Recherche de médias : la clé d'API de lycostorrent, une autre appli.
+                       "/api/medias/*")
 
 # Jetons de POSTE (agent Go du rangement) — décision d'architecture n° 2 : un jeton de portée `agent`
 # n'atteint QUE ce préfixe, et ce préfixe n'accepte QUE ces jetons (ni session, ni autre jeton).
@@ -272,6 +274,8 @@ REGLES: list[tuple[str, str, str]] = [
     ("*", "/api/plaud/*", ADMIN),
     # — Téléchargements : SeedMover piloté par Matothèque, avec son mot de passe —
     ("*", "/api/telechargements/*", ADMIN),
+    # — Recherche de médias : lycostorrent piloté par Matothèque, avec sa clé d'API —
+    ("*", "/api/medias/*", ADMIN),
 
     # — Notifications : la génération d'idées d'évolution est un réglage de fonctionnement — prudence —
     ("POST", "/api/notifications/idees/generer", ADMIN),

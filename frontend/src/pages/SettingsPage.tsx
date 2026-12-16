@@ -39,6 +39,7 @@ import AdministrationLiens from '../components/settings/AdministrationLiens'
 import RemarkableTablette from '../components/settings/RemarkableTablette'
 import PlaudReglages from '../components/settings/PlaudReglages'
 import TelechargementsReglages from '../components/settings/TelechargementsReglages'
+import MediasReglages from '../components/settings/MediasReglages'
 import LogsHistorique from '../components/settings/LogsHistorique'
 import AProposSection from '../components/settings/AProposSection'
 
@@ -70,6 +71,8 @@ const SETTINGS_SECTIONS: { id: string; groupe: ThemeParametres; title: string; I
     mots: 'openplaud réunion enregistreur dictaphone transcription audio clé api synchroniser' },
   { id: 'set-telechargements', groupe: 'integrations', title: 'Téléchargements — SeedMover',  Icon: Download,      color: 'text-indigo-600',
     mots: 'seedmover seedbox transfert torrent nas file compte mot de passe' },
+  { id: 'set-medias', groupe: 'integrations', title: 'Recherche de médias — lycostorrent', Icon: Search,   color: 'text-indigo-600',
+    mots: 'lycostorrent lyco torrent indexeur tracker recherche film série musique clé api plex possédé' },
   { id: 'set-admin', groupe: 'integrations',       title: 'Administration — liens',           Icon: Landmark,      color: 'text-blue-600' },
   { id: 'set-maison', groupe: 'personnel',      title: 'Maison — diffusion',               Icon: Cast,          color: 'text-sky-600',
     mots: 'home assistant enceinte haut-parleur podcast diffuser cast media_player' },
@@ -267,6 +270,10 @@ export default function SettingsPage() {
 
       <CollapsibleSection {...secProps('set-telechargements')} id="set-telechargements" icon={<Download size={16} className="text-indigo-600" />} title="Téléchargements — SeedMover">
         {active === 'set-telechargements' && <div className="pt-1"><TelechargementsReglages /></div>}
+      </CollapsibleSection>
+
+      <CollapsibleSection {...secProps('set-medias')} id="set-medias" icon={<Search size={16} className="text-indigo-600" />} title="Recherche de médias — lycostorrent">
+        {active === 'set-medias' && <div className="pt-1"><MediasReglages /></div>}
       </CollapsibleSection>
 
       <AdministrationLiens ctx={ctx} nav={nav} />

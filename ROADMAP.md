@@ -470,7 +470,7 @@ une proposition de dossier par l'IA. Réglage dans Paramètres › **Intégratio
   - [x] **Étape 3 — SeedMover : écran Téléchargements (lecture)**
   - [x] **Étape 4 — SeedMover : actions** (pause, annuler, règles, lancer maintenant confirmé)
   - [x] **Étape 5 — SeedMover : relève et cloche**
-  - [ ] **Étape 6 — lycostorrent : connexion et recherche**
+  - [x] **Étape 6 — lycostorrent : connexion et recherche** (16/12/2026, v1.344.0 : clé d'API `X-Api-Key`, onglet Recherche, adulte bloqué, « Déjà dans Plex » par cache de titres rafraîchi par le worker ; attend `LYCO_API_KEY` côté lycostorrent + saisie dans Paramètres par Thomas)
   - [ ] **Étape 7 — lycostorrent : envoi, Nouveautés, Veille**
   - [ ] **Étape 8 — Recette et aide**
 
