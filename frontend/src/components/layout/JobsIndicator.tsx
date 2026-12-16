@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Loader2, ListChecks, X, CheckCircle2, AlertCircle, Ban } from 'lucide-react'
 import { clsx } from 'clsx'
+import { boutonIntegre, useEntete } from './enteteIntegre'
 import { Link } from 'react-router-dom'
 import { jobsApi, type JobInfo } from '../../api'
 import { useJobsStore, jobActif } from '../../stores/jobsStore'
@@ -108,6 +109,7 @@ function Titre({ job }: { job: JobInfo }) {
 }
 
 export default function JobsIndicator() {
+  const { integre } = useEntete()
   const { jobs, setJobs } = useJobsStore()
   const [open, setOpen] = useState(false)
   // Compteurs RÉELS (COUNT en base) : la liste ci-dessous est plafonnée à 20 → sur un gros lot
@@ -171,22 +173,23 @@ export default function JobsIndicator() {
         // À l'ouverture, on force un refresh immédiat (sans attendre le prochain tick de 2,5 s).
         onClick={() => { if (!open) poll(); setOpen(o => !o) }}
         className={clsx('flex items-center gap-1.5 px-2 py-1 rounded-md text-xs transition-colors',
-          totalActifs ? 'text-blue-600 bg-blue-50' : 'text-gray-400 hover:text-gray-600 hover:bg-gray-100')}
+          totalActifs ? 'text-blue-600 bg-blue-50' : 'text-gray-400 hover:text-gray-600 hover:bg-gray-100',
+          boutonIntegre(integre))}
         title={totalActifs ? `${stats.running} en cours · ${stats.pending} en file d'attente` : 'Aucune tâche active'}
       >
         {totalActifs ? <Loader2 size={14} className="animate-spin" /> : <ListChecks size={14} />}
         {/* Libellé masqué sur téléphone : l'icône (et sa rotation quand ça tourne) suffit. */}
         <span className="hidden sm:inline">
           Tâches{stats.running ? ` · ${stats.running.toLocaleString('fr-FR')} en cours` : ''}
-          {stats.pending ? <span className="text-blue-400"> · {stats.pending.toLocaleString('fr-FR')} en file</span> : ''}
+          {stats.pending ? <span className="text-blue-400 md:text-white"> · {stats.pending.toLocaleString('fr-FR')} en file</span> : ''}
         </span>
         {/* Mini-barre de progression : visible sans ouvrir le menu. Sur téléphone, l'icône qui tourne suffit. */}
         {enTete && (
           <span className="hidden sm:flex items-center gap-1" title={`${titre(enTete)} — ${enTete.progress}%`}>
-            <span className="w-12 h-1 bg-blue-100 rounded-full overflow-hidden">
+            <span className="w-12 h-1 bg-blue-100 md:bg-white/30 rounded-full overflow-hidden">
               <span className="block h-full bg-blue-500 transition-all" style={{ width: `${enTete.progress}%` }} />
             </span>
-            <span className="tabular-nums text-[10px] text-blue-600">{enTete.progress}%</span>
+            <span className="tabular-nums text-[10px] text-blue-600 md:text-white">{enTete.progress}%</span>
           </span>
         )}
       </button>

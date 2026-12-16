@@ -15,9 +15,11 @@ import { Mail } from 'lucide-react'
 import { clsx } from 'clsx'
 import { useMailsEnteteStore } from '../../stores/mailsEnteteStore'
 import { libellePastille } from '../../utils/mails'
+import { boutonIntegre, useEntete } from './enteteIntegre'
 
 export default function BoutonMails() {
   const { pathname } = useLocation()
+  const { integre } = useEntete()
   const compteurs = useMailsEnteteStore(s => s.compteurs)
   const relire = useMailsEnteteStore(s => s.relire)
 
@@ -40,7 +42,7 @@ export default function BoutonMails() {
 
   return (
     <Link to={urgent ? '/mails?categorie=prioritaire' : '/mails'} title={titre} aria-label={titre}
-      className="relative flex items-center justify-center min-w-[2.125rem] lg:min-w-0 p-1.5 rounded-md text-gray-500 hover:text-blue-600 hover:bg-gray-100 dark:hover:bg-gray-800">
+      className={clsx('relative flex items-center justify-center min-w-[2.125rem] lg:min-w-0 p-1.5 rounded-md text-gray-500 hover:text-blue-600 hover:bg-gray-100 dark:hover:bg-gray-800', boutonIntegre(integre))}>
       <Mail size={16} />
       {pastille && (
         <span className={clsx(

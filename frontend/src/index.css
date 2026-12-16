@@ -177,3 +177,16 @@
   .particules { display: none; }
   .scene-barre { display: none; }
 }
+
+/* ─── En-tête intégré à la barre colorée, en mode sombre ─────────────────────
+   Les remaps `.dark .bg-white` / `.dark .text-gray-*` / `.dark .bg-blue-50` ci-dessus (spécificité 0,2,0)
+   battraient les utilitaires `md:*` de l'en-tête intégré (0,1,0) : on les reprend ici, plus spécifiques,
+   pour que la zone droite reste fondue dans la barre (fond transparent, carrés translucides, texte clair). */
+@media (min-width: 768px) {
+  .dark .entete-integree { background-color: transparent; }
+  .dark .entete-integree .bouton-integre { background-color: rgb(255 255 255 / .15); color: #fff; }
+  .dark .entete-integree .bouton-integre:hover { background-color: rgb(255 255 255 / .25); color: #fff; }
+  .dark .entete-integree .bouton-integre svg,
+  .dark .entete-integree .bouton-integre [class*="text-gray-"] { color: #fff; }
+  .dark .entete-integree .ia-integree { background-color: rgb(255 255 255 / .15); border-color: rgb(255 255 255 / .6); }
+}

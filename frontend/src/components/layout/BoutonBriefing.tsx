@@ -8,6 +8,8 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { clsx } from 'clsx'
+import { boutonIntegre, useEntete } from './enteteIntegre'
 import { ChevronDown, ChevronRight, Coffee, Loader2, RefreshCw } from 'lucide-react'
 import { briefingApi, extractApiError, type Briefing } from '../../api'
 import { useToast } from '../common/Toast'
@@ -18,6 +20,7 @@ const SUIVI_MS = 4_000
 const SUIVI_MAX = 45          // ≈ 3 minutes : au-delà, l'IA est occupée ailleurs ; on relira à la réouverture
 
 export default function BoutonBriefing() {
+  const { integre } = useEntete()
   const toast = useToast()
   const [disponible, setDisponible] = useState(true)
   const [ouvert, setOuvert] = useState(false)
@@ -68,7 +71,7 @@ export default function BoutonBriefing() {
   return (
     <div ref={zone} className="relative">
       <button type="button" onClick={() => setOuvert(o => !o)} title="Briefing du jour" aria-label="Briefing du jour"
-        className="relative p-1.5 rounded-md text-gray-500 hover:text-amber-700 hover:bg-gray-100 dark:hover:bg-gray-800">
+        className={clsx('relative p-1.5 rounded-md text-gray-500 hover:text-amber-700 hover:bg-gray-100 dark:hover:bg-gray-800', boutonIntegre(integre))}>
         <Coffee size={16} />
         {b?.par === 'ia' && !ouvert && (
           <span className="absolute top-0.5 right-0.5 w-1.5 h-1.5 rounded-full bg-amber-500" aria-hidden />

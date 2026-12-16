@@ -52,7 +52,7 @@ export default function MainLayout() {
       <Sidebar drawerOpen={drawerOpen} onClose={() => setDrawerOpen(false)} tiroirSeulement={haut} />
       <div className="flex flex-col flex-1 overflow-hidden min-w-0">
         {haut
-          ? <BarreNavigation theme={theme} particules={animations} scenes={scenes}><Header integre onBurger={burger} /></BarreNavigation>
+          ? <BarreNavigation theme={theme} particules={animations} scenes={scenes}><Header integre theme={theme} onBurger={burger} /></BarreNavigation>
           : <Header onBurger={burger} />}
         {frise && <Frise theme={theme} />}
         {/* Bascule refusée (403/422…) : message du serveur, persistant et effaçable. */}

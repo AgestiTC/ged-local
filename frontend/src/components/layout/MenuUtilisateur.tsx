@@ -12,8 +12,23 @@ import { useAuthStore } from '../../stores/authStore'
 import { useThemeStore } from '../../stores/themeStore'
 import { useApparenceStore } from '../../stores/apparenceStore'
 import { libelleRole } from '../../utils/acces'
+import { clsx } from 'clsx'
+import { boutonIntegre, useEntete } from './enteteIntegre'
+
+/** Petit bonnet de Père Noël posé sur l'avatar (SVG inline : la CSP interdit les images externes). */
+function BonnetNoel() {
+  return (
+    <svg data-testid="bonnet-noel" aria-hidden viewBox="0 0 24 16" width="18" height="12"
+      className="hidden md:block absolute -top-2 -left-1 -rotate-12 pointer-events-none">
+      <path d="M3 14 C4 5 11 1 19 4 C16 5 14 8 14 14 Z" fill="#dc2626" />
+      <rect x="2" y="12" width="14" height="4" rx="2" fill="#fff" />
+      <circle cx="19.5" cy="4" r="2.5" fill="#fff" />
+    </svg>
+  )
+}
 
 export default function MenuUtilisateur() {
+  const { integre, theme: themeSaison } = useEntete()
   const utilisateur = useAuthStore(s => s.utilisateur)
   const authActive = useAuthStore(s => s.authActive)
   const deconnecter = useAuthStore(s => s.deconnecter)
@@ -45,12 +60,13 @@ export default function MenuUtilisateur() {
     <span className="relative" data-testid="menu-utilisateur">
       <button ref={bouton} type="button" onClick={() => setOuvert(o => !o)} aria-expanded={ouvert} aria-haspopup="menu"
         aria-label={`Mon compte : ${nom}`} title={`${nom} · ${libelleRole(utilisateur.role)}`}
-        className="flex items-center gap-1.5 p-1 pr-1.5 rounded-full hover:bg-gray-100">
-        <span aria-hidden className="w-6 h-6 rounded-full bg-blue-600 text-white text-xs font-semibold flex items-center justify-center">
+        className={clsx('flex items-center gap-1.5 p-1 pr-1.5 rounded-full hover:bg-gray-100', boutonIntegre(integre), integre && 'md:rounded-md md:pl-1')}>
+        <span aria-hidden className={clsx('relative w-6 h-6 rounded-full bg-blue-600 text-white text-xs font-semibold flex items-center justify-center', integre && 'md:w-5 md:h-5 md:text-[11px] md:bg-black/25')}>
           {initiale}
+          {integre && themeSaison === 'noel' && <BonnetNoel />}
         </span>
-        <span className="hidden xl:inline text-gray-700 font-medium max-w-[9rem] truncate">{nom}</span>
-        <ChevronDown size={13} className="hidden sm:inline text-gray-400" aria-hidden />
+        <span className={clsx('hidden xl:inline text-gray-700 font-medium max-w-[9rem] truncate', integre && 'md:text-white md:text-[11px]')}>{nom}</span>
+        <ChevronDown size={13} className={clsx('hidden sm:inline text-gray-400', integre && 'md:text-white/80')} aria-hidden />
       </button>
       {ouvert && (
         <>

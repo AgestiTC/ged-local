@@ -12,6 +12,7 @@ import { useAuthStore } from '../../stores/authStore'
 import { estAdmin } from '../../utils/acces'
 import type { EtatIa } from '../../utils/iaDestination'
 import { useActionsIa } from './useActionsIa'
+import { useEntete } from '../layout/enteteIntegre'
 
 interface Props {
   destination: EtatIa
@@ -21,28 +22,30 @@ interface Props {
   nonVerifie?: boolean
   onLocal: () => void
   onGeco: () => void
+  /** Dans l'en-tête intégré à la barre colorée (md et plus) : contour et texte clairs. */
+  integre?: boolean
 }
 
-export function BoutonIaDestinationVue({ destination, admin, occupe, nonVerifie, onLocal, onGeco }: Props) {
+export function BoutonIaDestinationVue({ destination, admin, occupe, nonVerifie, onLocal, onGeco, integre = false }: Props) {
   if (!admin) return null
   const aide = "Où partent les demandes interactives (chat, rapports, comparatifs). IA GECO = service externe de confiance ; l'indexation reste locale."
-  const base = 'px-2 py-0.5 text-[11px] font-bold tracking-wide whitespace-nowrap transition-colors '
-    + 'focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-400 disabled:cursor-default'
+  const base = 'px-2 py-0.5 text-[11px] md:px-1.5 md:py-px md:text-[10px] font-bold tracking-wide whitespace-nowrap transition-colors '
+    + 'focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-400 md:focus-visible:ring-white disabled:cursor-default'
   return (
     <div role="group" aria-label="Destination de l'IA" title={aide} aria-busy={occupe}
       className="flex items-center gap-1 shrink-0">
-      <div className="flex rounded-full border border-gray-400 overflow-hidden bg-white">
+      <div className={clsx('flex rounded-full border overflow-hidden', integre ? 'ia-integree border-gray-400 bg-white md:border-white/60 md:bg-white/15' : 'border-gray-400 bg-white')}>
         <button type="button" aria-pressed={destination === 'local'} disabled={occupe}
           title="Revenir à l'IA locale (immédiat)"
           onClick={onLocal}
-          className={clsx(base, destination === 'local' ? 'bg-emerald-800 text-white' : 'text-gray-700 enabled:hover:bg-gray-100')}>
+          className={clsx(base, destination === 'local' ? 'bg-emerald-800 text-white' : clsx('text-gray-700 enabled:hover:bg-gray-100', integre && 'md:text-white md:enabled:hover:bg-white/25'))}>
           {/* « IA » masqué sur téléphone : la place manque dans l'en-tête. */}
           <span className="hidden sm:inline">IA </span>LOCAL
         </button>
         <button type="button" aria-pressed={destination === 'geco'} disabled={occupe}
           title="Passer sur IA GECO"
           onClick={() => { if (destination !== 'geco') onGeco() }}
-          className={clsx(base, destination === 'geco' ? 'bg-amber-200 text-amber-950' : 'text-gray-700 enabled:hover:bg-gray-100')}>
+          className={clsx(base, destination === 'geco' ? 'bg-amber-200 text-amber-950' : clsx('text-gray-700 enabled:hover:bg-gray-100', integre && 'md:text-white md:enabled:hover:bg-white/25'))}>
           {occupe ? '…' : <><span className="hidden sm:inline">IA </span>GECO</>}
         </button>
       </div>
@@ -64,8 +67,9 @@ export default function BoutonIaDestination({ listeDisponible }: { listeDisponib
   const nonVerifie = useIaDestinationStore(s => s.erreurLecture)
   const admin = useAuthStore(s => estAdmin(s))
   const { versGeco, versLocal } = useActionsIa()
+  const { integre } = useEntete()
   return (
-    <BoutonIaDestinationVue destination={destination} admin={admin} occupe={occupe} nonVerifie={nonVerifie}
+    <BoutonIaDestinationVue destination={destination} admin={admin} occupe={occupe} nonVerifie={nonVerifie} integre={integre}
       onLocal={versLocal} onGeco={() => versGeco(listeDisponible)} />
   )
 }
