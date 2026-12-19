@@ -22,4 +22,12 @@ describe('resumeServices', () => {
   it('« inconnu » (la passerelle ne sait pas) n\'est pas une panne', () => {
     expect(resumeServices([s('Tika', 'ok'), s('Ollama', 'inconnu')]).texte).toBe('Services')
   })
+  it('servi par IA GECO (PC-GAME arrêté) : vert, aucune panne', () => {
+    expect(resumeServices([s('Tika', 'ok'), s('Ollama', 'geco'), s('Transcription', 'geco')]))
+      .toEqual({ etat: 'ok', texte: 'Services' })
+    expect(resumeServices([s('Ollama', 'geco')])).toEqual({ etat: 'ok', texte: 'Services' })
+  })
+  it('GECO ne masque pas une vraie panne ailleurs', () => {
+    expect(resumeServices([s('Ollama', 'geco'), s('Tika', 'down')])).toEqual({ etat: 'down', texte: 'Tika en panne' })
+  })
 })

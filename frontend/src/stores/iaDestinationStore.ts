@@ -33,7 +33,11 @@ export const ANTI_RAFALE_MS = 5_000          // écart minimal entre deux relect
 interface IaDestinationState {
   destination: EtatIa
   gecoModele: string            // modèle GECO utilisé par « Auto » en mode GECO ('' = aucun choisi)
-  connu: boolean                // une lecture CONFORME a réussi au moins une fois
+  /** Pourquoi GECO : 'manuel' (bouton) | 'auto' (PC-GAME arrêté, bascule automatique) | null (local). */
+  motif: 'manuel' | 'auto' | null
+  depuis: string                // horodatage ISO de la bascule automatique ('' sinon)
+  basculeAuto: boolean          // interrupteur « IA GECO automatique quand PC-GAME est arrêté »
+  connu: boolean              // une lecture CONFORME a réussi au moins une fois
   chargement: boolean
   erreur: string | null         // dernier échec de bascule / d'enregistrement (message du serveur), persistant
   erreurLecture: boolean        // la dernière lecture a échoué : l'état affiché n'est pas vérifié
@@ -47,6 +51,7 @@ interface IaDestinationState {
   annulerBascule: () => void
   basculer: (vers: IaDestination, opts?: { confirme?: boolean; modele?: string }) => Promise<ResultatBascule>
   definirGecoModele: (modele: string) => Promise<ResultatBascule>
+  definirBasculeAuto: (active: boolean) => Promise<ResultatBascule>
   effacerErreur: () => void
   reinitialiserSession: () => void
 }
@@ -75,7 +80,7 @@ export const useIaDestinationStore = create<IaDestinationState>()((set, get) => 
     const auth = useAuthStore.getState()
     if (!auth.charge) return null
     if (!estAdmin(auth)) {
-      set({ destination: 'local', gecoModele: '', connu: true, erreurLecture: false })
+      set({ destination: 'local', gecoModele: '', motif: null, depuis: '', connu: true, erreurLecture: false })
       return 'local'
     }
     const g = generation
@@ -83,13 +88,21 @@ export const useIaDestinationStore = create<IaDestinationState>()((set, get) => 
     derniereLecture = Date.now()
     let lue: IaDestination | null = null
     let geco = ''
+    let motif: 'manuel' | 'auto' | null = null
+    let depuis = ''
+    let basculeAuto = get().basculeAuto
     try {
       const r = await systemApi.iaDestination()
       lue = destinationValide(r?.destination)
-      if (lue) geco = typeof r.geco_modele === 'string' ? r.geco_modele : ''
+      if (lue) {
+        if (typeof r.bascule_auto === 'boolean') basculeAuto = r.bascule_auto
+        geco = typeof r.geco_modele === 'string' ? r.geco_modele : ''
+        motif = r.motif === 'auto' || r.motif === 'manuel' ? r.motif : null
+        depuis = motif === 'auto' && typeof r.depuis === 'string' ? r.depuis : ''
+      }
     } catch { lue = null }
     if (g !== generation || n !== sequence) return lue   // périmée : on ne touche pas à l'état
-    if (lue) set({ destination: lue, gecoModele: geco, connu: true, erreurLecture: false })
+    if (lue) set({ destination: lue, gecoModele: geco, motif, depuis, basculeAuto, connu: true, erreurLecture: false })
     else set({ erreurLecture: true })                    // état antérieur gardé ; sinon il reste « inconnu »
     return lue
   }
@@ -97,6 +110,9 @@ export const useIaDestinationStore = create<IaDestinationState>()((set, get) => 
   return {
     destination: 'inconnu',
     gecoModele: '',
+    motif: null,
+    depuis: '',
+    basculeAuto: true,
     connu: false,
     chargement: false,
     erreur: null,
@@ -188,6 +204,21 @@ export const useIaDestinationStore = create<IaDestinationState>()((set, get) => 
         await systemApi.updateConfig({ geco_modele: modele })
         set({ gecoModele: modele, erreur: null })
         return { ok: true, message: modele ? `Modèle GECO utilisé : ${modele}.` : 'Aucun modèle GECO choisi.' }
+      } catch (e) {
+        const message = detailServeur(e) ?? "Enregistrement impossible : le serveur n'a pas répondu."
+        set({ erreur: message })
+        return { ok: false, message }
+      }
+    },
+
+    definirBasculeAuto: async (active) => {
+      try {
+        await systemApi.updateConfig({ geco_bascule_auto: active ? 'true' : 'false' })
+        set({ basculeAuto: active, erreur: null })
+        await lire()
+        return { ok: true, message: active
+          ? 'PC-GAME arrêté ⇒ IA GECO automatiquement.'
+          : "Bascule automatique coupée : PC-GAME arrêté, l'IA restera indisponible." }
       } catch (e) {
         const message = detailServeur(e) ?? "Enregistrement impossible : le serveur n'a pas répondu."
         set({ erreur: message })

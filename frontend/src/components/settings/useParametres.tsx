@@ -208,7 +208,9 @@ export function useParametres() {
       // Le bouton IA LOCAL/GECO et le modèle GECO ont leur propre enregistrement (avec confirmation) :
       // l'enregistrement global ne les renvoie jamais. Sinon un modèle GECO disparu de la liste GECO
       // faisait échouer TOUTE la page (09/12/2026).
-      const { ia_destination: _d, geco_modele: _g, ...aEnvoyer } = config
+      // Idem pour la bascule automatique (case à cocher sous le modèle GECO, enregistrée au clic) : la
+      // renvoyer ici écraserait un clic fait depuis l'ouverture de la page.
+      const { ia_destination: _d, geco_modele: _g, geco_bascule_auto: _b, ...aEnvoyer } = config
       await systemApi.updateConfig(aEnvoyer)
       // Les secrets saisis sont désormais enregistrés : on le dit, et on vide leur champ.
       const apres = apresEnregistrementSecrets(config, secretsDefinis)

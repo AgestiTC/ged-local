@@ -9,7 +9,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 vi.mock('../../api', () => ({ systemApi: {} }))
 
 import { BadgeIaChat, PhraseVideChat, MentionSidebar } from '../../components/ia/BadgesIa'
-import { BoutonIaDestinationVue } from '../../components/ia/BoutonIaDestination'
+import { BoutonIaDestinationVue, heureBascule } from '../../components/ia/BoutonIaDestination'
 import { PropositionRepliVue } from '../../components/ia/PropositionRepli'
 import { MessageErreurIaVue } from '../../components/ia/MessageErreurIa'
 import { choisirSelonDestination } from '../../components/ia/SelonDestination'
@@ -103,6 +103,21 @@ describe('bouton IA LOCAL / IA GECO (en-tête)', () => {
     const d = rendre('local', true, { occupe: true })
     for (const b of d.querySelectorAll('button')) expect(b.disabled).toBe(true)
     expect(d.querySelector('[role="group"]')?.getAttribute('aria-busy')).toBe('true')
+  })
+  it('bascule automatique (PC-GAME arrêté) : IA GECO pressé, repère « auto » et heure dans l\'infobulle', () => {
+    const d = dom(<BoutonIaDestinationVue destination="geco" admin occupe={false} onLocal={non} onGeco={non}
+      auto depuis="2026-12-19T09:05:00+00:00" />)
+    const geco = d.querySelectorAll('button')[1]
+    expect(geco.getAttribute('aria-pressed')).toBe('true')
+    expect(geco.textContent).toContain('auto')
+    expect(geco.getAttribute('title')).toMatch(/PC-GAME arrêté depuis 10:05/)
+    // Sans bascule automatique : pas de repère.
+    expect(rendre('geco', true).querySelectorAll('button')[1].textContent).not.toContain('auto')
+  })
+  it('heureBascule : heure de Paris, vide si illisible', () => {
+    expect(heureBascule('2026-12-19T09:05:00+00:00')).toBe('10:05')
+    expect(heureBascule('nimporte')).toBe('')
+    expect(heureBascule(undefined)).toBe('')
   })
   it('contraste : texte sombre sur ambre, blanc sur vert foncé (jamais blanc sur ambre clair)', () => {
     const h = html(vue('geco', true))

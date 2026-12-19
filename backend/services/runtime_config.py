@@ -96,6 +96,13 @@ _DEFAULTS = {
     "ia_destination": lambda: "local",
     # Modèle GECO utilisé par « Auto » quand ia_destination = geco (doit figurer dans la liste GECO).
     "geco_modele": lambda: "",
+    # Bascule AUTOMATIQUE sur IA GECO quand PC-GAME est arrêté (19/12/2026, services/bascule_geco.py) :
+    # « true » (défaut, demandé par Thomas) | « false ». Demandes interactives de l'administrateur seulement.
+    "geco_bascule_auto": lambda: "true",
+    # État de la bascule automatique, écrit par le worker (INTERNE) : horodatage ISO de la bascule en
+    # cours (vide = pas de bascule), et relevés consécutifs (« down:2 », « up:1 », « refus »).
+    "ia_bascule_auto": lambda: "",
+    "ia_bascule_releves": lambda: "",
     # Délai de LECTURE (secondes) d'une réponse GECO ; le flux entier a 2× ce délai (borné [10, 3600]).
     "geco_timeout_s": lambda: "300",
     "default_model": lambda: settings.ollama_model_default,
@@ -630,7 +637,8 @@ async def model_candidates(usage: str) -> list[str]:
 # Clés d'usage interne : stockées comme les autres mais jamais renvoyées par l'API de configuration.
 INTERNAL_KEYS = {"oidc_secret_emetteur", "backup_chiffre", "backup_cle_publique", "backup_cle_privee",
                  "auth_mail_active", "auth_mail_compte",   # ces deux-là : /api/auth/mail/reglages
-                 "apparence_defaut", "theme_ia_choix"}     # ces deux-là : /api/apparence
+                 "apparence_defaut", "theme_ia_choix",     # ces deux-là : /api/apparence
+                 "ia_bascule_auto", "ia_bascule_releves"}  # écrits par le worker (services/bascule_geco.py)
 
 
 def all_effective() -> dict[str, str]:

@@ -227,14 +227,39 @@ async def services_status() -> dict:
         _borne(bookstack.check_health() if bookstack.configured else _faux(), False),
         _borne(transcription_service.check_health() if transcription_configure else _faux(), False),
     )
+    transcription = {"url": transcription_url, "configure": transcription_configure, "ok": transcription_ok}
+    # IA locale absente mais demandes servies par IA GECO (bascule automatique ou bouton) : ce n'est
+    # pas une panne pour l'utilisateur — état « geco » au lieu du rouge, si GECO répond vraiment.
+    local_absent = ollama_sonde["etat"] == "down" or (transcription_configure and not transcription_ok)
+    if local_absent and modeles_externes.destination_ia() == modeles_externes.DESTINATION_GECO \
+            and await _borne(_geco_repond(), False):
+        libelle = _libelle_geco()
+        if ollama_sonde["etat"] == "down":
+            ollama_sonde = {**ollama_sonde, "etat": "geco", "libelle": libelle}
+        if transcription_configure and not transcription_ok \
+                and runtime_config.effective("transcription_geco_modele").strip():
+            transcription = {**transcription, "etat": "geco", "libelle": libelle}
     return {
         "tika":      {"url": tika.base_url,     "ok": tika_ok},
         "ollama":    {"url": ollama.base_url,   "ok": ollama_sonde["etat"] == "ok", **ollama_sonde},
         "clamav":    {"url": clamav_url,         "ok": clamav_ok},
         "bookstack": {"url": bookstack.base_url, "ok": bookstack_ok, "configure": bookstack.configured},
-        "transcription": {"url": transcription_url, "configure": transcription_configure,
-                          "ok": transcription_ok},
+        "transcription": transcription,
     }
+
+
+async def _geco_repond() -> bool:
+    etat, _ = await modeles_externes.lire_externes()
+    return etat == modeles_externes.ETAT_DISPONIBLE
+
+
+def _libelle_geco() -> str:
+    """« PC-GAME arrêté — relayé par IA GECO depuis 14:05 » (bascule auto) ou « Relayé par IA GECO » (bouton)."""
+    from services import bascule_geco
+    if modeles_externes.motif_destination() == "auto":
+        heure = bascule_geco.heure_locale(bascule_geco.depuis())
+        return "PC-GAME arrêté — relayé par IA GECO" + (f" depuis {heure}" if heure else "")
+    return "IA locale injoignable — relayé par IA GECO (bouton de l'en-tête)"
 
 
 # ─── Test de connexion par service ────────────────────────────────────────────

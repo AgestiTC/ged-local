@@ -590,6 +590,9 @@ async def _worker_loop() -> None:
                 from services import prompts as prompts_systeme
                 await prompts_systeme.recharger()
                 prochaine_relecture = _t.monotonic() + 10.0
+            # PC-GAME arrêté ⇒ IA GECO pour les demandes interactives (relevé toutes les 20 s, ne lève jamais).
+            from services import bascule_geco
+            await bascule_geco.tick_worker()
             # PAUSE IA : on cesse de réclamer les LOTS GPU (analyses, indexation…) → Ollama se libère
             # pour un autre usage. Les tâches de « Créer » partent quand même (02/11/2026, décision 2) ;
             # les tâches en cours se terminent ; l'I/O (synchro, réorg) continue.

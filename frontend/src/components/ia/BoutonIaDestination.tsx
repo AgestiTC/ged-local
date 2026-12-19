@@ -24,11 +24,25 @@ interface Props {
   onGeco: () => void
   /** Dans l'en-tête intégré à la barre colorée (md et plus) : contour et texte clairs. */
   integre?: boolean
+  /** Sur GECO par BASCULE AUTOMATIQUE (PC-GAME arrêté), et depuis quand (ISO). */
+  auto?: boolean
+  depuis?: string
 }
 
-export function BoutonIaDestinationVue({ destination, admin, occupe, nonVerifie, onLocal, onGeco, integre = false }: Props) {
+/** « 14:05 » (heure de Paris) d'un horodatage ISO ; '' s'il est illisible. PURE (testée). */
+export function heureBascule(iso?: string): string {
+  if (!iso) return ''
+  const d = new Date(iso)
+  return Number.isNaN(d.getTime()) ? '' : d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' })
+}
+
+export function BoutonIaDestinationVue({ destination, admin, occupe, nonVerifie, onLocal, onGeco, integre = false, auto = false, depuis }: Props) {
   if (!admin) return null
-  const aide = "Où partent les demandes interactives (chat, rapports, comparatifs). IA GECO = service externe de confiance ; l'indexation reste locale."
+  const enAuto = auto && destination === 'geco'
+  const heure = heureBascule(depuis)
+  const aide = enAuto
+    ? `PC-GAME arrêté${heure ? ` depuis ${heure}` : ''} : bascule automatique sur IA GECO. Retour à l'IA locale dès son retour (ou cliquez « IA LOCAL »). L'indexation attend PC-GAME.`
+    : "Où partent les demandes interactives (chat, rapports, comparatifs). IA GECO = service externe de confiance ; l'indexation reste locale."
   const base = 'px-2 py-0.5 text-[11px] md:px-1.5 md:py-px md:text-[10px] font-bold tracking-wide whitespace-nowrap transition-colors '
     + 'focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-400 md:focus-visible:ring-white disabled:cursor-default'
   return (
@@ -43,10 +57,12 @@ export function BoutonIaDestinationVue({ destination, admin, occupe, nonVerifie,
           <span className="hidden sm:inline">IA </span>LOCAL
         </button>
         <button type="button" aria-pressed={destination === 'geco'} disabled={occupe}
-          title="Passer sur IA GECO"
+          title={enAuto ? aide : 'Passer sur IA GECO'}
           onClick={() => { if (destination !== 'geco') onGeco() }}
           className={clsx(base, destination === 'geco' ? 'bg-amber-200 text-amber-950' : clsx('text-gray-700 enabled:hover:bg-gray-100', integre && 'md:text-white md:enabled:hover:bg-white/25'))}>
           {occupe ? '…' : <><span className="hidden sm:inline">IA </span>GECO</>}
+          {/* Bascule automatique (PC-GAME arrêté) : repère « auto » collé au nom. */}
+          {enAuto && !occupe && <span className="ml-0.5 text-[8px] font-semibold uppercase opacity-80">auto</span>}
         </button>
       </div>
       {(nonVerifie || destination === 'inconnu') && (
@@ -65,11 +81,14 @@ export default function BoutonIaDestination({ listeDisponible }: { listeDisponib
   const destination = useIaDestinationStore(s => s.destination)
   const occupe = useIaDestinationStore(s => s.enCours)
   const nonVerifie = useIaDestinationStore(s => s.erreurLecture)
+  const auto = useIaDestinationStore(s => s.motif === 'auto')
+  const depuis = useIaDestinationStore(s => s.depuis)
   const admin = useAuthStore(s => estAdmin(s))
   const { versGeco, versLocal } = useActionsIa()
   const { integre } = useEntete()
   return (
     <BoutonIaDestinationVue destination={destination} admin={admin} occupe={occupe} nonVerifie={nonVerifie} integre={integre}
+      auto={auto} depuis={depuis}
       onLocal={versLocal} onGeco={() => versGeco(listeDisponible)} />
   )
 }

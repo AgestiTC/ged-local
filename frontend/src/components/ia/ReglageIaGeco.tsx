@@ -14,7 +14,13 @@ interface Props { externes: ModeleExterne[]; externesEtat: ExternesEtat }
 /** Choix du « modèle GECO utilisé » + état du bouton. Désactivé tant que la liste n'est pas disponible. */
 export function ReglageIaGeco({ externes, externesEtat }: Props) {
   const gecoModele = useIaDestinationStore(s => s.gecoModele)
+  const basculeAuto = useIaDestinationStore(s => s.basculeAuto)
   const toast = useToast()
+  const basculerAuto = async (active: boolean) => {
+    const r = await useIaDestinationStore.getState().definirBasculeAuto(active)
+    if (r.ok) toast.success(r.message)
+    else toast.error(r.message)
+  }
   const disponible = externesEtat === 'disponible'
   const choix = modelesGecoChoisissables(externes)
   const absent = !!gecoModele && !choix.some(m => m.name === gecoModele)
@@ -47,6 +53,18 @@ export function ReglageIaGeco({ externes, externesEtat }: Props) {
         Le bouton « IA LOCAL / IA GECO » (aussi dans l'en-tête) envoie les demandes interactives à l'IA GECO,
         service externe de confiance. Les modèles d'embeddings ne sont jamais proposés.
       </p>
+      <label className="flex items-start gap-2 ml-6 text-sm text-gray-700 cursor-pointer">
+        <input type="checkbox" checked={basculeAuto} onChange={e => { void basculerAuto(e.target.checked) }}
+          className="mt-0.5 rounded border-gray-300" />
+        <span>
+          Passer automatiquement sur IA GECO quand PC-GAME est arrêté
+          <span className="block text-[11px] text-gray-400">
+            Au bout d'environ 40 s sans IA locale, vos demandes (discussion, rapports, transcriptions demandées à
+            l'écran) partent sur IA GECO ; retour à l'IA locale dès que PC-GAME répond. Exige un modèle GECO choisi.
+            Les traitements de fond (indexation, enrichissement) attendent toujours PC-GAME.
+          </span>
+        </span>
+      </label>
     </div>
   )
 }

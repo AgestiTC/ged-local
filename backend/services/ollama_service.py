@@ -111,13 +111,22 @@ async def destination_en_base() -> str | None:
     `ia_destination` lu DIRECTEMENT EN BASE (session fraîche), jamais dans le cache du processus : un
     cache périmé (un autre processus vient de repasser sur LOCAL) ne doit pas laisser partir une requête.
     Rend la valeur normalisée, ou None si la ligne est absente ou la lecture impossible (= refus).
+    Bascule AUTOMATIQUE (PC-GAME arrêté, `services/bascule_geco.py`) : vaut « geco » elle aussi, relue
+    de la même façon (interrupteur + horodatage de la bascule, en base).
     """
     try:
+        from sqlalchemy import select
+
         from models.config import Config
+        from services import bascule_geco
+        cles = ("ia_destination", bascule_geco.CLE_ACTIVE, bascule_geco.CLE_DEPUIS)
         async with AsyncSessionLocal() as db:
-            ligne = await db.get(Config, "ia_destination")
-        valeur = (ligne.valeur if ligne is not None else None) or ""
-        return valeur.strip().lower() or None
+            lignes = {cle: valeur for cle, valeur in (await db.execute(
+                select(Config.cle, Config.valeur).where(Config.cle.in_(cles)))).all()}
+        valeur = (lignes.get("ia_destination") or "").strip().lower()
+        if valeur != "geco" and bascule_geco.en_cours_d_apres(lignes):
+            return "geco"
+        return valeur or None
     except Exception as e:  # noqa: BLE001 — jamais « ouvert » sur une erreur de lecture
         log.error("Lecture de ia_destination impossible — envoi GECO refusé", erreur=type(e).__name__)
         return None
