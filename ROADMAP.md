@@ -440,6 +440,7 @@ en GED et montré par la page (le Composeur Yealink), et un `manifeste.json` pub
 - [~] **Transcription par IA GECO** à la demande (v1.327.0) ; reste à autoriser `ged-local` dans l’AIGUILLEUR et à reconnecter Plaud dans Riffado (**Thomas**).
 - [~] **Son jugé mauvais à l'écoute** (Thomas, 13/12/2026, à reprendre avec lui) : fichiers de Riffado sans trou ni saturation, restitués à l'identique par Chrome, mais presque sans aigus et parfois très faibles. Comparer d'abord avec l'appli Plaud ; bouton « Voix plus claire » livré en v1.328.0, à juger par Thomas.
 - [ ] Pilotage du boîtier en Bluetooth : [docs/plan-menu-plaud.md](docs/plan-menu-plaud.md), en pause depuis le 27/11/2026.
+- [~] **Veille « PLAUD sans le cloud »** (19/12/2026) : vérifié qu'OpenPlaud/Riffado lit le **cloud de Plaud** (`api.plaud.ai`, aucun Bluetooth) ; projets libres qui lisent le Note Pro en Bluetooth (`plaude-hla` sous Linux, `plaude-archiver`), clé initiale via le compte Plaud ; pas d'API officielle pour son propre compte. Flux à suivre et décision dans [docs/veille-plaud-local.md](docs/veille-plaud-local.md). Prochain pas : essai `plaude-hla` sur un PC Linux (**Thomas**).
 
 #### 📓 Épic — Menu « REMARKABLE » : notes manuscrites (v1.323.0, attend l’essai sur la vraie tablette)
 
