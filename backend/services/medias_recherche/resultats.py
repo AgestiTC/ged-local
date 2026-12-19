@@ -8,7 +8,9 @@ Les adresses de téléchargement ne sont PAS relayées au navigateur sauf les `m
 """
 from __future__ import annotations
 
+import re
 from typing import Any
+from urllib.parse import parse_qsl, urlsplit
 
 RESULTATS_MAX = 500
 
@@ -62,10 +64,26 @@ def _entier(x: Any) -> int:
         return 0
 
 
+_SECRET = re.compile(r"api[_\-]?key|pass(?:key|word|wd)?|token|secret|torrent_pass|auth|sig(?:nature)?|credential", re.I)
+
+
 def _http(url: Any) -> str | None:
-    """Une page d'information : http(s) seulement, et jamais une adresse portant une clé d'API."""
+    """Une page d'information : http(s) seulement, sans identifiants dans l'adresse, et JAMAIS une adresse qui porte un secret.
+    On choisit de REFUSER (plutôt que d'effacer la query : `details.php?id=12` perdrait son sens) toute adresse dont un nom de
+    paramètre de la query évoque une clé d'API, un mot de passe, un jeton ou une signature."""
     u = str(url or "").strip()
-    return u[:1000] if u.lower().startswith(("http://", "https://")) and "apikey" not in u.lower() else None
+    if not u.lower().startswith(("http://", "https://")) or len(u) > 1000:
+        return None
+    try:
+        d = urlsplit(u)
+    except ValueError:
+        return None
+    if not d.hostname or d.username is not None or d.password is not None:
+        return None
+    noms = [k for k, _ in parse_qsl(d.query, keep_blank_values=True)] + [k for k, _ in parse_qsl(d.fragment, keep_blank_values=True)]
+    if any(_SECRET.search(n) for n in noms) or "apikey" in u.lower():
+        return None
+    return u
 
 
 def normaliser(item: Any) -> dict | None:
@@ -91,3 +109,9 @@ def normaliser(item: Any) -> dict | None:
         "deja_possede": None,
         "possede_type": None,       # « film » ou « serie » quand deja_possede est vrai
     }
+
+
+def lien_valide(lien: str) -> bool:
+    """Un lien qu'on peut confier au client torrent : magnet ou http(s), sans caractère de contrôle."""
+    return (lien.lower().startswith(("magnet:", "http://", "https://")) and 0 < len(lien) <= 8000
+            and not any(ord(c) < 32 or ord(c) == 127 for c in lien))

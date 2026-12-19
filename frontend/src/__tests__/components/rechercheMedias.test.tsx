@@ -403,7 +403,7 @@ describe('recherche de médias', () => {
       await ouvrirEtConfirmer(); await clic(bouton('Continuer'))
       expect(hote.textContent).toContain('L\'envoi a peut-être abouti : vérifie dans le client torrent avant de réessayer.')
       expect(hote.textContent).not.toContain('timeout of')
-      expect(bouton('Réessayer l\'envoi')).toBeDefined()
+      expect(bouton('Renvoyer malgré tout')).toBeDefined()
     })
 
     it('clients : une panne tardive s’affiche, puis Réessayer la remplace', async () => {

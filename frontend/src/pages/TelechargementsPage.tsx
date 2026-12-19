@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import clsx from 'clsx'
-import { Download, ExternalLink, FlaskConical, Loader2, Pause, Pencil, Play, Plus, Rocket, Search, Settings, X } from 'lucide-react'
+import { Compass, Download, ExternalLink, Eye, FlaskConical, Loader2, Pause, Pencil, Play, Plus, Rocket, Search, Settings, Sparkles, X } from 'lucide-react'
 import { extractApiError } from '../api'
 import {
   lireEtatTelechargements, seedmoverActions, type EssaiABlanc, type EtatTelechargements, type RegleRecuperation, type Transfert,
@@ -18,7 +18,11 @@ import { confirmerTexte } from '../components/common/Confirmation'
 import { ConfirmationSortieInternet } from '../components/common/ConfirmationSortieInternet'
 import Interrupteur from '../components/common/Interrupteur'
 import FormulaireRegle from '../components/telechargements/FormulaireRegle'
+import { useEnvois } from '../components/telechargements/EnvoiClient'
 import RechercheMedias from '../components/telechargements/RechercheMedias'
+import Nouveautes from '../components/telechargements/Nouveautes'
+import DecouvrirMedias from '../components/telechargements/DecouvrirMedias'
+import VeilleMedias from '../components/telechargements/VeilleMedias'
 
 const REGLAGE = '/settings?section=set-telechargements'
 
@@ -259,29 +263,49 @@ function ResultatEssai({ essai, onFermer }: { essai: EssaiABlanc; onFermer: () =
   )
 }
 
-/** Deux onglets : les transferts de SeedMover, et la recherche de médias par lycostorrent (étape 6). */
+type Onglet = 'transferts' | 'recherche' | 'nouveautes' | 'decouvrir' | 'veille'
+const ONGLETS: { cle: Onglet; libelle: string }[] = [
+  { cle: 'transferts', libelle: 'Transferts' }, { cle: 'recherche', libelle: 'Recherche' }, { cle: 'nouveautes', libelle: 'Nouveautés' },
+  { cle: 'decouvrir', libelle: 'Découvrir' }, { cle: 'veille', libelle: 'Veille' },
+]
+const TITRES: Record<Exclude<Onglet, 'transferts'>, { titre: string; aide: string; icone: typeof Search }> = {
+  recherche: { icone: Search, titre: 'Recherche de médias', aide: 'Cherche sur les indexeurs de lycostorrent, puis envoie un résultat au client torrent.' },
+  nouveautes: { icone: Sparkles, titre: 'Nouveautés', aide: 'Les dernières sorties vues par lycostorrent. Envoie celle qui t\'intéresse au client torrent.' },
+  decouvrir: { icone: Compass, titre: 'Découvrir', aide: 'Films et séries à l\'affiche ; ouvre un titre pour voir ses torrents.' },
+  veille: { icone: Eye, titre: 'Veille', aide: 'Les veilles de lycostorrent et leurs propositions.' },
+}
+
+/** Les transferts de SeedMover, et les médias de lycostorrent : recherche (étape 6), nouveautés, découvrir et veille (étape 7b). */
 export default function TelechargementsPage() {
   const [params, setParams] = useSearchParams()
-  const recherche = params.get('onglet') === 'recherche'
-  const onglet = (cle: 'transferts' | 'recherche', libelle: string) => {
-    const actif = (cle === 'recherche') === recherche
+  const demande = params.get('onglet')
+  const courant: Onglet = ONGLETS.some(o => o.cle === demande) ? (demande as Onglet) : 'transferts'
+  // Montés ICI, au-dessus des onglets : « Envoyé à … » et les fiches déjà confirmées survivent à un changement d'onglet et à la fermeture d'une fiche.
+  const envois = useEnvois()
+  const [fichesConfirmees, setFichesConfirmees] = useState<Set<string>>(new Set())
+  const suiviDecouvrir = { fichesConfirmees, confirmerFiche: (k: string) => setFichesConfirmees(s => new Set(s).add(k)) }
+  const onglet = (cle: Onglet, libelle: string) => {
+    const actif = cle === courant
     return (
-      <button type="button" aria-pressed={actif}
-        onClick={() => setParams(cle === 'recherche' ? { onglet: 'recherche' } : {}, { replace: true })}
+      <button key={cle} type="button" aria-pressed={actif}
+        onClick={() => setParams(cle === 'transferts' ? {} : { onglet: cle }, { replace: true })}
         className={clsx('px-3 py-1.5 text-sm rounded-lg border', actif ? 'bg-indigo-50 border-indigo-200 text-indigo-800 font-medium' : 'border-gray-200 text-gray-600 hover:bg-gray-50')}>
         {libelle}</button>
     )
   }
   return (
     <div>
-      <div role="group" aria-label="Section" className="px-3 sm:px-6 pt-3 sm:pt-6 max-w-7xl mx-auto flex gap-2">
-        {onglet('transferts', 'Transferts')}{onglet('recherche', 'Recherche')}
+      <div role="group" aria-label="Section" className="px-3 sm:px-6 pt-3 sm:pt-6 max-w-7xl mx-auto flex flex-wrap gap-2">
+        {ONGLETS.map(o => onglet(o.cle, o.libelle))}
       </div>
-      {recherche
+      {courant !== 'transferts'
         ? <div className="p-3 sm:p-6 max-w-7xl mx-auto">
-            <h1 className="text-xl font-bold flex items-center gap-2"><Search size={20} className="text-indigo-600" /> Recherche de médias</h1>
-            <p className="text-sm text-gray-500 mb-4">Cherche sur les indexeurs de lycostorrent, puis envoie un résultat au client torrent.</p>
-            <RechercheMedias />
+            <h1 className="text-xl font-bold flex items-center gap-2">{(() => { const Icone = TITRES[courant].icone; return <Icone size={20} className="text-indigo-600" aria-hidden /> })()} {TITRES[courant].titre}</h1>
+            <p className="text-sm text-gray-500 mb-4">{TITRES[courant].aide}</p>
+            {courant === 'recherche' && <RechercheMedias envois={envois} />}
+            {courant === 'nouveautes' && <Nouveautes envois={envois} />}
+            {courant === 'decouvrir' && <DecouvrirMedias envois={envois} suivi={suiviDecouvrir} />}
+            {courant === 'veille' && <VeilleMedias envois={envois} />}
           </div>
         : <Transferts />}
     </div>

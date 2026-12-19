@@ -111,7 +111,7 @@ automatique coupé par défaut (D4).
   le serveur relit la recherche chez lycostorrent, retrouve le résultat par `guid`, refuse l'adulte, puis
   appelle `POST /api/lyco/download`. Le lien (magnet ou adresse d'indexeur) ne passe jamais par le navigateur.
   Confirmation Internet (D3) avant l'envoi. Une recherche de plus de 15 min a expiré chez lycostorrent (410).
-- **7b — Nouveautés, Découvrir, Veille : bloqué côté lycostorrent.** Leurs routes
+- **7b — Nouveautés, Découvrir, Veille : fait (19/12/2026, v1.347.0)** après lycostorrent 0.74.0 (routes ouvertes à la clé, déployée le 17/12). Identifiant d'envoi = sha256(indexeur|guid), repli empreinte du lien ; 409 si ambigu ; affiches non relayées (sortie Internet) ; fiche Découvrir confirmée. Historique : Leurs routes
   (`/api/lyco/latest/…`, `/api/lyco/discover/…`, `/veille/…`) n'acceptent que la session navigateur
   (`@login_required`), pas la clé d'API. À demander à la session lycostorrent (via Thomas) : les ouvrir en
   `api_or_token`, et pour la Veille ajouter des routes JSON de lecture des propositions et de validation.
