@@ -8,7 +8,7 @@ set -euo pipefail
 export MSYS_NO_PATHCONV=1
 
 P=${PREFIXE:-verif-telech-e2e}
-IMG=${IMG_BACK:-git.agesti.fr/agestitc/docflow-backend:1.346.0}
+IMG=${IMG_BACK:-git.agesti.fr/agestitc/docflow-backend:1.346.1}
 RACINE=$(cd "$(dirname "$0")/../.." && pwd -W 2>/dev/null || pwd)
 
 menage() {

@@ -6,7 +6,7 @@ MockTransport. Données FICTIVES.
 import json
 import logging
 
-from fastapi import HTTPException
+from services.erreurs_metier import ErreurMetier
 from structlog.testing import capture_logs
 
 import httpx
@@ -172,7 +172,7 @@ async def _lever(db, guid="g-http", **kw):
     """Appelle la route en direct pour inspecter l'exception rendue."""
     from routers import medias_recherche
     body = medias_recherche.EnvoiIn(**_corps(guid=guid, **kw))
-    with pytest.raises(HTTPException) as ei:
+    with pytest.raises(ErreurMetier) as ei:
         await medias_recherche.envoyer(body, db)
     return ei.value
 

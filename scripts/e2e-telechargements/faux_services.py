@@ -12,7 +12,7 @@ Pilotage par le parcours (aucune clé exigée) :
   POST :8780/banc/expirer     toutes les sessions oubliées (le prochain appel reçoit un 401)
   POST :8780/banc/limite      {"limite": n} connexions par minute
   POST :8780/banc/transferts  ajoute à l'historique un transfert « terminé » et un « en échec »
-  GET  :5002/banc/etat        envois reçus, recherches lancées
+  GET  :5002/banc/etat        envois reçus, recherches lancées, propositions envoyées, actions sur les veilles
   POST :5002/banc/expirer     {"key": …} la recherche devient inconnue (expirée chez lycostorrent)
 """
 import json
@@ -207,7 +207,27 @@ RESULTATS = [
     {"title": "Contenu adulte fictif", "download": "magnet:?xt=urn:btih:ffffffffffffffffffffffffffffffffffffffff",
      "guid": "g-adulte", "categories": [6000], "size": 1, "seeders": 999, "leechers": 0, "indexer": "Indexeur fictif"},
 ]
-lyco = {"recherches": {}, "envois": [], "demarrages": []}
+lyco = {"recherches": {}, "envois": [], "demarrages": [], "propositions_envoyees": [], "veille_actions": []}
+MAGNET_NOUV = "magnet:?xt=urn:btih:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa&dn=Nouveaute"
+# Étape 7b — Nouveautés / Découvrir / Veille, aux formes de lycostorrent 0.74.0 (torrent_view, watches, match/send).
+LIEN_NOUV = "http://indexeur.fictif:9117/dl/nouv/?apikey=CLEINDEXEURFICTIVE&file=Nouv"
+NOUVEAUTES = [
+    {"clean_title": "Nouveaute Fictive", "year": 2026, "media_type": "movie", "tmdb_id": 77, "title": "Nouveauté Fictive", "seeders": 30,
+     "poster_url": "https://image.tmdb.org/t/p/w342/fictive.jpg",
+     "torrents": [{"guid": "n-magnet", "adult": False, "title": "Nouveaute.Fictive.2026.1080p", "download": MAGNET_NOUV,
+                   "info_url": "http://indexeur.fictif/details/10", "size": 3_000_000_000, "seeders": 30, "leechers": 1,
+                   "indexer": "Indexeur fictif", "provider": "jackett", "pub_display": "il y a 1 j", "pub_ts": 1765100000, "badges": ["1080p"]},
+                  # Sans guid propre : lycostorrent 0.74 y met le lien (qui porte une clé d'indexeur).
+                  {"guid": LIEN_NOUV, "adult": False, "title": "Nouveaute.Fictive.2026.720p", "download": LIEN_NOUV,
+                   "info_url": "http://indexeur.fictif:9117/details/11?apikey=CLEINDEXEURFICTIVE", "size": 1_500_000_000, "seeders": 10,
+                   "leechers": 0, "indexer": "Indexeur fictif", "provider": "jackett", "pub_display": "il y a 1 j", "pub_ts": 1765100100, "badges": ["720p"]},
+                  {"guid": "n-adulte", "adult": True, "title": "Adulte.Fictif", "download": "magnet:?xt=urn:btih:ffffffffffffffffffffffffffffffffffffffff",
+                   "size": 1, "seeders": 99, "leechers": 0, "indexer": "Indexeur fictif", "pub_ts": 1, "badges": []}]},
+]
+VEILLES = [{"id": 5, "title": "Veille Fictive", "year": 2026, "media_type": "movie", "status": "active", "continuous": False,
+            "last_checked_at": "2026-12-16 10:00:00", "matched_at": "2026-12-16 09:00:00", "download_client_id": 1,
+            "matches": [{"id": 51, "matched_at": "2026-12-16 09:00:00", "title": "Veille.Fictive.2026.2160p", "info_url": "http://indexeur.fictif/details/20",
+                         "indexer": "Indexeur fictif", "seeders": 8, "size": 8_000_000_000, "send_state": "pending"}]}]
 
 
 class FauxLyco(Base):
@@ -220,7 +240,8 @@ class FauxLyco(Base):
         u = urlsplit(self.path)
         with verrou:
             if u.path == "/banc/etat":
-                return self._rendre(200, {"envois": lyco["envois"], "demarrages": lyco["demarrages"]})
+                return self._rendre(200, {"envois": lyco["envois"], "demarrages": lyco["demarrages"],
+                                          "propositions_envoyees": lyco["propositions_envoyees"], "veille_actions": lyco["veille_actions"]})
             if u.path == "/banc/expirer":
                 lyco["recherches"].pop(json.loads(corps)["key"], None)
                 return self._rendre(200, {})
@@ -251,6 +272,37 @@ class FauxLyco(Base):
                 if d.get("client_id") != 1:
                     return self._api(404, {"ok": False, "error": "client inconnu"})
                 return self._api(200, {"client": "qBittorrent fictif"})   # comme le vrai : {"client": label}
+            if u.path == "/api/lyco/latest/modules":
+                return self._api(200, {"modules": [{"id": "movies", "label": "Films", "media_type": "movie"}]})
+            if u.path == "/api/lyco/latest/movies":
+                return self._api(200, {"groups": NOUVEAUTES, "errors": [], "fallback": False, "cached": True})
+            if u.path == "/api/lyco/discover/movies":
+                return self._api(200, {"items": [{"tmdb_id": 77, "media_type": "movie", "title": "Nouveauté Fictive", "year": "2026", "vote": 7.1,
+                                                  "poster_url": None, "torrent_count": 2}], "cached": True})
+            if u.path == "/api/lyco/discover/torrents/movie/77":
+                return self._api(200, {"torrents": NOUVEAUTES[0]["torrents"]})
+            if u.path == "/api/lyco/veille/watches":
+                return self._api(200, {"watches": VEILLES})
+            if u.path.startswith("/api/lyco/veille/match/") and u.path.endswith("/send") and methode == "POST":
+                mid = int(u.path.split("/")[-2])
+                d = json.loads(corps or b"{}")
+                m = next((x for w in VEILLES for x in w["matches"] if x["id"] == mid), None)
+                if m is None:
+                    return self._api(404, {"error": "Proposition introuvable.", "code": "NOT_FOUND"})
+                if m["send_state"] == "done":
+                    return self._api(409, {"error": "Proposition déjà envoyée.", "code": "CONFLICT"})
+                m["send_state"] = "done"
+                lyco["propositions_envoyees"].append({"id": mid, **d})
+                return self._api(200, {"client": "qBittorrent fictif"})
+            if u.path.startswith("/api/lyco/veille/") and methode == "POST":
+                wid, action = int(u.path.split("/")[-2]), u.path.split("/")[-1]
+                if wid not in {w["id"] for w in VEILLES}:
+                    return self._api(404, {"error": "Veille introuvable.", "code": "NOT_FOUND"})
+                lyco["veille_actions"].append((wid, action))
+                if action == "check":
+                    return self._api(200, {"busy": False, "found": False})
+                VEILLES[0]["status"] = "paused" if action == "pause" else "active"
+                return self._api(200, {"status": VEILLES[0]["status"]})
             return self._api(404, {"error": "introuvable"})
 
     def do_GET(self):

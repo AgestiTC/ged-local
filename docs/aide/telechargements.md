@@ -1,7 +1,7 @@
 # Les téléchargements : SeedMover et lycostorrent
 
 > **À publier dans le wiki** : livre *Matothèque › Utilisation*, sous ce titre exact. Texte rédigé le
-> 16/12/2026 pour la v1.345.0 (SeedMover depuis la v1.337.0, recherche lycostorrent depuis la v1.344.0).
+> 16/12/2026, mis à jour le 19/12/2026 pour la v1.347.0 (Nouveautés, Découvrir et Veille).
 
 La page **Téléchargements** (menu Intégrations, réservée à l'administrateur) réunit deux outils de la maison :
 
@@ -97,11 +97,35 @@ La ligne affiche ensuite **« Envoyé à … »** avec le nom du client.
 Une recherche reste valable **15 minutes**. Au-delà, lycostorrent l'a oubliée : relancez la recherche avant
 d'envoyer.
 
-## Ce que la page ne fait pas (encore)
+## Les Nouveautés
 
-- Les rubriques **Nouveautés**, **Découvrir** et **Veille** de lycostorrent ne sont pas dans Matothèque :
-  lycostorrent ne les ouvre pas encore à Matothèque.
-- Pour tout le reste de SeedMover, le bouton **Ouvrir SeedMover** ouvre son propre écran.
+L'onglet **Nouveautés** montre ce que lycostorrent a repéré de récent : choisissez une rubrique (Films,
+Séries, Musique…), puis ouvrez un titre pour voir ses torrents. Les repères **Déjà dans Plex** et
+**Série dans Plex** s'y affichent aussi. **Envoyer** fonctionne comme dans la Recherche : choix du client,
+confirmation, puis « Envoyé à … ».
+
+## Découvrir
+
+L'onglet **Découvrir** présente les films et les séries du moment, en cartes (titre, année, note, nombre de
+torrents). Un clic sur une carte montre ses torrents, à envoyer de la même façon.
+
+**Voir la fiche détaillée** demande d'abord votre accord : lycostorrent interroge alors un site de cinéma
+sur Internet. Une fois accepté pour un titre, la question n'est plus posée. Les affiches ne sont pas
+montrées : elles viendraient d'Internet.
+
+## La Veille
+
+L'onglet **Veille** liste les veilles de lycostorrent (« prévenez-moi quand tel film sort ») et ce
+qu'elles ont trouvé.
+
+- **Vérifier maintenant** lance tout de suite la recherche d'une veille, après confirmation. Cela peut
+  prendre une à deux minutes.
+- **Pause** et **Reprendre** arrêtent ou relancent une veille.
+- Chaque proposition trouvée a son bouton **Envoyer**. Rien n'est envoyé tout seul : c'est vous qui
+  choisissez. Une proposition déjà envoyée est marquée « Déjà envoyée ».
+- Pour créer ou modifier une veille, **Ouvrir lycostorrent** ouvre son propre écran.
+
+Le contenu pour adultes n'apparaît dans aucun de ces onglets.
 
 ## Réglage (administrateur)
 
@@ -144,3 +168,7 @@ SeedMover ni dans lycostorrent.
 - **« L'envoi a peut-être abouti »** : lycostorrent n'a pas répondu à temps. Regardez d'abord dans le client
   torrent si le téléchargement est là, avant de réessayer : sinon il partirait deux fois.
 - **« Aucun client torrent dans lycostorrent »** : ajoutez et activez un client dans lycostorrent.
+- **« Ambigu, relancez la lecture »** : deux torrents se ressemblaient trop pour être sûr du bon. Rechargez
+  l'onglet puis renvoyez.
+- **« Renvoyer malgré tout »** : n'appuyez qu'après avoir vérifié dans le client torrent que le premier
+  envoi n'est pas arrivé.

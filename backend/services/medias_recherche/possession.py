@@ -70,6 +70,24 @@ def trouver(nom: str, p: Possedes) -> str | None:
     return "film" if 0 in annees or any(abs(annee - a) <= 1 for a in annees) else None
 
 
+def trouver_titre(titre: str, annee: int | None, media_type: str | None, p: Possedes) -> str | None:
+    """Comme `trouver`, pour un TITRE déjà propre (grille Découvrir, groupe de Nouveautés) : « film », « serie » ou None.
+    `media_type` : « movie » ou « tv » (autre = on ne dit rien)."""
+    k = cle(_sans_annee((titre or "").strip()))
+    if not k:
+        return None
+    if media_type == "tv":
+        return "serie" if k in p.series else None
+    if media_type != "movie":
+        return None
+    annees = p.films.get(k)
+    if not annees:
+        return None
+    if not annee:
+        return "film" if len(annees) == 1 else None
+    return "film" if 0 in annees or any(abs(annee - a) <= 1 for a in annees) else None
+
+
 def possede(nom: str, p: Possedes) -> bool:
     return trouver(nom, p) is not None
 

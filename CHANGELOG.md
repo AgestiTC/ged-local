@@ -6,6 +6,34 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.347.0] — 2026-12-19 — Nouveautés, Découvrir et Veille de lycostorrent dans Matothèque
+
+### Ajouté
+- **Téléchargements › Nouveautés** : les rubriques de lycostorrent (films, séries, musique…), les torrents de
+  chaque titre, « Déjà dans Plex », et l'envoi au client torrent.
+- **Téléchargements › Découvrir** : films et séries du moment en cartes, leurs torrents, la fiche détaillée
+  (après confirmation : lycostorrent interroge un site de cinéma).
+- **Téléchargements › Veille** : les veilles et leurs propositions ; « Vérifier maintenant » (confirmé),
+  pause et reprise, envoi d'une proposition au clic. Rien ne part tout seul (D4).
+
+### Modifié
+- L'envoi d'un torrent repose sur un identifiant calculé par Matothèque (indexeur + guid) : deux indexeurs ne
+  se confondent plus, et un doute arrête l'envoi (« ambigu, relancez la lecture »). Vaut aussi pour la Recherche.
+- Les pages « Voir » ne sont plus montrées si leur adresse contient un identifiant ou une clé.
+- « Renvoyer malgré tout » remplace « Réessayer l'envoi » quand l'envoi a peut-être abouti.
+- « Envoyé à … » reste affiché en changeant d'onglet ou en rouvrant une fiche.
+
+### Refus assumés
+- Pas d'affiches de films : le navigateur les chargerait depuis Internet.
+- Créer ou modifier une veille se fait dans lycostorrent (bouton « Ouvrir lycostorrent »).
+
+### Étapes applicatives (Thomas)
+1. lycostorrent doit être en **0.74.0** ou plus (fait le 17/12/2026).
+2. **Générer la clé d'API** dans lycostorrent (Paramètres › API › « Générer une clé ») et la saisir dans
+   Matothèque (Paramètres › Intégrations › Recherche de médias), puis **Tester**. Sans elle, rien ne marche.
+
+---
+
 ## [v1.346.1] — 2026-12-16 — lycostorrent : lire ses réponses telles qu'il les envoie
 
 ### Corrigé

@@ -5,6 +5,8 @@ SeedMover : réglage → Tester → file/historique/règles → pause/reprise �
 relève du worker vers la cloche (une seule fois) → 401 = reconnexion transparente → limite de connexions.
 lycostorrent : clé refusée → bonne clé → recherche (sans adulte, sans lien d'indexeur au navigateur) → envoi au client
 torrent (corps exact) → adulte refusé → recherche expirée (410).
+Étape 7b : Nouveautés (lues, envoi par identifiant, repli sans guid), Découvrir, Veille (lue, vérifier, pause/reprise,
+envoi d'une proposition puis 409 au second).
 Joué en HTTP contre le backend (2 processus) et le worker, sur de faux services. Données FICTIVES.
 Sort en erreur au premier contrôle faux. Variables : API, COOKIE (admin), COOKIE_MEMBRE (utilisateur).
 """
@@ -211,5 +213,57 @@ r = http.post("/api/medias/envoi", json={"cle": cle, "guid": "g-http", "client_i
 ok(r.status_code == 410 and "expiré" in r.json()["detail"] and len(ly_etat()["envois"]) == 1,
    "recherche expirée : 410, rien envoyé", r.text)
 ok(http.get("/api/medias/reglages").json()["reglages"]["dernier_etat"] == "ok", "lycostorrent reste « ok » après un refus fonctionnel")
+
+# ═══ Nouveautés, Découvrir, Veille (étape 7b) ════════════════════════════════════════════════════
+print("== Nouveautés, Découvrir, Veille ==")
+SECRETS = ("CLEINDEXEURFICTIVE", "/dl/nouv", "apikey")
+for chemin in ("/api/medias/nouveautes/modules", "/api/medias/nouveautes/movies", "/api/medias/decouvrir/movies", "/api/medias/veille"):
+    ok(anonyme.get(chemin).status_code == 401, f"{chemin} : sans session refusé (401)")
+    ok(membre.get(chemin).status_code == 403, f"{chemin} : non-administrateur refusé (403)")
+ok(membre.post("/api/medias/veille/5/verifier").status_code == 403, "vérifier une veille : non-administrateur refusé (403)")
+ok(http.get("/api/medias/nouveautes/modules").json()["modules"] == [{"id": "movies", "label": "Films", "media_type": "movie"}],
+   "modules de Nouveautés lus")
+r = http.get("/api/medias/nouveautes/movies")
+g = r.json()["groupes"][0]
+ok(r.status_code == 200 and g["titre"] == "Nouveauté Fictive" and len(g["torrents"]) == 2, "Nouveautés lues, adulte écarté", r.text)
+ok(not any(sec in r.text.lower() or sec in r.text for sec in SECRETS), "aucun lien d'indexeur ni clé vers le navigateur (Nouveautés)")
+ok("affiche" not in g and "image.tmdb.org" not in r.text, "aucune affiche relayée")
+ok(g["torrents"][0]["guid"].startswith("i-"), "identifiant = empreinte « indexeur|guid »", g["torrents"][0]["guid"])
+ok(g["torrents"][0]["lien"].startswith("magnet:") and g["torrents"][1]["lien"] is None and g["torrents"][1]["guid"].startswith("h-"),
+   "magnet relayé, lien d'indexeur remplacé par une empreinte", g["torrents"])
+avant = len(ly_etat()["envois"])
+r = http.post("/api/medias/nouveautes/envoi", json={"module": "movies", "guid": g["torrents"][1]["guid"], "client_id": "1", "categorie": "Films"})
+ok(r.status_code == 200 and r.json() == {"envoye": True, "client": "qBittorrent fictif"}, "torrent des Nouveautés envoyé (identifiant = empreinte)", r.text)
+ok(ly_etat()["envois"][avant:] == [{"url": "http://indexeur.fictif:9117/dl/nouv/?apikey=CLEINDEXEURFICTIVE&file=Nouv", "client_id": 1, "category": "Films"}],
+   "lycostorrent reçoit le vrai lien, relu côté serveur", ly_etat()["envois"][avant:])
+ok(not any(sec in r.text for sec in SECRETS), "la réponse de l'envoi ne porte pas le lien")
+r = http.post("/api/medias/nouveautes/envoi", json={"module": "movies", "guid": "n-adulte", "client_id": "1"})
+ok(r.status_code in (404, 422) and len(ly_etat()["envois"]) == avant + 1, "torrent adulte : refusé, rien envoyé", r.text)
+r = http.post("/api/medias/nouveautes/envoi", json={"module": "movies", "guid": "inconnu", "client_id": "1"})
+ok(r.status_code == 404 and len(ly_etat()["envois"]) == avant + 1, "torrent introuvable : 404, rien envoyé", r.text)
+r = http.get("/api/medias/decouvrir/movies")
+ok(r.status_code == 200 and r.json()["items"][0]["tmdb_id"] == 77 and r.json()["en_cache"] is True, "Découvrir : grille lue", r.text)
+r = http.get("/api/medias/decouvrir/torrents/movie/77")
+ok(r.status_code == 200 and len(r.json()["torrents"]) == 2 and not any(sec in r.text for sec in SECRETS), "Découvrir : torrents lus, sans lien d'indexeur")
+
+r = http.get("/api/medias/veille")
+v = r.json()["veilles"][0]
+ok(r.status_code == 200 and v["titre"] == "Veille Fictive" and [(p["id"], p["envoyee"]) for p in v["propositions"]] == [(51, False)],
+   "veille lue avec sa proposition", r.text)
+ok(http.post("/api/medias/veille/5/verifier").json() == {"occupe": False, "trouve": False}, "vérifier maintenant")
+ok(http.post("/api/medias/veille/5/pause").json() == {"statut": "paused"}
+   and http.post("/api/medias/veille/5/reprise").json() == {"statut": "active"}
+   and ly_etat()["veille_actions"] == [[5, "check"], [5, "pause"], [5, "resume"]], "pause puis reprise", ly_etat()["veille_actions"])
+ok(http.post("/api/medias/veille/99/pause").status_code == 404, "veille inconnue : 404")
+r = http.post("/api/medias/veille/propositions/51/envoi", json={"client_id": "1", "categorie": "Films"})
+ok(r.status_code == 200 and r.json() == {"envoye": True, "client": "qBittorrent fictif"}
+   and ly_etat()["propositions_envoyees"] == [{"id": 51, "client_id": 1, "category": "Films"}], "proposition envoyée", r.text)
+r = http.post("/api/medias/veille/propositions/51/envoi", json={"client_id": "1"})
+ok(r.status_code == 409 and "déjà" in r.json()["detail"] and len(ly_etat()["propositions_envoyees"]) == 1,
+   "second envoi : 409 lisible, rien de plus envoyé", r.text)
+ok(http.get("/api/medias/veille").json()["veilles"][0]["propositions"][0]["envoyee"] is True, "la proposition apparaît « envoyée »")
+r = http.post("/api/medias/veille/propositions/999/envoi", json={"client_id": "1"})
+ok(r.status_code == 404, "proposition inconnue : 404", r.text)
+ok(http.get("/api/medias/reglages").json()["reglages"]["dernier_etat"] == "ok", "lycostorrent reste « ok » après les refus fonctionnels")
 
 print(f"TÉLÉCHARGEMENTS : {compteur} contrôles verts.")

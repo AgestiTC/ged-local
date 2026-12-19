@@ -10,6 +10,7 @@ la clé ne sort que vers l'adresse saisie et n'apparaît dans aucun message ni j
 """
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -20,6 +21,7 @@ from services.remarkable import tablette
 TRANSPORT: httpx.AsyncBaseTransport | None = None   # les tests y mettent un faux lycostorrent
 _DELAI = httpx.Timeout(connect=5, read=30, write=10, pool=10)
 REPONSE_MAX = 16 * 1024 * 1024
+_DELAI_VERIFICATION = httpx.Timeout(connect=5, read=180, write=10, pool=10)   # vérifier une veille interroge les trackers
 
 
 class ErreurLyco(RuntimeError):
@@ -44,6 +46,18 @@ class ClientIntrouvable(ErreurLyco):
 class EnvoiRefuse(ErreurLyco):
     """lycostorrent n'a pas pu confier le lien au client torrent. Message VOLONTAIREMENT générique : l'exception de
     lycostorrent peut recopier le lien (donc une clé d'indexeur)."""
+
+
+class IntrouvableLyco(ErreurLyco):
+    """Veille ou proposition inconnue de lycostorrent (supprimée entre-temps)."""
+
+
+class DejaEnvoyee(ErreurLyco):
+    """La proposition de veille a déjà été envoyée à un client torrent (409 de lycostorrent)."""
+
+
+class VerificationLongue(ErreurLyco):
+    """Le délai de lecture est dépassé pendant que lycostorrent vérifie une veille : il a pu continuer sans nous."""
 
 
 class EnvoiIncertain(ErreurLyco):
@@ -132,20 +146,25 @@ class ClientLyco:
             raise ErreurLyco("Réponse de lycostorrent illisible (pas du JSON).") from e
 
     async def appeler(self, methode: str, chemin: str, *, json: Any = None, params: dict | None = None,
-                      refus: dict[int, ErreurLyco] | None = None) -> Any:
-        """`refus` : codes HTTP à traduire en une erreur précise, avant le jugement général (`_juger`)."""
+                      refus: dict[int, ErreurLyco | Callable[[httpx.Response], ErreurLyco]] | None = None,
+                      delai: httpx.Timeout | None = None) -> Any:
+        """`refus` : codes HTTP à traduire en une erreur précise, avant le jugement général (`_juger`) ; une valeur
+        appelable reçoit la réponse (lycostorrent emploie 404 pour « client » comme pour « proposition »).
+        `delai` : remplace le délai ordinaire (vérifier une veille interroge les trackers, c'est long)."""
         if not chemin.startswith("/api/lyco/"):
             raise ErreurLyco("Seule l'API de lycostorrent est appelée.")
         if self._http is None:
             raise ErreurLyco("Client lycostorrent non ouvert.")
         try:
-            rep = await self._http.request(methode, chemin, json=json, params=params)
+            options = {"timeout": delai} if delai is not None else {}
+            rep = await self._http.request(methode, chemin, json=json, params=params, **options)
         except (httpx.ConnectError, httpx.TimeoutException, httpx.RemoteProtocolError) as e:
             raise LycoInjoignable("lycostorrent ne répond pas : est-il démarré ?") from e
         except httpx.TransportError as e:
             raise LycoInjoignable(f"Échange réseau avec lycostorrent interrompu ({type(e).__name__}).") from e
         if refus and rep.status_code in refus:
-            raise refus[rep.status_code]
+            r = refus[rep.status_code]
+            raise r(rep) if callable(r) else r
         return self._deballer(self._juger(rep))
 
     @staticmethod
@@ -185,23 +204,21 @@ class ClientLyco:
             raise ErreurLyco("Réponse de lycostorrent inattendue.")
         return d
 
-    async def envoyer(self, lien: str, client_id: str, categorie: str | None = None) -> str:
-        """Confie `lien` (magnet: ou http(s)) au client torrent ; rend le nom du client. Le lien ne va que dans le corps
-        de la requête : il n'est ni journalisé ni repris dans une erreur (et les erreurs rendues n'en portent pas la trace :
-        elles sont levées HORS de tout `except`, donc sans __context__)."""
+    @staticmethod
+    def _identifiant_client(client_id: str) -> Any:
         # lycostorrent numérote ses clients en entiers : on lui rend ce qu'il a donné (entier seulement si l'aller-retour est exact).
         try:
-            ident: Any = int(client_id) if str(int(client_id)) == client_id else client_id
+            return int(client_id) if str(int(client_id)) == client_id else client_id
         except ValueError:
-            ident = client_id
-        corps: dict[str, Any] = {"url": lien, "client_id": ident}
-        if categorie:
-            corps["category"] = categorie
+            return client_id
+
+    async def _poster_envoi(self, chemin: str, corps: dict[str, Any],
+                            refus: dict[int, ErreurLyco | Callable[[httpx.Response], ErreurLyco]]) -> str:
+        """POST non idempotent vers le client torrent ; rend le nom du client. Les erreurs rendues n'ont ni cause ni
+        contexte (elles sont levées HORS de tout `except`) : rien du lien ne survit dans la chaîne d'exceptions."""
         incertain = False
         try:
-            d = await self.appeler("POST", "/api/lyco/download", json=corps, refus={
-                404: ClientIntrouvable("Client torrent introuvable dans lycostorrent, ou lycostorrent trop ancien pour l'envoi."),
-                400: EnvoiRefuse("lycostorrent a refusé l'envoi (client, catégorie ou lien).")})
+            d = await self.appeler("POST", chemin, json=corps, refus=refus)
         except LycoInjoignable as e:
             # Pas de connexion établie = rien n'est parti : l'erreur ordinaire suffit. Sinon l'envoi a pu aboutir.
             if isinstance(e.__cause__, (httpx.ConnectError, httpx.ConnectTimeout)):
@@ -215,3 +232,81 @@ class ClientLyco:
         if not isinstance(nom, str) or not nom.strip():
             raise EnvoiIncertain("Réponse inattendue de lycostorrent : " + MESSAGE_INCERTAIN[0].lower() + MESSAGE_INCERTAIN[1:])
         return nom.strip()
+
+    async def envoyer(self, lien: str, client_id: str, categorie: str | None = None) -> str:
+        """Confie `lien` (magnet: ou http(s)) au client torrent ; rend le nom du client. Le lien ne va que dans le corps
+        de la requête : il n'est ni journalisé ni repris dans une erreur."""
+        corps: dict[str, Any] = {"url": lien, "client_id": self._identifiant_client(client_id)}
+        if categorie:
+            corps["category"] = categorie
+        return await self._poster_envoi("/api/lyco/download", corps, {
+            404: ClientIntrouvable("Client torrent introuvable dans lycostorrent, ou lycostorrent trop ancien pour l'envoi."),
+            400: EnvoiRefuse("lycostorrent a refusé l'envoi (client, catégorie ou lien).")})
+
+    # ── Nouveautés, Découvrir, Veille (étape 7b) : lectures des caches de lycostorrent, sauf mention ──
+
+    async def modules(self) -> list[dict]:
+        return self._liste(await self.appeler("GET", "/api/lyco/latest/modules"), "modules")
+
+    async def nouveautes(self, module: str) -> dict:
+        """`{groups, errors, fallback}` d'un module (cache de lycostorrent)."""
+        d = await self.appeler("GET", f"/api/lyco/latest/{module}")
+        if not isinstance(d, dict) or not isinstance(d.get("groups"), list):
+            raise ErreurLyco("Réponse de lycostorrent inattendue.")
+        return d
+
+    async def decouvrir(self, categorie: str) -> tuple[list[dict], bool]:
+        """(la grille, vient-elle du cache de lycostorrent ?). Sans cache, lycostorrent interroge TMDB lui-même : une
+        sortie Internet de SA part, qu'on ne peut pas connaître avant l'appel."""
+        d = await self.appeler("GET", f"/api/lyco/discover/{categorie}")
+        return self._liste(d, "items"), bool(isinstance(d, dict) and d.get("cached"))
+
+    async def decouvrir_detail(self, media_type: str, tmdb_id: int) -> dict:
+        d = await self.appeler("GET", f"/api/lyco/discover/detail/{media_type}/{tmdb_id}")
+        if not isinstance(d, dict):
+            raise ErreurLyco("Réponse de lycostorrent inattendue.")
+        return d
+
+    async def decouvrir_torrents(self, media_type: str, tmdb_id: int) -> list[dict]:
+        return self._liste(await self.appeler("GET", f"/api/lyco/discover/torrents/{media_type}/{tmdb_id}"), "torrents")
+
+    async def veilles(self) -> list[dict]:
+        return self._liste(await self.appeler("GET", "/api/lyco/veille/watches"), "watches")
+
+    @staticmethod
+    def _veille_inconnue() -> dict[int, ErreurLyco]:
+        return {404: IntrouvableLyco("Veille introuvable dans lycostorrent (supprimée ?).")}      # une instance par appel
+
+    async def verifier_veille(self, wid: int) -> dict:
+        """Vérifier maintenant : lycostorrent interroge ses trackers (SORTIE INTERNET, synchrone, parfois plus d'une minute)."""
+        try:
+            d = await self.appeler("POST", f"/api/lyco/veille/{wid}/check", refus=self._veille_inconnue(),
+                                   delai=_DELAI_VERIFICATION)
+        except LycoInjoignable as e:
+            if isinstance(e.__cause__, httpx.ReadTimeout):
+                raise VerificationLongue("lycostorrent n'a pas fini la vérification à temps : elle se poursuit peut-être "
+                                         "chez lui, regarde la veille dans quelques minutes.") from None
+            raise
+        if not isinstance(d, dict):
+            raise ErreurLyco("Réponse de lycostorrent inattendue.")
+        return d
+
+    async def changer_veille(self, wid: int, pause: bool) -> str:
+        d = await self.appeler("POST", f"/api/lyco/veille/{wid}/{'pause' if pause else 'resume'}", refus=self._veille_inconnue())
+        statut = d.get("status") if isinstance(d, dict) else None
+        if not isinstance(statut, str):
+            raise ErreurLyco("Réponse de lycostorrent inattendue.")
+        return statut
+
+    async def envoyer_proposition(self, mid: int, client_id: str, categorie: str | None = None) -> str:
+        """Envoie une proposition de veille au client torrent ; lycostorrent relit le lien chez lui (jamais rendu ici)."""
+        # Le 404 de lycostorrent dit « client » comme « proposition » : on vérifie donc le client AVANT, et un 404 ensuite
+        # ne peut plus être que la proposition. (Lecture sans effet : rien n'est encore parti.)
+        if client_id not in {str(c.get("id")) for c in await self.clients()}:
+            raise ClientIntrouvable("Client torrent introuvable dans lycostorrent.")
+        corps: dict[str, Any] = {"client_id": self._identifiant_client(client_id)}
+        if categorie:
+            corps["category"] = categorie
+        return await self._poster_envoi(f"/api/lyco/veille/match/{mid}/send", corps, {
+            404: IntrouvableLyco("Proposition introuvable dans lycostorrent (veille supprimée ?)."), 409: DejaEnvoyee("Cette proposition a déjà été envoyée."),
+            400: EnvoiRefuse("lycostorrent a refusé l'envoi (client, catégorie ou proposition).")})
