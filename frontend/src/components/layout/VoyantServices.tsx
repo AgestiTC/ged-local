@@ -9,20 +9,30 @@ import { Link } from 'react-router-dom'
 import { clsx } from 'clsx'
 import { boutonIntegre, useEntete } from './enteteIntegre'
 
-/** ok · busy (joignable mais lent) · down (injoignable) · inconnu (la passerelle ne sait pas) · null (pas encore lu). */
-export type EtatService = 'ok' | 'busy' | 'down' | 'inconnu' | null
+/**
+ * ok · busy (joignable mais lent) · down (injoignable) · inconnu (la passerelle ne sait pas) · geco (le local
+ * est absent mais IA GECO sert les demandes : PAS une panne, 19/12/2026) · null (pas encore lu).
+ */
+export type EtatService = 'ok' | 'busy' | 'down' | 'inconnu' | 'geco' | null
 export interface Service { nom: string; titre?: string; etat: EtatService; libelle?: string | null }
 
-const COULEUR: Record<string, string> = { ok: 'bg-green-500', busy: 'bg-amber-400', down: 'bg-red-500', inconnu: 'bg-gray-300' }
-const MOT: Record<string, string> = { ok: 'disponible', busy: 'occupé', down: 'en panne', inconnu: 'état inconnu' }
-const GRAVITE: Record<string, number> = { down: 3, busy: 2, inconnu: 1, ok: 0 }
+const COULEUR: Record<string, string> = { ok: 'bg-green-500', busy: 'bg-amber-400', down: 'bg-red-500', inconnu: 'bg-gray-300', geco: 'bg-green-500' }
+const MOT: Record<string, string> = { ok: 'disponible', busy: 'occupé', down: 'en panne', inconnu: 'état inconnu', geco: 'sur IA GECO' }
+const GRAVITE: Record<string, number> = { down: 3, busy: 2, inconnu: 1, geco: 0, ok: 0 }
+
+/** Pastille « IA GECO » devant un service servi par GECO (mêmes couleurs que le bouton IA GECO de l'en-tête). */
+function PastilleGeco() {
+  return <span className="inline-block mr-1 px-1 rounded-full bg-amber-200 text-amber-950 text-[9px] font-bold tracking-wide align-middle">IA GECO</span>
+}
 
 /** Le résumé affiché sur le bouton. Fonction PURE (testée). */
 export function resumeServices(services: Service[]): { etat: EtatService; texte: string } {
   const lus = services.filter(s => s.etat !== null)
   if (lus.length === 0) return { etat: null, texte: 'Services' }
   const pire = lus.reduce((a, s) => (GRAVITE[s.etat!] > GRAVITE[a.etat!] ? s : a))
-  if (pire.etat === 'ok' || pire.etat === 'inconnu') return { etat: pire.etat, texte: 'Services' }
+  // Servi par IA GECO : vert, comme un service disponible (la pastille « IA GECO » le dit dans le détail).
+  if (pire.etat === 'ok' || pire.etat === 'geco') return { etat: 'ok', texte: 'Services' }
+  if (pire.etat === 'inconnu') return { etat: pire.etat, texte: 'Services' }
   const touches = lus.filter(s => s.etat === pire.etat)
   return { etat: pire.etat, texte: touches.length === 1 ? `${touches[0].nom} ${MOT[pire.etat!]}` : `${touches.length} services ${pire.etat === 'down' ? 'en panne' : 'occupés'}` }
 }
@@ -62,6 +72,7 @@ export default function VoyantServices({ services }: { services: Service[] }) {
               <li key={s.nom} className="flex items-start gap-2 py-1.5 px-1">
                 <span aria-hidden className={clsx('mt-1.5 w-2 h-2 rounded-full shrink-0', s.etat ? COULEUR[s.etat] : 'bg-gray-300')} />
                 <span className="min-w-0">
+                  {s.etat === 'geco' && <PastilleGeco />}
                   <span className="text-gray-800">{s.titre ?? s.nom}</span>
                   <span className="text-gray-500"> — {s.etat ? MOT[s.etat] : 'lecture…'}</span>
                   {s.libelle && <span className="block text-xs text-gray-500">{s.libelle}</span>}

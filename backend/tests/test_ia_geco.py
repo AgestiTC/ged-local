@@ -1896,9 +1896,11 @@ class TestRoutesLecture:
 
     @pytest.mark.asyncio
     async def test_route_destination_administrateur_etat_reel(self, appli, acteur_admin):
-        assert (await _get(appli, "/api/system/ia/destination")).json() == {"destination": "local", "geco_modele": ""}
+        assert (await _get(appli, "/api/system/ia/destination")).json() == {
+            "destination": "local", "geco_modele": "", "motif": None, "depuis": "", "bascule_auto": True}
         _regler(ia_destination="geco", geco_modele=GECO)
-        assert (await _get(appli, "/api/system/ia/destination")).json() == {"destination": "geco", "geco_modele": GECO}
+        assert (await _get(appli, "/api/system/ia/destination")).json() == {
+            "destination": "geco", "geco_modele": GECO, "motif": "manuel", "depuis": "", "bascule_auto": True}
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize("acteur", ["acteur_utilisateur", "acteur_jeton", None])

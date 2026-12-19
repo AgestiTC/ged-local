@@ -1056,7 +1056,8 @@ export const statsApi = {
  * mot d'état non reconnu) — c'est du GRIS, jamais du rouge : ce n'est pas l'IA qui est en panne.
  */
 export interface ServiceStatus {
-  url: string; ok: boolean; etat?: 'ok' | 'busy' | 'down' | 'inconnu'
+  // 'geco' : l'IA locale est absente mais les demandes sont servies par IA GECO (bascule automatique ou bouton).
+  url: string; ok: boolean; etat?: 'ok' | 'busy' | 'down' | 'inconnu' | 'geco'
   source?: 'ollama' | 'aiguilleur'; libelle?: string | null
 }
 export interface BookStackStatus extends ServiceStatus { configure?: boolean }
@@ -1213,6 +1214,7 @@ export interface ConfigUpdate {
   modeles_externes_url?: string   // liste des modèles GECO (lecture seule) ; vide = désactivée
   ia_destination?: string         // « local » | « geco » : bouton IA LOCAL / IA GECO (envoyer avec geco_modele)
   geco_modele?: string            // modèle GECO utilisé par « Auto » en mode GECO
+  geco_bascule_auto?: string      // « true » | « false » : IA GECO automatique quand PC-GAME est arrêté
   bookstack_url?: string; bookstack_token_id?: string; bookstack_token_secret?: string
   huggingface_token?: string; huggingface_user?: string; huggingface_password?: string
   gdrive_client_id?: string; gdrive_client_secret?: string
@@ -1868,7 +1870,8 @@ export const systemApi = {
     apiClient.get<IAEchecsResume>('/system/ia/echecs', { params: { heures } }).then(r => r.data),
   /** Bouton IA LOCAL / IA GECO : lisible par tout utilisateur connecté (alimente le bandeau). */
   iaDestination: () =>
-    apiClient.get<{ destination: string; geco_modele: string }>('/system/ia/destination').then(r => r.data),
+    apiClient.get<{ destination: string; geco_modele: string; motif?: 'manuel' | 'auto' | null; depuis?: string; bascule_auto?: boolean }>(
+      '/system/ia/destination').then(r => r.data),
   /** Bascule (admin) : `ia_destination` et `geco_modele` dans la MÊME requête. 422 + `detail` français en cas de refus. */
   basculerIa: (destination: 'local' | 'geco', gecoModele?: string) =>
     apiClient.put<{ ia_destination?: string }>('/system/config',

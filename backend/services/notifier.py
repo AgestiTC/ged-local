@@ -59,6 +59,9 @@ TYPES: dict[str, dict] = {
     # Téléchargements (services/telechargements/releve.py) : une notification par relève qui trouve du nouveau.
     "telechargements_termines": {"libelle": "Téléchargements terminés (SeedMover)", "admin": True, "defaut": True},
     "telechargements_echecs": {"libelle": "Téléchargements en échec (SeedMover)", "admin": True, "defaut": True},
+    # Bascule automatique sur IA GECO (services/bascule_geco.py) : une notification par bascule et par retour.
+    "ia_bascule_geco": {"libelle": "PC-GAME arrêté ou revenu (bascule automatique sur IA GECO)",
+                        "admin": True, "defaut": True},
 }
 
 _HEURE = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)$")

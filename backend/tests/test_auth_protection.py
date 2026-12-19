@@ -721,7 +721,7 @@ class TestSuspension:
         runtime_config._overrides.update({"ia_destination": "geco", "geco_modele": "geco/modele-fictif"})
         admin = cookie(await creer_session(db_session, role="admin"))
         avant = (await client.get("/api/system/ia/destination", headers=admin)).json()
-        assert avant == {"destination": "geco", "geco_modele": "geco/modele-fictif"}
+        assert avant["destination"] == "geco" and avant["geco_modele"] == "geco/modele-fictif"
         await cli.suspendre(db_session, timedelta(hours=2))
         pendant = (await client.get("/api/system/ia/destination", headers=admin)).json()
         assert pendant == {"destination": "local", "geco_modele": ""}

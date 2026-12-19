@@ -233,7 +233,15 @@ async def update_config(body: ConfigUpdate, request: Request, db: AsyncSession =
     from services import audit
     from services.crypto import encrypt, is_encrypted
 
+    # Clic « IA LOCAL » pendant une bascule AUTOMATIQUE (PC-GAME arrêté) : `ia_destination` vaut déjà
+    # « local » en base, l'écriture serait ignorée — c'est la bascule automatique qu'il faut lever.
+    from services import bascule_geco
+    retour_manuel = ((body.ia_destination or "").strip().lower() == modeles_externes.DESTINATION_LOCAL
+                     and bascule_geco.en_cours())
     envoye = _sans_reglages_ia_inchanges({k: v for k, v in body.model_dump().items() if v is not None})
+    actif_auto = (envoye.get(bascule_geco.CLE_ACTIVE) or "").strip().lower()
+    if actif_auto and actif_auto not in ("true", "false"):
+        raise HTTPException(status_code=422, detail=f"{bascule_geco.CLE_ACTIVE} : « true » ou « false »")
     _valider_plage_lots(envoye)
     _valider_rattrapage(envoye)
     # SSO : l'émetteur et l'adresse de retour doivent être en https (pas de requête aveugle vers
@@ -313,6 +321,8 @@ async def update_config(body: ConfigUpdate, request: Request, db: AsyncSession =
         await runtime_config.unset_many(db, ["oidc_client_secret", "oidc_secret_emetteur"])
         log.warning("Réglages SSO modifiés sans nouveau secret : secret client effacé")
         reinitialises = [*reinitialises, "oidc_client_secret"]
+    if retour_manuel:
+        await bascule_geco.annuler_par_choix(db)
     destination_apres = modeles_externes.destination_ia()
     if destination_apres != destination_avant:
         await modeles_externes.journaliser_bascule(destination_avant, destination_apres,

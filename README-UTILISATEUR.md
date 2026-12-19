@@ -98,6 +98,14 @@ l'administrateur chez GECO, une IA externe, par Internet.
   question et de la réponse, mode GED. **Jamais le texte** de la conversation (décision du
   24/11/2026).
 - **Penser à revenir sur IA LOCAL** après usage : le réglage ne s'éteint pas tout seul.
+- **PC-GAME arrêté ⇒ IA GECO automatiquement** (depuis le 19/12/2026, réglable dans *Paramètres ›
+  Services & modèles IA*, sous « Modèle GECO utilisé », activé par défaut). Au bout d'environ 40 s sans
+  IA locale, tes demandes partent sur IA GECO : le bouton reste allumé sur **IA GECO** avec le repère
+  « auto », et le voyant des services montre une pastille **IA GECO** devant Ollama et la Transcription
+  (au lieu du rouge). Dès que PC-GAME répond de nouveau, retour à l'IA locale, tout seul. Une
+  notification signale chaque bascule et chaque retour. Cliquer **IA LOCAL** pendant la bascule
+  l'arrête jusqu'au prochain retour de PC-GAME. Il faut un modèle GECO choisi ; l'indexation et
+  l'enrichissement, eux, **attendent** PC-GAME.
 - **Accès de secours** (`outils.auth --suspendre` ou `--eteindre`) : tant que l'authentification
   est suspendue ou éteinte, rien ne part chez GECO et le bouton ne peut pas être activé.
 - Limites de GECO : texte seulement (pas d'image), 32 Mio par demande. Si GECO ne répond pas, le

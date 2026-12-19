@@ -23,7 +23,7 @@ from urllib.parse import urlsplit
 import httpx
 
 from logger import get_logger
-from services import audit, runtime_config
+from services import audit, bascule_geco, runtime_config
 from services.erreurs_metier import ErreurMetier
 from services.ollama_service import (
     PLAFOND_GECO_OCTETS, OllamaService, authentification_en_base, destination_en_base, entetes_projet, est_geco,
@@ -175,7 +175,16 @@ def destination_ia() -> str:
     (`ollama_service.destination_en_base`) à chaque envoi.
     """
     valeur = runtime_config.effective("ia_destination").strip().lower()
-    return DESTINATION_GECO if valeur == DESTINATION_GECO else DESTINATION_LOCAL
+    if valeur == DESTINATION_GECO or bascule_geco.en_cours():   # bouton, ou PC-GAME arrêté (bascule automatique)
+        return DESTINATION_GECO
+    return DESTINATION_LOCAL
+
+
+def motif_destination() -> str | None:
+    """Pourquoi l'IA est sur GECO : « manuel » (bouton), « auto » (PC-GAME arrêté), None si elle est locale."""
+    if runtime_config.effective("ia_destination").strip().lower() == DESTINATION_GECO:
+        return "manuel"
+    return "auto" if bascule_geco.en_cours() else None
 
 
 @dataclass(frozen=True)

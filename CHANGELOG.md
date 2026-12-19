@@ -6,6 +6,34 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.348.0] — 2026-12-19 — PC-GAME arrêté : IA GECO prend le relais tout seul
+
+### Ajouté
+- **Bascule automatique sur IA GECO** : quand l'IA locale (PC-GAME) ne répond plus pendant ~40 s (deux
+  relevés de l'AIGUILLEUR), les demandes interactives de l'administrateur partent sur IA GECO ; retour à
+  l'IA locale dès que PC-GAME répond de nouveau. Une notification à chaque bascule et à chaque retour.
+- Le bouton **IA LOCAL | IA GECO** reste allumé sur IA GECO pendant la bascule, avec le repère « auto » et
+  l'heure dans son infobulle. Cliquer « IA LOCAL » l'arrête jusqu'au prochain retour de PC-GAME.
+- Voyant des services : Ollama et la Transcription servis par IA GECO portent une **pastille « IA GECO »**
+  au lieu du rouge (« PC-GAME arrêté — relayé par IA GECO depuis HH:MM »). Le rouge reste si GECO ne
+  répond pas non plus.
+- Réglage *Paramètres › Services & modèles IA* : « Passer automatiquement sur IA GECO quand PC-GAME est
+  arrêté » (activé par défaut).
+
+### Inchangé (verrous)
+- Administrateur seul, demandes interactives seules ; l'indexation, l'enrichissement et les embeddings
+  attendent PC-GAME. La transcription automatique des enregistrements reste locale.
+
+### Pourquoi c'était rouge malgré l'AIGUILLEUR
+- Le `/status` de l'AIGUILLEUR décrit l'Ollama de PC-GAME : éteint, il dit « indisponible », à juste titre.
+  La bascule vers GECO est une décision de Matothèque, désormais prise toute seule.
+
+### Étapes applicatives (Thomas)
+- Aucune si un **modèle GECO** est déjà choisi dans les Paramètres (sinon : le choisir, la bascule
+  automatique en a besoin).
+
+---
+
 ## [v1.347.0] — 2026-12-19 — Nouveautés, Découvrir et Veille de lycostorrent dans Matothèque
 
 ### Ajouté

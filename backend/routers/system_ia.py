@@ -62,8 +62,13 @@ async def ia_destination() -> dict:
     """
     if not modeles_externes.acteur_administrateur():
         return {"destination": "local", "geco_modele": ""}
+    from services import bascule_geco
+    motif = modeles_externes.motif_destination()
     return {"destination": modeles_externes.destination_ia(),
-            "geco_modele": runtime_config.effective("geco_modele").strip()}
+            "geco_modele": runtime_config.effective("geco_modele").strip(),
+            # « manuel » (bouton) | « auto » (PC-GAME arrêté, bascule automatique) | None (local)
+            "motif": motif, "depuis": bascule_geco.depuis() if motif == "auto" else "",
+            "bascule_auto": bascule_geco.active()}
 
 
 @router.post("/system/ia/pause", tags=["Système"])

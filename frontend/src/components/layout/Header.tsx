@@ -28,8 +28,9 @@ interface ServiceStatus {
   ollama: string | null   // 'ok' | 'busy' | 'down' — + 'inconnu' si lu chez la passerelle
   ollamaLibelle: string | null   // phrase de la passerelle AIGUILLEUR, affichée telle quelle
   clamav: boolean | null
-  // Transcription audio : optionnelle → `null` tant que non configurée (badge masqué).
-  transcription: boolean | null
+  // Transcription audio : optionnelle → `null` tant que non configurée (badge masqué). 'geco' = servie par IA GECO.
+  transcription: EtatService
+  transcriptionLibelle: string | null
 }
 
 const etatDe = (ok: boolean | null): EtatService => (ok === null ? null : ok ? 'ok' : 'down')
@@ -71,7 +72,7 @@ export default function Header({ onBurger, integre = false, theme }: { onBurger?
   const enfant = useAuthStore(s => estEnfant(s))
   // Connecté : sous `sm`, le thème se change dans le menu du compte (une icône de moins ici).
   const connecte = useAuthStore(s => s.authActive && !!s.utilisateur)
-  const [status, setStatus] = useState<ServiceStatus>({ tika: null, ollama: null, ollamaLibelle: null, clamav: null, transcription: null })
+  const [status, setStatus] = useState<ServiceStatus>({ tika: null, ollama: null, ollamaLibelle: null, clamav: null, transcription: null, transcriptionLibelle: null })
 
   const check = async () => {
     try {
@@ -82,10 +83,12 @@ export default function Header({ onBurger, integre = false, theme }: { onBurger?
         ollamaLibelle: s.ollama.libelle ?? null,
         clamav: s.clamav?.ok ?? false,
         // Non configurée → `null` : le badge ne s'affiche pas (feature optionnelle).
-        transcription: s.transcription?.configure ? !!s.transcription.ok : null,
+        transcription: s.transcription?.configure
+          ? (s.transcription.etat === 'geco' ? 'geco' : etatDe(!!s.transcription.ok)) : null,
+        transcriptionLibelle: s.transcription?.libelle ?? null,
       })
     } catch {
-      setStatus({ tika: false, ollama: 'down', ollamaLibelle: null, clamav: false, transcription: null })
+      setStatus({ tika: false, ollama: 'down', ollamaLibelle: null, clamav: false, transcription: null, transcriptionLibelle: null })
     }
   }
   // Se tait onglet caché ; rien du tout pour le rôle utilisateur.
@@ -174,7 +177,7 @@ export default function Header({ onBurger, integre = false, theme }: { onBurger?
           { nom: 'Ollama', titre: 'Ollama (IA locale)', etat: (status.ollama as EtatService) ?? null, libelle: status.ollamaLibelle },
           { nom: 'Antivirus', etat: etatDe(status.clamav) },
           // Transcription : listée seulement si un serveur est configuré.
-          ...(status.transcription !== null ? [{ nom: 'Transcription', titre: 'Transcription audio (parole → texte)', etat: etatDe(status.transcription) }] : []),
+          ...(status.transcription !== null ? [{ nom: 'Transcription', titre: 'Transcription audio (parole → texte)', etat: status.transcription, libelle: status.transcriptionLibelle }] : []),
         ]} />}
         <MenuUtilisateur />
       </div>

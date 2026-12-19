@@ -41,6 +41,7 @@ class ConfigUpdate(BaseModel):
     # Destination GLOBALE de l'IA interactive (« local » | « geco ») et modèle GECO utilisé par « Auto ».
     ia_destination: str | None = None
     geco_modele: str | None = None
+    geco_bascule_auto: str | None = None   # « true » | « false » : IA GECO automatique quand PC-GAME est arrêté
     geco_timeout_s: str | None = None   # délai de lecture GECO (s)
     default_model: str | None = None
     vision_model: str | None = None   # modèle vision (fallback OCR / description image)
