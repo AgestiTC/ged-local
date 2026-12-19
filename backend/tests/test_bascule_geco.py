@@ -37,6 +37,13 @@ def acteur_utilisateur(monkeypatch):
     monkeypatch.setattr(audit, "auteur_courant", lambda: "marie-fictive")
 
 
+@pytest.fixture(autouse=True)
+def authentification_active(monkeypatch):
+    """Authentification active (relue en base par `geco_pret` et le voyant) ; délai entre essais GECO remis à zéro."""
+    monkeypatch.setattr("services.ollama_service.authentification_en_base", AsyncMock(return_value=True))
+    monkeypatch.setattr(bascule_geco, "_prochain_essai_geco", 0.0)
+
+
 @pytest.fixture
 def liste_geco(monkeypatch):
     """Liste GECO disponible, contenant le modèle choisi."""
@@ -154,6 +161,24 @@ class TestTick:
         for _ in range(3):
             assert await bascule_geco.tick(db_session, forcer=True) is None
         assert modeles_externes.destination_ia() == "local"
+
+    @pytest.mark.asyncio
+    async def test_pas_de_bascule_sans_authentification(self, db_session, pc_game, liste_geco, monkeypatch):
+        """Authentification éteinte : la barrière refuserait tout, donc pas d'annonce de bascule."""
+        monkeypatch.setattr("services.ollama_service.authentification_en_base", AsyncMock(return_value=False))
+        await runtime_config.set_many(db_session, {"geco_modele": GECO})
+        for _ in range(3):
+            assert await bascule_geco.tick(db_session, forcer=True) is None
+        assert modeles_externes.destination_ia() == "local"
+
+    @pytest.mark.asyncio
+    async def test_geco_muet_n_est_reinterroge_qu_apres_le_delai(self, db_session, pc_game, monkeypatch):
+        lire = AsyncMock(return_value=(modeles_externes.ETAT_INJOIGNABLE, []))
+        monkeypatch.setattr(modeles_externes, "lire_externes", lire)
+        await runtime_config.set_many(db_session, {"geco_modele": GECO})
+        for _ in range(5):
+            await bascule_geco.tick(db_session, forcer=True)
+        assert lire.await_count == 1        # 1 essai, puis attente de REESSAI_GECO_S
 
     @pytest.mark.asyncio
     async def test_interrupteur_coupe(self, db_session, pc_game, liste_geco):

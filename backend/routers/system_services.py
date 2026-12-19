@@ -249,6 +249,10 @@ async def services_status() -> dict:
 
 
 async def _geco_repond() -> bool:
+    """GECO peut-il vraiment servir ? Liste joignable ET authentification active (sinon tout envoi est refusé)."""
+    from services.ollama_service import authentification_en_base
+    if not await authentification_en_base():
+        return False
     etat, _ = await modeles_externes.lire_externes()
     return etat == modeles_externes.ETAT_DISPONIBLE
 

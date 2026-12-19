@@ -153,10 +153,12 @@ async def etat_ia_locale() -> str:
 
 
 async def geco_pret() -> bool:
-    """Un modèle GECO est choisi ET figure dans la liste GECO, qui répond."""
+    """Un modèle GECO est choisi ET figure dans la liste GECO, qui répond, ET l'authentification est active
+    (sans elle la barrière d'envoi refuse tout : annoncer une bascule serait trompeur)."""
     from services import modeles_externes
+    from services.ollama_service import authentification_en_base
     choisi = runtime_config.effective("geco_modele").strip()
-    if not choisi:
+    if not choisi or not await authentification_en_base():
         return False
     etat, externes = await modeles_externes.lire_externes()
     return etat == modeles_externes.ETAT_DISPONIBLE and any(m["name"] == choisi for m in externes)
@@ -194,6 +196,8 @@ async def annuler_par_choix(db: AsyncSession) -> None:
 
 _prochain_releve = 0.0
 _dernier_avertissement = 0.0
+_prochain_essai_geco = 0.0
+REESSAI_GECO_S = 120.0
 
 
 async def tick(db: AsyncSession, *, forcer: bool = False) -> str | None:
@@ -201,7 +205,7 @@ async def tick(db: AsyncSession, *, forcer: bool = False) -> str | None:
     Un relevé (au plus toutes les `PERIODE_S` s, sauf `forcer`), et la décision qui va avec. Rend l'action
     appliquée (`BASCULER`, `REVENIR`) ou None. Commit fait ici quand quelque chose change.
     """
-    global _prochain_releve, _dernier_avertissement
+    global _prochain_releve, _dernier_avertissement, _prochain_essai_geco
     maintenant = time.monotonic()
     if not forcer and maintenant < _prochain_releve:
         return None
@@ -222,12 +226,17 @@ async def tick(db: AsyncSession, *, forcer: bool = False) -> str | None:
 
     etat = await etat_ia_locale()
     nouveaux, action = decider(etat, releves, bool(depuis_en_base))
-    if action == BASCULER and not await geco_pret():
-        if maintenant - _dernier_avertissement > 600:
-            _dernier_avertissement = maintenant
-            log.warning("PC-GAME arrêté mais IA GECO indisponible (modèle non choisi ou liste muette) : "
-                        "pas de bascule automatique")
-        action = None
+    if action == BASCULER:
+        # GECO pas prêt : on ne le réinterroge qu'une fois toutes les `REESSAI_GECO_S` (la boucle du worker
+        # ne doit pas attendre la liste GECO à chaque relevé).
+        if maintenant < _prochain_essai_geco or not await geco_pret():
+            if maintenant >= _prochain_essai_geco:
+                _prochain_essai_geco = maintenant + REESSAI_GECO_S
+            if maintenant - _dernier_avertissement > 600:
+                _dernier_avertissement = maintenant
+                log.warning("PC-GAME arrêté mais IA GECO indisponible (modèle non choisi, liste muette ou "
+                            "authentification éteinte) : pas de bascule automatique")
+            action = None
     valeurs: dict[str, str] = {}
     if action == BASCULER:
         valeurs[CLE_DEPUIS] = datetime.now(timezone.utc).isoformat(timespec="seconds")
