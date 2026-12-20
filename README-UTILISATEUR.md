@@ -76,7 +76,7 @@ l'administrateur chez GECO, une IA externe, par Internet.
 **Mise en service, une fois :**
 
 - [ ] *Paramètres › Services & modèles IA › Modèles GECO / AIGUILLEUR* : saisir
-      `http://192.168.42.105:21450/modeles/externes`
+      `http://192.168.42.67:21450/modeles/externes`
 - [ ] Au même endroit, choisir le **modèle GECO** utilisé par « Auto »
 - [ ] Vérifier que l'authentification est active (sans elle, le bouton refuse de s'activer)
 

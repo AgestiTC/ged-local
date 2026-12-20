@@ -437,7 +437,7 @@ en GED et montré par la page (le Composeur Yealink), et un `manifeste.json` pub
 #### 🔀 Bascule automatique sur IA GECO quand PC-GAME est arrêté (v1.348.0)
 
 - [x] **Étapes 1 à 5** du plan [docs/plan-bascule-auto-geco.md](docs/plan-bascule-auto-geco.md) : relevés du worker (2 × « indisponible » ⇒ GECO, 2 × « disponible » ⇒ retour), bouton « IA GECO auto », pastille « IA GECO » dans le voyant au lieu du rouge, réglage dans Paramètres, notification.
-- [~] **Étape 6** : contrôle en prod, PC-GAME éteint ⇒ aucun rouge (à constater par Thomas) ; page d'aide du wiki « IA GECO » à mettre à jour.
+- [~] **Étape 6** : contrôle en prod, PC-GAME éteint ⇒ aucun rouge (à constater par Thomas). Page d'aide du wiki publiée le 20/12/2026 : « IA GECO : l'IA de secours quand PC-GAME est arrêté » (Matothèque › Utilisation, page 297, source [docs/aide/ia-geco.md](docs/aide/ia-geco.md)) ; page 267 « IA locale » mise à jour (adresse AIGUILLEUR .67, renvoi vers la 297).
 
 #### 🎙️ Épic — Connecteur « PLAUD » : réunions enregistrées → GED (v1.327.0)
 
