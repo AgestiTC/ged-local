@@ -22,6 +22,18 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 ### Étapes applicatives
 - Saisir l'adresse de Synology Photos dans *Paramètres › Intégrations › Synology Photos — lien*.
 
+## [v1.358.1] — 2026-12-21 — PLAUD : une partie ratée ne fait plus perdre toute la transcription
+
+### Corrigé
+- **IA GECO coupait la connexion sur une partie du son (erreur 504), et toute la réunion était perdue.** La partie est
+  maintenant refaite minute par minute, comme pour un texte en boucle. Une minute qui résiste devient « [Passage non
+  transcrit…] » dans le texte.
+- **Les parties réussies sont gardées**, sur IA LOCAL comme sur IA GECO, même si une autre est trop abîmée. La
+  transcription n'est refusée que si plus de la moitié des parties est illisible.
+- La fiche signale une transcription où il manque des passages et propose de la refaire.
+
+---
+
 ## [v1.358.0] — 2026-12-21 — Partages & droits : Matothèque lit les comptes et droits du NAS dans NetSight
 
 ### Ajouté

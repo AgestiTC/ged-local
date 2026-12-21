@@ -46,7 +46,7 @@ const E = { id: 'e1', titre: 'Point chantier', enregistre_le: '2026-12-01T09:00:
   erreur: null, presente: true, document_id: 'd1', publie: true, actions_a_valider: 1 }
 const liste = (c: object = {}) => ({ total: 1, enregistrements: [E], synchro_en_cours: false, reglages: R, voxtral: true, ...c })
 const FICHE = { ...E, resume: 'Chaudière choisie.', points_cles: ['Budget validé'], transcription: 'Bonjour à tous.', origine_texte: 'openplaud',
-  langue: 'fr', transcription_en_cours: false, transcription_en_boucle: false, actions: [{ id: 'a1', texte: 'Commander', etat: 'proposee' }],
+  langue: 'fr', transcription_en_cours: false, transcription_en_boucle: false, transcription_a_trous: false, actions: [{ id: 'a1', texte: 'Commander', etat: 'proposee' }],
   locuteurs: [], passages: [{ cle: null, texte: 'Bonjour à tous.' }], synthese: null, synthese_en_cours: false, synthese_possible: false }
 
 describe('liste', () => {
@@ -189,6 +189,14 @@ describe('fiche', () => {
     expect(hote.textContent).toContain('Bonjour à tous.')
     await cliquer("Refaire la transcription avec l'IA locale")
     expect(api.transcrire).toHaveBeenCalledWith('e1')
+  })
+
+  it('passages manquants : le dit et propose de la refaire', async () => {
+    api.detail.mockResolvedValue({ ...FICHE, origine_texte: 'geco', transcription_a_trous: true })
+    await ouvrir()
+    expect(hote.textContent).toContain('Il manque des passages')
+    expect(hote.textContent).not.toContain('répéter le même passage')
+    expect(bouton('Refaire la transcription')).toBeTruthy()
   })
 
   it('en boucle : rien de tel sur une transcription normale', async () => {

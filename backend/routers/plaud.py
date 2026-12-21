@@ -45,6 +45,7 @@ from services.ollama_service import destination_en_base
 from services.plaud import client, documents, fiche_pdf, locuteurs, synthese, taches
 from services.taches import creation
 from utils import son
+from utils.boucles import en_boucle
 
 log = get_logger(__name__)
 router = APIRouter(prefix="/plaud")
@@ -120,7 +121,8 @@ async def _fiche_dict(db: AsyncSession, e: PlaudEnregistrement) -> dict:
     s = synthese.nommee(e.synthese, noms)
     return {**_resume_dict(e, sum(a.etat == "proposee" for a in actions)),
             "resume": e.resume, "points_cles": e.points_cles or [], "transcription": e.transcription,
-            "transcription_en_boucle": taches.a_refaire(e),
+            "transcription_en_boucle": en_boucle(e.transcription),
+            "transcription_a_trous": transcription_service.a_trous(e.transcription),
             "origine_texte": e.origine_texte, "langue": e.langue, "actions": [_action_dict(a) for a in actions],
             "transcription_en_cours": await taches.en_file(db, taches.TRANSCRIPTION, str(e.id)),
             # Les étiquettes telles qu'elles sont dans le texte : l'écran les remplace à l'affichage.
@@ -294,7 +296,7 @@ async def relire(eid: str, db: AsyncSession = Depends(get_db)) -> dict:
 
 @router.post("/enregistrements/{eid}/transcrire", status_code=202)
 async def transcrire(eid: str, db: AsyncSession = Depends(get_db)) -> dict:
-    """S'il n'y a pas encore de transcription, ou si elle tourne en boucle (même venue de la source). Lisible,
+    """S'il n'y a pas encore de transcription, si elle tourne en boucle (même venue de la source) ou s'il lui manque des passages. Lisible,
     celle de la source n'est jamais remplacée."""
     e = await _enregistrement(db, eid)
     await _connecteur(db)
