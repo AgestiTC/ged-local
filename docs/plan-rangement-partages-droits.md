@@ -1,7 +1,7 @@
 # Plan — Rangement : arborescence cible, lecteurs réseau et droits par groupe (avec NetSight MATO)
 
-> **État :** plan écrit le 21/12/2026, rien de codé. Décisions D1 à D8 = recommandations, **à valider
-> par Thomas**. Étape 1 vit dans le dépôt NetSight (MATO), les autres dans Matothèque.
+> **État :** plan écrit le 21/12/2026 ; **D1 à D8 validées par Thomas le 21/12** ; **étape 1 codée**
+> le 21/12 dans le dépôt NetSight (MATO), à livrer là-bas ; les étapes 2 à 7 vivent dans Matothèque.
 > ROADMAP : § 4 Rangement, item « Partages & droits ».
 
 > *Origine (21/12/2026)*, Thomas : « dans RANGEMENT l'IA me suggère une arborescence et les lecteurs
@@ -79,10 +79,17 @@ Rien n'est appliqué par Matothèque : la sortie est une **feuille de route DSM*
 - Authentification par **clé dédiée** `matotheque_lecture_cle`, générée dans NetSight comme
   `ha_lecture_cle` (empreinte SHA-256 en table `config`, route `/api/config/matotheque-lecture-cle`),
   valable pour **cette route seule** et un site seul.
-- Activer `synology_collect_acces` sur le proxy MATO (**Thomas**), vérifier le format réel de
-  `SYNO.Core.ACL` sur un vrai partage (étape 6 de la ROADMAP NetSight), corriger si « supposé » ≠ réel.
+- ~~Activer `synology_collect_acces` sur le proxy MATO~~ **déjà fait** (constaté le 21/12 dans la
+  mémoire NetSight : module actif, référence posée le 18/11, formats `SYNO.Core.ACL` confirmés en vrai
+  le 21/12 sur les captures de Thomas : 18 comptes, 9 groupes, ACL de racine lues).
 - **Acceptation** : `curl` avec la clé rend les 14 comptes, 8 groupes avec membres et les ACL de
-  racine de `docker`, `homes`, `Associations` ; sans clé → 401 ; la clé n'ouvre aucune autre route.
+  racine de `docker`, `homes`, `Associations` ; sans clé → 403 (convention NetSight, comme la clé de
+  HA-MATO ; 503 tant qu'aucune clé n'est générée) ; la clé n'ouvre aucune autre route.
+- **État au 21/12/2026 : CODÉE** dans NetSight (branche `feature/droits-nas`, commit `4054eaf`,
+  `src/api/lecture_matotheque.py`, 22 tests sur le jeu réel, carte « Lecture par Matothèque » dans
+  Paramètres › Intégrations avec choix du site). La clé est **liée à un site** (`matotheque_lecture_site`).
+  Reste : fusion dans `develop`, puis `develop → main` + tag + promotion **sur demande de Thomas**
+  (règle du dépôt NetSight) ; puis générer la clé pour le site MATO dans NetSight prod.
 - **Hors périmètre** : écriture vers DSM, lecture des sous-dossiers, lecteurs réseau.
 
 ### Étape 2 — Matothèque : connecteur NetSight et relevé *(backend)*
