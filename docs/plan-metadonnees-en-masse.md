@@ -1,7 +1,7 @@
 # Plan — Rangement : cartouche « Métadonnées », remplir en masse (années, lieux…)
 
 > **État :** en cours. Décisions D1 à D6 validées par Thomas le 21/12/2026 (recommandations gardées). Étapes 1 et 2
-> livrées en v1.351.0.
+> livrées en v1.351.1.
 
 ## Cible
 
@@ -81,7 +81,7 @@ Chaque étape est livrable seule.
   **Essai des règles sur les 112 537 JPEG et HEIC de la prod** (lecture seule, rien d'écrit) : date posée pour 4 080,
   proposée pour 54 334 (nom 22 511, dossier 31 823), à vérifier pour 168, inconnue pour 53 955. Évènement proposé pour
   19 677 photos, 403 noms différents.
-- [x] **2. Lire les photos** *(21/12/2026, v1.351.0)*. Chaque nuit à 02:30 (3 h au plus, 60 000 photos au plus), JPEG et HEIC
+- [x] **2. Lire les photos** *(21/12/2026, v1.351.1)*. Chaque nuit à 02:30 (3 h au plus, 60 000 photos au plus), JPEG et HEIC
   seulement. Les photos déjà lues par Tika viennent de `tika_metadata`, sans toucher au NAS ; une copie reçoit ainsi la date
   et la position de son original. Les autres : le début du fichier par SMB, le partage `photo` en premier. Ni Tika, ni IA,
   ni GPU. Code : `services/rangement/entete_photo.py`, `services/rangement/lecture_photos.py`. Réglages (pas encore à

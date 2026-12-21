@@ -6,7 +6,7 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
-## [v1.351.0] — 2026-12-21 — Les photos donnent leur date et leur position
+## [v1.351.1] — 2026-12-21 — Les photos donnent leur date et leur position
 
 ### Ajouté
 - **Lecture des photos, chaque nuit à 02:30** : la GED relève la date de prise de vue et la position GPS des JPEG et
@@ -19,6 +19,15 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 - **Rien à l'écran pour l'instant** : le cartouche « Métadonnées » (étape 3) montrera ces valeurs et les fera valider.
 - Les positions sont gardées ; le nom de la commune viendra à l'étape 5, sans internet.
 - Rien à faire après la mise à jour. Pour couper la lecture : réglage `photos_lecture_plafond` à 0.
+- Le numéro 1.351.0 n'a jamais été mis en service (publication croisée avec la 1.350.1).
+
+## [v1.350.1] — 2026-12-21 — Tâches : le bandeau rouge ne compte que ce qui est encore en échec
+
+### Corrigé
+- Menu **Tâches** : le bandeau rouge comptait chaque essai raté. Une seule note reMarkable relancée toutes les
+  30 minutes pendant une panne affichait « 45 échecs », encore visibles une fois la note lue. Un même travail compte
+  désormais **une fois**, et ne compte plus dès qu'il a **réussi**. Texte : « 1 tâche toujours en échec (24 h) ».
+- Les journaux, eux, gardent tous les essais.
 
 ## [v1.350.0] — 2026-12-21 — PLAUD : la fiche de réunion, comme sur Plaud
 

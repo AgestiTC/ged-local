@@ -217,6 +217,7 @@ export type JobResumeInfo = Omit<JobInfo, 'resultat'>
 export interface JobsResume {
   en_cours: number
   en_attente: number
+  /** Travaux des dernières 24 h ENCORE en échec : un même travail compte une fois, réussi depuis = 0. */
   echecs_recents: number
   /** Sans `resultat` ; `parametres` réduits au libellé (cible / chemin / partage). */
   derniers: JobResumeInfo[]

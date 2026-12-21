@@ -16,13 +16,13 @@ from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
-from sqlalchemy import and_, delete, func, or_, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from database import get_db
 from logger import get_logger
 from models.job import Job
-from services import job_worker
+from services import echecs_recents, job_worker
 
 log = get_logger(__name__)
 router = APIRouter()
@@ -136,13 +136,8 @@ async def jobs_summary(db: AsyncSession = Depends(get_db)) -> dict:
         select(Job.statut, func.count()).where(Job.statut.in_(("running", "pending"))).group_by(Job.statut)
     )).all()
     par_statut = {statut: n for statut, n in lignes}
-    # Échecs récents : requête à part, bornée par la date de fin (ou de création si jamais renseignée).
-    echecs = (await db.execute(
-        select(func.count()).select_from(Job).where(
-            Job.statut == "failed",
-            or_(Job.completed_at >= depuis, and_(Job.completed_at.is_(None), Job.created_at >= depuis)),
-        )
-    )).scalar() or 0
+    # Travaux ENCORE en échec (un même travail compte une fois ; réussi depuis = plus compté).
+    echecs = await echecs_recents.compter(db, depuis)
     derniers = (await db.execute(
         select(Job).order_by(Job.created_at.desc()).limit(NB_DERNIERS)
     )).scalars().all()
@@ -152,7 +147,7 @@ async def jobs_summary(db: AsyncSession = Depends(get_db)) -> dict:
     return {
         "en_cours": par_statut.get("running", 0),
         "en_attente": par_statut.get("pending", 0),
-        "echecs_recents": int(echecs),
+        "echecs_recents": echecs,
         "derniers": [_job_resume(j) for j in derniers],
         "actifs": [_job_resume(j, avec_resultat=True) for j in actifs],
     }

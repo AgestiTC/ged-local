@@ -212,7 +212,7 @@ export default function JobsIndicator() {
             {stats.echecs > 0 && (
               <Link to="/logs" onClick={() => setOpen(false)}
                 className="block px-3 py-1.5 text-xs text-red-600 bg-red-50 hover:bg-red-100 border-b border-red-100">
-                {stats.echecs.toLocaleString('fr-FR')} échec{stats.echecs > 1 ? 's' : ''} ces 24 h — voir les journaux
+                {stats.echecs.toLocaleString('fr-FR')} tâche{stats.echecs > 1 ? 's' : ''} toujours en échec (24 h) — voir les journaux
               </Link>
             )}
 
