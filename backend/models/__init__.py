@@ -55,6 +55,7 @@ from models.document_infos import DocumentInfos, DocumentInfosChangement, Docume
 from models.fusion import FusionFiche  # noqa: E402 — journal de la fusion home → homes (plan partages, étape 5)
 from models.regroupement import Regroupement  # noqa: E402 — regroupements de documents (déclare la table `regroupements`)
 from models.plaud import PlaudAction, PlaudConnecteur, PlaudEnregistrement  # noqa: E402 — enregistrements PLAUD (OpenPlaud)
+from models.netsight import NasReleve, NetsightConnecteur  # noqa: E402 — comptes et droits du NAS lus dans NetSight (plan Partages & droits)
 from models.telechargements import SeedmoverConnecteur  # noqa: E402 — SeedMover piloté par Matothèque
 from models.medias_recherche import LycoConnecteur, PlexTitre, PlexTitresReleve  # noqa: E402 — lycostorrent piloté (recherche) + cache Plex
 from models.remarkable import RemarkableAppareil, RemarkableNote, RemarkablePage  # noqa: E402 — notes manuscrites (plan reMarkable)
@@ -145,6 +146,7 @@ __all__ = [
     "PlanSaga",
     "Regroupement",
     "PlaudAction", "PlaudConnecteur", "PlaudEnregistrement",
+    "NasReleve", "NetsightConnecteur",
     "SeedmoverConnecteur",
     "LycoConnecteur", "PlexTitre", "PlexTitresReleve",
     "RemarkableAppareil", "RemarkableNote", "RemarkablePage",

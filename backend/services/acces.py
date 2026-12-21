@@ -137,6 +137,8 @@ INTERDIT_AUX_JETONS = ("/api/auth/*", "/api/fiscalite/*", "/api/emploi-domicile/
                        "/api/assistant/briefing", "/api/assistant/briefing/*",
                        # PLAUD : réunions enregistrées (son et transcription).
                        "/api/plaud/*",
+                       # NetSight : la clé de lecture d'une autre appli, et les comptes du NAS.
+                       "/api/netsight/*",
                        # Téléchargements : le mot de passe de SeedMover, une autre appli.
                        "/api/telechargements/*",
                        # Recherche de médias : la clé d'API de lycostorrent, une autre appli.
@@ -272,6 +274,8 @@ REGLES: list[tuple[str, str, str]] = [
     ("*", "/api/remarkable/*", ADMIN),
     # — PLAUD : des réunions enregistrées, et la clé d'OpenPlaud —
     ("*", "/api/plaud/*", ADMIN),
+    # — NetSight : les comptes et droits du NAS, et la clé de lecture d'une autre appli —
+    ("*", "/api/netsight/*", ADMIN),
     # — Téléchargements : SeedMover piloté par Matothèque, avec son mot de passe —
     ("*", "/api/telechargements/*", ADMIN),
     # — Recherche de médias : lycostorrent piloté par Matothèque, avec sa clé d'API —

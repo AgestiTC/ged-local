@@ -450,6 +450,25 @@ Enregistrements lus dans OpenPlaud. Administrateur seul, interdit aux jetons d'a
 
 ---
 
+## NetSight (MATO)
+
+Comptes, groupes et droits des partages du NAS, **lus dans NetSight** (route `export-droits`, NetSight ≥ 0.4.217) : Matothèque
+ne lit jamais DSM elle-même (plan Partages & droits, D1). Administrateur seul, interdit aux jetons d'automates. La clé de lecture
+est chiffrée en base et n'est jamais rendue.
+
+| Route | Rôle |
+|-------|------|
+| `GET /netsight/reglages` | `{reglages: {url, site_id, cle_definie, dernier_essai, dernier_etat} \| null, dernier_releve: résumé \| null}` |
+| `PUT /netsight/reglages` | `{url, site_id, cle?}` ; adresse du réseau local seulement ; une nouvelle adresse exige de ressaisir la clé (`400`) |
+| `DELETE /netsight/reglages` | Oublie l'adresse et la clé ; les relevés restent |
+| `POST /netsight/reglages/tester` | Lit NetSight sans rien garder : `{ok, message, …}` ; `dernier_etat` = `ok`, `injoignable`, `refuse`, `sans_cle` ou `erreur : …` |
+| `POST /netsight/releve` | Lit NetSight et garde le relevé : `{nouveau, releve}` ; `nouveau: false` si le NAS n'a pas changé (même empreinte) ; `503` NetSight injoignable, `502` clé refusée ou relevé illisible, `409` rien de réglé |
+| `POST /netsight/releve/import` | Multipart `fichier` : le JSON téléchargé depuis NetSight, quand NetSight est arrêté (repli D1) ; `400` si ce n'est pas un relevé (`schema` 1), `413` au-delà de 16 Mio |
+| `GET /netsight/releves?limite=` | L'historique (résumés : source, dates, hostname, site, nombre de comptes / groupes / partages, alertes du diagnostic) |
+| `GET /netsight/releves/{id}/donnees` | Un relevé entier, tel que NetSight l'a rendu |
+
+---
+
 ## Routes sans client dans l'interface
 
 Ces routes existent dans `backend/routers/` (vérifié) mais l'interface web ne les appelle pas : elles servent
