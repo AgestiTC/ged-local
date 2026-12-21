@@ -6,6 +6,41 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.363.0] — 2026-12-21 — Rangement › Partages & droits : l'écran (actuel face à cible, matrice, lecteurs, écarts)
+
+### Ajouté
+- **Onglet Rangement › Partages & droits** (administrateurs) : l'**actuel** du NAS relevé par NetSight face à la **cible**
+  (gabarit du 13/11, règles, IA locale, corrections), en quatre volets.
+  - **Arborescence** : les partages cibles dans l'explorateur commun — domaine, action (renommer, déplacer, créer, trier,
+    inchangé), propriétaire, description, dépendances à vérifier, dossiers de premier niveau, et ce que chacun **reprend** de
+    l'actuel ; l'angle « Actuel » montre chaque partage du NAS, ses ACL de racine et ce qu'il devient.
+  - **Droits** : la matrice **groupe × partage** (É / L / —) : une case validée est pleine, une proposée en pointillé, une
+    refusée grisée et barrée mais toujours là. Un clic ouvre la case (origine, raison, Valider / Refuser, « Plutôt : É L — »).
+    Chaque groupe se déplie sur ses **membres**, avec la personne Matothèque en face du compte DSM (« Tom — Thomas »), et se
+    corrige. Les groupes d'application (hors de toute ACL) sont listés à part.
+  - **Lecteurs réseau** : par personne, lettre, chemin, garder / monter / retirer — **déclarés**, pas relevés (D3).
+  - **Écarts** : ce qui sépare le NAS de la cible, compteur par volet (partages à créer, groupes et membres, ACE à ajouter ou
+    retirer dont `everyone` et les personnes nommées, lecteurs).
+- Boutons **« Relever (NetSight) »**, **« Proposer (règles + IA locale) »** / **« Règles seules »** (la tâche se suit à
+  l'écran, barre et message, 3 s pendant qu'elle tourne), **« Charger le gabarit du 13/11 »**, et par volet **« Tout valider ce
+  volet »** et « Effacer les propositions » ; par ligne, Valider / Refuser / Corriger / Remettre en question.
+- Route `POST /api/rangement/partages/{volet}/valider-tout` (toutes les propositions ouvertes du volet, ou une liste d'ids),
+  signée comme une décision une à une.
+- Lien direct `/rangement?onglet=partages&volet=droits` (ou `lecteurs`, `ecarts`).
+
+### Refus assumés
+- **Rien n'est appliqué au NAS** depuis cet écran, ni dans NetSight : on décide ; les sorties (feuille de route DSM ordonnée,
+  référence NetSight, scripts `net use`) sont l'étape 6.
+- « Proposer » reste **désactivé sans relevé NetSight** ; le gabarit, lui, se charge sans relevé.
+- Pas de création de ligne à la main dans cet écran : une case vide de la matrice n'est pas cliquable ; « Proposer » ou le
+  gabarit les posent, et une ligne existante se corrige (É / L / —, membres, nom, chemin…).
+- Les écarts sont un **aperçu** calculé à l'écran, pas la feuille de route : l'ordre des gestes viendra à l'étape 6.
+- Le lien « Comment ça marche ? » pointe vers une page BookStack qui s'écrit à l'étape 7.
+
+### Étapes applicatives
+- Dans l'onglet : « Charger le gabarit du 13/11 » (une fois), puis « Relever (NetSight) » si la connexion est réglée dans
+  Paramètres › Intégrations › NetSight (MATO) — sinon y déposer le relevé JSON —, puis « Proposer ».
+
 ## [v1.362.0] — 2026-12-21 — Partages & droits : « Proposer », les règles puis l'IA locale (backend)
 
 ### Ajouté
