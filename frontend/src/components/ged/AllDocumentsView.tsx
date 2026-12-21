@@ -19,6 +19,7 @@ import type { Document } from '../../types'
 import Modale from '../common/Modale'
 import CarteDocument from './CarteDocument'
 import TotalDocuments from './TotalDocuments'
+import { paramsInfos, type ChoixInfos } from '../../utils/filtresInfos'
 
 const PAGE = 30
 
@@ -45,8 +46,8 @@ function groupFilter(by: GroupBy, valeur: string | null) {
 
 interface Bucket { docs: Document[]; total: number; page: number; loading: boolean; open: boolean }
 
-/** Filtre rapide piloté depuis le rail (catégorie ou tags multiples) — force la vue plate filtrée. */
-export interface QuickFilter { categorie?: string; tags?: string[] }
+/** Filtre rapide piloté depuis le rail (catégorie ou tags multiples, année, lieu) — force la vue plate filtrée. */
+export interface QuickFilter extends ChoixInfos { categorie?: string; tags?: string[] }
 
 export default function AllDocumentsView({ filter = null, onClearFilter, groupBy, onGroupByChange }: {
   filter?: QuickFilter | null
@@ -133,6 +134,7 @@ export default function AllDocumentsView({ filter = null, onClearFilter, groupBy
         page: p, page_size: PAGE,
         ...(filter?.categorie ? { categorie: filter.categorie } : {}),
         ...(filter?.tags?.length ? { tag: filter.tags.join(',') } : {}),   // ET logique côté API
+        ...(filter ? paramsInfos(filter) : {}),
       })
       if (seq !== seqPlat.current) return   // une requête plus récente a pris la main
       setTotal(r.total); setTotalApprox(!!r.total_approx); setPage(p)
@@ -214,7 +216,7 @@ export default function AllDocumentsView({ filter = null, onClearFilter, groupBy
       </div>
 
       {/* Bandeau « filtré par » (catégorie/tag depuis le rail) */}
-      {filter && (
+      {filter && (filter.categorie || filter.tags?.length) && (
         <div className="flex items-center gap-2 mb-3 text-xs">
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 border border-blue-200">
             {filter.tags?.length ? <TagIcon size={12} /> : <FolderOpen size={12} />}

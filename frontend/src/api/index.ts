@@ -6,10 +6,12 @@
 
 import { signalerNouveauJob } from '../stores/jobsStore'
 import { apiClient, apiClientLong } from './client'
+import { paramsInfos, type ChoixInfos } from '../utils/filtresInfos'
 import type { AuthUtilisateur } from '../utils/acces'
 import type { CompteursMailsEntete } from '../stores/mailsEnteteStore'
 import type {
   Document,
+  InfosConnues,
   DocumentVersion,
   DossierSurveille,
   GenerateReportRequest,
@@ -46,6 +48,15 @@ export interface ListDocumentsParams {
   tag?: string
   categorie?: string  // '__sans__' = non classé
   texte?: boolean     // true = uniquement docs avec texte (exclut médias catalogués)
+  annee?: number
+  lieu?: string
+  pays?: string
+}
+
+/** Années et lieux connus ; chaque liste est comptée avec le choix fait dans l'autre. */
+export interface FiltresInfos {
+  annees: { annee: number; nb: number }[]
+  lieux: { lieu: string; pays: string | null; nb: number }[]
 }
 
 export type GroupBy = 'extension' | 'categorie' | 'tag'
@@ -112,6 +123,9 @@ export const documentsApi = {
     const base = import.meta.env.VITE_API_URL ?? ''
     return `${base}/api/documents/${id}/file${download ? '?download=true' : ''}`
   },
+
+  filtres: (choisis: ChoixInfos) =>
+    apiClient.get<FiltresInfos>('/documents/filtres', { params: paramsInfos(choisis) }).then(r => r.data),
 
   groups: (by: GroupBy) =>
     apiClient.get<{ by: GroupBy; nb_groupes: number; groupes: DocumentGroup[] }>(
@@ -709,6 +723,7 @@ export interface SearchResponse {
     etiquette?: Etiquette
     wiki_url?: string      // lien BookStack si le doc vient du wiki (carte spécifique « livre »)
     date_import: string
+    infos?: InfosConnues | null
     metadonnees_ia: {
       categorie?: string
       tags: string[]
@@ -719,7 +734,7 @@ export interface SearchResponse {
 }
 
 export const searchApi = {
-  search: (params: { q: string; type?: string; limit?: number; offset?: number; categorie?: string; extension?: string }) =>
+  search: (params: { q: string; type?: string; limit?: number; offset?: number; categorie?: string; extension?: string; annee?: number; lieu?: string; pays?: string }) =>
     apiClient.get<SearchResponse>('/search', { params }).then(r => r.data),
 
   getTags: () =>

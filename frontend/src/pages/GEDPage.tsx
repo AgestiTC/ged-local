@@ -2,7 +2,7 @@
  * Page GED — Recherche hybride + panneau latéral fiche document
  * Barre de recherche + filtres + grille de résultats + panneau détail
  */
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Search, X, FolderOpen, FolderTree, List, Trash2, FolderMinus, Loader2, MonitorPlay, ChevronDown, Sparkles, Layers, SlidersHorizontal } from 'lucide-react'
 import { clsx } from 'clsx'
 import { VOLET_PLEIN_ECRAN } from '../utils/voletPleinEcran'
@@ -25,6 +25,8 @@ import { copierTexte } from '../utils/clipboard'
 import type { SearchType, Document } from '../types'
 import Modale from '../components/common/Modale'
 import CarteDocument from '../components/ged/CarteDocument'
+import FiltresInfos, { PucesInfos } from '../components/ged/FiltresInfos'
+import type { ChoixInfos } from '../utils/filtresInfos'
 import RessourcesTrouvees from '../components/ged/RessourcesTrouvees'
 import EpisodesTrouves from '../components/ged/EpisodesTrouves'
 
@@ -36,11 +38,11 @@ const SEARCH_TYPES: { value: SearchType; label: string }[] = [
 
 export default function GEDPage() {
   const {
-    query, searchType,
+    query, searchType, filters,
     results, total, nbPertinents, nbMasques, hasMore, loadingMore, loading, error,
     semantiqueIndisponible, repliTexte, ressources, episodes,
     categories, tags,
-    setQuery, setSearchType,
+    setQuery, setSearchType, setFilters,
     search, loadMore, clearResults,
     loadTags, loadCategories,
   } = useGEDStore()
@@ -164,7 +166,7 @@ export default function GEDPage() {
   const [groupBy, setGroupBy] = useState<Mode>('none')
   const [tagSearch, setTagSearch] = useState('')   // filtre de la liste de tags (sidebar)
   const [filtresOpen, setFiltresOpen] = useState(false)  // tiroir de filtres sur mobile (< md)
-  const toutAfficher = () => { quitterDossiers(); setShowAll(true); setQuickFilter(null); setSelectedDocId(null); clearResults(); setAssistantPieces(null); setAfficherProposes(false) }
+  const toutAfficher = () => { quitterDossiers(); setShowAll(true); setQuickFilter(null); setFilters({}); setSelectedDocId(null); clearResults(); setAssistantPieces(null); setAfficherProposes(false) }
 
   useEffect(() => {
     loadTags()
@@ -179,14 +181,24 @@ export default function GEDPage() {
     search()
   }
 
+  // Année et lieu : ils se combinent avec la catégorie, les tags ET la recherche (qui les lit dans le store).
+  const { annee, lieu } = filters
+  const filtreListe = useMemo<QuickFilter | null>(
+    () => (quickFilter || annee != null || lieu ? { ...quickFilter, annee, lieu } : null), [quickFilter, annee, lieu])
+  const choisirInfos = (c: ChoixInfos) => {
+    setFilters({ ...filters, annee: c.annee, lieu: c.lieu }); setFiltresOpen(false)
+    if (!showAll && !vueDossiers && !assistantMode && query.trim()) { setAfficherProposes(false); search(); return }
+    quitterDossiers(); setShowAll(true)
+  }
+
   // Rail : filtrer la liste par catégorie/tag (mode parcourir), sans recherche
   const filtrerCategorie = (categorie: string) => {
-    setQuery(''); clearResults(); setSelectedDocId(null)
+    quitterDossiers(); setQuery(''); clearResults(); setSelectedDocId(null)
     setShowAll(true); setQuickFilter({ categorie })
   }
   // Sélection MULTIPLE de tags : chaque clic ajoute/retire le tag (filtre ET). Vide → plus de filtre.
   const filtrerTag = (tag: string) => {
-    setQuery(''); clearResults(); setSelectedDocId(null); setShowAll(true)
+    quitterDossiers(); setQuery(''); clearResults(); setSelectedDocId(null); setShowAll(true)
     setQuickFilter(prev => {
       const cur = prev?.tags ?? []
       const next = cur.includes(tag) ? cur.filter(t => t !== tag) : [...cur, tag]
@@ -340,6 +352,8 @@ export default function GEDPage() {
   // Contenu des filtres (catégories + tags) — partagé entre l'aside bureau et le tiroir mobile.
   const filtresContenu = (
     <>
+      {groupBy === 'none' && <FiltresInfos choisis={filters} onChange={choisirInfos} />}
+
       {/* Catégories */}
       {groupBy === 'none' && categories.length > 0 && (
         <div>
@@ -415,8 +429,8 @@ export default function GEDPage() {
     </>
   )
 
-  // Y a-t-il des filtres à proposer ? (sinon, pas de bouton « Filtres » sur mobile)
-  const filtresDisponibles = groupBy === 'none' && (categories.length > 0 || tags.length > 0)
+  // Bouton « Filtres » sur mobile. Des photos sans catégorie ni tag ont quand même une année et un lieu.
+  const filtresDisponibles = groupBy === 'none'
 
   return (
     <div className="flex h-full overflow-hidden">
@@ -611,11 +625,13 @@ export default function GEDPage() {
           {vueDossiers && <DossiersGED onOuvrirDocument={setSelectedDocId} />}
 
           {!vueDossiers && <>
+          {(showAll || !assistantMode) && <PucesInfos choisis={filters} onChange={choisirInfos} />}
+
           {/* ── Mode parcourir (liste + vue groupée + filtre rapide) ── */}
           {showAll && (
             <AllDocumentsView
               key={refreshKey}
-              filter={quickFilter}
+              filter={filtreListe}
               onClearFilter={() => setQuickFilter(null)}
               groupBy={groupBy}
               onGroupByChange={setGroupBy}

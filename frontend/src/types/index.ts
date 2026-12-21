@@ -9,6 +9,22 @@
 export type DocumentStatut = 'pending' | 'extracted' | 'enriched' | 'error' | 'catalogued'
 export type DocumentSource = 'watch' | 'upload' | 'drag_drop'
 
+/** Date, lieu et évènement connus : écrits par l'appareil, validés ou saisis. */
+export interface InfosConnues {
+  date?: string
+  precision?: 'jour' | 'mois' | 'annee' | null
+  lieu?: string
+  pays?: string | null
+  evenement?: string
+}
+
+export interface InfosDetail {
+  date?: { valeur: string; precision: InfosConnues['precision']; connue: boolean }
+  lieu?: { valeur: string; pays: string | null; connue: boolean }
+  evenement?: { valeur: string; connue: boolean }
+  position?: [number, number]
+}
+
 export interface Document {
   id: string
   chemin: string
@@ -32,6 +48,9 @@ export interface Document {
   source: DocumentSource
   metadonnees_ia?: MetadonneeIA
   erreur?: string
+  infos?: InfosConnues | null
+  /** Fiche seulement : les propositions aussi, et la position écrite par l'appareil. */
+  infos_detail?: InfosDetail | null
   contenu_archive?: string[] | null   // fichiers internes si ZIP/RAR/… (détail document)
 }
 
@@ -202,8 +221,8 @@ export interface SearchFilters {
   categorie?: string
   tags?: string[]
   extension?: string
-  date_debut?: string
-  date_fin?: string
+  annee?: number
+  lieu?: { nom: string; pays: string | null }
 }
 
 // --- Dossiers surveillés ---

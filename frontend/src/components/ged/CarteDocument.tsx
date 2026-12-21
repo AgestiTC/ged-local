@@ -13,6 +13,8 @@ import { clsx } from 'clsx'
 import { FileText, FolderOpen, Tag, Eye, Download, Copy, Trash2, Sparkles, BookOpen, ExternalLink } from 'lucide-react'
 import type { Etiquette } from '../../api'
 import { formatOctets } from '../../utils/format'
+import { infosLisibles } from '../../utils/filtresInfos'
+import type { InfosConnues } from '../../types'
 
 type VarianteCarte = 'grille' | 'liste' | 'resultat'
 type ActionCarte = 'apercu' | 'fiche' | 'telecharger' | 'copier' | 'corbeille'
@@ -25,6 +27,7 @@ export interface DocumentCarte {
   wiki_url?: string | null
   /** false = proposé malgré le filtre de pertinence : carte atténuée. */
   pertinent?: boolean
+  infos?: InfosConnues | null
   metadonnees_ia?: { categorie?: string | null; tags?: string[]; resume?: string | null } | null
 }
 
@@ -126,6 +129,7 @@ export default function CarteDocument({
   const meta = d.metadonnees_ia
   const categorie = meta?.categorie || ''
   const ligne2 = sousTitre ?? sousTitreDe(d)
+  const infos = infosLisibles(d.infos)
   const aDesActions = Object.values(actions).some(Boolean) || !!d.wiki_url
   const arret = (e: { stopPropagation: () => void }) => e.stopPropagation()
   const caseSelection = onBasculerSelection && (
@@ -141,6 +145,7 @@ export default function CarteDocument({
         {caseSelection}
         <FileText size={14} className="text-gray-400 shrink-0" />
         <span className="text-sm text-gray-800 truncate flex-1 min-w-0" title={d.nom}>{d.nom}</span>
+        {infos && <span className="hidden md:inline text-xs text-gray-500 truncate max-w-[40%] shrink-0" title={infos}>{infos}</span>}
         {categorie && <span className="hidden md:inline text-xs px-1.5 py-0.5 bg-blue-50 text-blue-700 rounded-full shrink-0">{categorie}</span>}
         <span className="text-xs text-gray-400 shrink-0 w-28 text-right">{ligne2}</span>
         <div className="flex items-center gap-0.5 shrink-0"><BarreActions document={d} variante={variante} actions={actions} /></div>
@@ -157,6 +162,7 @@ export default function CarteDocument({
     <>
       <p className="text-sm font-medium text-gray-800 truncate" title={d.nom}>{d.nom}</p>
       <p className="text-xs text-gray-400">{ligne2}</p>
+      {infos && <p className="text-xs text-gray-600 truncate" title={infos}>{infos}</p>}
     </>
   )
   const enTete = (

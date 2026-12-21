@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   X, FileText, FolderOpen, Clock, Hash, HardDrive, CalendarPlus, PenLine,
-  RefreshCw, ExternalLink, Globe, Shield, AlignLeft, Copy, Check, Bot, Loader2, Link2, Mail, Share2,
+  RefreshCw, ExternalLink, CalendarDays, MapPin, PartyPopper, Globe, Shield, AlignLeft, Copy, Check, Bot, Loader2, Link2, Mail, Share2,
 } from 'lucide-react'
 import { documentsApi, dossiersApi, extractApiError, suivreJob } from '../../api'
 import type { Document, MetadonneeIA } from '../../types'
@@ -21,6 +21,7 @@ import LoadingSpinner from '../common/LoadingSpinner'
 import { useToast } from '../common/Toast'
 import { useDocumentStore } from '../../stores/documentStore'
 import { formatOctets } from '../../utils/format'
+import { infosLisibles } from '../../utils/filtresInfos'
 import Modale from '../common/Modale'
 import { useAuthStore } from '../../stores/authStore'
 import PartagerAvec from './PartagerAvec'
@@ -55,6 +56,34 @@ function Badge({ children, color = 'gray' }: { children: React.ReactNode; color?
     <span className={`text-xs px-2 py-0.5 rounded-full ${styles[color] ?? styles.gray}`}>
       {children}
     </span>
+  )
+}
+
+/** Date, lieu et évènement ; une proposition est dite « à valider » (Rangement › Plan). */
+function InfosDuFichier({ infos }: { infos: Document['infos_detail'] }) {
+  if (!infos) return null
+  const { date, lieu, evenement, position } = infos
+  const lignes = [
+    date && { icone: CalendarDays, titre: 'Date', texte: infosLisibles({ date: date.valeur, precision: date.precision }), connue: date.connue },
+    lieu && { icone: MapPin, titre: 'Lieu', texte: infosLisibles({ lieu: lieu.valeur, pays: lieu.pays }), connue: lieu.connue },
+    evenement && { icone: PartyPopper, titre: 'Évènement', texte: evenement.valeur, connue: evenement.connue },
+  ].filter(l => !!l)
+  return (
+    <>
+      {lignes.map(({ icone: Icone, titre, texte, connue }) => (
+        <div key={titre} className="flex items-start gap-2">
+          <Icone size={11} className="text-gray-400 shrink-0 mt-0.5" />
+          <span className="min-w-0 break-words">{titre} : <strong className="font-medium text-gray-800">{texte}</strong>
+            {!connue && <span className="ml-1.5 text-amber-700">à valider</span>}</span>
+        </div>
+      ))}
+      {position && (
+        <div className="flex items-center gap-2" title="Écrite par l'appareil photo">
+          <MapPin size={11} className="text-gray-400 shrink-0" />
+          <span>Position : {position.map(x => x.toFixed(5)).join(', ')}</span>
+        </div>
+      )}
+    </>
   )
 }
 
@@ -419,6 +448,7 @@ export default function FicheDocument({ documentId, onClose, onUseInReport, onOp
                 <div>
                   <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">Informations</h3>
                   <div className="space-y-1.5 text-xs text-gray-600">
+                    <InfosDuFichier infos={doc.infos_detail} />
                     {formatDate(doc.date_creation) && (
                       <div className="flex items-center gap-2">
                         <CalendarPlus size={11} className="text-gray-400 shrink-0" />

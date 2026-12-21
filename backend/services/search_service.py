@@ -30,7 +30,8 @@ from config import get_settings
 from logger import get_logger
 from models.document import Document
 from models.metadata import MetadonneeIA
-from services import fusion_recherche, pertinence
+from services import fusion_recherche, infos_ged, pertinence
+from services.infos_ged import FiltreInfos
 from services.ollama_service import OllamaService
 from utils.vectors import matryoshka_prefix
 
@@ -98,9 +99,10 @@ def _doc_resultat(doc: Document, meta: MetadonneeIA | None, score: float) -> dic
     return res
 
 
-def _filtre_sql(colonne: str, categorie: str | None, extension: str | None) -> tuple[str, dict]:
+def _filtre_sql(colonne: str, categorie: str | None, extension: str | None,
+                infos: FiltreInfos | None = None) -> tuple[str, dict]:
     """
-    Restriction « catégorie / extension » à glisser dans le WHERE d'une recherche, AVANT sa
+    Restriction « catégorie / extension / année / lieu » à glisser dans le WHERE d'une recherche, AVANT sa
     limite — `AND <colonne> IN (documents qui passent le filtre)`, ou rien sans filtre.
 
     Filtrer APRÈS la limite (comme avant l'audit du 28/09/2026) perdait sans rien dire tout
@@ -116,6 +118,10 @@ def _filtre_sql(colonne: str, categorie: str | None, extension: str | None) -> t
         jointure = " JOIN metadonnees_ia fm ON fm.document_id = fd.id"
         conditions.append("lower(fm.categorie) = lower(:f_cat)")
         params["f_cat"] = categorie
+    if infos:
+        condition, valeurs = infos.sql("fd.id")
+        conditions.append(condition)
+        params |= valeurs
     if not conditions:
         return "", {}
     return (f" AND {colonne} IN (SELECT fd.id FROM documents fd{jointure}"
@@ -136,6 +142,7 @@ def _options_chargement(charger_texte: bool) -> list:
 async def _recherche_fulltext(q: str, db: AsyncSession, limit: int = 20, *,
                               categorie: str | None = None,
                               extension: str | None = None,
+                              infos: FiltreInfos | None = None,
                               charger_texte: bool = True) -> list[tuple]:
     """
     Recherche full-text PostgreSQL via ts_vector.
@@ -143,8 +150,8 @@ async def _recherche_fulltext(q: str, db: AsyncSession, limit: int = 20, *,
 
     `categorie` / `extension` restreignent la recherche AVANT la limite (cf. `_filtre_sql`).
     """
-    filtre_u, fparams = _filtre_sql("u.id", categorie, extension)
-    filtre_d, _ = _filtre_sql("d.id", categorie, extension)
+    filtre_u, fparams = _filtre_sql("u.id", categorie, extension, infos)
+    filtre_d, _ = _filtre_sql("d.id", categorie, extension, infos)
     # Full-text sur DEUX tsvector : `d.tsv` (texte extrait + nom) et `m.tsv` (métadonnées IA :
     # résumé, tags, mots-clés, catégorie, entités) → un document sans texte (image cataloguée) reste
     # trouvable par son résumé/tags/entités.
@@ -307,6 +314,7 @@ SEUIL_NOM = 0.5
 
 async def _recherche_nom(q: str, db: AsyncSession, limit: int = 20, *,
                          categorie: str | None = None, extension: str | None = None,
+                         infos: FiltreInfos | None = None,
                          charger_texte: bool = True) -> list[tuple]:
     """
     Nom de fichier proche de la requête (trigrammes, index `idx_documents_nom_trgm`). Rattrape ce
@@ -315,7 +323,7 @@ async def _recherche_nom(q: str, db: AsyncSession, limit: int = 20, *,
     """
     if not sur_postgres(db) or not q.strip():
         return []
-    filtre_d, fparams = _filtre_sql("d.id", categorie, extension)
+    filtre_d, fparams = _filtre_sql("d.id", categorie, extension, infos)
     await db.execute(text(f"SET LOCAL pg_trgm.word_similarity_threshold = {SEUIL_NOM}"))
     rows = (await db.execute(text(f"""
         SELECT d.id, word_similarity(:q, d.nom) AS score
@@ -329,6 +337,7 @@ async def _recherche_nom(q: str, db: AsyncSession, limit: int = 20, *,
 
 async def _recherche_meta_ou(q: str, db: AsyncSession, limit: int = 20, *,
                              categorie: str | None = None, extension: str | None = None,
+                             infos: FiltreInfos | None = None,
                              charger_texte: bool = True) -> list[tuple]:
     """
     Métadonnées IA (résumé, étiquettes, mots-clés, catégorie, entités) contenant AU MOINS UN mot
@@ -338,7 +347,7 @@ async def _recherche_meta_ou(q: str, db: AsyncSession, limit: int = 20, *,
     """
     if not sur_postgres(db) or not q.strip():
         return []
-    filtre_d, fparams = _filtre_sql("d.id", categorie, extension)
+    filtre_d, fparams = _filtre_sql("d.id", categorie, extension, infos)
     rows = (await db.execute(text(f"""
         SELECT m.document_id, ts_rank(m.tsv, qo.t) AS score
         FROM metadonnees_ia m
@@ -349,6 +358,14 @@ async def _recherche_meta_ou(q: str, db: AsyncSession, limit: int = 20, *,
         LIMIT :limit
     """), {"q": q, "limit": limit, **fparams})).fetchall()
     return await _charger(db, {r[0]: float(r[1]) for r in rows}, charger_texte)
+
+
+async def _recherche_infos(q: str, db: AsyncSession, limit: int = 20, *, charger_texte: bool = True, **filtres) -> list[tuple]:
+    """Lieu, évènement et année connus (« photos de Quiberon en 2019 ») : voir `infos_ged.chercher`."""
+    if not sur_postgres(db):
+        return []
+    trouves = await infos_ged.chercher(db, q, limit, *_filtre_sql("d.id", **filtres))
+    return await _charger(db, {i: 1.0 - n / 1000 for n, i in enumerate(trouves)}, charger_texte)
 
 
 async def _cosinus_pour(q: str, doc_ids: list[str], db: AsyncSession) -> dict[str, float]:
@@ -423,6 +440,7 @@ async def _parcours_iteratif_si_filtre(db: AsyncSession) -> None:
 async def _recherche_semantique(q: str, db: AsyncSession, limit: int = 20, *,
                                 categorie: str | None = None,
                                 extension: str | None = None,
+                                infos: FiltreInfos | None = None,
                                 charger_texte: bool = True) -> list[tuple]:
     """
     Recherche sémantique via cosine similarity sur les embeddings pgvector.
@@ -437,7 +455,7 @@ async def _recherche_semantique(q: str, db: AsyncSession, limit: int = 20, *,
     if not query_embedding:
         return []
 
-    filtre_e, fparams = _filtre_sql("e.document_id", categorie, extension)
+    filtre_e, fparams = _filtre_sql("e.document_id", categorie, extension, infos)
     qsmall = matryoshka_prefix(query_embedding)
     scores: dict = {}
 
@@ -518,7 +536,7 @@ async def _recherche_semantique(q: str, db: AsyncSession, limit: int = 20, *,
 FUSION_DEFAUT = fusion_recherche.RRF   # mesuré par B0 le 19/11/2026 : MRR 0,362 → 0,417
 # RRF : poids de chaque signal, et candidats demandés aux deux signaux d'appoint (nom de fichier,
 # métadonnées « au moins un mot ») — chaque candidat de plus coûte une mesure de cosinus au gate.
-POIDS_RRF = {"texte": 1.0, "nom": 1.0, "meta_ou": 0.5, "sens": 1.0}
+POIDS_RRF = {"texte": 1.0, "nom": 1.0, "meta_ou": 0.5, "sens": 1.0, "infos": 1.0}
 LIMITE_APPOINT = 30
 
 
@@ -530,12 +548,14 @@ class Hybride:
     sens: list[tuple] = field(default_factory=list)
     cos_abs: dict[str, float] = field(default_factory=dict)
     ids_texte: set[str] = field(default_factory=set)
+    ids_infos: set[str] = field(default_factory=set)   # trouvés par leur lieu ou leur évènement
     moteur_semantique: str = "non_utilise"
     repli_texte: bool = False
 
 
 async def recherche_hybride(q: str, db: AsyncSession, *, type: str = "hybrid", limit: int = 20,
                             categorie: str | None = None, extension: str | None = None,
+                            infos: FiltreInfos | None = None, par_infos: bool = False,
                             charger_texte: bool = True, fusion: str | None = None,
                             mesurer_cosinus: bool = True, exclure: set | None = None) -> Hybride:
     """
@@ -547,9 +567,11 @@ async def recherche_hybride(q: str, db: AsyncSession, *, type: str = "hybrid", l
     approché, métadonnées « au moins un mot », sens). Les documents `absent` et les copies sont
     exclus partout. `cos_abs` est complété pour les candidats trouvés hors du top sémantique
     (`mesurer_cosinus`) : c'est ce qu'il faut au gate de pertinence.
+
+    `par_infos` cherche aussi dans le lieu et l'évènement : page GED seulement (une photo n'aide pas à répondre).
     """
     fusion = fusion or FUSION_DEFAUT
-    filtres = {"categorie": categorie, "extension": extension, "charger_texte": charger_texte}
+    filtres = {"categorie": categorie, "extension": extension, "infos": infos, "charger_texte": charger_texte}
     texte: list[tuple] = []
     sens: list[tuple] = []
     nom: list[tuple] = []
@@ -564,10 +586,11 @@ async def recherche_hybride(q: str, db: AsyncSession, *, type: str = "hybrid", l
         appoint = min(limit, LIMITE_APPOINT)
         nom = await _recherche_nom(q, db, limit=appoint, **filtres)
         meta_ou = await _recherche_meta_ou(q, db, limit=appoint, **filtres)
+    trouves_infos = await _recherche_infos(q, db, limit=limit, **filtres) if par_infos and type != "semantic" else []
     if exclure:
         # Questions IA (plan doc-applis, étape 3) : un doc déjà servi par le wiki n'est pas cité deux fois.
-        texte, sens, nom, meta_ou = ([t for t in liste if t[0].id not in exclure]
-                                     for liste in (texte, sens, nom, meta_ou))
+        texte, sens, nom, meta_ou, trouves_infos = ([t for t in liste if t[0].id not in exclure]
+                                                    for liste in (texte, sens, nom, meta_ou, trouves_infos))
 
     # Le moteur sémantique a-t-il VRAIMENT tourné ? Sans cette réponse, un Ollama occupé ou
     # arrêté rendait « 0 résultat » — lu « ce document n'existe pas », alors que la recherche
@@ -585,12 +608,13 @@ async def recherche_hybride(q: str, db: AsyncSession, *, type: str = "hybrid", l
     if type == "hybrid":
         if fusion == fusion_recherche.RRF:
             p = POIDS_RRF
-            candidats = fusion_recherche.rrf([(texte, p["texte"]), (nom, p["nom"]), (meta_ou, p["meta_ou"]),
-                                              (sens, p["sens"])])
+            signaux = [(texte, p["texte"]), (nom, p["nom"]), (meta_ou, p["meta_ou"]), (sens, p["sens"])]
+            # Seulement s'il a répondu : une liste vide abaisserait tous les scores affichés.
+            candidats = fusion_recherche.rrf(signaux + ([(trouves_infos, p["infos"])] if trouves_infos else []))
         else:
             candidats = fusion_recherche.ponderee(texte, sens)
     elif type == "text" or repli:
-        candidats = texte
+        candidats = fusion_recherche.rrf([(texte, 1.0), (trouves_infos, 1.0)]) if trouves_infos else texte
     else:
         candidats = sens
 
@@ -608,11 +632,13 @@ async def recherche_hybride(q: str, db: AsyncSession, *, type: str = "hybrid", l
         cos_abs.update(await _cosinus_pour(q, manquants, db))
 
     return Hybride(candidats=candidats, texte=texte, sens=sens, cos_abs=cos_abs, ids_texte=ids_texte,
+                   ids_infos={str(d.id) for d, m, s in trouves_infos},
                    moteur_semantique=moteur, repli_texte=repli)
 
 
 async def rechercher(q: str, *, type: str = "hybrid", limit: int = 20, offset: int = 0,
                      categorie: str | None = None, extension: str | None = None,
+                     infos: FiltreInfos | None = None,
                      inclure_non_pertinents: bool = False, question: str | None = None,
                      sans_docs_wiki: bool = False, db: AsyncSession) -> dict:
     """
@@ -624,7 +650,8 @@ async def rechercher(q: str, *, type: str = "hybrid", limit: int = 20, offset: i
         from services.doc_applications import ids_publies_dans_wiki
         exclure = await ids_publies_dans_wiki(db)
     h = await recherche_hybride(q, db, type=type, limit=min(limit + offset + 50, 200),
-                                categorie=categorie, extension=extension, charger_texte=False, exclure=exclure)
+                                categorie=categorie, extension=extension, infos=infos, par_infos=not sans_docs_wiki,
+                                charger_texte=False, exclure=exclure)
     resultats_candidats, cos_abs, ids_texte = h.candidats, h.cos_abs, h.ids_texte
     moteur_semantique, repli_texte = h.moteur_semantique, h.repli_texte
 
@@ -649,6 +676,9 @@ async def rechercher(q: str, *, type: str = "hybrid", limit: int = 20, offset: i
         pertinent, etiquette = pertinence.evaluer(
             cos_abs.get(doc_id), doc_id in ids_texte, haut, bas, nb_termes
         )
+        # Le lieu demandé est celui de la photo : un cosinus bas (description de l'image) n'y change rien.
+        if not pertinent and doc_id in h.ids_infos:
+            pertinent, etiquette = True, pertinence.MOYENNE
         gate[doc_id] = (True, etiquette) if inclure_non_pertinents else (pertinent, etiquette)
     nb_pertinents = sum(1 for pertinent, _ in gate.values() if pertinent)
 
@@ -666,14 +696,14 @@ async def rechercher(q: str, *, type: str = "hybrid", limit: int = 20, offset: i
 
     # Les ressources des Dossiers (plan GED-dossiers, lot 1) : une courte liste À CÔTÉ des documents,
     # jamais mêlée à leur classement ni à leur pagination — les documents rendus ne changent pas.
-    # Seulement en page 1 et sans filtre propre aux fichiers (catégorie, extension). Le chat ne les
+    # Seulement en page 1 et sans filtre propre aux fichiers (catégorie, extension, année, lieu). Le chat ne les
     # demande pas. Un échec ici ne coûte jamais la recherche des documents.
     # Les épisodes de podcast gardés (lot 2) suivent la même règle, dans une liste à eux.
     ressources: list[dict] = []
     episodes: list[dict] = []
     # Les Dossiers du foyer sont fermés aux enfants (services/acces.py) : pas non plus par la recherche.
     from services import audit
-    if offset == 0 and not categorie and not extension and not sans_docs_wiki and audit.role_courant() != "enfant":
+    if offset == 0 and not categorie and not extension and not infos and not sans_docs_wiki and audit.role_courant() != "enfant":
         from services import episodes_ged, ressources_ged
         # SAVEPOINT, pas `db.rollback()` : un rollback de session EXPIRE les documents déjà
         # trouvés (resultats_finaux), et leur relecture plus bas tomberait en erreur (chargement
@@ -693,6 +723,8 @@ async def rechercher(q: str, *, type: str = "hybrid", limit: int = 20, offset: i
         except Exception as e:  # noqa: BLE001
             log.warning("Recherche dans les épisodes indisponible", erreur=str(e) or type(e).__name__)
             episodes = []
+
+    infos_docs = await infos_ged.connues_pour(db, [d.id for d, _, _ in resultats_finaux])
 
     return {
         "query": q,
@@ -714,6 +746,7 @@ async def rechercher(q: str, *, type: str = "hybrid", limit: int = 20, offset: i
         "resultats": [
             {
                 **_doc_resultat(d, m, s),
+                "infos": infos_docs.get(str(d.id)),
                 "type_resultat": "document",
                 "pertinence": (
                     round(cos_abs[str(d.id)] * 100) if str(d.id) in cos_abs else None

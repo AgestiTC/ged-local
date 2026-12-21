@@ -1,7 +1,7 @@
 """
 Router Documents — explorateur : arborescence, dossiers, regroupements et statistiques.
 
-  GET /documents/tree · /documents/dossiers · /documents/groups · /documents/stats
+  GET /documents/tree · /documents/dossiers · /documents/groups · /documents/filtres · /documents/stats
 
 Découpé de routers/documents.py (plan cohérence-structure, étape 14, lot D) : chemins inchangés.
 ⚠️ Enregistré AVANT routers/documents.py dans main.py (sinon `/documents/{document_id}` avale ces routes).
@@ -12,7 +12,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from database import get_db
-from services import arbre_documents
+from services import arbre_documents, infos_ged
 from logger import get_logger
 from models.document import Document
 from models.metadata import MetadonneeIA
@@ -102,6 +102,17 @@ async def document_groups(
         groupes = [{"valeur": t, "nb": n} for t, n in rows]
 
     return {"by": by, "nb_groupes": len(groupes), "groupes": groupes}
+
+
+@router.get("/documents/filtres")
+async def filtres_infos(
+    annee: int | None = Query(default=None, ge=1800, le=2200, description="Année déjà choisie"),
+    lieu: str | None = Query(default=None, max_length=200, description="Commune déjà choisie"),
+    pays: str | None = Query(default=None, max_length=200),
+    db: AsyncSession = Depends(get_db),
+):
+    """Années et lieux connus, avec leur nombre de documents : les filtres de la GED."""
+    return await infos_ged.choix(db, infos_ged.FiltreInfos(annee, lieu, pays))
 
 
 @router.get("/documents/stats")

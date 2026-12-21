@@ -45,6 +45,7 @@ GET /api/corbeille
 GET /api/dav/comptes
 GET /api/doc-applications
 GET /api/documents
+GET /api/documents/filtres
 GET /api/documents/groups
 GET /api/documents/images/count
 GET /api/documents/stats

@@ -267,7 +267,7 @@ exécutant des déplacements (`services/deplacements.py`), un seul journal (`reo
 ### À faire
 
 - Étape 12 du chantier (bascule de la prod, archivage du dépôt `rangement`) : dans le détail ci-dessus. Responsable : **Thomas**, pour la bascule.
-- [~] **Cartouche « Métadonnées » et remplissage en masse** *(demande de Thomas, 21/12/2026 — D1 à D6 validés ; étapes 1 et 2 livrées en v1.351.1, étape 3 en v1.352.0, étape 4 en v1.353.0, étape 5 en v1.355.0 ; reste : étapes 6 à 8)* : année, lieu, évènement, étiquettes, pour un dossier entier, avec aperçu et annulation ; d'abord lire l'en-tête des photos (8 % lues aujourd'hui). Plan en 8 étapes : [docs/plan-metadonnees-en-masse.md](docs/plan-metadonnees-en-masse.md).
+- [~] **Cartouche « Métadonnées » et remplissage en masse** *(demande de Thomas, 21/12/2026 — D1 à D6 validés ; étapes 1 et 2 livrées en v1.351.1, étape 3 en v1.352.0, étape 4 en v1.353.0, étape 5 en v1.355.0, étape 6 en v1.356.0 ; reste : étapes 7 et 8)* : année, lieu, évènement, étiquettes, pour un dossier entier, avec aperçu et annulation ; d'abord lire l'en-tête des photos (8 % lues aujourd'hui). Plan en 8 étapes : [docs/plan-metadonnees-en-masse.md](docs/plan-metadonnees-en-masse.md).
 
 ### Idées
 

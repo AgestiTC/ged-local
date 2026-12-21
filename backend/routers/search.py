@@ -25,6 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from database import get_db
 from services import search_service
+from services.infos_ged import FiltreInfos
 
 router = APIRouter()
 
@@ -37,6 +38,9 @@ async def search(
     offset: int = Query(default=0, ge=0, description="Décalage pour la pagination"),
     categorie: str | None = Query(default=None, description="Filtrer par catégorie"),
     extension: str | None = Query(default=None, description="Filtrer par extension"),
+    annee: int | None = Query(default=None, ge=1800, le=2200, description="Filtrer par année connue"),
+    lieu: str | None = Query(default=None, max_length=200, description="Filtrer par commune connue"),
+    pays: str | None = Query(default=None, max_length=200, description="Pays de la commune"),
     inclure_non_pertinents: bool = Query(
         default=False,
         description="Marquer tous les résultats pertinents (neutralise le gate de pertinence)",
@@ -54,6 +58,7 @@ async def search(
         raise HTTPException(status_code=400, detail="type doit être : hybrid, text ou semantic")
     return await search_service.rechercher(
         q, type=type, limit=limit, offset=offset, categorie=categorie, extension=extension,
+        infos=FiltreInfos(annee, lieu, pays),
         inclure_non_pertinents=inclure_non_pertinents, question=question,
         sans_docs_wiki=sans_docs_wiki, db=db)
 

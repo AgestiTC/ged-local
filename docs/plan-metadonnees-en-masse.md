@@ -1,7 +1,7 @@
 # Plan — Rangement : cartouche « Métadonnées », remplir en masse (années, lieux…)
 
 > **État :** en cours. Décisions D1 à D6 validées par Thomas le 21/12/2026 (recommandations gardées). Étapes 1 et 2
-> livrées en v1.351.1, étape 3 en v1.352.0, étape 4 en v1.353.0.
+> livrées en v1.351.1, étape 3 en v1.352.0, étape 4 en v1.353.0, étape 5 en v1.355.0, étape 6 en v1.356.0.
 
 ## Cible
 
@@ -117,7 +117,13 @@ Chaque étape est livrable seule.
   - L'heure de prise de vue est gardée (`prise_le`) : les photos lues avant la v1.355.0 sont relues une fois.
   - **Essai sur la prod** (lecture seule) : 920 positions sur 925 nommées ; 2 569 photos situées par leur dossier.
     100 000 photos fictives : 8,5 s la première fois, 3 à 4 s ensuite, 300 Mo de mémoire pendant ce temps.
-- [ ] **6. S'en servir.** Filtres « Année » et « Lieu » dans la GED, lieu et évènement dans la recherche.
+- [x] **6. S'en servir** *(21/12/2026, v1.356.0)*. Filtres « Année » et « Lieu » dans la GED, lieu, évènement et année dans la
+  recherche, affichage sur les cartes et la fiche. Code : `services/infos_ged.py`, `components/ged/FiltresInfos.tsx`,
+  migration `0027` (index de mots).
+  - Seules les valeurs **posées** filtrent et se cherchent. Une année tapée seule (« 2019 ») ne ramène pas les photos : des
+    milliers noieraient les documents, et le filtre fait mieux.
+  - Page GED seulement : l'assistant et les questions à l'IA ne cherchent pas les photos par leur lieu.
+  - 150 000 photos fictives : filtres comptés en 90 ms, liste filtrée en moins de 40 ms, recherche inchangée (environ 100 ms).
 - [ ] **7. Noms des photos (si D5).** Propositions dans le Plan ; la règle « Photos » de *Paramètres › Rangement* existe
   déjà, éteinte. La fiche suit son fichier (`suivre_fiche`).
 - [ ] **8. Aide.** Page wiki, CHANGELOG, ROADMAP.

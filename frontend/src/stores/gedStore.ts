@@ -7,6 +7,7 @@
 import { create } from 'zustand'
 import type { SearchFilters, SearchType } from '../types'
 import { searchApi, type EpisodeTrouve, type RessourceTrouvee, type SearchResponse } from '../api'
+import { paramsInfos } from '../utils/filtresInfos'
 
 const PAGE_SIZE = 20
 
@@ -89,6 +90,7 @@ export const useGEDStore = create<GEDState>((set, get) => ({
         offset: 0,
         categorie: filters.categorie,
         extension: filters.extension,
+        ...paramsInfos(filters),
       })
       if (seq !== _searchSeq) return   // une recherche plus récente a démarré → on ignore
       set({
@@ -124,6 +126,7 @@ export const useGEDStore = create<GEDState>((set, get) => ({
         offset: currentOffset,
         categorie: filters.categorie,
         extension: filters.extension,
+        ...paramsInfos(filters),
       })
       if (seq !== _searchSeq) return   // une nouvelle recherche a eu lieu → on n'ajoute pas
       set({

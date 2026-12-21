@@ -6,6 +6,26 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.356.0] — 2026-12-21 — GED : retrouver les photos par année et par lieu
+
+### Ajouté
+- **GED : deux filtres, « Année » et « Lieu »**, en haut de la colonne de gauche (bouton « Filtres » sur téléphone). Ils se
+  combinent entre eux, avec une catégorie ou un tag, et avec la recherche. Chaque liste compte les documents qui restent avec
+  le choix fait dans l'autre. Une liste filtrée suit l'ordre de prise de vue.
+- **La recherche connaît le lieu et l'évènement** : « Quiberon 2019 », « photos de Saint-Malo », « mariage Léa ». Les accents
+  et les tirets sont facultatifs.
+- La date, le lieu et l'évènement s'affichent sur les cartes ; la fiche montre aussi les propositions, marquées « à valider »,
+  et la position écrite par l'appareil.
+
+### Corrigé
+- Depuis la vue « Dossiers », cliquer une catégorie ou un tag n'affichait rien : la liste s'ouvre maintenant.
+
+### À savoir
+- Seules les valeurs **connues** comptent : écrites par l'appareil, validées ou saisies. Une proposition se valide dans
+  *Rangement › Plan › Métadonnées*.
+- Une recherche s'arrête aux premières photos d'un lieu ; le filtre « Lieu » les donne toutes.
+- L'assistant et les questions à l'IA n'utilisent ni ces filtres, ni le lieu des photos.
+
 ## [v1.355.0] — 2026-12-21 — Rangement : le lieu des photos
 
 ### Ajouté

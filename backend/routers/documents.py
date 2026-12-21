@@ -34,10 +34,12 @@ from starlette.background import BackgroundTask
 from database import get_db
 from logger import get_logger
 from models.document import Document
+from models.document_infos import DocumentInfos
 from models.job import Job
 from models.metadata import MetadonneeIA
 from models.version import Version
-from services import comptage, corrections
+from services import comptage, corrections, infos_ged
+from services.infos_ged import FiltreInfos
 from services.extraction import MARQUE_ANCIEN_RESUME
 from services.documents_maintenance import (
     AVEC_TEXTE as _AVEC_TEXTE,
@@ -149,6 +151,9 @@ async def list_documents(
     tag: str | None = Query(default=None, description="Filtrer par tag(s) — plusieurs séparés par des virgules = ET (docs ayant TOUS les tags)"),
     categorie: str | None = Query(default=None, description="Filtrer par catégorie IA ('__sans__' = non classé)"),
     texte: bool | None = Query(default=None, description="true = uniquement les docs avec texte extrait (exclut les médias catalogués)"),
+    annee: int | None = Query(default=None, ge=1800, le=2200, description="Filtrer par année connue"),
+    lieu: str | None = Query(default=None, max_length=200, description="Filtrer par commune connue"),
+    pays: str | None = Query(default=None, max_length=200, description="Pays de la commune"),
     db: AsyncSession = Depends(get_db),
 ):
     """
@@ -180,17 +185,24 @@ async def list_documents(
     if texte:
         # Uniquement les documents porteurs de texte (exclut les médias catalogués)
         stmt = stmt.where(_AVEC_TEXTE)
+    infos = FiltreInfos(annee, lieu, pays)
+    if infos:
+        stmt = stmt.join(DocumentInfos, DocumentInfos.document_id == Document.id).where(*infos.conditions())
 
     # Total : exact dès qu'un filtre est posé ; sans filtre, estimation du planificateur (un COUNT(*) complet
     # parcourt toute la table à chaque page). `total_approx` le dit au frontend, qui l'affiche tel quel.
-    filtre_pose = any(v not in (None, "") for v in (statut, extension, source, q, tag, categorie, texte))
+    filtre_pose = any(v not in (None, "") for v in (statut, extension, source, q, tag, categorie, texte)) or bool(infos)
     total, total_approx = await comptage.total_documents(db, stmt, filtre=filtre_pose)
 
     # Pagination
     offset = (page - 1) * page_size
-    stmt = stmt.order_by(Document.date_import.desc()).offset(offset).limit(page_size)
+    # Une année ou un lieu : dans l'ordre de prise de vue, pas dans celui de l'indexation.
+    ordre = ((DocumentInfos.date_valeur.desc().nullslast(), DocumentInfos.prise_le.desc().nullslast(), Document.id)
+             if infos else (Document.date_import.desc(),))
+    stmt = stmt.order_by(*ordre).offset(offset).limit(page_size)
     result = await db.execute(stmt)
     docs = result.scalars().all()
+    connues = await infos_ged.connues_pour(db, [d.id for d in docs])
 
     return {
         "total": total,
@@ -198,7 +210,7 @@ async def list_documents(
         "page": page,
         "page_size": page_size,
         "pages": (total + page_size - 1) // page_size,
-        "documents": [_doc_to_dict(d) for d in docs],
+        "documents": [{**_doc_to_dict(d), "infos": connues.get(str(d.id))} for d in docs],
     }
 
 
@@ -236,6 +248,7 @@ async def get_document(
         )).first()
         if ligne:
             data["original"] = {"id": str(ligne[0]), "nom": ligne[1], "chemin": ligne[2]}
+    data["infos_detail"] = await infos_ged.pour_fiche(db, doc.id)
     data["mails"] = await _mails_d_origine(db, doc.id, getattr(request.state, "utilisateur", None))
     return data
 
