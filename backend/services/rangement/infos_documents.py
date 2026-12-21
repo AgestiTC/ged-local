@@ -16,6 +16,8 @@ import unicodedata
 from dataclasses import dataclass
 from datetime import date, datetime
 
+from services.rangement.noms_documents import dates_du_texte
+
 ANNEE_MIN = 1900
 #: Avant, il n'y avait pas d'EXIF : une horloge d'appareil jamais réglée.
 ANNEE_EXIF_MIN = 1990
@@ -224,6 +226,35 @@ def decider_date(prise: datetime | None, nom: str, chemin: str, maintenant: date
         return Valeur(du_dossier.jour, "dossier", "proposee", du_dossier.precision, note)
     if prise is not None:
         return Valeur(prise.date(), "exif", "a_verifier", "jour", note)
+    return None
+
+
+#: « né le 12/03/1985 » date une personne, pas le document.
+_NAISSANCE = re.compile(r"(?:\bn[ée]e?(?:\(e\))?\s+le\b|naissance)[^\d\n]{0,40}\d{1,2}[^\n]{0,20}?\d{4}", re.IGNORECASE)
+
+
+def date_du_texte(texte: str | None, maintenant: datetime) -> DateLue | None:
+    """La date que porte le début d'un document : un seul jour écrit, sinon ce que toutes ses dates ont en commun
+    (le mois, l'année). Des années différentes, ou des dates futures (échéances) : on ne choisit pas."""
+    jours, mois = dates_du_texte(_NAISSANCE.sub(" ", texte or ""))
+    jours = {d for d in jours if d.year >= ANNEE_MIN and d <= maintenant.date()}
+    mois = {(a, m) for a, m in mois if a >= ANNEE_MIN and (a, m) <= (maintenant.year, maintenant.month)}
+    if len({a for a, _ in mois}) != 1:
+        return None
+    if len(jours) == 1 and len(mois) == 1:
+        return DateLue(next(iter(jours)), "jour")
+    a, m = min(mois)
+    return DateLue(date(a, m, 1), "mois") if len(mois) == 1 else DateLue(date(a, 1, 1), "annee")
+
+
+def decider_date_document(texte: str | None, nom: str, chemin: str, maintenant: datetime) -> Valeur | None:
+    """La date d'un document : son nom, sinon son texte, sinon son dossier. Toujours proposée."""
+    if du_nom := date_du_nom(nom, maintenant):
+        return Valeur(du_nom, "nom", "proposee", "jour")
+    if lue := date_du_texte(texte, maintenant):
+        return Valeur(lue.jour, "texte", "proposee", lue.precision)
+    if du_dossier := date_du_dossier(chemin, maintenant):
+        return Valeur(du_dossier.jour, "dossier", "proposee", du_dossier.precision)
     return None
 
 

@@ -1,7 +1,7 @@
 # Plan — Rangement : cartouche « Métadonnées », remplir en masse (années, lieux…)
 
 > **État :** en cours. Décisions D1 à D6 validées par Thomas le 21/12/2026 (recommandations gardées). Étapes 1 et 2
-> livrées en v1.351.1.
+> livrées en v1.351.1, étape 3 en v1.352.0.
 
 ## Cible
 
@@ -89,8 +89,12 @@ Chaque étape est livrable seule.
   **Essai sur 650 vraies photos de `homes`** (rien d'écrit) : HEIC, 150 sur 150 avec date et 104 avec position ; JPEG, 261 sur
   500 avec date et 42 avec position. 59 Ko et 0,034 s par photo : environ 6 Go et 1 h pour les 104 400 photos.
   Ignorés : les partages `music` et `video` (pochettes, affiches), et les formats RAW, TIFF et PNG.
-- [ ] **3. Cartouche.** Comptes par champ, « Voir », valider par dossier, lancer la lecture. Année des documents lue dans
-  leur texte.
+- [x] **3. Cartouche** *(21/12/2026, v1.352.0)*. Dans *Rangement › Plan*, sous « Limiter au dossier » : comptes par champ, « Voir »
+  dossier par dossier, valider ou refuser un dossier ou tout, annuler le dernier lot, « Lire maintenant ». La date des
+  documents vient du nom, sinon du texte, sinon du dossier (une date de naissance n'est jamais retenue) ; elle est
+  toujours **proposée**. Code : `services/rangement/cartouche_infos.py`, `routers/inventaire_infos.py`.
+  Une valeur changée depuis un lot est gardée quand on annule ce lot.
+  **Limite** : le cartouche ne montre que les emplacements déclarés. Le partage `photo` et `homes/tclement` n'en sont pas.
 - [ ] **4. Remplir en masse.** Fenêtre de saisie, aperçu, lot annulable. Étiquettes et personnes **ajoutées** à celles de
   l'IA et protégées par `corrections.py`.
 - [ ] **5. Lieux.** Communes hors ligne, photos voisines, noms de dossiers.

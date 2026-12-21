@@ -22,6 +22,7 @@ import { dansLeDossier, normaliserDossier } from './choixRangement'
 import ChoixDossier from './ChoixDossier'
 import FormulaireRegle, { LIBELLES_TYPE } from './FormulaireRegle'
 import NomsPrevus from './NomsPrevus'
+import MetadonneesCartouche from './MetadonneesCartouche'
 import { BoutonNomsDocuments, BoutonNommer, NomsDocumentsADecider } from './NomsDocuments'
 import { cible, regrouperRenommages } from './renommages'
 import { SANS_DESTINATION } from '../../utils/commandeIndisponible'
@@ -241,6 +242,7 @@ export default function PlanClassement() {
               {dossier ? `Liste, calcul et lot ne portent que sur « ${dossier} » — pour commencer petit.`
                 : "Pour commencer petit : choisis un dossier, la liste, le calcul et le lot s'y limitent."}</span>
           </div>
+          {avecDocuments && <MetadonneesCartouche emplacementId={emp.id} dossier={dossier} />}
           <div className="flex flex-wrap gap-1" role="tablist">
             {(Object.keys(LIBELLES_STATUT) as StatutProposition[]).map(s => (
               <button key={s} type="button" role="tab" aria-selected={filtre === s} onClick={() => setFiltre(s)}

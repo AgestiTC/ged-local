@@ -1,5 +1,5 @@
 """
-Lecture des photos : date, position et évènement de chaque JPEG/HEIC (plan docs/plan-metadonnees-en-masse.md, étape 2).
+Lecture des photos (étape 2) et de l'année des documents (étape 3) — plan docs/plan-metadonnees-en-masse.md.
 =======================================================================================================================
 Une fois par nuit, à `photos_lecture_heure` (02:30, heure de Paris), pour au plus `photos_lecture_plafond` photos
 (0 = coupé) et `DUREE_MAX_S`. Ni Tika, ni IA, ni GPU, et AUCUNE écriture sur le NAS.
@@ -7,6 +7,7 @@ Une fois par nuit, à `photos_lecture_heure` (02:30, heure de Paris), pour au pl
 - Photo déjà lue par Tika : ses métadonnées sont en base, le NAS n'est pas sollicité. Une copie reçoit ainsi la date
   et la position de son original, dont elle a repris les métadonnées.
 - Les autres : quelques Ko du début du fichier (`entete_photo`), avec UNE session SMB par partage.
+- Les DOCUMENTS (PDF, Word…) passent avant les photos, et sans le NAS : leur date se lit dans le texte déjà en base.
 - Le partage `photo` passe en premier (décision D6). Les partages de pochettes et d'affiches sont ignorés.
 - Fichier refusé ou disparu : son nom et son dossier servent quand même ; l'en-tête sera retenté dans `RETENTER_JOURS`.
 - Coupure : rien n'est enregistré pour la photo, et au bout de `COUPURES_MAX` de suite le partage est laissé jusqu'à
@@ -25,17 +26,18 @@ from pathlib import Path
 from typing import Any
 
 from smb.smb_structs import OperationFailure
-from sqlalchemy import and_, or_, select
+from sqlalchemy import and_, func, or_, select
 
 from logger import get_logger
 from models.document import Document
 from models.document_infos import DocumentInfos
 from models.job import Job
 from services import job_worker, runtime_config, smb_chemins
-from services.rangement import entete_photo, infos_documents
+from services.rangement import entete_photo, infos_documents, noms_documents
 from services.rangement.entete_photo import Entete
 from services.rangement.infos_documents import Valeur
 from services.rattrapage_nuit import maintenant_local, passage_du
+from utils.sql_like import commence_par
 
 log = get_logger(__name__)
 
@@ -48,6 +50,9 @@ PLAFOND_DEFAUT = 60_000
 PLAFOND_MAX = 200_000
 DUREE_MAX_S = 3 * 3600
 LOT = 200
+LOT_DOCUMENTS = 500
+#: Le début d'un document porte sa date ; plus loin, ce sont celles dont il parle.
+TEXTE_LU = 3_000
 RETENTER_JOURS = 30
 COUPURES_MAX = 5
 
@@ -76,18 +81,38 @@ def _partage(chemin: str) -> str:
     return c.partage.casefold() if c else ""
 
 
-async def a_lire(db, maintenant: datetime) -> list:
+def est_document():
+    """Un document de bureau dont la GED a lu le texte (condition SQL)."""
+    return and_(Document.extension.in_(sorted(noms_documents.EXTENSIONS)), Document.statut.in_(("extracted", "enriched")),
+                Document.texte_extrait.is_not(None))
+
+
+async def documents_a_lire(db, prefixe: str | None = None) -> list:
+    """Les documents dont le texte n'a pas encore donné de date, ou a changé depuis. Aucun accès au NAS."""
+    I = DocumentInfos  # noqa: E741
+    q = (select(Document.id, Document.chemin).outerjoin(I, I.document_id == Document.id)
+         .where(est_document(), or_(I.document_id.is_(None), I.entete_empreinte.is_(None),
+                                    I.entete_empreinte != Document.hash_sha256)).order_by(Document.chemin))
+    if prefixe:
+        q = q.where(commence_par(Document.chemin, prefixe.rstrip("/") + "/"))
+    return [i for i, chemin in (await db.execute(q)).all() if _partage(chemin) not in PARTAGES_IGNORES]
+
+
+async def a_lire(db, maintenant: datetime, prefixe: str | None = None) -> list:
     """Les identifiants des photos jamais lues, changées depuis, ou refusées il y a longtemps. Dans l'ordre :
     celles que Tika a lues (rien à demander au NAS), le partage `photo`, puis dossier par dossier."""
     I = DocumentInfos  # noqa: E741
-    lignes = (await db.execute(
+    q = (
         select(Document.id, Document.chemin, Document.date_derniere_extraction)
         .outerjoin(I, I.document_id == Document.id)
         .where(Document.extension.in_(EXTENSIONS), Document.statut != "absent",
                or_(I.document_id.is_(None),
                    and_(I.entete_empreinte.is_(None),
                         or_(I.entete_lu_le.is_(None), I.entete_lu_le < maintenant - timedelta(days=RETENTER_JOURS))),
-                   I.entete_empreinte != Document.hash_sha256)))).all()
+                   I.entete_empreinte != Document.hash_sha256)))
+    if prefixe:
+        q = q.where(commence_par(Document.chemin, prefixe.rstrip("/") + "/"))
+    lignes = (await db.execute(q)).all()
     gardees = [(extrait is None, _partage(chemin) != PARTAGE_D_ABORD, chemin, i) for i, chemin, extrait in lignes
                if _partage(chemin) not in PARTAGES_IGNORES]
     return [x[-1] for x in sorted(gardees, key=lambda x: x[:3])]
@@ -248,17 +273,43 @@ async def _lot(fabrique, ids: list, lecteurs: Lecteurs, maintenant: datetime, bi
         await db.commit()
 
 
-async def lire(fabrique, plafond: int, *, ouvrir=None, arret: Callable[[], bool] = lambda: False,
+async def _lot_documents(fabrique, ids: list, maintenant: datetime, bilan: Counter) -> None:
+    async with fabrique() as db:
+        docs = (await db.execute(select(Document.id, Document.nom, Document.chemin, Document.hash_sha256,
+                                        func.substr(Document.texte_extrait, 1, TEXTE_LU).label("texte"))
+                                 .where(Document.id.in_(ids)))).all()
+        connues = {x.document_id: x for x in (await db.execute(
+            select(DocumentInfos).where(DocumentInfos.document_id.in_(ids)).with_for_update())).scalars()}
+        for d in docs:
+            infos = connues.get(d.id)
+            if infos is None:
+                infos = DocumentInfos(document_id=d.id)
+                db.add(infos)
+            _poser(infos, "date", infos_documents.decider_date_document(d.texte, d.nom, d.chemin, maintenant))
+            infos.entete_lu_le, infos.entete_empreinte = datetime.now(timezone.utc), d.hash_sha256
+            bilan["documents"] += 1
+            bilan["documents_dates"] += infos.date_etat is not None
+        await db.commit()
+
+
+async def lire(fabrique, plafond: int, *, prefixe: str | None = None, ouvrir=None,
+               arret: Callable[[], bool] = lambda: False,
                avancer: Callable[[int, int], Awaitable[None]] | None = None, duree_max: float = DUREE_MAX_S) -> dict:
-    """Une passe. `fabrique` : sessions de base ; `arret` : la tâche est-elle annulée ? Rend le bilan chiffré."""
+    """Une passe, sur tout ou sous `prefixe`. Rend le bilan chiffré.
+    `fabrique` : sessions de base ; `arret` : la tâche est-elle annulée ?"""
     debut, maintenant = time.monotonic(), maintenant_local()
 
     def fini() -> bool:
         return arret() or time.monotonic() - debut > duree_max
 
     async with fabrique() as db:
-        toutes = await a_lire(db, maintenant)
+        documents = await documents_a_lire(db, prefixe)
+        toutes = await a_lire(db, maintenant, prefixe)
     ids, bilan, lecteurs = toutes[:max(0, plafond)], Counter(), Lecteurs(ouvrir)
+    for n in range(0, len(documents), LOT_DOCUMENTS):
+        if fini():
+            break
+        await _lot_documents(fabrique, documents[n:n + LOT_DOCUMENTS], maintenant, bilan)
     try:
         for n in range(0, len(ids), LOT):
             if fini():
@@ -277,12 +328,13 @@ async def _handler(ctx: job_worker.JobContext) -> dict:
     from database import AsyncSessionLocal
 
     plafond = lire_plafond(ctx.parametres.get("plafond") or runtime_config.effective("photos_lecture_plafond"))
-    await ctx.report(1, "Recherche des photos à lire…")
+    await ctx.report(1, "Date des documents, puis des photos…")
 
     async def avancer(fait: int, total: int) -> None:
         await ctx.report(1 + 98 * fait // max(1, total), f"{fait} photos sur {total}")
 
-    bilan = await lire(AsyncSessionLocal, plafond, arret=lambda: ctx.cancelled, avancer=avancer)
+    bilan = await lire(AsyncSessionLocal, plafond, prefixe=ctx.parametres.get("prefixe"),
+                       arret=lambda: ctx.cancelled, avancer=avancer)
     log.info("Lecture des photos terminée", **bilan)
     return {"ok": True, **bilan}
 
@@ -301,8 +353,10 @@ async def planifier() -> str | None:
         if engine.dialect.name.startswith("postgres") and not (await db.execute(
                 text("SELECT pg_try_advisory_xact_lock(hashtext('photos_entetes'))"))).scalar():
             return None
-        dernier = (await db.execute(
-            select(Job.created_at).where(Job.type == JOB).order_by(Job.created_at.desc()).limit(1))).scalar()
+        # « Lire maintenant » sur un dossier (`prefixe`) ne tient pas lieu de passage de la nuit.
+        dernier = next((quand for quand, p in await db.execute(
+            select(Job.created_at, Job.parametres).where(Job.type == JOB).order_by(Job.created_at.desc()).limit(50))
+            if not (p or {}).get("prefixe")), None)
         if dernier is not None and dernier.tzinfo is None:
             dernier = dernier.replace(tzinfo=timezone.utc)   # SQLite (tests) : dates naïves = UTC
         if not passage_du(maintenant_local(), heure, dernier):
