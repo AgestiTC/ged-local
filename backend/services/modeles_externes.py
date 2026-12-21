@@ -23,7 +23,7 @@ from urllib.parse import urlsplit
 import httpx
 
 from logger import get_logger
-from services import audit, bascule_geco, runtime_config
+from services import audit, bascule_geco, geco_secours, runtime_config
 from services.erreurs_metier import ErreurMetier
 from services.ollama_service import (
     PLAFOND_GECO_OCTETS, OllamaService, authentification_en_base, destination_en_base, entetes_projet, est_geco,
@@ -189,10 +189,12 @@ def motif_destination() -> str | None:
 
 @dataclass(frozen=True)
 class ModeleResolu:
-    """Résultat de la résolution : modèle à utiliser et origine (MATO | GECO). `explicite` False = « Auto »."""
+    """Résultat de la résolution : modèle à utiliser et origine (MATO | GECO). `explicite` False = « Auto ».
+    `secours` : « Auto » local d'un administrateur, relayable par GECO si la carte est saturée (`geco_secours`)."""
     nom: str
     origine: str = ORIGINE_MATO
     explicite: bool = True
+    secours: bool = False
 
     @property
     def est_geco(self) -> bool:
@@ -202,9 +204,11 @@ class ModeleResolu:
         """
         Gestionnaire de contexte à ouvrir AUTOUR de l'envoi par une route interactive, APRÈS la
         résolution : ouvre l'autorisation d'envoi GECO (liste blanche) si, et seulement si, le modèle
-        résolu est GECO. Sans effet pour un modèle MATO.
+        résolu est GECO. Modèle MATO : ouvre au plus le relais sur saturation (rend alors un `Secours`).
         """
-        return sortie_geco_autorisee(origine) if self.est_geco else nullcontext()
+        if self.est_geco:
+            return sortie_geco_autorisee(origine)
+        return geco_secours.ouvrir(origine) if self.secours else nullcontext()
 
 
 def appelant_par_jeton() -> bool:
@@ -311,7 +315,8 @@ async def resoudre_modele_interactif(demande: str | None, usage: str = "rapport"
                 log.error("Modèle GECO configuré pour un usage — refusé", usage=usage)
                 raise _refus(400, f"Le modèle configuré pour l'usage « {usage} » est un modèle GECO : refusé "
                                   "(les réglages « Auto » restent sur un modèle MATO). Corrigez-le dans les Paramètres.")
-            return ModeleResolu(configure, ORIGINE_MATO, explicite=False)
+            return ModeleResolu(configure, ORIGINE_MATO, explicite=False,
+                                secours=admin and bascule_geco.active() and bool(runtime_config.effective("geco_modele").strip()))
         choisi = runtime_config.effective("geco_modele").strip()
         if not choisi:
             raise _refus(503, "L'IA est sur GECO mais aucun modèle GECO n'est choisi : "
@@ -365,7 +370,17 @@ def modele_a_envoyer(resolu: ModeleResolu) -> str | None:
 
 def marque_origine(resolu: ModeleResolu) -> dict:
     """Marque posée dans les paramètres d'un job : le worker la recontrôle (`controle_job`)."""
-    return {"origine": ORIGINE_GECO} if resolu.est_geco else {}
+    if resolu.est_geco:
+        return {"origine": ORIGINE_GECO}
+    return {"secours_geco": True} if resolu.secours else {}
+
+
+def secours_du_job(type_job: str, parametres: dict | None) -> bool:
+    """Ce job local peut-il être relayé par GECO si la carte est saturée ? Mêmes conditions que `controle_job`
+    (type interactif, marque de la route, session administrateur) ; le réglage est relu en base à l'envoi."""
+    p = parametres or {}
+    return (type_job in TYPES_JOB_GECO and p.get("secours_geco") is True and p.get("proprietaire_role") == "admin"
+            and not str(p.get("proprietaire") or "").startswith("jeton:") and not est_geco(p.get("model")))
 
 
 async def controle_job(type_job: str, parametres: dict | None, modele_effectif: str | None = None) -> str | None:

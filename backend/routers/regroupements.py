@@ -137,6 +137,8 @@ async def analyser(rid: str, body: AnalyseIn, db: AsyncSession = Depends(get_db)
         params.update(modeles_externes.marque_origine(resolu))
     elif (body.model or "").strip():
         params["model"] = resolu.nom            # le nom validé, sans les espaces de la saisie
+    else:
+        params.update(modeles_externes.marque_origine(resolu))   # « Auto » local : relais permis si carte saturée
     job_id = await job_worker.enqueue(db, "analyse_regroupement", params, document_id=None)
     await db.commit()
     log.info("Analyse regroupement mise en file", regroupement_id=str(rg.id), job_id=job_id)

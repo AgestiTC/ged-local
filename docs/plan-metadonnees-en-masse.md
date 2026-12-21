@@ -105,7 +105,7 @@ Chaque étape est livrable seule.
     à l'annulation si elle est restée vide.
   - L'aperçu prévient si des photos n'ont pas encore été lues, ou portent une position GPS : la saisie passerait devant.
   - Mesuré sur 60 000 photos fictives : aperçu 2,5 s ; 170 000 à 180 000 valeurs écrites en 11 à 34 s, annulées en 10 à 14 s.
-- [x] **5. Lieux** *(21/12/2026, v1.354.0)*. Recalculés en base à la fin de chaque lecture (nuit ou « Lire maintenant ») ; seules les
+- [x] **5. Lieux** *(21/12/2026, v1.355.0)*. Recalculés en base à la fin de chaque lecture (nuit ou « Lire maintenant ») ; seules les
   différences s'écrivent. Code : `services/rangement/communes.py`, `services/rangement/lieux_photos.py`.
   - **Écart à D4** : la France utilise les **contours officiels** des communes (Etalab, d'après l'IGN), pas GeoNames. Mesuré :
     le lieu habité le plus proche donne la bonne commune dans 73 % des cas (Pessac devient Mérignac), les contours dans
@@ -114,7 +114,7 @@ Chaque étape est livrable seule.
   - **Photos voisines** : deux communes différentes dans les 2 h, rien n'est proposé.
   - **Dossiers** : la commune se cherche parmi les mots du nom (« vacances hyeres aout 2007 »), 4 lettres et 2 000 habitants au
     moins, sauf une liste de noms ambigus (Orange, Doubs, La Montagne…). Rien pour un pays ou une région (« Irlande »).
-  - L'heure de prise de vue est gardée (`prise_le`) : les photos lues avant la v1.354.0 sont relues une fois.
+  - L'heure de prise de vue est gardée (`prise_le`) : les photos lues avant la v1.355.0 sont relues une fois.
   - **Essai sur la prod** (lecture seule) : 920 positions sur 925 nommées ; 2 569 photos situées par leur dossier.
     100 000 photos fictives : 8,5 s la première fois, 3 à 4 s ensuite, 300 Mo de mémoire pendant ce temps.
 - [ ] **6. S'en servir.** Filtres « Année » et « Lieu » dans la GED, lieu et évènement dans la recherche.

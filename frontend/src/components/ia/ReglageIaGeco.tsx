@@ -64,10 +64,12 @@ export function ReglageIaGeco({ externes, externesEtat }: Props) {
         <input type="checkbox" checked={basculeAuto} onChange={e => { void basculerAuto(e.target.checked) }}
           className="mt-0.5 rounded border-gray-300" />
         <span>
-          Passer automatiquement sur IA GECO quand PC-GAME est arrêté
+          Passer automatiquement sur IA GECO quand PC-GAME est arrêté ou saturé
           <span className="block text-[11px] text-gray-400">
             Au bout d'environ 40 s sans IA locale, vos demandes (discussion, rapports, transcriptions demandées à
-            l'écran) partent sur IA GECO ; retour à l'IA locale dès que PC-GAME répond. Exige un modèle GECO choisi.
+            l'écran) partent sur IA GECO ; retour à l'IA locale dès que PC-GAME répond. Si PC-GAME tourne mais que sa
+            carte est saturée, seule la demande refusée part sur IA GECO (jamais une transcription ni un courrier).
+            Exige un modèle GECO choisi.
             Les traitements de fond (indexation, enrichissement) attendent toujours PC-GAME.
           </span>
         </span>

@@ -16,6 +16,7 @@ import asyncio
 import json
 import re
 import uuid
+from dataclasses import replace
 from typing import Literal, NamedTuple
 from urllib.parse import quote
 
@@ -351,7 +352,7 @@ async def _resoudre_complet(demande: str | None, usage: str = "rapport") -> "mod
         return resolu
     if resolu.explicite:                    # contrôlée par le garde-fou ci-dessus : respectée telle quelle
         return modeles_externes.ModeleResolu(resolu.nom, modeles_externes.ORIGINE_MATO, explicite=True)
-    return await _auto_local(usage)
+    return replace(await _auto_local(usage), secours=resolu.secours)   # un courrier, lui, n'est jamais relayé
 
 
 async def _auto_local(usage: str = "rapport") -> "modeles_externes.ModeleResolu":
@@ -488,10 +489,11 @@ async def chat(body: ChatRequest, request: Request):
         nb_chars = 0
         morceaux: list[str] = []
         statut = "ok"
+        secours = None
         try:
             # La marque d'envoi GECO s'ouvre DANS le générateur : le corps du flux s'exécute hors du
             # contexte de la route (sans effet pour un modèle MATO).
-            with resolu.sortie("/api/generate/chat"):
+            with resolu.sortie("/api/generate/chat") as secours:
                 async for chunk in OllamaService().chat_stream(messages, model=modele, think=False):
                     nb_chars += len(chunk)
                     if qid and nb_chars <= journal_questions.REPONSE_MAX:
@@ -525,7 +527,8 @@ async def chat(body: ChatRequest, request: Request):
                     "chat", _STATUT_AUDIT_CHAT.get(statut, "info"), cible=modele, duree_ms=duree, auteur=auteur,
                     message=f"Message au chat ({nb_chars} caractères en réponse)",
                     detail=_detail_audit_chat(
-                        modele=modele, mode=mode, geco=resolu.est_geco, consigne=body.consigne_systeme,
+                        modele=modele, mode=mode, geco=resolu.est_geco or bool(secours and secours.utilise),
+                        consigne=body.consigne_systeme,
                         nb_messages=len(body.messages), nb_chars_question=len(derniere),
                         nb_chars_reponse=nb_chars, nb_sources=len(ctx.sources) if ctx.contexte else 0,
                         documentaire=ctx.documentaire, question_id=qid))

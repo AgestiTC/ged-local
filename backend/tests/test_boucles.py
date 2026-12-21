@@ -25,3 +25,8 @@ def test_boucles(texte):
 ])
 def test_paroles_normales(texte):
     assert not en_boucle(texte)
+
+
+def test_points_de_suspension_sans_fin():
+    assert en_boucle("[Participant 1] " + "... " * 200)
+    assert not en_boucle("Euh... oui... enfin... " * 3 + "« Bon ! » — dit-il...")

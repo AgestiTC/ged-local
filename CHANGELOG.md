@@ -6,7 +6,7 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
-## [v1.354.0] — 2026-12-21 — Rangement : le lieu des photos
+## [v1.355.0] — 2026-12-21 — Rangement : le lieu des photos
 
 ### Ajouté
 - **Rangement › Plan › Métadonnées : le lieu des photos.** La commune et le pays viennent, dans l'ordre :
@@ -22,6 +22,33 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 - Les photos déjà lues le sont une seconde fois la nuit suivante : il manquait leur heure de prise de vue.
 - Aucun fichier n'est modifié. Rien à faire après la mise à jour : les lieux arrivent avec la lecture de nuit (02:30), ou
   tout de suite avec « Lire maintenant ».
+
+## [v1.354.0] — 2026-12-21 — Carte de PC-GAME saturée : IA GECO prend la demande
+
+### Ajouté
+- **Relais sur saturation** : quand PC-GAME tourne mais ne peut pas prendre une demande de l'administrateur (discussion,
+  rapport, comparatif, regroupement, présentation, synthèse PLAUD), elle part sur IA GECO au lieu d'échouer. La
+  suivante essaie de nouveau PC-GAME d'abord ; le bouton reste sur IA LOCAL.
+- Une notification le signale (une par heure au plus), et le journal d'activité en garde la raison.
+
+### À savoir
+- **Jamais relayés** : les courriers, les transcriptions, les images, un modèle local choisi à la main, les autres
+  comptes, les traitements de fond.
+- Même interrupteur que la bascule automatique : « Passer automatiquement sur IA GECO quand PC-GAME est arrêté ou
+  saturé ». Rien à régler si un modèle GECO est déjà choisi.
+- Tant que l'AIGUILLEUR ne refuse pas tout de suite une demande qu'il ne peut pas servir, l'attente avant le relais
+  peut aller jusqu'à 5 minutes.
+
+## [v1.353.1] — 2026-12-21 — PLAUD : les textes en boucle d'OpenPlaud se refont
+
+### Corrigé
+- **PLAUD** : une transcription en boucle venue d'**OpenPlaud** n'est plus acceptée. S'il existe une version lisible de
+  Plaud, elle est prise ; sinon la réunion est transcrite ici, à partir du son. Celles déjà enregistrées portent le
+  bouton **Refaire la transcription**, réservé jusqu'ici aux textes faits par Matothèque.
+- **Transcription** (PLAUD et sons de la GED) : un morceau en boucle est repris **minute par minute** avant d'être refusé.
+  Un passage qui résiste devient « [Passage non transcrit…] » ; le texte n'est refusé que si plus de la moitié du
+  morceau est perdue.
+- Une longue suite de « ... ... ... » est reconnue comme une boucle.
 
 ## [v1.353.0] — 2026-12-21 — Rangement : remplir les métadonnées en masse
 

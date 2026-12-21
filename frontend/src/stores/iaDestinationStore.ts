@@ -217,8 +217,8 @@ export const useIaDestinationStore = create<IaDestinationState>()((set, get) => 
         set({ basculeAuto: active, erreur: null })
         await lire()
         return { ok: true, message: active
-          ? 'PC-GAME arrêté ⇒ IA GECO automatiquement.'
-          : "Bascule automatique coupée : PC-GAME arrêté, l'IA restera indisponible." }
+          ? 'PC-GAME arrêté ou saturé ⇒ IA GECO automatiquement.'
+          : "Bascule automatique coupée : PC-GAME arrêté ou saturé, vos demandes attendront." }
       } catch (e) {
         const message = detailServeur(e) ?? "Enregistrement impossible : le serveur n'a pas répondu."
         set({ erreur: message })

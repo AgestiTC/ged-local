@@ -309,6 +309,12 @@ async def _run(job_id: str) -> None:
                 and ctx.parametres.get("origine") == modeles_externes.ORIGINE_GECO):
             with sortie_geco_autorisee(f"job:{ctx.type}"):
                 resultat = await _travailler()
+        elif modeles_externes.secours_du_job(ctx.type, ctx.parametres):
+            from services import geco_secours
+            with geco_secours.ouvrir(f"job:{ctx.type}") as secours:   # carte saturée : relais GECO permis
+                resultat = await _travailler()
+            if secours.utilise and isinstance(resultat, dict):
+                resultat["relais_geco"] = True
         else:
             resultat = await _travailler()
         if ctx.cancelled:

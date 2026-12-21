@@ -109,14 +109,15 @@ def empreinte(f: dict) -> str:
 
 
 def choisir_transcription(detail: dict) -> tuple[str, str, str | None] | None:
-    """(texte, origine, langue) : celle faite par OpenPlaud, sinon celle de Plaud (décision C2)."""
+    """(texte, origine, langue) : celle faite par OpenPlaud, sinon celle de Plaud (décision C2). Un texte en boucle ne
+    compte pas : l'enregistrement est alors transcrit ici, à partir du son."""
     lues = detail.get("transcripts")
     lues = [t for t in lues if isinstance(t, dict)] if isinstance(lues, list) else []
     if isinstance(detail.get("transcript"), dict):
         lues.append(detail["transcript"])
     valables = [(propre(t.get("text")), "plaud" if t.get("source") == "plaud" else "openplaud",
                  propre(t.get("language"), 20) or None) for t in lues]
-    return next(iter(sorted((v for v in valables if v[0]), key=lambda v: v[1] != "openplaud")), None)
+    return next(iter(sorted((v for v in valables if v[0] and not en_boucle(v[0])), key=lambda v: v[1] != "openplaud")), None)
 
 
 def cle_action(texte: str) -> str:
@@ -276,9 +277,9 @@ async def handler_synchro(ctx: JobContext) -> dict:
 # ─── Sans transcription à la source : Voxtral, ou IA GECO ───────────────────────────────────────────────────────
 
 def a_refaire(e: PlaudEnregistrement) -> bool:
-    """Transcription faite ICI et enregistrée en boucle (avant le contrôle du 21/12/2026) : elle peut être refaite.
-    Celle de la source n'est jamais remplacée."""
-    return e.origine_texte in ("voxtral", "geco") and en_boucle(e.transcription)
+    """Transcription en boucle, enregistrée avant le contrôle du 21/12/2026 : elle peut être refaite, même venue de la
+    source. Une transcription lisible de la source, elle, n'est jamais remplacée."""
+    return en_boucle(e.transcription)
 
 
 async def transcrire(eid: uuid.UUID, progres=None, garde_geco: transcription_service.GardeGeco | None = None) -> dict:
