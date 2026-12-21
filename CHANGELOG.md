@@ -6,6 +6,13 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.349.0] — 2026-12-21 — Dossiers : le type « Site »
+
+### Ajouté
+- **Type de ressource « Site »** pour les blogs et sites web : proposé dans le formulaire d'une ressource,
+  reconnu à l'import d'un texte et par le résumé IA. Les fiches « Employer chez soi » l'utilisaient déjà
+  sans qu'il existe dans la liste : elles s'affichaient « site », et le formulaire montrait « Podcast ».
+
 ## [v1.348.1] — 2026-12-21 — Un lien vers l'aide dans le réglage IA GECO
 
 ### Ajouté

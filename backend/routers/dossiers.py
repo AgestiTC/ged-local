@@ -41,7 +41,7 @@ router = APIRouter()
 # Volontairement sans contrainte CHECK en base : ajouter un type ne demande pas de migration.
 TYPES_RESSOURCE = [
     "podcast", "chaine", "video", "documentaire", "emission", "film", "serie",
-    "livre", "bd", "article", "etude", "rapport", "association", "prompt",
+    "livre", "bd", "article", "etude", "rapport", "association", "site", "prompt",
 ]
 
 

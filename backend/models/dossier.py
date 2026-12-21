@@ -82,7 +82,7 @@ class Ressource(Base):
     titre: Mapped[str] = mapped_column(Text, nullable=False)
     auteur: Mapped[str | None] = mapped_column(Text, comment="Auteur, producteur, réalisateur, éditeur")
     # 'podcast' | 'chaine' | 'video' | 'documentaire' | 'emission' | 'film' | 'serie' |
-    # 'livre' | 'bd' | 'article' | 'etude' | 'rapport' | 'association' | 'prompt'
+    # 'livre' | 'bd' | 'article' | 'etude' | 'rapport' | 'association' | 'site' | 'prompt'
     type: Mapped[str] = mapped_column(Text, nullable=False, default="article")
     url: Mapped[str | None] = mapped_column(Text)
     langue: Mapped[str] = mapped_column(Text, nullable=False, default="fr")

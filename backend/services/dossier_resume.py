@@ -30,7 +30,7 @@ _LABELS = {
     "podcast": "podcast", "chaine": "chaîne", "video": "vidéo", "documentaire": "documentaire",
     "emission": "émission", "film": "film", "serie": "série", "livre": "livre", "bd": "BD",
     "article": "article", "etude": "étude", "rapport": "rapport", "association": "association",
-    "prompt": "prompt",
+    "site": "site web", "prompt": "prompt",
 }
 
 
