@@ -1,6 +1,6 @@
 # Plan — Photos : lien vers Synology Photos, et rangement dans les bons dossiers
 
-> **État :** en cours. Recommandations P1 à P6 validées par Thomas le 21/12/2026. Étape 1 livrée en v1.359.0. Fait suite à
+> **État :** en cours. Recommandations P1 à P6 validées par Thomas le 21/12/2026. Étape 1 livrée en v1.359.0, étape 2 en v1.361.0. Fait suite à
 > [plan-metadonnees-en-masse.md](plan-metadonnees-en-masse.md), dont l'étape 7 (renommer les photos) est abandonnée.
 
 ## Cible
@@ -31,6 +31,9 @@ Le nom du fichier est gardé. Une photo déjà dans un de ces trois dossiers **n
 - Un lot ne sait déplacer que **dans un même emplacement**. `homes/Tom/…` → `homes/Tom/Photos` marche déjà ;
   `homes` → `photo` change de partage et reste à coder.
 - `homes/MLB` n'est pas déclaré dans le Rangement, et `svc-rangement` n'a que la lecture sur `photo`.
+- **L'empreinte d'une image cataloguée est celle de son chemin et de sa taille, pas de son contenu** (104 501 images sur
+  116 735 le 21/12) : elle ne trouve pas les doublons. L'étape 2 compare la taille et la seconde de prise de vue ; les étapes 3
+  et 4 doivent comparer les **contenus** avant d'écarter une photo (P6).
 - L'adresse d'une photo précise dans Synology Photos contient un numéro interne que Matothèque ne connaît pas.
 
 ## Décisions — validées le 21/12/2026
@@ -49,8 +52,8 @@ Le nom du fichier est gardé. Une photo déjà dans un de ces trois dossiers **n
 - [x] **1. Le lien** *(21/12/2026, v1.359.0)*. Réglage « Adresse de Synology Photos » (*Paramètres*). « Ouvrir Synology Photos » sur la fiche d'une photo qui
   est dans l'un des trois dossiers, dans la GED quand les résultats contiennent des photos, et dans le cartouche Métadonnées.
   Pas de réglage, pas de lien.
-- [ ] **2. Repérer les photos à ranger.** Dans le Rangement, « Photos hors de Synology Photos » : par dossier, nombre, dates, lieu,
-  doublons. Lecture seule.
+- [x] **2. Repérer les photos à ranger** *(21/12/2026, v1.361.0)*. *Rangement › Photos* : dossier par dossier, nombre, dates, lieux,
+  doublons probables, autres images du dossier. Lecture seule. La liste se remplit avec la lecture de nuit.
 - [ ] **3. Ranger dans son propre dossier.** Pour chaque dossier : *Thomas*, *Marie-Laure*, *Commun* ou *Laisser ici*. Lots
   existants (aperçu, validation, annulation) pour `homes/Tom` et `homes/MLB`.
 - [ ] **4. Ranger vers les photos communes** (d'un partage à l'autre) : copie, contrôle de l'empreinte, puis seulement retrait de

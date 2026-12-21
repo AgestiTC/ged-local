@@ -6,6 +6,24 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.361.0] — 2026-12-21 — Rangement › Photos : les photos qui ne sont pas dans Synology Photos
+
+### Ajouté
+- **Rangement › Photos** (administrateurs) : les photos du NAS rangées ailleurs que dans Synology Photos, dossier par dossier,
+  avec leur nombre, leurs dates, leurs lieux, et les autres images des mêmes dossiers.
+- **Doublons probables** : « Déjà rangées » (la photo est aussi dans Synology Photos) et « En double » (plusieurs exemplaires,
+  aucun dans Synology Photos).
+
+### Refus assumés
+- Lecture seule : rien ne se déplace depuis cet écran (étapes suivantes du plan).
+- Seules les images JPEG et HEIC où un appareil a écrit la date de prise de vue sont listées. Les logos, les scans et les images
+  reçues sont seulement comptés ; les vidéos ne le sont pas.
+- Un doublon est dit « probable » : même taille et même seconde de prise de vue. Les contenus seront comparés avant tout déplacement.
+- Les sauvegardes de téléphone (`MobileBackup`) et les partages `music` et `video` ne sont pas proposés.
+
+### Étapes applicatives
+- Aucune. La liste est vide tant que la lecture de nuit (02:30) n'est pas passée, et se complète en plusieurs nuits.
+
 ## [v1.360.0] — 2026-12-21 — Partages & droits : la cible du NAS et le gabarit du 13/11 (backend)
 
 ### Ajouté

@@ -55,6 +55,7 @@ from routers import (
     huggingface,
     inventaire,
     inventaire_infos,
+    inventaire_photos,
     inventaire_livres,
     inventaire_musique,
     inventaire_plan,
@@ -428,6 +429,7 @@ app.include_router(briefing.router,   prefix=API_PREFIX, tags=["Briefing"])   # 
 app.include_router(inventaire.router, prefix=API_PREFIX, tags=["Inventaire"])
 app.include_router(inventaire_plan.router, prefix=API_PREFIX, tags=["Inventaire"])
 app.include_router(inventaire_infos.router, prefix=API_PREFIX, tags=["Inventaire"])
+app.include_router(inventaire_photos.router, prefix=API_PREFIX, tags=["Inventaire"])
 app.include_router(inventaire_musique.router, prefix=API_PREFIX, tags=["Inventaire"])
 app.include_router(inventaire_livres.router, prefix=API_PREFIX, tags=["Inventaire"])
 app.include_router(inventaire_rangement.router, prefix=API_PREFIX, tags=["Inventaire"])
