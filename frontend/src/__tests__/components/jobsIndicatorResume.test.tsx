@@ -15,6 +15,7 @@ vi.mock('../../components/common/Toast', () => ({
 
 import { createRoot, type Root } from 'react-dom/client'
 import { act } from 'react-dom/test-utils'
+import { MemoryRouter } from 'react-router-dom'
 import { signalerNouveauJob } from '../../stores/jobsStore'
 import JobsIndicator from '../../components/layout/JobsIndicator'
 
@@ -73,6 +74,16 @@ describe('JobsIndicator', () => {
     expect(summary).toHaveBeenCalledTimes(1)
     await act(async () => { signalerNouveauJob() })
     expect(summary).toHaveBeenCalledTimes(2)   // aucun temps ne s'est écoulé
+  })
+
+  it('bandeau rouge : seulement tant que des tâches sont encore en échec', async () => {
+    summary.mockResolvedValue(resume({ echecs_recents: 1 }))
+    await act(async () => { racine.render(<MemoryRouter><JobsIndicator /></MemoryRouter>) })
+    await act(async () => { (hote.querySelector('button') as HTMLElement).click() })
+    expect(hote.textContent).toContain('1 tâche toujours en échec')
+    summary.mockResolvedValue(resume())
+    await act(async () => { await vi.advanceTimersByTimeAsync(2500) })
+    expect(hote.textContent).not.toContain('en échec')
   })
 
   it('le menu montre les 10 tâches récentes renvoyées par le serveur (pas 5)', async () => {

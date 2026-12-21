@@ -1,10 +1,12 @@
 """GET /api/jobs/summary — un seul appel pour le badge « Tâches » (plan cohérence-structure, étape 17).
 Tâches 100 % FICTIVES."""
 
+import uuid
 from datetime import datetime, timedelta, timezone
 
 import pytest
 
+from models.document import Document
 from models.job import Job
 from services.acces import UTILISATEUR, classer
 from test_auth_protection import SYNC, auth_on, client, cookie, creer_session  # noqa: F401 — fixtures
@@ -33,7 +35,7 @@ class TestSummary:
             db_session,
             *[Job(type="analyze", statut="running", started_at=maintenant) for _ in range(2)],
             *[Job(type="analyze", statut="pending") for _ in range(3)],
-            Job(type="rapport", statut="completed", completed_at=maintenant),
+            Job(type="rapport", statut="completed", completed_at=maintenant, parametres={"prompt": "autre rapport"}),
             Job(type="rapport", statut="failed", completed_at=maintenant - timedelta(hours=1)),
             # Échec ancien : hors de la fenêtre des échecs « récents ».
             Job(type="rapport", statut="failed", completed_at=maintenant - timedelta(days=3)),
@@ -87,6 +89,52 @@ class TestSummary:
         # Ordre des routes : /jobs/summary ne doit pas tomber dans /jobs/{job_id} (400 « ID invalide »).
         r = await client.get("/api/jobs/summary")
         assert r.status_code == 200 and "en_cours" in r.json()
+
+
+def _job(statut, heures, type_="remarkable_transcription", document_id=None, **parametres):
+    return Job(type=type_, statut=statut, document_id=document_id, parametres=parametres or None,
+               completed_at=datetime.now(timezone.utc) - timedelta(hours=heures))
+
+
+class TestEchecsRecents:
+    """Le bandeau compte les travaux ENCORE en échec, pas les essais ratés (21/12/2026 : 45 pour une note)."""
+
+    async def _compte(self, client, db, *jobs):
+        await _ajouter(db, *jobs)
+        return (await client.get("/api/jobs/summary")).json()["echecs_recents"]
+
+    @pytest.mark.asyncio
+    async def test_un_meme_travail_relance_compte_une_fois(self, client, db_session):
+        jobs = [_job("failed", h, note_id="n1", correlation_id=f"c{h}") for h in range(1, 6)]
+        assert await self._compte(client, db_session, *jobs, _job("failed", 2, note_id="n2")) == 2
+
+    @pytest.mark.asyncio
+    async def test_reussi_depuis_ne_compte_plus(self, client, db_session):
+        assert await self._compte(client, db_session, _job("failed", 3, note_id="n1", correlation_id="a"),
+                                  _job("completed", 1, note_id="n1", correlation_id="b")) == 0
+
+    @pytest.mark.asyncio
+    async def test_reussite_anterieure_ou_d_un_autre_objet_ne_repare_rien(self, client, db_session):
+        assert await self._compte(client, db_session, _job("completed", 5, note_id="n1"),
+                                  _job("failed", 3, note_id="n1"), _job("completed", 1, note_id="n2")) == 1
+
+    @pytest.mark.asyncio
+    async def test_lecture_directe_repare_l_echec_du_lot(self, client, db_session):
+        assert await self._compte(client, db_session, _job("failed", 3, note_id="n1"),
+                                  _job("completed", 1, "remarkable_lecture_directe", note_id="n1")) == 0
+
+    @pytest.mark.asyncio
+    async def test_documents(self, client, db_session):
+        repare, casse = uuid.uuid4(), uuid.uuid4()
+        db_session.add_all([Document(id=i, chemin=f"/fictif/{i}", nom=f"{i}.pdf", extension="pdf", hash_sha256=str(i))
+                            for i in (repare, casse)])
+        await db_session.commit()
+        assert await self._compte(
+            client, db_session,
+            _job("failed", 4, "ia_enrich", repare), _job("completed", 1, "ia_enrich", repare),
+            _job("failed", 4, "ia_enrich", casse, origine="lot"), _job("failed", 2, "ia_enrich", casse),
+            _job("completed", 1, "ia_embed", casse),   # un autre travail sur le même document
+        ) == 1
 
 
 class TestAcces:
