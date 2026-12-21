@@ -164,6 +164,17 @@ Rien n'est appliqué par Matothèque : la sortie est une **feuille de route DSM*
   produisent seules : retrait des 6 `everyone` de `docker`, `grp-famille` à la place des ACE `Tom`/`MLB`
   de `Partage-Nas-Mato`, `netsight`/`ServiceHA` hors `administrators` à confirmer ; un faux modèle qui
   invente le compte `bob` voit sa ligne rejetée ; un appel avec le bouton IA GECO reste local.
+- **État au 21/12/2026 : CODÉE** (`services/partages/{regles,proposer,taches}.py`, prompt `rangement.arborescence`,
+  route `POST /api/rangement/partages/proposer`, 9 tests sur le jeu de NetSight `nas_mato_audit_2026_11.json`, copié
+  dans `backend/tests/donnees/`). L'acceptation est vérifiée point par point. Écarts, assumés : les règles **ne
+  touchent pas non plus une proposition du gabarit** (le plan étudié vaut mieux qu'une règle générique), sauf R7 qui
+  remplit une description vide ; leurs propositions sont **recalculées à chaque passage** (ce que le relevé ne justifie
+  plus disparaît) ; l'usage déclaré est `analyse` (le modèle est celui de `classement_plan`) plutôt qu'un usage de fond
+  nouveau, car la tâche est un clic — le « local seulement » tient par construction : le modèle demandé n'est jamais lu,
+  et le worker n'ouvre GECO qu'aux types de tâches de sa liste ; `connexion_interdite` **n'est pas** un critère de
+  compte de service (Tom et MLB l'ont aussi sur le NAS MATO) : ce sont les comptes du plan et les motifs de nom ; la
+  catégorie GED dominante par dossier n'est pas donnée à l'IA (la Carte donne déjà les grands dossiers) ; une carte
+  occupée rend la tâche « partielle » (règles gardées, message à l'écran) plutôt qu'en échec.
 
 ### Étape 5 — Écran Rangement › « Partages & droits » *(frontend)*
 

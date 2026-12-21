@@ -6,6 +6,36 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.361.0] — 2026-12-21 — Partages & droits : « Proposer », les règles puis l'IA locale (backend)
+
+### Ajouté
+- **Sept règles sur le relevé NetSight**, appliquées avant toute IA : une ACE nominative devient un groupe de rôle
+  (R1) ; `everyone` est retiré et le groupe de rôle proposé à sa place (R2) ; les comptes de service vont dans
+  `grp-services` (R3) ; `administrators` revient à `tclement` seul, sauf exception validée (R4) ; un partage sans préfixe de
+  domaine reçoit son nouveau nom, celui du plan quand il y est (R5) ; un lecteur réseau sur `homes` est retiré (R6) ; un
+  partage sans description en reçoit une d'après ses grands dossiers, lus dans la Carte (R7). Sur le relevé du NAS MATO :
+  les 6 `everyone` de `docker` retirés, `grp-famille` à la place des ACE Tom / MLB de `Partage-Nas-Mato`, `netsight` et
+  `ServiceHA` sortis de `administrators`, à confirmer.
+- **L'IA locale ensuite**, sur demande (« Proposer ») : elle reçoit le relevé, les grands dossiers, les personnes et leur compte
+  DSM, et les lignes déjà décidées ; elle rend partages, groupes, droits et lecteurs avec raison et confiance. **Toute ligne
+  qui cite un compte, un groupe ou un partage absent du relevé est rejetée** (les rejets sont gardés, avec leur raison).
+- **Une tâche du worker**, lancée par `POST /api/rangement/partages/proposer` (`ia=false` : règles seules, sans GPU, tout de
+  suite). Les règles sont écrites avant l'appel à l'IA : carte graphique occupée, la tâche se termine « partielle » et le dit.
+  Une demande du même type encore en attente n'est pas doublée.
+- `GET /api/rangement/partages` montre la tâche en cours et la dernière terminée (`proposition`).
+
+### Refus assumés
+- **Jamais GECO** : la proposition passe par le modèle local de l'usage `classement_plan`, quel que soit le bouton de l'en-tête.
+- **Jamais la nuit, jamais sans clic** : aucune planification ; seule la route « Proposer » enfile la tâche.
+- Les règles et l'IA **ne touchent ni une ligne validée, refusée ou corrigée à la main, ni une proposition du gabarit** (le plan
+  étudié vaut mieux qu'une règle générique) ; leurs propres propositions sont recalculées à chaque passage, et celles que le
+  relevé ne justifie plus disparaissent.
+- Pas d'écran encore (étape 5).
+
+### Étapes applicatives
+- Avoir un relevé NetSight (Paramètres › Intégrations › NetSight (MATO) › Relever maintenant, ou déposer un relevé JSON) ; sans
+  relevé, « Proposer » répond 409.
+
 ## [v1.360.0] — 2026-12-21 — Partages & droits : la cible du NAS et le gabarit du 13/11 (backend)
 
 ### Ajouté
