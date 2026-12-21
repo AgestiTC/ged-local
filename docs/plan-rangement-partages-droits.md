@@ -88,8 +88,10 @@ Rien n'est appliqué par Matothèque : la sortie est une **feuille de route DSM*
 - **État au 21/12/2026 : CODÉE** dans NetSight (branche `feature/droits-nas`, commit `4054eaf`,
   `src/api/lecture_matotheque.py`, 22 tests sur le jeu réel, carte « Lecture par Matothèque » dans
   Paramètres › Intégrations avec choix du site). La clé est **liée à un site** (`matotheque_lecture_site`).
-  Reste : fusion dans `develop`, puis `develop → main` + tag + promotion **sur demande de Thomas**
-  (règle du dépôt NetSight) ; puis générer la clé pour le site MATO dans NetSight prod.
+  **21/12 (soir)** : fusionnée dans `develop` (c223475), `develop → main` (4ad7bd8) et **tag `v0.4.217`**
+  poussé sur demande de Thomas ; la CI construit les images, la promotion suit quand elle est verte.
+  Reste côté Thomas : NetSight › Paramètres › Intégrations › *Lecture par Matothèque* › site MATO ›
+  **Générer la clé**, et noter le numéro du site affiché à côté.
 - **Hors périmètre** : écriture vers DSM, lecture des sous-dossiers, lecteurs réseau.
 
 ### Étape 2 — Matothèque : connecteur NetSight et relevé *(backend)*
@@ -107,6 +109,15 @@ Rien n'est appliqué par Matothèque : la sortie est une **feuille de route DSM*
   Oublier, « Relever maintenant », date du dernier relevé.
 - **Acceptation** : contre un faux NetSight, Tester → ok ; relevé stocké ; mauvaise clé → « refuse » ;
   URL hors LAN → 422 ; la clé n'apparaît dans aucun journal ni aucune réponse.
+- **État au 21/12/2026 : CODÉE** (`backend/models/netsight.py`, `services/netsight/{client,reglages,releves}.py`,
+  `routers/netsight.py`, 15 tests contre un faux NetSight ; `components/settings/NetsightReglages.tsx`, 6 tests).
+  Écarts au plan, assumés : une adresse hors LAN rend **400** (comme PLAUD et lycostorrent, pas 422) ; un état
+  **`sans_cle`** distingue « NetSight n'a pas généré de clé » (503 côté NetSight) de « clé refusée » (403) ; un
+  relevé **identique au précédent n'est pas réécrit** (empreinte SHA-256 du JSON canonique, `nouveau: false`) ;
+  `GET /api/netsight/releves` et `/releves/{id}/donnees` donnent l'historique, que l'étape 3 lira. Le bouton
+  « Déposer un relevé JSON » (repli D1) marche sans aucun réglage NetSight.
+  **Réglage à saisir par Thomas** : Paramètres › Intégrations › NetSight (MATO) : adresse `http://192.168.42.83:8095`,
+  numéro du site MATO et la clé générée dans NetSight (voir étape 1).
 
 ### Étape 3 — Modèle de la cible et gabarit du 13/11 *(backend)*
 

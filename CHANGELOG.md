@@ -6,6 +6,32 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.357.0] — 2026-12-21 — Partages & droits : Matothèque lit les comptes et droits du NAS dans NetSight
+
+### Ajouté
+- **Paramètres › Intégrations › NetSight (MATO) — comptes et droits du NAS** : l'adresse du serveur NetSight sur le
+  réseau local, le numéro du site dont le NAS est lu, et la clé de lecture générée dans NetSight pour Matothèque
+  (chiffrée en base, jamais réaffichée). Boutons **Tester**, **Relever maintenant**, **Oublier**.
+- **Le relevé** (comptes, groupes avec leurs membres, partages avec leurs droits de racine, diagnostic NetSight) est
+  gardé entier ; un relevé identique au précédent n'est pas réécrit. L'écran montre le dernier : date du relevé par le
+  proxy, nombre de comptes, de groupes, de partages, alertes du diagnostic. C'est la matière des étapes suivantes du plan
+  *Partages & droits* (arborescence proposée, lecteurs réseau, droits par groupe).
+- **Déposer un relevé JSON** : quand NetSight est arrêté, le fichier téléchargé depuis sa route `export-droits` se
+  dépose ici ; il est vérifié (schéma 1) avant d'être gardé.
+
+### Refus assumés
+- **Matothèque ne lit jamais DSM elle-même**, et n'écrit jamais dans NetSight : la lecture passe par une clé dédiée,
+  liée à un seul site, qui n'ouvre aucune autre route de NetSight.
+- La clé ne part qu'à l'adresse saisie avec elle : changer d'adresse oblige à la ressaisir. Une adresse publique est refusée.
+
+### Étapes applicatives
+- Dans **NetSight** (≥ 0.4.217) › Paramètres › Intégrations › *Lecture par Matothèque* : choisir le site MATO et **Générer**
+  la clé ; noter le numéro du site affiché à côté.
+- Dans **Matothèque** › Paramètres › Intégrations › NetSight (MATO) : adresse `http://192.168.42.83:8095`, numéro du
+  site, clé, **Enregistrer** (l'essai de connexion suit), puis **Relever maintenant**.
+
+---
+
 ## [v1.356.0] — 2026-12-21 — GED : retrouver les photos par année et par lieu
 
 ### Ajouté
