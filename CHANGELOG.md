@@ -6,6 +6,12 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.356.1] — 2026-12-21 — Aide : retrouver ses photos par date et par lieu
+
+### Ajouté
+- **Page d'aide « Retrouver ses photos par date et par lieu »** dans le wiki (*Matothèque › Utilisation*) : filtrer, valider,
+  remplir un dossier entier, annuler. Le cartouche « Métadonnées » du Rangement y mène (« Comment ça marche ? »).
+
 ## [v1.356.0] — 2026-12-21 — GED : retrouver les photos par année et par lieu
 
 ### Ajouté

@@ -1,7 +1,7 @@
 # Plan — Rangement : cartouche « Métadonnées », remplir en masse (années, lieux…)
 
 > **État :** en cours. Décisions D1 à D6 validées par Thomas le 21/12/2026 (recommandations gardées). Étapes 1 et 2
-> livrées en v1.351.1, étape 3 en v1.352.0, étape 4 en v1.353.0, étape 5 en v1.355.0, étape 6 en v1.356.0.
+> livrées en v1.351.1, étape 3 en v1.352.0, étape 4 en v1.353.0, étape 5 en v1.355.0, étape 6 en v1.356.0, étape 8 en v1.356.1. Reste l'étape 7.
 
 ## Cible
 
@@ -126,7 +126,9 @@ Chaque étape est livrable seule.
   - 150 000 photos fictives : filtres comptés en 90 ms, liste filtrée en moins de 40 ms, recherche inchangée (environ 100 ms).
 - [ ] **7. Noms des photos (si D5).** Propositions dans le Plan ; la règle « Photos » de *Paramètres › Rangement* existe
   déjà, éteinte. La fiche suit son fichier (`suivre_fiche`).
-- [ ] **8. Aide.** Page wiki, CHANGELOG, ROADMAP.
+- [x] **8. Aide** *(21/12/2026, v1.356.1)*. Page « Retrouver ses photos par date et par lieu » (`docs/aide/photos-dates-lieux.md`),
+  ouverte depuis le cartouche ; pages « Comment Matothèque range vos disques » et « Recherche & GED » complétées.
+  À compléter si l'étape 7 se fait.
 
 ## Garde-fous
 

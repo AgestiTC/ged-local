@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import MetadonneesCartouche, { totaux, valeurGroupe } from '../../components/rangement/MetadonneesCartouche'
 import { phraseCompte } from '../../components/rangement/RemplirEnMasse'
 import { dateLisible, dateSaisie, etatLisible, liste, valeurLisible } from '../../components/rangement/infosTexte'
+import { useAuthStore } from '../../stores/authStore'
 import { infosApi, type EtatInfos, type GroupeInfos } from '../../api/infosFichiers'
 
 vi.unmock('react')
@@ -233,5 +234,17 @@ describe('cartouche', () => {
     api.lire.mockRejectedValue(new Error('x'))
     await rendre()
     expect(conteneur.querySelector('[role=alert]')).toBeTruthy()
+  })
+})
+
+describe('aide', () => {
+  afterEach(() => act(() => { useAuthStore.setState({ wikiUrl: null }) }))
+  it('« Comment ça marche ? » mène à la page du wiki, et disparaît sans wiki réglé', async () => {
+    const lien = () => [...conteneur.querySelectorAll('a')].find(a => a.textContent === 'Comment ça marche ?')
+    await rendre()
+    expect(lien()).toBeUndefined()
+    useAuthStore.setState({ wikiUrl: 'https://wiki.test/' })   // le store simulé ne prévient pas : nouveau rendu
+    await rendre('2019')
+    expect(decodeURIComponent(lien()!.href)).toBe('https://wiki.test/search?term="Retrouver ses photos par date et par lieu"')
   })
 })

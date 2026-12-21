@@ -127,6 +127,11 @@ rangent comme le reste (lot annulable). Conseil : en valider un ou deux, ranger,
   restent.
 - Le format (avec tirets, ou avec espaces et accents) se choisit dans **Paramètres › Rangement › Documents**.
 
+### La date et le lieu des photos
+
+Le cartouche **Métadonnées**, sous « Limiter au dossier », sert à valider ou à remplir la date, le lieu et l'évènement
+d'un dossier entier. Il ne déplace et ne modifie aucun fichier. Voir la page « Retrouver ses photos par date et par lieu ».
+
 ## 3. Ranger par lots
 
 Sous le plan, **Ranger ce qui est validé** :

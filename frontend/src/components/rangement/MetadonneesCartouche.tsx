@@ -12,6 +12,11 @@ import { confirmerTexte } from '../common/Confirmation'
 import { useToast } from '../common/Toast'
 import { dateLisible, LIBELLES, nombre as n } from './infosTexte'
 import RemplirEnMasse from './RemplirEnMasse'
+import { useAuthStore } from '../../stores/authStore'
+import { lienAideWiki } from '../../utils/aideWiki'
+
+// Titre EXACT de la page d'aide du wiki (texte source : docs/aide/photos-dates-lieux.md).
+const PAGE_AIDE = 'Retrouver ses photos par date et par lieu'
 
 const CHAMPS: ChampInfos[] = ['date', 'lieu', 'evenement']
 const SOURCES: Record<string, string> = {
@@ -40,6 +45,7 @@ const vert = 'flex items-center gap-1 text-xs px-2 py-1 bg-green-600 text-white 
 
 export default function MetadonneesCartouche({ emplacementId, dossier }: { emplacementId: number; dossier: string }) {
   const toast = useToast()
+  const aide = lienAideWiki(useAuthStore(s => s.wikiUrl), PAGE_AIDE)
   const [etat, setEtat] = useState<EtatInfos | null>(null)
   const [erreur, setErreur] = useState<string | null>(null)
   const [occupe, setOccupe] = useState(false)
@@ -114,7 +120,8 @@ export default function MetadonneesCartouche({ emplacementId, dossier }: { empla
         <span className="text-xs text-gray-500">{n(etat.photos.total)} photo(s) · {n(etat.documents.total)} document(s)</span>
       </div>
       <p className="text-xs text-gray-500">La date de l'appareil photo et la commune de sa position GPS sont retenues d'office ; ce qui vient d'un nom,
-        d'un texte ou des photos voisines se valide. Tes fichiers ne sont pas modifiés.</p>
+        d'un texte ou des photos voisines se valide. Tes fichiers ne sont pas modifiés.
+        {aide && <>{' '}<a href={aide} target="_blank" rel="noopener noreferrer" className="text-blue-600 underline">Comment ça marche ?</a></>}</p>
 
       {/* Écran étroit : cinq colonnes égales, les boutons passent dessous (sinon ils sortent de l'écran). */}
       <div className="overflow-x-auto">
