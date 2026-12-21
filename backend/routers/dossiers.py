@@ -353,12 +353,12 @@ async def episodes_ressource(rid: str, db: AsyncSession = Depends(get_db)) -> di
             detail="Cette ressource n'a pas d'URL de flux. Renseigne-la pour lister ses épisodes.",
         )
 
-    from services.rss_service import fetch_flux
+    from services.rss_service import MAX_EPISODES, fetch_flux
     try:
         # Tout le catalogue, pas les 40 derniers : l'utilisateur peut vouloir reprendre une
         # émission depuis le début, et un tri « du plus ancien » appliqué à un extrait des
         # plus récents donnerait un ordre juste sur une sélection fausse.
-        titre_flux, items = await fetch_flux(r.flux_url, max_items=500)
+        titre_flux, items = await fetch_flux(r.flux_url, max_items=MAX_EPISODES)
     except Exception as e:  # noqa: BLE001 — flux mort, DNS, format illisible : tout se dit pareil
         raise HTTPException(status_code=502, detail=f"Flux injoignable ou illisible : {e}")
 

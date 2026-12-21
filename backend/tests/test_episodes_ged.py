@@ -108,6 +108,24 @@ async def test_une_adresse_interne_est_refusee(db_session, fabrique):
     assert res["lus"] == 0 and len(res["erreurs"]) == 1
 
 
+@pytest.mark.asyncio
+async def test_la_releve_garde_tout_un_long_catalogue(db_session, fabrique):
+    """La relève demande le même plafond que l'écran d'un podcast, et garde plus de 500 épisodes."""
+    from services import rss_service
+    d, nid, _mere = await _dossier(db_session)
+    demandes = []
+
+    async def faux_fetch(url, max_items):
+        demandes.append(max_items)
+        if "mere" in url:
+            raise RuntimeError("flux injoignable")
+        return "Le Nid", [_item(f"e{i:04d}", f"Épisode {i}") for i in range(1206)][:max_items]
+
+    res = await episodes_ged.lire_flux_dossier(d.id, fabrique, fetch=faux_fetch)
+    assert set(demandes) == {rss_service.MAX_EPISODES} and rss_service.MAX_EPISODES >= 5000
+    assert res["nouveaux"] == 1206
+
+
 # ── Indexer par lots ───────────────────────────────────────────────────────────────────────────
 
 async def _avec_episodes(db, n=30):
