@@ -47,6 +47,7 @@ GPU_TYPES: frozenset[str] = frozenset({
     "remarkable_transcription", "remarkable_lecture_directe",   # écriture manuscrite lue par la vision locale
     "remarkable_correction",
     "remarkable_relecture",   # pages lues contrôlées par un second modèle local (« à vérifier ») : un lot de fond
+    "plaud_synthese",      # synthèse d'une réunion enregistrée, demandée à l'écran
     "mail_pj", "mail_pj_direct",   # rangement des pièces jointes proposé par l'IA locale (plan mails-tri-pj, M5)
 })
 # `indexation` et `index_connector` ne sont PLUS des tâches GPU (étape 3 du plan lots IA) : depuis que
@@ -119,6 +120,7 @@ INTERACTIF_TYPES: frozenset[str] = frozenset({
     "dossier_indexer",           # « Indexer ce dossier » : quelques dizaines de textes courts, attendus à l'écran
     "mail_pj_direct", "mail_pj_ranger",   # « Reproposer » / « Ranger » une pièce jointe de mail (M5)
     "remarkable_lecture_directe", "remarkable_correction", "remarkable_envoi",   # « Lire maintenant » / « Proposer une correction » / « Envoyer »
+    "plaud_synthese",            # « Créer la synthèse » d'un enregistrement
     "extraction",                # fichier déposé / « Relancer » : l'utilisateur attend sa fiche
 })
 

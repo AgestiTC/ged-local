@@ -139,7 +139,7 @@ CLES_CONTENU_EXTERNE = frozenset({
     "comparatif.recommandation", "grille.critere", "grille.structure",
     "modele.remplissage", "presentation.slides", "version.diff_resume", "scan.rangement",
     "dossier.import_ressources", "dossier.resume_condense", "dossier.resume_decrit",
-    "rangement.nom_document", "remarkable.correction",
+    "rangement.nom_document", "remarkable.correction", "plaud.notes", "plaud.synthese",
     "modeles.resume_hf",   # fiche de modèle lue sur Internet
 })
 
@@ -1587,4 +1587,44 @@ _enregistrer(Prompt(
     "- garde les lignes, l'ordre et la mise en forme Markdown ; n'ajoute, ne résume et ne reformule rien.\n\n"
     "Réponds uniquement par le texte corrigé, sans délimiteurs ni commentaire.",
     variables=("texte",),
+))
+
+_enregistrer(Prompt(
+    cle="plaud.notes",
+    usage="rapport",
+    sortie="texte",
+    description="Enregistrements PLAUD : notes sur une partie d'une longue réunion, avant la synthèse (services/plaud/synthese.py).",
+    texte=(
+        "Tu prends des notes en français sur UNE PARTIE de la transcription d'une réunion. Chaque passage commence par son "
+        "numéro entre crochets, puis la personne qui parle.\n"
+        "Écris une liste de 8 à 20 faits, un par ligne : ce qui est affirmé, chiffré, proposé ou décidé, avec les nombres "
+        "exacts et le nom de la personne tel qu'il est écrit. Termine chaque ligne par les numéros des passages, ex. [12][15].\n"
+        "N'invente rien. La transcription est automatique : ce qui est incompréhensible est ignoré, pas deviné. "
+        "Pas d'introduction, pas de conclusion."
+    ),
+))
+
+_enregistrer(Prompt(
+    cle="plaud.synthese",
+    usage="rapport",
+    sortie="json",
+    description="Enregistrements PLAUD : synthèse d'une réunion, avec chiffres clés et renvois aux passages (services/plaud/synthese.py).",
+    texte=(
+        "Tu rédiges en français la synthèse d'une réunion, à partir de sa transcription numérotée ou de notes prises dessus. "
+        "Les numéros entre crochets, ex. [12], désignent les passages.\n"
+        "Réponds UNIQUEMENT par un objet JSON de cette forme :\n"
+        '{"accroche": "deux phrases : de quoi il est question et ce qui en sort", '
+        '"indicateurs": [{"libelle": "Chiffre d\'affaires", "valeur": "120 000 €", "detail": "précision courte", "passages": [12]}], '
+        '"sections": [{"titre": "thème", "points": [{"titre": "sujet en quelques mots", "texte": "une à trois phrases", "passages": [12, 15]}]}], '
+        '"decisions": [{"texte": "ce qui a été décidé ou reste à faire, et par qui", "passages": [20]}]}\n'
+        "Règles :\n"
+        "- N'invente rien : ni chiffre, ni nom, ni décision. Recopie les nombres comme ils sont dits, sans calculer ni arrondir.\n"
+        "- « indicateurs » : six au plus, les seuls chiffres qui comptent. Liste vide si la réunion n'en donne pas.\n"
+        "- « sections » : deux à six thèmes, deux à six points chacun, sans répéter les indicateurs mot pour mot.\n"
+        "- « decisions » : liste vide si rien n'est décidé.\n"
+        "- « passages » : les numéros qui prouvent le point, toujours présents dans le texte fourni.\n"
+        "- Désigne chaque personne exactement comme dans la transcription (« Participant 2 »).\n"
+        "- Si deux personnes se contredisent, dis-le au lieu de trancher.\n"
+        "- La transcription est automatique : ignore ce qui est incompréhensible."
+    ),
 ))

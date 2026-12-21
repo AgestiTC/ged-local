@@ -52,6 +52,10 @@ class PlaudEnregistrement(Base):
     origine_texte: Mapped[str | None] = mapped_column(Text, comment="openplaud | plaud | voxtral | geco")
     langue: Mapped[str | None] = mapped_column(Text)
     resume: Mapped[str | None] = mapped_column(Text)
+    # Noms donnés aux interlocuteurs : {étiquette de la transcription: nom}. La transcription, elle, ne change pas.
+    locuteurs: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict, server_default="{}")
+    # Synthèse de l'IA (services/plaud/synthese.py), avec l'empreinte du texte lu. `none_as_null` : NULL, pas « null ».
+    synthese: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True))
     points_cles: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
     tentatives: Mapped[int] = mapped_column(Integer, nullable=False, default=0, comment="essais de transcription ratés")
     prochain_essai: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
