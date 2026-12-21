@@ -6,6 +6,17 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.353.1] — 2026-12-21 — PLAUD : les textes en boucle d'OpenPlaud se refont
+
+### Corrigé
+- **PLAUD** : une transcription en boucle venue d'**OpenPlaud** n'est plus acceptée. S'il existe une version lisible de
+  Plaud, elle est prise ; sinon la réunion est transcrite ici, à partir du son. Celles déjà enregistrées portent le
+  bouton **Refaire la transcription**, réservé jusqu'ici aux textes faits par Matothèque.
+- **Transcription** (PLAUD et sons de la GED) : un morceau en boucle est repris **minute par minute** avant d'être refusé.
+  Un passage qui résiste devient « [Passage non transcrit…] » ; le texte n'est refusé que si plus de la moitié du
+  morceau est perdue.
+- Une longue suite de « ... ... ... » est reconnue comme une boucle.
+
 ## [v1.353.0] — 2026-12-21 — Rangement : remplir les métadonnées en masse
 
 ### Ajouté

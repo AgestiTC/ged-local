@@ -346,8 +346,8 @@ async def test_en_boucle_signalee_tout_de_suite_sans_nouvel_essai(base, faux, mo
     assert e.statut == "erreur" and e.tentatives == 1 and "partie 4 sur 9" in e.erreur and e.transcription is None
 
 
-@pytest.mark.parametrize("origine,refaite", [("voxtral", True), ("geco", True), ("openplaud", False)])
-async def test_ancienne_transcription_en_boucle_se_refait_sans_perdre_le_texte(base, client, faux, monkeypatch, origine, refaite):
+@pytest.mark.parametrize("origine", ["voxtral", "geco", "openplaud", "plaud"])
+async def test_ancienne_transcription_en_boucle_se_refait_sans_perdre_le_texte(base, client, faux, monkeypatch, origine):
     faux.poser("r1", texte=None, resume=False)
     await _synchro(base)
     e = await _un(base)
@@ -356,10 +356,8 @@ async def test_ancienne_transcription_en_boucle_se_refait_sans_perdre_le_texte(b
     await base.commit()
     monkeypatch.setattr(transcription_service, "is_enabled", lambda: True)
     url = f"/api/plaud/enregistrements/{e.id}"
-    assert (await client.get(url)).json()["transcription_en_boucle"] is refaite
-    assert (await client.post(f"{url}/transcrire")).status_code == (202 if refaite else 409)
-    if not refaite:
-        return
+    assert (await client.get(url)).json()["transcription_en_boucle"] is True
+    assert (await client.post(f"{url}/transcrire")).status_code == 202
     assert (await _un(base)).statut == "transcrit"            # le planificateur ne la reprendra pas de lui-même
     rendu = {"texte": ""}
 
@@ -378,6 +376,22 @@ async def test_ancienne_transcription_en_boucle_se_refait_sans_perdre_le_texte(b
     e = await _un(base)
     assert e.transcription == rendu["texte"] and e.erreur is None and e.locuteurs == {}
     assert (await client.get(url)).json()["transcription_en_boucle"] is False
+
+
+async def test_texte_en_boucle_de_la_source_jamais_pris(base, faux):
+    """OpenPlaud a rendu deux réunions en boucle (21/12/2026) : on transcrit le son, et ce texte ne revient pas."""
+    assert taches.choisir_transcription({"transcripts": [{"source": "riffado", "text": BOUCLE},
+                                                         {"source": "plaud", "text": "Le budget est voté."}]})[1] == "plaud"
+    faux.poser("r1", texte=BOUCLE, resume=False)
+    await _synchro(base)
+    e = await _un(base)
+    assert e.statut == "a_transcrire" and e.transcription is None
+    e.transcription, e.origine_texte, e.statut = "Le budget est voté.", "voxtral", "transcrit"
+    await base.commit()
+    async with openplaud.ClientPlaud(URL, CLE) as p:
+        assert await taches.relire(base, p, e.id)
+    e = await _un(base)
+    assert e.transcription == "Le budget est voté." and e.origine_texte == "voxtral" and e.statut == "transcrit"
 
 
 # ─── Tâche et planificateur ─────────────────────────────────────────────────────────────────────────

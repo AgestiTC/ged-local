@@ -140,6 +140,26 @@ async def test_part_en_boucle_refusee_sans_envoyer_la_suite(tmp_path, serveur, m
     assert len(recues) == 2 and "voilà" not in str(e.value)   # le texte entendu ne va pas dans les journaux
 
 
+@pytest.mark.parametrize("mauvais,attendu", [
+    ({1, 3, 4}, "partie 2\n\n[perdu]\n\npartie 5\n\npartie 6\n\npartie 7"),   # part 1 en boucle, puis 2 morceaux sur 5
+    ({1, 2, 3, 4}, None),                                                    # plus de la moitié : refusée
+])
+async def test_part_en_boucle_reprise_par_morceaux_courts(tmp_path, serveur, monkeypatch, mauvais, attendu):
+    recues, regles, _ = serveur
+    regles["reponse"] = lambda n: httpx.Response(200, json={"text": "et voilà " * 200 if n in mauvais else f"partie {n}"})
+    monkeypatch.setattr(transcription_service, "PART_S", 25)
+    monkeypatch.setattr(transcription_service, "PART_REPRISE_S", 5)
+    monkeypatch.setattr(transcription_service, "PASSAGE_PERDU", "[perdu]")
+    f = tmp_path / "son.mp3"
+    f.write_bytes(_ogg(50))
+    if attendu is None:
+        with pytest.raises(transcription_service.TranscriptionEnBoucle, match="partie 1 sur 2"):
+            await transcription_service.transcribe(f)
+        assert len(recues) == 4
+    else:
+        assert await transcription_service.transcribe(f) == attendu
+
+
 async def test_long_enregistrement_transcrit_par_parts_dans_l_ordre(tmp_path, serveur, monkeypatch):
     recues, _, _ = serveur
     monkeypatch.setattr(transcription_service, "PART_S", 10)

@@ -13,10 +13,15 @@ REPETITIONS_MIN = 10
 MOTS_MIN = 60
 
 _MOT = re.compile(r"\w+")
+# « ... ... ... » : la même panne, sans un seul mot.
+_PONCTUATION = re.compile(r"(?:[^\w\s]\s*){%d}" % (3 * MOTS_MIN))
 
 
 def en_boucle(texte: str | None) -> bool:
-    """Un même passage de 1 à `PASSAGE_MAX` mots se répète-t-il sans interruption ? Casse et ponctuation ignorées."""
+    """Un même passage de 1 à `PASSAGE_MAX` mots se répète-t-il sans interruption ? Casse et ponctuation ignorées ;
+    une longue suite de ponctuation seule compte aussi."""
+    if _PONCTUATION.search(texte or ""):
+        return True
     mots = _MOT.findall((texte or "").lower())
     for pas in range(1, PASSAGE_MAX + 1):
         seuil = max(MOTS_MIN, pas * REPETITIONS_MIN) - pas   # mots égaux à celui d'avant : le premier passage n'en est pas
