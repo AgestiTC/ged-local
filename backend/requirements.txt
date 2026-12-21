@@ -36,6 +36,7 @@ nh3==0.3.8                      # Assainissement du HTML issu du Markdown avant 
 pymupdf==1.26.7                  # Rastérisation PDF → image (OCR des PDF scannés via vision)
 
 # --- Utilitaires ---
+pillow==13.0.0                  # EXIF des photos (services/rangement/entete_photo.py) — venait déjà avec WeasyPrint et python-pptx
 python-magic==0.4.27             # Détection type MIME
 aiofiles==23.2.1                 # I/O fichiers async
 tenacity==8.3.0                  # Retry avec backoff

@@ -1,7 +1,7 @@
 # Plan — Rangement : cartouche « Métadonnées », remplir en masse (années, lieux…)
 
-> **État :** en cours. Décisions D1 à D6 validées par Thomas le 21/12/2026 (recommandations gardées). Étape 1 codée,
-> pas encore en prod.
+> **État :** en cours. Décisions D1 à D6 validées par Thomas le 21/12/2026 (recommandations gardées). Étapes 1 et 2
+> livrées en v1.351.0.
 
 ## Cible
 
@@ -81,11 +81,14 @@ Chaque étape est livrable seule.
   **Essai des règles sur les 112 537 JPEG et HEIC de la prod** (lecture seule, rien d'écrit) : date posée pour 4 080,
   proposée pour 54 334 (nom 22 511, dossier 31 823), à vérifier pour 168, inconnue pour 53 955. Évènement proposé pour
   19 677 photos, 403 noms différents.
-- [ ] **2. Lire les photos.** Les 12 100 déjà lues : depuis `tika_metadata`, sans toucher au NAS. Les autres : tâche de
-  nuit qui ne lit que le **début** du fichier par SMB (`session.lire(chemin, début, taille)` existe déjà pour les copies).
-  À 256 Ko par photo, environ 27 Go pour les JPEG et HEIC, étalés sur plusieurs nuits. Ni Tika, ni IA, ni GPU. Le HEIC est
-  à essayer : son EXIF n'est pas toujours au début. Une copie reçoit la date et la position de son original
-  (`_enregistrer_copie`). Bilan chiffré à la fin du premier passage.
+- [x] **2. Lire les photos** *(21/12/2026, v1.351.0)*. Chaque nuit à 02:30 (3 h au plus, 60 000 photos au plus), JPEG et HEIC
+  seulement. Les photos déjà lues par Tika viennent de `tika_metadata`, sans toucher au NAS ; une copie reçoit ainsi la date
+  et la position de son original. Les autres : le début du fichier par SMB, le partage `photo` en premier. Ni Tika, ni IA,
+  ni GPU. Code : `services/rangement/entete_photo.py`, `services/rangement/lecture_photos.py`. Réglages (pas encore à
+  l'écran) : `photos_lecture_heure`, `photos_lecture_plafond` (0 = coupé).
+  **Essai sur 650 vraies photos de `homes`** (rien d'écrit) : HEIC, 150 sur 150 avec date et 104 avec position ; JPEG, 261 sur
+  500 avec date et 42 avec position. 59 Ko et 0,034 s par photo : environ 6 Go et 1 h pour les 104 400 photos.
+  Ignorés : les partages `music` et `video` (pochettes, affiches), et les formats RAW, TIFF et PNG.
 - [ ] **3. Cartouche.** Comptes par champ, « Voir », valider par dossier, lancer la lecture. Année des documents lue dans
   leur texte.
 - [ ] **4. Remplir en masse.** Fenêtre de saisie, aperçu, lot annulable. Étiquettes et personnes **ajoutées** à celles de

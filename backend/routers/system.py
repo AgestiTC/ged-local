@@ -121,6 +121,14 @@ def _valider_rattrapage(envoye: dict) -> None:
     if plafond and not (plafond.isdigit() and int(plafond) <= PLAFOND_MAX):
         raise HTTPException(status_code=422,
                             detail=f"rattrapage_nuit_plafond : nombre entier de 0 (coupé) à {PLAFOND_MAX}")
+    from services.rangement import lecture_photos
+    heure_photos = (envoye.get("photos_lecture_heure") or "").strip()
+    if heure_photos and runtime_config.lire_heure(heure_photos) is None:
+        raise HTTPException(status_code=422, detail="photos_lecture_heure : heure attendue au format HH:MM (ex. 02:30)")
+    photos = (envoye.get("photos_lecture_plafond") or "").strip()
+    if photos and not (photos.isdecimal() and int(photos) <= lecture_photos.PLAFOND_MAX):
+        raise HTTPException(status_code=422, detail="photos_lecture_plafond : nombre entier de 0 (coupé) à "
+                                                    f"{lecture_photos.PLAFOND_MAX}")
 
 
 def _nom_chaine(cle: str, valeur) -> str:

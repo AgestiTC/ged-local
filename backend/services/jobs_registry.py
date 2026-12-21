@@ -35,6 +35,7 @@ MODULES_HANDLERS: tuple[str, ...] = (
     "services.agenda.synchro",      # synchro des agendas
     "services.taches.synchro",      # synchro des listes de tâches
     "services.briefing",            # briefing « tasse de café », IA locale
+    "services.rangement.lecture_photos",   # date et position des photos, début des fichiers, la nuit
     "services.theme_ia",            # thème des saisons du lendemain, IA locale
     "services.plaud.taches",        # enregistrements PLAUD : synchro, transcription
     "services.plaud.synthese",      # … et la synthèse d'une réunion, demandée à l'écran

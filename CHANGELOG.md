@@ -6,6 +6,20 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.351.0] — 2026-12-21 — Les photos donnent leur date et leur position
+
+### Ajouté
+- **Lecture des photos, chaque nuit à 02:30** : la GED relève la date de prise de vue et la position GPS des JPEG et
+  des HEIC, en lisant seulement le début de chaque fichier. Aucune photo n'est modifiée ; ni IA, ni carte graphique.
+- La date écrite par l'appareil est retenue d'office. À défaut, une date (nom du fichier, nom du dossier) et un
+  évènement (nom du dossier) sont **proposés**. Une date douteuse est marquée « à vérifier », avec la raison.
+- Une valeur saisie à la main ne sera jamais écrasée. Un fichier changé ou déplacé est relu.
+
+### À savoir
+- **Rien à l'écran pour l'instant** : le cartouche « Métadonnées » (étape 3) montrera ces valeurs et les fera valider.
+- Les positions sont gardées ; le nom de la commune viendra à l'étape 5, sans internet.
+- Rien à faire après la mise à jour. Pour couper la lecture : réglage `photos_lecture_plafond` à 0.
+
 ## [v1.350.0] — 2026-12-21 — PLAUD : la fiche de réunion, comme sur Plaud
 
 ### Ajouté

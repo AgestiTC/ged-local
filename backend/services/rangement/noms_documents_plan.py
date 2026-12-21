@@ -17,7 +17,7 @@ import posixpath
 from datetime import datetime, timezone
 from typing import Awaitable, Callable
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from logger import get_logger
@@ -195,6 +195,7 @@ async def suivre_fiche(db: AsyncSession, ancien: str, nouveau: str) -> bool:
     même identifiant, donc mêmes étiquettes, corrections et partages. Sans ça, la synchronisation, qui
     reconnaît un fichier à son NOM et sa taille, verrait « un disparu + un nouveau ». Ne valide pas."""
     from models.document import Document
+    from models.document_infos import DocumentInfos
     if os.sep != "/":   # poste de développement Windows : la base écrit toujours « / »
         ancien, nouveau = ancien.replace(os.sep, "/"), nouveau.replace(os.sep, "/")
     if ancien == nouveau:
@@ -205,4 +206,7 @@ async def suivre_fiche(db: AsyncSession, ancien: str, nouveau: str) -> bool:
     if len(fiches) != 1:
         return False
     fiches[0].chemin, fiches[0].nom = nouveau, posixpath.basename(nouveau)
+    # Date et évènement proposés d'après le nom et le dossier : à refaire à la nouvelle place.
+    await db.execute(update(DocumentInfos).where(DocumentInfos.document_id == fiches[0].id)
+                     .values(entete_lu_le=None, entete_empreinte=None))
     return True
