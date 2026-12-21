@@ -82,8 +82,8 @@ produit sans qu'il figure dans la transcription est marqué **à vérifier**. La
 trop courte (moins de 200 caractères), le bouton n'apparaît pas. Une transcription modifiée après coup rend la synthèse
 « dépassée » : **Refaire la synthèse** la remplace. Une très longue réunion est lue par parties.
 
-Avec **IA GECO**, la transcription entière est envoyée au service de GECO. Restez sur **IA LOCAL** pour une réunion
-confidentielle.
+Avec **IA GECO**, la transcription entière est envoyée au service de GECO. Pour une réunion
+confidentielle, laissez **IA LOCAL** et décochez le passage automatique (voir « Réunion confidentielle ? » plus haut).
 
 ## La fiche en PDF
 
@@ -105,7 +105,8 @@ Une action déjà traitée n'est pas proposée une seconde fois.
 - La page PLAUD et les documents sont visibles de **l'administrateur seul**. Partager une catégorie entière avec quelqu'un
   ne lui montre jamais un enregistrement : il faut partager ce document-là, avec **Partager avec…**.
 - Le rangement des documents se fait par l'IA locale. Si vous posez vous-même une question avec **IA GECO**, les passages
-  utiles des documents lui sont envoyés, enregistrements compris. Restez sur **IA LOCAL** pour une réunion confidentielle.
+  utiles des documents lui sont envoyés, enregistrements compris. Pour une réunion confidentielle, laissez
+  **IA LOCAL** et décochez le passage automatique (voir « Réunion confidentielle ? » plus haut).
 
 ## Si ça ne marche pas
 
