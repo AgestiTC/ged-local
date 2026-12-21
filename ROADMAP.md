@@ -218,6 +218,8 @@ Intégration, SMB, séries, sagas, noms parlants, inventaire et agent de poste. 
 
 ### En cours
 
+- [ ] **Partages & droits — l'IA propose l'arborescence cible, les lecteurs réseau et les droits par groupe (avec NetSight MATO)** *(demande de Thomas, 21/12/2026 ; plan écrit le 21/12, rien de codé ; décisions D1 à D8 à valider par Thomas)* : onglet Rangement › Partages & droits, relevé des comptes / groupes / ACL par une clé de lecture dédiée côté NetSight (étape 1 dans le dépôt NetSight), gabarit = plan NAS du 13/11, règles puis IA locale seule, validation ligne par ligne, sorties = feuille de route DSM + référence NetSight + scripts `net use` ; Matothèque n'écrit jamais dans DSM — [docs/plan-rangement-partages-droits.md](docs/plan-rangement-partages-droits.md).
+
 #### 🗂️ Épic — Rangement intégré à Matothèque (ex-appli « rangement ») (en cours — en production)
 
 - [~] *(audit 24/11 : étapes 1-8, 11 faites, SMB v1.179 → v1.184, puis v1.213 → v1.218 ; reste : homes/Tom ; étape 12 faite le 11/12/2026.)* *(11/12/2026 : le 1er lot homes/Tom est BLOQUÉ — aucune rubrique pour le partage `homes`, et C10 vise un autre partage, ce que `deplacements.py` refuse ; Thomas a choisi A le 12/12/2026 : v1.318.0 = « Reprendre les dossiers actuels comme plan » + dossier « à trier » traité comme une file d'attente ; reste : Thomas charge le modèle sur Home-TOM, calcule limité à `@@@-trier URGENT`, valide et range le 1er lot — [docs/decision-rangement-homes-tom.md](docs/decision-rangement-homes-tom.md).)* **Chantier complet** (étapes 1 à 12) — étapes 3 à 8 et 11 faites, 9 et 10 en usage réel sur `media`, reste
@@ -265,7 +267,7 @@ exécutant des déplacements (`services/deplacements.py`), un seul journal (`reo
 ### À faire
 
 - Étape 12 du chantier (bascule de la prod, archivage du dépôt `rangement`) : dans le détail ci-dessus. Responsable : **Thomas**, pour la bascule.
-- [~] **Cartouche « Métadonnées » et remplissage en masse** *(demande de Thomas, 21/12/2026 — D1 à D6 validés ; étapes 1 et 2 livrées en v1.351.1, étape 3 en v1.352.0 ; reste : étapes 4 à 8)* : année, lieu, évènement, étiquettes, pour un dossier entier, avec aperçu et annulation ; d'abord lire l'en-tête des photos (8 % lues aujourd'hui). Plan en 8 étapes : [docs/plan-metadonnees-en-masse.md](docs/plan-metadonnees-en-masse.md).
+- [~] **Cartouche « Métadonnées » et remplissage en masse** *(demande de Thomas, 21/12/2026 — D1 à D6 validés ; étapes 1 et 2 livrées en v1.351.1, étape 3 en v1.352.0, étape 4 en v1.353.0 ; reste : étapes 5 à 8)* : année, lieu, évènement, étiquettes, pour un dossier entier, avec aperçu et annulation ; d'abord lire l'en-tête des photos (8 % lues aujourd'hui). Plan en 8 étapes : [docs/plan-metadonnees-en-masse.md](docs/plan-metadonnees-en-masse.md).
 
 ### Idées
 

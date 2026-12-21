@@ -1,5 +1,5 @@
 """
-Rangement › Plan — cartouche « Métadonnées » (plan docs/plan-metadonnees-en-masse.md, étape 3).
+Rangement › Plan — cartouche « Métadonnées » (plan docs/plan-metadonnees-en-masse.md, étapes 3 et 4).
 ================================================================================================
 Ce que la GED sait de la date, du lieu et de l'évènement des fichiers d'un emplacement (ou d'un de ses dossiers),
 et la validation en masse de ce qu'elle propose. Rien n'est écrit sur le NAS (décision D1).
@@ -28,8 +28,7 @@ from services.rangement.depot import Emplacement
 from services.rangement.lecture_photos import EXTENSIONS, est_document
 from utils.sql_like import commence_par
 
-#: Ce qui se décide dans ce cartouche. Le lieu viendra à l'étape 5.
-CHAMPS = ("date", "evenement")
+CHAMPS = ("date", "lieu", "evenement")
 A_DECIDER = ("proposee", "a_verifier")
 DECISIONS = ("posee", "refusee")
 GROUPES_MAX = 300
@@ -42,10 +41,17 @@ def perimetre(emp: Emplacement, sous: str | None) -> str:
     return f"{racine}/{sous}" if sous else racine
 
 
-def _concernes(prefixe: str) -> tuple:
+def concernes(prefixe: str) -> tuple:
     """Les conditions communes : sous ce dossier, encore présents, photos ou documents."""
     return (commence_par(Document.chemin, prefixe + "/"), Document.statut != "absent",
             or_(Document.extension.in_(EXTENSIONS), est_document()))
+
+
+def a_lire_sql():
+    """1 si le fichier est encore à lire. Refusé par le NAS (`entete_lu_le` sans empreinte) : lu autant que possible."""
+    I = DocumentInfos  # noqa: E741
+    return case((or_(I.document_id.is_(None), I.entete_lu_le.is_(None),
+                     and_(I.entete_empreinte.is_not(None), I.entete_empreinte != Document.hash_sha256)), 1), else_=0)
 
 
 def _nature():
@@ -58,19 +64,16 @@ def _nature():
 async def comptes(db: AsyncSession, emp: Emplacement, sous: str | None) -> dict[str, Any]:
     """Par nature : total, encore à lire, positions GPS, et pour chaque champ le nombre dans chaque état."""
     I = DocumentInfos  # noqa: E741
-    # Fichier refusé par le NAS (`entete_lu_le` sans empreinte) : lu autant que possible, pas « à lire ».
-    a_lire = case((or_(I.document_id.is_(None), I.entete_lu_le.is_(None),
-                       and_(I.entete_empreinte.is_not(None), I.entete_empreinte != Document.hash_sha256)), 1), else_=0)
     place = case((I.latitude.is_not(None), 1), else_=0)
-    colonnes = (_nature(), a_lire, place, I.date_etat, I.evenement_etat)
+    colonnes = (_nature(), a_lire_sql(), place, I.date_etat, I.lieu_etat, I.evenement_etat)
     lignes = (await db.execute(select(*colonnes, func.count()).select_from(Document)
                                .outerjoin(I, I.document_id == Document.id)
-                               .where(*_concernes(perimetre(emp, sous))).group_by(*colonnes))).all()
+                               .where(*concernes(perimetre(emp, sous))).group_by(*colonnes))).all()
     r: dict[str, Any] = {}
     for nature in ("photos", "documents"):
         miennes = [x[1:] for x in lignes if x[0] == nature]
         champs = {}
-        for rang, champ in ((2, "date"), (3, "evenement")):
+        for rang, champ in ((2, "date"), (3, "lieu"), (4, "evenement")):
             c: Counter = Counter()
             for x in miennes:
                 c[x[rang] or "inconnue"] += x[-1]
@@ -95,16 +98,16 @@ async def _lignes(db: AsyncSession, emp: Emplacement, sous: str | None, champ: s
     valeur, source, note, precision = _colonnes(champ)
     q = (select(Document.id, Document.chemin, valeur, source, note, *(() if precision is None else (precision,)))
          .join(DocumentInfos, DocumentInfos.document_id == Document.id)
-         .where(*_concernes(perimetre(emp, sous)), getattr(DocumentInfos, f"{champ}_etat") == etat)
+         .where(*concernes(perimetre(emp, sous)), getattr(DocumentInfos, f"{champ}_etat") == etat)
          .order_by(Document.chemin))
     return (await db.execute(q.with_for_update(of=DocumentInfos) if verrou else q)).all()
 
 
-def _dossier(emp: Emplacement, chemin: str) -> str:
+def dossier_de(emp: Emplacement, chemin: str) -> str:
     return posixpath.dirname(chemin)[len(emp.racine.rstrip("/")) + 1:]
 
 
-def _texte(valeur: Any) -> str | None:
+def en_texte(valeur: Any) -> str | None:
     return valeur.isoformat() if isinstance(valeur, date) else valeur
 
 
@@ -113,7 +116,7 @@ async def groupes(db: AsyncSession, emp: Emplacement, sous: str | None, champ: s
     par_cle: dict[tuple, dict[str, Any]] = {}
     lignes = await _lignes(db, emp, sous, champ, etat)
     for _, chemin, valeur, source, note, *precision in lignes:
-        dossier = _dossier(emp, chemin)
+        dossier = dossier_de(emp, chemin)
         g = par_cle.setdefault(_cle(champ, dossier, source, valeur), {
             "dossier": dossier, "source": source, "nb": 0, "de": valeur, "a": valeur, "precisions": set(), "note": note,
             "exemple": posixpath.basename(chemin)})
@@ -125,9 +128,17 @@ async def groupes(db: AsyncSession, emp: Emplacement, sous: str | None, champ: s
             g["note"] = "plusieurs raisons"
     ordonnes = sorted(par_cle.values(), key=lambda g: (-g["nb"], g["dossier"]))
     return {"total": len(lignes), "nb_groupes": len(ordonnes), "groupes": [
-        {**g, "de": _texte(g["de"]), "a": _texte(g["a"]),
+        {**g, "de": en_texte(g["de"]), "a": en_texte(g["a"]),
          "precision": next(iter(g["precisions"])) if len(g["precisions"]) == 1 else None, "precisions": None}
         for g in ordonnes[:GROUPES_MAX]]}
+
+
+async def ids_du_groupe(db: AsyncSession, emp: Emplacement, sous: str | None, champ: str, etat: str,
+                        groupe: tuple[str, str | None, str | None]) -> set[uuid.UUID]:
+    """Les fichiers d'une ligne de « Voir »."""
+    voulu = _cle(champ, *groupe)
+    return {x[0] for x in await _lignes(db, emp, sous, champ, etat)
+            if _cle(champ, dossier_de(emp, x[1]), x[3], x[2]) == voulu}
 
 
 # --------------------------------------------------------------------------- #
@@ -140,7 +151,7 @@ async def decider(db: AsyncSession, emp: Emplacement, sous: str | None, champ: s
     lignes = await _lignes(db, emp, sous, champ, etat, verrou=True)
     if groupe is not None:
         voulu = _cle(champ, *groupe)
-        lignes = [x for x in lignes if _cle(champ, _dossier(emp, x[1]), x[3], x[2]) == voulu]
+        lignes = [x for x in lignes if _cle(champ, dossier_de(emp, x[1]), x[3], x[2]) == voulu]
     if not lignes:
         return {"lot_id": None, "nb": 0}
     portee = perimetre(emp, sous)
@@ -152,7 +163,7 @@ async def decider(db: AsyncSession, emp: Emplacement, sous: str | None, champ: s
     await db.flush()
     changements = []
     for i, _, valeur, source, note, *precision in lignes:
-        avant = {"valeur": _texte(valeur), "source": source, "etat": etat, "note": note}
+        avant = {"valeur": en_texte(valeur), "source": source, "etat": etat, "note": note}
         if champ == "date":
             avant["precision"] = precision[0]
         changements.append({"lot_id": lot.id, "document_id": i, "champ": champ, "avant": avant,
@@ -167,8 +178,9 @@ async def decider(db: AsyncSession, emp: Emplacement, sous: str | None, champ: s
 
 
 def lot_json(lot: DocumentInfosLot, racine: str) -> dict[str, Any]:
+    v = lot.valeurs or {}         # une décision (`champ`, `vers`) ou un remplissage (`champs`)
     return {"id": str(lot.id), "dossier": lot.portee[len(racine) + 1:], "nb": lot.nb, "statut": lot.statut,
-            "champ": (lot.valeurs or {}).get("champ"), "vers": (lot.valeurs or {}).get("vers"),
+            "champs": v.get("champs") or [v.get("champ")], "vers": v.get("vers") or "remplie",
             "cree_par": lot.cree_par, "cree_le": lot.cree_le.isoformat() if lot.cree_le else None}
 
 
@@ -184,24 +196,28 @@ async def derniers_lots(db: AsyncSession, emp: Emplacement) -> list[dict[str, An
 
 async def annuler(db: AsyncSession, lot_id: uuid.UUID, qui: str | None) -> dict[str, Any] | None:
     """Remet chaque valeur comme avant le lot, sauf celles qui ont changé depuis. None = lot inconnu."""
+    from services.rangement.remplissage_infos import CHAMPS_FICHE, remettre_fiches   # il importe ce module
     lot = await db.get(DocumentInfosLot, lot_id, with_for_update=True)
     if lot is None:
         return None
     if lot.statut != "applique":
         return {"statut": lot.statut, "remis": 0, "gardes": 0}
     remis = 0
-    ids = (await db.execute(select(DocumentInfosChangement.document_id, DocumentInfosChangement.champ)
-                            .where(DocumentInfosChangement.lot_id == lot.id))).all()
+    nb = lot.nb
+    ids = sorted((await db.execute(select(DocumentInfosChangement.document_id).distinct()
+                                   .where(DocumentInfosChangement.lot_id == lot_id))).scalars())
     for n in range(0, len(ids), LOT_SQL):
-        docs = {i for i, _ in ids[n:n + LOT_SQL]}
+        docs = ids[n:n + LOT_SQL]
         infos = {x.document_id: x for x in (await db.execute(select(DocumentInfos).where(
-            DocumentInfos.document_id.in_(docs)).with_for_update())).scalars()}
-        # Tous les champs de ces documents : un lot peut en changer plusieurs (étape 4).
-        for c in (await db.execute(select(DocumentInfosChangement).where(
-                DocumentInfosChangement.lot_id == lot.id, DocumentInfosChangement.document_id.in_(docs)))).scalars():
+            DocumentInfos.document_id.in_(docs)).order_by(DocumentInfos.document_id).with_for_update())).scalars()}
+        # Tous les champs de ces documents : un remplissage peut en changer plusieurs.
+        changements = (await db.execute(select(DocumentInfosChangement).where(
+            DocumentInfosChangement.lot_id == lot_id, DocumentInfosChangement.document_id.in_(docs)))).scalars().all()
+        remis += await remettre_fiches(db, [c for c in changements if c.champ in CHAMPS_FICHE])
+        for c in changements:
             x = infos.get(c.document_id)
             if x is None or c.champ not in CHAMPS or any(
-                    _texte(getattr(x, f"{c.champ}_{k}")) != v for k, v in c.apres.items()):
+                    en_texte(getattr(x, f"{c.champ}_{k}")) != v for k, v in c.apres.items()):
                 continue
             for k in c.apres:
                 v = (c.avant or {}).get(k)
@@ -209,7 +225,7 @@ async def annuler(db: AsyncSession, lot_id: uuid.UUID, qui: str | None) -> dict[
             remis += 1
         await db.flush()
         db.expunge_all()          # des dizaines de milliers de lignes : rien ne sert de les garder
-    gardes = max(0, lot.nb - remis)
+    gardes = max(0, nb - remis)
     statut = "annule_partiel" if gardes else "annule"
     await db.execute(update(DocumentInfosLot).where(DocumentInfosLot.id == lot_id).values(
         statut=statut, annule_par=qui, annule_le=datetime.now(timezone.utc)))

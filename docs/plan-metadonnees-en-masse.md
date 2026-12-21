@@ -1,7 +1,7 @@
 # Plan — Rangement : cartouche « Métadonnées », remplir en masse (années, lieux…)
 
 > **État :** en cours. Décisions D1 à D6 validées par Thomas le 21/12/2026 (recommandations gardées). Étapes 1 et 2
-> livrées en v1.351.1, étape 3 en v1.352.0.
+> livrées en v1.351.1, étape 3 en v1.352.0, étape 4 en v1.353.0.
 
 ## Cible
 
@@ -95,8 +95,16 @@ Chaque étape est livrable seule.
   toujours **proposée**. Code : `services/rangement/cartouche_infos.py`, `routers/inventaire_infos.py`.
   Une valeur changée depuis un lot est gardée quand on annule ce lot.
   **Limite** : le cartouche ne montre que les emplacements déclarés. Le partage `photo` et `homes/tclement` n'en sont pas.
-- [ ] **4. Remplir en masse.** Fenêtre de saisie, aperçu, lot annulable. Étiquettes et personnes **ajoutées** à celles de
-  l'IA et protégées par `corrections.py`.
+- [x] **4. Remplir en masse** *(21/12/2026, v1.353.0)*. « Remplir en masse… » pour le dossier affiché, « Corriger… » pour une
+  ligne de « Voir ». Date (2019, 07/2019 ou 14/07/2019), commune et pays, évènement, étiquettes, personnes. Aperçu
+  obligatoire (200 premiers fichiers, à cocher ou décocher), puis un lot annulable. Code :
+  `services/rangement/remplissage_infos.py`, `RemplirEnMasse.tsx`.
+  - **Trois niveaux** au lieu de deux : seulement les vides (par défaut) · aussi les propositions · tout, avec une case à
+    part pour ce qui a été saisi à la main. Par défaut, une année saisie n'écrase donc pas une date précise proposée.
+  - Étiquettes et personnes **ajoutées**, protégées par `corrections.py`. Une photo sans fiche IA en reçoit une, retirée
+    à l'annulation si elle est restée vide.
+  - L'aperçu prévient si des photos n'ont pas encore été lues, ou portent une position GPS : la saisie passerait devant.
+  - Mesuré sur 60 000 photos fictives : aperçu 2,5 s ; 170 000 à 180 000 valeurs écrites en 11 à 34 s, annulées en 10 à 14 s.
 - [ ] **5. Lieux.** Communes hors ligne, photos voisines, noms de dossiers.
 - [ ] **6. S'en servir.** Filtres « Année » et « Lieu » dans la GED, lieu et évènement dans la recherche.
 - [ ] **7. Noms des photos (si D5).** Propositions dans le Plan ; la règle « Photos » de *Paramètres › Rangement* existe

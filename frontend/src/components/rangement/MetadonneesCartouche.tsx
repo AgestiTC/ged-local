@@ -1,28 +1,23 @@
 /**
- * Rangement › Plan — cartouche « Métadonnées » (21/12/2026, docs/plan-metadonnees-en-masse.md, étape 3) : ce que
- * la GED sait de la date et de l'évènement des photos et des documents du dossier affiché, et la validation en
- * masse de ce qu'elle propose. Rien n'est écrit dans les fichiers ; chaque décision s'annule d'un clic.
+ * Rangement › Plan — cartouche « Métadonnées » (21/12/2026, docs/plan-metadonnees-en-masse.md, étapes 3 et 4) :
+ * ce que la GED sait de la date, du lieu et de l'évènement des photos et des documents du dossier affiché, la
+ * validation en masse de ce qu'elle propose, et la saisie en masse (`RemplirEnMasse`). Rien n'est écrit dans les fichiers ; chaque décision s'annule d'un clic.
  */
 import { useEffect, useRef, useState } from 'react'
-import { CalendarDays, Check, Eye, Loader2, RefreshCw, Undo2, X } from 'lucide-react'
+import { CalendarDays, Check, Eye, Loader2, PenLine, RefreshCw, Undo2, X } from 'lucide-react'
 import { clsx } from 'clsx'
 import { extractApiError } from '../../api'
-import { infosApi, type ChampInfos, type EtatInfos, type EtatOuvert, type GroupeInfos } from '../../api/infosFichiers'
+import { infosApi, type ChampCompte, type ChampInfos, type EtatInfos, type EtatOuvert, type GroupeInfos, type GroupeVise } from '../../api/infosFichiers'
 import { confirmerTexte } from '../common/Confirmation'
 import { useToast } from '../common/Toast'
+import { dateLisible, LIBELLES, nombre as n } from './infosTexte'
+import RemplirEnMasse from './RemplirEnMasse'
 
-const LIBELLES: Record<ChampInfos, string> = { date: 'Date', evenement: 'Évènement' }
+const CHAMPS: ChampCompte[] = ['date', 'lieu', 'evenement']
 const SOURCES: Record<string, string> = {
   exif: "l'appareil photo", nom: 'le nom du fichier', dossier: 'le nom du dossier', texte: 'le texte du document',
 }
-const n = (x: number) => x.toLocaleString('fr-FR')
-
-/** « 2019-07-14 » à la précision connue : 14/07/2019, 07/2019 ou 2019. PURE. */
-export function dateLisible(iso: string, precision: GroupeInfos['precision']): string {
-  const [a, m, j] = iso.split('-')
-  if (precision === 'annee') return a
-  return precision === 'mois' ? `${m}/${a}` : `${j}/${m}/${a}`
-}
+const VERS = { posee: 'validée(s)', refusee: 'refusée(s)', remplie: 'saisie(s)' }
 
 /** Ce qu'un groupe propose : une date, un intervalle, ou le nom de l'évènement. PURE. */
 export function valeurGroupe(champ: ChampInfos, g: GroupeInfos): string {
@@ -31,10 +26,11 @@ export function valeurGroupe(champ: ChampInfos, g: GroupeInfos): string {
   return de === a ? de : `du ${de} au ${a}`
 }
 
-/** Les nombres d'un champ, photos et documents réunis. PURE. */
-export function totaux(etat: EtatInfos, champ: ChampInfos) {
+/** Les nombres d'un champ, photos et documents réunis. Un document sans lieu ni évènement n'a rien d'inconnu : la
+ *  plupart n'en ont pas. PURE. */
+export function totaux(etat: EtatInfos, champ: ChampCompte) {
   const s = (e: 'posee' | EtatOuvert | 'refusee' | 'inconnue') =>
-    etat.photos[champ][e] + (champ === 'date' ? etat.documents[champ][e] : 0)   // pas d'évènement pour un document
+    etat.photos[champ][e] + (champ === 'date' || e !== 'inconnue' ? etat.documents[champ][e] : 0)
   return { posee: s('posee'), proposee: s('proposee'), a_verifier: s('a_verifier'), inconnue: s('inconnue') + s('refusee') }
 }
 
@@ -48,6 +44,8 @@ export default function MetadonneesCartouche({ emplacementId, dossier }: { empla
   const [occupe, setOccupe] = useState(false)
   const [vue, setVue] = useState<{ champ: ChampInfos; etat: EtatOuvert } | null>(null)
   const [liste, setListe] = useState<{ total: number; nb_groupes: number; groupes: GroupeInfos[] } | null>(null)
+  /** La fenêtre de saisie : pour le dossier affiché, ou une ligne de « Voir ». */
+  const [saisie, setSaisie] = useState<{ groupe?: GroupeVise } | null>(null)
   // Le dossier a pu changer pendant une réponse : seule la dernière demande compte.
   const demande = useRef(0)
 
@@ -63,7 +61,7 @@ export default function MetadonneesCartouche({ emplacementId, dossier }: { empla
     }
   }
   useEffect(() => {
-    setEtat(null); setListe(null); setVue(null)
+    setEtat(null); setListe(null); setVue(null); setSaisie(null)
     void charger(null)
     return () => { demande.current++ }
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -126,21 +124,21 @@ export default function MetadonneesCartouche({ emplacementId, dossier }: { empla
             <th className="font-normal sm:px-2">à vérifier</th><th className="font-normal sm:px-2">inconnues</th><th className="hidden sm:table-cell"><span className="sr-only">Actions</span></th>
           </tr></thead>
           <tbody className="block sm:table-row-group">
-            {(Object.keys(LIBELLES) as ChampInfos[]).map(champ => {
+            {CHAMPS.map(champ => {
               const t = totaux(etat, champ)
               return (
                 <tr key={champ} className="border-t border-gray-100 text-right tabular-nums grid grid-cols-5 items-center sm:table-row">
                   <th scope="row" className="text-left font-medium text-gray-700 py-1.5">{LIBELLES[champ]}</th>
-                  <td className="sm:px-2">{n(t.posee)}</td><td className="sm:px-2">{n(t.proposee)}</td>
+                  <td className="sm:px-2">{n(t.posee)}</td><td className="sm:px-2">{champ === 'lieu' ? '—' : n(t.proposee)}</td>
                   <td className="sm:px-2">{champ === 'date' ? n(t.a_verifier) : '—'}</td><td className="sm:px-2 text-gray-500">{n(t.inconnue)}</td>
                   <td className="col-span-5 pb-2 sm:py-1.5 sm:pl-2"><span className="flex flex-wrap justify-end gap-1.5">
-                    {t.proposee > 0 && <>
+                    {champ !== 'lieu' && t.proposee > 0 && <>
                       <button type="button" disabled={occupe} onClick={() => void validerTout(champ, t.proposee)} className={vert}>
                         <Check size={13} /> Valider les {n(t.proposee)}</button>
                       <button type="button" disabled={occupe} onClick={() => ouvrir(champ, 'proposee')} className={bouton}
                         aria-expanded={vue?.champ === champ && vue.etat === 'proposee'} aria-label={`Voir les propositions : ${LIBELLES[champ]}`}>
                         <Eye size={13} /> Voir</button></>}
-                    {t.a_verifier > 0 && <button type="button" disabled={occupe} onClick={() => ouvrir(champ, 'a_verifier')} className={bouton}
+                    {champ !== 'lieu' && t.a_verifier > 0 && <button type="button" disabled={occupe} onClick={() => ouvrir(champ, 'a_verifier')} className={bouton}
                       aria-expanded={vue?.champ === champ && vue.etat === 'a_verifier'}>À vérifier</button>}
                   </span></td>
                 </tr>)
@@ -149,7 +147,7 @@ export default function MetadonneesCartouche({ emplacementId, dossier }: { empla
         </table>
       </div>
       {etat.photos.avec_position > 0 && <p className="text-xs text-gray-500">
-        Lieu : {n(etat.photos.avec_position)} photo(s) portent une position GPS. Le nom des communes arrivera plus tard.</p>}
+        {n(etat.photos.avec_position)} photo(s) portent une position GPS : le nom de leur commune arrivera plus tard, sans saisie.</p>}
 
       {vue && (
         <div className={clsx('border rounded-lg p-2 space-y-2', vue.etat === 'proposee' ? 'border-blue-200 bg-blue-50/50' : 'border-amber-200 bg-amber-50/50')}>
@@ -170,6 +168,9 @@ export default function MetadonneesCartouche({ emplacementId, dossier }: { empla
                         <Check size={12} className="text-green-700" /> Valider</button>
                       <button type="button" disabled={occupe} onClick={() => decider(g, 'refusee')} className={bouton} aria-label={`Refuser ${nom}`}>
                         <X size={12} className="text-red-600" /> Refuser</button>
+                      <button type="button" disabled={occupe} className={bouton} aria-label={`Corriger ${nom}`} onClick={() => setSaisie({ groupe: {
+                        ...vue, dossier: g.dossier, source: g.source, valeur: vue.champ === 'evenement' ? g.de : undefined } })}>
+                        <PenLine size={12} /> Corriger…</button>
                     </span>
                   </li>)
               })}
@@ -177,7 +178,12 @@ export default function MetadonneesCartouche({ emplacementId, dossier }: { empla
         </div>
       )}
 
+      {saisie && <RemplirEnMasse emplacementId={emplacementId} dossier={dossier} groupe={saisie.groupe}
+        photos={etat.photos.total} documents={etat.documents.total} onFermer={() => setSaisie(null)}
+        onFait={message => { setSaisie(null); toast.success(message); void charger() }} />}
+
       <div className="flex flex-wrap items-center gap-2 text-xs text-gray-500">
+        <button type="button" disabled={occupe} className={bouton} onClick={() => setSaisie({})}><PenLine size={13} /> Remplir en masse…</button>
         {etat.lecture ? <span className="flex items-center gap-1"><Loader2 size={13} className="animate-spin" />
           {etat.lecture.statut === 'running' ? `Lecture en cours${etat.lecture.message ? ` : ${etat.lecture.message}` : ''}.` : 'Une lecture attend son tour.'}</span>
           : aLire > 0 ? <>
@@ -190,7 +196,7 @@ export default function MetadonneesCartouche({ emplacementId, dossier }: { empla
         <button type="button" onClick={() => void charger()} className={bouton} aria-label="Actualiser les métadonnées"><RefreshCw size={13} /></button>
         {lot && (
           <span className="flex flex-wrap items-center gap-1.5 ml-auto">
-            Dernier lot : {LIBELLES[lot.champ]}, {n(lot.nb)} valeur(s) {lot.vers === 'posee' ? 'validée(s)' : 'refusée(s)'}{lot.dossier ? ` dans « ${lot.dossier} »` : ''}
+            Dernier lot : {lot.champs.map(c => LIBELLES[c]).join(', ')}, {n(lot.nb)} valeur(s) {VERS[lot.vers]}{lot.dossier ? ` dans « ${lot.dossier} »` : ''}
             <button type="button" disabled={occupe} className={bouton} onClick={() => void action(async () => {
               const r = await infosApi.annuler(lot.id)
               return `Lot annulé : ${n(r.remis)} valeur(s) remise(s).${r.gardes ? ` ${n(r.gardes)} changée(s) depuis, gardée(s).` : ''}`

@@ -79,7 +79,7 @@ class DocumentInfosLot(Base):
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     portee: Mapped[str] = mapped_column(Text, nullable=False, comment="dossier concerné, ou « sélection »")
     valeurs: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict, comment="ce qui a été demandé, champ par champ")
-    nb: Mapped[int] = mapped_column(Integer, nullable=False, default=0, comment="documents changés")
+    nb: Mapped[int] = mapped_column(Integer, nullable=False, default=0, comment="valeurs changées : une par fichier et par champ")
     statut: Mapped[str] = mapped_column(Text, nullable=False, default="applique", server_default="applique")
     cree_par: Mapped[str | None] = mapped_column(Text)
     cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
