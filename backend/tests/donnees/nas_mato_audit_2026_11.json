@@ -1,0 +1,1215 @@
+{
+ "hostname": "NAS-MATO",
+ "comptes": [
+  {
+   "nom": "admin",
+   "connexion_interdite": false,
+   "actif": false,
+   "expiration": null,
+   "description": null,
+   "derniere_connexion": null
+  },
+  {
+   "nom": "geco-depot",
+   "connexion_interdite": true,
+   "actif": true,
+   "expiration": null,
+   "description": null,
+   "derniere_connexion": null
+  },
+  {
+   "nom": "guest",
+   "connexion_interdite": true,
+   "actif": false,
+   "expiration": null,
+   "description": null,
+   "derniere_connexion": null
+  },
+  {
+   "nom": "HA",
+   "connexion_interdite": true,
+   "actif": true,
+   "expiration": null,
+   "description": null,
+   "derniere_connexion": null
+  },
+  {
+   "nom": "licitis",
+   "connexion_interdite": true,
+   "actif": true,
+   "expiration": null,
+   "description": null,
+   "derniere_connexion": null
+  },
+  {
+   "nom": "MLB",
+   "connexion_interdite": true,
+   "actif": true,
+   "expiration": null,
+   "description": null,
+   "derniere_connexion": null
+  },
+  {
+   "nom": "netsight",
+   "connexion_interdite": false,
+   "actif": true,
+   "expiration": null,
+   "description": null,
+   "derniere_connexion": null
+  },
+  {
+   "nom": "proxmoxback",
+   "connexion_interdite": true,
+   "actif": true,
+   "expiration": null,
+   "description": null,
+   "derniere_connexion": null
+  },
+  {
+   "nom": "ServiceHA",
+   "connexion_interdite": false,
+   "actif": true,
+   "expiration": null,
+   "description": null,
+   "derniere_connexion": null
+  },
+  {
+   "nom": "srv-ha-reva",
+   "connexion_interdite": true,
+   "actif": true,
+   "expiration": null,
+   "description": null,
+   "derniere_connexion": null
+  },
+  {
+   "nom": "srvbck",
+   "connexion_interdite": true,
+   "actif": true,
+   "expiration": null,
+   "description": null,
+   "derniere_connexion": null
+  },
+  {
+   "nom": "srvplex",
+   "connexion_interdite": true,
+   "actif": true,
+   "expiration": null,
+   "description": null,
+   "derniere_connexion": null
+  },
+  {
+   "nom": "tclement",
+   "connexion_interdite": false,
+   "actif": true,
+   "expiration": null,
+   "description": null,
+   "derniere_connexion": null
+  },
+  {
+   "nom": "Tom",
+   "connexion_interdite": true,
+   "actif": true,
+   "expiration": null,
+   "description": null,
+   "derniere_connexion": null
+  }
+ ],
+ "groupes": [
+  {
+   "nom": "administrators",
+   "membres": [
+    "admin",
+    "tclement",
+    "ServiceHA",
+    "netsight"
+   ],
+   "description": null
+  },
+  {
+   "nom": "Drive",
+   "membres": [
+    "MLB",
+    "Tom"
+   ],
+   "description": null
+  },
+  {
+   "nom": "http",
+   "membres": [],
+   "description": null
+  },
+  {
+   "nom": "mail-contact-calendar-note",
+   "membres": [
+    "MLB",
+    "Tom"
+   ],
+   "description": null
+  },
+  {
+   "nom": "matotheque-admin",
+   "membres": [
+    "tclement"
+   ],
+   "description": null
+  },
+  {
+   "nom": "matotheque-utilisateurs",
+   "membres": [
+    "MLB"
+   ],
+   "description": null
+  },
+  {
+   "nom": "photo",
+   "membres": [
+    "MLB",
+    "Tom"
+   ],
+   "description": null
+  },
+  {
+   "nom": "users",
+   "membres": [],
+   "description": null
+  }
+ ],
+ "shares": [
+  {
+   "name": "ActiveBackupforBusiness",
+   "permissions": [],
+   "acl": [
+    {
+     "titulaire": "user",
+     "nom": "netsight",
+     "effet": "deny",
+     "lecture": true,
+     "ecriture": true,
+     "traversee": true,
+     "administration": true,
+     "heritage": false
+    },
+    {
+     "titulaire": "user",
+     "nom": "admin",
+     "effet": "allow",
+     "lecture": true,
+     "ecriture": false,
+     "traversee": true,
+     "administration": false,
+     "heritage": false
+    },
+    {
+     "titulaire": "user",
+     "nom": "ActiveBackup",
+     "effet": "allow",
+     "lecture": true,
+     "ecriture": true,
+     "traversee": true,
+     "administration": false,
+     "heritage": false
+    },
+    {
+     "titulaire": "group",
+     "nom": "ActiveBackup",
+     "effet": "allow",
+     "lecture": true,
+     "ecriture": true,
+     "traversee": true,
+     "administration": false,
+     "heritage": false
+    },
+    {
+     "titulaire": "group",
+     "nom": "administrators",
+     "effet": "allow",
+     "lecture": true,
+     "ecriture": false,
+     "traversee": true,
+     "administration": false,
+     "heritage": false
+    }
+   ],
+   "acl_erreur": null
+  },
+  {
+   "name": "Applications",
+   "permissions": [],
+   "acl": [
+    {
+     "titulaire": "user",
+     "nom": "netsight",
+     "effet": "deny",
+     "lecture": true,
+     "ecriture": true,
+     "traversee": true,
+     "administration": true,
+     "heritage": false
+    },
+    {
+     "titulaire": "group",
+     "nom": "administrators",
+     "effet": "allow",
+     "lecture": true,
+     "ecriture": true,
+     "traversee": true,
+     "administration": false,
+     "heritage": false
+    },
+    {
+     "titulaire": "group",
+     "nom": "matotheque-utilisateurs",
+     "effet": "allow",
+     "lecture": true,
+     "ecriture": true,
+     "traversee": true,
+     "administration": false,
+     "heritage": false
+    },
+    {
+     "titulaire": "user",
+     "nom": "Tom",
+     "effet": "allow",
+     "lecture": true,
+     "ecriture": true,
+     "traversee": true,
+     "administration": false,
+     "heritage": false
+    }
+   ],
+   "acl_erreur": null
+  },
+  {
+   "name": "Associations",
+   "permissions": [],
+   "acl": [
+    {
+     "titulaire": "user",
+     "nom": "netsight",
+     "effet": "deny",
+     "lecture": true,
+     "ecriture": true,
+     "traversee": true,
+     "administration": true,
+     "heritage": false
+    },
+    {
+     "titulaire": "group",
+     "nom": "administrators",
+     "effet": "allow",
+     "lecture": true,
+     "ecriture": true,
+     "traversee": true,
+     "administration": false,
+     "heritage": false
+    },
+    {
+     "titulaire": "user",
+     "nom": "Tom",
+     "effet": "allow",
+     "lecture": true,
+     "ecriture": true,
+     "traversee": true,
+     "administration": false,
+     "heritage": false
+    },
+    {
+     "titulaire": "everyone",
+     "nom": null,
+     "effet": "allow",
+     "lecture": true,
+     "ecriture": false,
+     "traversee": true,
+     "administration": false,
+     "heritage": false
+    }
+   ],
+   "acl_erreur": null
+  },
+  {
+   "name": "Bkp",
+   "permissions": [],
+   "acl": [
+    {
+     "titulaire": "user",
+     "nom": "netsight",
+     "effet": "deny",
+     "lecture": true,
+     "ecriture": true,
+     "traversee": true,
+     "administration": true,
+     "heritage": false
+    },
+    {
+     "titulaire": "user",
+     "nom": "srvbck",
+     "effet": "allow",
+     "lecture": true,
+     "ecriture": true,
+     "traversee": true,
+     "administration": false,
+     "heritage": false
+    },
+    {
+     "titulaire": "group",
+     "nom": "administrators",
+     "effet": "allow",
+     "lecture": true,
+     "ecriture": true,
+     "traversee": true,
+     "administration": false,
+     "heritage": false
+    },
+    {
+     "titulaire": "user",
+     "nom": "proxmoxback",
+     "effet": "allow",
+     "lecture": true,
+     "ecriture": false,
+     "traversee": true,
+     "administration": false,
+     "heritage": false
+    }
+   ],
+   "acl_erreur": null
+  },
+  {
+   "name": "docker",
+   "permissions": [],
+   "acl": [
+    {
+     "titulaire": "user",
+     "nom": "netsight",
+     "effet": "deny",
+     "lecture": true,
+     "ecriture": true,
+     "traversee": true,
+     "administration": true,
+     "heritage": false
+    },
+    {
+     "titulaire": "group",
+     "nom": "administrators",
+     "effet": "allow",
+     "lecture": true,
+     "ecriture": true,
+     "traversee": true,
+     "administration": false,
+     "heritage": false
+    },
+    {
+     "titulaire": "everyone",
+     "nom": null,
+     "effet": "allow",
+     "lecture": true,
+     "ecriture": false,
+     "traversee": true,
+     "administration": false,
+     "heritage": false
+    },
+    {
+     "titulaire": "everyone",
+     "nom": null,
+     "effet": "allow",
+     "lecture": true,
+     "ecriture": false,
+     "traversee": true,
+     "administration": false,
+     "heritage": false
+    },
+    {
+     "titulaire": "everyone",
+     "nom": null,
+     "effet": "allow",
+     "lecture": true,
+     "ecriture": false,
+     "traversee": true,
+     "administration": false,
+     "heritage": false
+    },
+    {
+     "titulaire": "everyone",
+     "nom": null,
+     "effet": "allow",
+     "lecture": true,
+     "ecriture": false,
+     "traversee": true,
+     "administration": false,
+     "heritage": false
+    },
+    {
+     "titulaire": "everyone",
+     "nom": null,
+     "effet": "allow",
+     "lecture": true,
+     "ecriture": false,
+     "traversee": true,
+     "administration": false,
+     "heritage": false
+    },
+    {
+     "titulaire": "everyone",
+     "nom": null,
+     "effet": "allow",
+     "lecture": true,
+     "ecriture": false,
+     "traversee": true,
+     "administration": false,
+     "heritage": false
+    },
+    {
+     "titulaire": "user",
+     "nom": "ContainerManager",
+     "effet": "allow",
+     "lecture": true,
+     "ecriture": true,
+     "traversee": true,
+     "administration": false,
+     "heritage": false
+    }
+   ],
+   "acl_erreur": null
+  },
+  {
+   "name": "Formation",
+   "permissions": [],
+   "acl": [
+    {
+     "titulaire": "user",
+     "nom": "netsight",
+     "effet": "deny",
+     "lecture": true,
+     "ecriture": true,
+     "traversee": true,
+     "administration": true,
+     "heritage": false
+    },
+    {
+     "titulaire": "group",
+     "nom": "administrators",
+     "effet": "allow",
+     "lecture": true,
+     "ecriture": true,
+     "traversee": true,
+     "administration": false,
+     "heritage": false
+    },
+    {
+     "titulaire": "group",
+     "nom": "matotheque-utilisateurs",
+     "effet": "allow",
+     "lecture": true,
+     "ecriture": true,
+     "traversee": true,
+     "administration": false,
+     "heritage": false
+    },
+    {
+     "titulaire": "user",
+     "nom": "Tom",
+     "effet": "allow",
+     "lecture": true,
+     "ecriture": true,
+     "traversee": true,
+     "administration": false,
+     "heritage": false
+    }
+   ],
+   "acl_erreur": null
+  },
+  {
+   "name": "ha-backups",
+   "permissions": [],
+   "acl": [
+    {
+     "titulaire": "group",
+     "nom": "administrators",
+     "effet": "allow",
+     "lecture": true,
+     "ecriture": true,
+     "traversee": true,
+     "administration": false,
+     "heritage": false
+    },
+    {
+     "titulaire": "user",
+     "nom": "netsight",
+     "effet": "allow",
+     "lecture": true,
+     "ecriture": true,
+     "traversee": true,
+     "administration": false,
+     "heritage": false
+    },
+    {
+     "titulaire": "user",
+     "nom": "srv-ha-reva",
+     "effet": "allow",
+     "lecture": true,
+     "ecriture": true,
+     "traversee": true,
+     "administration": false,
+     "heritage": false
+    }
+   ],
+   "acl_erreur": null
+  },
+  {
+   "name": "HA-Data",
+   "permissions": [],
+   "acl": [
+    {
+     "titulaire": "user",
+     "nom": "netsight",
+     "effet": "deny",
+     "lecture": true,
+     "ecriture": true,
+     "traversee": true,
+     "administration": true,
+     "heritage": false
+    },
+    {
+     "titulaire": "group",
+     "nom": "administrators",
+     "effet": "allow",
+     "lecture": true,
+     "ecriture": true,
+     "traversee": true,
+     "administration": false,
+     "heritage": false
+    },
+    {
+     "titulaire": "group",
+     "nom": "(sans nom)",
+     "effet": "allow",
+     "lecture": true,
+     "ecriture": true,
+     "traversee": true,
+     "administration": false,
+     "heritage": false
+    },
+    {
+     "titulaire": "user",
+     "nom": "HA",
+     "effet": "allow",
+     "lecture": true,
+     "ecriture": true,
+     "traversee": true,
+     "administration": false,
+     "heritage": false
+    }
+   ],
+   "acl_erreur": null
+  },
+  {
+   "name": "homes",
+   "permissions": [],
+   "acl": [
+    {
+     "titulaire": "user",
+     "nom": "netsight",
+     "effet": "deny",
+     "lecture": true,
+     "ecriture": true,
+     "traversee": true,
+     "administration": true,
+     "heritage": false
+    },
+    {
+     "titulaire": "owner",
+     "nom": null,
+     "effet": "allow",
+     "lecture": true,
+     "ecriture": true,
+     "traversee": true,
+     "administration": true,
+     "heritage": false
+    },
+    {
+     "titulaire": "everyone",
+     "nom": null,
+     "effet": "allow",
+     "lecture": false,
+     "ecriture": false,
+     "traversee": true,
+     "administration": false,
+     "heritage": false
+    },
+    {
+     "titulaire": "group",
+     "nom": "administrators",
+     "effet": "allow",
+     "lecture": true,
+     "ecriture": true,
+     "traversee": true,
+     "administration": false,
+     "heritage": false
+    },
+    {
+     "titulaire": "user",
+     "nom": "Tom",
+     "effet": "allow",
+     "lecture": true,
+     "ecriture": true,
+     "traversee": true,
+     "administration": false,
+     "heritage": false
+    }
+   ],
+   "acl_erreur": null
+  },
+  {
+   "name": "MailPlus",
+   "permissions": [],
+   "acl": [
+    {
+     "titulaire": "user",
+     "nom": "netsight",
+     "effet": "deny",
+     "lecture": true,
+     "ecriture": true,
+     "traversee": true,
+     "administration": true,
+     "heritage": false
+    },
+    {
+     "titulaire": "group",
+     "nom": "administrators",
+     "effet": "allow",
+     "lecture": true,
+     "ecriture": true,
+     "traversee": true,
+     "administration": false,
+     "heritage": false
+    },
+    {
+     "titulaire": "owner",
+     "nom": null,
+     "effet": "allow",
+     "lecture": true,
+     "ecriture": true,
+     "traversee": true,
+     "administration": true,
+     "heritage": false
+    },
+    {
+     "titulaire": "everyone",
+     "nom": null,
+     "effet": "allow",
+     "lecture": false,
+     "ecriture": false,
+     "traversee": true,
+     "administration": false,
+     "heritage": false
+    }
+   ],
+   "acl_erreur": null
+  },
+  {
+   "name": "media",
+   "permissions": [],
+   "acl": [
+    {
+     "titulaire": "user",
+     "nom": "PlexMediaServer",
+     "effet": "deny",
+     "lecture": true,
+     "ecriture": true,
+     "traversee": true,
+     "administration": false,
+     "heritage": false
+    },
+    {
+     "titulaire": "user",
+     "nom": "netsight",
+     "effet": "deny",
+     "lecture": true,
+     "ecriture": true,
+     "traversee": true,
+     "administration": true,
+     "heritage": false
+    },
+    {
+     "titulaire": "user",
+     "nom": "Tom",
+     "effet": "allow",
+     "lecture": true,
+     "ecriture": true,
+     "traversee": true,
+     "administration": false,
+     "heritage": false
+    },
+    {
+     "titulaire": "user",
+     "nom": "srvplex",
+     "effet": "allow",
+     "lecture": true,
+     "ecriture": false,
+     "traversee": true,
+     "administration": false,
+     "heritage": false
+    },
+    {
+     "titulaire": "group",
+     "nom": "administrators",
+     "effet": "allow",
+     "lecture": true,
+     "ecriture": true,
+     "traversee": true,
+     "administration": false,
+     "heritage": false
+    },
+    {
+     "titulaire": "group",
+     "nom": "photo",
+     "effet": "allow",
+     "lecture": true,
+     "ecriture": true,
+     "traversee": true,
+     "administration": false,
+     "heritage": false
+    },
+    {
+     "titulaire": "group",
+     "nom": "matotheque-utilisateurs",
+     "effet": "allow",
+     "lecture": true,
+     "ecriture": true,
+     "traversee": true,
+     "administration": false,
+     "heritage": false
+    }
+   ],
+   "acl_erreur": null
+  },
+  {
+   "name": "music",
+   "permissions": [],
+   "acl": [
+    {
+     "titulaire": "user",
+     "nom": "netsight",
+     "effet": "deny",
+     "lecture": true,
+     "ecriture": true,
+     "traversee": true,
+     "administration": true,
+     "heritage": false
+    },
+    {
+     "titulaire": "group",
+     "nom": "administrators",
+     "effet": "allow",
+     "lecture": true,
+     "ecriture": true,
+     "traversee": true,
+     "administration": false,
+     "heritage": false
+    },
+    {
+     "titulaire": "user",
+     "nom": "Tom",
+     "effet": "allow",
+     "lecture": true,
+     "ecriture": true,
+     "traversee": true,
+     "administration": false,
+     "heritage": false
+    }
+   ],
+   "acl_erreur": null
+  },
+  {
+   "name": "Partage-Geco",
+   "permissions": [],
+   "acl": [
+    {
+     "titulaire": "user",
+     "nom": "netsight",
+     "effet": "deny",
+     "lecture": true,
+     "ecriture": true,
+     "traversee": true,
+     "administration": true,
+     "heritage": false
+    },
+    {
+     "titulaire": "user",
+     "nom": "geco-depot",
+     "effet": "allow",
+     "lecture": true,
+     "ecriture": true,
+     "traversee": true,
+     "administration": true,
+     "heritage": false
+    },
+    {
+     "titulaire": "user",
+     "nom": "Tom",
+     "effet": "allow",
+     "lecture": true,
+     "ecriture": true,
+     "traversee": true,
+     "administration": false,
+     "heritage": false
+    },
+    {
+     "titulaire": "group",
+     "nom": "matotheque-utilisateurs",
+     "effet": "allow",
+     "lecture": true,
+     "ecriture": true,
+     "traversee": true,
+     "administration": false,
+     "heritage": false
+    },
+    {
+     "titulaire": "user",
+     "nom": "proxmoxback",
+     "effet": "allow",
+     "lecture": true,
+     "ecriture": true,
+     "traversee": true,
+     "administration": false,
+     "heritage": false
+    },
+    {
+     "titulaire": "group",
+     "nom": "administrators",
+     "effet": "allow",
+     "lecture": true,
+     "ecriture": true,
+     "traversee": true,
+     "administration": false,
+     "heritage": false
+    }
+   ],
+   "acl_erreur": null
+  },
+  {
+   "name": "Partage-Nas-Mato",
+   "permissions": [],
+   "acl": [
+    {
+     "titulaire": "user",
+     "nom": "netsight",
+     "effet": "deny",
+     "lecture": true,
+     "ecriture": true,
+     "traversee": true,
+     "administration": true,
+     "heritage": false
+    },
+    {
+     "titulaire": "user",
+     "nom": "MLB",
+     "effet": "allow",
+     "lecture": true,
+     "ecriture": true,
+     "traversee": true,
+     "administration": false,
+     "heritage": false
+    },
+    {
+     "titulaire": "user",
+     "nom": "Tom",
+     "effet": "allow",
+     "lecture": true,
+     "ecriture": true,
+     "traversee": true,
+     "administration": false,
+     "heritage": false
+    },
+    {
+     "titulaire": "group",
+     "nom": "administrators",
+     "effet": "allow",
+     "lecture": true,
+     "ecriture": true,
+     "traversee": true,
+     "administration": false,
+     "heritage": false
+    },
+    {
+     "titulaire": "group",
+     "nom": "photo",
+     "effet": "allow",
+     "lecture": true,
+     "ecriture": true,
+     "traversee": true,
+     "administration": false,
+     "heritage": false
+    }
+   ],
+   "acl_erreur": null
+  },
+  {
+   "name": "photo",
+   "permissions": [],
+   "acl": [
+    {
+     "titulaire": "user",
+     "nom": "netsight",
+     "effet": "deny",
+     "lecture": true,
+     "ecriture": true,
+     "traversee": true,
+     "administration": true,
+     "heritage": false
+    },
+    {
+     "titulaire": "group",
+     "nom": "administrators",
+     "effet": "allow",
+     "lecture": true,
+     "ecriture": true,
+     "traversee": true,
+     "administration": false,
+     "heritage": false
+    },
+    {
+     "titulaire": "user",
+     "nom": "Tom",
+     "effet": "allow",
+     "lecture": true,
+     "ecriture": true,
+     "traversee": true,
+     "administration": false,
+     "heritage": false
+    }
+   ],
+   "acl_erreur": null
+  },
+  {
+   "name": "PlexMediaServer",
+   "permissions": [],
+   "acl": [
+    {
+     "titulaire": "user",
+     "nom": "netsight",
+     "effet": "deny",
+     "lecture": true,
+     "ecriture": true,
+     "traversee": true,
+     "administration": true,
+     "heritage": false
+    },
+    {
+     "titulaire": "group",
+     "nom": "administrators",
+     "effet": "allow",
+     "lecture": true,
+     "ecriture": true,
+     "traversee": true,
+     "administration": false,
+     "heritage": false
+    },
+    {
+     "titulaire": "user",
+     "nom": "PlexMediaServer",
+     "effet": "allow",
+     "lecture": true,
+     "ecriture": true,
+     "traversee": true,
+     "administration": false,
+     "heritage": false
+    }
+   ],
+   "acl_erreur": null
+  },
+  {
+   "name": "Rapport-PDF",
+   "permissions": [],
+   "acl": [
+    {
+     "titulaire": "user",
+     "nom": "netsight",
+     "effet": "deny",
+     "lecture": true,
+     "ecriture": true,
+     "traversee": true,
+     "administration": true,
+     "heritage": false
+    },
+    {
+     "titulaire": "user",
+     "nom": "admin",
+     "effet": "allow",
+     "lecture": true,
+     "ecriture": true,
+     "traversee": true,
+     "administration": false,
+     "heritage": false
+    },
+    {
+     "titulaire": "user",
+     "nom": "licitis",
+     "effet": "allow",
+     "lecture": true,
+     "ecriture": true,
+     "traversee": true,
+     "administration": false,
+     "heritage": false
+    },
+    {
+     "titulaire": "group",
+     "nom": "administrators",
+     "effet": "allow",
+     "lecture": true,
+     "ecriture": true,
+     "traversee": true,
+     "administration": false,
+     "heritage": false
+    },
+    {
+     "titulaire": "user",
+     "nom": "Tom",
+     "effet": "allow",
+     "lecture": true,
+     "ecriture": true,
+     "traversee": true,
+     "administration": false,
+     "heritage": false
+    }
+   ],
+   "acl_erreur": null
+  },
+  {
+   "name": "Scan",
+   "permissions": [],
+   "acl": [
+    {
+     "titulaire": "user",
+     "nom": "netsight",
+     "effet": "deny",
+     "lecture": true,
+     "ecriture": true,
+     "traversee": true,
+     "administration": true,
+     "heritage": false
+    },
+    {
+     "titulaire": "group",
+     "nom": "administrators",
+     "effet": "allow",
+     "lecture": true,
+     "ecriture": true,
+     "traversee": true,
+     "administration": false,
+     "heritage": false
+    },
+    {
+     "titulaire": "group",
+     "nom": "matotheque-utilisateurs",
+     "effet": "allow",
+     "lecture": true,
+     "ecriture": true,
+     "traversee": true,
+     "administration": false,
+     "heritage": false
+    },
+    {
+     "titulaire": "user",
+     "nom": "admin",
+     "effet": "allow",
+     "lecture": true,
+     "ecriture": true,
+     "traversee": true,
+     "administration": false,
+     "heritage": false
+    },
+    {
+     "titulaire": "user",
+     "nom": "Tom",
+     "effet": "allow",
+     "lecture": true,
+     "ecriture": true,
+     "traversee": true,
+     "administration": false,
+     "heritage": false
+    }
+   ],
+   "acl_erreur": null
+  },
+  {
+   "name": "script",
+   "permissions": [],
+   "acl": [
+    {
+     "titulaire": "user",
+     "nom": "netsight",
+     "effet": "deny",
+     "lecture": true,
+     "ecriture": true,
+     "traversee": true,
+     "administration": true,
+     "heritage": false
+    },
+    {
+     "titulaire": "group",
+     "nom": "administrators",
+     "effet": "allow",
+     "lecture": true,
+     "ecriture": true,
+     "traversee": true,
+     "administration": false,
+     "heritage": false
+    }
+   ],
+   "acl_erreur": null
+  },
+  {
+   "name": "surveillance",
+   "permissions": [],
+   "acl": [],
+   "acl_erreur": null
+  },
+  {
+   "name": "TimeMachine",
+   "permissions": [],
+   "acl": [
+    {
+     "titulaire": "user",
+     "nom": "netsight",
+     "effet": "deny",
+     "lecture": true,
+     "ecriture": true,
+     "traversee": true,
+     "administration": true,
+     "heritage": false
+    },
+    {
+     "titulaire": "group",
+     "nom": "administrators",
+     "effet": "allow",
+     "lecture": true,
+     "ecriture": true,
+     "traversee": true,
+     "administration": false,
+     "heritage": false
+    },
+    {
+     "titulaire": "user",
+     "nom": "srvbck",
+     "effet": "allow",
+     "lecture": true,
+     "ecriture": true,
+     "traversee": true,
+     "administration": false,
+     "heritage": false
+    },
+    {
+     "titulaire": "user",
+     "nom": "Tom",
+     "effet": "allow",
+     "lecture": true,
+     "ecriture": true,
+     "traversee": true,
+     "administration": false,
+     "heritage": false
+    }
+   ],
+   "acl_erreur": null
+  }
+ ]
+}

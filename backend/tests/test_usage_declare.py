@@ -36,6 +36,7 @@ ATTENDUS = [
     ("services.regroupement_jobs", "handler_analyse_regroupement", "rapport", True),
     # Tâche de fond : jamais envoyée à GECO.
     ("services.rangement.plan", "proposer_par_ia", "analyse", False),
+    ("services.partages.proposer", "proposer_par_ia", "analyse", False),   # cible du NAS : local seulement (D6)
 ]
 
 

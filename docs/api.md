@@ -485,6 +485,10 @@ routes n'écrit dans DSM ni dans NetSight. Volets : `partages`, `dossiers`, `gro
 | `PUT /rangement/partages/{volet}/{id}/decision` | `{statut, raison?}` ; `validee` ou `refusee` signe (`decide_par` = compte courant, `decide_le`) ; `proposee` efface la signature ; `400` statut inconnu, `404` volet ou ligne |
 | `PATCH /rangement/partages/{volet}/{id}` | Correction humaine d'un ou plusieurs champs du volet (nom, domaine, membres, droit, chemin…) ; la ligne passe `par=humain`, `statut=validee`, signée ; `400` champ non corrigible, valeur hors liste ou vide |
 | `POST /rangement/partages/{volet}/remise-a-zero` | `{tout: false}` efface les propositions du volet ; `{tout: true}` efface aussi les lignes décidées ; un partage emporte ses dossiers et ses droits, un groupe ses droits ; rend `{effacees, …tout}` |
+| `POST /rangement/partages/proposer?ia=` | **« Proposer »** (étape 4) : tâche du worker `partages_proposer` (règles R1–R7 sur le dernier relevé NetSight, puis l'IA locale de l'usage `classement_plan`) ou `partages_regles` (`ia=false` : règles seules, sans GPU, tout de suite) ; `202 {job_id, statut: demarre \| deja_en_file}` ; `409` sans relevé. Jamais lancée sans ce clic. L'IA ne passe jamais par GECO (D6) ; une ligne qui cite un compte, un groupe ou un partage absent du relevé est rejetée (liste dans `resultat.ia.rejets`). Une ligne validée, refusée, corrigée à la main, ou posée par le gabarit, n'est pas touchée ; les propositions `regle`/`ia` non reproduites disparaissent au recalcul |
+
+`GET /rangement/partages` porte aussi `proposition: {en_cours, derniere}` — la tâche « Proposer » en attente ou en cours
+(`progress`, `message`) et la dernière terminée (`resultat: {statut ok \| partiel \| echec, regles: bilan, ia: {bilan, retenues, rejets}, message}`).
 
 ---
 

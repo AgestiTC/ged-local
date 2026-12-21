@@ -87,7 +87,8 @@ async def test_recharger_le_gabarit_est_idempotent_et_respecte_les_decisions(db_
 async def test_lecture_vide_puis_gabarit_par_la_route(client):
     d = (await client.get(URL)).json()
     assert d == {"partages": [], "groupes": [], "droits": [], "lecteurs": [], "releve": None,
-                 "compte": {"proposee": 0, "validee": 0, "refusee": 0}}
+                 "compte": {"proposee": 0, "validee": 0, "refusee": 0},
+                 "proposition": {"en_cours": None, "derniere": None}}
     r = await client.post(f"{URL}/gabarit")
     assert r.status_code == 200
     d = r.json()
