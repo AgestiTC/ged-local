@@ -190,7 +190,8 @@ async def test_une_passe_complete(fabrique):
     i = await _infos(fabrique, a)
     assert (i.date_valeur, i.date_precision, i.date_source, i.date_etat) == (date(2019, 7, 14), "jour", "exif", "posee")
     assert (i.latitude, i.longitude) == pytest.approx(OU, abs=1e-5)
-    assert (i.evenement_valeur, i.evenement_etat) == ("Bretagne", "proposee") and i.lieu_etat is None
+    assert (i.evenement_valeur, i.evenement_etat) == ("Bretagne", "proposee") and i.prise_le == PRISE
+    assert (i.lieu_valeur, i.lieu_pays, i.lieu_source, i.lieu_etat) == ("Quiberon", "France", "gps", "posee")
     j = await _infos(fabrique, b)
     assert (j.date_valeur, j.date_precision, j.date_source, j.date_etat) == (date(2018, 1, 1), "annee", "dossier", "proposee")
     k = await _infos(fabrique, lue)
@@ -200,7 +201,7 @@ async def test_une_passe_complete(fabrique):
     assert nas.lus[0] == "/z.jpg" and "/Tom/Photos/c.jpg" not in nas.lus       # `photo` d'abord ; Tika a déjà lu c.jpg
     assert nas.ouvertures == ["photo", "homes"] and nas.fermetures == 2
     assert (bilan["traitees"], bilan["deja_en_base"], bilan["lues_sur_le_nas"], bilan["restantes"]) == (4, 1, 3, 0)
-    assert (bilan["avec_prise_de_vue"], bilan["avec_position"], bilan["date_inconnue"]) == (2, 2, 1)
+    assert (bilan["avec_prise_de_vue"], bilan["avec_position"], bilan["date_inconnue"], bilan["lieu_gps"]) == (2, 2, 1, 2)
 
     # Rien à refaire la nuit suivante ; un fichier changé est relu.
     nas.lus.clear()

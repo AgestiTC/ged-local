@@ -6,7 +6,7 @@ et la validation en masse de ce qu'elle propose. Rien n'est écrit sur le NAS (d
 
 - Deux natures : les PHOTOS (JPEG, HEIC) et les DOCUMENTS dont la GED a lu le texte.
 - Une décision porte sur tout le périmètre ou sur un groupe (un dossier et une source, et la valeur pour un
-  évènement). Elle ne touche QUE les valeurs encore dans l'état affiché : une saisie n'est jamais écrasée.
+  lieu ou un évènement). Elle ne touche QUE les valeurs encore dans l'état affiché : une saisie n'est jamais écrasée.
 - Chaque décision est un lot (`documents_infos_lots`), avec avant et après : elle s'annule d'un clic. Une valeur
   changée depuis garde son changement, et le lot est dit « annulé en partie ».
 """
@@ -90,8 +90,8 @@ def _colonnes(champ: str):
 
 
 def _cle(champ: str, dossier: str, source: str | None, valeur: Any) -> tuple:
-    """Ce qui se décide d'un clic : un dossier et une source ; pour un évènement, sa valeur aussi."""
-    return (dossier, source, valeur if champ == "evenement" else None)
+    """Ce qui se décide d'un clic : un dossier et une source ; pour un lieu ou un évènement, sa valeur aussi."""
+    return (dossier, source, valeur if champ != "date" else None)
 
 
 async def _lignes(db: AsyncSession, emp: Emplacement, sous: str | None, champ: str, etat: str, *, verrou: bool = False):

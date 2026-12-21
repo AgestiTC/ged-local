@@ -12,6 +12,7 @@ Une fois par nuit, à `photos_lecture_heure` (02:30, heure de Paris), pour au pl
 - Fichier refusé ou disparu : son nom et son dossier servent quand même ; l'en-tête sera retenté dans `RETENTER_JOURS`.
 - Coupure : rien n'est enregistré pour la photo, et au bout de `COUPURES_MAX` de suite le partage est laissé jusqu'à
   la nuit suivante. On ne martèle pas un NAS absent.
+- À la fin, le lieu se déduit de ce qui est en base (`lieux_photos`, étape 5).
 - Reprise : `entete_empreinte` dit quelle version du fichier a été lue. Un fichier changé ou déplacé est relu.
 """
 
@@ -34,7 +35,7 @@ from models.document import Document
 from models.document_infos import DocumentInfos
 from models.job import Job
 from services import job_worker, runtime_config, smb_chemins
-from services.rangement import entete_photo, infos_documents, noms_documents
+from services.rangement import entete_photo, infos_documents, lieux_photos, noms_documents
 from services.rangement.entete_photo import Entete
 from services.rangement.infos_documents import Valeur
 from services.rattrapage_nuit import maintenant_local, passage_du
@@ -206,7 +207,7 @@ def _poser(infos: DocumentInfos, champ: str, nouvelle: Valeur | None) -> None:
     actuelle = Valeur(getattr(infos, f"{champ}_valeur"), getattr(infos, f"{champ}_source"), etat,
                       infos.date_precision if champ == "date" else None) if etat else None
     if nouvelle is None:
-        if actuelle is None or actuelle.source == "main" or actuelle.etat not in ("proposee", "a_verifier"):
+        if not infos_documents.peut_retirer(actuelle):
             return
     elif not infos_documents.peut_ecrire(actuelle, nouvelle):
         return
@@ -220,7 +221,7 @@ def appliquer(infos: DocumentInfos, nom: str, chemin: str, empreinte: str, entet
               maintenant: datetime) -> None:
     """`entete` None = fichier refusé : on garde ce que l'appareil avait dit, et on retentera."""
     if entete is not None:
-        infos.latitude, infos.longitude = entete.latitude, entete.longitude
+        infos.latitude, infos.longitude, infos.prise_le = entete.latitude, entete.longitude, entete.prise
     _poser(infos, "date", infos_documents.decider_date(entete.prise if entete else None, nom, chemin, maintenant))
     _poser(infos, "evenement", infos_documents.decider_evenement(chemin, maintenant))
     infos.entete_lu_le = datetime.now(timezone.utc)
@@ -330,6 +331,9 @@ async def lire(fabrique, plafond: int, *, prefixe: str | None = None, ouvrir=Non
                 await avancer(min(n + LOT, len(ids)), len(ids))
     finally:
         await lecteurs.fermer()
+    # Quelques secondes, même si la nuit a été trop courte pour tout lire.
+    bilan += await lieux_photos.completer(fabrique, EXTENSIONS, lambda c: _partage(c) in PARTAGES_IGNORES, maintenant,
+                                          prefixe, arret)
     return {**bilan, "restantes": len(toutes) - bilan["traitees"], "octets_lus": lecteurs.octets,
             "partages_laisses": lecteurs.abandonnes, "duree_s": round(time.monotonic() - debut)}
 

@@ -114,7 +114,24 @@ async def test_voir_par_dossier(cadre):
     assert (g["de"], g["nb"], g["exemple"]) == ("Bretagne", 2, "a.jpg")
     g = (await client.get(f"{BASE}/{emp}/groupes", params={"champ": "date", "etat": "a_verifier"})).json()["groupes"][0]
     assert g["note"] == "horloge remise à zéro ?"
-    assert (await client.get(f"{BASE}/{emp}/groupes", params={"champ": "lieu"})).status_code == 422
+    assert (await client.get(f"{BASE}/{emp}/groupes", params={"champ": "tags"})).status_code == 422
+
+
+async def test_les_lieux_se_decident_commune_par_commune(cadre):
+    client, db, emp, ids = cadre
+    for nom, commune in (("a", "Quiberon"), ("b", "Carnac")):
+        x = await db.get(DocumentInfos, ids[nom])
+        x.lieu_valeur, x.lieu_pays, x.lieu_source, x.lieu_etat = commune, "France", "voisines", "proposee"
+    await db.commit()
+    r = (await client.get(f"{BASE}/{emp}/groupes", params={"champ": "lieu"})).json()
+    assert [(g["de"], g["source"], g["nb"]) for g in r["groupes"]] == [("Quiberon", "voisines", 1), ("Carnac", "voisines", 1)]
+    lot = (await client.post(f"{BASE}/{emp}/decision", json={"champ": "lieu", "decision": "posee", "groupe": {
+        "dossier": "Photos/2019 Bretagne", "source": "voisines", "valeur": "Carnac"}})).json()
+    e = await _etats(db, "lieu")
+    assert lot["nb"] == 1 and (e[str(ids["a"])], e[str(ids["b"])]) == ("proposee", "posee")
+    assert (await client.post(f"{BASE}/lots/{lot['lot_id']}/annuler")).json()["remis"] == 1
+    x = await db.get(DocumentInfos, ids["b"], populate_existing=True)
+    assert (x.lieu_valeur, x.lieu_pays, x.lieu_etat) == ("Carnac", "France", "proposee")
 
 
 async def test_valider_tout_puis_annuler(cadre):

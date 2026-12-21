@@ -42,7 +42,7 @@ export default function RemplirEnMasse({ emplacementId, dossier, groupe, photos,
   onFermer: () => void
   onFait: (message: string) => void
 }) {
-  const [f, setF] = useState<Formulaire>({ ...VIDE, evenement: groupe?.champ === 'evenement' ? groupe.valeur ?? '' : '' })
+  const [f, setF] = useState<Formulaire>({ ...VIDE, ...(groupe && groupe.champ !== 'date' ? { [groupe.champ]: groupe.valeur ?? '' } : {}) })
   const [nature, setNature] = useState<'tout' | 'photos' | 'documents'>(photos === 0 ? 'documents' : documents === 0 ? 'photos' : 'tout')
   const [niveau, setNiveau] = useState<NiveauRemplissage>(groupe ? 'propositions' : 'vides')
   const [saisiesAussi, setSaisiesAussi] = useState(false)
@@ -157,11 +157,8 @@ export default function RemplirEnMasse({ emplacementId, dossier, groupe, photos,
             {(Object.entries(apercu.champs) as [ChampRempli, Record<string, number>][]).map(([c, compte]) =>
               <li key={c}><strong>{LIBELLES[c]}</strong> : {phraseCompte(compte)}.</li>)}</ul>
           {apercu.photos_non_lues > 0 && <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded p-2">
-            {n(apercu.photos_non_lues)} photo(s) n'ont pas encore été lues. Si tu les dates maintenant, la date écrite par
-            l'appareil ne sera plus retenue. Mieux vaut attendre la fin de la lecture, sauf si tu es sûr de la date.</p>}
-          {apercu.photos_avec_position > 0 && <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded p-2">
-            {n(apercu.photos_avec_position)} photo(s) portent une position GPS : leur commune sera bientôt trouvée toute seule.
-            Un lieu saisi maintenant passera devant.</p>}
+            {n(apercu.photos_non_lues)} photo(s) n'ont pas encore été lues. Si tu les remplis maintenant, la date et la commune
+            données par l'appareil ne seront plus retenues. Mieux vaut attendre la fin de la lecture, sauf si tu es sûr de toi.</p>}
           {apercu.lignes.length > 0 && <>
             <div className="flex flex-wrap items-center gap-3">
               <button type="button" className={lien} onClick={() => setChoix({ seulement: false, ids: new Set() })}>Tout cocher</button>

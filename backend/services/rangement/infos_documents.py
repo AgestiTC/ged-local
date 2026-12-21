@@ -283,6 +283,11 @@ def decider_evenement(chemin: str, maintenant: datetime) -> Valeur | None:
     return Valeur(nom, "dossier", "proposee") if nom else None
 
 
+def peut_retirer(actuelle: Valeur | None) -> bool:
+    """Plus rien n'appuie cette valeur (fichier déplacé) : seule une proposition jamais décidée s'efface."""
+    return actuelle is not None and actuelle.source != "main" and actuelle.etat in ("proposee", "a_verifier")
+
+
 def peut_ecrire(actuelle: Valeur | None, nouvelle: Valeur, *, remplacer: bool = False,
                 remplacer_main: bool = False) -> bool:
     """La nouvelle valeur peut-elle prendre la place de l'actuelle ?

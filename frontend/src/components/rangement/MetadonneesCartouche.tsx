@@ -7,28 +7,29 @@ import { useEffect, useRef, useState } from 'react'
 import { CalendarDays, Check, Eye, Loader2, PenLine, RefreshCw, Undo2, X } from 'lucide-react'
 import { clsx } from 'clsx'
 import { extractApiError } from '../../api'
-import { infosApi, type ChampCompte, type ChampInfos, type EtatInfos, type EtatOuvert, type GroupeInfos, type GroupeVise } from '../../api/infosFichiers'
+import { infosApi, type ChampInfos, type EtatInfos, type EtatOuvert, type GroupeInfos, type GroupeVise } from '../../api/infosFichiers'
 import { confirmerTexte } from '../common/Confirmation'
 import { useToast } from '../common/Toast'
 import { dateLisible, LIBELLES, nombre as n } from './infosTexte'
 import RemplirEnMasse from './RemplirEnMasse'
 
-const CHAMPS: ChampCompte[] = ['date', 'lieu', 'evenement']
+const CHAMPS: ChampInfos[] = ['date', 'lieu', 'evenement']
 const SOURCES: Record<string, string> = {
   exif: "l'appareil photo", nom: 'le nom du fichier', dossier: 'le nom du dossier', texte: 'le texte du document',
+  gps: 'la position GPS', voisines: 'les photos prises dans les 2 heures',
 }
 const VERS = { posee: 'validée(s)', refusee: 'refusée(s)', remplie: 'saisie(s)' }
 
-/** Ce qu'un groupe propose : une date, un intervalle, ou le nom de l'évènement. PURE. */
+/** Ce qu'un groupe propose : une date, un intervalle, une commune ou un évènement. PURE. */
 export function valeurGroupe(champ: ChampInfos, g: GroupeInfos): string {
-  if (champ === 'evenement') return g.de
+  if (champ !== 'date') return g.de
   const de = dateLisible(g.de, g.precision), a = dateLisible(g.a, g.precision)
   return de === a ? de : `du ${de} au ${a}`
 }
 
 /** Les nombres d'un champ, photos et documents réunis. Un document sans lieu ni évènement n'a rien d'inconnu : la
  *  plupart n'en ont pas. PURE. */
-export function totaux(etat: EtatInfos, champ: ChampCompte) {
+export function totaux(etat: EtatInfos, champ: ChampInfos) {
   const s = (e: 'posee' | EtatOuvert | 'refusee' | 'inconnue') =>
     etat.photos[champ][e] + (champ === 'date' || e !== 'inconnue' ? etat.documents[champ][e] : 0)
   return { posee: s('posee'), proposee: s('proposee'), a_verifier: s('a_verifier'), inconnue: s('inconnue') + s('refusee') }
@@ -93,7 +94,7 @@ export default function MetadonneesCartouche({ emplacementId, dossier }: { empla
     if (!vue) return
     void action(async () => {
       const r = await infosApi.decider(emplacementId, dossier, { ...vue, decision, groupe: {
-        dossier: g.dossier, source: g.source, valeur: vue.champ === 'evenement' ? g.de : undefined } })
+        dossier: g.dossier, source: g.source, valeur: vue.champ !== 'date' ? g.de : undefined } })
       return `${n(r.nb)} valeur(s) ${decision === 'posee' ? 'validée(s)' : 'refusée(s)'}.`
     })
   }
@@ -112,8 +113,8 @@ export default function MetadonneesCartouche({ emplacementId, dossier }: { empla
           <CalendarDays size={16} className="shrink-0" /> Métadonnées{dossier && <span className="font-normal text-gray-500 truncate">« {dossier} »</span>}</h2>
         <span className="text-xs text-gray-500">{n(etat.photos.total)} photo(s) · {n(etat.documents.total)} document(s)</span>
       </div>
-      <p className="text-xs text-gray-500">La date écrite par l'appareil photo est retenue d'office ; celles tirées d'un nom ou d'un texte se valident.
-        Tes fichiers ne sont pas modifiés.</p>
+      <p className="text-xs text-gray-500">La date de l'appareil photo et la commune de sa position GPS sont retenues d'office ; ce qui vient d'un nom,
+        d'un texte ou des photos voisines se valide. Tes fichiers ne sont pas modifiés.</p>
 
       {/* Écran étroit : cinq colonnes égales, les boutons passent dessous (sinon ils sortent de l'écran). */}
       <div className="overflow-x-auto">
@@ -129,16 +130,16 @@ export default function MetadonneesCartouche({ emplacementId, dossier }: { empla
               return (
                 <tr key={champ} className="border-t border-gray-100 text-right tabular-nums grid grid-cols-5 items-center sm:table-row">
                   <th scope="row" className="text-left font-medium text-gray-700 py-1.5">{LIBELLES[champ]}</th>
-                  <td className="sm:px-2">{n(t.posee)}</td><td className="sm:px-2">{champ === 'lieu' ? '—' : n(t.proposee)}</td>
+                  <td className="sm:px-2">{n(t.posee)}</td><td className="sm:px-2">{n(t.proposee)}</td>
                   <td className="sm:px-2">{champ === 'date' ? n(t.a_verifier) : '—'}</td><td className="sm:px-2 text-gray-500">{n(t.inconnue)}</td>
                   <td className="col-span-5 pb-2 sm:py-1.5 sm:pl-2"><span className="flex flex-wrap justify-end gap-1.5">
-                    {champ !== 'lieu' && t.proposee > 0 && <>
+                    {t.proposee > 0 && <>
                       <button type="button" disabled={occupe} onClick={() => void validerTout(champ, t.proposee)} className={vert}>
                         <Check size={13} /> Valider les {n(t.proposee)}</button>
                       <button type="button" disabled={occupe} onClick={() => ouvrir(champ, 'proposee')} className={bouton}
                         aria-expanded={vue?.champ === champ && vue.etat === 'proposee'} aria-label={`Voir les propositions : ${LIBELLES[champ]}`}>
                         <Eye size={13} /> Voir</button></>}
-                    {champ !== 'lieu' && t.a_verifier > 0 && <button type="button" disabled={occupe} onClick={() => ouvrir(champ, 'a_verifier')} className={bouton}
+                    {t.a_verifier > 0 && <button type="button" disabled={occupe} onClick={() => ouvrir(champ, 'a_verifier')} className={bouton}
                       aria-expanded={vue?.champ === champ && vue.etat === 'a_verifier'}>À vérifier</button>}
                   </span></td>
                 </tr>)
@@ -146,8 +147,6 @@ export default function MetadonneesCartouche({ emplacementId, dossier }: { empla
           </tbody>
         </table>
       </div>
-      {etat.photos.avec_position > 0 && <p className="text-xs text-gray-500">
-        {n(etat.photos.avec_position)} photo(s) portent une position GPS : le nom de leur commune arrivera plus tard, sans saisie.</p>}
 
       {vue && (
         <div className={clsx('border rounded-lg p-2 space-y-2', vue.etat === 'proposee' ? 'border-blue-200 bg-blue-50/50' : 'border-amber-200 bg-amber-50/50')}>
@@ -158,7 +157,7 @@ export default function MetadonneesCartouche({ emplacementId, dossier }: { empla
               {liste.groupes.map(g => {
                 const nom = g.dossier || '(racine)'
                 return (
-                  <li key={`${g.dossier}|${g.source}|${vue.champ === 'evenement' ? g.de : ''}`}
+                  <li key={`${g.dossier}|${g.source}|${vue.champ !== 'date' ? g.de : ''}`}
                     className="flex flex-wrap items-center gap-x-3 gap-y-1 bg-white border border-gray-100 rounded px-2 py-1 text-xs min-w-0">
                     <span className="font-mono truncate min-w-0 max-w-full flex-1 basis-60" title={`${nom} — par exemple ${g.exemple}`}>{nom}</span>
                     <span className="font-semibold text-blue-700">{valeurGroupe(vue.champ, g)}</span>
@@ -169,7 +168,7 @@ export default function MetadonneesCartouche({ emplacementId, dossier }: { empla
                       <button type="button" disabled={occupe} onClick={() => decider(g, 'refusee')} className={bouton} aria-label={`Refuser ${nom}`}>
                         <X size={12} className="text-red-600" /> Refuser</button>
                       <button type="button" disabled={occupe} className={bouton} aria-label={`Corriger ${nom}`} onClick={() => setSaisie({ groupe: {
-                        ...vue, dossier: g.dossier, source: g.source, valeur: vue.champ === 'evenement' ? g.de : undefined } })}>
+                        ...vue, dossier: g.dossier, source: g.source, valeur: vue.champ !== 'date' ? g.de : undefined } })}>
                         <PenLine size={12} /> Corriger…</button>
                     </span>
                   </li>)

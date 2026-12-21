@@ -23,7 +23,7 @@ from services.rattrapage_nuit import maintenant_local
 
 router = APIRouter(prefix="/inventaire/plan/infos")
 
-Champ = Literal["date", "evenement"]
+Champ = Literal["date", "lieu", "evenement"]
 EtatOuvert = Literal["proposee", "a_verifier"]
 
 
@@ -61,7 +61,7 @@ async def groupes(emplacement_id: int, champ: Champ, etat: EtatOuvert = "propose
 class Groupe(BaseModel):
     dossier: Annotated[str, StringConstraints(max_length=4000)]
     source: str | None = None
-    valeur: str | None = None          # évènement seulement : « Bretagne »
+    valeur: str | None = None          # lieu ou évènement : « Quiberon »
 
 
 class Decision(BaseModel):

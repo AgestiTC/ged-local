@@ -63,7 +63,7 @@ La première source qui répond gagne. La source est gardée et affichée ; une 
 | D1 | Où écrire ? | **Dans la base seulement** : les originaux restent intacts | Aussi dans le fichier (EXIF) : visible dans les autres logiciels, mais chaque photo change d'empreinte et repart en indexation et en sauvegarde |
 | D2 | Faut-il valider l'EXIF et le GPS ? | **Non, posés d'office** : c'est l'appareil qui l'a écrit. Tout le reste se valide | Tout valider |
 | D3 | Précision du lieu | **Commune et pays** ; la position exacte reste en base, montrée sur la fiche seulement | Adresse exacte |
-| D4 | Trouver la commune | **Hors ligne**, avec une liste de communes embarquée (GeoNames) : aucune position ne sort de la maison | Service internet : écarté |
+| D4 | Trouver la commune | **Hors ligne**, avec une liste de communes embarquée (GeoNames ; contours officiels pour la France, voir l'étape 5) : aucune position ne sort de la maison | Service internet : écarté |
 | D5 | Renommer les photos ensuite ? | **Oui, en option** : `2019-07-14 Quiberon - IMG_1234.jpg`, numéro d'origine gardé, par les lots existants | Ne jamais renommer |
 | D6 | Par où commencer ? | **`photo`** (2 557 images, presque toutes déjà lues), puis `homes/Tom` | `homes/Tom` directement |
 
@@ -105,7 +105,18 @@ Chaque étape est livrable seule.
     à l'annulation si elle est restée vide.
   - L'aperçu prévient si des photos n'ont pas encore été lues, ou portent une position GPS : la saisie passerait devant.
   - Mesuré sur 60 000 photos fictives : aperçu 2,5 s ; 170 000 à 180 000 valeurs écrites en 11 à 34 s, annulées en 10 à 14 s.
-- [ ] **5. Lieux.** Communes hors ligne, photos voisines, noms de dossiers.
+- [x] **5. Lieux** *(21/12/2026, v1.354.0)*. Recalculés en base à la fin de chaque lecture (nuit ou « Lire maintenant ») ; seules les
+  différences s'écrivent. Code : `services/rangement/communes.py`, `services/rangement/lieux_photos.py`.
+  - **Écart à D4** : la France utilise les **contours officiels** des communes (Etalab, d'après l'IGN), pas GeoNames. Mesuré :
+    le lieu habité le plus proche donne la bonne commune dans 73 % des cas (Pessac devient Mérignac), les contours dans
+    98,5 %. Toujours hors ligne. GeoNames sert pour l'étranger : nom d'origine (« London »), pays en français. Fichiers dans
+    `backend/donnees/` (7 Mo), refaits par `scripts/construire-communes.mjs`.
+  - **Photos voisines** : deux communes différentes dans les 2 h, rien n'est proposé.
+  - **Dossiers** : la commune se cherche parmi les mots du nom (« vacances hyeres aout 2007 »), 4 lettres et 2 000 habitants au
+    moins, sauf une liste de noms ambigus (Orange, Doubs, La Montagne…). Rien pour un pays ou une région (« Irlande »).
+  - L'heure de prise de vue est gardée (`prise_le`) : les photos lues avant la v1.354.0 sont relues une fois.
+  - **Essai sur la prod** (lecture seule) : 920 positions sur 925 nommées ; 2 569 photos situées par leur dossier.
+    100 000 photos fictives : 8,5 s la première fois, 3 à 4 s ensuite, 300 Mo de mémoire pendant ce temps.
 - [ ] **6. S'en servir.** Filtres « Année » et « Lieu » dans la GED, lieu et évènement dans la recherche.
 - [ ] **7. Noms des photos (si D5).** Propositions dans le Plan ; la règle « Photos » de *Paramètres › Rangement* existe
   déjà, éteinte. La fiche suit son fichier (`suivre_fiche`).

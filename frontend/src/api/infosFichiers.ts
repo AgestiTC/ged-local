@@ -1,10 +1,8 @@
 /** Cartouche « Métadonnées » de Rangement › Plan : date, lieu et évènement des fichiers (/api/inventaire/plan/infos). */
 import { apiClient } from './client'
 
-export type ChampInfos = 'date' | 'evenement'
-/** Ce que le cartouche compte : le lieu ne se propose pas encore (étape 5), mais se saisit. */
-export type ChampCompte = ChampInfos | 'lieu'
-export type ChampRempli = ChampCompte | 'tags' | 'personnes'
+export type ChampInfos = 'date' | 'lieu' | 'evenement'
+export type ChampRempli = ChampInfos | 'tags' | 'personnes'
 export type EtatOuvert = 'proposee' | 'a_verifier'
 export type ComptesChamp = Record<'posee' | EtatOuvert | 'refusee' | 'inconnue', number>
 
@@ -38,9 +36,9 @@ export interface EtatInfos {
 
 export interface GroupeInfos {
   dossier: string
-  source: 'exif' | 'nom' | 'dossier' | 'texte' | null
+  source: 'exif' | 'nom' | 'dossier' | 'texte' | 'gps' | 'voisines' | null
   nb: number
-  /** Date : la première et la dernière ; évènement : deux fois le même nom. */
+  /** Date : la première et la dernière ; lieu, évènement : deux fois le même nom. */
   de: string
   a: string
   precision: 'jour' | 'mois' | 'annee' | null
@@ -85,7 +83,6 @@ export interface ApercuRemplissage {
   /** Par champ : vides, propositions, connues, saisies, ajouts (ce qui change) ; gardees, identiques. */
   champs: Partial<Record<ChampRempli, Record<string, number>>>
   photos_non_lues: number
-  photos_avec_position: number
   /** Les premiers seulement. */
   lignes: { id: string; nom: string; dossier: string
     changements: Partial<Record<ChampRempli, { avant: AvantInfos | null; apres: ApresInfos }>> }[]

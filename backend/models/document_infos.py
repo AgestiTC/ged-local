@@ -58,6 +58,7 @@ class DocumentInfos(Base):
     # Écrites par l'appareil : elles restent quand le lieu est corrigé à la main.
     latitude: Mapped[float | None] = mapped_column(Float)
     longitude: Mapped[float | None] = mapped_column(Float)
+    prise_le: Mapped[datetime | None] = mapped_column(DateTime, comment="heure de l'appareil, sans fuseau")
 
     evenement_valeur: Mapped[str | None] = mapped_column(Text)
     evenement_source: Mapped[str | None] = mapped_column(Text, comment="main | dossier")

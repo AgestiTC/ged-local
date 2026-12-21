@@ -112,6 +112,20 @@ describe('cartouche', () => {
       champ: 'evenement', etat: 'proposee', decision: 'refusee', groupe: { dossier: '2019 Bretagne', source: 'dossier', valeur: 'Bretagne' } })
   })
 
+  it('un lieu se décide et se corrige commune par commune', async () => {
+    const e = etat()
+    api.lire.mockResolvedValue({ ...e, photos: { ...e.photos, lieu: { ...e.photos.lieu, proposee: 12 } } })
+    api.groupes.mockResolvedValue({ total: 12, nb_groupes: 1, groupes: [groupe({ source: 'voisines', de: 'Quiberon', a: 'Quiberon', precision: null })] })
+    await rendre()
+    await cliquer('Voir les propositions : Lieu')
+    expect(conteneur.textContent).toContain("d'après les photos prises dans les 2 heures")
+    await cliquer('Valider 2019 Bretagne')
+    expect(api.decider).toHaveBeenCalledWith(3, '', {
+      champ: 'lieu', etat: 'proposee', decision: 'posee', groupe: { dossier: '2019 Bretagne', source: 'voisines', valeur: 'Quiberon' } })
+    await cliquer('Corriger 2019 Bretagne')
+    expect((conteneur.querySelector('[role=dialog] input[placeholder=Quiberon]') as HTMLInputElement).value).toBe('Quiberon')
+  })
+
   it('dit pourquoi une date est à vérifier', async () => {
     api.groupes.mockResolvedValue({ total: 4, nb_groupes: 1, groupes: [groupe({ source: 'exif', note: "l'appareil dit 1980" })] })
     await rendre()
@@ -141,7 +155,7 @@ describe('cartouche', () => {
   }
   const cocher = (nom: string) => act(async () => { (conteneur.querySelector(`[aria-label="Remplir ${nom}"]`) as HTMLInputElement).click() })
   const apercu = (nb = 3) => ({
-    fichiers: 412, changes: nb, champs: { date: { vides: nb, gardees: 409 } }, photos_non_lues: 2, photos_avec_position: 7,
+    fichiers: 412, changes: nb, champs: { date: { vides: nb, gardees: 409 } }, photos_non_lues: 2,
     lignes: ['a', 'b'].map(id => ({ id, nom: `${id}.jpg`, dossier: 'Photos', changements: {
       date: { avant: null, apres: { valeur: '2019-01-01', precision: 'annee' as const } } } })),
   })
@@ -159,7 +173,6 @@ describe('cartouche', () => {
     await cliquer("Voir l'aperçu")
     expect(api.apercuRemplissage).toHaveBeenCalledWith(3, 'Photos', demandee)
     expect(conteneur.textContent).toContain("2 photo(s) n'ont pas encore été lues")
-    expect(conteneur.textContent).toContain('7 photo(s) portent une position GPS : leur commune')
     await cocher('a.jpg')
     await cliquer('Remplir 2 fichier(s)')
     expect(api.remplir).toHaveBeenCalledWith(3, 'Photos', { ...demandee, exclure: ['a'] })

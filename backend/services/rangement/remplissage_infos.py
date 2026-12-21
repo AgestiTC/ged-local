@@ -169,9 +169,8 @@ def _changement_fiche(fiche: Any, champ: str, voulus: tuple[str, ...], compte: C
 # Calculer                                                                     #
 # --------------------------------------------------------------------------- #
 async def _fichiers(db: AsyncSession, emp: Emplacement, p: Portee) -> list:
-    """Les fichiers de la portée : (id, chemin, extension, à lire ?, position GPS ?)."""
-    q = (select(Document.id, Document.chemin, Document.extension, ci.a_lire_sql().label("a_lire"),
-                DocumentInfos.latitude.is_not(None).label("position")).select_from(Document)
+    """Les fichiers de la portée : (id, chemin, extension, à lire ?)."""
+    q = (select(Document.id, Document.chemin, Document.extension, ci.a_lire_sql().label("a_lire")).select_from(Document)
          .outerjoin(DocumentInfos, DocumentInfos.document_id == Document.id)
          .where(*ci.concernes(ci.perimetre(emp, p.sous))).order_by(Document.chemin))
     if p.nature != "tout":
@@ -221,10 +220,9 @@ async def apercu(db: AsyncSession, emp: Emplacement, portee: Portee, saisie: Sai
     touches = [x for x in fichiers if x.id in changes]
     return {
         "fichiers": len(fichiers), "changes": len(touches), "champs": {c: dict(n) for c, n in comptes.items()},
-        # Une date saisie avant la lecture empêchera celle de l'appareil d'être retenue : à dire avant.
-        "photos_non_lues": sum(1 for x in touches if x.a_lire and x.extension in EXTENSIONS and "date" in changes[x.id]),
-        # De même, un lieu saisi passera devant la commune tirée de la position (étape 5).
-        "photos_avec_position": sum(1 for x in touches if x.position and "lieu" in changes[x.id]),
+        # Une date ou un lieu saisis avant la lecture empêcheront ceux de l'appareil d'être retenus : à dire avant.
+        "photos_non_lues": sum(1 for x in touches if x.a_lire and x.extension in EXTENSIONS
+                               and changes[x.id].keys() & {"date", "lieu"}),
         "lignes": [{"id": str(x.id), "nom": posixpath.basename(x.chemin), "dossier": ci.dossier_de(emp, x.chemin),
                     "changements": changes[x.id]} for x in touches[:APERCU_MAX]]}
 

@@ -149,8 +149,8 @@ async def test_l_apercu_montre_avant_et_apres(cadre):
     client, _, emp, ids, _ = cadre
     a = await _post(client, emp, {"date": "2019-07", "niveau": "propositions", "nature": "photos"}, "/apercu")
     assert (a["fichiers"], a["changes"], a["photos_non_lues"]) == (5, 3, 1)
-    assert a["photos_avec_position"] == 0
-    assert (await _post(client, emp, {"lieu": "Brest"}, "/apercu"))["photos_avec_position"] == 1
+    assert (await _post(client, emp, {"lieu": "Brest"}, "/apercu"))["photos_non_lues"] == 1
+    assert (await _post(client, emp, {"evenement": "Noël"}, "/apercu"))["photos_non_lues"] == 0
     b = next(x for x in a["lignes"] if x["id"] == str(ids["proposee"]))
     assert (b["nom"], b["dossier"]) == ("b.jpg", "Photos")
     assert b["changements"]["date"]["avant"]["valeur"] == "2019-07-14"

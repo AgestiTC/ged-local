@@ -6,6 +6,23 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.354.0] — 2026-12-21 — Rangement : le lieu des photos
+
+### Ajouté
+- **Rangement › Plan › Métadonnées : le lieu des photos.** La commune et le pays viennent, dans l'ordre :
+  - de la **position GPS** : retenue d'office ;
+  - des **photos voisines** : même dossier, moins de 2 heures d'écart ; à valider ;
+  - du **nom du dossier** (« vacances hyeres aout 2007 ») ; à valider.
+- Les lieux se valident, se refusent et se corrigent comme les dates, commune par commune, et s'annulent d'un clic.
+- **Tout se calcule à la maison** : aucune position ne sort sur internet.
+
+### À savoir
+- Si deux communes sont possibles, rien n'est proposé.
+- À l'étranger, la ville porte son nom d'origine (« London »), le pays est en français.
+- Les photos déjà lues le sont une seconde fois la nuit suivante : il manquait leur heure de prise de vue.
+- Aucun fichier n'est modifié. Rien à faire après la mise à jour : les lieux arrivent avec la lecture de nuit (02:30), ou
+  tout de suite avec « Lire maintenant ».
+
 ## [v1.353.0] — 2026-12-21 — Rangement : remplir les métadonnées en masse
 
 ### Ajouté
