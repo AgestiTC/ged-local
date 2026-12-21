@@ -65,11 +65,13 @@ def nom_libre(nom: str, pris: set[str], est_dossier: bool) -> str:
 
 
 async def apercu(db: AsyncSession, depot: Depot, emp: Emplacement,
-                 proposition_ids: list[int] | None = None, sous: str | None = None) -> list[dict]:
+                 proposition_ids: list[int] | None = None, sous: str | None = None,
+                 origine: str | None = None) -> list[dict]:
     """Ce que ferait un lot : les propositions VALIDÉES (toutes, ou celles désignées), avec leur nom
     final. Calculé dans l'inventaire (l'API ne voit pas le disque) ; revérifié au moment de ranger.
     `proposition_ids` : la sélection cochée — une liste VIDE ne désigne rien (avant le 21/11/2026, elle
-    valait « tout », et décocher tout aurait rangé toutes les validées). `sous` : seulement ce dossier."""
+    valait « tout », et décocher tout aurait rangé toutes les validées). `sous` : seulement ce dossier.
+    `origine` : seulement les propositions de cette origine (`par`, ex. « photos » pour *Rangement › Photos*)."""
     if not (emp.sur_serveur or emp.est_smb):
         raise RangementRefuse("Seul un emplacement du NAS se range depuis le serveur.")
     if proposition_ids is not None and not proposition_ids:
@@ -83,6 +85,8 @@ async def apercu(db: AsyncSession, depot: Depot, emp: Emplacement,
                                       PlanProposition.destination.is_not(None))
     if proposition_ids is not None:
         q = q.where(PlanProposition.id.in_(proposition_ids))
+    if origine is not None:
+        q = q.where(PlanProposition.par == origine)
     props = [p for p in (await db.execute(q.order_by(PlanProposition.chemin))).scalars().all()
              if dans_le_dossier(p.chemin, sous)]
     deja_pris: dict[str, dict[str, Connu]] = {}
@@ -147,8 +151,9 @@ def _taille(c: Connu) -> int:
 
 
 async def creer_lot(db: AsyncSession, depot: Depot, emp: Emplacement, libelle: str, par: str | None,
-                    proposition_ids: list[int] | None = None, sous: str | None = None) -> PlanLot:
-    ops = await apercu(db, depot, emp, proposition_ids, sous)
+                    proposition_ids: list[int] | None = None, sous: str | None = None,
+                    origine: str | None = None) -> PlanLot:
+    ops = await apercu(db, depot, emp, proposition_ids, sous, origine)
     if not ops:
         raise RangementRefuse("Rien à ranger : aucune proposition validée à déplacer.")
     lot = PlanLot(id=uuid.uuid4(), emplacement_id=emp.id, libelle=(libelle or "").strip()[:200] or "Lot de rangement",

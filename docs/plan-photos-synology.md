@@ -1,6 +1,6 @@
 # Plan — Photos : lien vers Synology Photos, et rangement dans les bons dossiers
 
-> **État :** en cours. Recommandations P1 à P6 validées par Thomas le 21/12/2026. Étape 1 livrée en v1.359.0, étape 2 en v1.361.0. Fait suite à
+> **État :** en cours. Recommandations P1 à P6 validées par Thomas le 21/12/2026. Étape 1 livrée en v1.359.0, étape 2 en v1.361.0, étape 3 en v1.363.0. Fait suite à
 > [plan-metadonnees-en-masse.md](plan-metadonnees-en-masse.md), dont l'étape 7 (renommer les photos) est abandonnée.
 
 ## Cible
@@ -54,8 +54,12 @@ Le nom du fichier est gardé. Une photo déjà dans un de ces trois dossiers **n
   Pas de réglage, pas de lien.
 - [x] **2. Repérer les photos à ranger** *(21/12/2026, v1.361.0)*. *Rangement › Photos* : dossier par dossier, nombre, dates, lieux,
   doublons probables, autres images du dossier. Lecture seule. La liste se remplit avec la lecture de nuit.
-- [ ] **3. Ranger dans son propre dossier.** Pour chaque dossier : *Thomas*, *Marie-Laure*, *Commun* ou *Laisser ici*. Lots
-  existants (aperçu, validation, annulation) pour `homes/Tom` et `homes/MLB`.
+- [x] **3. Ranger dans son propre dossier** *(21/12/2026, v1.363.0)*. Pour le dossier affiché : *Thomas*, *Marie-Laure*,
+  *Photos communes* ou *Laisser ici* (table `photos_decisions`, héritée par les sous-dossiers). « Préparer » en tire des
+  propositions validées du plan (`par = "photos"`), photo par photo ; le lot de Rangement (aperçu limité au dossier affiché et à
+  l'origine « photos », annulation) les range. Les doublons probables restent en place. Marche quand le compte est un
+  emplacement déclaré et que la cible y est (`homes/Tom` → `homes/Tom/Photos`) ; sinon la décision attend (emplacement à
+  déclarer, ou étape 4).
 - [ ] **4. Ranger vers les photos communes** (d'un partage à l'autre) : copie, contrôle de l'empreinte, puis seulement retrait de
   l'original dans la quarantaine. Annulable. La fiche suit son fichier.
 - [ ] **5. Aide** : page « Retrouver ses photos… » complétée.

@@ -19,8 +19,12 @@ const STATUTS: Record<string, string> = {
   annule: 'annulé', annule_partiel: 'annulé en partie',
 }
 
-export default function LotsRangement({ emplacementId, sous = '', apresChangement }: {
-  emplacementId: number; sous?: string; apresChangement: () => void
+export default function LotsRangement({ emplacementId, sous = '', origine, titre = 'Ranger ce qui est validé', apresChangement }: {
+  emplacementId: number; sous?: string
+  /** Seulement les propositions de cette origine (« photos » : *Rangement › Photos*) ; les lots listés restent tous. */
+  origine?: string
+  titre?: string
+  apresChangement: () => void
 }) {
   const toast = useToast()
   const dossier = normaliserDossier(sous)
@@ -43,7 +47,7 @@ export default function LotsRangement({ emplacementId, sous = '', apresChangemen
   const voirApercu = async () => {
     setOccupe(true)
     try {
-      const a = await rangementApi.apercu(emplacementId, dossier)
+      const a = await rangementApi.apercu(emplacementId, dossier, origine)
       setApercu(a); setCoches(new Set(a.operations.map(o => o.proposition_id)))   // tout coché au départ
     }
     catch (err) { toast.error(extractApiError(err, 'Aperçu impossible')) }
@@ -74,7 +78,7 @@ export default function LotsRangement({ emplacementId, sous = '', apresChangemen
     setOccupe(true)
     try {
       const libelle = `Lot du ${new Date().toLocaleString('fr-FR')}${dossier ? ` — ${dossier}` : ''}`
-      const lot = await rangementApi.creerLot(emplacementId, libelle, choix.ids, dossier)
+      const lot = await rangementApi.creerLot(emplacementId, libelle, choix.ids, dossier, origine)
       await rangementApi.appliquer(lot.id, retirerVides)
       toast.success('Rangement lancé — il se suit dans « Tâches ». Actualise ensuite.')
       setApercu(null); await chargerLots(); apresChangement()
@@ -101,7 +105,7 @@ export default function LotsRangement({ emplacementId, sous = '', apresChangemen
   return (
     <section className="border border-gray-200 rounded-lg p-3 space-y-3 min-w-0">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold text-gray-700 flex items-center gap-2"><PackageCheck size={16} /> Ranger ce qui est validé</h2>
+        <h2 className="text-sm font-semibold text-gray-700 flex items-center gap-2"><PackageCheck size={16} /> {titre}</h2>
         <button type="button" disabled={occupe} onClick={() => void voirApercu()}
           className="text-sm px-3 py-1.5 border border-gray-300 rounded hover:bg-gray-50 disabled:opacity-50">
           {dossier ? `Voir l'aperçu du lot (dossier « ${dossier} »)` : "Voir l'aperçu du lot"}</button>

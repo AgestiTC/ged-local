@@ -2,10 +2,12 @@
 from datetime import datetime, timezone
 
 import pytest
+from fakes.depot_memoire import DepotMemoire
 
 from models.document import Document
 from models.document_infos import DocumentInfos
 from services.rangement import photos_a_ranger as pr
+from services.rangement import service
 
 NAS = "smb://nas"
 LE = datetime(2019, 7, 14, 10, 30, 5)
@@ -43,7 +45,14 @@ def test_doublons_probables():
         ("a", 3, 1, 1, 0), ("b", 3, 0, 1, 1)]
 
 
-async def test_par_dossier(client, db_session):
+@pytest.fixture
+def depot(monkeypatch) -> DepotMemoire:
+    d = DepotMemoire()
+    monkeypatch.setattr(service, "fabrique", lambda: d)
+    return d
+
+
+async def test_par_dossier(client, db_session, depot):
     for t in (DocumentInfos, Document):
         await db_session.execute(t.__table__.delete())
 
@@ -69,6 +78,7 @@ async def test_par_dossier(client, db_session):
     await db_session.commit()
 
     r = (await client.get("/api/inventaire/photos")).json()
+    assert (r["decisions"], r["emplacements"]) == ([], [])   # étape 3 : rien de décidé, aucun emplacement déclaré
     assert r["telephone"] == 1
     assert r["endroits"] == [{"chemin": f"{NAS}/homes/MLB", "images": 5, "photos": 2, "a_lire": 1},
                              {"chemin": f"{NAS}/homes/Tom", "images": 1, "photos": 0, "a_lire": 1}]

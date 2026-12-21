@@ -268,7 +268,7 @@ exécutant des déplacements (`services/deplacements.py`), un seul journal (`reo
 
 - Étape 12 du chantier (bascule de la prod, archivage du dépôt `rangement`) : dans le détail ci-dessus. Responsable : **Thomas**, pour la bascule.
 - [x] **Cartouche « Métadonnées » et remplissage en masse** *(demande de Thomas, 21/12/2026 — D1 à D6 validés ; étapes 1 et 2 livrées en v1.351.1, étape 3 en v1.352.0, étape 4 en v1.353.0, étape 5 en v1.355.0, étape 6 en v1.356.0, étape 8 en v1.356.1 ; étape 7 abandonnée)* : année, lieu, évènement, étiquettes, pour un dossier entier, avec aperçu et annulation ; d'abord lire l'en-tête des photos (8 % lues aujourd'hui). Plan en 8 étapes : [docs/plan-metadonnees-en-masse.md](docs/plan-metadonnees-en-masse.md).
-- [~] **Photos : lien vers Synology Photos et rangement** *(demande de Thomas, 21/12/2026 — P1 à P6 validés ; étape 1, le lien, en v1.359.0 ; étape 2, la liste des photos à ranger, en v1.361.0)* : communes dans `photo`, celles de Thomas et de Marie-Laure dans leurs dossiers `Photos` ; rien ne bouge sans un lot validé. Plan en 5 étapes : [docs/plan-photos-synology.md](docs/plan-photos-synology.md).
+- [~] **Photos : lien vers Synology Photos et rangement** *(demande de Thomas, 21/12/2026 — P1 à P6 validés ; étape 1, le lien, en v1.359.0 ; étape 2, la liste des photos à ranger, en v1.361.0 ; étape 3, à qui sont les photos et leur rangement dans son propre dossier, en v1.363.0)* : communes dans `photo`, celles de Thomas et de Marie-Laure dans leurs dossiers `Photos` ; rien ne bouge sans un lot validé. Plan en 5 étapes : [docs/plan-photos-synology.md](docs/plan-photos-synology.md).
 
 ### Idées
 

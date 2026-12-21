@@ -50,6 +50,8 @@ class LotEntrant(BaseModel):
     proposition_ids: list[int] | None = None
     #: Seulement ce dossier de l'emplacement (« commencer petit »).
     sous: str | None = None
+    #: Seulement les propositions de cette origine (« photos » : l'onglet *Rangement › Photos*).
+    origine: str | None = None
     libelle: str = ""
 
 
@@ -61,7 +63,7 @@ async def apercu_lot(corps: LotEntrant, depot: Depot = Depends(obtenir_depot),
     if emp is None:
         raise HTTPException(404, "Emplacement inconnu.")
     try:
-        ops = await deplacements.apercu(db, depot, emp, corps.proposition_ids, corps.sous)
+        ops = await deplacements.apercu(db, depot, emp, corps.proposition_ids, corps.sous, corps.origine)
     except deplacements.RangementRefuse as exc:
         raise HTTPException(400, str(exc)) from exc
     return {"operations": ops, "nb": len(ops), "octets": sum(o["taille"] for o in ops)}
@@ -75,7 +77,7 @@ async def creer_lot(corps: LotEntrant, depot: Depot = Depends(obtenir_depot),
         raise HTTPException(404, "Emplacement inconnu.")
     try:
         lot = await deplacements.creer_lot(db, depot, emp, corps.libelle, audit.auteur_courant(),
-                                           corps.proposition_ids, corps.sous)
+                                           corps.proposition_ids, corps.sous, corps.origine)
     except deplacements.RangementRefuse as exc:
         raise HTTPException(400, str(exc)) from exc
     return _lot_json(lot)
