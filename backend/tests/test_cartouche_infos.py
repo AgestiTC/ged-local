@@ -126,7 +126,7 @@ async def test_valider_tout_puis_annuler(cadre):
     assert sum(v == "proposee" for v in e.values()) == 2                     # ni le voisin, ni l'absent
     assert (await _etats(db, "evenement"))[str(ids["a"])] == "proposee"
     lot = (await client.get(f"{BASE}/{emp}")).json()["lots"][0]
-    assert (lot["id"], lot["nb"], lot["champ"], lot["dossier"]) == (r["lot_id"], 2, "date", "")
+    assert (lot["id"], lot["nb"], lot["champs"], lot["dossier"]) == (r["lot_id"], 2, ["date"], "")
 
     # Corrigée entre-temps à la main : l'annulation ne touche pas à la correction.
     (await db.get(DocumentInfos, ids["b"], populate_existing=True)).date_valeur = date(2018, 2, 3)

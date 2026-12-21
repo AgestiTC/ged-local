@@ -63,6 +63,26 @@ def lire_exif(brut: object) -> datetime | None:
         return None
 
 
+#: Une vieille photo de famille scannée : plus loin que ce qu'on croit d'un nom de fichier.
+ANNEE_SAISIE_MIN = 1800
+
+
+def lire_date_saisie(texte: str, maintenant: datetime) -> DateLue:
+    """« 2019 », « 2019-07 » ou « 2019-07-14 », saisi par une personne. ValueError, avec la raison, sinon."""
+    m = re.fullmatch(r"(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?", texte.strip())
+    try:
+        jour = date(int(m[1]), int(m[2] or 1), int(m[3] or 1)) if m else None
+    except ValueError:
+        jour = None
+    if jour is None:
+        raise ValueError("Date illisible : écris 2019, 2019-07 ou 2019-07-14.")
+    if jour > maintenant.date():
+        raise ValueError("Cette date est dans le futur.")
+    if jour.year < ANNEE_SAISIE_MIN:
+        raise ValueError(f"Année trop ancienne : {ANNEE_SAISIE_MIN} au plus tôt.")
+    return DateLue(jour, "jour" if m[3] else "mois" if m[2] else "annee")
+
+
 def _jour(m: re.Match, maintenant: datetime) -> date | None:
     try:
         d = date(int(m["a"]), int(m["m"]), int(m["j"]))

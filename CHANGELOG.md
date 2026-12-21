@@ -6,6 +6,27 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.353.0] — 2026-12-21 — Rangement : remplir les métadonnées en masse
+
+### Ajouté
+- **Rangement › Plan › Métadonnées : « Remplir en masse… »**. Donne une date (ou une année), une commune, un évènement, des
+  étiquettes ou des personnes à tout un dossier, sous-dossiers compris.
+- **Un aperçu avant d'écrire** : les fichiers avec leur valeur d'avant et d'après, à décocher si besoin. Le lot s'annule
+  d'un clic.
+- **Tu choisis ce qui peut être remplacé** : seulement les vides (par défaut), aussi les propositions, ou tout. Ce que tu as
+  saisi à la main ne change que si tu coches la case prévue.
+- **« Corriger… »** sur chaque ligne de « Voir » : par exemple, donner la bonne année aux seules photos datées de 1980.
+- Le cartouche compte aussi les **lieux**.
+
+### À savoir
+- Étiquettes et personnes s'**ajoutent** à celles qui existent, et l'IA ne les changera plus sur ces fichiers.
+- Une valeur saisie passe devant celle de l'appareil photo. L'aperçu prévient si des photos ne sont pas encore lues, ou
+  portent une position GPS.
+- Aucun fichier n'est modifié. Rien à faire après la mise à jour.
+
+### Corrigé
+- La lecture de nuit ne peut plus échouer si une valeur est saisie au même moment sur les mêmes fichiers.
+
 ## [v1.352.0] — 2026-12-21 — Rangement : le cartouche « Métadonnées »
 
 ### Ajouté

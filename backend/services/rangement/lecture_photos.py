@@ -27,6 +27,7 @@ from typing import Any
 
 from smb.smb_structs import OperationFailure
 from sqlalchemy import and_, func, or_, select
+from sqlalchemy.dialects import postgresql, sqlite
 
 from logger import get_logger
 from models.document import Document
@@ -226,6 +227,18 @@ def appliquer(infos: DocumentInfos, nom: str, chemin: str, empreinte: str, entet
     infos.entete_empreinte = empreinte if entete is not None else None
 
 
+async def assurer_lignes(db, modele, ids) -> set:
+    """Crée les lignes manquantes de `modele` (une par document), sans se heurter à qui en crée au même moment : la
+    lecture de nuit et une saisie en masse passent toutes deux ici. Rend les documents dont la ligne vient de naître."""
+    creer = (postgresql if db.get_bind().dialect.name == "postgresql" else sqlite).insert
+    voulus, nees = sorted(ids), set()          # toujours le même ordre : deux passes ne se bloquent pas l'une l'autre
+    for n in range(0, len(voulus), LOT_DOCUMENTS):
+        nees.update((await db.execute(
+            creer(modele).values([{"document_id": i} for i in voulus[n:n + LOT_DOCUMENTS]])
+            .on_conflict_do_nothing(index_elements=["document_id"]).returning(modele.document_id))).scalars())
+    return nees
+
+
 async def _lot(fabrique, ids: list, lecteurs: Lecteurs, maintenant: datetime, bilan: Counter, arret) -> None:
     async with fabrique() as db:
         docs = (await db.execute(select(Document.id, Document.nom, Document.chemin, Document.hash_sha256,
@@ -253,15 +266,14 @@ async def _lot(fabrique, ids: list, lecteurs: Lecteurs, maintenant: datetime, bi
     # Le NAS est lu hors transaction. Ici, court : la fiche a pu disparaître, une personne a pu saisir entre-temps.
     async with fabrique() as db:
         vivantes = set((await db.execute(select(Document.id).where(Document.id.in_(list(lues))))).scalars())
+        await assurer_lignes(db, DocumentInfos, vivantes)
         connues = {x.document_id: x for x in (await db.execute(
-            select(DocumentInfos).where(DocumentInfos.document_id.in_(list(lues))).with_for_update())).scalars()}
+            select(DocumentInfos).where(DocumentInfos.document_id.in_(list(lues))).order_by(DocumentInfos.document_id)
+            .with_for_update())).scalars()}
         for i, entete in lues.items():
-            if i not in vivantes:
-                continue
             infos = connues.get(i)
-            if infos is None:
-                infos = DocumentInfos(document_id=i)
-                db.add(infos)
+            if infos is None:           # la fiche a disparu entre-temps
+                continue
             d = par_id[i]
             appliquer(infos, d.nom, d.chemin, d.hash_sha256, entete, maintenant)
             bilan["traitees"] += 1
@@ -278,13 +290,12 @@ async def _lot_documents(fabrique, ids: list, maintenant: datetime, bilan: Count
         docs = (await db.execute(select(Document.id, Document.nom, Document.chemin, Document.hash_sha256,
                                         func.substr(Document.texte_extrait, 1, TEXTE_LU).label("texte"))
                                  .where(Document.id.in_(ids)))).all()
+        await assurer_lignes(db, DocumentInfos, [d.id for d in docs])
         connues = {x.document_id: x for x in (await db.execute(
-            select(DocumentInfos).where(DocumentInfos.document_id.in_(ids)).with_for_update())).scalars()}
+            select(DocumentInfos).where(DocumentInfos.document_id.in_(ids)).order_by(DocumentInfos.document_id)
+            .with_for_update())).scalars()}
         for d in docs:
-            infos = connues.get(d.id)
-            if infos is None:
-                infos = DocumentInfos(document_id=d.id)
-                db.add(infos)
+            infos = connues[d.id]
             _poser(infos, "date", infos_documents.decider_date_document(d.texte, d.nom, d.chemin, maintenant))
             infos.entete_lu_le, infos.entete_empreinte = datetime.now(timezone.utc), d.hash_sha256
             bilan["documents"] += 1
