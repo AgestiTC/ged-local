@@ -45,7 +45,7 @@ def test_tout_module_qui_enregistre_un_handler_est_dans_le_registre():
 
 
 def test_le_registre_ne_contient_pas_de_doublon():
-    assert len(set(jobs_registry.MODULES_HANDLERS)) == len(jobs_registry.MODULES_HANDLERS) == 27
+    assert len(set(jobs_registry.MODULES_HANDLERS)) == len(jobs_registry.MODULES_HANDLERS) == 28
 
 
 def test_charger_handlers_enregistre_tous_les_types():
