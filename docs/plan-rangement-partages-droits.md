@@ -1,0 +1,195 @@
+# Plan — Rangement : arborescence cible, lecteurs réseau et droits par groupe (avec NetSight MATO)
+
+> **État :** plan écrit le 21/12/2026, rien de codé. Décisions D1 à D8 = recommandations, **à valider
+> par Thomas**. Étape 1 vit dans le dépôt NetSight (MATO), les autres dans Matothèque.
+> ROADMAP : § 4 Rangement, item « Partages & droits ».
+
+> *Origine (21/12/2026)*, Thomas : « dans RANGEMENT l'IA me suggère une arborescence et les lecteurs
+> réseau nécessaires, avec les droits par groupe et quels utilisateurs dans le groupe. Matothèque peut
+> s'aider de NetSight-MATO pour cela ! »
+
+## Besoin
+
+Aujourd'hui le Rangement range **des fichiers dans des dossiers** d'un partage donné (plan de classement,
+règles puis IA, lots annulables). Il ne dit rien du **niveau au-dessus** : quels partages devraient
+exister, qui y a droit, par quel groupe, et quel lecteur réseau chacun doit monter. Ce niveau a été
+étudié à la main le 13/11/2026 ([plan-reorganisation-nas-mato.md](plan-reorganisation-nas-mato.md) :
+14 comptes, 8 groupes, matrice des droits cible, convention `fam-`/`pro-`/`sys-`/`bkp-`, décisions
+D1 à D10) mais il n'existe **nulle part dans l'application** : ni les groupes, ni les comptes, ni les
+ACL, ni les lecteurs. Thomas veut que l'IA le **propose** dans Rangement, qu'il le **valide** là, et
+que ça serve ensuite.
+
+## Ce qu'on a déjà, et où
+
+| Donnée | Qui l'a | Comment |
+|---|---|---|
+| Partages, comptes, groupes **avec membres**, ACL de racine de NAS-MATO | **NetSight MATO** (`sites.nas_data` : `shares[].acl`, `comptes[]`, `groupes[].membres`) | lu par le proxy `192.168.42.200:8092` via `SYNO.Core.Share.Permission` ; le module `synology_collect_acces` est **livré mais jamais activé** sur le proxy MATO (format ACL « supposé », étape 6 de NetSight ouverte) |
+| Diagnostic des droits D1-D10, « modèle cible » par groupes, actions (`remplacer_compte_par_groupe`, `retirer_everyone`) | NetSight (`/api/sites/{id}/nas/droits/*`, `services/droits_prompts.py`) | rédigé par l'IA via l'AIGUILLEUR |
+| Référence approuvée des accès + **écarts** | NetSight (`acces_nas_reference`, `/nas/acces`) | « NetSight observe, il ne corrige pas » |
+| Taille et contenu des grands dossiers par partage | Matothèque (Carte inventaire, `inv_entrees`) | scan SMB avec `svc-rangement` |
+| Catégorie dominante d'un dossier, qui ouvre quoi à qui | Matothèque (`plan_categories`, `acces_ouvertures`) | |
+| Personnes ↔ compte DSM ↔ groupes SSO | Matothèque (`utilisateurs.identifiant`, `.groupes`) | |
+| Lecteurs réseau mappés (`T:`, `X:`, `K:`, `P:`, `O:`, `L:`, `U:`, `W:`) | **personne en base**. L'agent de poste NetSight les lit (`network_drives`) mais ne les envoie pas au serveur ; le plan du 13/11 les cite de mémoire | |
+| Annuaire AD/LDAP | n'existe pas : NAS-MATO est en comptes locaux | |
+
+**Ce qui manque** : un lien NetSight → Matothèque (NetSight n'a **aucun jeton d'application** ; le
+seul modèle est `ha_lecture_cle`, une clé à empreinte SHA-256 qui n'ouvre qu'une route à HA-MATO), les
+lecteurs réseau, et le moteur qui transforme tout ça en proposition validable.
+
+## Cible
+
+Dans **Rangement**, un onglet **« Partages & droits »** qui montre, côte à côte, **l'actuel** (relevé
+NetSight) et **la cible** (règles puis IA locale), en trois volets :
+
+1. **Arborescence** : les partages cibles et leurs dossiers de premier niveau, avec pour chacun le
+   domaine (`fam-`, `pro-`, `sys-`, `bkp-`), le propriétaire, la description et ce qu'il reprend
+   (ex. `fam-documents` ← `Partage-Nas-Mato` + `homes/Tom` hors Photos). Affiché avec l'explorateur
+   commun (`components/explorateur/`).
+2. **Droits** : la matrice **groupe × partage** (É / L / —), et sous chaque groupe **ses membres**
+   (comptes DSM, reliés aux personnes connues de Matothèque). Les ACL citent des groupes, jamais des
+   personnes ; `everyone` n'apparaît nulle part ; les comptes de service ont le strict nécessaire.
+3. **Lecteurs réseau** : par personne (donc par groupe), la lettre et le chemin à monter, et ce qui
+   doit disparaître (`homes` ne se monte plus).
+
+Thomas **valide, refuse ou corrige ligne par ligne**, comme les propositions du plan de classement.
+Rien n'est appliqué par Matothèque : la sortie est une **feuille de route DSM** (gestes ordonnés), un
+**export au format de la référence NetSight** (pour que NetSight surveille ensuite les écarts) et un
+**script `net use`** par personne, à lancer soi-même.
+
+## Décisions (recommandations, à valider par Thomas)
+
+| # | Question | Recommandation |
+|---|---|---|
+| D1 | D'où viennent comptes, groupes et ACL ? | **De NetSight MATO**, par une route de lecture dédiée et une clé propre à Matothèque (modèle `ha_lecture_cle`), jamais par un compte NetSight de personne. **Repli** : import d'un fichier JSON (le payload du proxy) quand NetSight est indisponible. Matothèque **ne lit jamais DSM elle-même** : une seule source des droits |
+| D2 | Nommage des groupes | **Par rôle** (`grp-famille`, `grp-pro`, `grp-medias`, `grp-logitheque`, `grp-services`), comme tranché le 13/11 (D5 du plan NAS), et `app-*` pour les applications. Pas de `<partage>-lecture/-ecriture` (une personne y serait dans dix groupes) |
+| D3 | Les lecteurs réseau actuels | **Déclarés à la main** dans l'onglet (lettre, chemin, poste) au départ ; l'agent de poste Matothèque les relèvera plus tard (`net use`), **option**, pas dans ce plan |
+| D4 | Matothèque écrit-elle dans DSM ? | **Jamais.** Feuille de route + exports. Même règle que NetSight (« observe, ne corrige pas ») et que le Rangement (seul le déplacement de fichiers est automatisé) |
+| D5 | Que devient la cible validée ? | Elle est **exportée au format `acces_nas_reference` de NetSight** ; Thomas la charge comme référence approuvée, NetSight signale ensuite les écarts. Matothèque propose, NetSight surveille |
+| D6 | Quelle IA, avec quelles données ? | **IA locale seulement** (usage `classement_plan`, refus GECO codé comme pour les usages de fond) : les noms de comptes, de groupes, de partages et les ACL sont des données d'infrastructure. Jamais de contenu de fichier, seulement des métadonnées |
+| D7 | Point de départ de la cible | **Le plan du 13/11** (§ 4 et 5 : groupes, matrice, correspondance des partages) chargé comme **gabarit**, puis complété par les règles et l'IA. On ne repart pas de zéro |
+| D8 | Aide | Page dans **BookStack** (livre *Matothèque › Utilisation*, « Rangement › Partages & droits ») + lien « Comment ça marche ? » dans l'onglet, comme les autres modules |
+
+## Étapes
+
+### Étape 1 — NetSight MATO : une lecture pour Matothèque *(dépôt NetSight, Python)*
+
+- Route `GET /api/sites/{id}/nas/export-droits`, **lecture seule**, qui rend `shares[]` (nom, volume,
+  description, `acl[]`), `comptes[]`, `groupes[]` (avec `membres`), le diagnostic D1-D10 et la date du
+  relevé — tirés de `nas_data`, rien de recalculé.
+- Authentification par **clé dédiée** `matotheque_lecture_cle`, générée dans NetSight comme
+  `ha_lecture_cle` (empreinte SHA-256 en table `config`, route `/api/config/matotheque-lecture-cle`),
+  valable pour **cette route seule** et un site seul.
+- Activer `synology_collect_acces` sur le proxy MATO (**Thomas**), vérifier le format réel de
+  `SYNO.Core.ACL` sur un vrai partage (étape 6 de la ROADMAP NetSight), corriger si « supposé » ≠ réel.
+- **Acceptation** : `curl` avec la clé rend les 14 comptes, 8 groupes avec membres et les ACL de
+  racine de `docker`, `homes`, `Associations` ; sans clé → 401 ; la clé n'ouvre aucune autre route.
+- **Hors périmètre** : écriture vers DSM, lecture des sous-dossiers, lecteurs réseau.
+
+### Étape 2 — Matothèque : connecteur NetSight et relevé *(backend)*
+
+- Table `netsight_connecteur` (`url` réseau local seulement, `site_id`, `cle_chiffree` Fernet,
+  `dernier_essai`, `dernier_etat`), `services/netsight/client.py` (transport remplaçable, délais, taille
+  max, aucune redirection, clé jamais journalisée) et `reglages.py` (`ouvrir`), sur le patron de
+  `services/medias_recherche` et `services/plaud`.
+- Routes `GET|PUT|DELETE /api/netsight/reglages`, `POST /api/netsight/reglages/tester`,
+  `POST /api/netsight/releve` (relève et stocke), `POST /api/netsight/releve/import` (fichier JSON de
+  repli, D1). Administrateur seul, interdit aux jetons.
+- Table `nas_releves` (`id`, `source` netsight|import, `releve_le`, `donnees` JSONB, `empreinte`) :
+  on garde l'historique, le dernier fait foi.
+- Section **Paramètres › Intégrations › NetSight (MATO)** : URL, site, clé (`SecretEnregistre`), Tester,
+  Oublier, « Relever maintenant », date du dernier relevé.
+- **Acceptation** : contre un faux NetSight, Tester → ok ; relevé stocké ; mauvaise clé → « refuse » ;
+  URL hors LAN → 422 ; la clé n'apparaît dans aucun journal ni aucune réponse.
+
+### Étape 3 — Modèle de la cible et gabarit du 13/11 *(backend)*
+
+- Tables `partages_cible` (`nom`, `domaine` fam|pro|sys|bkp|systeme, `description`, `proprietaire`,
+  `reprend` JSONB = partages/dossiers actuels repris, `statut` proposee|validee|refusee, `par`
+  gabarit|regle|ia|humain, `raison`), `partages_cible_dossiers` (dossiers de 1er niveau),
+  `groupes_cible` (`nom`, `genre` grp|app|systeme, `membres` JSONB, `statut`, `par`, `raison`),
+  `droits_cible` (`partage_id`, `groupe_id`, `droit` E|L|—, `statut`, `par`, `raison`),
+  `lecteurs_cible` (`personne`, `lettre`, `chemin`, `action` garder|monter|retirer, `statut`).
+- `services/partages/gabarit.py` : charge le § 4 et le § 5 du plan du 13/11 (groupes, matrice,
+  correspondance) comme propositions `par=gabarit` (D7). Idempotent.
+- Migration numérotée ; `routers/partages_cible.py` : lecture, décision par ligne
+  (`validee|refusee`, correction), remise à zéro d'un volet.
+- **Acceptation** : le gabarit charge `grp-famille` (Tom, MLB), la matrice É/L du § 4.3 et les
+  correspondances du § 5.2 ; une décision est horodatée et signée ; le recalcul ne touche pas une ligne
+  validée ou refusée.
+
+### Étape 4 — Moteur de proposition : règles puis IA locale *(backend)*
+
+- `services/partages/regles.py`, appliquées **avant** l'IA sur le relevé NetSight : (R1) une ACE
+  nominative → proposer le groupe de rôle de la personne ; (R2) `everyone` → retirer, proposer le
+  groupe ; (R3) un compte de service hors de `grp-services` → l'y mettre ; (R4) un membre de
+  `administrators` qui n'est pas `tclement` → sortir, sauf exception validée ; (R5) préfixe de
+  domaine manquant → renommage proposé (hors partages système, `docker`, `Scan`) ; (R6) un home monté
+  en lecteur → retirer ; (R7) un partage sans description → en proposer une d'après son contenu.
+- `services/partages/proposer.py` + prompt `rangement.arborescence` dans le registre (`sortie="json"`,
+  usage `classement_plan`, **local seulement** : l'usage est ajouté à la liste des usages qui refusent
+  GECO, D6). Contexte donné à l'IA : relevé NetSight (noms, groupes, ACL), grands dossiers et tailles
+  (Carte), catégorie dominante GED par dossier, personnes et leur compte DSM, lignes déjà validées.
+  Réponse : `{partages:[…], groupes:[…], droits:[…], lecteurs:[…]}` avec `raison` et `confiance` par
+  ligne ; une ligne qui cite un compte, un groupe ou un partage **absent du relevé** est rejetée.
+- Tâche du worker `partages_proposer` (verrou, progression, `CarteOccupee` géré), déclenchée par
+  « Proposer » ; jamais la nuit, jamais sans clic.
+- **Acceptation** : sur le jeu de test de NetSight (`nas_mato_audit_2026_11.json`), les règles
+  produisent seules : retrait des 6 `everyone` de `docker`, `grp-famille` à la place des ACE `Tom`/`MLB`
+  de `Partage-Nas-Mato`, `netsight`/`ServiceHA` hors `administrators` à confirmer ; un faux modèle qui
+  invente le compte `bob` voit sa ligne rejetée ; un appel avec le bouton IA GECO reste local.
+
+### Étape 5 — Écran Rangement › « Partages & droits » *(frontend)*
+
+- `pages/RangementPage.tsx` : onglet `partages`. `components/rangement/partages/` :
+  `Arborescence.tsx` (explorateur commun, actuel | cible, « reprend »), `MatriceDroits.tsx` (groupes en
+  lignes, partages en colonnes, É/L/— cliquables, membres dépliables avec la personne Matothèque en
+  face du compte DSM), `Lecteurs.tsx` (par personne, lettre + chemin, garder/monter/retirer),
+  `Ecarts.tsx` (actuel vs cible, compteur par volet).
+- Boutons : « Relever (NetSight) », « Proposer » (règles seules | règles + IA locale), par ligne
+  « Valider / Refuser / Corriger », « Tout valider ce volet ».
+- `api/partages.ts` ; `useQuery` ; `usePolling` sur la tâche ; aucune API `navigator.clipboard` ou
+  `crypto.randomUUID` directe (helpers `utils/clipboard.ts`, `utils/uuid.ts`).
+- **Acceptation** (vitest + pile jetable) : la matrice affiche un É validé en plein et un É proposé en
+  pointillé ; refuser une ligne la grise sans la perdre ; la liste des membres montre « Tom — Thomas »
+  quand `utilisateurs.identifiant = Tom`.
+
+### Étape 6 — Sorties : feuille de route DSM, référence NetSight, lecteurs *(backend + frontend)*
+
+- `GET /api/partages/feuille-de-route.md|.pdf` : gestes DSM **ordonnés** selon le § 10 du plan du
+  13/11 (ajouter les groupes aux ACL **avant** de retirer les personnes ; ACE `Tom` sur `homes` en
+  dernier ; renommages branchés avec leur service), chacun avec la ligne validée qui le justifie.
+- `GET /api/partages/reference-netsight.json` : la cible validée au format `acces_nas_reference` de
+  NetSight (D5), avec la date et l'auteur de la validation.
+- `GET /api/partages/lecteurs/{personne}.cmd` : script `net use` (monter / retirer) pour cette
+  personne, téléchargé, **jamais exécuté** par Matothèque.
+- **Acceptation** : la feuille de route d'un jeu validé ne retire aucune personne d'une ACL avant que
+  son groupe n'y soit ; le JSON de référence est accepté par le validateur de NetSight (test croisé
+  sur le schéma du dépôt NetSight) ; le `.cmd` ne contient que des `net use`.
+
+### Étape 7 — Recette, aide, documentation, livraison
+
+- Recette sur une pile jetable avec le jeu de test NetSight, puis en prod avec un **vrai relevé**
+  (étape 1 côté proxy : **Thomas**).
+- `docs/aide/rangement-partages.md` → BookStack (D8) ; `docs/api.md` (routes NetSight et partages) ;
+  CHANGELOG ; ROADMAP (§ 4 Rangement + renvoi dans l'épic NAS) ; mise à jour de
+  `plan-reorganisation-nas-mato.md` (« la cible vit désormais dans Rangement »).
+- Livraison par `/livrer` (Matothèque) ; NetSight livré par son propre rail.
+
+## Risques
+
+| Risque | Parade |
+|---|---|
+| Format réel de `SYNO.Core.ACL` différent du format supposé par NetSight | Étape 1 commence par la vérification sur un vrai partage ; Matothèque ne consomme que le schéma exporté par NetSight, pas le brut DSM |
+| Thomas valide une cible, quelqu'un l'applique dans DSM dans le désordre et la GED perd ~53 000 fiches (ACE `Tom` sur `homes`) | La feuille de route impose l'ordre du § 8/§ 10 du plan NAS ; chaque geste rappelle sa dépendance (GED, licitis, Plex…) |
+| Données d'infrastructure envoyées à GECO par le bouton de l'en-tête | Usage `classement_plan` refusé vers GECO au niveau du service (test figé), comme `enrichissement` |
+| La clé NetSight ouvre plus que prévu | Clé **par route** et par site côté NetSight ; test « la clé n'ouvre aucune autre route » dans l'acceptation |
+| Lecteurs réseau déclarés de mémoire, faux | Volet « Lecteurs » marqué « déclaré », pas « relevé » ; relevé par agent de poste en option plus tard (D3) |
+| Deux cibles concurrentes (NetSight « modèle cible » IA, Matothèque) | D5 : Matothèque propose et valide, NetSight reçoit la référence et surveille ; le « modèle cible » de NetSight devient une entrée de plus du moteur, pas une seconde vérité |
+
+## Hors périmètre (de ce plan)
+
+- Appliquer quoi que ce soit dans DSM ou sur les postes.
+- Lire les ACL des sous-dossiers (NetSight ne lit que la racine des partages).
+- Un annuaire (AD/LDAP) : NAS-MATO reste en comptes locaux.
+- Le déplacement des fichiers vers la nouvelle arborescence : c'est le plan de classement et ses lots,
+  déjà en place.
