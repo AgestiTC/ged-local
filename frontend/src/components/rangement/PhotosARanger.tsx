@@ -1,18 +1,33 @@
 /**
- * Rangement › Photos (docs/plan-photos-synology.md, étape 2) : les photos qui ne sont pas dans Synology Photos, dossier par
- * dossier, avec leurs dates, leurs lieux et les doublons probables. Lecture seule : rien ne se déplace d'ici.
+ * Rangement › Photos (docs/plan-photos-synology.md) : les photos qui ne sont pas dans Synology Photos, dossier par dossier,
+ * avec leurs dates, leurs lieux et les doublons probables (étape 2) ; à qui elles sont, et leur rangement dans le dossier
+ * `Photos` de chacun, par lots annulables (étape 3).
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Copy, Images, Loader2, RefreshCw } from 'lucide-react'
 import { extractApiError } from '../../api'
-import { photosApi, type PhotosARanger as Donnees } from '../../api/photosARanger'
+import { photosApi, type DecisionPhotos as Decision, type PhotosARanger as Donnees } from '../../api/photosARanger'
 import { copierTexte } from '../../utils/clipboard'
 import { nombre, tailleLisible } from '../../utils/formatInventaire'
 import LienSynologyPhotos from '../common/LienSynologyPhotos'
 import { useToast } from '../common/Toast'
 import ExplorateurDossiers from '../explorateur/ExplorateurDossiers'
 import type { CarteEmplacement, Colonne } from '../explorateur/types'
-import { additionner, filAriane, libelleEndroit, lieuxLisibles, niveau, periode, sous, type LignePhotos } from './niveauxPhotos'
+import DecisionPhotos from './DecisionPhotos'
+import {
+  additionner, CHOIX_PHOTOS, decisionDe, filAriane, libelleEndroit, lieuxLisibles, niveau, periode, sous, type LignePhotos,
+} from './niveauxPhotos'
+import RangerPhotos from './RangerPhotos'
+
+const colonneDecision = (decisions: readonly Decision[]): Colonne<LignePhotos> => ({
+  cle: 'decision', titre: 'À qui', alignement: 'gauche', info: 'La décision du dossier, ou celle d\'un dossier parent (en gris)',
+  rendu: l => {
+    const d = decisionDe(l.chemin, decisions)
+    if (!d) return <span className="text-gray-400">—</span>
+    const herite = d.chemin.toLowerCase() !== l.chemin.toLowerCase()
+    return <span className={`whitespace-nowrap ${herite ? 'text-gray-500' : 'font-medium text-green-700'}`}>{CHOIX_PHOTOS[d.choix]}</span>
+  },
+})
 
 const COLONNES: Colonne<LignePhotos>[] = [
   { cle: 'photos', titre: 'Photos', rendu: l => nombre(l.photos) },
@@ -57,6 +72,14 @@ export default function PhotosARanger() {
 
   const lignes = useMemo(() => (donnees && chemin ? niveau(donnees.dossiers, chemin) : []), [donnees, chemin])
   const total = useMemo(() => additionner(donnees && chemin ? sous(donnees.dossiers, chemin) : []), [donnees, chemin])
+  const colonnes = useMemo(() => [COLONNES[0], colonneDecision(donnees?.decisions ?? []), ...COLONNES.slice(1)], [donnees])
+  // L'emplacement du Rangement qui contient le compte affiché : c'est lui qui range (le plus profond).
+  const emplacement = useMemo(() => {
+    if (!donnees || !endroit) return null
+    const e = endroit.toLowerCase()
+    return donnees.emplacements.filter(x => e === x.racine.toLowerCase() || e.startsWith(`${x.racine.toLowerCase()}/`))
+      .sort((a, b) => b.racine.length - a.racine.length)[0] ?? null
+  }, [donnees, endroit])
 
   if (!donnees) {
     return erreur
@@ -81,7 +104,8 @@ export default function PhotosARanger() {
     <div className="space-y-3">
       <div className="text-sm text-gray-600 space-y-1">
         <p>Les photos du NAS qui ne sont pas dans Synology Photos. Une « photo » porte la date écrite par l'appareil.
-          Cette liste montre seulement : rien n'est déplacé. <LienSynologyPhotos /></p>
+          Choisis à qui sont les photos d'un dossier ; rien ne bouge avant un lot, que tu valides et qui s'annule d'un clic.{' '}
+          <LienSynologyPhotos /></p>
         {aLire > 0 && (
           <p className="text-amber-800 bg-amber-50 border border-amber-200 rounded p-2">
             {nombre(aLire)} images n'ont pas encore été lues : la liste est incomplète. La lecture se fait la nuit, en une ou
@@ -119,8 +143,15 @@ export default function PhotosARanger() {
               {total.deja > 0 && <span className="text-amber-700">{nombre(total.deja)} probablement déjà rangées</span>}
               {total.doubles > 0 && <span className="text-amber-700">{nombre(total.doubles)} probablement en double</span>}
             </>}
-            tableau={{ lignes, colonnes: COLONNES, texteVide: 'Aucune photo trouvée ici pour l\'instant.' }}
+            tableau={{ lignes, colonnes, texteVide: 'Aucune photo trouvée ici pour l\'instant.' }}
           />}
+      {endroit && chemin && (
+        <DecisionPhotos chemin={chemin} endroit={endroit} decisions={donnees.decisions} apresChangement={() => void charger()} />
+      )}
+      {emplacement && (
+        <RangerPhotos emplacement={emplacement} apresChangement={() => void charger()}
+          sous={chemin.toLowerCase().startsWith(`${emplacement.racine.toLowerCase()}/`) ? chemin.slice(emplacement.racine.length + 1) : ''} />
+      )}
     </div>
   )
 }

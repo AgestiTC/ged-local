@@ -677,8 +677,9 @@ async def calculer(db: AsyncSession, depot: Depot, emp: Emplacement, *, ia: Prop
         compte[statut] += 1
     if not nouveaux_seulement and (arret is None or not arret()):
         for chemin, p in existantes.items():   # disparus de la carte : la proposition n'a plus d'objet
-            if chemin not in vus and not p.nouveau_nom and p.par not in ("musique", "livres", "document") and dans_le_dossier(chemin, sous):
-                # (un renommage d'épisode et un album ont leur propre calcul ; hors du dossier choisi, on ne sait rien)
+            if chemin not in vus and not p.nouveau_nom and p.par not in ("musique", "livres", "document", "photos") and dans_le_dossier(chemin, sous):
+                # (un renommage d'épisode, un album et les photos de *Rangement › Photos* ont leur propre calcul ;
+                # hors du dossier choisi, on ne sait rien)
                 await db.delete(p)
                 compte["retirees"] += 1
     await db.commit()

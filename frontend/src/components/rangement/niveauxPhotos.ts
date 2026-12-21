@@ -1,5 +1,5 @@
 /** Rangement › Photos : du dossier direct (serveur) au niveau affiché, sous-dossiers additionnés. Fonctions pures. */
-import type { DossierPhotos } from '../../api/photosARanger'
+import type { ChoixPhotos, DecisionPhotos, DossierPhotos } from '../../api/photosARanger'
 import type { EtapeFil, LigneDossier } from '../explorateur/types'
 
 export type SommePhotos = Omit<DossierPhotos, 'chemin' | 'endroit'>
@@ -69,4 +69,31 @@ export function periode(de: string, a: string): string {
 export function lieuxLisibles(lieux: Record<string, number>, max = 2): string {
   const noms = Object.entries(lieux).sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0])).map(([nom]) => nom)
   return noms.length > max ? `${noms.slice(0, max).join(', ')}…` : noms.join(', ')
+}
+
+export const CHOIX_PHOTOS: Record<ChoixPhotos, string> = {
+  thomas: 'Thomas', marie_laure: 'Marie-Laure', commun: 'Photos communes', laisser: 'Laisser ici',
+}
+
+/** Sans casse, comme SMB. */
+const dansOuSousSansCasse = (chemin: string, racine: string) => {
+  const c = chemin.toLowerCase()
+  const r = racine.toLowerCase()
+  return c === r || c.startsWith(`${r}/`)
+}
+
+/** La décision qui vaut pour `chemin` : la sienne, sinon celle du plus proche dossier parent décidé. */
+export function decisionDe(chemin: string, decisions: readonly DecisionPhotos[]): DecisionPhotos | null {
+  let meilleure: DecisionPhotos | null = null
+  for (const d of decisions) {
+    if (dansOuSousSansCasse(chemin, d.chemin) && (!meilleure || d.chemin.length > meilleure.chemin.length)) meilleure = d
+  }
+  return meilleure
+}
+
+/** Ce que deviendront les photos : « Thomas › Photos/2024-10 Canada », « Photos communes (étape 4) »… */
+export function devenir(d: DecisionPhotos, nomDossier: string): string {
+  if (d.choix === 'laisser') return 'Laissées ici'
+  const ou = d.mode === 'mois' ? 'par mois' : `« ${nomDossier} »`
+  return `${CHOIX_PHOTOS[d.choix]}, ${ou}`
 }

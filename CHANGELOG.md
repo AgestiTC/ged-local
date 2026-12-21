@@ -6,6 +6,34 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.363.0] — 2026-12-21 — Rangement › Photos : à qui sont les photos, et les ranger dans son dossier
+
+### Ajouté
+- **À qui sont les photos** (*Rangement › Photos*) : pour le dossier affiché, *Thomas*, *Marie-Laure*, *Photos communes* ou
+  *Laisser ici*. La décision vaut pour les sous-dossiers qui n'ont pas la leur ; la colonne « À qui » la montre (en gris quand
+  elle vient d'un dossier parent). Le dossier garde son nom dans `Photos/` ; « par mois » range dans `Photos/AAAA/AAAA-MM`
+  (toujours le cas pour les photos posées à la racine du compte).
+- **Préparer puis ranger**, pour un compte déclaré comme emplacement du Rangement (aujourd'hui `homes/Tom`) : « Préparer » fait
+  des décisions des propositions validées ; « Ranger les photos préparées » est le lot habituel — aperçu à cocher, limité au
+  dossier affiché, rangement, annulation d'un clic. La fiche de la GED suit son fichier.
+- Un lot peut se limiter à une origine (`origine` dans l'aperçu et la création d'un lot) : celui de l'onglet Photos ne prend que
+  les photos, pas les autres propositions validées du même emplacement.
+
+### Refus assumés
+- **Seules les photos bougent** (date écrite par l'appareil), une par une : documents, logos et scans du dossier restent où ils
+  sont. Rien n'est supprimé ni écarté.
+- **Une photo probablement déjà dans Synology Photos** (même taille, même seconde de prise de vue) **n'est pas proposée** : elle
+  reste où elle est (décision P6). Le contenu sera comparé à l'étape 4, avant tout retrait.
+- **D'un compte à l'autre, ou vers `photo`** (Marie-Laure depuis `homes/Tom`, photos communes, `homes/tclement`,
+  `Partage-Nas-Mato`) : la décision est gardée, le rangement attend l'étape 4.
+- Une décision déjà prise sur la même photo dans le Plan de classement est gardée ; une photo pas vue au dernier scan n'est pas
+  préparée. Le recalcul du Plan de classement ne retire plus les propositions « photos ».
+
+### Étapes applicatives
+- Aucune pour `homes/Tom` (déjà déclaré). Pour Marie-Laure : déclarer `homes/MLB` comme emplacement (Rangement › Carte) et donner
+  à `svc-rangement` le droit d'écriture sur `homes/MLB`.
+- La liste se remplit avec la lecture de nuit (02:30) : décider et préparer une fois les photos lues. **Essayer d'abord sur un
+  petit dossier**, et vérifier dans Synology Photos qu'il apparaît chez la bonne personne.
 ## [v1.362.1] — 2026-12-21 — Podcasts : tout le catalogue d'un flux, plus seulement 500 épisodes
 
 ### Corrigé

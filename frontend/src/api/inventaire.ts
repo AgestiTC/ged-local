@@ -424,14 +424,16 @@ export const livresApi = {
 }
 
 export const rangementApi = {
-  /** `sous` : seulement ce dossier de l'emplacement (vide = tout). */
-  apercu: (emplacementId: number, sous = '') =>
+  /** `sous` : seulement ce dossier de l'emplacement (vide = tout). `origine` : seulement les propositions de cette origine
+   *  (« photos » : *Rangement › Photos*). */
+  apercu: (emplacementId: number, sous = '', origine?: string) =>
     apiClient.post<{ operations: OperationLot[]; nb: number; octets: number }>(
-      '/inventaire/rangement/apercu', { emplacement_id: emplacementId, sous: sous || null }).then(r => r.data),
+      '/inventaire/rangement/apercu', { emplacement_id: emplacementId, sous: sous || null, origine: origine ?? null }).then(r => r.data),
   /** `propositionIds` : les cases cochées de l'aperçu (une liste vide ne range RIEN). */
-  creerLot: (emplacementId: number, libelle: string, propositionIds: number[], sous = '') =>
+  creerLot: (emplacementId: number, libelle: string, propositionIds: number[], sous = '', origine?: string) =>
     apiClient.post<LotRangement>('/inventaire/rangement/lots',
-      { emplacement_id: emplacementId, libelle, proposition_ids: propositionIds, sous: sous || null }).then(r => r.data),
+      { emplacement_id: emplacementId, libelle, proposition_ids: propositionIds, sous: sous || null, origine: origine ?? null })
+      .then(r => r.data),
   lots: (emplacementId: number) =>
     apiClient.get<{ lots: LotRangement[] }>('/inventaire/rangement/lots', { params: { emplacement_id: emplacementId } }).then(r => r.data.lots),
   appliquer: (lotId: string, retirerVides = false) =>
