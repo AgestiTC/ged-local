@@ -6,6 +6,24 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.352.0] — 2026-12-21 — Rangement : le cartouche « Métadonnées »
+
+### Ajouté
+- **Rangement › Plan : un cartouche « Métadonnées »**, sous « Limiter au dossier ». Pour les photos et les documents du
+  dossier affiché, il compte les dates et les évènements connus, proposés, à vérifier et inconnus.
+- **Valider en masse** : tout d'un coup, ou dossier par dossier après « Voir ». Une proposition se refuse aussi.
+  Le dernier lot s'annule d'un clic ; une valeur changée entre-temps est gardée.
+- **Dates à vérifier** : la raison est affichée (« l'appareil dit 1980 : horloge jamais réglée ? »).
+- **Les documents proposent une date**, tirée de leur nom, de leur texte ou de leur dossier. Une date de naissance n'est
+  jamais retenue.
+- « Lire maintenant » lance la lecture du dossier affiché sans attendre la nuit.
+
+### À savoir
+- **Aucun fichier n'est modifié** : tout reste dans la base de Matothèque.
+- Le cartouche ne montre que les emplacements déclarés dans Rangement. Le partage `photo` n'en est pas un pour l'instant.
+- Saisir une valeur à la main (étape 4) et le nom des communes (étape 5) viendront ensuite.
+- Rien à faire après la mise à jour.
+
 ## [v1.351.2] — 2026-12-21 — Transcriptions : morceaux jamais confondus, boucles signalées
 
 ### Corrigé
