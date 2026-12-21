@@ -128,7 +128,7 @@ async def test_long_enregistrement_transcrit_par_parts_dans_l_ordre(tmp_path, se
 async def test_geco_passe_par_l_aiguilleur_avec_une_trace_par_envoi(tmp_path, serveur, traces, monkeypatch):
     recues, _, reglages = serveur
     reglages["transcription_url"] = ""                       # Voxtral local non réglé : GECO marche quand même
-    monkeypatch.setattr(transcription_service, "PART_S", 10)
+    monkeypatch.setattr(transcription_service, "PART_GECO_S", 10)
     f = tmp_path / "son.mp3"
     f.write_bytes(TRAME * 500)
     assert await transcription_service.transcribe(f, garde_geco=_libre) == "partie 1\n\npartie 2"
@@ -140,7 +140,7 @@ async def test_geco_passe_par_l_aiguilleur_avec_une_trace_par_envoi(tmp_path, se
 
 async def test_revenir_sur_ia_local_arrete_l_envoi(tmp_path, serveur, traces, monkeypatch):
     recues, _, _ = serveur
-    monkeypatch.setattr(transcription_service, "PART_S", 10)
+    monkeypatch.setattr(transcription_service, "PART_GECO_S", 10)
     f = tmp_path / "son.mp3"
     f.write_bytes(TRAME * 900)
 
