@@ -152,9 +152,11 @@ export default function FicheEnregistrement({ id, version, voxtral, onFermer, on
 
       <section>
         <h3 className="text-sm font-semibold mb-1">Transcription {f.origine_texte && <span className="font-normal text-xs text-gray-500">{ORIGINE[f.origine_texte]}</span>}</h3>
-        {f.transcription_en_boucle && (
+        {(f.transcription_en_boucle || f.transcription_a_trous) && (
           <div className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-2 mb-2 space-y-2">
             <p>{f.transcription_en_cours ? 'Nouvelle transcription en cours…'
+              : !f.transcription_en_boucle
+                ? "Il manque des passages : l'IA n'a pas réussi à les lire, ils sont signalés dans le texte. Refaite, la nouvelle transcription remplacera celle-ci."
               : "Transcription inutilisable en partie : l'IA s'est mise à répéter le même passage. Ce texte reste ici tant qu'une meilleure n'est pas prête."}</p>
             {boutonTranscrire('Refaire la transcription avec')}
           </div>

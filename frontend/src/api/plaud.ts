@@ -43,6 +43,8 @@ export interface FichePlaud extends EnregistrementPlaud {
   synthese: SynthesePlaud | null; synthese_en_cours: boolean; synthese_possible: boolean
   /** Texte qui répète le même passage (fait ici ou venu d'OpenPlaud) : à refaire. */
   transcription_en_boucle: boolean
+  /** Texte fait ici, où des passages manquent (« [Passage non transcrit…] ») : peut être refait. */
+  transcription_a_trous: boolean
 }
 export interface EtatPlaud { reglages: ReglagesPlaud | null; voxtral: boolean }
 export interface ListePlaud extends EtatPlaud { total: number; enregistrements: EnregistrementPlaud[]; synchro_en_cours: boolean }
