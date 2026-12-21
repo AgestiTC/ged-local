@@ -437,7 +437,10 @@ Enregistrements lus dans OpenPlaud. Administrateur seul, interdit aux jetons d'a
 | `POST /plaud/reglages/tester` | `{ok, message, …}` |
 | `POST /plaud/synchroniser` | `202 {job_id}` ; `409` si une synchronisation est déjà en cours |
 | `GET /plaud/enregistrements?q=&limite=&decalage=` | Liste, recherche dans titre, résumé et transcription |
-| `GET /plaud/enregistrements/{id}` | Fiche : résumé, points clés, actions, transcription |
+| `GET /plaud/enregistrements/{id}` | Fiche : résumé, points clés, actions, transcription par `passages` numérotés, `locuteurs` (`cle`, `prises`, `nom`), `synthese` (+ `synthese_en_cours`, `synthese_possible`) |
+| `PUT /plaud/enregistrements/{id}/locuteurs` | `{noms: {"Participant 1": "Marie", …}}` ; nom vide = retiré ; `400` si une étiquette n'est plus dans la transcription ; le document GED est réécrit, sans nouvelle version |
+| `POST /plaud/enregistrements/{id}/synthese` | `202 {job_id}` ; synthèse par l'IA (usage *rapport*, suit IA LOCAL \| IA GECO) ; `409` si transcription trop courte ou synthèse déjà en file |
+| `GET /plaud/enregistrements/{id}/fiche.pdf` | La fiche de réunion en PDF (chiffres clés, thèmes, décisions, interlocuteurs, transcription numérotée) |
 | `GET /plaud/enregistrements/{id}/audio` | Le son, relayé depuis OpenPlaud (`Range` accepté) ; `503` si OpenPlaud est éteint |
 | `POST /plaud/enregistrements/{id}/relire` | Relit cet enregistrement tout de suite |
 | `POST /plaud/enregistrements/{id}/transcrire` | `202` ; transcription locale, seulement s'il n'y en a pas (`409` sinon) |

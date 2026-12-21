@@ -25,6 +25,7 @@ from config import get_settings
 from models.document import Document
 from models.embedding import Embedding
 from models.plaud import SOURCE, PlaudAction, PlaudEnregistrement
+from services.plaud import locuteurs
 
 PARAGRAPHE_MAX = 900
 FUSEAU = "Europe/Paris"
@@ -72,17 +73,21 @@ def nom_document(e: PlaudEnregistrement) -> str:
 def contenu(e: PlaudEnregistrement, actions: list[str]) -> str:
     """Le document en Markdown, plafonné : au-delà, l'index plein texte de PostgreSQL refuse la fiche."""
     from services.extraction import TEXTE_MAX
+    from services.plaud import synthese
+    noms = e.locuteurs or {}
     d = a_paris(e.enregistre_le)
     infos = [f"Enregistré le {d:%d/%m/%Y à %H:%M}" if d else "", f"Durée : {duree_lisible(e.duree_ms)}",
              f"Appareil : {e.appareil}" if e.appareil else "",
              f"Transcription : {ORIGINES.get(e.origine_texte or '', 'origine inconnue')}" if e.transcription else ""]
     morceaux = [f"# {e.titre}", " · ".join(i for i in infos if i)]
+    if synthese.a_jour(e):
+        morceaux += synthese.en_markdown(synthese.nommee(e.synthese, noms))
     if e.resume:
-        morceaux += ["## Résumé", e.resume]
+        morceaux += ["## Résumé", locuteurs.nommer_prose(e.resume, noms)]
     for titre, liste in (("Points clés", e.points_cles or []), ("Actions", actions)):
         if liste:
-            morceaux += [f"## {titre}", "\n".join(f"- {x}" for x in liste)]
-    return ("\n\n".join(morceaux) + (_TRANSCRIPTION + e.transcription if e.transcription else ""))[:TEXTE_MAX]
+            morceaux += [f"## {titre}", "\n".join(f"- {locuteurs.nommer_prose(x, noms)}" for x in liste)]
+    return ("\n\n".join(morceaux) + (_TRANSCRIPTION + locuteurs.nommer(e.transcription, noms) if e.transcription else ""))[:TEXTE_MAX]
 
 
 def paragraphes(texte: str) -> list[str]:
@@ -136,11 +141,13 @@ async def verrouiller(db: AsyncSession, eid) -> PlaudEnregistrement | None:
                              .with_for_update().execution_options(populate_existing=True))).scalar_one_or_none()
 
 
-async def publier(db: AsyncSession, eid, *, forcer: bool = False) -> Document | None:
+async def publier(db: AsyncSession, eid, *, forcer: bool = False, sans_version: bool = False) -> Document | None:
     """Crée ou met à jour LE document de l'enregistrement. Le commit reste à l'appelant.
 
     - Supprimé de la GED par l'utilisateur : il ne revient pas, sauf demande explicite (`forcer`).
-    - Déplacé ailleurs : son fichier n'est pas touché, seul le texte de la fiche suit."""
+    - Déplacé ailleurs : son fichier n'est pas touché, seul le texte de la fiche suit.
+    - `sans_version` : un nom d'interlocuteur ou une synthèse changent la présentation, pas la réunion — le PDF est
+      réécrit sans nouvelle version du document."""
     from services.extraction import ExtractionService
 
     e = await verrouiller(db, eid)
@@ -168,7 +175,7 @@ async def publier(db: AsyncSession, eid, *, forcer: bool = False) -> Document | 
                                hash_sha256=empreinte, source=SOURCE)
                 db.add(doc)
                 await db.flush()
-        elif (doc.texte_extrait or "").strip():
+        elif (doc.texte_extrait or "").strip() and not sans_version:
             doc, version = await service._update_version(doc, empreinte, chemin, db, mtime_fichier=e.enregistre_le)
         doc.hash_sha256, doc.taille_octets, doc.nom = empreinte, chemin.stat().st_size, nom
     doc.texte_extrait = texte

@@ -37,6 +37,7 @@ MODULES_HANDLERS: tuple[str, ...] = (
     "services.briefing",            # briefing « tasse de café », IA locale
     "services.theme_ia",            # thème des saisons du lendemain, IA locale
     "services.plaud.taches",        # enregistrements PLAUD : synchro, transcription
+    "services.plaud.synthese",      # … et la synthèse d'une réunion, demandée à l'écran
     "services.remarkable.envoi",    # un document de la GED envoyé sur la tablette
     "services.remarkable.relecture",   # … et le contrôle par un second modèle (« à vérifier »)
     "services.remarkable.taches",   # notes de la tablette : synchro, transcription, correction

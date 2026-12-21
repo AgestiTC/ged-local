@@ -187,6 +187,8 @@ async def integrer(db: AsyncSession, eid: uuid.UUID, detail: dict) -> None:
     await poser_actions(db, e.id, _liste(resume.get("action_items"), ACTIONS_MAX))
     choix = choisir_transcription(detail)
     if choix is not None:
+        if e.transcription and choix[0] != e.transcription:
+            e.locuteurs = {}   # refaite à la source : « Participant 1 » n'est peut-être plus la même personne
         e.transcription, e.origine_texte, e.langue = choix
     e.erreur, e.presente = None, True
     if e.transcription:
