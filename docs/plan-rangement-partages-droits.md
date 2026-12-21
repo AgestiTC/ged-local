@@ -1,7 +1,7 @@
 # Plan — Rangement : arborescence cible, lecteurs réseau et droits par groupe (avec NetSight MATO)
 
-> **État :** plan écrit le 21/12/2026 ; **D1 à D8 validées par Thomas le 21/12** ; **étape 1 codée**
-> le 21/12 dans le dépôt NetSight (MATO), à livrer là-bas ; les étapes 2 à 7 vivent dans Matothèque.
+> **État :** plan écrit le 21/12/2026 ; **D1 à D8 validées par Thomas le 21/12** ; **étape 1 livrée** (NetSight v0.4.217,
+> en prod) ; **étapes 2, 3, 4 en prod** (Matothèque v1.358.0, v1.360.0, v1.362.0) ; **étape 5 codée le 21/12** ; restent 6 et 7.
 > ROADMAP : § 4 Rangement, item « Partages & droits ».
 
 > *Origine (21/12/2026)*, Thomas : « dans RANGEMENT l'IA me suggère une arborescence et les lecteurs
@@ -190,6 +190,15 @@ Rien n'est appliqué par Matothèque : la sortie est une **feuille de route DSM*
 - **Acceptation** (vitest + pile jetable) : la matrice affiche un É validé en plein et un É proposé en
   pointillé ; refuser une ligne la grise sans la perdre ; la liste des membres montre « Tom — Thomas »
   quand `utilisateurs.identifiant = Tom`.
+- **État au 21/12/2026 : CODÉE** (`components/rangement/partages/{PartagesDroits,Arborescence,MatriceDroits,Lecteurs,Ecarts,commun}.tsx`,
+  `api/partages.ts`, onglet `partages` de `RangementPage` ; 6 tests vitest, dont l'acceptation point par point ; recette sur pile
+  jetable avec le jeu `nas_mato_audit_2026_11.json` : gabarit + relevé importé + règles par le worker, les quatre volets
+  capturés). Écarts au plan, assumés : les **écarts** sont calculés à l'écran (fonction pure `calculerEcarts`), aperçu avant la
+  feuille de route ordonnée de l'étape 6 ; l'**actuel** est lu par `GET /api/netsight/releves/{id}/donnees` (pas de route
+  nouvelle) ; une route **`POST …/{volet}/valider-tout`** a été ajoutée côté backend pour « Tout valider ce volet » ; **pas de
+  création de ligne à la main** (une case vide de la matrice n'est pas cliquable : « Proposer » ou le gabarit les posent, une
+  ligne existante se corrige) ; `usePolling` plutôt que `useQuery` (3 s pendant une tâche, 1 min au repos) ; un paramètre
+  d'adresse `volet=` ouvre le bon volet ; le lien « Comment ça marche ? » attend la page BookStack de l'étape 7.
 
 ### Étape 6 — Sorties : feuille de route DSM, référence NetSight, lecteurs *(backend + frontend)*
 
