@@ -7,8 +7,11 @@ Données fictives ; DNS simulé (conftest `dns_public_simule`) ; le seul vrai so
 
 import asyncio
 import ipaddress
+import shutil
 import socket
 import ssl
+import sys
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import httpcore
@@ -21,6 +24,19 @@ from services.mail import epinglage
 
 LAN = "192.168.42.130"
 PUBLIQUE = "93.184.216.34"
+
+
+def _bash() -> str | None:
+    """bash utilisable, ou None. Sous Windows, `which("bash")` rend le lanceur de WSL (System32), qui ne lit
+    pas les chemins `C:/…` et plante sans SYSTEMROOT : on prend celui livré avec Git."""
+    if sys.platform != "win32":
+        return shutil.which("bash")
+    git = shutil.which("git")
+    # git.exe est dans `cmd`, `bin` ou `mingw64/bin` selon la console : on remonte jusqu'à la racine de Git.
+    for racine in Path(git).resolve().parents if git else ():
+        if (racine / "bin" / "bash.exe").is_file():
+            return str(racine / "bin" / "bash.exe")
+    return None
 
 
 def _resout(table: dict):
@@ -373,20 +389,22 @@ class TestTunnelsEtDegradation:
         assert str(e.value) == crypto.MESSAGE_CLE_CHANGEE
 
     def test_script_d_entree_verifie_csp_img_src(self):
-        import shutil
+        import os
         import subprocess
-        from pathlib import Path
         script = Path(__file__).resolve().parents[2] / "frontend" / "docker-entrypoint.d" / "05-verifier-csp.sh"
         texte = script.read_text(encoding="utf-8")
         assert "\r" not in texte and "[!A-Za-z0-9:/." in texte           # motif du jeu permis
-        bash = shutil.which("bash")
+        bash = _bash()
         if not bash:
             pytest.skip("bash absent : le motif a été vérifié ci-dessus")
 
         def lancer(valeur):
-            env = {"PATH": __import__("os").environ["PATH"], "CSP_IMG_SRC": valeur}
-            return subprocess.run([bash, script.as_posix()], env=env, capture_output=True, text=True).returncode
-        assert lancer("'self' data: blob: http: https:") == 0
-        assert lancer("'self' data: blob: https://wiki.agesti.fr") == 0
+            env = {"PATH": os.environ["PATH"], "CSP_IMG_SRC": valeur}
+            return subprocess.run([bash, script.as_posix()], env=env, capture_output=True, text=True)
+        for bon in ["'self' data: blob: http: https:", "'self' data: blob: https://wiki.agesti.fr"]:
+            r = lancer(bon)
+            assert r.returncode == 0, (bon, r.stderr)
         for mauvais in ['x"; script-src *', "'self'; img-src *", "a\nb", "$(id)", "a{b}", ""]:
-            assert lancer(mauvais) == 1, repr(mauvais)
+            r = lancer(mauvais)
+            # Le message, pas seulement le code 1 : un bash qui plante rend 1 lui aussi.
+            assert r.returncode == 1 and r.stderr.startswith("05-verifier-csp: CSP_IMG_SRC"), (mauvais, r.stderr)
