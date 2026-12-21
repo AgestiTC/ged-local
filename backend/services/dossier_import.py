@@ -21,7 +21,7 @@ log = get_logger(__name__)
 
 _TYPES = {
     "podcast", "chaine", "video", "documentaire", "emission", "film", "serie",
-    "livre", "bd", "article", "etude", "rapport", "association", "prompt",
+    "livre", "bd", "article", "etude", "rapport", "association", "site", "prompt",
 }
 
 def _prompt(texte: str) -> str:

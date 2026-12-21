@@ -1228,7 +1228,7 @@ Rends UNIQUEMENT un objet JSON de la forme :
 {{"ressources": [{{"titre": str, "auteur": str|null, "type": str, "url": str|null, "note": str|null, "groupe": str|null, "tags": [str]}}]}}
 
 Règles :
-- "type" parmi : podcast, chaine, video, documentaire, emission, film, serie, livre, bd, article, etude, rapport, association, prompt. Déduis-le du contexte ; défaut "article".
+- "type" parmi : podcast, chaine, video, documentaire, emission, film, serie, livre, bd, article, etude, rapport, association, site, prompt. Déduis-le du contexte ; défaut "article".
 - "url" : UNIQUEMENT si un lien figure dans le texte. Ne l'invente JAMAIS ; sinon null.
 - "note" : la phrase qui décrit ce que la ressource apporte (résumé court).
 - "groupe" : la catégorie/section du texte (titre de tableau, de section…) si présente.

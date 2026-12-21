@@ -4,7 +4,7 @@
  * sur « lien ».
  */
 import {
-  BookOpen, Clapperboard, FlaskConical, Film, Link as LinkIcon, Newspaper, Podcast, ScrollText, Sparkles,
+  BookOpen, Clapperboard, FlaskConical, Film, Globe, Link as LinkIcon, Newspaper, Podcast, ScrollText, Sparkles,
   Tv, Users, Video, Youtube,
 } from 'lucide-react'
 
@@ -22,6 +22,7 @@ export const TYPE_META: Record<string, { label: string; Icon: typeof Podcast }> 
   etude: { label: 'Étude', Icon: FlaskConical },
   rapport: { label: 'Rapport', Icon: ScrollText },
   association: { label: 'Association', Icon: Users },
+  site: { label: 'Site', Icon: Globe },
   prompt: { label: 'Prompt IA', Icon: Sparkles },
 }
 
