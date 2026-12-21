@@ -32,6 +32,7 @@ async def base():
     from models.acces import AccesOuverture
     from models.auth import Utilisateur
     from models.document import Document
+    from models.document_infos import DocumentInfos, DocumentInfosChangement, DocumentInfosLot
     from models.fait_document import FaitDocument
     from models.metadata import MetadonneeIA
     from models.version import Version
@@ -62,6 +63,12 @@ async def base():
             s.add(Version(document_id=d[cle].id, numero_version=1, hash_sha256="h"))
             s.add(FaitDocument(document_id=d[cle].id, extraction="essai", empreinte_texte="t",
                                empreinte_prompt="p", faits={}))
+            s.add(DocumentInfos(document_id=d[cle].id, lieu_valeur="Quiberon", lieu_source="main", lieu_etat="posee"))
+        lot = DocumentInfosLot(portee="homes", nb=3)      # créé par l'administrateur : sans propriétaire
+        s.add(lot)
+        await s.flush()
+        for doc_ in d.values():
+            s.add(DocumentInfosChangement(lot_id=lot.id, document_id=doc_.id, champ="lieu", avant=None, apres={"lieu": "Quiberon"}))
         gens = {n: Utilisateur(emetteur="i", sub=n, role="enfant", identifiant=n, groupes=[]) for n in ("lea", "rien")}
         s.add_all(gens.values())
         await s.flush()
@@ -105,6 +112,18 @@ async def test_dossier_ouvert_ses_documents_seulement(base):
     async def lire(s):
         return await _noms(s), set((await s.execute(select(MetadonneeIA.categorie))).scalars().all())
     assert await _comme(base, "lea", lire) == ({"recette.pdf"}, {"Divers"})
+
+
+async def test_date_lieu_evenement_suivent_le_document(base):
+    """Le lieu d'une photo ne se lit pas si la photo est fermée ; un lot de l'administrateur, jamais."""
+    from models.document_infos import DocumentInfos, DocumentInfosChangement, DocumentInfosLot
+
+    async def lire(s):
+        return [(await s.execute(select(func.count()).select_from(t))).scalar()
+                for t in (DocumentInfos, DocumentInfosChangement, DocumentInfosLot)]
+    assert await _comme(base, "rien", lire) == [0, 0, 0]
+    assert await _comme(base, "lea", lire) == [1, 1, 0]
+    assert await _comme(base, None, lire) == [3, 3, 1]
 
 
 async def test_categorie_ouverte_ou_qu_elle_soit(base):

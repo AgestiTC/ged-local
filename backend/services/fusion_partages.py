@@ -36,6 +36,7 @@ from models.document import Document
 from models.document_link import DocumentLink
 from models.embedding import Embedding
 from models.emploi_domicile import Contrat
+from models.document_infos import CHAMPS as CHAMPS_INFOS, DocumentInfos, DocumentInfosChangement
 from models.fait_document import FaitDocument
 from models.fusion import FusionFiche
 from models.job import Job
@@ -270,15 +271,37 @@ async def _fusionner_paire(db: AsyncSession, a_id, g_id, reports: list[str], eta
                                                 FaitDocument.extraction.notin_(deja)).values(document_id=g_id))
     if not (await db.execute(select(ReorgPlan.document_id).where(ReorgPlan.document_id == g_id))).first():
         await db.execute(update(ReorgPlan).where(ReorgPlan.document_id == a_id).values(document_id=g_id))
+    await _reporter_infos(db, a_id, g_id)
     await _rattacher_liens(db, a_id, g_id)
 
     # Ce qui n'a pas été rattaché part avec l'ancienne fiche (explicitement : SQLite ne cascade pas).
-    for modele in (Embedding, MetadonneeIA, Version, FaitDocument, ReorgPlan):
+    for modele in (Embedding, MetadonneeIA, Version, FaitDocument, ReorgPlan, DocumentInfosChangement, DocumentInfos):
         await db.execute(delete(modele).where(modele.document_id == a_id))
     await db.execute(delete(DocumentLink).where(or_(DocumentLink.source_document_id == a_id,
                                                     DocumentLink.cible_document_id == a_id)))
     await db.execute(delete(Document).where(Document.id == a_id))
     return bouge
+
+
+async def _reporter_infos(db: AsyncSession, a_id, g_id) -> None:
+    """Date, lieu, évènement : la ligne entière si la gardée n'en a pas ; sinon, champ par champ, une saisie
+    à la main là où la gardée n'en a pas (le reste se recalcule)."""
+    ancienne = await db.get(DocumentInfos, a_id)
+    if ancienne is None:
+        return
+    gardee = await db.get(DocumentInfos, g_id)
+    if gardee is None:
+        await db.execute(update(DocumentInfos).where(DocumentInfos.document_id == a_id).values(document_id=g_id)
+                         .execution_options(synchronize_session=False))
+        db.expunge(ancienne)   # sa clé vient de changer en SQL : la session ne doit plus la suivre
+        return
+    for champ in CHAMPS_INFOS:
+        if getattr(ancienne, f"{champ}_source") == "main" and getattr(gardee, f"{champ}_source") != "main":
+            for col in DocumentInfos.__table__.columns.keys():
+                if col.startswith(f"{champ}_"):
+                    setattr(gardee, col, getattr(ancienne, col))
+    await db.flush()
+    db.expunge(ancienne)
 
 
 async def _rattacher_liens(db: AsyncSession, a_id, g_id) -> None:

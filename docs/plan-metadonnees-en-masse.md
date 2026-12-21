@@ -1,6 +1,7 @@
 # Plan — Rangement : cartouche « Métadonnées », remplir en masse (années, lieux…)
 
-> **État :** écrit le 21/12/2026 à la demande de Thomas, rien n'est codé. Décisions D1 à D6 à valider.
+> **État :** en cours. Décisions D1 à D6 validées par Thomas le 21/12/2026 (recommandations gardées). Étape 1 codée,
+> pas encore en prod.
 
 ## Cible
 
@@ -55,9 +56,9 @@ La première source qui répond gagne. La source est gardée et affichée ; une 
   posée : elle est « à vérifier ».
 - **Pas de lieu deviné par l'IA** à partir de l'image : les modèles de vision inventent quand ils ne savent pas.
 
-## Décisions à valider
+## Décisions — validées le 21/12/2026
 
-| # | Question | Recommandation | Autre choix |
+| # | Question | Choix | Autre choix |
 |---|---|---|---|
 | D1 | Où écrire ? | **Dans la base seulement** : les originaux restent intacts | Aussi dans le fichier (EXIF) : visible dans les autres logiciels, mais chaque photo change d'empreinte et repart en indexation et en sauvegarde |
 | D2 | Faut-il valider l'EXIF et le GPS ? | **Non, posés d'office** : c'est l'appareil qui l'a écrit. Tout le reste se valide | Tout valider |
@@ -73,15 +74,20 @@ La première source qui répond gagne. La source est gardée et affichée ; une 
 
 Chaque étape est livrable seule.
 
-- [ ] **1. Socle.** Table `documents_infos` (une ligne par fiche : date et précision, lieu, position, évènement, avec la
+- [x] **1. Socle** *(21/12/2026)*. Table `documents_infos` (une ligne par fiche : date et précision, lieu, position, évènement, avec la
   source et l'état de chacun) et table des lots, pour annuler. À part de `metadonnees_ia` : une photo cataloguée n'a pas
   de fiche IA, et en créer une la ferait passer pour enrichie. Règles pures et tests. Accès par personne (RLS) identique
-  à celui du document.
+  à celui du document. Code : `models/document_infos.py`, `services/rangement/infos_documents.py`.
+  **Essai des règles sur les 112 537 JPEG et HEIC de la prod** (lecture seule, rien d'écrit) : date posée pour 4 080,
+  proposée pour 54 334 (nom 22 511, dossier 31 823), à vérifier pour 168, inconnue pour 53 955. Évènement proposé pour
+  19 677 photos, 403 noms différents.
 - [ ] **2. Lire les photos.** Les 12 100 déjà lues : depuis `tika_metadata`, sans toucher au NAS. Les autres : tâche de
   nuit qui ne lit que le **début** du fichier par SMB (`session.lire(chemin, début, taille)` existe déjà pour les copies).
   À 256 Ko par photo, environ 27 Go pour les JPEG et HEIC, étalés sur plusieurs nuits. Ni Tika, ni IA, ni GPU. Le HEIC est
-  à essayer : son EXIF n'est pas toujours au début. Bilan chiffré à la fin du premier passage.
-- [ ] **3. Cartouche.** Comptes par champ, « Voir », valider par dossier, lancer la lecture.
+  à essayer : son EXIF n'est pas toujours au début. Une copie reçoit la date et la position de son original
+  (`_enregistrer_copie`). Bilan chiffré à la fin du premier passage.
+- [ ] **3. Cartouche.** Comptes par champ, « Voir », valider par dossier, lancer la lecture. Année des documents lue dans
+  leur texte.
 - [ ] **4. Remplir en masse.** Fenêtre de saisie, aperçu, lot annulable. Étiquettes et personnes **ajoutées** à celles de
   l'IA et protégées par `corrections.py`.
 - [ ] **5. Lieux.** Communes hors ligne, photos voisines, noms de dossiers.
@@ -94,7 +100,7 @@ Chaque étape est livrable seule.
 
 - Aucun fichier du NAS n'est modifié avant l'étape 7, et là seulement par un lot validé.
 - « Remplacer » ne touche une valeur saisie à la main que si la case prévue est cochée ; l'aperçu en donne le nombre.
-- Les copies (`doublon_de`) reçoivent les mêmes valeurs que leur original.
+- Les copies (`doublon_de`) reçoivent la date et la position de leur original ; l'évènement vient de leur propre dossier.
 - Fichier changé ou déplacé : les valeurs à la main suivent la fiche, l'EXIF est relu.
 
 **Hors champ :** reconnaissance des visages, écriture dans les fichiers, musique et films (déjà traités à part).

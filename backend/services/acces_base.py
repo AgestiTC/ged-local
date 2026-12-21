@@ -51,6 +51,8 @@ TABLES_PROTEGEES: tuple[tuple[str, str], ...] = (
     ("embeddings", _DOC_VISIBLE.format("document_id")),
     ("versions", _DOC_VISIBLE.format("document_id")),
     ("faits_documents", _DOC_VISIBLE.format("document_id")),
+    ("documents_infos", _DOC_VISIBLE.format("document_id")),
+    ("documents_infos_changements", _DOC_VISIBLE.format("document_id")),
     ("document_links", " AND ".join(_DOC_VISIBLE.format(c) for c in ("source_document_id", "cible_document_id"))),
 )
 # --- Ce que chacun PRODUIT (étapes 4 et 5) : une personne ne lit que le sien, l'administrateur tout. La
@@ -58,6 +60,7 @@ TABLES_PROTEGEES: tuple[tuple[str, str], ...] = (
 #     vide = administrateur, automate ou tâche de fond → invisible des autres personnes.
 TABLES_A_PROPRIETAIRE: tuple[str, ...] = (
     "jobs", "rapports", "presentations", "regroupements", "projets", "corbeille", "rag_questions",
+    "documents_infos_lots",
 )
 TABLES_PROTEGEES += tuple((t, f"proprietaire_id = {_QUI}") for t in TABLES_A_PROPRIETAIRE) + (
     ("projet_resultats", "projet_id IN (SELECT id FROM projets)"),
