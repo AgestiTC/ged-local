@@ -130,20 +130,22 @@ async def test_morceaux_de_meme_taille_jamais_confondus_mais_reconnus_au_second_
     assert _noms(recues)[3:] == noms
 
 
-async def test_part_en_boucle_refusee_sans_envoyer_la_suite(tmp_path, serveur, monkeypatch):
+async def test_tout_en_boucle_refuse_sans_envoyer_la_fin(tmp_path, serveur, monkeypatch):
     recues, regles, _ = serveur
     regles["reponse"] = lambda n: httpx.Response(200, json={"text": "Bonjour." if n == 1 else "et puis voilà, " * 200})
     monkeypatch.setattr(transcription_service, "PART_S", 10)
     f = tmp_path / "son.mp3"
     f.write_bytes(_ogg(45))
-    with pytest.raises(transcription_service.TranscriptionEnBoucle, match="partie 2 sur 5") as e:
+    with pytest.raises(transcription_service.TranscriptionEnBoucle, match="partie 4 sur 5") as e:
         await transcription_service.transcribe(f)
-    assert len(recues) == 2 and "voilà" not in str(e.value)   # le texte entendu ne va pas dans les journaux
+    assert len(recues) == 4 and "voilà" not in str(e.value)   # le texte entendu ne va pas dans les journaux
 
 
 @pytest.mark.parametrize("mauvais,attendu", [
     ({1, 3, 4}, "partie 2\n\n[perdu]\n\npartie 5\n\npartie 6\n\npartie 7"),   # part 1 en boucle, puis 2 morceaux sur 5
-    ({1, 2, 3, 4}, None),                                                    # plus de la moitié : refusée
+    ({2, 3, 4, 5}, "partie 1\n\n[perdu]"),                                    # part 2 abandonnée : la 1 est gardée
+    ({1, 3, 4, 5}, "partie 2\n\n[perdu]\n\npartie 6"),                       # part 1 abandonnée : ce qui était lu aussi
+    ({1, 2, 3, 4, 5, 6, 7, 8}, None),                                        # les deux parts : refusée
 ])
 async def test_part_en_boucle_reprise_par_morceaux_courts(tmp_path, serveur, monkeypatch, mauvais, attendu):
     recues, regles, _ = serveur
@@ -154,9 +156,9 @@ async def test_part_en_boucle_reprise_par_morceaux_courts(tmp_path, serveur, mon
     f = tmp_path / "son.mp3"
     f.write_bytes(_ogg(50))
     if attendu is None:
-        with pytest.raises(transcription_service.TranscriptionEnBoucle, match="partie 1 sur 2"):
+        with pytest.raises(transcription_service.TranscriptionEnBoucle, match="partie 2 sur 2"):
             await transcription_service.transcribe(f)
-        assert len(recues) == 4
+        assert len(recues) == 8
     else:
         assert await transcription_service.transcribe(f) == attendu
 
@@ -187,6 +189,40 @@ async def test_geco_passe_par_l_aiguilleur_avec_une_trace_par_envoi(tmp_path, se
     assert recues[0].headers["X-AI-Project"] and recues[0].headers["X-AI-Usage"] == "transcription"
     assert b"voxtral-geco" in recues[0].content
     assert [a for a, _ in traces] == ["sortie_geco"] * 2 and "partie" not in str(traces)
+
+
+@pytest.mark.parametrize("coupes, attendu", [
+    ({2}, "partie 1\n\npartie 3\n\npartie 4\n\npartie 5"),                 # refaite en deux morceaux : rien de perdu
+    ({2, 4}, "partie 1\n\npartie 3\n\n[perdu]\n\npartie 5"),               # une moitié résiste
+    ({2, 3, 4}, "partie 1\n\n[perdu]\n\npartie 5"),                        # part abandonnée : le reste est gardé
+    (set(range(1, 99)), None),
+])
+async def test_geco_coupe_une_part_elle_est_refaite_plus_court(tmp_path, serveur, traces, monkeypatch, coupes, attendu):
+    """504 à la partie 3 sur 24 : la réunion entière était perdue (21/12/2026)."""
+    recues, regles, _ = serveur
+    regles["reponse"] = lambda n: (httpx.Response(504, text="<html>Gateway Time-out</html>") if n in coupes
+                                   else httpx.Response(200, json={"text": f"partie {n}"}))
+    monkeypatch.setattr(transcription_service, "PART_GECO_S", 10)
+    monkeypatch.setattr(transcription_service, "PART_REPRISE_S", 5)
+    monkeypatch.setattr(transcription_service, "PASSAGE_PERDU", "[perdu]")
+    f = tmp_path / "son.ogg"
+    f.write_bytes(_ogg(30))
+    if attendu is None:
+        with pytest.raises(transcription_service.TranscriptionEnBoucle, match="partie 2 sur 3"):
+            await transcription_service.transcribe(f, garde_geco=_libre)
+    else:
+        assert await transcription_service.transcribe(f, garde_geco=_libre) == attendu
+    assert len(traces) == len(recues)                        # chaque envoi, reprise comprise, laisse sa trace
+
+
+async def test_geco_en_panne_autrement_s_arrete_tout_de_suite(tmp_path, serveur, traces):
+    recues, regles, _ = serveur
+    regles["reponse"] = lambda n: httpx.Response(502)
+    f = tmp_path / "son.mp3"
+    f.write_bytes(TRAME * 10)
+    with pytest.raises(transcription_service.ServeurIndisponible, match="502"):
+        await transcription_service.transcribe(f, garde_geco=_libre)
+    assert len(recues) == 1
 
 
 async def test_revenir_sur_ia_local_arrete_l_envoi(tmp_path, serveur, traces, monkeypatch):

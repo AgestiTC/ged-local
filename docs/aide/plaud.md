@@ -51,9 +51,10 @@ part en morceaux de deux minutes : une longue réunion prend donc plusieurs minu
 **Réunion confidentielle ?** Pour que le son reste à la maison quoi qu'il arrive, décochez d'abord le passage automatique
 sur IA GECO dans *Paramètres › Services & modèles IA*, puis transcrivez avec **IA LOCAL**.
 
-Il arrive que l'IA **se mette en boucle** et répète le même passage sans fin. Matothèque reprend alors le morceau
-fautif minute par minute ; un passage qui résiste est remplacé par « [Passage non transcrit…] ». Si plus de la moitié du
-morceau est perdue, le texte est refusé et la fiche le dit. Un texte en boucle venu d'OpenPlaud n'est pas pris non plus :
+Il arrive que l'IA **se mette en boucle** et répète le même passage sans fin, ou qu'IA GECO n'arrive pas au bout d'un
+morceau. Matothèque reprend alors ce morceau minute par minute ; un passage qui résiste est remplacé par « [Passage non
+transcrit…] », et le reste de la réunion est gardé. La fiche signale les passages manquants et propose de refaire la
+transcription. Si plus de la moitié du son est perdue, le texte est refusé et la fiche le dit. Un texte en boucle venu d'OpenPlaud n'est pas pris non plus :
 la réunion est transcrite ici, à partir du son. Si une transcription plus ancienne est en boucle, la fiche l'indique et
 propose **Refaire la transcription** : l'ancien texte reste tant que le nouveau n'est pas prêt.
 

@@ -281,9 +281,9 @@ async def handler_synchro(ctx: JobContext) -> dict:
 # ─── Sans transcription à la source : Voxtral, ou IA GECO ───────────────────────────────────────────────────────
 
 def a_refaire(e: PlaudEnregistrement) -> bool:
-    """Transcription en boucle, enregistrée avant le contrôle du 21/12/2026 : elle peut être refaite, même venue de la
-    source. Une transcription lisible de la source, elle, n'est jamais remplacée."""
-    return en_boucle(e.transcription)
+    """Transcription en boucle (enregistrée avant le contrôle du 21/12/2026, même venue de la source), ou faite ici avec
+    des passages manquants : elle peut être refaite. Une transcription lisible de la source n'est jamais remplacée."""
+    return en_boucle(e.transcription) or transcription_service.a_trous(e.transcription)
 
 
 async def transcrire(eid: uuid.UUID, progres=None, garde_geco: transcription_service.GardeGeco | None = None) -> dict:

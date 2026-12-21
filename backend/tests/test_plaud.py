@@ -378,6 +378,19 @@ async def test_ancienne_transcription_en_boucle_se_refait_sans_perdre_le_texte(b
     assert (await client.get(url)).json()["transcription_en_boucle"] is False
 
 
+async def test_transcription_a_trous_se_refait(base, client, faux, monkeypatch):
+    faux.poser("r1", texte=None, resume=False)
+    await _synchro(base)
+    e = await _un(base)
+    e.transcription, e.origine_texte, e.statut = f"Bonjour.\n\n{transcription_service.PASSAGE_PERDU}", "geco", "transcrit"
+    await base.commit()
+    monkeypatch.setattr(transcription_service, "is_enabled", lambda: True)
+    url = f"/api/plaud/enregistrements/{e.id}"
+    fiche = (await client.get(url)).json()
+    assert fiche["transcription_a_trous"] is True and fiche["transcription_en_boucle"] is False
+    assert (await client.post(f"{url}/transcrire")).status_code == 202
+
+
 async def test_texte_en_boucle_de_la_source_jamais_pris(base, faux):
     """OpenPlaud a rendu deux réunions en boucle (21/12/2026) : on transcrit le son, et ce texte ne revient pas."""
     assert taches.choisir_transcription({"transcripts": [{"source": "riffado", "text": BOUCLE},

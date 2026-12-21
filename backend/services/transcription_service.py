@@ -58,10 +58,10 @@ _TIMEOUT_SONDE = httpx.Timeout(connect=2.0, read=3.0, write=3.0, pool=3.0)
 PART_S = 600
 # GECO : son serveur coupe une requête trop longue (504 après ~90 s sur une part de 10 min, 21/12/2026) ; des parts courtes.
 PART_GECO_S = 120
-# Part en boucle : reprise par morceaux courts. Le modèle s'emballe surtout sur les longs, et une minute perdue vaut
-# mieux qu'une réunion entière.
+# Part en boucle, ou coupée par GECO : reprise par morceaux courts. Le modèle s'emballe surtout sur les longs, et une
+# minute perdue vaut mieux qu'une réunion entière.
 PART_REPRISE_S = 60
-PASSAGE_PERDU = "[Passage non transcrit : l'IA répétait la même chose en boucle.]"
+PASSAGE_PERDU = "[Passage non transcrit : l'IA n'a pas réussi à le lire.]"
 PART_MAX_OCTETS = 31 * 1024 * 1024
 # Attente d'une part locale (place comprise) avant le relais GECO. Carte pleine, Voxtral a mis 284 s pour UNE seconde de
 # son, et dépassé 30 min sur une part de 10 min (21/12/2026).
@@ -76,13 +76,18 @@ class ServeurIndisponible(TranscriptionError):
     """Le serveur ne répond pas, est occupé ou en panne : un autre peut faire le travail (≠ son refusé)."""
 
 
+class PartieCoupee(TranscriptionError):
+    """GECO a coupé la requête (504) : souvent un modèle emballé qui ne s'arrête plus. Plus court, le son peut passer."""
+
+
 class TranscriptionEnBoucle(TranscriptionError):
-    """Le modèle s'est emballé et répète le même passage : texte refusé. Un nouvel essai aussitôt n'y changerait rien."""
+    """Plus de la moitié du son est illisible (modèle emballé, ou requêtes coupées) : texte refusé. Un nouvel essai
+    aussitôt n'y changerait rien."""
 
     def __init__(self, partie: int, parties: int):
         ou = f" (partie {partie} sur {parties})" if parties > 1 else ""
-        super().__init__(f"Transcription en boucle : l'IA a répété le même passage{ou}. Ce texte n'est pas gardé. "
-                         "Réécoutez le son, puis relancez plus tard ou avec une autre IA.")
+        super().__init__(f"Transcription en boucle ou interrompue sur plus de la moitié du son{ou}. Ce texte n'est pas "
+                         "gardé. Réécoutez le son, puis relancez plus tard ou avec une autre IA.")
 
 
 def _nom_part(p: Path, ext: str, part: bytes) -> str:
@@ -207,31 +212,53 @@ async def _part_geco(nom: str, son: bytes, data: dict, garde: GardeGeco) -> str:
     except httpx.HTTPError as exc:
         raise TranscriptionError(f"IA GECO injoignable : {motif(exc)}") from exc
     except TranscriptionError as exc:
+        if isinstance(exc, ServeurIndisponible) and "HTTP 504" in str(exc):
+            raise PartieCoupee("IA GECO n'a pas rendu une partie du son à temps (504).") from exc
         if "projet_non_autorise" in str(exc) or "n'est pas autoris" in str(exc):
             raise TranscriptionError("L'AIGUILLEUR n'autorise pas encore Matothèque à transcrire avec IA GECO "
                                      "(réglage « projets_transcription_geco » : y ajouter ged-local).") from exc
         raise
 
 
-async def _reprendre(part: bytes, envoyer: Callable[[bytes], Awaitable[str]]) -> str | None:
-    """Une part en boucle, refaite par morceaux courts. Un morceau qui boucle encore devient `PASSAGE_PERDU` ; None si
-    la part ne se coupe pas, ou dès que plus de la moitié des morceaux est perdue."""
+async def _lisible(morceau: bytes, envoyer: Callable[[bytes], Awaitable[str]]) -> str | None:
+    """Le texte d'un morceau, ou None s'il est en boucle ou coupé par GECO. Toute autre panne remonte."""
+    try:
+        rendu = await envoyer(morceau)
+    except PartieCoupee:
+        return None
+    return None if en_boucle(rendu) else rendu
+
+
+async def _reprendre(part: bytes, envoyer: Callable[[bytes], Awaitable[str]]) -> tuple[list[str], bool]:
+    """Une part illisible, refaite par morceaux courts : (textes, abandonnée ?). Un morceau qui résiste devient
+    `PASSAGE_PERDU`. Abandonnée si elle ne se coupe pas, ou dès que plus de la moitié des morceaux est perdue ; ce qui
+    a été lu avant est gardé."""
     morceaux = await asyncio.to_thread(decoupe.decouper, part, PART_REPRISE_S)
     if len(morceaux) < 2:
-        return None
+        return [PASSAGE_PERDU], True
     textes: list[str] = []
     perdus = 0
     for m in morceaux:
-        rendu = await envoyer(m)
-        if en_boucle(rendu):
-            perdus, rendu = perdus + 1, PASSAGE_PERDU
-            if perdus * 2 > len(morceaux):
-                return None
-            if textes and textes[-1] == PASSAGE_PERDU:
-                continue   # une seule mention pour des morceaux perdus à la suite
-        if rendu:
-            textes.append(rendu)
-    return "\n\n".join(textes)
+        rendu = await _lisible(m, envoyer)
+        textes.append(PASSAGE_PERDU if rendu is None else rendu)
+        perdus += rendu is None
+        if perdus * 2 > len(morceaux):
+            return textes, True
+    return textes, False
+
+
+def _assembler(textes: list[str]) -> str:
+    """Les textes à la suite, sans les vides ; des passages perdus qui se suivent n'en font qu'un."""
+    gardes: list[str] = []
+    for t in textes:
+        if t and not (t == PASSAGE_PERDU and gardes and gardes[-1] == PASSAGE_PERDU):
+            gardes.append(t)
+    return "\n\n".join(gardes)
+
+
+def a_trous(texte: str | None) -> bool:
+    """Des passages manquent-ils dans cette transcription ? (Début de la mention : sa fin a changé le 21/12/2026.)"""
+    return "[Passage non transcrit" in (texte or "")
 
 
 def _reglages(modele: str) -> dict:
@@ -287,8 +314,9 @@ async def transcribe(file_path: str | Path, *, garde_geco: GardeGeco | None = No
     """
     Transcrit un fichier audio en texte. Serveur local, sauf si `garde_geco` est donnée (IA GECO). Lève
     `TranscriptionError` si le service est indisponible ou répond en erreur (l'appelant retombe alors sur le
-    catalogage média sans texte), `TranscriptionEnBoucle` si le texte rendu tourne en boucle, même repris par
-    morceaux courts : contrôlé après CHAQUE part, pour ne pas occuper la carte avec la suite.
+    catalogage média sans texte), `TranscriptionEnBoucle` si plus de la moitié des parts reste illisible
+    même reprise par morceaux courts : contrôlé après CHAQUE part, pour ne pas occuper la carte pour rien. En deçà,
+    le texte est rendu avec ses trous (`PASSAGE_PERDU`).
     """
     if garde_geco is None and not _base_url():
         raise TranscriptionError("Transcription non configurée (URL manquante)")
@@ -303,7 +331,8 @@ async def transcribe(file_path: str | Path, *, garde_geco: GardeGeco | None = No
     vrai = decoupe.genre(son)
     ext = vrai if vrai == "ogg" else p.suffix.lstrip(".")   # un « .mp3 » de Plaud est souvent de l'Ogg
 
-    textes: list[str] = []
+    textes: list[list[str]] = []   # par part
+    abandonnees = 0
 
     async def avancer() -> None:
         if progres is not None:
@@ -318,15 +347,18 @@ async def transcribe(file_path: str | Path, *, garde_geco: GardeGeco | None = No
 
     for i, part in enumerate(parts):
         await avancer()
-        rendu = await envoyer(part)
-        if en_boucle(rendu):
-            rendu = await _reprendre(part, envoyer)
-            log.warning("Transcription en boucle — reprise par morceaux courts", modele=data["model"], partie=i + 1,
-                        parties=len(parts), reprise=rendu is not None)
-            if rendu is None:
-                raise TranscriptionEnBoucle(i + 1, len(parts))
-        textes.append(rendu)
-    texte = "\n\n".join(t for t in textes if t)
+        rendu = await _lisible(part, envoyer)
+        if rendu is not None:
+            textes.append([rendu])
+            continue
+        morceaux, abandonnee = await _reprendre(part, envoyer)
+        log.warning("Part illisible (boucle ou coupure) — reprise par morceaux courts", modele=data["model"],
+                    partie=i + 1, parties=len(parts), abandonnee=abandonnee, perdus=morceaux.count(PASSAGE_PERDU))
+        abandonnees += abandonnee
+        if abandonnees * 2 > len(parts):
+            raise TranscriptionEnBoucle(i + 1, len(parts))
+        textes.append(morceaux)
+    texte = _assembler([t for part in textes for t in part])
     log.info("Transcription audio", fichier=p.name, modele=data["model"], nb_chars=len(texte), parts=len(parts),
              relais_geco=geco_secours.utilise())
     return texte
