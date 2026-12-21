@@ -171,6 +171,27 @@ async def test_remise_a_zero_d_un_volet(client, auteur, db_session):
     assert (await client.post(f"{URL}/inconnu/remise-a-zero", json={})).status_code == 404
 
 
+async def test_tout_valider_un_volet(client, auteur):
+    """« Tout valider ce volet » (étape 5) : les propositions ouvertes passent validées et signées ; une ligne refusée
+    ne bouge pas, même citée ; une sous-liste d'ids ne valide qu'elle."""
+    d = (await client.post(f"{URL}/gabarit")).json()
+    refuse = d["lecteurs"][0]
+    await client.put(f"{URL}/lecteurs/{refuse['id']}/decision", json={"statut": "refusee"})
+    seul = d["groupes"][0]
+    r = await client.post(f"{URL}/groupes/valider-tout", json={"ids": [seul["id"]]})
+    assert r.status_code == 200 and r.json()["validees"] == 1
+    groupes = {g["id"]: g for g in r.json()["groupes"]}
+    assert groupes[seul["id"]]["statut"] == "validee" and groupes[seul["id"]]["decide_par"] == auteur
+    assert sum(1 for g in groupes.values() if g["statut"] == "proposee") == len(gabarit.GROUPES) - 1
+    r = await client.post(f"{URL}/lecteurs/valider-tout", json={})
+    assert r.json()["validees"] == len(gabarit.LECTEURS) - 1
+    lecteurs = {x["id"]: x for x in r.json()["lecteurs"]}
+    assert lecteurs[refuse["id"]]["statut"] == "refusee"                       # une décision prise reste prise
+    assert all(x["statut"] == "validee" and x["decide_le"] for x in lecteurs.values() if x["id"] != refuse["id"])
+    assert r.json()["compte"]["proposee"] == len(gabarit.PARTAGES) + len(gabarit.DOSSIERS) + len(gabarit.DROITS) + len(gabarit.GROUPES) - 1
+    assert (await client.post(f"{URL}/inconnu/valider-tout", json={})).status_code == 404
+
+
 async def test_la_lecture_montre_le_dernier_releve_netsight(client, db_session):
     from services.netsight import releves
     from tests.test_netsight import EXPORT

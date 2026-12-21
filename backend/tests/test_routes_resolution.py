@@ -44,7 +44,7 @@ def test_il_y_a_des_routes_a_verifier():
 
 def test_nombre_de_routes_fige():
     from main import app
-    assert len(app.router.routes) == 650, "mettre à jour ce nombre après un ajout/une suppression volontaire de route"
+    assert len(app.router.routes) == 651, "mettre à jour ce nombre après un ajout/une suppression volontaire de route"
 
 
 def test_chaque_route_se_resout_vers_elle_meme():

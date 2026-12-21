@@ -6,6 +6,8 @@ Router Partages & droits — /api/rangement/partages (administrateur, jamais un 
   POST  /rangement/partages/gabarit                  charger ou recharger le plan du 13/11 (D7), idempotent
   PUT   /rangement/partages/{volet}/{id}/decision    {statut: validee | refusee | proposee, raison?} — horodatée, signée
   PATCH /rangement/partages/{volet}/{id}             corriger une ligne : elle devient `par=humain` et `validee`
+  POST  /rangement/partages/{volet}/valider-tout     {ids?: [...]} valide d'un coup les propositions ouvertes du volet
+                                                     (toutes, ou seulement celles des ids donnés) — « Tout valider ce volet »
   POST  /rangement/partages/{volet}/remise-a-zero    {tout: false} efface les propositions ouvertes du volet ;
                                                      {tout: true} efface aussi les lignes décidées
 
@@ -57,6 +59,11 @@ class DecisionIn(BaseModel):
 
 class RemiseAZeroIn(BaseModel):
     tout: bool = False
+
+
+class ValiderToutIn(BaseModel):
+    """Sans `ids` : toutes les propositions ouvertes du volet ; avec : seulement celles-là (ce que l'écran affiche)."""
+    ids: list[int] | None = None
 
 
 def _iso(d: datetime | None) -> str | None:
@@ -231,6 +238,23 @@ async def corriger(volet: str, ligne_id: int, corps: dict[str, Any], db: AsyncSe
         await db.rollback()
         raise HTTPException(409, "Une autre ligne porte déjà cette valeur (nom ou clé en double).")
     return _rendre(volet, l)
+
+
+@router.post("/{volet}/valider-tout")
+async def valider_tout(volet: str, corps: ValiderToutIn, db: AsyncSession = Depends(get_db)) -> dict:
+    """« Tout valider ce volet » : les propositions ouvertes passent `validee`, signées comme une décision une à une.
+    Les lignes déjà décidées ou refusées ne bougent pas, même citées dans `ids`."""
+    modele = _volet(volet)
+    filtre = [modele.statut == "proposee"]
+    if corps.ids is not None:
+        filtre.append(modele.id.in_(corps.ids))
+    lignes = list((await db.execute(select(modele).where(*filtre))).scalars())
+    auteur, quand = audit.auteur_courant(), datetime.now(timezone.utc)
+    for l in lignes:
+        l.statut, l.decide_par, l.decide_le = "validee", auteur, quand
+    await db.commit()
+    log.info("partages_cible_valider_tout", volet=volet, lignes=len(lignes))
+    return {"validees": len(lignes), **await _tout(db)}
 
 
 @router.post("/{volet}/remise-a-zero")
