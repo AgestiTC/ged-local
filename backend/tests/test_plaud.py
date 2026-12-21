@@ -331,6 +331,55 @@ async def test_voxtral_en_panne_son_efface_et_essais_comptes(base, faux, monkeyp
     assert e.statut == "erreur" and e.erreur == "Voxtral est arrêté" and not any(v.exists() for v in vus)
 
 
+BOUCLE = "On commence la réunion. " + "et donc on continue comme ça " * 60
+
+
+async def test_en_boucle_signalee_tout_de_suite_sans_nouvel_essai(base, faux, monkeypatch):
+    faux.poser("r1", texte=None, resume=False)
+    await _synchro(base)
+
+    async def voxtral(son, **k):
+        raise transcription_service.TranscriptionEnBoucle(4, 9)
+    monkeypatch.setattr(transcription_service, "transcribe", voxtral)
+    await taches.transcrire((await _un(base)).id)
+    e = await _un(base)
+    assert e.statut == "erreur" and e.tentatives == 1 and "partie 4 sur 9" in e.erreur and e.transcription is None
+
+
+@pytest.mark.parametrize("origine,refaite", [("voxtral", True), ("geco", True), ("openplaud", False)])
+async def test_ancienne_transcription_en_boucle_se_refait_sans_perdre_le_texte(base, client, faux, monkeypatch, origine, refaite):
+    faux.poser("r1", texte=None, resume=False)
+    await _synchro(base)
+    e = await _un(base)
+    e.transcription, e.origine_texte, e.statut = BOUCLE, origine, "transcrit"
+    e.locuteurs = {"Participant 1": "Camille"}
+    await base.commit()
+    monkeypatch.setattr(transcription_service, "is_enabled", lambda: True)
+    url = f"/api/plaud/enregistrements/{e.id}"
+    assert (await client.get(url)).json()["transcription_en_boucle"] is refaite
+    assert (await client.post(f"{url}/transcrire")).status_code == (202 if refaite else 409)
+    if not refaite:
+        return
+    assert (await _un(base)).statut == "transcrit"            # le planificateur ne la reprendra pas de lui-même
+    rendu = {"texte": ""}
+
+    async def voxtral(son, **k):
+        if rendu["texte"] is None:
+            raise transcription_service.TranscriptionError("Voxtral est arrêté")
+        return rendu["texte"]
+    monkeypatch.setattr(transcription_service, "transcribe", voxtral)
+    for texte in ("", None):                                  # ni silence ni panne n'effacent l'ancien texte
+        rendu["texte"] = texte
+        await taches.transcrire(e.id)
+        e = await _un(base)
+        assert e.transcription == BOUCLE and e.statut == "transcrit" and e.erreur
+    rendu["texte"] = "On commence la réunion, puis le budget."
+    await taches.transcrire(e.id)
+    e = await _un(base)
+    assert e.transcription == rendu["texte"] and e.erreur is None and e.locuteurs == {}
+    assert (await client.get(url)).json()["transcription_en_boucle"] is False
+
+
 # ─── Tâche et planificateur ─────────────────────────────────────────────────────────────────────────
 
 async def test_pc_eteint_n_est_pas_une_erreur_mais_une_cle_refusee_si(base, faux):

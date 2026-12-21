@@ -84,6 +84,25 @@ async def test_un_nouveau_fichier_ne_cree_aucune_tache_d_ia(db_session, mock_tik
 
 
 @pytest.mark.asyncio
+async def test_transcription_en_boucle_signalee_en_erreur_sans_ia(db_session, mock_tika, mock_ollama,
+                                                                  mock_embedding_service, tmp_path):
+    """21/12/2026 : le texte répété sans fin est refusé, et le document le DIT (sans texte, il passerait inaperçu)."""
+    from services import documents_erreurs
+    from services.transcription_service import TranscriptionEnBoucle
+    son = tmp_path / "memo_fictif.mp3"
+    son.write_bytes(b"ID3 memo fictif")
+    mock_tika.extract_metadata = AsyncMock(return_value=[{"Content-Type": "audio/mpeg"}])
+    service = ExtractionService(mock_tika, mock_ollama, mock_embedding_service)
+    with patch("services.extraction.transcription_service.is_enabled", return_value=True), \
+         patch("services.extraction.transcription_service.transcribe", AsyncMock(side_effect=TranscriptionEnBoucle(2, 3))):
+        doc_id = await service.process_file(son, source="watch", db=db_session, differer_ia=True)
+    doc = await db_session.get(Document, uuid.UUID(str(doc_id)))
+    assert doc.statut == "error" and doc.texte_extrait is None
+    assert documents_erreurs.classer(doc.erreur) == "boucle"
+    assert (await db_session.execute(select(Job))).scalars().all() == []
+
+
+@pytest.mark.asyncio
 async def test_sans_ia_pas_de_transcription(db_session, mock_tika, mock_ollama, mock_embedding_service, tmp_path):
     await _nas(db_session, {"music": "sans_ia"})
     mp3 = tmp_path / "morceau_fictif.mp3"

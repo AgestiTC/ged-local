@@ -61,6 +61,11 @@ export default function FicheEnregistrement({ id, version, voxtral, onFermer, on
     cible?.scrollIntoView({ block: 'center' }); cible?.focus()
   }
 
+  const boutonTranscrire = (libelle: string) => !f.transcription_en_cours && (voxtral || geco) && f.presente && (
+    <button type="button" className={bouton} disabled={!!occupe} title="Suit le bouton IA LOCAL | IA GECO de l'en-tête"
+      onClick={() => void agir('transcrire', async () => { await plaudApi.transcrire(id); await charger(); onChange() })}>{libelle} {geco ? 'IA GECO' : "l'IA locale"}</button>
+  )
+
   return (
     <article className="flex flex-col gap-4 min-w-0">
       <div className="flex flex-wrap items-center gap-2">
@@ -142,6 +147,13 @@ export default function FicheEnregistrement({ id, version, voxtral, onFermer, on
 
       <section>
         <h3 className="text-sm font-semibold mb-1">Transcription {f.origine_texte && <span className="font-normal text-xs text-gray-500">{ORIGINE[f.origine_texte]}</span>}</h3>
+        {f.transcription_en_boucle && (
+          <div className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-2 mb-2 space-y-2">
+            <p>{f.transcription_en_cours ? 'Nouvelle transcription en cours…'
+              : "Transcription inutilisable en partie : l'IA s'est mise à répéter le même passage. Ce texte reste ici tant qu'une meilleure n'est pas prête."}</p>
+            {boutonTranscrire('Refaire la transcription avec')}
+          </div>
+        )}
         {f.transcription
           ? (
             <div ref={transcriptionRef} className="text-sm bg-white border border-gray-200 rounded-lg p-3 max-h-[60vh] overflow-y-auto space-y-1.5" tabIndex={0}>
@@ -159,10 +171,7 @@ export default function FicheEnregistrement({ id, version, voxtral, onFermer, on
                 : f.statut === 'sans_parole' ? 'Aucune parole reconnue dans cet enregistrement.'
                   : voxtral ? "Pas encore de transcription. Sans nouvelle d'OpenPlaud, l'IA locale s'en charge au bout de 30 minutes."
                     : "Pas de transcription dans OpenPlaud, et la transcription locale (Voxtral) n'est pas réglée."}</p>
-              {!f.transcription_en_cours && (voxtral || geco) && f.presente && (
-                <button type="button" className={bouton} disabled={!!occupe}
-                  onClick={() => void agir('transcrire', async () => { await plaudApi.transcrire(id); await charger(); onChange() })} title="Suit le bouton IA LOCAL | IA GECO de l'en-tête">Transcrire maintenant avec {geco ? 'IA GECO' : "l'IA locale"}</button>
-              )}
+              {boutonTranscrire('Transcrire maintenant avec')}
             </div>
           )}
       </section>
