@@ -6,6 +6,12 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.348.1] — 2026-12-21 — Un lien vers l'aide dans le réglage IA GECO
+
+### Ajouté
+- *Paramètres › Services & modèles IA*, sous « Modèle GECO utilisé » : lien **« Comment ça marche ? »** vers la
+  page d'aide du wiki (bascule automatique, ce qui part chez GECO, garde-fous). Absent si aucun wiki n'est réglé.
+
 ## [v1.348.0] — 2026-12-19 — PC-GAME arrêté : IA GECO prend le relais tout seul
 
 ### Ajouté

@@ -4,10 +4,15 @@
  * celle de l'en-tête (même composant, même confirmation).
  */
 import { useIaDestinationStore } from '../../stores/iaDestinationStore'
+import { useAuthStore } from '../../stores/authStore'
+import { lienAideWiki } from '../../utils/aideWiki'
 import { modelesGecoChoisissables } from '../../utils/iaDestination'
 import type { ExternesEtat, ModeleExterne } from '../../api'
 import { useToast } from '../common/Toast'
 import BoutonIaDestination from './BoutonIaDestination'
+
+// Page d'aide du wiki, trouvée par son titre exact. Texte source : docs/aide/ia-geco.md.
+const PAGE_AIDE = "IA GECO : l'IA de secours quand PC-GAME est arrêté"
 
 interface Props { externes: ModeleExterne[]; externesEtat: ExternesEtat }
 
@@ -15,6 +20,7 @@ interface Props { externes: ModeleExterne[]; externesEtat: ExternesEtat }
 export function ReglageIaGeco({ externes, externesEtat }: Props) {
   const gecoModele = useIaDestinationStore(s => s.gecoModele)
   const basculeAuto = useIaDestinationStore(s => s.basculeAuto)
+  const aide = lienAideWiki(useAuthStore(s => s.wikiUrl), PAGE_AIDE)
   const toast = useToast()
   const basculerAuto = async (active: boolean) => {
     const r = await useIaDestinationStore.getState().definirBasculeAuto(active)
@@ -52,6 +58,7 @@ export function ReglageIaGeco({ externes, externesEtat }: Props) {
       <p className="text-[11px] text-gray-400 ml-6">
         Le bouton « IA LOCAL / IA GECO » (aussi dans l'en-tête) envoie les demandes interactives à l'IA GECO,
         service externe de confiance. Les modèles d'embeddings ne sont jamais proposés.
+        {aide && <> <a href={aide} target="_blank" rel="noopener noreferrer" className="text-blue-600 underline">Comment ça marche ?</a></>}
       </p>
       <label className="flex items-start gap-2 ml-6 text-sm text-gray-700 cursor-pointer">
         <input type="checkbox" checked={basculeAuto} onChange={e => { void basculerAuto(e.target.checked) }}
