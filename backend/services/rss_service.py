@@ -41,6 +41,10 @@ _HEADERS = {
 # Statuts transitoires : on retente (YouTube 404 sporadiquement ses flux, serveurs surchargés en 5xx).
 _STATUTS_RETRY = {404, 425, 429, 500, 502, 503, 504}
 _MAX_ITEMS = 40          # plafond d'items conservés par fetch (les plus récents)
+# Épisodes d'un podcast : on veut TOUT le catalogue. Ce plafond n'est qu'un garde-fou contre un flux
+# aberrant — l'ancien, à 500, coupait en silence les plus anciens épisodes des émissions longues
+# (Papatriarcat en compte 1 206). Une seule valeur pour l'écran d'un podcast et la relève d'un dossier.
+MAX_EPISODES = 5000
 _MAX_RESUME = 600        # troncature du résumé (on garde une phrase de présentation)
 
 

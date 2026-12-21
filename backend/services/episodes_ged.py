@@ -9,7 +9,7 @@ Les épisodes de podcast dans la recherche de la GED — plan GED-dossiers, lot 
   un résultat isolé (plan §3). La description de l'épisode n'est PAS indexée : trop de pavés de
   sponsors identiques d'un épisode à l'autre (plan §2).
 - **Chercher** : par les mots tout de suite, par le sens une fois indexé ; même gate que les documents,
-  plafonné à `LIMITE` (un podcast à 500 épisodes ne doit pas noyer les fichiers).
+  plafonné à `LIMITE` (un podcast à 1 000 épisodes ne doit pas noyer les fichiers).
 """
 from __future__ import annotations
 
@@ -33,7 +33,6 @@ log = get_logger(__name__)
 LIMITE = 5        # épisodes montrés au plus à côté des documents
 CANDIDATS = 40
 PAQUET = 25       # épisodes vectorisés puis écrits ensemble ; la pause est relue entre deux paquets
-MAX_EPISODES = 500  # par flux, comme la lecture d'un podcast à l'écran
 
 
 def texte_episode(emission: str, titre: str) -> str:
@@ -105,6 +104,7 @@ async def lire_flux_dossier(dossier_id: uuid.UUID, session_factory: Callable, fe
                             report: Callable[[int, str], Awaitable[None]] | None = None,
                             annule: Callable[[], bool] = lambda: False) -> dict:
     """Lit le flux de chaque podcast actif de la famille qui en a un ; un flux en erreur n'arrête pas les autres."""
+    from services.rss_service import MAX_EPISODES
     if fetch is None:
         from services.rss_service import fetch_flux as fetch
     async with session_factory() as db:

@@ -115,6 +115,12 @@ class TestPlafondItems:
         _, items = parse_feed(self._flux(100), max_items=500)
         assert len(items) == 100
 
+    def test_un_long_catalogue_passe_entier(self):
+        # Régression : le plafond des épisodes était à 500 et coupait en silence les émissions longues.
+        from services.rss_service import MAX_EPISODES
+        _, items = parse_feed(self._flux(1206), max_items=MAX_EPISODES)
+        assert len(items) == 1206
+
     def test_un_flux_plus_court_que_le_plafond_passe_entier(self):
         _, items = parse_feed(self._flux(7), max_items=500)
         assert len(items) == 7

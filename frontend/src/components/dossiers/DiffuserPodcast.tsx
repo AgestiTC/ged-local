@@ -64,7 +64,7 @@ export default function DiffuserPodcast({ ressource, onFerme, onMaj }: {
   // suivre une émission, mais pas pour en découvrir une : on la reprend alors depuis le début.
   const [ordre, setOrdre] = useState<'recent' | 'ancien'>('recent')
 
-  // Filtre sur le titre. Un catalogue de 500 épisodes ne se parcourt pas : on y cherche un
+  // Filtre sur le titre. Un catalogue de 1 000 épisodes ne se parcourt pas : on y cherche un
   // sujet (« sommeil », « allaitement »), et le tri seul n'y donne pas accès.
   const [filtre, setFiltre] = useState('')
 

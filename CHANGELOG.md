@@ -6,6 +6,21 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.362.1] — 2026-12-21 — Podcasts : tout le catalogue d'un flux, plus seulement 500 épisodes
+
+### Corrigé
+- **Un flux de podcast est lu en entier.** La lecture s'arrêtait aux 500 épisodes les plus récents, sans le dire : les plus
+  anciens d'une émission longue manquaient à l'écran, dans la relève du dossier et dans la recherche de la GED (dans
+  « Devenir parent » : La Matrescence, Papatriarcat — 1 206 épisodes — et Histoires de Darons — 617). Le plafond passe à
+  5 000, un simple garde-fou contre un flux aberrant, et il est désormais écrit à un seul endroit
+  (`rss_service.MAX_EPISODES`) pour l'écran d'un podcast et pour « Lire les flux ».
+
+### Étape applicative
+- **Relancer « Lire les flux et indexer les épisodes »** sur les dossiers concernés : les épisodes anciens n'arrivent qu'à la
+  prochaine lecture (rien n'est relu automatiquement). L'indexation de leurs titres suit, comme d'habitude.
+
+---
+
 ## [v1.362.0] — 2026-12-21 — Partages & droits : « Proposer », les règles puis l'IA locale (backend)
 
 ### Ajouté
