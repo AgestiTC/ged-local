@@ -242,7 +242,7 @@ export default function PlanClassement() {
               {dossier ? `Liste, calcul et lot ne portent que sur « ${dossier} » — pour commencer petit.`
                 : "Pour commencer petit : choisis un dossier, la liste, le calcul et le lot s'y limitent."}</span>
           </div>
-          {avecDocuments && <MetadonneesCartouche emplacementId={emp.id} dossier={dossier} />}
+          {avecDocuments && <MetadonneesCartouche emplacementId={emp.id} dossier={dossier} racine={emp.racine} />}
           <div className="flex flex-wrap gap-1" role="tablist">
             {(Object.keys(LIBELLES_STATUT) as StatutProposition[]).map(s => (
               <button key={s} type="button" role="tab" aria-selected={filtre === s} onClick={() => setFiltre(s)}

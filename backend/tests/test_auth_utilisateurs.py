@@ -325,6 +325,21 @@ class TestMeIdentiteEtWiki:
         assert (await client.get("/api/auth/me")).json()["wiki_url"] is None
 
     @pytest.mark.asyncio
+    async def test_lien_synology_photos_pour_tout_le_foyer_jamais_un_anonyme(self, client, auth_on, db_session):
+        runtime_config._overrides["synology_photos_url"] = "https://photos.test.invalid/"
+        _, jeton = await personne(db_session, "utilisateur")
+        assert (await client.get("/api/auth/me", headers=ck(jeton))).json()["synology_photos_url"] == "https://photos.test.invalid/"
+        client.cookies.clear()
+        assert (await client.get("/api/auth/me")).json()["synology_photos_url"] is None
+
+    @pytest.mark.asyncio
+    async def test_adresse_synology_photos_controlee_a_l_enregistrement(self, client):
+        for mauvaise in ("photos", "javascript:alert(1)", "https://user:mdp@photos.test.invalid/"):
+            r = await client.put("/api/system/config", json={"synology_photos_url": mauvaise})
+            assert r.status_code == 422 and "Synology Photos" in r.json()["detail"]
+        assert (await client.get("/api/auth/me")).json()["synology_photos_url"] is None
+
+    @pytest.mark.asyncio
     async def test_me_ne_renvoie_rien_d_autre_de_la_configuration(self, client, auth_on, db_session):
         secrets = {"bookstack_token_secret": "secret-wiki-fictif", "bookstack_token_id": "id-wiki-fictif",
                    "oidc_client_secret": "secret-oidc-fictif", "huggingface_token": "hf-fictif",
@@ -332,7 +347,8 @@ class TestMeIdentiteEtWiki:
         runtime_config._overrides.update(secrets)
         _, jeton = await personne(db_session, "admin")
         r = await client.get("/api/auth/me", headers=ck(jeton))
-        assert set(r.json()) == {"auth_active", "adresse_connexion", "connexion_mail", "wiki_url", "utilisateur"}
+        assert set(r.json()) == {"auth_active", "adresse_connexion", "connexion_mail", "wiki_url",
+                                 "synology_photos_url", "utilisateur"}
         assert set(r.json()["utilisateur"]) == {"id", "identifiant", "nom", "email", "role"}
         for v in ("secret-wiki-fictif", "id-wiki-fictif", "secret-oidc-fictif", "hf-fictif", "ha-fictif"):
             assert v not in r.text

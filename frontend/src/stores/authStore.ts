@@ -31,6 +31,7 @@ interface AuthState {
   utilisateur: AuthUtilisateur | null
   adresseConnexion: string | null
   wikiUrl: string | null                // simple lien du wiki (menu), lisible par tous les rôles
+  photosUrl: string | null              // idem, Synology Photos (près des photos)
   connexionMail: boolean                // « Recevoir un lien par mail » proposé à l'écran de connexion
   suspensionJusqua: string | null       // accès de secours en cours
   alerte: string | null                 // « authentification éteinte » : bandeau rouge pour tous
@@ -67,6 +68,7 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
   utilisateur: null,
   adresseConnexion: null,
   wikiUrl: null,
+  photosUrl: null,
   connexionMail: false,
   suspensionJusqua: null,
   alerte: null,
@@ -90,6 +92,7 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
           utilisateur: e.utilisateur ?? null,
           adresseConnexion: e.adresse_connexion ?? null,
           wikiUrl: e.wiki_url ?? null,
+          photosUrl: e.synology_photos_url ?? null,
           connexionMail: e.connexion_mail === true,
           suspensionJusqua: e.suspension_jusqua ?? null,
           alerte: e.alerte ?? null,

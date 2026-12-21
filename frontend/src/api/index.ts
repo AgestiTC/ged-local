@@ -1211,6 +1211,7 @@ export interface SystemConfig {
   bareme_verifie_le?: ConfigEntry
   ha_url?: ConfigEntry; ha_token?: ConfigEntry   // Home Assistant (LAN) — diffusion
   plex_url?: ConfigEntry; plex_token?: ConfigEntry   // Plex (LAN) — titres des épisodes
+  synology_photos_url?: ConfigEntry   // simple lien, montré près des photos
   // Authentification SSO (OpenID Connect) — secret masqué (`defini`), jamais relu
   oidc_issuer?: ConfigEntry; oidc_client_id?: ConfigEntry; oidc_client_secret?: ConfigEntry
   oidc_redirect_uri?: ConfigEntry; oidc_groupe_admin?: ConfigEntry; oidc_groupe_utilisateurs?: ConfigEntry; oidc_groupe_enfant?: ConfigEntry
@@ -1265,6 +1266,7 @@ export interface ConfigUpdate {
   bareme_verifie_le?: string
   ha_url?: string; ha_token?: string   // Home Assistant : URL du LAN + jeton (chiffré)
   plex_url?: string; plex_token?: string   // Plex : URL du LAN + jeton X-Plex-Token (chiffré)
+  synology_photos_url?: string
 }
 export interface AdminLink { section: string; label: string; url: string }
 export type StatutLien = 'ok' | 'deplace' | 'mort' | 'injoignable'
@@ -3340,6 +3342,8 @@ export interface AuthEtat {
   adresse_connexion: string | null
   /** Lien du wiki (BookStack), pour le menu ; null si absent ou si personne n'est identifié. */
   wiki_url: string | null
+  /** Adresse de Synology Photos (simple lien) ; null si non réglée ou si personne n'est identifié. */
+  synology_photos_url?: string | null
   /** L'écran de connexion peut proposer « Recevoir un lien par mail ». */
   connexion_mail?: boolean
   utilisateur: AuthUtilisateur | null

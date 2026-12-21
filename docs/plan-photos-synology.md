@@ -1,6 +1,6 @@
 # Plan — Photos : lien vers Synology Photos, et rangement dans les bons dossiers
 
-> **État :** à valider (demande de Thomas du 21/12/2026). Rien n'est codé. Fait suite à
+> **État :** en cours. Recommandations P1 à P6 validées par Thomas le 21/12/2026. Étape 1 livrée en v1.359.0. Fait suite à
 > [plan-metadonnees-en-masse.md](plan-metadonnees-en-masse.md), dont l'étape 7 (renommer les photos) est abandonnée.
 
 ## Cible
@@ -33,9 +33,9 @@ Le nom du fichier est gardé. Une photo déjà dans un de ces trois dossiers **n
 - `homes/MLB` n'est pas déclaré dans le Rangement, et `svc-rangement` n'a que la lecture sur `photo`.
 - L'adresse d'une photo précise dans Synology Photos contient un numéro interne que Matothèque ne connaît pas.
 
-## Décisions à prendre
+## Décisions — validées le 21/12/2026
 
-| # | Question | Recommandation | Autre choix |
+| # | Question | Choix | Autre choix |
 |---|---|---|---|
 | P1 | Où mène le lien ? | **À l'accueil de Synology Photos**, avec le dossier de la photo affiché et copiable à côté | La photo exacte : il faudrait un compte du NAS et son API non documentée |
 | P2 | Quelle adresse ? | **Un réglage**, saisi par Thomas (l'adresse change entre la maison et l'extérieur) | — |
@@ -46,7 +46,7 @@ Le nom du fichier est gardé. Une photo déjà dans un de ces trois dossiers **n
 
 ## Étapes
 
-- [ ] **1. Le lien.** Réglage « Adresse de Synology Photos » (*Paramètres*). « Ouvrir Synology Photos » sur la fiche d'une photo qui
+- [x] **1. Le lien** *(21/12/2026, v1.359.0)*. Réglage « Adresse de Synology Photos » (*Paramètres*). « Ouvrir Synology Photos » sur la fiche d'une photo qui
   est dans l'un des trois dossiers, dans la GED quand les résultats contiennent des photos, et dans le cartouche Métadonnées.
   Pas de réglage, pas de lien.
 - [ ] **2. Repérer les photos à ranger.** Dans le Rangement, « Photos hors de Synology Photos » : par dossier, nombre, dates, lieu,

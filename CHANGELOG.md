@@ -6,6 +6,22 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.359.0] — 2026-12-21 — Photos : un lien vers Synology Photos
+
+### Ajouté
+- **« Ouvrir Synology Photos »** : dans la GED dès que la liste ou les résultats contiennent une photo rangée dans Synology
+  Photos (partage `photo`, ou dossier `Photos` d'une personne), et dans le cartouche « Métadonnées » du Rangement.
+- **Sur la fiche d'une photo** : son dossier dans Synology Photos (« Espace partagé › MaTo › … »), à copier, à côté du lien.
+- **Paramètres › Intégrations › Synology Photos — lien** : l'adresse à ouvrir. Vide, aucun lien ne s'affiche.
+
+### Refus assumés
+- Le lien ouvre l'accueil, pas la photo : son adresse contient un numéro interne que Matothèque ne connaît pas.
+- Matothèque n'appelle jamais Synology Photos et n'en garde aucun compte. Une adresse avec un mot de passe est refusée.
+- **Les photos ne seront pas renommées** (étape 7 du plan des métadonnées abandonnée) : cela pourrait défaire des albums.
+
+### Étapes applicatives
+- Saisir l'adresse de Synology Photos dans *Paramètres › Intégrations › Synology Photos — lien*.
+
 ## [v1.358.0] — 2026-12-21 — Partages & droits : Matothèque lit les comptes et droits du NAS dans NetSight
 
 ### Ajouté

@@ -21,7 +21,7 @@ from logger import get_logger
 from models.auth import Utilisateur
 from services import modeles_externes, oidc_service, runtime_config
 from services.ollama_service import est_geco
-from services.reglages_systeme import ConfigUpdate, masquer_secrets as _mask_secrets
+from services.reglages_systeme import ConfigUpdate, lien_http, masquer_secrets as _mask_secrets
 
 log = get_logger(__name__)
 settings = get_settings()
@@ -122,6 +122,9 @@ def _valider_rattrapage(envoye: dict) -> None:
         raise HTTPException(status_code=422,
                             detail=f"rattrapage_nuit_plafond : nombre entier de 0 (coupé) à {PLAFOND_MAX}")
     from services.rangement import lecture_photos
+    if (envoye.get("synology_photos_url") or "").strip() and lien_http(envoye["synology_photos_url"]) is None:
+        raise HTTPException(status_code=422, detail="Adresse de Synology Photos : un lien http:// ou https:// complet, "
+                                                    "sans identifiant ni mot de passe.")
     heure_photos = (envoye.get("photos_lecture_heure") or "").strip()
     if heure_photos and runtime_config.lire_heure(heure_photos) is None:
         raise HTTPException(status_code=422, detail="photos_lecture_heure : heure attendue au format HH:MM (ex. 02:30)")

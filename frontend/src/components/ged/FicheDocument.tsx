@@ -25,6 +25,7 @@ import { infosLisibles } from '../../utils/filtresInfos'
 import Modale from '../common/Modale'
 import { useAuthStore } from '../../stores/authStore'
 import PartagerAvec from './PartagerAvec'
+import PlaceSynologyPhotos from './PlaceSynologyPhotos'
 import EnvoyerTablette from '../remarkable/EnvoyerTablette'
 import PropositionsDossiers from '../dossiers/PropositionsDossiers'
 
@@ -449,6 +450,7 @@ export default function FicheDocument({ documentId, onClose, onUseInReport, onOp
                   <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">Informations</h3>
                   <div className="space-y-1.5 text-xs text-gray-600">
                     <InfosDuFichier infos={doc.infos_detail} />
+                    <PlaceSynologyPhotos chemin={doc.chemin} />
                     {formatDate(doc.date_creation) && (
                       <div className="flex items-center gap-2">
                         <CalendarPlus size={11} className="text-gray-400 shrink-0" />

@@ -14,6 +14,8 @@ import { dateLisible, LIBELLES, nombre as n } from './infosTexte'
 import RemplirEnMasse from './RemplirEnMasse'
 import { useAuthStore } from '../../stores/authStore'
 import { lienAideWiki } from '../../utils/aideWiki'
+import { placeDuDossier } from '../../utils/synologyPhotos'
+import LienSynologyPhotos from '../common/LienSynologyPhotos'
 
 // Titre EXACT de la page d'aide du wiki (texte source : docs/aide/photos-dates-lieux.md).
 const PAGE_AIDE = 'Retrouver ses photos par date et par lieu'
@@ -43,7 +45,11 @@ export function totaux(etat: EtatInfos, champ: ChampInfos) {
 const bouton = 'flex items-center gap-1 text-xs px-2 py-1 border border-gray-300 bg-white rounded hover:bg-gray-50 disabled:opacity-50'
 const vert = 'flex items-center gap-1 text-xs px-2 py-1 bg-green-600 text-white rounded hover:bg-green-700 disabled:opacity-50'
 
-export default function MetadonneesCartouche({ emplacementId, dossier }: { emplacementId: number; dossier: string }) {
+export default function MetadonneesCartouche({ emplacementId, dossier, racine }: {
+  emplacementId: number; dossier: string
+  /** Racine de l'emplacement : dit si le dossier est dans Synology Photos. */
+  racine?: string
+}) {
   const toast = useToast()
   const aide = lienAideWiki(useAuthStore(s => s.wikiUrl), PAGE_AIDE)
   const [etat, setEtat] = useState<EtatInfos | null>(null)
@@ -121,7 +127,8 @@ export default function MetadonneesCartouche({ emplacementId, dossier }: { empla
       </div>
       <p className="text-xs text-gray-500">La date de l'appareil photo et la commune de sa position GPS sont retenues d'office ; ce qui vient d'un nom,
         d'un texte ou des photos voisines se valide. Tes fichiers ne sont pas modifiés.
-        {aide && <>{' '}<a href={aide} target="_blank" rel="noopener noreferrer" className="text-blue-600 underline">Comment ça marche ?</a></>}</p>
+        {aide && <>{' '}<a href={aide} target="_blank" rel="noopener noreferrer" className="text-blue-600 underline">Comment ça marche ?</a></>}
+        {etat.photos.total > 0 && placeDuDossier(racine && `${racine.replace(/\/+$/, '')}/${dossier}`) && <>{' '}<LienSynologyPhotos /></>}</p>
 
       {/* Écran étroit : cinq colonnes égales, les boutons passent dessous (sinon ils sortent de l'écran). */}
       <div className="overflow-x-auto">

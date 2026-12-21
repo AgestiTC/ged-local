@@ -3,6 +3,8 @@ Réglages éditables de Paramètres › Système : modèle des surcharges (`Conf
 
 Extrait de routers/system.py (plan cohérence-structure, étape 14, lot C) : un service ne dépend pas d'un routeur.
 """
+from urllib.parse import urlsplit
+
 from pydantic import BaseModel
 
 from services import runtime_config
@@ -105,6 +107,7 @@ class ConfigUpdate(BaseModel):
     # Plex : URL du LAN + jeton X-Plex-Token (chiffré en base) — titres des épisodes du Rangement.
     plex_url: str | None = None
     plex_token: str | None = None
+    synology_photos_url: str | None = None   # simple lien montré près des photos
     # Seuils de pertinence de la recherche (cosinus 0-1) — curseur « souple ↔ stricte ».
     search_cos_haut: str | None = None
     search_cos_bas: str | None = None
@@ -139,6 +142,18 @@ class ConfigUpdate(BaseModel):
 
 
 # ─── Configuration éditable (URLs services + modèle par défaut) ───────────────
+
+def lien_http(url: str | None) -> str | None:
+    """L'adresse, si c'est un lien http(s) sans identifiants intégrés (montrable à tout le foyer), sinon None."""
+    url = (url or "").strip()
+    try:
+        p = urlsplit(url)
+    except ValueError:
+        return None
+    if p.scheme not in ("http", "https") or not p.hostname or p.username or p.password:
+        return None
+    return url
+
 
 def masquer_secrets(config: dict) -> dict:
     """Remplace la valeur des clés secrètes par un masque (ne jamais exposer le secret)."""

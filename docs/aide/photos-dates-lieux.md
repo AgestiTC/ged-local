@@ -20,6 +20,9 @@ Dans la **GED** :
   Léa ». Les accents et les tirets sont facultatifs.
 - **La fiche** d'une photo montre sa date, son lieu et son évènement. **À valider** signifie que Matothèque le
   propose, mais que personne ne l'a encore confirmé.
+- **Ouvrir Synology Photos** : ce lien apparaît quand des photos y sont rangées. Il ouvre l'accueil ; la fiche de la photo
+  indique le dossier où la trouver, avec un bouton pour le copier. *(L'adresse se règle une fois, par un administrateur, dans
+  Paramètres › Intégrations.)*
 
 Une recherche ne montre que les premières photos d'un lieu. Pour les avoir toutes, utilisez le filtre **Lieu**.
 

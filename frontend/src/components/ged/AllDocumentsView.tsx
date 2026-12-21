@@ -19,6 +19,8 @@ import type { Document } from '../../types'
 import Modale from '../common/Modale'
 import CarteDocument from './CarteDocument'
 import TotalDocuments from './TotalDocuments'
+import LienSynologyPhotos from '../common/LienSynologyPhotos'
+import { placeDeLaPhoto } from '../../utils/synologyPhotos'
 import { paramsInfos, type ChoixInfos } from '../../utils/filtresInfos'
 
 const PAGE = 30
@@ -246,6 +248,7 @@ export default function AllDocumentsView({ filter = null, onClearFilter, groupBy
       {flat && (
         <>
           <TotalDocuments total={total} approx={totalApprox} filtre={!!filter} />
+          {docs.some(d => placeDeLaPhoto(d.chemin)) && <p className="mb-2"><LienSynologyPhotos /></p>}
           {loading && docs.length === 0 ? (
             <div className="flex justify-center py-12"><LoadingSpinner label="Chargement…" /></div>
           ) : docs.length === 0 ? (

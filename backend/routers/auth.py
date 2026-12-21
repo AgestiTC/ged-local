@@ -7,7 +7,7 @@ pour l'étape 2. Les journaux ne contiennent jamais de jeton, de code ni de secr
 """
 
 from datetime import timedelta
-from urllib.parse import urlencode, urlsplit
+from urllib.parse import urlencode
 
 from typing import Literal
 from uuid import UUID
@@ -28,6 +28,7 @@ from services.auth_flux import COOKIE_NAVIGATEUR, TENTATIVE_TTL, ErreurConnexion
 from services.auth_requete import corps_borne, https, ip_source, no_store, nom_affiche, poser_session, session_personnelle
 from services.erreurs_metier import ErreurMetier
 from services.oidc_service import OidcError
+from services.reglages_systeme import lien_http
 from services.session_auth import COOKIE, utc as _utc, utilisateur_courant
 
 log = get_logger(__name__)
@@ -141,16 +142,9 @@ async def logout(request: Request, db: AsyncSession = Depends(get_db)) -> JSONRe
     return rep
 
 
-def _lien_wiki() -> str | None:
-    """URL BookStack si c'est un lien http(s) sans identifiants intégrés, sinon None."""
-    url = (runtime_config.effective("bookstack_url") or "").strip()
-    try:
-        p = urlsplit(url)
-    except ValueError:
-        return None
-    if p.scheme not in ("http", "https") or not p.hostname or p.username or p.password:
-        return None
-    return url
+def _lien(cle: str) -> str | None:
+    """L'adresse de ce réglage si c'est un lien http(s) sans identifiants intégrés, sinon None."""
+    return lien_http(runtime_config.effective(cle))
 
 
 @router.get("/auth/me")
@@ -158,6 +152,7 @@ async def me(request: Request, response: Response, db: AsyncSession = Depends(ge
     """État d'authentification courant (n'échoue jamais : pas de session = utilisateur null)."""
     no_store(response)
     user = await utilisateur_courant(request, db)
+    identifie = user is not None or not oidc_service.auth_active()
     etat = {
         "auth_active": oidc_service.auth_active(),
         # Origine (schéma + hôte + port) de la redirect_uri OIDC : la route TLS par laquelle se connecter.
@@ -166,7 +161,8 @@ async def me(request: Request, response: Response, db: AsyncSession = Depends(ge
         "connexion_mail": connexion_mail.active(),
         # Simple lien vers le wiki (le menu Wiki en a besoin pour TOUS les rôles ; la config, elle, reste
         # réservée aux admins). Jamais montré à un anonyme quand l'authentification est active.
-        "wiki_url": _lien_wiki() if (user is not None or not oidc_service.auth_active()) else None,
+        "wiki_url": _lien("bookstack_url") if identifie else None,
+        "synology_photos_url": _lien("synology_photos_url") if identifie else None,
         "utilisateur": None if user is None else {
             "id": str(user.id), "identifiant": user.identifiant, "nom": user.nom, "email": user.email,
             "role": user.role},

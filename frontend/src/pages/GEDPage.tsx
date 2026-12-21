@@ -26,6 +26,8 @@ import type { SearchType, Document } from '../types'
 import Modale from '../components/common/Modale'
 import CarteDocument from '../components/ged/CarteDocument'
 import FiltresInfos, { PucesInfos } from '../components/ged/FiltresInfos'
+import LienSynologyPhotos from '../components/common/LienSynologyPhotos'
+import { placeDeLaPhoto } from '../utils/synologyPhotos'
 import type { ChoixInfos } from '../utils/filtresInfos'
 import RessourcesTrouvees from '../components/ged/RessourcesTrouvees'
 import EpisodesTrouves from '../components/ged/EpisodesTrouves'
@@ -779,6 +781,7 @@ export default function GEDPage() {
                     </button>
                   )}
                 </p>
+                {visibles.some(r => placeDeLaPhoto(r.chemin_copie)) && <LienSynologyPhotos />}
                 <div className="flex items-center gap-1.5">
                   <span className="text-xs text-gray-400">Grouper :</span>
                   <div className="flex rounded-md border border-gray-200 overflow-hidden text-xs">

@@ -166,6 +166,8 @@ _DEFAULTS = {
     # Plex (LAN) : titres des épisodes pour le Rangement — lecture seule.
     "plex_url": lambda: "",
     "plex_token": lambda: "",
+    # Synology Photos : l'adresse que la famille ouvre dans son navigateur. Un simple lien : Matothèque ne l'appelle jamais.
+    "synology_photos_url": lambda: "",
     "usage_models": lambda: "{}",
     # Thèmes des saisons (plan docs/plan-navbar-themes-saisons.md) : apparence par défaut de la maison (JSON
     # PreferencesApparence, fixé par l'admin dans Système › Apparence) et choix de l'IA de la nuit (étape 7,
