@@ -1952,7 +1952,8 @@ class TestStatique:
         for fichier in self._fichiers():
             texte = fichier.read_text(encoding="utf-8")
             if "X-AI-Sortie" in texte:
-                assert fichier.name == "ollama_service.py", fichier
+                # `geco_secours` ne pose que « geco-si-besoin » (aucune sortie) ; la valeur « geco » reste au seul envoi.
+                assert fichier.name in ("ollama_service.py", "geco_secours.py"), fichier
                 arbre = ast.parse(texte)
                 for noeud in ast.walk(arbre):
                     if isinstance(noeud, (ast.FunctionDef, ast.AsyncFunctionDef)) and noeud.name == "entetes_projet":

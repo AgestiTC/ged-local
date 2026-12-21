@@ -27,7 +27,7 @@ from tenacity import retry, stop_after_attempt, wait_exponential
 
 from database import AsyncSessionLocal
 from logger import get_logger
-from services import carte_occupee, http_partage, ia_echecs, runtime_config
+from services import carte_occupee, geco_secours, http_partage, ia_echecs, runtime_config
 from services.ollama_contexte import (  # noqa: F401 — ré-exportés : importés depuis `ollama_service` partout
     _PRIORITE_IA,
     _USAGE_DEFAUT,
@@ -327,17 +327,30 @@ class OllamaService(EmbeddingsMixin, ModelesMixin):
         if images:
             payload["images"] = images  # base64 (sans préfixe data:) pour modèles vision
 
-        try:
+        async def local(entetes: dict[str, str]) -> dict:
             async with self._get_client() as client:
                 if attente_max:
-                    data = await carte_occupee.generer_sans_attendre(client, payload, attente_max)
-                else:
-                    response = await client.post("/api/generate", json=payload)
-                    response.raise_for_status()
-                    data = response.json()
+                    return await carte_occupee.generer_sans_attendre(client, payload, attente_max)
+                response = await client.post("/api/generate", json=payload, **({"headers": entetes} if entetes else {}))
+                response.raise_for_status()
+                return response.json()
+
+        entetes = {} if images else geco_secours.entetes()
+        relais = None
+        try:
+            try:
+                data = await local(entetes)
+            except Exception as e:
+                relais = None if images else await geco_secours.relais(e)   # carte saturée : GECO, si permis
+                if relais is None:
+                    if not (entetes and geco_secours.refus_rapide(e)):
+                        raise
+                    data = await local({})
         except Exception as e:
             await ia_echecs.noter(model, "generate", e, base_url=self.base_url)
             raise
+        if relais is not None:
+            return await self._generate_geco(prompt, relais[1], system, num_predict, relais[0])
 
         texte = data.get("response", "")
         self._signaler_rechargement(model, data)
@@ -393,9 +406,10 @@ class OllamaService(EmbeddingsMixin, ModelesMixin):
         if think is not None:
             payload["think"] = think
 
-        try:
+        async def local(entetes: dict[str, str]) -> AsyncGenerator[str, None]:
             async with self._get_client() as client:
-                async with client.stream("POST", "/api/generate", json=payload) as response:
+                async with client.stream("POST", "/api/generate", json=payload,
+                                         **({"headers": entetes} if entetes else {})) as response:
                     response.raise_for_status()
                     async for line in response.aiter_lines():
                         if line:
@@ -405,9 +419,37 @@ class OllamaService(EmbeddingsMixin, ModelesMixin):
                             if data.get("done"):
                                 self._signaler_rechargement(model, data)   # stats sur le dernier morceau
                                 break
-        except Exception as e:   # l'arrêt d'un flux par l'appelant (GeneratorExit) n'est pas un échec
-            await ia_echecs.noter(model, "stream", e, base_url=self.base_url)
-            raise
+
+        def geco(modele: str, secours: geco_secours.Secours) -> AsyncGenerator[str, None]:
+            return self._stream_geco(self._messages_geco(prompt, system), modele, num_predict=num_predict, secours=secours)
+
+        async with aclosing(self._flux_ou_relais(local, geco, model, "stream")) as flux:
+            async for morceau in flux:
+                yield morceau
+
+    async def _flux_ou_relais(self, local, geco, model: str, operation: str) -> AsyncGenerator[str, None]:
+        """
+        Flux local, relayé par GECO si la carte est saturée (`geco_secours`). Le statut HTTP est connu avant le
+        premier mot : un flux commencé n'est jamais rejoué. GECO indisponible après un 503 : nouvel essai local,
+        sans l'en-tête qui demande un refus rapide.
+        """
+        entetes = geco_secours.entetes()
+        for essai in ([entetes, {}] if entetes else [{}]):
+            try:
+                async with aclosing(local(essai)) as flux:
+                    async for morceau in flux:
+                        yield morceau
+                return
+            except Exception as e:   # l'arrêt d'un flux par l'appelant (GeneratorExit) n'est pas un échec
+                relais = await geco_secours.relais(e)
+                if relais is None and not (essai and geco_secours.refus_rapide(e)):
+                    await ia_echecs.noter(model, operation, e, base_url=self.base_url)
+                    raise
+            if relais is not None:
+                async with aclosing(geco(relais[1], relais[0])) as flux:
+                    async for morceau in flux:
+                        yield morceau
+                return
 
     async def chat_stream(
         self,
@@ -434,11 +476,12 @@ class OllamaService(EmbeddingsMixin, ModelesMixin):
         if think is not None:
             payload["think"] = think
 
-        try:
+        async def local(entetes: dict[str, str]) -> AsyncGenerator[str, None]:
             with usage_ia("chat"):   # le client lit l'usage à sa création : rien ne reste posé entre deux yield
                 client_cm = self._get_client()
             async with client_cm as client:
-                async with client.stream("POST", "/api/chat", json=payload) as response:
+                async with client.stream("POST", "/api/chat", json=payload,
+                                         **({"headers": entetes} if entetes else {})) as response:
                     response.raise_for_status()
                     async for line in response.aiter_lines():
                         if not line:
@@ -448,9 +491,13 @@ class OllamaService(EmbeddingsMixin, ModelesMixin):
                             yield chunk
                         if data.get("done"):
                             break
-        except Exception as e:
-            await ia_echecs.noter(model, "chat", e, base_url=self.base_url)
-            raise
+
+        def geco(modele: str, secours: geco_secours.Secours) -> AsyncGenerator[str, None]:
+            return self._stream_geco(list(messages), modele, usage="chat", secours=secours)
+
+        async with aclosing(self._flux_ou_relais(local, geco, model, "chat")) as flux:
+            async for morceau in flux:
+                yield morceau
 
     # ─── Envoi vers GECO (dialecte OpenAI, via l'AIGUILLEUR) ──────────────────────
 
@@ -477,12 +524,14 @@ class OllamaService(EmbeddingsMixin, ModelesMixin):
             return 300.0
 
     async def _preparer_geco(self, messages: list[dict], model: str, stream: bool, num_predict: int | None,
-                             usage: str | None) -> tuple[bytes, float]:
+                             usage: str | None,
+                             secours: geco_secours.Secours | None = None) -> tuple[bytes, float]:
         """
         Toutes les barrières, dans l'ordre, puis le journal. Rend `(corps JSON en octets UTF-8, délai)`.
-        Lève `ErreurGeco` AVANT tout envoi si une condition manque.
+        Lève `ErreurGeco` AVANT tout envoi si une condition manque. `secours` : relais d'une demande locale
+        refusée par une carte saturée ; le réglage du relais remplace alors le bouton « IA GECO ».
         """
-        origine = _SORTIE_GECO.get()
+        origine = secours.origine if secours else _SORTIE_GECO.get()
         if not origine:     # liste blanche : seul un contexte ouvert par une route interactive / le worker
             raise ErreurGeco("Envoi vers GECO refusé : ce traitement n'est pas une demande interactive "
                              "(les traitements de fond restent sur l'IA locale).", 403)
@@ -490,7 +539,10 @@ class OllamaService(EmbeddingsMixin, ModelesMixin):
         if declare in USAGES_DE_FOND:
             raise ErreurGeco(f"Un modèle GECO ne peut pas servir à l'usage « {declare} » : les traitements "
                              "de fond restent sur l'IA locale.", 400)
-        if await destination_en_base() != "geco":
+        if secours:
+            if not await geco_secours.permis_en_base():
+                raise ErreurGeco("Le relais automatique vers IA GECO est désactivé : rien n'a été envoyé.", 403)
+        elif await destination_en_base() != "geco":
             raise ErreurGeco("Les modèles GECO ne sont utilisables que lorsque le bouton « IA GECO » est "
                              "activé : rien n'a été envoyé.", 403)
         if not await authentification_en_base():
@@ -511,7 +563,8 @@ class OllamaService(EmbeddingsMixin, ModelesMixin):
                 "sortie_geco", "info", acteur="worker" if origine.startswith("job:") else "api", cible=origine,
                 message=f"Envoi vers GECO ({model}) : {len(messages)} message(s), {len(texte)} caractère(s)",
                 detail={"origine": origine, "modele": model, "usage": declare, "nb_messages": len(messages),
-                        "nb_caracteres": len(texte), "nb_octets": len(octets)})
+                        "nb_caracteres": len(texte), "nb_octets": len(octets),
+                        **({"motif": secours.motif} if secours else {})})
         except Exception as e:  # noqa: BLE001
             log.error("Journal d'envoi GECO impossible — envoi refusé", erreur=type(e).__name__)
             raise ErreurGeco("Le journal d'activité est indisponible : l'envoi vers GECO est refusé "
@@ -572,8 +625,10 @@ class OllamaService(EmbeddingsMixin, ModelesMixin):
             pass
         return bytes(morceaux)
 
-    async def _generate_geco(self, prompt: str, model: str, system: str | None, num_predict: int | None) -> str:
-        octets, delai = await self._preparer_geco(self._messages_geco(prompt, system), model, False, num_predict, None)
+    async def _generate_geco(self, prompt: str, model: str, system: str | None, num_predict: int | None,
+                             secours: geco_secours.Secours | None = None) -> str:
+        octets, delai = await self._preparer_geco(self._messages_geco(prompt, system), model, False, num_predict, None,
+                                                  secours)
         log.info("Génération GECO", modele=model, nb_chars_prompt=len(prompt))
         try:
             async with asyncio.timeout(delai):     # délai TOTAL = le réglage
@@ -602,14 +657,15 @@ class OllamaService(EmbeddingsMixin, ModelesMixin):
         return texte
 
     async def _stream_geco(self, messages: list[dict], model: str,
-                           usage: str | None = None, num_predict: int | None = None) -> AsyncGenerator[str, None]:
+                           usage: str | None = None, num_predict: int | None = None,
+                           secours: geco_secours.Secours | None = None) -> AsyncGenerator[str, None]:
         """
         Flux SSE OpenAI (`data: {...}` puis `data: [DONE]`) relayé en morceaux de texte. Lecture par
         OCTETS, décodage UTF-8 incrémental, découpe sur `\n` SEULEMENT (U+2028 & co. restent dans le
         texte). Statut ≠ 200 = erreur ; content-type ≠ event-stream = réponse non-flux ; ligne `error`,
         flux sans texte, octets cumulés > 8 Mio = ErreurGeco.
         """
-        octets, delai = await self._preparer_geco(messages, model, True, num_predict, usage)
+        octets, delai = await self._preparer_geco(messages, model, True, num_predict, usage, secours)
         log.info("Génération streaming GECO", modele=model, nb_messages=len(messages))
         recu = 0
         decodeur = codecs.getincrementaldecoder("utf-8")(errors="replace")

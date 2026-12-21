@@ -1,8 +1,8 @@
 # IA GECO : l'IA de secours quand PC-GAME est arrêté
 
-> 🔄 **Mise à jour du 20/12/2026** (v1.348.0) — Matothèque passe **seule** sur IA GECO quand
-> PC-GAME est arrêté, et revient seule à l'IA locale quand il redémarre. Plus de service en rouge
-> pour autant : une pastille **IA GECO** les signale.
+> 🔄 **Mise à jour du 21/12/2026** (v1.354.0) — Matothèque passe **seule** sur IA GECO quand
+> PC-GAME est arrêté, et revient seule à l'IA locale quand il redémarre. Si PC-GAME tourne mais que sa
+> carte est **saturée**, la demande qu'il ne peut pas prendre part elle aussi sur IA GECO.
 
 Par défaut, toute l'IA de Matothèque tourne sur **PC-GAME**, à la maison. **IA GECO** est une IA
 de confiance hébergée chez GECO : elle prend le relais pour les **demandes de l'administrateur**
@@ -38,6 +38,18 @@ Il se trouve dans l'en-tête, et **seul l'administrateur le voit**.
 - Une simple coupure de quelques secondes ne déclenche rien : il faut **deux relevés de suite**
   dans le même sens pour basculer.
 
+## Quand PC-GAME est saturé
+
+PC-GAME tourne, mais sa carte graphique est occupée (transcription, jeu, vidéo…) et il ne peut pas prendre
+ta demande. Matothèque l'envoie alors sur IA GECO, **elle seulement** : la suivante essaie de nouveau
+PC-GAME d'abord. Le bouton reste sur **IA LOCAL**, et une notification te prévient, une fois par heure au plus.
+
+Restent toujours sur PC-GAME, même saturé : les **courriers**, les **transcriptions**, un modèle local choisi à
+la main, les autres utilisateurs et les traitements de fond.
+
+L'attente avant le relais dépend de l'AIGUILLEUR. Aujourd'hui elle peut aller jusqu'à **5 minutes** ; elle
+deviendra presque nulle quand il saura refuser tout de suite une demande.
+
 ## Ce qui part chez GECO, et ce qui attend PC-GAME
 
 | Part chez GECO | Attend le retour de PC-GAME |
@@ -56,7 +68,7 @@ sur GECO.
 
 *Paramètres › Services & modèles IA*, sous **« Modèle GECO utilisé »** :
 
-- **« Passer automatiquement sur IA GECO quand PC-GAME est arrêté »** — coché par défaut.
+- **« Passer automatiquement sur IA GECO quand PC-GAME est arrêté ou saturé »** — coché par défaut.
   Décoche-le pour que Matothèque attende PC-GAME sans jamais basculer.
 - Le **modèle GECO** doit être choisi : sans lui, aucune bascule (le voyant redevient rouge,
   comme avant).
