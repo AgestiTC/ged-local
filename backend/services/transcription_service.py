@@ -51,6 +51,8 @@ _TIMEOUT_SONDE = httpx.Timeout(connect=2.0, read=3.0, write=3.0, pool=3.0)
 
 # Durée d'une part : bien sous le délai de lecture, et sous les 32 Mio acceptés par l'AIGUILLEUR.
 PART_S = 600
+# GECO : son serveur coupe une requête trop longue (504 après ~90 s sur une part de 10 min, 21/12/2026) ; des parts courtes.
+PART_GECO_S = 120
 PART_MAX_OCTETS = 31 * 1024 * 1024
 
 
@@ -192,7 +194,7 @@ async def transcribe(file_path: str | Path, *, garde_geco: GardeGeco | None = No
         data["language"] = langue
 
     son = await asyncio.to_thread(p.read_bytes)
-    parts = await asyncio.to_thread(decoupe.decouper, son, PART_S)
+    parts = await asyncio.to_thread(decoupe.decouper, son, PART_S if garde_geco is None else PART_GECO_S)
     if len(parts) < 2:
         parts = [son]   # court, ou format qu'on ne sait pas couper : le fichier tel quel
     vrai = decoupe.genre(son)
