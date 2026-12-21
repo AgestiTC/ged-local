@@ -120,6 +120,7 @@ async def _fiche_dict(db: AsyncSession, e: PlaudEnregistrement) -> dict:
     s = synthese.nommee(e.synthese, noms)
     return {**_resume_dict(e, sum(a.etat == "proposee" for a in actions)),
             "resume": e.resume, "points_cles": e.points_cles or [], "transcription": e.transcription,
+            "transcription_en_boucle": taches.a_refaire(e),
             "origine_texte": e.origine_texte, "langue": e.langue, "actions": [_action_dict(a) for a in actions],
             "transcription_en_cours": await taches.en_file(db, taches.TRANSCRIPTION, str(e.id)),
             # Les étiquettes telles qu'elles sont dans le texte : l'écran les remplace à l'affichage.
@@ -293,10 +294,12 @@ async def relire(eid: str, db: AsyncSession = Depends(get_db)) -> dict:
 
 @router.post("/enregistrements/{eid}/transcrire", status_code=202)
 async def transcrire(eid: str, db: AsyncSession = Depends(get_db)) -> dict:
-    """Seulement s'il n'y a pas encore de transcription : celle de la source n'est jamais remplacée."""
+    """S'il n'y a pas encore de transcription, ou si celle faite ici tourne en boucle. Celle de la source n'est
+    jamais remplacée."""
     e = await _enregistrement(db, eid)
     await _connecteur(db)
-    if e.transcription:
+    refaire = taches.a_refaire(e)
+    if e.transcription and not refaire:
         raise HTTPException(409, "Cet enregistrement a déjà sa transcription.")
     if not e.presente:
         raise HTTPException(409, "Le son n'est plus dans OpenPlaud.")
@@ -307,8 +310,10 @@ async def transcrire(eid: str, db: AsyncSession = Depends(get_db)) -> dict:
     job = await taches.demander_transcription(db, e, geco=geco)
     if job is None:
         raise HTTPException(409, "La transcription est déjà en cours.")
-    e.statut, e.erreur, e.tentatives = "a_transcrire", None, 0
-    e.prochain_essai = taches.maintenant() + taches.DELAI_TRANSCRIPTION
+    e.erreur = None
+    if not refaire:   # refaite : l'ancien texte et son statut restent jusqu'au nouveau
+        e.statut, e.tentatives = "a_transcrire", 0
+        e.prochain_essai = taches.maintenant() + taches.DELAI_TRANSCRIPTION
     await db.commit()
     return {"job_id": job}
 

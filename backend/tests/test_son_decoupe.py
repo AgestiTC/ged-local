@@ -1,4 +1,5 @@
 """Reconnaître et découper un son (`utils.son`), puis le transcrire par parts. Sons fabriqués, aucun réseau."""
+import re
 import struct
 
 import httpx
@@ -111,6 +112,34 @@ async def _libre():
     return None
 
 
+def _noms(recues) -> list[str]:
+    return [re.search(rb'filename="([^"]+)"', r.content)[1].decode() for r in recues]
+
+
+async def test_morceaux_de_meme_taille_jamais_confondus_mais_reconnus_au_second_essai(tmp_path, serveur, monkeypatch):
+    """Le proxy garde ses réponses une heure sous (nom, taille, modèle) : c'est le nom qui doit les distinguer."""
+    recues, _, _ = serveur
+    f = tmp_path / "son.mp3"
+    f.write_bytes(TRAME)
+    monkeypatch.setattr(son, "decouper", lambda b, s: [TRAME[:4] + bytes([i]) * 32 for i in range(3)])   # débit constant
+    await transcription_service.transcribe(f)
+    noms, tailles = _noms(recues), {len(r.content) for r in recues}
+    assert len(noms) == 3 and len(tailles) == 1 and len(set(noms)) == 3
+    await transcription_service.transcribe(f)
+    assert _noms(recues)[3:] == noms
+
+
+async def test_part_en_boucle_refusee_sans_envoyer_la_suite(tmp_path, serveur, monkeypatch):
+    recues, regles, _ = serveur
+    regles["reponse"] = lambda n: httpx.Response(200, json={"text": "Bonjour." if n == 1 else "et puis voilà, " * 200})
+    monkeypatch.setattr(transcription_service, "PART_S", 10)
+    f = tmp_path / "son.mp3"
+    f.write_bytes(_ogg(45))
+    with pytest.raises(transcription_service.TranscriptionEnBoucle, match="partie 2 sur 5") as e:
+        await transcription_service.transcribe(f)
+    assert len(recues) == 2 and "voilà" not in str(e.value)   # le texte entendu ne va pas dans les journaux
+
+
 async def test_long_enregistrement_transcrit_par_parts_dans_l_ordre(tmp_path, serveur, monkeypatch):
     recues, _, _ = serveur
     monkeypatch.setattr(transcription_service, "PART_S", 10)
@@ -122,7 +151,8 @@ async def test_long_enregistrement_transcrit_par_parts_dans_l_ordre(tmp_path, se
     assert await transcription_service.transcribe(f, progres=progres) == "partie 1\n\npartie 2\n\npartie 3"
     assert avance == [(0, 3), (1, 3), (2, 3)]
     assert {str(r.url) for r in recues} == {"http://voxtral.test/v1/audio/transcriptions"}
-    assert b'filename="son.ogg"' in recues[0].content      # nommé d'après son contenu, pas son étiquette
+    noms = _noms(recues)
+    assert all(n.startswith("son-") and n.endswith(".ogg") for n in noms)   # l'extension vient du contenu, pas de l'étiquette
 
 
 async def test_geco_passe_par_l_aiguilleur_avec_une_trace_par_envoi(tmp_path, serveur, traces, monkeypatch):

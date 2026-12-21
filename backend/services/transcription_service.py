@@ -22,6 +22,7 @@ IA GECO : `transcribe(…, garde_geco=…)` envoie chaque part à l'AIGUILLEUR a
 from __future__ import annotations
 
 import asyncio
+import hashlib
 from collections.abc import Awaitable, Callable
 from contextlib import AbstractAsyncContextManager
 from pathlib import Path
@@ -31,6 +32,7 @@ import httpx
 from logger import get_logger
 from services import crypto, http_partage, runtime_config, verrou_partage
 from utils import son as decoupe
+from utils.boucles import en_boucle
 from utils.erreurs import motif
 
 log = get_logger(__name__)
@@ -58,6 +60,24 @@ PART_MAX_OCTETS = 31 * 1024 * 1024
 
 class TranscriptionError(RuntimeError):
     pass
+
+
+class TranscriptionEnBoucle(TranscriptionError):
+    """Le modèle s'est emballé et répète le même passage : texte refusé. Un nouvel essai aussitôt n'y changerait rien."""
+
+    def __init__(self, partie: int, parties: int):
+        ou = f" (partie {partie} sur {parties})" if parties > 1 else ""
+        super().__init__(f"Transcription en boucle : l'IA a répété le même passage{ou}. Ce texte n'est pas gardé. "
+                         "Réécoutez le son, puis relancez plus tard ou avec une autre IA.")
+
+
+def _nom_part(p: Path, ext: str, part: bytes) -> str:
+    """
+    Nom propre au CONTENU du morceau. Le proxy Voxtral reconnaît un envoi à (nom, taille, modèle) pendant une
+    heure : sous un même nom, deux morceaux de même taille recevaient le même texte. L'empreinte, plutôt qu'un
+    identifiant au hasard, laisse un second essai du même morceau retrouver le résultat déjà calculé.
+    """
+    return f"{p.stem}-{hashlib.sha256(part).hexdigest()[:16]}.{ext}"
 
 
 Progres = Callable[[int, int], Awaitable[None]]       # (part commencée, nombre de parts)
@@ -182,7 +202,8 @@ async def transcribe(file_path: str | Path, *, garde_geco: GardeGeco | None = No
     """
     Transcrit un fichier audio en texte. Serveur local, sauf si `garde_geco` est donnée (IA GECO). Lève
     `TranscriptionError` si le service est indisponible ou répond en erreur (l'appelant retombe alors sur le
-    catalogage média sans texte).
+    catalogage média sans texte), `TranscriptionEnBoucle` si le texte rendu tourne en boucle : contrôlé après
+    CHAQUE part, pour ne pas occuper la carte avec la suite.
     """
     if garde_geco is None and not _base_url():
         raise TranscriptionError("Transcription non configurée (URL manquante)")
@@ -198,13 +219,17 @@ async def transcribe(file_path: str | Path, *, garde_geco: GardeGeco | None = No
     if len(parts) < 2:
         parts = [son]   # court, ou format qu'on ne sait pas couper : le fichier tel quel
     vrai = decoupe.genre(son)
-    nom = f"{p.stem}.{vrai}" if vrai == "ogg" else p.name   # un « .mp3 » de Plaud est souvent de l'Ogg
+    ext = vrai if vrai == "ogg" else p.suffix.lstrip(".")   # un « .mp3 » de Plaud est souvent de l'Ogg
     textes = []
     for i, part in enumerate(parts):
         if progres is not None:
             await progres(i, len(parts))
-        textes.append(await (_part_locale(nom, part, data) if garde_geco is None
-                             else _part_geco(nom, part, data, garde_geco)))
+        nom = _nom_part(p, ext, part)
+        rendu = await (_part_locale(nom, part, data) if garde_geco is None else _part_geco(nom, part, data, garde_geco))
+        if en_boucle(rendu):
+            log.warning("Transcription en boucle — texte refusé", modele=data["model"], partie=i + 1, parties=len(parts))
+            raise TranscriptionEnBoucle(i + 1, len(parts))
+        textes.append(rendu)
     texte = "\n\n".join(t for t in textes if t)
     log.info("Transcription audio", fichier=p.name, modele=data["model"], nb_chars=len(texte), parts=len(parts))
     return texte

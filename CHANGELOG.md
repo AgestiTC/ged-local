@@ -6,6 +6,23 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.351.2] — 2026-12-21 — Transcriptions : morceaux jamais confondus, boucles signalées
+
+### Corrigé
+- **Morceaux d'un long enregistrement** : tous partaient sous le même nom, et le proxy Voxtral reconnaît un envoi à
+  son nom, sa taille et son modèle. Deux morceaux de même taille auraient reçu le même texte. Chaque morceau
+  porte maintenant un nom tiré de son contenu.
+- **Transcription en boucle** : quand l'IA répète sans fin le même passage, le texte est refusé dès le morceau
+  fautif au lieu d'être enregistré. PLAUD : la fiche passe en erreur, sans nouvel essai automatique. GED : le
+  document apparaît dans les documents en erreur, cause « Transcription en boucle ».
+
+### Ajouté
+- PLAUD : une transcription faite par notre IA et déjà enregistrée en boucle est signalée sur sa fiche, avec
+  **Refaire la transcription**. L'ancien texte reste tant que le nouveau n'est pas prêt.
+
+### À savoir
+- Les fichiers audio de la GED transcrits en boucle avant cette version ne sont pas repris automatiquement.
+
 ## [v1.351.1] — 2026-12-21 — Les photos donnent leur date et leur position
 
 ### Ajouté

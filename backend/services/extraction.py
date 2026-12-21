@@ -583,7 +583,8 @@ class ExtractionService(EnrichissementMixin, VisionMixin, VersionsMixin, ZipMixi
                                     nom_fichier: str, db: AsyncSession, differer_ia: bool,
                                     version_archivee: Version | None, ancien_resume: str | None) -> bool:
         """Antivirus, extraction, transcription puis aiguillage de l'IA. Rend True si le traitement s'arrête
-        là (fichier infecté ou nul : l'appelant renvoie l'id sans flush final ni journal de fin)."""
+        là (fichier infecté ou nul, transcription en boucle : l'appelant renvoie l'id sans flush final ni
+        journal de fin)."""
         if await self._antivirus_ou_nul(doc, doc_id, file_path, db):
             return True
         texte = await self._extraire_tika(doc, file_path, db)
@@ -591,7 +592,13 @@ class ExtractionService(EnrichissementMixin, VisionMixin, VersionsMixin, ZipMixi
         # et étiquettes), ni transcription, ni enrichissement, ni vecteurs. Seul le chemin automatique
         # (`differer_ia`) le lit : un scan finalisé à la main garde son IA immédiate.
         ia_permise = not differer_ia or await self._ia_permise(db, chemin_absolu)
-        texte = await self._transcrire_audio(doc, doc_id, file_path, texte, ia_permise, db)
+        try:
+            texte = await self._transcrire_audio(doc, doc_id, file_path, texte, ia_permise, db)
+        except transcription_service.TranscriptionEnBoucle as exc:
+            doc.statut, doc.erreur, doc.texte_extrait = "error", str(exc), None   # Paramètres › documents en erreur
+            log.warning("Transcription en boucle — document signalé en erreur", doc_id=doc_id, fichier=file_path.name)
+            await db.flush()
+            return True
         await self._orienter_ia(doc, doc_id, nom_fichier, texte, ia_permise, differer_ia, version_archivee,
                                 ancien_resume, db)
         return False
@@ -648,6 +655,8 @@ class ExtractionService(EnrichissementMixin, VisionMixin, VersionsMixin, ZipMixi
                 and transcription_service.is_enabled():
             try:
                 texte = _sans_nul(await transcription_service.transcribe(file_path))
+            except transcription_service.TranscriptionEnBoucle:
+                raise   # à signaler : un document sans texte passerait inaperçu
             except transcription_service.TranscriptionError as exc:
                 log.warning("Transcription audio échouée", doc_id=doc_id, fichier=file_path.name, erreur=str(exc))
             if texte.strip():

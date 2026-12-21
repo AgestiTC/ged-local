@@ -30,6 +30,7 @@ from services import classement_echecs, crypto, modeles_externes, runtime_config
 from services.job_worker import JobContext, register
 from services.plaud import client, documents
 from services.plaud.documents import propre
+from utils.boucles import en_boucle
 
 log = get_logger(__name__)
 
@@ -274,6 +275,12 @@ async def handler_synchro(ctx: JobContext) -> dict:
 
 # ─── Sans transcription à la source : Voxtral, ou IA GECO ───────────────────────────────────────────────────────
 
+def a_refaire(e: PlaudEnregistrement) -> bool:
+    """Transcription faite ICI et enregistrée en boucle (avant le contrôle du 21/12/2026) : elle peut être refaite.
+    Celle de la source n'est jamais remplacée."""
+    return e.origine_texte in ("voxtral", "geco") and en_boucle(e.transcription)
+
+
 async def transcrire(eid: uuid.UUID, progres=None, garde_geco: transcription_service.GardeGeco | None = None) -> dict:
     qui = "Voxtral" if garde_geco is None else "IA GECO"
 
@@ -283,10 +290,10 @@ async def transcrire(eid: uuid.UUID, progres=None, garde_geco: transcription_ser
 
     async with AsyncSessionLocal() as db:
         e, c = await db.get(PlaudEnregistrement, eid), await connecteur(db)
-        if e is None or c is None or e.transcription:
+        if e is None or c is None or (e.transcription and not a_refaire(e)):
             return {"statut": "ok", "message": "Rien à transcrire."}
         ident, p = e.identifiant, ouvrir(c)
-    texte, echec = "", None
+    texte, echec, boucle = "", None, False
     try:
         with tempfile.TemporaryDirectory(prefix="plaud-") as tmp:   # effacé quoi qu'il arrive
             if progres is not None:
@@ -295,21 +302,29 @@ async def transcrire(eid: uuid.UUID, progres=None, garde_geco: transcription_ser
                 son = await p.audio_vers(ident, Path(tmp))
             texte = propre(await transcription_service.transcribe(son, garde_geco=garde_geco, progres=avancer))
     except (client.ErreurPlaud, transcription_service.TranscriptionError) as err:
-        echec = str(err)[:500]
+        echec, boucle = str(err)[:500], isinstance(err, transcription_service.TranscriptionEnBoucle)
     async with AsyncSessionLocal() as db:
         e = await documents.verrouiller(db, eid)
-        if e is None or e.transcription:
+        if e is None or (e.transcription and not a_refaire(e)):
             return {"statut": "ok", "message": "La transcription est arrivée d'OpenPlaud entre-temps."}
+        if e.transcription and not texte:   # refaite sans succès : l'ancienne reste, son début est peut-être bon
+            e.erreur = echec or "Aucune parole reconnue cette fois : l'ancien texte est gardé."
+            message = e.erreur
+            await db.commit()
+            return {"statut": "erreur", "message": message}
         if echec is not None:
             e.tentatives += 1
             e.erreur, e.prochain_essai = echec, maintenant() + DELAI_TRANSCRIPTION
-            e.statut = "erreur" if e.tentatives >= TENTATIVES_MAX else "a_transcrire"
+            # En boucle : pas de nouvel essai automatique, il referait la même chose pendant des dizaines de minutes.
+            e.statut = "erreur" if boucle or e.tentatives >= TENTATIVES_MAX else "a_transcrire"
             statut = e.statut
             await db.commit()
             return {"statut": statut, "message": echec}
         e.erreur, e.tentatives, e.prochain_essai = None, 0, None
         e.statut = "transcrit" if texte else "sans_parole"
         if texte:
+            if e.transcription:
+                e.locuteurs = {}   # refaite : « Participant 1 » n'est peut-être plus la même personne
             e.transcription, e.origine_texte = texte, "voxtral" if garde_geco is None else "geco"
             await documents.publier(db, eid)
         await db.commit()

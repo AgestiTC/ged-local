@@ -47,6 +47,10 @@ l'écran, choisit qui s'en charge :
 La transcription automatique reste toujours locale. Une transcription déjà faite n'est pas refaite. Par IA GECO, le son
 part en morceaux de deux minutes : une longue réunion prend donc plusieurs minutes, c'est normal.
 
+Il arrive que l'IA **se mette en boucle** et répète le même passage sans fin. Matothèque refuse alors ce texte et le dit sur
+la fiche. Si une transcription plus ancienne est dans ce cas, la fiche l'indique et propose **Refaire la transcription** :
+l'ancien texte reste tant que le nouveau n'est pas prêt.
+
 Une transcription peut se tromper, surtout sur les noms et les chiffres : en cas de doute, **réécoutez** depuis la fiche.
 Chaque prise de parole porte un **numéro** : c'est à lui que renvoient la synthèse et la fiche PDF.
 

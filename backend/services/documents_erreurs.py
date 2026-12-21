@@ -35,6 +35,9 @@ CAUSES: tuple[Cause, ...] = (
           "Le restaurer depuis une sauvegarde du NAS (Hyper Backup, disque USB), puis « Relancer »."),
     Cause("menace", "Menace détectée par l'antivirus",
           "Le fichier a été refusé à l'indexation. Vérifier le fichier (ou le supprimer) sur le NAS."),
+    Cause("boucle", "Transcription en boucle",
+          "L'IA a répété le même passage au lieu de transcrire : le texte a été refusé. Écouter le fichier (son "
+          "faible, musique, long silence ?), puis « Relancer » ; si l'erreur revient, cette IA n'y arrive pas."),
     Cause("delai", "Délai dépassé",
           "Tika (ou l'IA) n'a pas répondu à temps — souvent un gros fichier ou un service surchargé. "
           "« Relancer » quand la file de tâches est calme."),
@@ -62,6 +65,8 @@ def classer(erreur: str | None) -> str:
         return "fichier_nul"
     if "antivirus" in bas or "menace" in bas:
         return "menace"
+    if m.startswith("Transcription en boucle"):
+        return "boucle"
     if "timeout" in bas or "délai" in bas or "timed out" in bas:
         return "delai"
     if "connecterror" in bas or "injoignable" in bas or "connection refused" in bas:
