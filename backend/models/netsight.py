@@ -8,7 +8,7 @@ Modèles NetSight — le relevé des comptes, groupes et droits du NAS (docs/pla
 """
 
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 
 from sqlalchemy import Boolean, DateTime, Integer, Text
 from sqlalchemy.dialects.postgresql import JSONB, UUID
@@ -36,7 +36,9 @@ class NasReleve(Base):
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     source: Mapped[str] = mapped_column(Text, nullable=False, comment="netsight | import")
     releve_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), comment="dernier relevé du proxy, dit par NetSight")
-    recu_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now(), index=True)
+    # Défaut Python à la microseconde : `dernier()` trie dessus, et le `now()` de SQLite (tests) n'a que la seconde.
+    recu_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True,
+                                              default=lambda: datetime.now(timezone.utc), server_default=func.now())
     donnees: Mapped[dict] = mapped_column(JSONB, nullable=False, comment="le corps rendu par NetSight, tel quel")
     empreinte: Mapped[str] = mapped_column(Text, nullable=False, index=True, comment="SHA-256 du corps : deux relevés identiques n'en font qu'un")
     hostname: Mapped[str | None] = mapped_column(Text)
