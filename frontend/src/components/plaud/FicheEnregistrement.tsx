@@ -26,7 +26,9 @@ export default function FicheEnregistrement({ id, version, voxtral, onFermer, on
   onFermer: () => void; onChange: () => void
 }) {
   const toast = useToast()
-  const geco = useIaDestinationStore(s => s.destination === 'geco')   // bouton « IA LOCAL | IA GECO » de l'en-tête
+  const destination = useIaDestinationStore(s => s.destination)   // bouton « IA LOCAL | IA GECO » de l'en-tête
+  const basculeAuto = useIaDestinationStore(s => s.basculeAuto && !!s.gecoModele)
+  const geco = destination === 'geco'
   const [f, setF] = useState<FichePlaud | null>(null)
   const [echec, setEchec] = useState<string | null>(null)
   const [occupe, setOccupe] = useState<string | null>(null)
@@ -61,10 +63,13 @@ export default function FicheEnregistrement({ id, version, voxtral, onFermer, on
     cible?.scrollIntoView({ block: 'center' }); cible?.focus()
   }
 
-  const boutonTranscrire = (libelle: string) => !f.transcription_en_cours && (voxtral || geco) && f.presente && (
+  const boutonTranscrire = (libelle: string) => !f.transcription_en_cours && (voxtral || geco) && f.presente && (<>
     <button type="button" className={bouton} disabled={!!occupe} title="Suit le bouton IA LOCAL | IA GECO de l'en-tête"
       onClick={() => void agir('transcrire', async () => { await plaudApi.transcrire(id); await charger(); onChange() })}>{libelle} {geco ? 'IA GECO' : "l'IA locale"}</button>
-  )
+    {destination === 'local' && basculeAuto && (
+      <p className="text-xs text-gray-600">Si PC-GAME est trop occupé, le son part sur IA GECO.</p>
+    )}
+  </>)
 
   return (
     <article className="flex flex-col gap-4 min-w-0">

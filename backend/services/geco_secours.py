@@ -13,11 +13,15 @@ l'AIGUILLEUR peut alors répondre 503 tout de suite (`code: a_renvoyer`, cause d
 502, 503 ou 504 reçu AVANT le premier mot est relayé : l'appel local est déjà abandonné, le rejouer ou échouer
 après cinq minutes serait pire. L'envoi vers GECO passe par le chemin habituel (`_preparer_geco`) : verrous relus en base et
 trace écrite avant l'envoi. Même interrupteur que la bascule automatique (`geco_bascule_auto`).
+
+Transcription d'un enregistrement PLAUD demandée à l'écran (accord de Thomas sur les sons, 21/12/2026) : Voxtral ne
+refuse pas quand la carte est pleine, il ralentit jusqu'à l'arrêt. C'est `transcription_service` qui borne l'attente
+et demande `garde_transcription`.
 """
 from __future__ import annotations
 
 import time
-from collections.abc import Iterator
+from collections.abc import Awaitable, Callable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
@@ -119,6 +123,42 @@ async def relais(exc: Exception) -> tuple[Secours, str] | None:
     log.warning("Demande relayée par IA GECO", motif=secours.motif, origine=secours.origine, statut=_statut(exc), modele=modele)
     await _annoncer(modele)
     return secours, modele
+
+
+async def garde_transcription() -> Callable[[], Awaitable[str | None]] | None:
+    """Garde à relire avant chaque part envoyée à GECO (motif de refus, ou None), si la tâche courante peut être relayée ;
+    sinon None : la transcription locale garde alors tout son temps."""
+    from services.ollama_service import authentification_en_base
+    if (_SECOURS.get() is None or not runtime_config.effective("transcription_geco_modele").strip()
+            or not await permis_en_base() or not await bascule_geco.geco_pret()):
+        return None
+
+    async def garde() -> str | None:
+        if await permis_en_base() and await authentification_en_base():
+            return None
+        return "Le passage automatique sur IA GECO a été coupé entre-temps : la suite n'est pas envoyée."
+    return garde
+
+
+async def noter_transcription(motif: str) -> None:
+    """La transcription en cours passe chez GECO."""
+    secours = _SECOURS.get()
+    if secours is None:
+        return
+    secours.utilise, secours.motif = True, motif
+    modele = runtime_config.effective("transcription_geco_modele").strip()
+    log.warning("Transcription relayée par IA GECO", motif=motif, origine=secours.origine, modele=modele)
+    await _annoncer(modele)
+
+
+def annuler_transcription() -> None:
+    """GECO n'a rien rendu : le texte sera entièrement local."""
+    if (secours := _SECOURS.get()) is not None:
+        secours.utilise = False
+
+
+def utilise() -> bool:
+    return (secours := _SECOURS.get()) is not None and secours.utilise
 
 
 ANNONCE_S = 3600.0

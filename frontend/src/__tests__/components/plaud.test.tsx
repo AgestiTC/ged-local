@@ -168,6 +168,11 @@ describe('fiche', () => {
     api.detail.mockResolvedValue({ ...FICHE, transcription: null, origine_texte: null, statut: 'a_transcrire' })
     await ouvrir()
     expect(bouton("Transcrire maintenant avec l'IA locale")).toBeTruthy()
+    expect(hote.textContent).not.toContain('trop occupé')          // passage automatique coupé
+    Object.assign(ia, { basculeAuto: true, gecoModele: 'geco/m' })
+    await act(async () => { racine.render(<span />) })
+    await ouvrir()
+    expect(hote.textContent).toContain('Si PC-GAME est trop occupé, le son part sur IA GECO.')
     ia.destination = 'geco'
     await act(async () => { racine.render(<span />) })
     api.lister.mockResolvedValue(liste({ voxtral: false }))

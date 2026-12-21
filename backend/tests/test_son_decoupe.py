@@ -1,4 +1,5 @@
 """Reconnaître et découper un son (`utils.son`), puis le transcrire par parts. Sons fabriqués, aucun réseau."""
+import asyncio
 import re
 import struct
 
@@ -221,3 +222,125 @@ async def test_aiguilleur_qui_n_autorise_pas_le_projet_dit_quoi_faire(tmp_path, 
     f.write_bytes(TRAME * 10)
     with pytest.raises(transcription_service.TranscriptionError, match="projets_transcription_geco"):
         await transcription_service.transcribe(f, garde_geco=_libre)
+
+
+# ─── Relais vers IA GECO quand PC-GAME n'y arrive pas ───────────────────────────────────────────────
+
+@pytest.fixture
+def relais(serveur, traces, monkeypatch):
+    """Son de 3 parts (la dernière plus courte), 2 morceaux GECO par part ; `local` / `geco` : ce que chacun répond."""
+    from services import bascule_geco, geco_secours, ollama_service
+
+    class R:
+        permis = pret = authentifie = True
+        appels: list = []
+        progres: list = []
+
+        @staticmethod
+        async def local(n):
+            return httpx.Response(200, json={"text": f"local {n}"})
+
+        @staticmethod
+        def geco(n):
+            return httpx.Response(200, json={"text": f"geco {n}"})
+    R.appels, R.progres = [], []
+
+    async def repondre(req):
+        qui = "geco" if "aiguilleur" in str(req.url) else "local"
+        R.appels.append(qui)
+        n = R.appels.count(qui)
+        return R.geco(n) if qui == "geco" else await R.local(n)
+
+    async def vrai(champ):
+        return getattr(R, champ)
+    monkeypatch.setattr(http_partage, "client_partage",
+                        lambda nom, timeout=None: httpx.AsyncClient(transport=httpx.MockTransport(repondre)))
+    monkeypatch.setattr(geco_secours, "permis_en_base", lambda: vrai("permis"))
+    monkeypatch.setattr(bascule_geco, "geco_pret", lambda: vrai("pret"))
+    monkeypatch.setattr(ollama_service, "authentification_en_base", lambda: vrai("authentifie"))
+    monkeypatch.setattr(geco_secours, "_annoncer", lambda modele: vrai("permis"))
+    monkeypatch.setattr(transcription_service, "PART_S", 10)
+    monkeypatch.setattr(transcription_service, "PART_GECO_S", 5)
+    monkeypatch.setattr(transcription_service, "PATIENCE_S", 0.2)
+    return R
+
+
+async def _transcrire_avec_relais(tmp_path, r, autorise=True):
+    from services import geco_secours
+    f = tmp_path / "son.mp3"
+    f.write_bytes(_ogg(25))
+
+    async def progres(i, n):
+        r.progres.append((i, n, geco_secours.utilise()))
+    if not autorise:
+        return await transcription_service.transcribe(f, progres=progres), None
+    with geco_secours.ouvrir("job:plaud_transcription") as s:
+        return await transcription_service.transcribe(f, progres=progres), s
+
+
+async def test_carte_libre_le_son_reste_local(tmp_path, relais, traces):
+    texte, s = await _transcrire_avec_relais(tmp_path, relais)
+    assert texte == "local 1\n\nlocal 2\n\nlocal 3" and not s.utilise and traces == []
+
+
+@pytest.mark.parametrize("panne, motif", [("lente", "carte_saturee"), ("504", "pc_game_injoignable"),
+                                          ("arretee", "pc_game_injoignable")])
+async def test_pc_game_n_y_arrive_pas_geco_fait_la_suite(tmp_path, relais, traces, panne, motif):
+    async def local(n):
+        if n == 1:
+            return httpx.Response(200, json={"text": "local 1"})
+        if panne == "lente":
+            await asyncio.sleep(5)
+        if panne == "arretee":
+            raise httpx.ConnectError("refus")
+        return httpx.Response(504)
+    relais.local = local
+    texte, s = await _transcrire_avec_relais(tmp_path, relais)
+    assert texte.startswith("local 1\n\ngeco 1\n\ngeco 2\n\ngeco 3")
+    assert relais.appels[:2] == ["local", "local"] and "local" not in relais.appels[2:]   # on n'attend qu'une fois
+    assert s.utilise and s.motif == motif and len(traces) == relais.appels.count("geco")
+    assert (1, 3, True) in relais.progres
+
+
+@pytest.mark.parametrize("cas", ["sans_marque", "interrupteur", "geco_absent"])
+async def test_sans_autorisation_le_son_ne_sort_pas_et_le_local_garde_son_temps(tmp_path, relais, traces, cas):
+    async def local(n):
+        await asyncio.sleep(0.3)   # au-delà de la patience
+        return httpx.Response(200, json={"text": f"local {n}"})
+    relais.local = local
+    relais.permis, relais.pret = cas != "interrupteur", cas != "geco_absent"
+    texte, _ = await _transcrire_avec_relais(tmp_path, relais, cas != "sans_marque")
+    assert texte == "local 1\n\nlocal 2\n\nlocal 3" and "geco" not in relais.appels and traces == []
+
+
+async def test_geco_echoue_on_revient_au_local_sans_limite(tmp_path, relais):
+    async def local(n):
+        await asyncio.sleep(0.3)
+        return httpx.Response(200, json={"text": f"local {n}"})
+    relais.local, relais.geco = local, lambda n: httpx.Response(504)
+    texte, s = await _transcrire_avec_relais(tmp_path, relais)
+    assert texte == "local 2\n\nlocal 3\n\nlocal 4" and relais.appels.count("geco") == 1 and not s.utilise
+
+
+async def test_relais_coupe_en_route_la_suite_ne_part_pas(tmp_path, relais):
+    async def local(n):
+        if n == 1:
+            await asyncio.sleep(5)
+        return httpx.Response(200, json={"text": f"local {n}"})
+
+    def geco(n):
+        relais.permis = n < 2
+        return httpx.Response(200, json={"text": f"geco {n}"})
+    relais.local, relais.geco = local, geco
+    texte, s = await _transcrire_avec_relais(tmp_path, relais)
+    assert relais.appels.count("geco") == 2 and s.utilise
+    assert texte.startswith("geco 1\n\ngeco 2\n\nlocal 2")
+
+
+async def test_son_refuse_par_le_serveur_n_est_pas_relaye(tmp_path, relais):
+    async def local(n):
+        return httpx.Response(415, text="format inconnu")
+    relais.local = local
+    with pytest.raises(transcription_service.TranscriptionError, match="415"):
+        await _transcrire_avec_relais(tmp_path, relais)
+    assert "geco" not in relais.appels

@@ -303,11 +303,11 @@ async def transcrire(eid: str, db: AsyncSession = Depends(get_db)) -> dict:
         raise HTTPException(409, "Cet enregistrement a déjà sa transcription.")
     if not e.presente:
         raise HTTPException(409, "Le son n'est plus dans OpenPlaud.")
-    geco = (modeles_externes.acteur_administrateur()
-            and await destination_en_base() == modeles_externes.DESTINATION_GECO)   # le bouton de l'en-tête
+    admin = modeles_externes.acteur_administrateur()
+    geco = admin and await destination_en_base() == modeles_externes.DESTINATION_GECO   # le bouton de l'en-tête
     if not geco and not transcription_service.is_enabled():
         raise HTTPException(409, "La transcription locale (Voxtral) n'est pas réglée dans Paramètres.")
-    job = await taches.demander_transcription(db, e, geco=geco)
+    job = await taches.demander_transcription(db, e, geco=geco, secours=admin)
     if job is None:
         raise HTTPException(409, "La transcription est déjà en cours.")
     e.erreur = None

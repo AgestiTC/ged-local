@@ -41,11 +41,15 @@ Matothèque reprend celle qu'OpenPlaud a faite, sinon celle de Plaud. S'il n'y e
 Pour ne pas attendre, ouvrez la fiche et cliquez **Transcrire maintenant**. Le bouton **IA LOCAL | IA GECO**, en haut de
 l'écran, choisit qui s'en charge :
 
-- **IA LOCAL** : Voxtral, sur le PC-GAME. Le son ne quitte pas la maison.
+- **IA LOCAL** : Voxtral, sur le PC-GAME. Si PC-GAME est trop occupé (plus de 5 minutes d'attente pour une partie du son)
+  ou en panne, **IA GECO prend la suite** : le reste du son y est envoyé, et une notification prévient l'administrateur.
 - **IA GECO** : plus rapide. Le son de la réunion est envoyé au service de GECO.
 
 La transcription automatique reste toujours locale. Une transcription déjà faite n'est pas refaite. Par IA GECO, le son
 part en morceaux de deux minutes : une longue réunion prend donc plusieurs minutes, c'est normal.
+
+**Réunion confidentielle ?** Pour que le son reste à la maison quoi qu'il arrive, décochez d'abord le passage automatique
+sur IA GECO dans *Paramètres › Services & modèles IA*, puis transcrivez avec **IA LOCAL**.
 
 Il arrive que l'IA **se mette en boucle** et répète le même passage sans fin. Matothèque reprend alors le morceau
 fautif minute par minute ; un passage qui résiste est remplacé par « [Passage non transcrit…] ». Si plus de la moitié du

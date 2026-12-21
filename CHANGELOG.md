@@ -6,6 +6,18 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.357.0] — 2026-12-21 — PLAUD : IA GECO finit la transcription quand PC-GAME est occupé
+
+### Ajouté
+- **Transcription PLAUD lancée depuis la fiche, bouton sur IA LOCAL** : si PC-GAME met plus de 5 minutes sur une partie du
+  son, ou ne répond pas, IA GECO transcrit la suite. Les parties déjà faites sont gardées, une notification prévient, et la
+  fiche indique « faite par IA GECO ».
+- Si IA GECO échoue à son tour, PC-GAME reprend, sans limite de temps.
+
+### À savoir
+- Même interrupteur que la bascule automatique (*Paramètres › Services & modèles IA*). Décoché, le son reste à la maison.
+- Réservé à l'administrateur. Les transcriptions automatiques et celles des fichiers de la GED restent sur PC-GAME.
+
 ## [v1.356.1] — 2026-12-21 — Aide : retrouver ses photos par date et par lieu
 
 ### Ajouté

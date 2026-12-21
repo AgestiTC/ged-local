@@ -44,7 +44,10 @@ PC-GAME tourne, mais sa carte graphique est occupée (transcription, jeu, vidéo
 ta demande. Matothèque l'envoie alors sur IA GECO, **elle seulement** : la suivante essaie de nouveau
 PC-GAME d'abord. Le bouton reste sur **IA LOCAL**, et une notification te prévient, une fois par heure au plus.
 
-Restent toujours sur PC-GAME, même saturé : les **courriers**, les **transcriptions**, un modèle local choisi à
+Une **transcription PLAUD** que tu lances depuis sa fiche passe elle aussi le relais : si PC-GAME met plus de
+5 minutes sur une partie du son, IA GECO transcrit le reste. Si IA GECO échoue, PC-GAME reprend.
+
+Restent toujours sur PC-GAME, même saturé : les **courriers**, les transcriptions automatiques, un modèle local choisi à
 la main, les autres utilisateurs et les traitements de fond.
 
 L'attente avant le relais dépend de l'AIGUILLEUR. Aujourd'hui elle peut aller jusqu'à **5 minutes** ; elle

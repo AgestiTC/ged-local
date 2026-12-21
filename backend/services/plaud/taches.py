@@ -26,7 +26,7 @@ from database import AsyncSessionLocal
 from logger import get_logger
 from models.job import Job
 from models.plaud import PlaudAction, PlaudConnecteur, PlaudEnregistrement
-from services import classement_echecs, crypto, modeles_externes, runtime_config, transcription_service
+from services import classement_echecs, crypto, geco_secours, modeles_externes, runtime_config, transcription_service
 from services.job_worker import JobContext, register
 from services.plaud import client, documents
 from services.plaud.documents import propre
@@ -75,12 +75,16 @@ async def demander_synchro(db: AsyncSession) -> str | None:
     return await job_worker.enqueue(db, SYNCHRO, {"cible": "OpenPlaud"})
 
 
-async def demander_transcription(db: AsyncSession, e: PlaudEnregistrement, *, geco: bool = False) -> str | None:
+async def demander_transcription(db: AsyncSession, e: PlaudEnregistrement, *, geco: bool = False,
+                                 secours: bool = False) -> str | None:
+    """`geco` : tout part chez GECO. `secours` : en local, mais GECO prend la suite si PC-GAME n'y arrive pas."""
     from services import job_worker
     await _seul(db)
     if await en_file(db, TRANSCRIPTION, str(e.id)):
         return None
     marque = {"model": modeles_externes.MODELE_TRANSCRIPTION_GECO, "origine": modeles_externes.ORIGINE_GECO} if geco else {}
+    if secours and not geco:
+        marque = {"secours_geco": True}
     return await job_worker.enqueue(db, TRANSCRIPTION, {"enregistrement_id": str(e.id), "cible": e.titre, **marque})
 
 
@@ -283,10 +287,9 @@ def a_refaire(e: PlaudEnregistrement) -> bool:
 
 
 async def transcrire(eid: uuid.UUID, progres=None, garde_geco: transcription_service.GardeGeco | None = None) -> dict:
-    qui = "Voxtral" if garde_geco is None else "IA GECO"
-
     async def avancer(i: int, n: int) -> None:
         if progres is not None:
+            qui = "PC-GAME est occupé : IA GECO" if geco_secours.utilise() else "Voxtral" if garde_geco is None else "IA GECO"
             await progres(20 + 75 * i // n, f"{qui} transcrit…" + (f" partie {i + 1} / {n}" if n > 1 else ""))
 
     async with AsyncSessionLocal() as db:
@@ -326,7 +329,7 @@ async def transcrire(eid: uuid.UUID, progres=None, garde_geco: transcription_ser
         if texte:
             if e.transcription:
                 e.locuteurs = {}   # refaite : « Participant 1 » n'est peut-être plus la même personne
-            e.transcription, e.origine_texte = texte, "voxtral" if garde_geco is None else "geco"
+            e.transcription, e.origine_texte = texte, "voxtral" if garde_geco is None and not geco_secours.utilise() else "geco"
             await documents.publier(db, eid)
         await db.commit()
     return {"statut": "ok", "message": "Transcription prête." if texte else "Aucune parole reconnue."}

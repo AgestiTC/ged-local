@@ -455,6 +455,7 @@ async def test_planifier_une_transcription_a_la_fois_et_pause_ia(base, faux, mon
     await taches.planifier()
     await taches.planifier()
     assert [j.type for j in await _tous(base, Job)] == ["plaud_transcription"]
+    assert "secours_geco" not in (await _tous(base, Job))[0].parametres   # planificateur : jamais relayé
 
 
 # ─── Routes ─────────────────────────────────────────────────────────────────────────────────────────
@@ -550,6 +551,30 @@ async def test_transcrire_suit_le_bouton_ia(base, client, faux, monkeypatch, bou
     (job,) = await _tous(base, Job)
     assert (job.parametres.get("model") == "geco/transcription") is vers_geco
     assert (job.parametres.get("origine") == "GECO") is vers_geco
+    # Bouton sur IA LOCAL : relais permis si PC-GAME n'y arrive pas, pour l'administrateur seul.
+    assert (job.parametres.get("secours_geco") is True) is (role == "admin" and bouton == "local")
+
+
+async def test_transcription_relayee_dite_faite_par_geco(base, faux, monkeypatch):
+    from services import geco_secours
+    faux.poser("r1", texte=None, resume=False)
+    await _synchro(base)
+    e, messages = await _un(base), []
+
+    async def relayee(son, *, garde_geco, progres):
+        assert garde_geco is None
+        await progres(0, 2)
+        geco_secours._SECOURS.get().utilise = True
+        await progres(1, 2)
+        return "Bonjour."
+
+    async def report(pct, message):
+        messages.append(message)
+    monkeypatch.setattr(transcription_service, "transcribe", relayee)
+    with geco_secours.ouvrir("job:plaud_transcription"):
+        await taches.transcrire(e.id, report)
+    assert (await _un(base)).origine_texte == "geco"
+    assert "Voxtral" in messages[1] and "PC-GAME est occupé : IA GECO" in messages[2]
 
 
 async def test_transcription_geco_garde_relue_et_origine(base, faux, monkeypatch):
