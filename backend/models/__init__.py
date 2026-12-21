@@ -56,6 +56,7 @@ from models.fusion import FusionFiche  # noqa: E402 — journal de la fusion hom
 from models.regroupement import Regroupement  # noqa: E402 — regroupements de documents (déclare la table `regroupements`)
 from models.plaud import PlaudAction, PlaudConnecteur, PlaudEnregistrement  # noqa: E402 — enregistrements PLAUD (OpenPlaud)
 from models.netsight import NasReleve, NetsightConnecteur  # noqa: E402 — comptes et droits du NAS lus dans NetSight (plan Partages & droits)
+from models.partages_cible import DroitCible, GroupeCible, LecteurCible, PartageCible, PartageCibleDossier  # noqa: E402 — la cible proposée (plan Partages & droits, étape 3)
 from models.telechargements import SeedmoverConnecteur  # noqa: E402 — SeedMover piloté par Matothèque
 from models.medias_recherche import LycoConnecteur, PlexTitre, PlexTitresReleve  # noqa: E402 — lycostorrent piloté (recherche) + cache Plex
 from models.remarkable import RemarkableAppareil, RemarkableNote, RemarkablePage  # noqa: E402 — notes manuscrites (plan reMarkable)
@@ -147,6 +148,7 @@ __all__ = [
     "Regroupement",
     "PlaudAction", "PlaudConnecteur", "PlaudEnregistrement",
     "NasReleve", "NetsightConnecteur",
+    "DroitCible", "GroupeCible", "LecteurCible", "PartageCible", "PartageCibleDossier",
     "SeedmoverConnecteur",
     "LycoConnecteur", "PlexTitre", "PlexTitresReleve",
     "RemarkableAppareil", "RemarkableNote", "RemarkablePage",
