@@ -44,9 +44,42 @@ l'écran, choisit qui s'en charge :
 - **IA LOCAL** : Voxtral, sur le PC-GAME. Le son ne quitte pas la maison.
 - **IA GECO** : plus rapide. Le son de la réunion est envoyé au service de GECO.
 
-La transcription automatique reste toujours locale. Une transcription déjà faite n'est pas refaite.
+La transcription automatique reste toujours locale. Une transcription déjà faite n'est pas refaite. Par IA GECO, le son
+part en morceaux de deux minutes : une longue réunion prend donc plusieurs minutes, c'est normal.
 
 Une transcription peut se tromper, surtout sur les noms et les chiffres : en cas de doute, **réécoutez** depuis la fiche.
+Chaque prise de parole porte un **numéro** : c'est à lui que renvoient la synthèse et la fiche PDF.
+
+## Nommer les interlocuteurs
+
+La transcription distingue les voix (« Participant 1 », « Participant 2 »…) sans savoir qui parle. Dans la fiche, sous
+**Interlocuteurs**, cliquez **Nommer les interlocuteurs**, saisissez un prénom en face de chaque voix, puis **Enregistrer
+les noms**. Les noms remplacent les étiquettes partout : transcription, résumé, points clés, synthèse, document de la GED
+et PDF. Laisser une case vide remet « Participant N ». Si la transcription est refaite, les noms sont à ressaisir.
+
+## La synthèse de réunion
+
+Sous **Synthèse**, cliquez **Créer la synthèse**. L'IA (celle du bouton **IA LOCAL | IA GECO**) lit la transcription et
+rend, à la manière des comptes rendus Plaud :
+
+- une **accroche** de deux phrases ;
+- les **chiffres clés** en tuiles (montant, taux, délai…) ;
+- les **thèmes** abordés, chacun en quelques points ;
+- les **décisions et suites**.
+
+Chaque point porte un numéro cliquable qui mène au passage de la transcription dont il vient. Un chiffre que l'IA aurait
+produit sans qu'il figure dans la transcription est marqué **à vérifier**. La synthèse n'invente pas : si la réunion est
+trop courte (moins de 200 caractères), le bouton n'apparaît pas. Une transcription modifiée après coup rend la synthèse
+« dépassée » : **Refaire la synthèse** la remplace. Une très longue réunion est lue par parties.
+
+Avec **IA GECO**, la transcription entière est envoyée au service de GECO. Restez sur **IA LOCAL** pour une réunion
+confidentielle.
+
+## La fiche en PDF
+
+Le bouton **PDF** de la fiche télécharge le compte rendu : titre, date, durée, synthèse avec ses chiffres clés et ses
+renvois, actions, interlocuteurs, puis la transcription numérotée. Sans synthèse, le PDF reprend le résumé et les points
+clés d'OpenPlaud. Il est produit par Matothèque, sans rien lire sur Internet.
 
 ## Les actions
 

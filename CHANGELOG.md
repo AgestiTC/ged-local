@@ -6,6 +6,29 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.350.0] — 2026-12-21 — PLAUD : la fiche de réunion, comme sur Plaud
+
+### Ajouté
+- **Nommer les interlocuteurs** d'un enregistrement PLAUD : dans la fiche, un prénom en face de chaque voix
+  (« Participant 1 »…). Les noms remplacent les étiquettes partout : transcription, résumé, points clés, synthèse,
+  document de la GED et PDF. Ils se vident si la transcription est refaite à la source.
+- **Synthèse de réunion par l'IA**, à la manière des comptes rendus Plaud : accroche, **chiffres clés** en tuiles,
+  thèmes en quelques points, **décisions et suites**. Chaque point renvoie, par un numéro cliquable, au passage de la
+  transcription dont il vient ; un chiffre absent de la transcription est marqué **« à vérifier »**. Les longues
+  réunions sont lues par parties. Une transcription modifiée rend la synthèse « dépassée » ; **Refaire la synthèse**
+  la remplace. Suit le bouton **IA LOCAL | IA GECO** (avec GECO, la transcription entière part chez GECO).
+- **Fiche PDF** : bouton **PDF** dans la fiche — titre, date, durée, synthèse, actions, interlocuteurs et transcription
+  numérotée par prise de parole. Produite par Matothèque, sans ressource extérieure.
+- La transcription s'affiche par **prises de parole numérotées**, les mêmes numéros que dans la synthèse et le PDF.
+
+### Corrigé
+- **Transcription par IA GECO en « 504 Gateway Time-out »** : le son partait en morceaux de 10 minutes, que le proxy de
+  GECO coupe vers 90 secondes. Vers GECO, les morceaux font désormais **2 minutes** ; en local rien ne change.
+
+### Refus assumés
+- La synthèse n'est **jamais** lancée toute seule : un clic par réunion, et pas de bouton sous 200 caractères de
+  transcription. Un nom d'interlocuteur ne peut pas contenir de crochets (ils délimitent les étiquettes).
+
 ## [v1.349.0] — 2026-12-21 — Dossiers : le type « Site »
 
 ### Ajouté
