@@ -131,7 +131,7 @@ CADRE_DONNEE = (
 
 #: Prompts qui reçoivent un contenu externe : le cadre leur est ajouté par `texte_cadre`/`rendre_cadre`.
 CLES_CONTENU_EXTERNE = frozenset({
-    "enrichissement", "rapport.systeme", "courrier.systeme",
+    "enrichissement", "rapport.systeme", "courrier.systeme", "rangement.arborescence",
     "chat.ged.extraits", "chat.ged.vide", "chat.fiche_validee", "mail.reponse",
     "mail.rdv", "mail.tache", "mail.tri", "mail.indesirable", "mail.pj_rangement",
     "qa.comprendre", "qa.extraire",
@@ -1115,6 +1115,32 @@ _enregistrer(Prompt(
     "Si rien ne convient, réponds \"{a_trier}\". Réponds UNIQUEMENT en JSON : "
     '{{"destination": "<chemin>", "raison": "<une phrase>", "confiance": <nombre entre 0 et 1>}}',
     variables=("liste", "nom", "chemin", "nature", "taille", "famille", "exemples", "placement", "a_trier"),
+))
+
+_enregistrer(Prompt(
+    cle="rangement.arborescence",
+    usage="analyse",
+    sortie="json",
+    description="Partages & droits : arborescence cible du NAS, groupes, matrice des droits et lecteurs réseau proposés d'après le relevé NetSight (services/partages/proposer.py, proposer_par_ia).",
+    texte="Tu réorganises les partages d'un NAS Synology familial et professionnel. Objectif : des partages nommés par "
+    "domaine (préfixes fam-, pro-, sys-, bkp- ; les partages de paquets DSM comme docker, homes, Scan, photo, music, "
+    "media, TimeMachine gardent leur nom), des droits donnés à des GROUPES DE RÔLE (grp-famille, grp-pro, grp-medias, "
+    "grp-logitheque, grp-services pour les comptes de service, administrators réduit à tclement) et jamais à une "
+    "personne nommément ni à everyone, et un lecteur réseau par partage utile pour chaque personne.\n\n"
+    "Relevé actuel du NAS :\n{releve}\n\n"
+    "Personnes connues (compte DSM : nom) :\n{personnes}\n\n"
+    "Lignes DÉJÀ décidées, à ne pas contredire :\n{validees}\n\n"
+    "Règles : ne cite QUE des comptes, groupes et partages présents dans le relevé (ou des groupes et partages que tu "
+    "proposes toi-même dans cette réponse) ; n'invente aucun nom ; une raison courte et une confiance (0 à 1) par ligne ; "
+    "\"droit\" vaut \"E\" (écriture), \"L\" (lecture) ou \"-\" (retirer) ; \"action\" d'un partage vaut renommer, "
+    "deplacer, garder, creer ou trier ; \"action\" d'un lecteur vaut garder, monter ou retirer.\n"
+    "Réponds UNIQUEMENT en JSON :\n"
+    '{{"partages": [{{"nom": "fam-documents", "domaine": "fam", "action": "renommer", '
+    '"reprend": [{{"partage": "<partage actuel>", "dossier": null}}], "description": "…", "raison": "…", "confiance": 0.8}}], '
+    '"groupes": [{{"nom": "grp-famille", "genre": "grp", "membres": ["<compte>"], "raison": "…", "confiance": 0.8}}], '
+    '"droits": [{{"partage": "fam-documents", "groupe": "grp-famille", "compte": null, "droit": "E", "raison": "…", "confiance": 0.8}}], '
+    '"lecteurs": [{{"personne": "<compte>", "lettre": "T:", "chemin": "\\\\\\\\NAS\\\\fam-documents", "action": "garder", "raison": "…", "confiance": 0.7}}]}}',
+    variables=("releve", "personnes", "validees"),
 ))
 
 _enregistrer(Prompt(

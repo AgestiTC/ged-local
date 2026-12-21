@@ -29,9 +29,10 @@ from models.partages_cible import (
     ACTIONS_LECTEUR, ACTIONS_PARTAGE, DOMAINES, DROITS, GENRES_GROUPE, STATUTS,
     DroitCible, GroupeCible, LecteurCible, PartageCible, PartageCibleDossier,
 )
-from services import audit
+from models.job import Job
+from services import audit, job_worker
 from services.netsight import releves
-from services.partages import gabarit
+from services.partages import gabarit, taches
 
 log = get_logger(__name__)
 router = APIRouter(prefix="/rangement/partages")
@@ -110,7 +111,22 @@ async def _tout(db: AsyncSession) -> dict:
             "droits": [_droit(d, ip, ig) for d in droits],
             "lecteurs": [_lecteur(l) for l in lecteurs],
             "releve": releves.resume(dernier) if dernier else None,
-            "compte": {s: sum(1 for l in lignes if l.statut == s) for s in STATUTS}}
+            "compte": {s: sum(1 for l in lignes if l.statut == s) for s in STATUTS},
+            "proposition": await _proposition(db)}
+
+
+def _tache(j: Job) -> dict:
+    return {"id": str(j.id), "type": j.type, "statut": j.statut, "progress": j.progress, "message": j.progress_message,
+            "ia": j.type == taches.TYPE_IA, "resultat": j.resultat, "erreur": j.erreur, "completed_at": _iso(j.completed_at)}
+
+
+async def _proposition(db: AsyncSession) -> dict:
+    """La tâche « Proposer » en cours (ou en attente), et la dernière terminée : ce que l'écran affiche."""
+    en_cours = (await db.execute(select(Job).where(Job.type.in_(taches.TYPES), Job.statut.in_(("pending", "running")))
+                                 .order_by(Job.created_at.desc()).limit(1))).scalar_one_or_none()
+    derniere = (await db.execute(select(Job).where(Job.type.in_(taches.TYPES), Job.statut.in_(("completed", "failed")))
+                                 .order_by(Job.completed_at.desc().nulls_last(), Job.created_at.desc()).limit(1))).scalar_one_or_none()
+    return {"en_cours": _tache(en_cours) if en_cours else None, "derniere": _tache(derniere) if derniere else None}
 
 
 def _volet(volet: str) -> type:
@@ -152,6 +168,24 @@ async def charger_gabarit(db: AsyncSession = Depends(get_db)) -> dict:
     await db.commit()
     log.info("partages_cible_gabarit", **{k: v["ajoutes"] for k, v in bilan.items()})
     return {"bilan": bilan, **await _tout(db)}
+
+
+@router.post("/proposer", status_code=202)
+async def proposer(ia: bool = True, db: AsyncSession = Depends(get_db)) -> dict:
+    """« Proposer » : les règles sur le dernier relevé NetSight, puis l'IA locale (`ia=false` : règles seules, sans
+    GPU, tout de suite). Tâche du worker ; une demande du même type encore en attente fait le travail (pas d'empilement).
+    Jamais lancée sans ce clic. `409` sans relevé."""
+    if await releves.dernier(db) is None:
+        raise HTTPException(409, "Aucun relevé NetSight : relever d'abord (Paramètres › Intégrations › NetSight), "
+                                 "ou déposer un relevé JSON.")
+    type_job = taches.TYPE_IA if ia else taches.TYPE_REGLES
+    en_attente = (await db.execute(select(Job.id).where(Job.type == type_job, Job.statut == "pending"))).scalar()
+    if en_attente:
+        return {"job_id": str(en_attente), "statut": "deja_en_file"}
+    job_id = await job_worker.enqueue(db, type_job, {"ia": ia, "cible": "partages"})
+    await db.commit()
+    log.info("partages_cible_proposer", ia=ia, job_id=job_id)
+    return {"job_id": job_id, "statut": "demarre"}
 
 
 @router.put("/{volet}/{ligne_id}/decision")

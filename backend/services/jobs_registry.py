@@ -42,6 +42,7 @@ MODULES_HANDLERS: tuple[str, ...] = (
     "services.remarkable.envoi",    # un document de la GED envoyé sur la tablette
     "services.remarkable.relecture",   # … et le contrôle par un second modèle (« à vérifier »)
     "services.remarkable.taches",   # notes de la tablette : synchro, transcription, correction
+    "services.partages.taches",     # Partages & droits : règles puis IA locale sur le relevé NetSight (étape 4)
 )
 
 

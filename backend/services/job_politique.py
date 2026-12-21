@@ -49,6 +49,7 @@ GPU_TYPES: frozenset[str] = frozenset({
     "remarkable_relecture",   # pages lues contrôlées par un second modèle local (« à vérifier ») : un lot de fond
     "plaud_synthese",      # synthèse d'une réunion enregistrée, demandée à l'écran
     "mail_pj", "mail_pj_direct",   # rangement des pièces jointes proposé par l'IA locale (plan mails-tri-pj, M5)
+    "partages_proposer",   # cible du NAS proposée par l'IA locale (plan Partages & droits, étape 4) ; `partages_regles` reste io
 })
 # `indexation` et `index_connector` ne sont PLUS des tâches GPU (étape 3 du plan lots IA) : depuis que
 # `process_file` diffère l'IA (jobs `ia_enrich` / `ia_embed`), elles ne font que Tika, ClamAV, le
@@ -122,6 +123,7 @@ INTERACTIF_TYPES: frozenset[str] = frozenset({
     "remarkable_lecture_directe", "remarkable_correction", "remarkable_envoi",   # « Lire maintenant » / « Proposer une correction » / « Envoyer »
     "plaud_synthese",            # « Créer la synthèse » d'un enregistrement
     "extraction",                # fichier déposé / « Relancer » : l'utilisateur attend sa fiche
+    "partages_proposer",         # « Proposer » (Partages & droits) : demandé à l'écran, jamais la nuit sans clic
 })
 
 
