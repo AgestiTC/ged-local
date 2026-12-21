@@ -134,6 +134,15 @@ Rien n'est appliqué par Matothèque : la sortie est une **feuille de route DSM*
 - **Acceptation** : le gabarit charge `grp-famille` (Tom, MLB), la matrice É/L du § 4.3 et les
   correspondances du § 5.2 ; une décision est horodatée et signée ; le recalcul ne touche pas une ligne
   validée ou refusée.
+- **État au 21/12/2026 : CODÉE** (`backend/models/partages_cible.py`, `services/partages/gabarit.py`,
+  `routers/partages_cible.py`, 7 tests qui couvrent l'acceptation point par point). Écarts au plan, assumés :
+  **pas de migration numérotée** (tables neuves, créées au démarrage comme les autres) ; la décision prend aussi
+  le retour à `proposee`, qui efface la signature ; une **correction** (`PATCH`) marque la ligne `par=humain` et la
+  **valide** du même geste (corriger, c'est décider) ; la **remise à zéro** d'un volet efface les propositions
+  seules, ou tout sur demande (`tout: true`), et un partage emporte ses dossiers et ses droits ; le gabarit porte
+  en plus l'`action` de chaque partage (renommer, déplacer, garder, créer, trier), ses `dependances`, un `ordre`
+  d'affichage, et les lecteurs réseau de Tom (§ 6.2). Un partage **renommé à la main** reste tel quel, mais le
+  gabarit rechargé reproposera l'ancien nom à côté (clé = nom) : à refuser alors d'un clic, ou à régler à l'étape 5.
 
 ### Étape 4 — Moteur de proposition : règles puis IA locale *(backend)*
 

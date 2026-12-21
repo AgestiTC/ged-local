@@ -469,6 +469,25 @@ est chiffrée en base et n'est jamais rendue.
 
 ---
 
+## Rangement › Partages & droits — la cible
+
+La cible du NAS (plan du 13/11, étape 3 du plan *Partages & droits*) : partages cibles et leurs dossiers de premier niveau,
+groupes et leurs membres, matrice des droits (É / L) par partage et groupe ou compte, lecteurs réseau par personne. Chaque
+ligne porte un **statut** (`proposee`, `validee`, `refusee`), son **origine** (`par` : `gabarit`, `regle`, `ia`, `humain`), une
+`raison`, et, une fois décidée, `decide_par` / `decide_le`. Tables `partages_cible`, `partages_cible_dossiers`, `groupes_cible`,
+`droits_cible`, `lecteurs_cible` (créées au démarrage). Administrateur seul, interdit aux jetons d'automates. Aucune de ces
+routes n'écrit dans DSM ni dans NetSight. Volets : `partages`, `dossiers`, `groupes`, `droits`, `lecteurs`.
+
+| Route | Rôle |
+|-------|------|
+| `GET /rangement/partages` | Tout : `{partages: [{…, dossiers: […]}], groupes, droits (avec `partage` et `groupe` en clair), lecteurs, releve: résumé du dernier relevé NetSight \| null, compte: {proposee, validee, refusee}}` |
+| `POST /rangement/partages/gabarit` | Charge (ou recharge) le gabarit du 13/11 comme propositions `par=gabarit` ; idempotent : une ligne validée, refusée ou corrigée à la main n'est pas touchée ; rend `{bilan: {volet: {ajoutes, mis_a_jour, intacts}}, …tout}` |
+| `PUT /rangement/partages/{volet}/{id}/decision` | `{statut, raison?}` ; `validee` ou `refusee` signe (`decide_par` = compte courant, `decide_le`) ; `proposee` efface la signature ; `400` statut inconnu, `404` volet ou ligne |
+| `PATCH /rangement/partages/{volet}/{id}` | Correction humaine d'un ou plusieurs champs du volet (nom, domaine, membres, droit, chemin…) ; la ligne passe `par=humain`, `statut=validee`, signée ; `400` champ non corrigible, valeur hors liste ou vide |
+| `POST /rangement/partages/{volet}/remise-a-zero` | `{tout: false}` efface les propositions du volet ; `{tout: true}` efface aussi les lignes décidées ; un partage emporte ses dossiers et ses droits, un groupe ses droits ; rend `{effacees, …tout}` |
+
+---
+
 ## Routes sans client dans l'interface
 
 Ces routes existent dans `backend/routers/` (vérifié) mais l'interface web ne les appelle pas : elles servent
