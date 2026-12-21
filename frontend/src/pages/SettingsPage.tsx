@@ -4,7 +4,7 @@
  * dont elle a besoin dans `ctx`, et la page lui donne `nav` (ouverture, recherche, section active).
  */
 import { useState } from 'react'
-import { AlertTriangle, Bell, BookOpen, Bot, ChevronLeft, Database, CalendarDays, Inbox, Send, FileText, Globe, HardDrive, Landmark, MessageSquare, Cast, FileSignature, Search, ShieldCheck, UserRound, type LucideIcon, Fingerprint, KeyRound, Mic, Tablet, Users, SquareTerminal, Palette, Download } from 'lucide-react'
+import { AlertTriangle, Bell, BookOpen, Bot, ChevronLeft, Database, CalendarDays, Inbox, Send, FileText, Globe, HardDrive, Landmark, MessageSquare, Cast, FileSignature, Search, ShieldCheck, UserRound, type LucideIcon, Fingerprint, KeyRound, Mic, Tablet, Users, SquareTerminal, Palette, Download, Network } from 'lucide-react'
 import { PromptsSysteme } from '../components/settings/PromptsSysteme'
 import { clsx } from 'clsx'
 import { ConfirmationSortieInternet } from '../components/common/ConfirmationSortieInternet'
@@ -40,6 +40,7 @@ import RemarkableTablette from '../components/settings/RemarkableTablette'
 import PlaudReglages from '../components/settings/PlaudReglages'
 import TelechargementsReglages from '../components/settings/TelechargementsReglages'
 import MediasReglages from '../components/settings/MediasReglages'
+import NetsightReglages from '../components/settings/NetsightReglages'
 import LogsHistorique from '../components/settings/LogsHistorique'
 import AProposSection from '../components/settings/AProposSection'
 
@@ -73,6 +74,8 @@ const SETTINGS_SECTIONS: { id: string; groupe: ThemeParametres; title: string; I
     mots: 'seedmover seedbox transfert torrent nas file compte mot de passe' },
   { id: 'set-medias', groupe: 'integrations', title: 'Recherche de médias — lycostorrent', Icon: Search,   color: 'text-indigo-600',
     mots: 'lycostorrent lyco torrent indexeur tracker recherche film série musique clé api plex possédé' },
+  { id: 'set-netsight', groupe: 'integrations', title: 'NetSight (MATO) — comptes et droits du NAS', Icon: Network, color: 'text-cyan-600',
+    mots: 'netsight nas synology dsm comptes utilisateurs groupes partages droits acl lecteurs réseau clé lecture relevé rangement' },
   { id: 'set-admin', groupe: 'integrations',       title: 'Administration — liens',           Icon: Landmark,      color: 'text-blue-600' },
   { id: 'set-maison', groupe: 'personnel',      title: 'Maison — diffusion',               Icon: Cast,          color: 'text-sky-600',
     mots: 'home assistant enceinte haut-parleur podcast diffuser cast media_player' },
@@ -274,6 +277,10 @@ export default function SettingsPage() {
 
       <CollapsibleSection {...secProps('set-medias')} id="set-medias" icon={<Search size={16} className="text-indigo-600" />} title="Recherche de médias — lycostorrent">
         {active === 'set-medias' && <div className="pt-1"><MediasReglages /></div>}
+      </CollapsibleSection>
+
+      <CollapsibleSection {...secProps('set-netsight')} id="set-netsight" icon={<Network size={16} className="text-cyan-600" />} title="NetSight (MATO) — comptes et droits du NAS">
+        {active === 'set-netsight' && <div className="pt-1"><NetsightReglages /></div>}
       </CollapsibleSection>
 
       <AdministrationLiens ctx={ctx} nav={nav} />
