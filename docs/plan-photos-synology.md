@@ -1,0 +1,68 @@
+# Plan — Photos : lien vers Synology Photos, et rangement dans les bons dossiers
+
+> **État :** à valider (demande de Thomas du 21/12/2026). Rien n'est codé. Fait suite à
+> [plan-metadonnees-en-masse.md](plan-metadonnees-en-masse.md), dont l'étape 7 (renommer les photos) est abandonnée.
+
+## Cible
+
+Synology Photos reste l'outil des photos. Matothèque les retrouve, y mène, et propose de ranger celles qui traînent ailleurs :
+
+| Photos | Dossier | Dans Synology Photos |
+|---|---|---|
+| communes (famille, sorties, voyages) | partage `photo` | espace partagé |
+| de Thomas | `homes/Tom/Photos` | espace personnel de Thomas |
+| de Marie-Laure | `homes/MLB/Photos` | espace personnel de Marie-Laure |
+
+Le nom du fichier est gardé. Une photo déjà dans un de ces trois dossiers **n'est jamais déplacée** : elle peut être dans un album.
+
+## Ce qu'on sait (mesuré en prod le 21/12/2026, lecture seule ; JPEG et HEIC)
+
+| Endroit | Images | dont date de l'appareil connue | |
+|---|---|---|---|
+| `photo` | 2 556 | 2 269 | en place |
+| `homes/Tom/Photos` | 55 576 | 680 (lecture à finir) | en place |
+| `homes/MLB/Photos` | 260 | 248 | en place |
+| `homes/Tom`, ailleurs | environ 39 250 | 1 475 | **à trier** : beaucoup d'images de travail et de sites web |
+| `homes/MLB/ML` | 941 | 579 | **à trier** (« 2024-10 Canada », « Album Morgane et Alexis ») |
+| `homes/tclement/0-Trier-hdd-1TB` | 11 154 | 0 (jamais lues) | **à trier** |
+| `Partage-Nas-Mato` | 1 348 | 460 | **à trier** |
+
+- Une image n'est pas forcément une photo : logos, scans et images de sites ne doivent pas aller dans Synology Photos.
+- Un lot ne sait déplacer que **dans un même emplacement**. `homes/Tom/…` → `homes/Tom/Photos` marche déjà ;
+  `homes` → `photo` change de partage et reste à coder.
+- `homes/MLB` n'est pas déclaré dans le Rangement, et `svc-rangement` n'a que la lecture sur `photo`.
+- L'adresse d'une photo précise dans Synology Photos contient un numéro interne que Matothèque ne connaît pas.
+
+## Décisions à prendre
+
+| # | Question | Recommandation | Autre choix |
+|---|---|---|---|
+| P1 | Où mène le lien ? | **À l'accueil de Synology Photos**, avec le dossier de la photo affiché et copiable à côté | La photo exacte : il faudrait un compte du NAS et son API non documentée |
+| P2 | Quelle adresse ? | **Un réglage**, saisi par Thomas (l'adresse change entre la maison et l'extérieur) | — |
+| P3 | Qu'est-ce qu'une « photo » à ranger ? | **Un appareil a écrit la date de prise de vue** ; le reste n'est pas proposé | Toutes les images : trop de logos et de scans |
+| P4 | À qui est la photo ? | **Au compte où elle se trouve** ; « commune » se choisit par dossier. Pas de reconnaissance des visages | Tout proposer en commun |
+| P5 | Unité de rangement | **Le dossier entier**, nom gardé (« 2024-10 Canada »), pour ne pas éclater un évènement ; les photos isolées vont dans `AAAA/AAAA-MM` | Photo par photo |
+| P6 | Photo déjà présente à destination (même contenu) ? | **Signalée comme doublon**, pas déplacée | Une seconde copie |
+
+## Étapes
+
+- [ ] **1. Le lien.** Réglage « Adresse de Synology Photos » (*Paramètres*). « Ouvrir Synology Photos » sur la fiche d'une photo qui
+  est dans l'un des trois dossiers, dans la GED quand les résultats contiennent des photos, et dans le cartouche Métadonnées.
+  Pas de réglage, pas de lien.
+- [ ] **2. Repérer les photos à ranger.** Dans le Rangement, « Photos hors de Synology Photos » : par dossier, nombre, dates, lieu,
+  doublons. Lecture seule.
+- [ ] **3. Ranger dans son propre dossier.** Pour chaque dossier : *Thomas*, *Marie-Laure*, *Commun* ou *Laisser ici*. Lots
+  existants (aperçu, validation, annulation) pour `homes/Tom` et `homes/MLB`.
+- [ ] **4. Ranger vers les photos communes** (d'un partage à l'autre) : copie, contrôle de l'empreinte, puis seulement retrait de
+  l'original dans la quarantaine. Annulable. La fiche suit son fichier.
+- [ ] **5. Aide** : page « Retrouver ses photos… » complétée.
+
+**À faire par Thomas, pour les étapes concernées :** l'adresse de Synology Photos (1) ; droit d'écriture de `svc-rangement` sur
+`homes/MLB` (3), puis sur `photo` (4) seulement.
+
+## Garde-fous
+
+- Rien ne bouge sans un lot validé par Thomas dans l'application.
+- Essai de l'étape 3 sur **un petit dossier** d'abord : vérifier que Synology Photos l'affiche, et à la bonne personne (le fichier
+  déplacé doit rester lisible par le compte concerné).
+- Les sauvegardes de téléphone (`MobileBackup`) ne sont jamais touchées : le téléphone renverrait ses photos.

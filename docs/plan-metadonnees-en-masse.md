@@ -1,7 +1,8 @@
 # Plan — Rangement : cartouche « Métadonnées », remplir en masse (années, lieux…)
 
-> **État :** en cours. Décisions D1 à D6 validées par Thomas le 21/12/2026 (recommandations gardées). Étapes 1 et 2
-> livrées en v1.351.1, étape 3 en v1.352.0, étape 4 en v1.353.0, étape 5 en v1.355.0, étape 6 en v1.356.0, étape 8 en v1.356.1. Reste l'étape 7.
+> **État :** terminé le 21/12/2026. Décisions D1 à D6 validées par Thomas le 21/12/2026 (recommandations gardées). Étapes 1 et 2
+> livrées en v1.351.1, étape 3 en v1.352.0, étape 4 en v1.353.0, étape 5 en v1.355.0, étape 6 en v1.356.0, étape 8 en v1.356.1. L'étape 7 est
+> abandonnée : Thomas gère ses photos avec Synology Photos. Suite : [plan-photos-synology.md](plan-photos-synology.md).
 
 ## Cible
 
@@ -64,11 +65,8 @@ La première source qui répond gagne. La source est gardée et affichée ; une 
 | D2 | Faut-il valider l'EXIF et le GPS ? | **Non, posés d'office** : c'est l'appareil qui l'a écrit. Tout le reste se valide | Tout valider |
 | D3 | Précision du lieu | **Commune et pays** ; la position exacte reste en base, montrée sur la fiche seulement | Adresse exacte |
 | D4 | Trouver la commune | **Hors ligne**, avec une liste de communes embarquée (GeoNames ; contours officiels pour la France, voir l'étape 5) : aucune position ne sort de la maison | Service internet : écarté |
-| D5 | Renommer les photos ensuite ? | **Oui, en option** : `2019-07-14 Quiberon - IMG_1234.jpg`, numéro d'origine gardé, par les lots existants | Ne jamais renommer |
+| D5 | Renommer les photos ensuite ? | ~~Oui, en option~~ → **non** (Thomas, 21/12/2026) : Synology Photos gère ces dossiers, renommer pourrait défaire ses albums | — |
 | D6 | Par où commencer ? | **`photo`** (2 557 images, presque toutes déjà lues), puis `homes/Tom` | `homes/Tom` directement |
-
-> **À confirmer avant D5 :** si Synology Photos utilise ces dossiers, renommer peut défaire des albums. À essayer sur un
-> petit dossier d'abord.
 
 ## Étapes
 
@@ -124,11 +122,10 @@ Chaque étape est livrable seule.
     milliers noieraient les documents, et le filtre fait mieux.
   - Page GED seulement : l'assistant et les questions à l'IA ne cherchent pas les photos par leur lieu.
   - 150 000 photos fictives : filtres comptés en 90 ms, liste filtrée en moins de 40 ms, recherche inchangée (environ 100 ms).
-- [ ] **7. Noms des photos (si D5).** Propositions dans le Plan ; la règle « Photos » de *Paramètres › Rangement* existe
+- **7. Noms des photos : ABANDONNÉE** *(21/12/2026, voir D5)*. Prévu à l'origine : propositions dans le Plan ; la règle « Photos » de *Paramètres › Rangement* existe
   déjà, éteinte. La fiche suit son fichier (`suivre_fiche`).
 - [x] **8. Aide** *(21/12/2026, v1.356.1)*. Page « Retrouver ses photos par date et par lieu » (`docs/aide/photos-dates-lieux.md`),
   ouverte depuis le cartouche ; pages « Comment Matothèque range vos disques » et « Recherche & GED » complétées.
-  À compléter si l'étape 7 se fait.
 
 ## Garde-fous
 
