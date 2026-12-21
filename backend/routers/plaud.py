@@ -294,8 +294,8 @@ async def relire(eid: str, db: AsyncSession = Depends(get_db)) -> dict:
 
 @router.post("/enregistrements/{eid}/transcrire", status_code=202)
 async def transcrire(eid: str, db: AsyncSession = Depends(get_db)) -> dict:
-    """S'il n'y a pas encore de transcription, ou si celle faite ici tourne en boucle. Celle de la source n'est
-    jamais remplacée."""
+    """S'il n'y a pas encore de transcription, ou si elle tourne en boucle (même venue de la source). Lisible,
+    celle de la source n'est jamais remplacée."""
     e = await _enregistrement(db, eid)
     await _connecteur(db)
     refaire = taches.a_refaire(e)

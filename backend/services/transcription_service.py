@@ -55,6 +55,10 @@ _TIMEOUT_SONDE = httpx.Timeout(connect=2.0, read=3.0, write=3.0, pool=3.0)
 PART_S = 600
 # GECO : son serveur coupe une requête trop longue (504 après ~90 s sur une part de 10 min, 21/12/2026) ; des parts courtes.
 PART_GECO_S = 120
+# Part en boucle : reprise par morceaux courts. Le modèle s'emballe surtout sur les longs, et une minute perdue vaut
+# mieux qu'une réunion entière.
+PART_REPRISE_S = 60
+PASSAGE_PERDU = "[Passage non transcrit : l'IA répétait la même chose en boucle.]"
 PART_MAX_OCTETS = 31 * 1024 * 1024
 
 
@@ -198,12 +202,33 @@ async def _part_geco(nom: str, son: bytes, data: dict, garde: GardeGeco) -> str:
         raise
 
 
+async def _reprendre(part: bytes, envoyer: Callable[[bytes], Awaitable[str]]) -> str | None:
+    """Une part en boucle, refaite par morceaux courts. Un morceau qui boucle encore devient `PASSAGE_PERDU` ; None si
+    la part ne se coupe pas, ou dès que plus de la moitié des morceaux est perdue."""
+    morceaux = await asyncio.to_thread(decoupe.decouper, part, PART_REPRISE_S)
+    if len(morceaux) < 2:
+        return None
+    textes: list[str] = []
+    perdus = 0
+    for m in morceaux:
+        rendu = await envoyer(m)
+        if en_boucle(rendu):
+            perdus, rendu = perdus + 1, PASSAGE_PERDU
+            if perdus * 2 > len(morceaux):
+                return None
+            if textes and textes[-1] == PASSAGE_PERDU:
+                continue   # une seule mention pour des morceaux perdus à la suite
+        if rendu:
+            textes.append(rendu)
+    return "\n\n".join(textes)
+
+
 async def transcribe(file_path: str | Path, *, garde_geco: GardeGeco | None = None, progres: Progres | None = None) -> str:
     """
     Transcrit un fichier audio en texte. Serveur local, sauf si `garde_geco` est donnée (IA GECO). Lève
     `TranscriptionError` si le service est indisponible ou répond en erreur (l'appelant retombe alors sur le
-    catalogage média sans texte), `TranscriptionEnBoucle` si le texte rendu tourne en boucle : contrôlé après
-    CHAQUE part, pour ne pas occuper la carte avec la suite.
+    catalogage média sans texte), `TranscriptionEnBoucle` si le texte rendu tourne en boucle, même repris par
+    morceaux courts : contrôlé après CHAQUE part, pour ne pas occuper la carte avec la suite.
     """
     if garde_geco is None and not _base_url():
         raise TranscriptionError("Transcription non configurée (URL manquante)")
@@ -220,15 +245,23 @@ async def transcribe(file_path: str | Path, *, garde_geco: GardeGeco | None = No
         parts = [son]   # court, ou format qu'on ne sait pas couper : le fichier tel quel
     vrai = decoupe.genre(son)
     ext = vrai if vrai == "ogg" else p.suffix.lstrip(".")   # un « .mp3 » de Plaud est souvent de l'Ogg
+
+    async def envoyer(morceau: bytes) -> str:
+        nom = _nom_part(p, ext, morceau)
+        return await (_part_locale(nom, morceau, data) if garde_geco is None
+                      else _part_geco(nom, morceau, data, garde_geco))
+
     textes = []
     for i, part in enumerate(parts):
         if progres is not None:
             await progres(i, len(parts))
-        nom = _nom_part(p, ext, part)
-        rendu = await (_part_locale(nom, part, data) if garde_geco is None else _part_geco(nom, part, data, garde_geco))
+        rendu = await envoyer(part)
         if en_boucle(rendu):
-            log.warning("Transcription en boucle — texte refusé", modele=data["model"], partie=i + 1, parties=len(parts))
-            raise TranscriptionEnBoucle(i + 1, len(parts))
+            rendu = await _reprendre(part, envoyer)
+            log.warning("Transcription en boucle — reprise par morceaux courts", modele=data["model"], partie=i + 1,
+                        parties=len(parts), reprise=rendu is not None)
+            if rendu is None:
+                raise TranscriptionEnBoucle(i + 1, len(parts))
         textes.append(rendu)
     texte = "\n\n".join(t for t in textes if t)
     log.info("Transcription audio", fichier=p.name, modele=data["model"], nb_chars=len(texte), parts=len(parts))

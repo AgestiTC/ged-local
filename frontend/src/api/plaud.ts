@@ -41,7 +41,7 @@ export interface FichePlaud extends EnregistrementPlaud {
   /** La transcription par prises de parole, numérotées dès 1 ; `cle` = étiquette d'origine, null = sans interlocuteur. */
   passages: { cle: string | null; texte: string }[]
   synthese: SynthesePlaud | null; synthese_en_cours: boolean; synthese_possible: boolean
-  /** Texte fait par notre IA, qui répète le même passage : à refaire. */
+  /** Texte qui répète le même passage (fait ici ou venu d'OpenPlaud) : à refaire. */
   transcription_en_boucle: boolean
 }
 export interface EtatPlaud { reglages: ReglagesPlaud | null; voxtral: boolean }
