@@ -67,6 +67,7 @@ from routers import (
     musique,
     netsight,
     notifications,
+    partages_cible,
     passerelle,
     plaud,
     presentations,
@@ -469,6 +470,7 @@ app.include_router(huggingface.router, prefix=API_PREFIX, tags=["HuggingFace"])
 app.include_router(passerelle.router, prefix=API_PREFIX, tags=["Passerelle"])
 app.include_router(plaud.router,      prefix=API_PREFIX, tags=["PLAUD"])
 app.include_router(netsight.router,   prefix=API_PREFIX, tags=["NetSight"])
+app.include_router(partages_cible.router, prefix=API_PREFIX, tags=["Rangement"])
 app.include_router(telechargements.router, prefix=API_PREFIX, tags=["Téléchargements"])
 app.include_router(medias_recherche.router, prefix=API_PREFIX, tags=["Recherche de médias"])
 app.include_router(medias_catalogue.router, prefix=API_PREFIX, tags=["Recherche de médias"])

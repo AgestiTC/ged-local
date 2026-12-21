@@ -6,6 +6,33 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.360.0] — 2026-12-21 — Partages & droits : la cible du NAS et le gabarit du 13/11 (backend)
+
+### Ajouté
+- **La cible du NAS, ligne par ligne** : partages cibles (`fam-documents`, `pro-geco`, `sys-logitheque`, `bkp-divers`…) et
+  leurs dossiers de premier niveau, groupes (`grp-famille`, `grp-pro`, `grp-medias`, `grp-logitheque`, `grp-services`,
+  `administrators`, `app-photos`, `app-matotheque`) avec leurs membres, matrice des droits É / L par partage et groupe ou compte
+  de service, lecteurs réseau de Tom (garder T: X: K: P: O: vers les nouveaux noms, retirer L: U: W:). Chaque ligne porte son
+  statut (proposée, validée, refusée), son origine (gabarit, règle, IA, humain) et la raison qui la justifie, renvoyée au
+  paragraphe du plan du 13/11.
+- **Le gabarit** (`POST /api/rangement/partages/gabarit`) charge ce plan comme propositions. Il se recharge sans rien doubler,
+  et **ne touche jamais une ligne validée, refusée ou corrigée à la main** : seules ses propres propositions encore ouvertes
+  suivent une mise à jour du gabarit.
+- **Décision par ligne** (`validee`, `refusee`, retour à `proposee`), **horodatée et signée** du compte qui décide ;
+  **correction** d'un champ (nom, domaine, membres, droit, chemin, poste…) qui passe la ligne à l'origine « humain » et la
+  valide ; **remise à zéro** d'un volet (les propositions seules, ou tout), un partage emportant ses dossiers et ses droits.
+- `GET /api/rangement/partages` rend le tout, avec le résumé du dernier relevé NetSight et le compte par statut : c'est ce que
+  l'écran Rangement › Partages & droits (étape 5) affichera.
+
+### Refus assumés
+- **Rien n'écrit dans DSM ni dans NetSight** : la cible est un plan dans Matothèque, pas un état du NAS.
+- Pas d'écran encore : l'étape 3 est le modèle et ses routes (administrateur, jetons exclus). L'étape 4 proposera depuis le
+  relevé (règles puis IA locale), l'étape 5 montrera et fera décider.
+- Les tables sont neuves : elles se créent au démarrage du backend, sans migration numérotée.
+
+### Étapes applicatives
+- Aucune pour l'instant : le gabarit se chargera depuis l'écran de l'étape 5 (ou par `POST /api/rangement/partages/gabarit`).
+
 ## [v1.359.0] — 2026-12-21 — Photos : un lien vers Synology Photos
 
 ### Ajouté

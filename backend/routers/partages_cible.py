@@ -1,0 +1,217 @@
+"""
+Router Partages & droits — /api/rangement/partages (administrateur, jamais un jeton : règle /api/rangement/*)
+=============================================================================================================
+  GET   /rangement/partages                          la cible entière (partages + dossiers, groupes, droits, lecteurs)
+                                                     et le résumé du dernier relevé NetSight (l'actuel)
+  POST  /rangement/partages/gabarit                  charger ou recharger le plan du 13/11 (D7), idempotent
+  PUT   /rangement/partages/{volet}/{id}/decision    {statut: validee | refusee | proposee, raison?} — horodatée, signée
+  PATCH /rangement/partages/{volet}/{id}             corriger une ligne : elle devient `par=humain` et `validee`
+  POST  /rangement/partages/{volet}/remise-a-zero    {tout: false} efface les propositions ouvertes du volet ;
+                                                     {tout: true} efface aussi les lignes décidées
+
+Rien n'est appliqué au NAS : la cible sert aux étapes 4 (règles + IA), 5 (écran) et 6 (sorties).
+"""
+
+from __future__ import annotations
+
+from datetime import datetime, timezone
+from typing import Any
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+from sqlalchemy import delete, select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from database import get_db
+from logger import get_logger
+from models.partages_cible import (
+    ACTIONS_LECTEUR, ACTIONS_PARTAGE, DOMAINES, DROITS, GENRES_GROUPE, STATUTS,
+    DroitCible, GroupeCible, LecteurCible, PartageCible, PartageCibleDossier,
+)
+from services import audit
+from services.netsight import releves
+from services.partages import gabarit
+
+log = get_logger(__name__)
+router = APIRouter(prefix="/rangement/partages")
+
+VOLETS: dict[str, type] = {"partages": PartageCible, "dossiers": PartageCibleDossier, "groupes": GroupeCible,
+                           "droits": DroitCible, "lecteurs": LecteurCible}
+# Ce qu'une correction humaine peut changer, volet par volet (jamais les clés techniques ni la décision).
+CORRIGIBLES: dict[str, dict[str, tuple | None]] = {
+    "partages": {"nom": None, "domaine": DOMAINES, "description": None, "proprietaire": None, "action": ACTIONS_PARTAGE,
+                 "reprend": None, "dependances": None, "ordre": None},
+    "dossiers": {"nom": None, "description": None, "reprend": None},
+    "groupes": {"nom": None, "genre": GENRES_GROUPE, "description": None, "membres": None, "remplace": None, "dans_acl": None},
+    "droits": {"droit": DROITS, "portee": None, "compte": None},
+    "lecteurs": {"lettre": None, "chemin": None, "action": ACTIONS_LECTEUR, "poste": None, "personne": None},
+}
+
+
+class DecisionIn(BaseModel):
+    statut: str
+    raison: str | None = Field(default=None, max_length=1000)
+
+
+class RemiseAZeroIn(BaseModel):
+    tout: bool = False
+
+
+def _iso(d: datetime | None) -> str | None:
+    return d.isoformat() if d else None
+
+
+def _commun(l) -> dict[str, Any]:
+    return {"id": l.id, "statut": l.statut, "par": l.par, "raison": l.raison, "confiance": l.confiance,
+            "decide_par": l.decide_par, "decide_le": _iso(l.decide_le), "calcule_le": _iso(l.calcule_le)}
+
+
+def _dossier(d: PartageCibleDossier) -> dict:
+    return {**_commun(d), "partage_id": d.partage_id, "nom": d.nom, "description": d.description, "reprend": d.reprend or []}
+
+
+def _partage(p: PartageCible, dossiers: list[PartageCibleDossier]) -> dict:
+    return {**_commun(p), "nom": p.nom, "domaine": p.domaine, "description": p.description, "proprietaire": p.proprietaire,
+            "action": p.action, "reprend": p.reprend or [], "dependances": p.dependances, "ordre": p.ordre,
+            "dossiers": [_dossier(d) for d in dossiers]}
+
+
+def _groupe(g: GroupeCible) -> dict:
+    return {**_commun(g), "nom": g.nom, "genre": g.genre, "description": g.description, "membres": g.membres or [],
+            "remplace": g.remplace, "dans_acl": g.dans_acl}
+
+
+def _droit(d: DroitCible, partages: dict[int, PartageCible] | None = None, groupes: dict[int, GroupeCible] | None = None) -> dict:
+    return {**_commun(d), "partage_id": d.partage_id,
+            "partage": partages[d.partage_id].nom if partages and d.partage_id in partages else None,
+            "groupe_id": d.groupe_id, "groupe": groupes[d.groupe_id].nom if groupes and d.groupe_id in groupes else None,
+            "compte": d.compte, "droit": d.droit, "portee": d.portee}
+
+
+def _lecteur(l: LecteurCible) -> dict:
+    return {**_commun(l), "personne": l.personne, "lettre": l.lettre, "chemin": l.chemin, "action": l.action, "poste": l.poste}
+
+
+async def _tout(db: AsyncSession) -> dict:
+    partages = list((await db.execute(select(PartageCible).order_by(PartageCible.ordre, PartageCible.nom))).scalars())
+    dossiers = list((await db.execute(select(PartageCibleDossier).order_by(PartageCibleDossier.nom))).scalars())
+    groupes = list((await db.execute(select(GroupeCible).order_by(GroupeCible.genre, GroupeCible.nom))).scalars())
+    droits = list((await db.execute(select(DroitCible).order_by(DroitCible.id))).scalars())
+    lecteurs = list((await db.execute(select(LecteurCible).order_by(LecteurCible.personne, LecteurCible.lettre))).scalars())
+    par_partage: dict[int, list] = {}
+    for d in dossiers:
+        par_partage.setdefault(d.partage_id, []).append(d)
+    ip, ig = {p.id: p for p in partages}, {g.id: g for g in groupes}
+    dernier = await releves.dernier(db)
+    lignes = partages + dossiers + groupes + droits + lecteurs
+    return {"partages": [_partage(p, par_partage.get(p.id, [])) for p in partages],
+            "groupes": [_groupe(g) for g in groupes],
+            "droits": [_droit(d, ip, ig) for d in droits],
+            "lecteurs": [_lecteur(l) for l in lecteurs],
+            "releve": releves.resume(dernier) if dernier else None,
+            "compte": {s: sum(1 for l in lignes if l.statut == s) for s in STATUTS}}
+
+
+def _volet(volet: str) -> type:
+    if volet not in VOLETS:
+        raise HTTPException(404, f"Volet inconnu : {volet}")
+    return VOLETS[volet]
+
+
+async def _ligne(db: AsyncSession, volet: str, ligne_id: int):
+    l = await db.get(_volet(volet), ligne_id)
+    if l is None:
+        raise HTTPException(404, "Ligne introuvable")
+    return l
+
+
+def _rendre(volet: str, l) -> dict:
+    if volet == "partages":
+        return _partage(l, [])
+    if volet == "dossiers":
+        return _dossier(l)
+    if volet == "groupes":
+        return _groupe(l)
+    if volet == "droits":
+        return _droit(l)
+    return _lecteur(l)
+
+
+# ─── Routes ──────────────────────────────────────────────────────────────────────────────────────────
+
+@router.get("")
+async def lire(db: AsyncSession = Depends(get_db)) -> dict:
+    return await _tout(db)
+
+
+@router.post("/gabarit")
+async def charger_gabarit(db: AsyncSession = Depends(get_db)) -> dict:
+    """Charge le plan du 13/11 comme propositions. Rejouable : les lignes décidées ou corrigées restent intactes."""
+    bilan = await gabarit.charger(db)
+    await db.commit()
+    log.info("partages_cible_gabarit", **{k: v["ajoutes"] for k, v in bilan.items()})
+    return {"bilan": bilan, **await _tout(db)}
+
+
+@router.put("/{volet}/{ligne_id}/decision")
+async def decider(volet: str, ligne_id: int, corps: DecisionIn, db: AsyncSession = Depends(get_db)) -> dict:
+    if corps.statut not in STATUTS:
+        raise HTTPException(400, f"Statut inconnu : {corps.statut}")
+    l = await _ligne(db, volet, ligne_id)
+    l.statut = corps.statut
+    if corps.statut == "proposee":
+        l.decide_par = l.decide_le = None          # remise en question : la ligne redevient une proposition
+    else:
+        l.decide_par, l.decide_le = audit.auteur_courant(), datetime.now(timezone.utc)
+    if corps.raison is not None and corps.raison.strip():
+        l.raison = corps.raison.strip()
+    await db.commit()
+    return _rendre(volet, l)
+
+
+@router.patch("/{volet}/{ligne_id}")
+async def corriger(volet: str, ligne_id: int, corps: dict[str, Any], db: AsyncSession = Depends(get_db)) -> dict:
+    """Une correction humaine : les champs donnés changent, la ligne devient `par=humain` et `validee`."""
+    l = await _ligne(db, volet, ligne_id)
+    champs = CORRIGIBLES[volet]
+    inconnus = [k for k in corps if k not in champs]
+    if inconnus:
+        raise HTTPException(400, f"Champ non corrigible : {', '.join(inconnus)}")
+    if not corps:
+        raise HTTPException(400, "Rien à corriger.")
+    for k, v in corps.items():
+        valeurs = champs[k]
+        if valeurs is not None and v not in valeurs:
+            raise HTTPException(400, f"Valeur refusée pour {k} : {v!r} (attendu : {', '.join(valeurs)})")
+        if k in ("nom", "lettre", "personne") and (not isinstance(v, str) or not v.strip()):
+            raise HTTPException(400, f"{k} ne peut pas être vide.")
+        if k in ("reprend", "membres") and not isinstance(v, list):
+            raise HTTPException(400, f"{k} doit être une liste.")
+        setattr(l, k, v.strip() if isinstance(v, str) else v)
+    l.par, l.statut = "humain", "validee"
+    l.decide_par, l.decide_le = audit.auteur_courant(), datetime.now(timezone.utc)
+    try:
+        await db.commit()
+    except IntegrityError:
+        await db.rollback()
+        raise HTTPException(409, "Une autre ligne porte déjà cette valeur (nom ou clé en double).")
+    return _rendre(volet, l)
+
+
+@router.post("/{volet}/remise-a-zero")
+async def remise_a_zero(volet: str, corps: RemiseAZeroIn, db: AsyncSession = Depends(get_db)) -> dict:
+    """Efface les propositions ouvertes du volet (ou tout, si demandé). Les partages entraînent leurs dossiers et droits."""
+    modele = _volet(volet)
+    filtre = [] if corps.tout else [modele.statut == "proposee"]
+    ids = list((await db.execute(select(modele.id).where(*filtre))).scalars())
+    # Les dépendants sont effacés explicitement : SQLite (tests) n'applique pas ON DELETE CASCADE sans pragma.
+    if modele is PartageCible and ids:
+        await db.execute(delete(DroitCible).where(DroitCible.partage_id.in_(ids)))
+        await db.execute(delete(PartageCibleDossier).where(PartageCibleDossier.partage_id.in_(ids)))
+    if modele is GroupeCible and ids:
+        await db.execute(delete(DroitCible).where(DroitCible.groupe_id.in_(ids)))
+    res = await db.execute(delete(modele).where(modele.id.in_(ids))) if ids else None
+    await db.commit()
+    log.info("partages_cible_remise_a_zero", volet=volet, tout=corps.tout, lignes=len(ids))
+    return {"effacees": len(ids), **await _tout(db)}
