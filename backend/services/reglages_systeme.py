@@ -128,6 +128,9 @@ class ConfigUpdate(BaseModel):
     # Rattrapage de nuit (remplace n8n « réindexation ») : heure « HH:MM » et plafond par volet (0 = coupé).
     rattrapage_nuit_heure: str | None = None
     rattrapage_nuit_plafond: str | None = None
+    # Lecture des photos (date, position) : heure « HH:MM » et photos par nuit (0 = coupé).
+    photos_lecture_heure: str | None = None
+    photos_lecture_plafond: str | None = None
     # Réindexation automatique du wiki (03/12/2026) : « true »/« false » et heure « HH:MM » (Paris).
     wiki_reindex_actif: str | None = None
     wiki_reindex_heure: str | None = None

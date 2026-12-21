@@ -244,6 +244,9 @@ _DEFAULTS = {
     # vide = coupé ; plafond = documents remis en file PAR VOLET et par nuit.
     "rattrapage_nuit_heure": lambda: "02:00",
     "rattrapage_nuit_plafond": lambda: "100",
+    # Lecture de la date et de la position des photos (services/rangement/lecture_photos.py) : photos par nuit, 0 = coupé.
+    "photos_lecture_heure": lambda: "02:30",
+    "photos_lecture_plafond": lambda: "60000",
     # Remplissage de `documents.texte_len` (étape 15) : lent à dessein (réécrit les GIN, beaucoup de WAL).
     "texte_len_lot": lambda: "1000",
     "texte_len_pause_s": lambda: "10",

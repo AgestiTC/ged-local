@@ -37,4 +37,10 @@ async def _rattrapage_scheduler() -> None:
             await theme_ia.planifier()
         except Exception as e:  # noqa: BLE001
             log.error("Planification du thème du jour échouée", erreur=str(e))
+        try:
+            # Date et position des photos (plan métadonnées en masse, étape 2) : même rythme, une fois par nuit.
+            from services.rangement import lecture_photos
+            await lecture_photos.planifier()
+        except Exception as e:  # noqa: BLE001
+            log.error("Planification de la lecture des photos échouée", erreur=str(e))
         await asyncio.sleep(TICK_RATTRAPAGE_S)

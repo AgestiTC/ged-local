@@ -51,6 +51,7 @@ from models.plan_classement import PlanAlbum, PlanLot, PlanNoeud, PlanPropositio
 from models.rag_question import RagQuestion  # noqa: E402 — journal des questions (plan RAG, B2)
 from models.rag_retour import RagRetour  # noqa: E402 — retours 👍/👎 sur les réponses (plan RAG, B3)
 from models.fait_document import FaitDocument  # noqa: E402 — faits extraits par document, persistés (plan RAG, B6)
+from models.document_infos import DocumentInfos, DocumentInfosChangement, DocumentInfosLot  # noqa: E402 — date, lieu, évènement (plan métadonnées en masse)
 from models.fusion import FusionFiche  # noqa: E402 — journal de la fusion home → homes (plan partages, étape 5)
 from models.regroupement import Regroupement  # noqa: E402 — regroupements de documents (déclare la table `regroupements`)
 from models.plaud import PlaudAction, PlaudConnecteur, PlaudEnregistrement  # noqa: E402 — enregistrements PLAUD (OpenPlaud)
@@ -113,6 +114,7 @@ __all__ = [
     "RagQuestion",
     "RagRetour",
     "FaitDocument",
+    "DocumentInfos", "DocumentInfosChangement", "DocumentInfosLot",
     "FusionFiche",
     "Projet",
     "ProjetResultat",
