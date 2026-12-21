@@ -9,6 +9,9 @@ Router PLAUD — /api/plaud (administrateur seulement : ce sont des réunions en
   POST /plaud/enregistrements/{id}/relire        relire la fiche dans OpenPlaud maintenant
   POST /plaud/enregistrements/{id}/transcrire    tâche `plaud_transcription` (Voxtral, en local)
   POST /plaud/enregistrements/{id}/publier       remettre dans la GED un document supprimé
+  PUT  /plaud/enregistrements/{id}/locuteurs     nommer les interlocuteurs (« Participant 2 » → « Marie »)
+  POST /plaud/enregistrements/{id}/synthese      tâche `plaud_synthese` : chiffres clés, thèmes, décisions (IA)
+  GET  /plaud/enregistrements/{id}/fiche.pdf     la fiche de réunion en PDF
   POST /plaud/actions/{id}/tache                 créer la tâche dans ma liste par défaut
   PUT  /plaud/actions/{id}/ecartee               écarter une action, ou revenir en arrière
 
@@ -25,7 +28,7 @@ from datetime import datetime
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import StreamingResponse
+from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -39,7 +42,7 @@ from services import acces, crypto, modeles_externes, runtime_config, transcript
 from services.dav import carnet
 from services.dav.client import ErreurDav
 from services.ollama_service import destination_en_base
-from services.plaud import client, documents, taches
+from services.plaud import client, documents, fiche_pdf, locuteurs, synthese, taches
 from services.taches import creation
 from utils import son
 
@@ -61,6 +64,11 @@ class ReglagesIn(BaseModel):
 
 class EcarteeIn(BaseModel):
     ecartee: bool
+
+
+class LocuteursIn(BaseModel):
+    """{étiquette de la transcription: nom} ; un nom vide rend l'étiquette d'origine."""
+    noms: dict[str, str] = Field(max_length=200)
 
 
 def _uuid(v: str, quoi: str) -> uuid.UUID:
@@ -108,10 +116,18 @@ def _action_dict(a: PlaudAction) -> dict:
 
 async def _fiche_dict(db: AsyncSession, e: PlaudEnregistrement) -> dict:
     actions = await documents.actions_de(db, e.id)
+    noms = e.locuteurs or {}
+    s = synthese.nommee(e.synthese, noms)
     return {**_resume_dict(e, sum(a.etat == "proposee" for a in actions)),
             "resume": e.resume, "points_cles": e.points_cles or [], "transcription": e.transcription,
             "origine_texte": e.origine_texte, "langue": e.langue, "actions": [_action_dict(a) for a in actions],
-            "transcription_en_cours": await taches.en_file(db, taches.TRANSCRIPTION, str(e.id))}
+            "transcription_en_cours": await taches.en_file(db, taches.TRANSCRIPTION, str(e.id)),
+            # Les étiquettes telles qu'elles sont dans le texte : l'écran les remplace à l'affichage.
+            "locuteurs": [{**x, "nom": noms.get(x["cle"], "")} for x in locuteurs.lister(e.transcription)],
+            "passages": locuteurs.passages(e.transcription),   # numérotés dès 1 : la synthèse et le PDF citent ces numéros
+            "synthese": {**s, "depassee": not synthese.a_jour(e)} if s else None,
+            "synthese_en_cours": await taches.en_file(db, synthese.SYNTHESE, str(e.id)),
+            "synthese_possible": len(e.transcription or "") >= synthese.TEXTE_MIN}
 
 
 def _http(e: Exception) -> HTTPException:
@@ -306,6 +322,49 @@ async def publier(eid: str, db: AsyncSession = Depends(get_db)) -> dict:
     await documents.publier(db, e.id, forcer=True)
     await db.commit()
     return await _fiche_dict(db, await _enregistrement(db, eid))
+
+
+@router.put("/enregistrements/{eid}/locuteurs")
+async def nommer_locuteurs(eid: str, body: LocuteursIn, db: AsyncSession = Depends(get_db)) -> dict:
+    """La transcription reste telle quelle : les noms s'appliquent à l'écran, dans la GED et dans le PDF."""
+    e = await documents.verrouiller(db, _uuid(eid, "Enregistrement"))
+    if e is None:
+        raise HTTPException(404, "Enregistrement introuvable")
+    try:
+        e.locuteurs = locuteurs.valider(body.noms, e.transcription)
+    except ValueError as err:
+        raise HTTPException(400, str(err)) from err
+    await documents.publier(db, e.id, sans_version=True)
+    await db.commit()
+    return await _fiche_dict(db, await _enregistrement(db, eid))
+
+
+@router.post("/enregistrements/{eid}/synthese", status_code=202)
+async def demander_synthese(eid: str, db: AsyncSession = Depends(get_db)) -> dict:
+    """Suit le bouton IA LOCAL | IA GECO : en GECO, la transcription entière part chez GECO."""
+    e = await _enregistrement(db, eid)
+    if len(e.transcription or "") < synthese.TEXTE_MIN:
+        raise HTTPException(409, "Pas assez de texte pour une synthèse : la transcription se lit plus vite.")
+    resolu = await modeles_externes.resoudre_modele_interactif(None, "rapport")
+    from services import job_worker
+    await taches._seul(db)
+    if await taches.en_file(db, synthese.SYNTHESE, str(e.id)):
+        raise HTTPException(409, "La synthèse est déjà en cours.")
+    job = await job_worker.enqueue(db, synthese.SYNTHESE, {
+        "enregistrement_id": str(e.id), "cible": e.titre, "model": resolu.nom, **modeles_externes.marque_origine(resolu)})
+    await db.commit()
+    return {"job_id": job}
+
+
+@router.get("/enregistrements/{eid}/fiche.pdf")
+async def fiche_en_pdf(eid: str, db: AsyncSession = Depends(get_db)) -> Response:
+    e = await _enregistrement(db, eid)
+    actions = [a.texte for a in await documents.actions_de(db, e.id) if a.etat != "ecartee"]
+    import asyncio
+    octets = await asyncio.to_thread(fiche_pdf.rendre, e, actions)
+    nom = documents.nom_document(e).encode("ascii", "ignore").decode().replace('"', "") or "reunion.pdf"
+    return Response(octets, media_type="application/pdf",
+                    headers={"Content-Disposition": f'attachment; filename="{nom}"', "Cache-Control": "private, no-store"})
 
 
 # ─── Actions ─────────────────────────────────────────────────────────────────────────────────────────

@@ -46,7 +46,8 @@ const E = { id: 'e1', titre: 'Point chantier', enregistre_le: '2026-12-01T09:00:
   erreur: null, presente: true, document_id: 'd1', publie: true, actions_a_valider: 1 }
 const liste = (c: object = {}) => ({ total: 1, enregistrements: [E], synchro_en_cours: false, reglages: R, voxtral: true, ...c })
 const FICHE = { ...E, resume: 'Chaudière choisie.', points_cles: ['Budget validé'], transcription: 'Bonjour à tous.', origine_texte: 'openplaud',
-  langue: 'fr', transcription_en_cours: false, actions: [{ id: 'a1', texte: 'Commander', etat: 'proposee' }] }
+  langue: 'fr', transcription_en_cours: false, actions: [{ id: 'a1', texte: 'Commander', etat: 'proposee' }],
+  locuteurs: [], passages: [{ cle: null, texte: 'Bonjour à tous.' }], synthese: null, synthese_en_cours: false, synthese_possible: false }
 
 describe('liste', () => {
   it('pas encore réglé : mène au réglage, pas de bouton Synchroniser', async () => {
