@@ -33,6 +33,7 @@ def arbo(tmp_path: Path) -> Path:
     r = tmp_path / "nas"
     _ecrire(r / "Photos" / "2024" / "vacances.jpg", 100)
     _ecrire(r / "Photos" / "@eaDir" / "vacances.jpg" / "SYNOPHOTO_THUMB.jpg", 5)
+    _ecrire(r / "Photos" / ".@__thumb" / "default.vacances.jpg", 5)
     _ecrire(r / "Documents" / "Impôts été" / "avis.pdf", 40)
     _ecrire(r / "Documents" / NOM_LONG, 7)
     (r / "Documents" / "vide").mkdir(parents=True)
@@ -75,7 +76,7 @@ def _exclut(ex: Exclusions, nom: str, rel: str | None = None, abs_: str | None =
 
 def test_noms_systeme_verrouilles_a_toute_profondeur():
     ex = Exclusions()
-    for nom in ("@eaDir", "#recycle", "#snapshot", "DOUBLON-MATOTEQUE"):
+    for nom in ("@eaDir", ".@__thumb", "#recycle", "#snapshot", "DOUBLON-MATOTEQUE"):
         assert nom in NOMS_VERROUILLES
         assert _exclut(ex, nom, f"Photos/2024/{nom}", profondeur=3) == "système"
 
