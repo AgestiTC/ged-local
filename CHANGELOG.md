@@ -6,6 +6,15 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.365.1] — 2026-12-22 — PLAUD : IA GECO qui limite les envois ne fait plus tout perdre
+
+### Corrigé
+- **429 d'IA GECO** (« trop de requêtes ») : la même partie repart après une pause (`Retry-After` s'il est donné, sinon
+  30 s, 60 s, 120 s, au plus 5 min). Le 22/12, une réunion de 46 min s'est arrêtée net sur un 429 après 30 min et 46 envois.
+- **IA GECO arrêtée en route** (429 qui dure, panne 5xx) : si plus de la moitié des parties est déjà lue, le texte est
+  gardé et la fin marquée « [Passage non transcrit : IA GECO s'est arrêtée ici…] » ; la fiche propose de refaire. Sinon,
+  l'erreur reste affichée et l'ancien texte est conservé, comme avant. En local, rien ne change.
+
 ## [v1.365.0] — 2026-12-22 — Rangement › Partages & droits : les sorties (feuille de route DSM, référence NetSight, scripts net use)
 
 ### Ajouté
