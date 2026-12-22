@@ -10,8 +10,12 @@ Router Partages & droits — /api/rangement/partages (administrateur, jamais un 
                                                      (toutes, ou seulement celles des ids donnés) — « Tout valider ce volet »
   POST  /rangement/partages/{volet}/remise-a-zero    {tout: false} efface les propositions ouvertes du volet ;
                                                      {tout: true} efface aussi les lignes décidées
+  GET   /rangement/partages/sorties                  étape 6 : la feuille de route par phases, la référence, les lecteurs (résumé)
+  GET   /rangement/partages/sorties/feuille-de-route?format=md|pdf   la feuille de route DSM ordonnée, à télécharger
+  GET   /rangement/partages/sorties/reference-netsight               la cible validée au format `acces_nas_reference` (D5)
+  GET   /rangement/partages/sorties/lecteurs/{personne}              le script `net use` d'une personne (.cmd), jamais exécuté ici
 
-Rien n'est appliqué au NAS : la cible sert aux étapes 4 (règles + IA), 5 (écran) et 6 (sorties).
+Rien n'est appliqué au NAS : la cible sert aux étapes 4 (règles + IA), 5 (écran) et 6 (sorties, lignes validées seules).
 """
 
 from __future__ import annotations
@@ -20,6 +24,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import Response
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
@@ -34,7 +39,8 @@ from models.partages_cible import (
 from models.job import Job
 from services import audit, job_worker
 from services.netsight import releves
-from services.partages import gabarit, taches
+from services.partages import gabarit, sorties, taches
+from utils.reponses_http import fichier_reponse
 
 log = get_logger(__name__)
 router = APIRouter(prefix="/rangement/partages")
@@ -273,3 +279,54 @@ async def remise_a_zero(volet: str, corps: RemiseAZeroIn, db: AsyncSession = Dep
     await db.commit()
     log.info("partages_cible_remise_a_zero", volet=volet, tout=corps.tout, lignes=len(ids))
     return {"effacees": len(ids), **await _tout(db)}
+
+
+# ─── Sorties (étape 6) : la cible VALIDÉE, et elle seule, téléchargeable — rien n'est exécuté ────────────
+
+def _nom_sortie(base: str, extension: str) -> str:
+    return f"{base}-{datetime.now().strftime('%Y%m%d-%H%M')}.{extension}"
+
+
+@router.get("/sorties")
+async def sorties_resume(db: AsyncSession = Depends(get_db)) -> dict:
+    """Ce que l'écran « Sorties » montre : la feuille de route par phases, la taille de la référence, les lecteurs par personne."""
+    return sorties.resume(await sorties.charger(db))
+
+
+@router.get("/sorties/feuille-de-route")
+async def sorties_feuille(format: str = "md", db: AsyncSession = Depends(get_db)) -> Response:
+    """La feuille de route DSM ordonnée (§ 10 du plan NAS), en Markdown (`format=md`) ou en PDF (`format=pdf`)."""
+    if format not in ("md", "pdf"):
+        raise HTTPException(400, "format : md ou pdf")
+    c = await sorties.charger(db)
+    md = sorties.feuille_markdown(c, sorties.feuille_de_route(c), audit.auteur_courant())
+    log.info("partages_sorties_feuille", format=format)
+    if format == "md":
+        return fichier_reponse(md.encode("utf-8"), _nom_sortie("feuille-de-route-nas-mato", "md"), "text/markdown; charset=utf-8")
+    try:
+        from services.export_service import rendre_pdf
+        pdf = rendre_pdf(md, "Feuille de route DSM — NAS-MATO", paysage=True)
+    except ImportError:
+        raise HTTPException(500, "weasyprint non installé")
+    return fichier_reponse(pdf, _nom_sortie("feuille-de-route-nas-mato", "pdf"), "application/pdf")
+
+
+@router.get("/sorties/reference-netsight")
+async def sorties_reference(db: AsyncSession = Depends(get_db)) -> Response:
+    """La cible validée au format `acces_nas_reference` de NetSight (D5), avec la date et l'auteur."""
+    c = await sorties.charger(db)
+    ref = sorties.reference_netsight(c, audit.auteur_courant())
+    log.info("partages_sorties_reference", partages=len(ref["reference"]["droits"]))
+    return fichier_reponse(sorties.reference_json(ref), _nom_sortie("reference-netsight-nas-mato", "json"), "application/json; charset=utf-8")
+
+
+@router.get("/sorties/lecteurs/{personne}")
+async def sorties_lecteurs(personne: str, db: AsyncSession = Depends(get_db)) -> Response:
+    """Le script `net use` d'une personne (lignes validées seulement) ; `404` si rien n'est validé pour elle. Jamais exécuté ici."""
+    c = await sorties.charger(db)
+    if not any(l.personne == personne for l in c.lecteurs_valides):
+        raise HTTPException(404, f"Aucun lecteur validé pour {personne}")
+    script = sorties.script_lecteurs(personne, c.lecteurs)
+    log.info("partages_sorties_lecteurs", personne=personne)
+    nom = "".join(ch for ch in personne if ch.isalnum() or ch in "-_") or "lecteurs"
+    return fichier_reponse(script.encode("ascii"), f"lecteurs-reseau-{nom}.cmd", "text/plain; charset=us-ascii")
