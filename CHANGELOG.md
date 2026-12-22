@@ -37,6 +37,37 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 - Pour les photos de `homes/tclement` ou de Marie-Laure : déclarer `homes/tclement` / `homes/MLB` comme emplacements, avec le
   droit d'écriture.
 - Essayer d'abord sur un petit dossier, puis vérifier dans Synology Photos (espace partagé, ou espace de la personne).
+## [v1.365.0] — 2026-12-22 — Rangement › Partages & droits : les sorties (feuille de route DSM, référence NetSight, scripts net use)
+
+### Ajouté
+- **Volet « Sorties »** dans Rangement › Partages & droits : ce que la cible **validée** devient, à télécharger et à appliquer soi-même.
+  - **Feuille de route DSM** (`.md` ou `.pdf`) : les gestes dans l'ordre du § 10 du plan NAS du 13/11, par phases — protéger
+    (retirer `everyone`, `docker` en premier et pile par pile), créer les groupes et y mettre les comptes, créer les partages
+    nouveaux, **ajouter** les groupes et les comptes de service aux ACL sans rien retirer, puis seulement retirer les personnes
+    nommées, les groupes d'application et les membres en trop (`administrators` : D7), la GED (`svc-ged` dossier par dossier,
+    bascule de la source), l'ACE `Tom` de `homes` **en dernier**, les renommages sans dépendance puis ceux branchés à un service
+    (Hybrid Share, licitis, Home Assistant…), les lecteurs, le bilan. Chaque geste cite la **ligne validée** qui le justifie, ses
+    dépendances, et s'il est réversible. Les phases se déplient à l'écran.
+  - **Référence NetSight** (`.json`) : la cible au format de la référence approuvée (`acces_nas_reference` : comptes, groupes,
+    droits et ACL par partage), partages nommés comme la cible, avec date, auteur et les règles appliquées (D5 : Matothèque propose,
+    NetSight surveille ensuite les écarts).
+  - **Script `net use`** par personne (`.cmd`, ASCII) : détache la lettre puis la remonte sur le nouveau chemin, ou la détache
+    seulement ; « Tom — Thomas » en face du compte.
+- Routes `GET /api/rangement/partages/sorties`, `…/sorties/feuille-de-route?format=md|pdf`, `…/sorties/reference-netsight`,
+  `…/sorties/lecteurs/{personne}`.
+
+### Refus assumés
+- **Rien n'est exécuté** : Matothèque n'écrit ni dans DSM, ni dans NetSight, ni sur un poste (D4). On télécharge, on relit, on applique.
+- Une ligne encore **à décider** ou **refusée** n'apparaît dans aucune sortie ; le volet dit combien en restent.
+- Sans relevé NetSight, la feuille ne compare pas à l'actuel : les retraits d'ACL, d'`everyone` et de membres manquent, et c'est dit.
+- `administrators` garde lecture/écriture sur chaque partage dans la référence (DSM) ; `homes` n'a personne à sa racine ; un compte
+  lu « dossier par dossier » (`svc-ged`) a le partage en lecture mais pas l'ACL de racine (D3). Ces règles sont écrites dans le fichier.
+- NetSight n'a pas encore de chargement de fichier de référence : sa route « approuver » prend l'état lu. Charger la cible telle quelle
+  est à ouvrir côté NetSight ; d'ici là, le fichier sert à comparer.
+
+### Étapes applicatives
+- Décider les lignes (ou « Tout valider ce volet »), ouvrir le volet Sorties, télécharger la feuille de route et la suivre phase par
+  phase ; charger la référence dans NetSight **après** les gestes ; lancer le `.cmd` sur le poste de la personne, avec son compte.
 
 ## [v1.364.0] — 2026-12-21 — Rangement › Partages & droits : l'écran (actuel face à cible, matrice, lecteurs, écarts)
 

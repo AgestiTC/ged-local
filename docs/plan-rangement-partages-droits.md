@@ -1,7 +1,7 @@
 # Plan — Rangement : arborescence cible, lecteurs réseau et droits par groupe (avec NetSight MATO)
 
 > **État :** plan écrit le 21/12/2026 ; **D1 à D8 validées par Thomas le 21/12** ; **étape 1 livrée** (NetSight v0.4.217,
-> en prod) ; **étapes 2, 3, 4 en prod** (Matothèque v1.358.0, v1.360.0, v1.362.0) ; **étape 5 codée le 21/12** ; restent 6 et 7.
+> en prod) ; **étapes 2 à 5 en prod** (Matothèque v1.358.0, v1.360.0, v1.362.0, v1.364.0) ; **étape 6 codée le 22/12** ; reste 7.
 > ROADMAP : § 4 Rangement, item « Partages & droits ».
 
 > *Origine (21/12/2026)*, Thomas : « dans RANGEMENT l'IA me suggère une arborescence et les lecteurs
@@ -212,6 +212,17 @@ Rien n'est appliqué par Matothèque : la sortie est une **feuille de route DSM*
 - **Acceptation** : la feuille de route d'un jeu validé ne retire aucune personne d'une ACL avant que
   son groupe n'y soit ; le JSON de référence est accepté par le validateur de NetSight (test croisé
   sur le schéma du dépôt NetSight) ; le `.cmd` ne contient que des `net use`.
+- **État au 22/12/2026 : CODÉE** (`services/partages/sorties.py`, routes `GET /api/rangement/partages/sorties*` dans
+  `routers/partages_cible.py`, 6 tests sur le gabarit entièrement validé face au relevé de test ; `components/rangement/partages/Sorties.tsx`,
+  cinquième volet de l'onglet ; recette sur pile jetable : 69 gestes en 11 phases, PDF, référence, script). Écarts au plan, assumés :
+  les routes vivent sous **`/api/rangement/partages/sorties/…`** (le préfixe du module), pas `/api/partages/…` ; le Markdown et le PDF
+  sont **une route** (`?format=`) ; la référence est produite au format de `services/acces_nas.instantane` de NetSight (clés `comptes`,
+  `groupes`, `droits`, `acl`, préfixes `g:`/`u:`, codes `RW|RO` et `LE|L`), **vérifié par la forme** et non par un validateur de NetSight,
+  qui **n'en a pas** — NetSight n'a d'ailleurs **aucune route pour charger une référence** (sa route « approuver » prend l'état lu) : à
+  ouvrir côté NetSight, et d'ici là le fichier sert à comparer ; le `.cmd` porte aussi `@echo off` et deux lignes `rem` ; la feuille
+  découpe le § 10 en 12 phases (dont une pour la GED et une pour l'ACE `Tom` de `homes`), un geste `svc-ged` « dossier par dossier » n'est
+  jamais un ajout à la racine, `administrators` est toujours attendu dans une ACL, et une ACE `deny` (celle de `netsight` partout) n'est
+  jamais touchée ; sans relevé, la feuille ne porte que les gestes qui ne comparent pas à l'actuel (groupes, lecteurs), et le dit.
 
 ### Étape 7 — Recette, aide, documentation, livraison
 
