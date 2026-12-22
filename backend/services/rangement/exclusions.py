@@ -3,7 +3,8 @@
 Deux familles, dans cet ordre de priorité :
 
 1. **Verrouillées dans le code** — aucun réglage ne peut les retirer :
-   - les noms système Synology et la quarantaine de la GED, à toute profondeur ;
+   - les noms système Synology, les vignettes laissées par un ancien NAS QNAP, et la quarantaine
+     de la GED, à toute profondeur ;
    - tout dossier « @… » à la racine d'un emplacement (`@appstore`, `@docker`…) — plus
      bas, « @archives » est un nom d'utilisateur comme un autre ;
    - les chemins de sauvegarde déclarés (datastore PBS) **avec tout leur contenu**.
@@ -26,6 +27,7 @@ from fnmatch import fnmatchcase
 #: Noms exclus à toute profondeur, quoi que disent les réglages.
 NOMS_VERROUILLES = frozenset({
     "@eaDir",            # vignettes et index Synology
+    ".@__thumb",         # vignettes d'un ancien NAS QNAP (2 600 dans « photo », 21/12/2026)
     "#recycle",          # corbeille des partages DSM
     "#snapshot",         # instantanés Btrfs exposés dans les partages
     "DOUBLON-MATOTEQUE",  # quarantaine des doublons de la GED (Matothèque)

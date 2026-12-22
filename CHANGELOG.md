@@ -6,6 +6,18 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.367.1] — 2026-12-22 — Rangement : les vignettes QNAP ne sont plus inventoriées
+
+### Corrigé
+- **Vignettes d'un ancien NAS QNAP** (dossiers `.@__thumb`, environ 2 600 fichiers dans le partage `photo`) : elles
+  encombraient la Carte et le plan de classement. Elles sont désormais ignorées partout, comme les vignettes Synology
+  (`@eaDir`), sans réglage possible. Les fichiers eux-mêmes ne sont ni déplacés ni supprimés.
+
+### Étapes applicatives
+- Elles quittent la Carte au **prochain scan** de l'emplacement (la nuit, ou *Rangement › Carte › Scanner*).
+
+---
+
 ## [v1.367.0] — 2026-12-22 — Rangement › Photos : l'aide
 
 ### Ajouté
