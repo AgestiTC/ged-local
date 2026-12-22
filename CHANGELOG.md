@@ -6,6 +6,19 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.366.2] — 2026-12-22 — Épisodes de podcast : un titre qui porte les mots cherchés est toujours montré
+
+### Corrigé
+- **Recherche d'épisodes** : chercher « charge mentale » trouvait 6 épisodes par les mots et n'en montrait **aucun**. Le filtre
+  de pertinence repris des documents écartait ces titres, dont la proximité de sens était mesurée trop bas (un titre est un
+  texte très court). Désormais, un épisode dont le titre contient **tous** les mots cherchés est gardé (pertinence « moyenne »).
+  Rien ne change pour les documents ni pour les ressources.
+- **Titres d'épisodes** : certains flux encodent deux fois leurs caractères spéciaux ; on lisait « Céder n&#x27;est pas
+  consentir ». Le titre est maintenant remis en clair à la lecture du flux.
+
+### Étape applicative
+- Les titres déjà gardés sont corrigés à la prochaine lecture des flux : dossier › **Lire les flux et indexer les épisodes**.
+
 ## [v1.366.1] — 2026-12-22 — PLAUD : IA GECO qui limite les envois ne fait plus tout perdre
 
 ### Corrigé
