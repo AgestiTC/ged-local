@@ -62,6 +62,11 @@ PART_GECO_S = 120
 # minute perdue vaut mieux qu'une réunion entière.
 PART_REPRISE_S = 60
 PASSAGE_PERDU = "[Passage non transcrit : l'IA n'a pas réussi à le lire.]"
+# IA GECO arrêtée en route (saturée, en panne) après des parties lues : la fin manque, ce qui a été lu est gardé.
+PASSAGE_INTERROMPU = "[Passage non transcrit : IA GECO s'est arrêtée ici. Refaites la transcription plus tard pour compléter.]"
+# 429 de GECO (trop d'envois, 22/12/2026 : 46 envois en 30 min, puis refus, tout perdu) : attendre puis renvoyer.
+ATTENTES_429 = (30.0, 60.0, 120.0)
+ATTENTE_429_MAX = 300.0
 PART_MAX_OCTETS = 31 * 1024 * 1024
 # Attente d'une part locale (place comprise) avant le relais GECO. Carte pleine, Voxtral a mis 284 s pour UNE seconde de
 # son, et dépassé 30 min sur une part de 10 min (21/12/2026).
@@ -74,6 +79,18 @@ class TranscriptionError(RuntimeError):
 
 class ServeurIndisponible(TranscriptionError):
     """Le serveur ne répond pas, est occupé ou en panne : un autre peut faire le travail (≠ son refusé)."""
+
+
+class TropDeRequetes(TranscriptionError):
+    """429 : le serveur limite les envois. `attente` = ce que dit son Retry-After, s'il le dit."""
+
+    def __init__(self, message: str, attente: float | None = None):
+        super().__init__(message)
+        self.attente = attente
+
+
+class GecoSaturee(ServeurIndisponible):
+    """GECO refuse encore les envois (429) après les attentes prévues."""
 
 
 class PartieCoupee(TranscriptionError):
@@ -169,6 +186,12 @@ def _extraire_texte(payload: object) -> str:
 
 async def _envoyer(client: httpx.AsyncClient, url: str, nom: str, son: bytes, data: dict) -> str:
     r = await client.post(url, data=data, files={"file": (nom, son, _content_type(nom.rsplit(".", 1)[-1]))})
+    if r.status_code == 429:
+        try:
+            attente: float | None = float(r.headers.get("retry-after", ""))
+        except ValueError:
+            attente = None
+        raise TropDeRequetes(f"Transcription HTTP 429 : {r.text[:200]}", attente)
     if r.status_code >= 400:
         erreur = ServeurIndisponible if r.status_code >= 500 else TranscriptionError
         raise erreur(f"Transcription HTTP {r.status_code} : {r.text[:200]}")
@@ -191,7 +214,22 @@ async def _part_locale(nom: str, son: bytes, data: dict) -> str:
 
 
 async def _part_geco(nom: str, son: bytes, data: dict, garde: GardeGeco) -> str:
-    """Une part vers GECO, par l'AIGUILLEUR. Le doute refuse : garde relue, puis trace écrite, AVANT l'envoi."""
+    """Une part vers GECO ; refusée pour trop d'envois (429), elle repart après une attente, puis `GecoSaturee`."""
+    for attente in (*ATTENTES_429, None):
+        try:
+            return await _envoi_geco(nom, son, data, garde)
+        except TropDeRequetes as exc:
+            if attente is None:
+                raise GecoSaturee("IA GECO limite les envois (HTTP 429, trop de requêtes) : la suite n'a pas pu "
+                                  "partir. Relancez plus tard.") from exc
+            pause = min(exc.attente if exc.attente is not None else attente, ATTENTE_429_MAX)
+            log.warning("IA GECO limite les envois (429) — nouvel envoi après une pause", pause_s=pause)
+            await asyncio.sleep(pause)
+    raise AssertionError("inatteignable")
+
+
+async def _envoi_geco(nom: str, son: bytes, data: dict, garde: GardeGeco) -> str:
+    """Un envoi vers GECO, par l'AIGUILLEUR. Le doute refuse : garde relue, puis trace écrite, AVANT l'envoi."""
     from services import audit
     from services.ollama_contexte import entetes_projet
     if refus := await garde():
@@ -347,11 +385,21 @@ async def transcribe(file_path: str | Path, *, garde_geco: GardeGeco | None = No
 
     for i, part in enumerate(parts):
         await avancer()
-        rendu = await _lisible(part, envoyer)
+        try:
+            rendu = await _lisible(part, envoyer)
+            if rendu is None:
+                morceaux, abandonnee = await _reprendre(part, envoyer)
+        except ServeurIndisponible:
+            # IA GECO arrêtée en route (saturée, en panne) : ce qui a été lu est gardé, la fin est un trou signalé ;
+            # sans rien de lu, ou avec plus de la moitié qui manque, l'erreur remonte.
+            if garde_geco is None or (abandonnees + len(parts) - i) * 2 > len(parts):
+                raise
+            log.warning("IA GECO arrêtée en route — le texte déjà lu est gardé", partie=i + 1, parties=len(parts))
+            textes.append([PASSAGE_INTERROMPU])
+            break
         if rendu is not None:
             textes.append([rendu])
             continue
-        morceaux, abandonnee = await _reprendre(part, envoyer)
         log.warning("Part illisible (boucle ou coupure) — reprise par morceaux courts", modele=data["model"],
                     partie=i + 1, parties=len(parts), abandonnee=abandonnee, perdus=morceaux.count(PASSAGE_PERDU))
         abandonnees += abandonnee

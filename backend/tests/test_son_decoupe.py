@@ -380,3 +380,72 @@ async def test_son_refuse_par_le_serveur_n_est_pas_relaye(tmp_path, relais):
     with pytest.raises(transcription_service.TranscriptionError, match="415"):
         await _transcrire_avec_relais(tmp_path, relais)
     assert "geco" not in relais.appels
+
+
+# ─── 429 de GECO, et GECO qui s'arrête en route (22/12/2026 : 30 min de travail perdues sur un 429) ───────────────────
+
+@pytest.fixture
+def pauses(monkeypatch):
+    faites: list[float] = []
+
+    async def dormir(s):
+        faites.append(s)
+    monkeypatch.setattr(transcription_service.asyncio, "sleep", dormir)
+    return faites
+
+
+async def test_geco_429_attend_puis_renvoie_la_meme_partie(tmp_path, serveur, traces, pauses):
+    recues, regles, _ = serveur
+    regles["reponse"] = lambda n: (httpx.Response(429, headers={"Retry-After": "7"}) if n == 1
+                                   else httpx.Response(429) if n == 2 else httpx.Response(200, json={"text": "lu"}))
+    f = tmp_path / "son.mp3"
+    f.write_bytes(TRAME * 10)
+    assert await transcription_service.transcribe(f, garde_geco=_libre) == "lu"
+    assert pauses == [7.0, 60.0] and len(recues) == 3 and len(traces) == 3   # Retry-After suivi, sinon l'attente prévue
+    assert len(set(_noms(recues))) == 1                                       # la même partie, renvoyée
+
+
+async def test_geco_429_qui_dure_au_debut_echoue_en_le_disant(tmp_path, serveur, traces, pauses):
+    recues, regles, _ = serveur
+    regles["reponse"] = lambda n: httpx.Response(429)
+    f = tmp_path / "son.mp3"
+    f.write_bytes(TRAME * 10)
+    with pytest.raises(transcription_service.GecoSaturee, match="429"):
+        await transcription_service.transcribe(f, garde_geco=_libre)
+    assert len(recues) == 1 + len(transcription_service.ATTENTES_429)
+
+
+@pytest.mark.parametrize("panne_des, attendu", [
+    (4, "partie 1\n\npartie 2\n\npartie 3\n\n[arrêt]"),    # 3 parties sur 4 lues : gardées, la fin signalée
+    (2, None),                                               # 1 seule sur 4 : plus de la moitié manque, l'erreur remonte
+])
+async def test_geco_qui_s_arrete_en_route_garde_ce_qui_a_ete_lu(tmp_path, serveur, traces, pauses, monkeypatch,
+                                                                 panne_des, attendu):
+    recues, regles, _ = serveur
+    regles["reponse"] = lambda n: (httpx.Response(429) if n >= panne_des else httpx.Response(200, json={"text": f"partie {n}"}))
+    monkeypatch.setattr(transcription_service, "PART_GECO_S", 10)
+    monkeypatch.setattr(transcription_service, "PASSAGE_INTERROMPU", "[arrêt]")
+    monkeypatch.setattr(son, "decouper", lambda b, s: [TRAME[:4] + bytes([i]) * 32 for i in range(4)])
+    f = tmp_path / "son.mp3"
+    f.write_bytes(TRAME)
+    if attendu is None:
+        with pytest.raises(transcription_service.GecoSaturee):
+            await transcription_service.transcribe(f, garde_geco=_libre)
+    else:
+        texte = await transcription_service.transcribe(f, garde_geco=_libre)
+        assert texte == attendu
+
+
+async def test_marque_d_arret_reconnue_comme_trou():
+    assert transcription_service.a_trous("début\n\n" + transcription_service.PASSAGE_INTERROMPU)
+
+
+async def test_en_local_une_panne_ne_rend_pas_de_texte_a_moitie(tmp_path, serveur, monkeypatch):
+    """La reprise partielle est propre à IA GECO : en local, le relais et les nouveaux essais existants s'en chargent."""
+    recues, regles, _ = serveur
+    regles["reponse"] = lambda n: httpx.Response(502) if n >= 4 else httpx.Response(200, json={"text": f"partie {n}"})
+    monkeypatch.setattr(son, "decouper", lambda b, s: [TRAME[:4] + bytes([i]) * 32 for i in range(4)])
+    f = tmp_path / "son.mp3"
+    f.write_bytes(TRAME)
+    with pytest.raises(transcription_service.ServeurIndisponible, match="502"):
+        await transcription_service.transcribe(f)

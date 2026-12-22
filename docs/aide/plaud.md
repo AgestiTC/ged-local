@@ -58,6 +58,11 @@ transcription. Si plus de la moitié du son est perdue, le texte est refusé et 
 la réunion est transcrite ici, à partir du son. Si une transcription plus ancienne est en boucle, la fiche l'indique et
 propose **Refaire la transcription** : l'ancien texte reste tant que le nouveau n'est pas prêt.
 
+Si IA GECO reçoit trop d'envois, elle demande d'attendre : Matothèque patiente quelques minutes puis renvoie le même
+morceau. Si IA GECO s'arrête en route alors que plus de la moitié de la réunion est déjà transcrite, ce texte est gardé
+et la fin est marquée « [Passage non transcrit : IA GECO s'est arrêtée ici…] » : refaites la transcription plus tard
+pour la compléter.
+
 Une transcription peut se tromper, surtout sur les noms et les chiffres : en cas de doute, **réécoutez** depuis la fiche.
 Chaque prise de parole porte un **numéro** : c'est à lui que renvoient la synthèse et la fiche PDF.
 
