@@ -33,6 +33,8 @@ SeedMover récupère le dossier terminé et le range sur le NAS. Les deux applis
 - **Un jeton d'API** (en-tête `Authorization: Bearer …`) pour un client machine, sans CSRF ni limite de
   connexion. **En attendant**, Matothèque se connecte comme un navigateur (formulaire `/login`, cookie de
   session, jeton CSRF lu dans la page) et **réutilise** sa session : elle ne se reconnecte qu'après un 401.
+  Demande rédigée le 22/12/2026, prête à donner à une session SeedMover :
+  [`demande-seedmover-jeton-api.md`](demande-seedmover-jeton-api.md).
 - Plus tard, si utile : une route « transferts depuis telle date » pour ne pas relire tout l'historique.
 
 ## Points de vigilance
