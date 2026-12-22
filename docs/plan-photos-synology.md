@@ -60,7 +60,7 @@ Le nom du fichier est gardé. Une photo déjà dans un de ces trois dossiers **n
   l'origine « photos », annulation) les range. Les doublons probables restent en place. Marche quand le compte est un
   emplacement déclaré et que la cible y est (`homes/Tom` → `homes/Tom/Photos`) ; sinon la décision attend (emplacement à
   déclarer, ou étape 4).
-- [x] **4. Ranger d'un compte ou d'un partage à l'autre** *(22/12/2026, v1.365.0)*. Quand le départ ET l'arrivée sont des
+- [x] **4. Ranger d'un compte ou d'un partage à l'autre** *(22/12/2026, v1.366.0)*. Quand le départ ET l'arrivée sont des
   emplacements déclarés (`homes/tclement` → `homes/Tom/Photos`, n'importe quel compte → `photo`, `homes/Tom` → `homes/MLB/Photos`),
   « Préparer » donne à la proposition l'adresse `smb://` d'arrivée, et le lot (`transferts_smb`) : **copie** la photo, la
   **relit** depuis le NAS et compare son empreinte SHA-256 à l'original, puis seulement **déplace l'original** dans

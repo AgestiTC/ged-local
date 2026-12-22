@@ -6,7 +6,7 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
-## [v1.365.0] — 2026-12-22 — Rangement › Photos : vers « photo » et d'un compte à l'autre (copie contrôlée, original en quarantaine)
+## [v1.366.0] — 2026-12-22 — Rangement › Photos : vers « photo » et d'un compte à l'autre (copie contrôlée, original en quarantaine)
 
 ### Ajouté
 - **Ranger les photos d'un emplacement à l'autre** (étape 4 du plan photos) : vers le partage `photo` (*Photos communes*), vers
