@@ -39,8 +39,9 @@ export interface DecisionPhotos {
   decide_le: string | null
   /** L'emplacement qui la rangera ; `null` : voir `attente`. */
   emplacement_id: number | null
-  /** `emplacement` : le compte n'est pas déclaré dans le Rangement ; `etape_4` : d'un compte ou d'un partage à l'autre. */
-  attente: 'emplacement' | 'etape_4' | null
+  /** `emplacement` : le dossier n'est dans aucun emplacement du Rangement ; `arrivee` : sa destination (le partage `photo`,
+   * un autre compte) n'en est pas un. */
+  attente: 'emplacement' | 'arrivee' | null
 }
 
 /** Un emplacement SMB du Rangement, avec ses photos préparées qui attendent un lot. */
@@ -59,7 +60,8 @@ export interface Preparation {
   preparees: number
   /** Probablement déjà dans Synology Photos : laissées où elles sont. */
   doublons: number
-  etape_4: number
+  /** Leur destination (le partage `photo`, un autre compte) n'est pas un emplacement du Rangement. */
+  sans_arrivee: number
   laissees: number
   /** Pas vues au dernier scan de l'emplacement. */
   introuvables: number

@@ -163,6 +163,17 @@ class SessionSmb:
             return b"".join(puits.morceaux)
         return await self._appel(op, rejouable=True)
 
+    async def telecharger(self, chemin: str, sortie: Any) -> int:
+        """Le fichier ENTIER dans `sortie` (un fichier binaire ouvert, vidé à chaque essai). Rend le nombre d'octets."""
+        rel = normaliser_rel(chemin)
+
+        def op(c: Any) -> int:
+            sortie.seek(0)
+            sortie.truncate()
+            _, n = c.retrieveFile(self.partage, rel, sortie)
+            return int(n)
+        return await self._appel(op, rejouable=True)
+
     # --- écriture -------------------------------------------------------------------------------
     async def creer_dossier(self, chemin: str) -> None:
         """Crée le dossier et ses parents manquants. Idempotent, donc rejouable."""
@@ -179,6 +190,18 @@ class SessionSmb:
                     pass
                 c.createDirectory(self.partage, cur)
         await self._appel(op, rejouable=True)
+
+    async def deposer(self, chemin: str, entree: Any) -> int:
+        """Écrit `entree` (fichier binaire ouvert, relu depuis le début) sous `chemin`. Jamais rejoué après une
+        coupure : l'appelant constate ce qui est arrivé. Rend le nombre d'octets écrits."""
+        rel = normaliser_rel(chemin)
+        if rel == "/":
+            raise ValueError("On n'écrit pas la racine d'un partage")
+
+        def op(c: Any) -> int:
+            entree.seek(0)
+            return int(c.storeFile(self.partage, rel, entree))
+        return await self._appel(op, rejouable=False)
 
     async def supprimer_dossier_vide(self, chemin: str) -> None:
         """Supprime un dossier VIDE (le NAS refuse un dossier qui contient quelque chose)."""

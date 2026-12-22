@@ -240,6 +240,10 @@ export interface OperationLot {
   nom_prevu?: string | null
   /** « Supprimer » (28/11/2026) : l'élément part dans la corbeille du NAS (`#recycle/…`). */
   suppression?: boolean
+  /** Vers un AUTRE emplacement (photos, étape 4) : copié, contrôlé, puis l'original part en quarantaine. `dossier` est
+   * alors l'adresse `smb://` d'arrivée. */
+  transfert?: boolean
+  vers_emplacement_id?: number
 }
 
 export interface LotRangement {

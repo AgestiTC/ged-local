@@ -91,7 +91,7 @@ export function decisionDe(chemin: string, decisions: readonly DecisionPhotos[])
   return meilleure
 }
 
-/** Ce que deviendront les photos : « Thomas › Photos/2024-10 Canada », « Photos communes (étape 4) »… */
+/** Ce que deviendront les photos : « Thomas › Photos/2024-10 Canada », « Photos communes, par mois »… */
 export function devenir(d: DecisionPhotos, nomDossier: string): string {
   if (d.choix === 'laisser') return 'Laissées ici'
   const ou = d.mode === 'mois' ? 'par mois' : `« ${nomDossier} »`

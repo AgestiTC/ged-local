@@ -14,11 +14,15 @@ const ORDRE: ChoixPhotos[] = ['thomas', 'marie_laure', 'commun', 'laisser']
 export function texteAttente(d: Decision): string | null {
   if (d.choix === 'laisser') return 'Ces photos restent où elles sont.'
   if (d.attente === 'emplacement') {
-    return 'Ce compte n\'est pas encore un emplacement du Rangement : déclare-le (Rangement › Carte), avec le droit d\'écriture '
-      + 'pour svc-rangement, puis reviens ici.'
+    return 'Ce dossier n\'est dans aucun emplacement du Rangement : déclare son compte ou son partage (Rangement › Carte), '
+      + 'avec le droit d\'écriture pour svc-rangement, puis reviens ici. La décision est gardée.'
   }
-  if (d.attente === 'etape_4') {
-    return 'D\'un compte ou d\'un partage à l\'autre : ce rangement viendra avec l\'étape 4. La décision est gardée d\'ici là.'
+  if (d.attente === 'arrivee') {
+    return d.choix === 'commun'
+      ? 'Le partage « photo » n\'est pas un emplacement du Rangement : déclare-le (Rangement › Carte), avec le droit '
+        + 'd\'écriture pour svc-rangement. La décision est gardée.'
+      : 'Le compte de destination n\'est pas un emplacement du Rangement : déclare-le (Rangement › Carte), avec le droit '
+        + 'd\'écriture pour svc-rangement. La décision est gardée.'
   }
   return null
 }

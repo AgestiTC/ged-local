@@ -286,6 +286,14 @@ async def _rescanner(depot, emp) -> None:
         await db.commit()
 
 
+async def _rescanner_lot(depot, emp, lot) -> None:
+    """L'emplacement du lot, et ceux où il a copié des photos (étape 4 des photos)."""
+    await _rescanner(depot, emp)
+    for autre in sorted({int(op["vers_emplacement_id"]) for op in (lot.operations or []) if op.get("transfert")}):
+        if autre != emp.id and (a := await depot.emplacement(autre)) is not None:
+            await _rescanner(depot, a)
+
+
 def _resume(lot, emp, annulation: bool = False) -> dict:
     """Ce que la notification de fin de lot doit dire (24/11/2026) : quel lot, où, combien, d'où, vers où."""
     from services.rangement.alertes import resume_lot
@@ -301,7 +309,7 @@ async def _handler_ranger(ctx: job_worker.JobContext) -> dict:
         lot, emp, depot = await _lot_et_emplacement(db, ctx.parametres["lot_id"])
         try:
             lot = await deplacements.appliquer(db, lot, emp, racine_autorisee=reglages.lire().racine_autorisee or None,
-                                               arret=lambda: ctx.cancelled)
+                                               arret=lambda: ctx.cancelled, depot=depot)
         except deplacements.RangementRefuse as exc:
             return {"statut": "refuse", "message": str(exc)}
         if ctx.parametres.get("retirer_vides") and lot.statut in ("range", "partiel"):
@@ -311,7 +319,7 @@ async def _handler_ranger(ctx: job_worker.JobContext) -> dict:
                 lot.message = f"{lot.message} — dossiers vidés non retirés : {exc}"[:2000]
                 await db.commit()
         resultat = {"statut": lot.statut, "message": lot.message, **_resume(lot, emp)}
-    await _rescanner(depot, emp)
+    await _rescanner_lot(depot, emp, lot)
     return resultat
 
 
@@ -533,9 +541,9 @@ async def _handler_annuler(ctx: job_worker.JobContext) -> dict:
     async with AsyncSessionLocal() as db:
         lot, emp, depot = await _lot_et_emplacement(db, ctx.parametres["lot_id"])
         try:
-            lot = await deplacements.annuler(db, lot, ctx.parametres.get("par"), emp)
+            lot = await deplacements.annuler(db, lot, ctx.parametres.get("par"), emp, depot)
         except deplacements.RangementRefuse as exc:
             return {"statut": "refuse", "message": str(exc)}
         resultat = {"statut": lot.statut, "message": lot.message, **_resume(lot, emp, annulation=True)}
-    await _rescanner(depot, emp)
+    await _rescanner_lot(depot, emp, lot)
     return resultat

@@ -6,6 +6,7 @@ import type { DecisionPhotos, DossierPhotos } from '../../api/photosARanger'
 import PhotosARanger from '../../components/rangement/PhotosARanger'
 import { additionner, decisionDe, devenir, filAriane, lieuxLisibles, niveau, periode } from '../../components/rangement/niveauxPhotos'
 import { bilanPreparation } from '../../components/rangement/RangerPhotos'
+import { texteAttente } from '../../components/rangement/DecisionPhotos'
 
 vi.unmock('react')
 const { toast, copierTexte, photosApi } = vi.hoisted(() => ({
@@ -58,9 +59,19 @@ describe('niveaux', () => {
     expect(decisionDe(`${TOM}/site2`, decisions)).toBeNull()                                 // un voisin au nom proche : non
     expect(devenir(dec(TOM, 'thomas'), 'Canada')).toBe('Thomas, « Canada »')
     expect(devenir(dec(TOM, 'commun', { mode: 'mois' }), 'Canada')).toBe('Photos communes, par mois')
-    expect(bilanPreparation({ preparees: 3, doublons: 1, etape_4: 0, laissees: 2, introuvables: 0, deja_decidees: 0, retirees: 0 }))
+    expect(bilanPreparation({ preparees: 3, doublons: 1, sans_arrivee: 0, laissees: 2, introuvables: 0, deja_decidees: 0, retirees: 0 }))
       .toBe('3 photos préparées ; 1 probablement déjà dans Synology Photos, laissées où elles sont.')
   })
+  it('étape 4 : ce qu’attend une décision vers un autre compte ou vers « photo »', () => {
+    expect(texteAttente(dec(`${TOM}/site`, 'commun', { emplacement_id: null, attente: 'arrivee' })))
+      .toMatch(/partage « photo » n'est pas un emplacement/)
+    expect(texteAttente(dec(`${TOM}/site`, 'marie_laure', { emplacement_id: null, attente: 'arrivee' })))
+      .toMatch(/compte de destination/)
+    expect(texteAttente(dec(`${TOM}/site`, 'commun'))).toBeNull()
+    expect(bilanPreparation({ preparees: 0, doublons: 0, sans_arrivee: 4, laissees: 0, introuvables: 0, deja_decidees: 0, retirees: 0 }))
+      .toBe('0 photos préparées ; 4 attendent que leur destination soit déclarée dans le Rangement.')
+  })
+
   it('fil d’Ariane', () => {
     expect(filAriane(TOM, `${TOM}/site/amis`)).toEqual([{ libelle: 'homes/Tom', chemin: TOM },
       { libelle: 'site', chemin: `${TOM}/site` }, { libelle: 'amis', chemin: `${TOM}/site/amis` }])
@@ -114,7 +125,7 @@ describe('à l’écran', () => {
     decisions: [dec(`${TOM}/site`, 'thomas'), dec(`${MLB}/Canada`, 'marie_laure', { emplacement_id: null, attente: 'emplacement' })],
     emplacements: [{ id: 3, libelle: 'Home-TOM', racine: TOM, preparees: 39 }] })
     photosApi.decider.mockResolvedValue({ dossiers: 1, propositions_retirees: 0 })
-    photosApi.preparer.mockResolvedValue({ preparees: 39, doublons: 2, etape_4: 0, laissees: 0, introuvables: 0, deja_decidees: 0, retirees: 0 })
+    photosApi.preparer.mockResolvedValue({ preparees: 39, doublons: 2, sans_arrivee: 0, laissees: 0, introuvables: 0, deja_decidees: 0, retirees: 0 })
     await monter()
     // À la racine du compte : rangées par mois, sans choix possible du mode.
     expect(hote.textContent).toContain('À qui sont les photos de « homes/Tom » ?')
@@ -135,7 +146,7 @@ describe('à l’écran', () => {
     // Marie-Laure : son compte n'est pas un emplacement, on le dit, et rien à ranger d'ici.
     await act(async () => bouton('homes/MLB').click())
     await act(async () => bouton('Canada').click())
-    expect(hote.textContent).toContain('pas encore un emplacement du Rangement')
+    expect(hote.textContent).toContain("n'est dans aucun emplacement du Rangement")
     expect(hote.querySelector('[data-testid="lots"]')).toBeNull()
   })
   it('une décision refusée s’affiche', async () => {

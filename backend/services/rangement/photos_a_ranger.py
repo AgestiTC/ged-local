@@ -29,6 +29,8 @@ from services.rangement.cartouche_infos import a_lire_sql
 from services.rangement.lecture_photos import EXTENSIONS, PARTAGES_IGNORES
 
 SAUVEGARDE_TELEPHONE = "mobilebackup"
+#: La quarantaine (originaux déjà copiés, étape 4) et la corbeille DSM : jamais à ranger.
+_MIS_DE_COTE = frozenset({"doublon-matoteque", "#recycle"})
 
 
 def situer(chemin: str) -> tuple[str, str | None]:
@@ -40,7 +42,7 @@ def situer(chemin: str) -> tuple[str, str | None]:
     partage = c.partage.casefold()
     dossiers = [m for m in c.rel.split("/") if m][:-1]
     replies = [m.casefold() for m in dossiers]
-    if partage in PARTAGES_IGNORES:
+    if partage in PARTAGES_IGNORES or any(m in _MIS_DE_COTE for m in replies):
         return "ignoree", None
     if partage == "photo" or (partage == "homes" and replies[1:2] == ["photos"]):
         return "en_place", None

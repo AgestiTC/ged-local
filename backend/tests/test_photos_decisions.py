@@ -52,10 +52,11 @@ def _emp(i, racine, actif=True):
 def test_ce_qu_attend_une_decision():
     emps = [_emp(3, TOM), _emp(5, f"{NAS}/photo")]
     assert pd.attente(f"{TOM}/Images", "thomas", emps) == (3, None)
-    assert pd.attente(f"{NAS}/homes/MLB/ML", "marie_laure", emps) == (None, "emplacement")   # à déclarer
-    assert pd.attente(f"{TOM}/Images", "marie_laure", emps) == (None, "etape_4")             # d'un compte à l'autre
-    assert pd.attente(f"{TOM}/Images", "commun", emps) == (None, "etape_4")                  # d'un partage à l'autre
-    assert pd.attente(f"{NAS}/homes/tclement/x", "thomas", emps) == (None, "etape_4")
+    assert pd.attente(f"{NAS}/homes/MLB/ML", "marie_laure", emps) == (None, "emplacement")   # départ à déclarer
+    assert pd.attente(f"{TOM}/Images", "marie_laure", emps) == (None, "arrivee")             # homes/MLB à déclarer
+    assert pd.attente(f"{TOM}/Images", "commun", emps) == (3, None)                          # vers « photo » : étape 4
+    assert pd.attente(f"{NAS}/homes/tclement/x", "thomas", emps) == (None, "emplacement")
+    assert pd.attente(f"{NAS}/homes/tclement/x", "thomas", [*emps, _emp(7, f"{NAS}/homes/tclement")]) == (7, None)
     assert pd.attente(f"{TOM}/Images", "laisser", emps) == (None, None)
     assert pd.attente(f"{TOM}/Images", "thomas", [_emp(3, TOM, actif=False)]) == (None, "emplacement")
 
@@ -67,7 +68,7 @@ def test_choisir_ecarte_doublons_et_autres_comptes():
         (f"{TOM}/Images/b.jpg", 200, LE),
         (f"{TOM}/MobileBackup/c.jpg", 300, LE),                # jamais touchée
         (f"{TOM}/Perso/d.jpg", 400, LE),                       # laissée
-        (f"{TOM}/Pour ML/e.jpg", 500, LE),                     # vers un autre compte : étape 4
+        (f"{TOM}/Pour ML/e.jpg", 500, LE),                     # vers un compte qui n'est pas un emplacement
         (f"{TOM}/Rien/f.jpg", 600, LE),                        # pas décidée
         (f"{NAS}/homes/MLB/g.jpg", 700, LE),                   # hors de cet emplacement
     ]
@@ -75,7 +76,11 @@ def test_choisir_ecarte_doublons_et_autres_comptes():
                  f"{TOM}/Pour ML": ("marie_laure", "dossier"), f"{NAS}/homes/MLB": ("marie_laure", "mois")}
     retenues, compte = pd.choisir(lignes, decisions, TOM)
     assert [(c.chemin, c.vers) for c in retenues] == [(f"{TOM}/Images/b.jpg", f"{TOM}/Photos/Images")]
-    assert dict(compte) == {"doublons": 1, "laissees": 1, "etape_4": 1}
+    assert dict(compte) == {"doublons": 1, "laissees": 1, "sans_arrivee": 1}
+    # Étape 4 : homes/MLB déclaré → la photo part vers l'autre compte (le lot la copiera).
+    retenues, compte = pd.choisir(lignes, decisions, TOM, [f"{NAS}/homes/MLB"])
+    assert (f"{TOM}/Pour ML/e.jpg", f"{NAS}/homes/MLB/Photos/Pour ML") in [(c.chemin, c.vers) for c in retenues]
+    assert "sans_arrivee" not in compte
 
 
 # --------------------------------------------------------------------------- #
@@ -143,7 +148,7 @@ async def test_decider_preparer_et_lot_des_photos_seulement(client, db_session, 
 
     r = await client.post(f"/api/inventaire/photos/preparer/{tom.id}")
     assert r.status_code == 200, r.text
-    assert r.json() == {"preparees": 3, "doublons": 1, "etape_4": 0, "laissees": 0, "introuvables": 0,
+    assert r.json() == {"preparees": 3, "doublons": 1, "sans_arrivee": 0, "laissees": 0, "introuvables": 0,
                         "deja_decidees": 0, "retirees": 0}
     props = {p.chemin: p.destination for p in (await db_session.execute(
         select(PlanProposition).where(PlanProposition.par == "photos"))).scalars().all()}
