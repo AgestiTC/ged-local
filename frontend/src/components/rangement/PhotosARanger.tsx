@@ -8,6 +8,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Copy, Images, Loader2, RefreshCw } from 'lucide-react'
 import { extractApiError } from '../../api'
 import { photosApi, type DecisionPhotos as Decision, type PhotosARanger as Donnees } from '../../api/photosARanger'
+import { useAuthStore } from '../../stores/authStore'
+import { lienAideWiki } from '../../utils/aideWiki'
 import { copierTexte } from '../../utils/clipboard'
 import { nombre, tailleLisible } from '../../utils/formatInventaire'
 import LienSynologyPhotos from '../common/LienSynologyPhotos'
@@ -19,6 +21,9 @@ import {
   additionner, CHOIX_PHOTOS, decisionDe, filAriane, libelleEndroit, lieuxLisibles, niveau, periode, sous, type LignePhotos,
 } from './niveauxPhotos'
 import RangerPhotos from './RangerPhotos'
+
+// Titre EXACT de la page d'aide du wiki (texte source : docs/aide/photos-dates-lieux.md, partie 6).
+export const PAGE_AIDE_PHOTOS = 'Retrouver ses photos par date et par lieu'
 
 const colonneDecision = (decisions: readonly Decision[]): Colonne<LignePhotos> => ({
   cle: 'decision', titre: 'À qui', alignement: 'gauche', info: 'La décision du dossier, ou celle d\'un dossier parent (en gris)',
@@ -54,6 +59,7 @@ export default function PhotosARanger() {
   const [charge, setCharge] = useState(false)
   const [endroit, setEndroit] = useState<string | null>(null)
   const [chemin, setChemin] = useState('')
+  const aide = lienAideWiki(useAuthStore(s => s.wikiUrl), PAGE_AIDE_PHOTOS)
 
   const charger = useCallback(async () => {
     setCharge(true)
@@ -106,7 +112,8 @@ export default function PhotosARanger() {
       <div className="text-sm text-gray-600 space-y-1">
         <p>Les photos du NAS qui ne sont pas dans Synology Photos. Une « photo » porte la date écrite par l'appareil.
           Choisis à qui sont les photos d'un dossier ; rien ne bouge avant un lot, que tu valides et qui s'annule d'un clic.{' '}
-          <LienSynologyPhotos /></p>
+          <LienSynologyPhotos />
+          {aide && <>{' '}<a href={aide} target="_blank" rel="noopener noreferrer" className="text-blue-600 underline">Comment ça marche ?</a></>}</p>
         {aLire > 0 && (
           <p className="text-amber-800 bg-amber-50 border border-amber-200 rounded p-2">
             {nombre(aLire)} images n'ont pas encore été lues : la liste est incomplète. La lecture se fait la nuit, en une ou

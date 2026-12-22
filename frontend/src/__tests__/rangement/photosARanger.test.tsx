@@ -7,6 +7,7 @@ import PhotosARanger from '../../components/rangement/PhotosARanger'
 import { additionner, decisionDe, devenir, filAriane, lieuxLisibles, niveau, periode } from '../../components/rangement/niveauxPhotos'
 import { bilanPreparation } from '../../components/rangement/RangerPhotos'
 import { texteAttente } from '../../components/rangement/DecisionPhotos'
+import { useAuthStore } from '../../stores/authStore'
 
 vi.unmock('react')
 const { toast, copierTexte, photosApi } = vi.hoisted(() => ({
@@ -106,6 +107,17 @@ describe('à l’écran', () => {
     expect(copierTexte).toHaveBeenCalledWith(`${TOM}/site/amis/Irlande`)
     await act(async () => bouton('homes/MLB').click())
     expect(hote.querySelector('tbody')!.textContent).toContain('Canada')
+  })
+  it('« Comment ça marche ? » mène à la page du wiki, et disparaît sans wiki réglé', async () => {
+    photosApi.lister.mockResolvedValue({ telephone: 0, dossiers: DOSSIERS, decisions: [], emplacements: [], endroits: [
+      { chemin: TOM, images: 200, photos: 100, a_lire: 0 }] })
+    const lien = () => [...hote.querySelectorAll('a')].find(x => x.textContent === 'Comment ça marche ?')
+    await monter()
+    expect(lien()).toBeUndefined()
+    act(() => { useAuthStore.setState({ wikiUrl: 'https://wiki.test/' }) })
+    await monter()
+    expect(decodeURIComponent(lien()!.href)).toBe('https://wiki.test/search?term="Retrouver ses photos par date et par lieu"')
+    act(() => { useAuthStore.setState({ wikiUrl: null }) })
   })
   it('rien à ranger, puis une panne', async () => {
     photosApi.lister.mockResolvedValue({ telephone: 0, dossiers: [], endroits: [], decisions: [], emplacements: [] })

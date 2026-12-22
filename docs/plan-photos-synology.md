@@ -1,6 +1,6 @@
 # Plan — Photos : lien vers Synology Photos, et rangement dans les bons dossiers
 
-> **État :** en cours. Recommandations P1 à P6 validées par Thomas le 21/12/2026. Étape 1 livrée en v1.359.0, étape 2 en v1.361.0, étape 3 en v1.363.0. Fait suite à
+> **État :** terminé (22/12/2026). Recommandations P1 à P6 validées par Thomas le 21/12/2026. Étape 1 livrée en v1.359.0, étape 2 en v1.361.0, étape 3 en v1.363.0, étape 4 en v1.366.0, étape 5 en v1.367.0. Fait suite à
 > [plan-metadonnees-en-masse.md](plan-metadonnees-en-masse.md), dont l'étape 7 (renommer les photos) est abandonnée.
 
 ## Cible
@@ -70,7 +70,9 @@ Le nom du fichier est gardé. Une photo déjà dans un de ces trois dossiers **n
   **Annuler** remet l'original, puis met la copie de côté (corbeille DSM `#recycle` de son partage si elle existe — Synology
   Photos indexe tout `photo` —, sinon quarantaine), seulement si l'original est revenu. Vider la quarantaine reste un geste
   de Thomas.
-- [ ] **5. Aide** : page « Retrouver ses photos… » complétée.
+- [x] **5. Aide** *(22/12/2026, v1.367.0)*. Page du wiki « Retrouver ses photos par date et par lieu » complétée d'une
+  partie 6, « Ranger ses photos dans Synology Photos » (texte source `docs/aide/photos-dates-lieux.md`), et renvoi depuis
+  la page « Rangement ». L'onglet *Rangement › Photos* y mène par « Comment ça marche ? ».
 
 **À faire par Thomas, pour les étapes concernées :** l'adresse de Synology Photos (1) ; droit d'écriture de `svc-rangement` sur
 `homes/MLB` (3), puis sur `photo` (4) seulement.

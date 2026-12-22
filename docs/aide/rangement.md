@@ -132,6 +132,13 @@ rangent comme le reste (lot annulable). Conseil : en valider un ou deux, ranger,
 Le cartouche **Métadonnées**, sous « Limiter au dossier », sert à valider ou à remplir la date, le lieu et l'évènement
 d'un dossier entier. Il ne déplace et ne modifie aucun fichier. Voir la page « Retrouver ses photos par date et par lieu ».
 
+### Les photos : vers Synology Photos
+
+L'onglet **Photos** montre les photos rangées ailleurs que dans les trois dossiers de Synology Photos (`photo`,
+`homes/Tom/Photos`, `homes/MLB/Photos`). Vous dites à qui sont celles d'un dossier, **Préparer** en tire les
+propositions, puis un lot les range, et il s'annule. D'un compte à l'autre, la photo est copiée et contrôlée avant que
+l'original parte en quarantaine (`DOUBLON-MATOTEQUE`). Voir la page « Retrouver ses photos par date et par lieu », partie 6.
+
 ## 3. Ranger par lots
 
 Sous le plan, **Ranger ce qui est validé** :
