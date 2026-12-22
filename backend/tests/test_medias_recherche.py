@@ -210,7 +210,7 @@ async def test_tester_cle_refusee_lisible(api, faux):
     await _regler(api, cle="mauvaise")
     t = await api.post("/api/medias/reglages/tester")
     assert t.json()["ok"] is False and t.json()["reglages"]["dernier_etat"] == "refuse"
-    assert "clé d'API" in t.json()["message"] and "LYCO_API_KEY" in t.json()["message"]
+    assert "clé d'API" in t.json()["message"] and "Paramètres › API" in t.json()["message"]
 
 
 @pytest.mark.asyncio

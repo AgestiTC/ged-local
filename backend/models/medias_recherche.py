@@ -21,7 +21,7 @@ class LycoConnecteur(Base):
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     url: Mapped[str] = mapped_column(Text, nullable=False, comment="http://hôte:port, réseau local seulement")
-    cle_chiffree: Mapped[str | None] = mapped_column(Text, comment="clé d'API (LYCO_API_KEY de lycostorrent), chiffrée (Fernet)")
+    cle_chiffree: Mapped[str | None] = mapped_column(Text, comment="clé d'API donnée par lycostorrent à Matothèque, chiffrée (Fernet)")
     nb_trackers: Mapped[int | None] = mapped_column(Integer, comment="trackers interrogeables lus au dernier essai")
     dernier_essai: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     dernier_etat: Mapped[str | None] = mapped_column(Text, comment="ok | injoignable | refuse | erreur : <message>")

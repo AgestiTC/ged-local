@@ -1,7 +1,8 @@
 """
 Parler à lycostorrent sur le réseau local (plan docs/plan-integration-lycostorrent-seedmover.md, étape 6)
 =========================================================================================================
-Authentification service-à-service de lycostorrent : l'en-tête `X-Api-Key`, comparé à sa variable `LYCO_API_KEY`.
+Authentification service-à-service de lycostorrent : l'en-tête `X-Api-Key`. Depuis lycostorrent 0.81.0, chaque appli cliente a SA clé,
+créée dans lycostorrent (Paramètres › API) ; l'ancienne clé partagée `LYCO_API_KEY` n'existe plus.
 Pas de CSRF, pas de limite de connexion, pas de session à garder. (Repli « compte + session navigateur » NON repris :
 lycostorrent peut exiger une double authentification sur /login, et `/api/version` n'accepte que la session.)
 
@@ -126,12 +127,12 @@ class ClientLyco:
         if 300 <= rep.status_code < 400:
             # Lycostorrent renvoie les non-authentifiés vers /login ; toute autre redirection est une erreur d'adresse.
             if urlsplit(rep.headers.get("location", "")).path.startswith("/login"):
-                raise CleRefusee("lycostorrent n'a pas accepté la clé d'API : vérifie qu'elle est la même que sa "
-                                 "variable LYCO_API_KEY.")
+                raise CleRefusee("lycostorrent n'a pas accepté la clé d'API : vérifie-la, ou régénère-la dans "
+                                 "lycostorrent (Paramètres › API) puis ressaisis-la ici.")
             raise ErreurLyco("Redirection reçue de lycostorrent (non suivie) : vérifie l'adresse (http ou https).")
         if rep.status_code in (401, 403):
-            raise CleRefusee("lycostorrent refuse la clé d'API : vérifie qu'elle est la même que sa variable "
-                             "LYCO_API_KEY (définie dans l'environnement de lycostorrent).")
+            raise CleRefusee("lycostorrent refuse la clé d'API : vérifie-la, ou régénère-la dans lycostorrent "
+                             "(Paramètres › API, ligne de Matothèque) puis ressaisis-la ici.")
         if rep.status_code == 404:
             raise ErreurLyco("Introuvable dans lycostorrent (version trop ancienne ?).")
         if rep.status_code == 400:

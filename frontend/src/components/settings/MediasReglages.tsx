@@ -1,6 +1,6 @@
 /**
  * Paramètres › Intégrations › Recherche de médias : l'adresse de lycostorrent sur le réseau local et sa clé d'API
- * (variable LYCO_API_KEY de lycostorrent). La clé est chiffrée en base et jamais réaffichée.
+ * (créée dans lycostorrent, Paramètres › API). La clé est chiffrée en base et jamais réaffichée.
  */
 import { useCallback, useEffect, useState } from 'react'
 import { Loader2, Trash2, Wifi } from 'lucide-react'
@@ -51,8 +51,8 @@ export default function MediasReglages() {
     <div className="flex flex-col gap-3 text-sm">
       <p className="text-xs text-gray-500 leading-relaxed">
         Matothèque cherche des médias par lycostorrent (sans passer elle-même par Internet : c'est lycostorrent qui interroge
-        ses indexeurs, après ta confirmation). Elle s'y identifie par une <strong>clé d'API</strong> : définis la variable
-        <code className="mx-1">LYCO_API_KEY</code> dans l'environnement de lycostorrent, redémarre-le, puis saisis la même clé ici.
+        ses indexeurs, après ta confirmation). Elle s'y identifie par une <strong>clé d'API</strong> qui lui est propre : crée-la dans
+        lycostorrent (Paramètres › API, une ligne par appli), puis colle-la ici. Si elle est refusée, régénère-la au même endroit.
       </p>
       <div className="grid grid-cols-1 gap-2">
         <label className="flex flex-col gap-0.5"><span className="text-xs font-medium text-gray-600">Adresse de lycostorrent</span>

@@ -1,10 +1,10 @@
 """
 Parler à SeedMover sur le réseau local (plan docs/plan-integration-lycostorrent-seedmover.md, étape 2)
 =====================================================================================================
-SeedMover n'a pas encore de jeton d'API pour un programme. Deux modes :
+Deux modes :
 
-- **jeton** (quand SeedMover en aura un) : en-tête `Authorization: Bearer …`, rien d'autre ;
-- **compte** (aujourd'hui) : Matothèque se connecte comme un navigateur — formulaire `/login` avec le jeton
+- **jeton** (SeedMover 0.16.0 ou plus, créé dans ses Paramètres › « Jeton d'API ») : en-tête `Authorization: Bearer …`, rien d'autre ;
+- **compte** (versions plus anciennes) : Matothèque se connecte comme un navigateur — formulaire `/login` avec le jeton
   CSRF lu dans la page, cookie de session, puis jeton CSRF de la session (balise `<meta name="csrf-token">`)
   envoyé en `X-CSRF-Token` sur toute écriture. La session est RÉUTILISÉE (gardée en base par l'appelant) :
   SeedMover n'accepte que 5 connexions par minute. Un 401 provoque UNE reconnexion, puis l'erreur.
