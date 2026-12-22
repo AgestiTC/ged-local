@@ -195,12 +195,21 @@ def feuille_de_route(c: Cible) -> list[Geste]:
     l'ACE `Tom` de `homes` vient après la bascule de la GED (phase 7) ; un renommage branché à un service vient après
     les renommages simples.
     """
-    gestes: list[Geste] = []
-    shares, groupes_actuels = c.shares, c.groupes_actuels
     partages = c.partages_valides
     rang = {p.id: i for i, p in enumerate(partages)}
+    gestes = (_phase_everyone(c, partages, rang) + _phase_descriptions(c, partages, rang)
+              + _phase_groupes(c) + _phase_nouveaux_partages(c, partages, rang)
+              + _phase_ajouts_acl(c, partages, rang) + _phase_retraits_acl(c, partages, rang)
+              + _phase_renommages(c, partages, rang) + _phase_lecteurs(c))
+    gestes += _phase_bilan(gestes)
+    gestes.sort(key=lambda g: (g.phase, g.ordre))
+    return gestes
 
-    # Phase 1 — everyone : la ligne « everyone : - » validée, ou une matrice validée qui ne le cite pas, sur une ACL qui l'ouvre.
+
+def _phase_everyone(c: Cible, partages: list, rang: dict) -> list[Geste]:
+    """Phase 1 — everyone : la ligne « everyone : - » validée, ou une matrice validée qui ne le cite pas, sur une ACL qui l'ouvre."""
+    gestes: list[Geste] = []
+    shares = c.shares
     for p in partages:
         nom = c.nom_actuel(p)
         if nom is None:
@@ -219,14 +228,23 @@ def feuille_de_route(c: Cible) -> list[Geste]:
         gestes.append(Geste(1, "retirer_everyone", f"Retirer everyone de l'ACL de {nom}", nom, detail,
                             _ligne("droits", ligne) if ligne else f"la matrice validée de {p.nom} ne cite pas everyone",
                             p.dependances, ordre=(0 if nom == "docker" else 1, rang[p.id])))
+    return gestes
 
-    # Phase 2 — descriptions
+
+def _phase_descriptions(c: Cible, partages: list, rang: dict) -> list[Geste]:
+    """Phase 2 — descriptions."""
+    gestes: list[Geste] = []
     for p in partages:
         nom = c.nom_actuel(p)
-        if nom and p.description and (shares[nom].get("comment") or "").strip() != p.description.strip():
+        if nom and p.description and (c.shares[nom].get("comment") or "").strip() != p.description.strip():
             gestes.append(Geste(2, "description", f"Décrire {nom} : « {p.description} »", nom, None, _ligne("partages", p), ordre=(rang[p.id],)))
+    return gestes
 
-    # Phase 3 — groupes : créer, ajouter des membres (les retraits de membres attendent la phase 6)
+
+def _phase_groupes(c: Cible) -> list[Geste]:
+    """Phase 3 — groupes : créer, ajouter des membres (les retraits de membres attendent la phase 6)."""
+    gestes: list[Geste] = []
+    groupes_actuels = c.groupes_actuels
     for i, g in enumerate(c.groupes_valides):
         actuel = groupes_actuels.get(g.nom)
         if g.nom not in groupes_actuels:
@@ -241,8 +259,12 @@ def feuille_de_route(c: Cible) -> list[Geste]:
             if ajouter:
                 gestes.append(Geste(3, "membres_groupe", f"Ajouter {', '.join(ajouter)} au groupe {g.nom}", None, None,
                                     _ligne("groupes", g), ordre=(i,)))
+    return gestes
 
-    # Phase 4 — partages nouveaux (seulement face à un relevé : sans actuel, on ne sait pas ce qui manque)
+
+def _phase_nouveaux_partages(c: Cible, partages: list, rang: dict) -> list[Geste]:
+    """Phase 4 — partages nouveaux (seulement face à un relevé : sans actuel, on ne sait pas ce qui manque)."""
+    gestes: list[Geste] = []
     for p in partages:
         if c.releve is not None and c.nom_actuel(p) is None:
             reprend = ", ".join(f"{r.get('partage')}/{r['dossier']}" if r.get("dossier") else str(r.get("partage"))
@@ -252,8 +274,13 @@ def feuille_de_route(c: Cible) -> list[Geste]:
                 detail += f" Y déplacer ensuite : {reprend} — par le Rangement (lots annulables), jamais à la main avec la synchro GED active."
             gestes.append(Geste(4, "creer_partage", f"Créer le partage {p.nom}", p.nom, detail, _ligne("partages", p), p.dependances,
                                 reversible=False, ordre=(rang[p.id],)))
+    return gestes
 
-    # Phase 5 — ajouter aux ACL (groupes d'abord, puis comptes de service) ; phase 7 — svc-ged dossier par dossier
+
+def _phase_ajouts_acl(c: Cible, partages: list, rang: dict) -> list[Geste]:
+    """Phase 5 — ajouter aux ACL (groupes d'abord, puis comptes de service) ; phase 7 — svc-ged dossier par dossier."""
+    gestes: list[Geste] = []
+    shares = c.shares
     svc_ged = False
     for p in partages:
         nom = c.nom_actuel(p) or p.nom
@@ -284,8 +311,13 @@ def feuille_de_route(c: Cible) -> list[Geste]:
                             "Avant : fusion home → homes/Tom (plan partages NAS, étapes 1 à 5), puis la source NAS-MATO de la GED passe de Tom à "
                             "svc-ged. Vérifier qu'aucune fiche ne passe « absente ». Seulement ensuite, la phase 8.",
                             "§ 8 du plan NAS du 13/11 : l'ACE Tom sur homes donne aujourd'hui ~53 000 fiches à la GED", ordre=(1, 0)))
+    return gestes
 
-    # Phase 6 — retirer des ACL ce que la matrice validée ne cite pas ; phase 8 — l'ACE Tom de homes
+
+def _phase_retraits_acl(c: Cible, partages: list, rang: dict) -> list[Geste]:
+    """Phase 6 — retirer des ACL ce que la matrice validée ne cite pas, et les membres en trop ; phase 8 — l'ACE Tom de homes."""
+    gestes: list[Geste] = []
+    shares, groupes_actuels = c.shares, c.groupes_actuels
     hors_acl = {g.nom for g in c.groupes if not g.dans_acl}
     for p in partages:
         nom = c.nom_actuel(p)
@@ -319,8 +351,12 @@ def feuille_de_route(c: Cible) -> list[Geste]:
             detail = ("D7 : relever ce que chaque service lit ou écrit, lui donner ces droits-là, puis tester sans administrators."
                       if g.nom == GROUPE_ADMIN else None)
             gestes.append(Geste(6, "membres_groupe", f"Retirer {', '.join(retirer)} du groupe {g.nom}", None, detail, _ligne("groupes", g), ordre=(1, i)))
+    return gestes
 
-    # Phases 9 / 10 — renommages
+
+def _phase_renommages(c: Cible, partages: list, rang: dict) -> list[Geste]:
+    """Phases 9 / 10 — renommages : les simples d'abord, ceux branchés à un service ensuite."""
+    gestes: list[Geste] = []
     for p in partages:
         nom = c.nom_actuel(p)
         if p.action == "renommer" and nom and nom != p.nom:
@@ -329,8 +365,12 @@ def feuille_de_route(c: Cible) -> list[Geste]:
             if detail:
                 detail += " Toute fiche GED du partage change d'adresse smb:// : la synchro reconnaît « même nom + même taille »."
             gestes.append(Geste(phase, "renommer", f"Renommer {nom} en {p.nom}", nom, detail, _ligne("partages", p), p.dependances, ordre=(rang[p.id],)))
+    return gestes
 
-    # Phase 11 — lecteurs
+
+def _phase_lecteurs(c: Cible) -> list[Geste]:
+    """Phase 11 — lecteurs réseau, une ligne par personne."""
+    gestes: list[Geste] = []
     par_personne: dict[str, list[LecteurCible]] = {}
     for l in c.lecteurs_valides:
         par_personne.setdefault(l.personne, []).append(l)
@@ -341,16 +381,18 @@ def feuille_de_route(c: Cible) -> list[Geste]:
         detail = (f"{len(monter)} lecteur(s) à (re)monter, {len(retirer)} à retirer — script net use à télécharger, à lancer sur le poste"
                   + (f" {poste}" if poste else "") + ".")
         gestes.append(Geste(11, "lecteurs", f"Lecteurs réseau de {personne}", None, detail, f"lecteurs validés : {', '.join(l.lettre for l in ls)}", ordre=(i,)))
-
-    # Phase 12 — bilan
-    if gestes:
-        gestes.append(Geste(12, "bilan", "Relever NetSight et comparer", None,
-                            "Dans Rangement › Partages & droits : « Relever (NetSight) », puis l'onglet Écarts doit être vide.", ordre=(0,)))
-        gestes.append(Geste(12, "bilan", "Charger la référence dans NetSight", None,
-                            "Le fichier reference-netsight.json : la cible validée au format de la référence approuvée ; NetSight signale ensuite "
-                            "tout écart (D5).", ordre=(1,)))
-    gestes.sort(key=lambda g: (g.phase, g.ordre))
     return gestes
+
+
+def _phase_bilan(gestes: list[Geste]) -> list[Geste]:
+    """Phase 12 — bilan : seulement s'il y a eu des gestes à faire."""
+    if not gestes:
+        return []
+    return [Geste(12, "bilan", "Relever NetSight et comparer", None,
+                  "Dans Rangement › Partages & droits : « Relever (NetSight) », puis l'onglet Écarts doit être vide.", ordre=(0,)),
+            Geste(12, "bilan", "Charger la référence dans NetSight", None,
+                  "Le fichier reference-netsight.json : la cible validée au format de la référence approuvée ; NetSight signale ensuite "
+                  "tout écart (D5).", ordre=(1,))]
 
 
 def feuille_par_phase(gestes: list[Geste]) -> list[dict]:
