@@ -1,7 +1,8 @@
 /**
  * Rangement › Photos (docs/plan-photos-synology.md) : les photos qui ne sont pas dans Synology Photos, dossier par dossier,
  * avec leurs dates, leurs lieux et les doublons probables (étape 2) ; à qui elles sont, et leur rangement dans le dossier
- * `Photos` de chacun, par lots annulables (étape 3).
+ * `Photos` de chacun, par lots annulables (étape 3) — vers un autre compte ou le partage `photo`, le lot copie, contrôle
+ * l'empreinte, puis met l'original en quarantaine (étape 4).
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Copy, Images, Loader2, RefreshCw } from 'lucide-react'

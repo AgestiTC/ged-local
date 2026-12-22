@@ -60,8 +60,16 @@ Le nom du fichier est gardé. Une photo déjà dans un de ces trois dossiers **n
   l'origine « photos », annulation) les range. Les doublons probables restent en place. Marche quand le compte est un
   emplacement déclaré et que la cible y est (`homes/Tom` → `homes/Tom/Photos`) ; sinon la décision attend (emplacement à
   déclarer, ou étape 4).
-- [ ] **4. Ranger vers les photos communes** (d'un partage à l'autre) : copie, contrôle de l'empreinte, puis seulement retrait de
-  l'original dans la quarantaine. Annulable. La fiche suit son fichier.
+- [x] **4. Ranger d'un compte ou d'un partage à l'autre** *(22/12/2026, v1.365.0)*. Quand le départ ET l'arrivée sont des
+  emplacements déclarés (`homes/tclement` → `homes/Tom/Photos`, n'importe quel compte → `photo`, `homes/Tom` → `homes/MLB/Photos`),
+  « Préparer » donne à la proposition l'adresse `smb://` d'arrivée, et le lot (`transferts_smb`) : **copie** la photo, la
+  **relit** depuis le NAS et compare son empreinte SHA-256 à l'original, puis seulement **déplace l'original** dans
+  `DOUBLON-MATOTEQUE/<son chemin>` à la racine de son emplacement (quarantaine, déjà ignorée par l'inventaire et par l'onglet).
+  Rien n'est supprimé. Copie différente, écriture refusée ou coupure : l'original reste. Un nom pris à l'arrivée (sans casse)
+  donne `_(2)` : une écriture SMB écraserait. La fiche GED suit la copie. Journal : `rangement_copie` + `rangement`.
+  **Annuler** remet l'original, puis met la copie de côté (corbeille DSM `#recycle` de son partage si elle existe — Synology
+  Photos indexe tout `photo` —, sinon quarantaine), seulement si l'original est revenu. Vider la quarantaine reste un geste
+  de Thomas.
 - [ ] **5. Aide** : page « Retrouver ses photos… » complétée.
 
 **À faire par Thomas, pour les étapes concernées :** l'adresse de Synology Photos (1) ; droit d'écriture de `svc-rangement` sur

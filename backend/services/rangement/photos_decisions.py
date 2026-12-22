@@ -11,8 +11,10 @@ le lot (aperçu à cocher, rangement, annulation) est celui de tout le Rangement
   racine du compte : `Photos/AAAA/AAAA-MM`.
 - Une photo PROBABLEMENT déjà dans Synology Photos (même taille, même seconde de prise de vue) n'est pas proposée (P6) :
   elle reste où elle est, comptée à part. Rien n'est jamais écarté ni supprimé à cette étape.
-- Un lot ne déplace que dans un même emplacement : `homes/Tom/…` → `homes/Tom/Photos`. Vers un autre compte ou vers
-  `photo`, la décision est gardée et attend l'étape 4.
+- Dans un même emplacement (`homes/Tom/…` → `homes/Tom/Photos`), le lot DÉPLACE. Vers un autre emplacement déclaré
+  (`photo`, un autre compte — étape 4), la proposition porte l'URI d'arrivée et le lot COPIE, contrôle l'empreinte,
+  puis met l'original en quarantaine (`transferts_smb`). Sans emplacement déclaré au départ ou à l'arrivée, la
+  décision est gardée et l'écran dit lequel déclarer.
 - Les sauvegardes de téléphone et ce qui est déjà en place ne sont jamais touchés (`photos_a_ranger.situer`).
 """
 
@@ -45,7 +47,7 @@ PAR = "photos"
 COMPTES = {"thomas": "Tom", "marie_laure": "MLB"}
 LIBELLES = {"thomas": "Thomas", "marie_laure": "Marie-Laure", "commun": "Photos communes", "laisser": "Laisser ici"}
 DOSSIER_PHOTOS = "Photos"
-RESULTATS = ("preparees", "doublons", "etape_4", "laissees", "introuvables", "deja_decidees", "retirees")
+RESULTATS = ("preparees", "doublons", "sans_arrivee", "laissees", "introuvables", "deja_decidees", "retirees")
 
 
 class PhotosRefus(ValueError):
@@ -108,9 +110,12 @@ class Candidate:
     choix: str
 
 
-def choisir(lignes: Iterable[tuple], decisions: dict[str, tuple[str, str]], racine: str) -> tuple[list[Candidate], Counter]:
-    """`lignes` : (chemin, taille, prise de vue) de TOUTES les photos datées. Rend les photos de `racine` à déplacer DANS
-    `racine`, et les comptes de celles qui ne le sont pas (doublons probables, à l'étape 4, laissées)."""
+def choisir(lignes: Iterable[tuple], decisions: dict[str, tuple[str, str]], racine: str,
+            arrivees: Iterable[str] = ()) -> tuple[list[Candidate], Counter]:
+    """`lignes` : (chemin, taille, prise de vue) de TOUTES les photos datées. Rend les photos de `racine` à ranger, dans
+    `racine` ou dans l'un des emplacements `arrivees` (leurs racines), et les comptes de celles qui ne le sont pas
+    (doublons probables, sans emplacement d'arrivée déclaré, laissées)."""
+    arrivees = tuple(arrivees)
     en_place: set[tuple] = set()
     retenues: list[tuple[Candidate, tuple]] = []
     compte: Counter = Counter()
@@ -127,8 +132,8 @@ def choisir(lignes: Iterable[tuple], decisions: dict[str, tuple[str, str]], raci
         vers = cible(chemin, choix)
         if vers is None:
             compte["laissees"] += 1
-        elif not sous(vers, racine):
-            compte["etape_4"] += 1
+        elif not sous(vers, racine) and not any(sous(vers, r) for r in arrivees):
+            compte["sans_arrivee"] += 1
         else:
             retenues.append((Candidate(chemin, int(taille or 0), destination(chemin, decide, mode, prise, vers, endroit),
                                        choix), (taille, prise)))
@@ -142,15 +147,18 @@ def choisir(lignes: Iterable[tuple], decisions: dict[str, tuple[str, str]], raci
 
 
 def attente(chemin: str, choix: str, emps: Iterable[Emplacement]) -> tuple[int | None, str | None]:
-    """(emplacement qui rangera, ou ce qu'on attend : « emplacement » à déclarer, « etape_4 »). PURE."""
+    """(emplacement qui rangera — celui du DÉPART —, ou ce qu'on attend : « emplacement » à déclarer au départ,
+    « arrivee » à déclarer à l'arrivée). PURE."""
     vers = cible(chemin, choix)
     if vers is None:
         return None, None
-    emp = emplacement_pour(emps, chemin, vers)
-    if emp is not None:
-        return emp.id, None
-    _, endroit = situer(chemin.rstrip("/") + "/x.jpg")
-    return None, "emplacement" if endroit and sous(vers, endroit) else "etape_4"
+    emps = list(emps)
+    depart = emplacement_pour(emps, chemin)
+    if depart is None:
+        return None, "emplacement"
+    if emplacement_pour(emps, vers) is None:
+        return None, "arrivee"
+    return depart.id, None
 
 
 # --------------------------------------------------------------------------- #
@@ -219,7 +227,9 @@ async def preparer(db: AsyncSession, depot: Depot, emp: Emplacement, par: str | 
     decisions = {d.chemin: (d.choix, d.mode) for d in await _decisions(db)}
     lignes = await _photos_datees(db)
     # Plus de 100 000 photos à parcourir : le calcul ne doit pas bloquer les autres requêtes.
-    candidates, compte = await asyncio.to_thread(choisir, lignes, decisions, emp.racine)
+    arrivees = [e.racine for e in await depot.emplacements(actifs_seulement=True)
+                if e.est_smb and e.id != emp.id and e.actif]
+    candidates, compte = await asyncio.to_thread(choisir, lignes, decisions, emp.racine, arrivees)
     # Ce que le dernier scan a vu : la taille du lot, et une photo disparue depuis n'est pas proposée.
     presents: dict[str, int] = {}
     for dossier in {posixpath.dirname(c.chemin) for c in candidates}:
@@ -245,7 +255,9 @@ async def preparer(db: AsyncSession, depot: Depot, emp: Emplacement, par: str | 
             p = existantes[rel] = PlanProposition(emplacement_id=emp.id, chemin=rel)
             db.add(p)
         voulues.add(rel)
-        dest = relatif(c.vers, emp.racine)
+        # Dans l'emplacement : un chemin relatif (le lot déplace). Ailleurs : l'URI d'arrivée (le lot copie, contrôle,
+        # puis met l'original en quarantaine — étape 4).
+        dest = relatif(c.vers, emp.racine) if sous(c.vers, emp.racine) else c.vers
         p.est_dossier, p.taille, p.destination, p.contenu = False, taille, dest, False
         p.noeud_id = p.regle_id = p.nouveau_nom = p.noms_prevus = None
         p.par, p.confiance, p.statut = PAR, 1.0, "validee"

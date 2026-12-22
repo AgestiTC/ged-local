@@ -137,6 +137,9 @@ export default function LotsRangement({ emplacementId, sous = '', origine, titre
                         ? <span className="text-red-700 font-medium">🗑 corbeille du NAS ({tailleLisible(o.taille)})</span>
                         : <span className="font-mono text-blue-700 truncate">{o.dossier}/{o.nom}</span>}
                       {o.renomme && <span className="text-amber-700">(nom pris : suffixé)</span>}
+                      {o.transfert && <span className="text-gray-500"
+                        title="Copiée, relue et comparée à l'original (empreinte) ; l'original part ensuite dans la quarantaine DOUBLON-MATOTEQUE de son emplacement">
+                        (copiée puis contrôlée ; l'original en quarantaine)</span>}
                       {o.renommage && <span className="text-gray-500">(renommé sur place)</span>}
                       {o.nom_prevu && <span className="text-gray-500 truncate" title={o.nom_prevu}>
                         puis, avec « Titres des épisodes » : <span className="font-mono text-green-700">{o.nom_prevu}</span></span>}

@@ -15,7 +15,7 @@ import LotsRangement from './LotsRangement'
 export function bilanPreparation(r: Preparation): string {
   const morceaux = [`${nombre(r.preparees)} photos préparées`]
   if (r.doublons) morceaux.push(`${nombre(r.doublons)} probablement déjà dans Synology Photos, laissées où elles sont`)
-  if (r.etape_4) morceaux.push(`${nombre(r.etape_4)} attendent l'étape 4`)
+  if (r.sans_arrivee) morceaux.push(`${nombre(r.sans_arrivee)} attendent que leur destination soit déclarée dans le Rangement`)
   if (r.introuvables) morceaux.push(`${nombre(r.introuvables)} pas vues au dernier scan (relancer un scan de l'emplacement)`)
   if (r.deja_decidees) morceaux.push(`${nombre(r.deja_decidees)} déjà décidées dans le Plan de classement`)
   return `${morceaux.join(' ; ')}.`

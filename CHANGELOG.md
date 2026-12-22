@@ -6,6 +6,38 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.365.0] — 2026-12-22 — Rangement › Photos : vers « photo » et d'un compte à l'autre (copie contrôlée, original en quarantaine)
+
+### Ajouté
+- **Ranger les photos d'un emplacement à l'autre** (étape 4 du plan photos) : vers le partage `photo` (*Photos communes*), vers
+  le dossier `Photos` d'un autre compte (`homes/tclement` → `homes/Tom/Photos`, `homes/Tom` → `homes/MLB/Photos`). Il suffit que
+  le départ et l'arrivée soient des emplacements déclarés du Rangement.
+- Le lot fait, photo par photo : **copie** → **relecture de la copie depuis le NAS et comparaison de son empreinte (SHA-256)**
+  avec l'original → seulement alors, **l'original part en quarantaine** (`DOUBLON-MATOTEQUE/<son chemin>`, à la racine de son
+  emplacement). **Rien n'est supprimé** : vider la quarantaine reste ton geste.
+- Dans l'aperçu du lot, ces photos portent « (copiée puis contrôlée ; l'original en quarantaine) ».
+- **Annuler** remet l'original à sa place, puis met la copie de côté (corbeille du partage d'arrivée, sinon quarantaine) — et
+  seulement si l'original est bien revenu : le seul exemplaire n'est jamais retiré.
+- La fiche de la GED suit la photo jusqu'à sa copie (et revient avec l'annulation). Après le lot, l'emplacement d'arrivée est
+  rescanné aussi.
+
+### Sécurité
+- Copie différente de l'original, droit d'écriture manquant, NAS coupé : **l'original ne bouge pas**, la copie ratée est mise de
+  côté.
+- Un nom déjà pris à l'arrivée — comparé **sans casse** — donne `nom_(2)` : écrire un fichier sur le NAS écraserait sans prévenir.
+- La quarantaine et la corbeille ne sont jamais reproposées dans l'onglet Photos.
+
+### Modifié
+- L'écran dit ce qui manque à une décision : « dossier dans aucun emplacement » (à déclarer au départ) ou « destination pas
+  déclarée » (le partage `photo`, ou l'autre compte). Plus de « attend l'étape 4 ».
+
+### Étapes applicatives (Thomas)
+- **Déclarer le partage `photo`** est déjà fait (emplacement « Photos ») ; **donner à `svc-rangement` le droit d'écriture sur
+  `photo`** dans DSM (sinon le lot s'arrête net, sans rien bouger).
+- Pour les photos de `homes/tclement` ou de Marie-Laure : déclarer `homes/tclement` / `homes/MLB` comme emplacements, avec le
+  droit d'écriture.
+- Essayer d'abord sur un petit dossier, puis vérifier dans Synology Photos (espace partagé, ou espace de la personne).
+
 ## [v1.364.0] — 2026-12-21 — Rangement › Partages & droits : l'écran (actuel face à cible, matrice, lecteurs, écarts)
 
 ### Ajouté
