@@ -100,8 +100,51 @@ export interface ReleveDonnees {
   shares: PartageActuel[]
 }
 
+// ─── Les sorties (étape 6) : la cible VALIDÉE, et elle seule ──────────────────────────────────────────
+
+export interface GesteSortie {
+  phase: number
+  type: string
+  titre: string
+  partage: string | null
+  detail: string | null
+  /** La ligne validée qui justifie le geste. */
+  justification: string | null
+  dependances: string | null
+  reversible: boolean
+}
+export interface PhaseSortie { numero: number; titre: string; gestes: GesteSortie[] }
+export interface SortiesPartages {
+  compte: Record<StatutCible, number>
+  /** Vrai = un relevé NetSight existe ; sans lui, les gestes qui comparent à l'actuel manquent. */
+  releve: boolean
+  feuille: { total: number; phases: PhaseSortie[] }
+  reference: { partages: number; groupes: number; comptes: number }
+  lecteurs: { personne: string; monter: string[]; retirer: string[]; poste: string | null }[]
+}
+
+const SORTIES = '/rangement/partages/sorties'
+
 export const partagesApi = {
   lire: () => apiClient.get<CiblePartages>('/rangement/partages').then(r => r.data),
+  /** Le résumé des sorties : feuille de route par phases, taille de la référence, lecteurs par personne. */
+  sorties: () => apiClient.get<SortiesPartages>(SORTIES).then(r => r.data),
+  /** Chemins des fichiers à télécharger (relatifs à l'API). */
+  chemins: {
+    feuille: (format: 'md' | 'pdf') => `${SORTIES}/feuille-de-route?format=${format}`,
+    reference: () => `${SORTIES}/reference-netsight`,
+    lecteurs: (personne: string) => `${SORTIES}/lecteurs/${encodeURIComponent(personne)}`,
+  },
+  /** Télécharge un fichier de l'API (blob → lien), sans rien exécuter. Le nom vient de l'écran ; le serveur en propose un aussi. */
+  telecharger: async (chemin: string, nom: string, type: string): Promise<void> => {
+    const r = await apiClient.get<Blob>(chemin, { responseType: 'blob' })
+    const url = URL.createObjectURL(new Blob([r.data], { type }))
+    const a = document.createElement('a')
+    a.href = url
+    a.download = nom
+    a.click()
+    URL.revokeObjectURL(url)
+  },
   gabarit: () => apiClient.post<CiblePartages & { bilan: Record<string, BilanVolet> }>('/rangement/partages/gabarit').then(r => r.data),
   /** « Proposer » : règles puis IA locale (`ia` vrai), ou règles seules. 409 sans relevé. */
   proposer: (ia: boolean) =>

@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CiblePartages, DroitCible, GroupeCible, LecteurCible, PartageCible, ReleveDonnees } from '../../api/partages'
 import PartagesDroits, { messageProposition, resumeTache, VOLETS_CIBLE } from '../../components/rangement/partages/PartagesDroits'
 import { calculerEcarts } from '../../components/rangement/partages/Ecarts'
+import { nomFichier } from '../../components/rangement/partages/Sorties'
 import { caseDe, classeCase, lignesMatrice } from '../../components/rangement/partages/MatriceDroits'
 import { parPersonne } from '../../components/rangement/partages/Lecteurs'
 import { reprisesDe } from '../../components/rangement/partages/Arborescence'
@@ -18,7 +19,11 @@ import { classeStatut, personneDe } from '../../components/rangement/partages/co
 vi.unmock('react')
 const { toast, partagesApi, netsightApi, utilisateurs, confirmerTexte } = vi.hoisted(() => ({
   toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
-  partagesApi: { lire: vi.fn(), gabarit: vi.fn(), proposer: vi.fn(), decider: vi.fn(), corriger: vi.fn(), validerTout: vi.fn(), remiseAZero: vi.fn(), releve: vi.fn() },
+  partagesApi: {
+    lire: vi.fn(), gabarit: vi.fn(), proposer: vi.fn(), decider: vi.fn(), corriger: vi.fn(), validerTout: vi.fn(), remiseAZero: vi.fn(), releve: vi.fn(),
+    sorties: vi.fn(), telecharger: vi.fn(),
+    chemins: { feuille: (f: string) => `/sorties/feuille-de-route?format=${f}`, reference: () => '/sorties/reference-netsight', lecteurs: (p: string) => `/sorties/lecteurs/${p}` },
+  },
   netsightApi: { relever: vi.fn() },
   utilisateurs: vi.fn(),
   confirmerTexte: vi.fn(),
@@ -113,8 +118,23 @@ describe('fonctions pures', () => {
       resultat: { statut: 'partiel', regles: { droits: { ajoutes: 3, mis_a_jour: 0, intacts: 1, retires: 2 } }, ia: { bilan: {}, retenues: 4, rejets: [{ volet: 'droits', ligne: {}, raison: 'bob' }] }, message: 'Carte occupée' } }))
       .toBe('Dernière proposition (règles + IA locale, —) : partielle — règles : 3 ajoutée(s), 0 mise(s) à jour, 2 retirée(s) ; IA : 4 retenue(s), 1 rejetée(s). Carte occupée')
     expect(VOLETS_CIBLE.droits).toEqual(['groupes', 'droits'])
+    expect(VOLETS_CIBLE.sorties).toEqual([])
+    expect(nomFichier('feuille-de-route-nas-mato', 'md', new Date(2026, 11, 22, 9, 5))).toBe('feuille-de-route-nas-mato-20261222-0905.md')
   })
 })
+
+const SORTIES = {
+  compte: { proposee: 8, validee: 3, refusee: 0 }, releve: true,
+  feuille: { total: 3, phases: [
+    { numero: 1, titre: 'Protéger : retirer everyone des ACL qui l\'ouvrent', gestes: [
+      { phase: 1, type: 'retirer_everyone', titre: 'Retirer everyone de l\'ACL de docker', partage: 'docker', detail: '1 entrée(s) everyone, lecture. Pile par pile.', justification: 'la matrice validée de docker ne cite pas everyone', dependances: null, reversible: true }] },
+    { numero: 4, titre: 'Créer les partages nouveaux', gestes: [
+      { phase: 4, type: 'creer_partage', titre: 'Créer le partage pro-agesti', partage: 'pro-agesti', detail: 'Domaine pro.', justification: 'partages #3 (gabarit)', dependances: 'GED', reversible: false }] },
+    { numero: 12, titre: 'Bilan', gestes: [{ phase: 12, type: 'bilan', titre: 'Relever NetSight et comparer', partage: null, detail: null, justification: null, dependances: null, reversible: true }] },
+  ] },
+  reference: { partages: 1, groupes: 3, comptes: 4 },
+  lecteurs: [{ personne: 'Tom', monter: ['T:'], retirer: ['L:'], poste: null }],
+}
 
 describe('à l’écran', () => {
   let hote: HTMLDivElement
@@ -188,6 +208,38 @@ describe('à l’écran', () => {
     expect(hote.textContent).toContain('Partage-Nas-Mato')                     // ce que fam-documents reprend
     await act(async () => bouton('Actuel (3)').click())
     expect(hote.textContent).toContain('everyone')                            // l'ACL de docker, l'actuel
+  })
+
+  it('Sorties : phases de la feuille, lignes à décider signalées, téléchargements (.md, .json, .cmd par personne)', async () => {
+    partagesApi.sorties.mockResolvedValue(SORTIES)
+    partagesApi.telecharger.mockResolvedValue(undefined)
+    await monter('/rangement?onglet=partages&volet=sorties')
+    expect(partagesApi.sorties).toHaveBeenCalled()
+    expect(hote.textContent).toContain('8 lignes encore à décider ne figurent pas ici')
+    expect(hote.textContent).toContain('3 gestes, dans l\'ordre du plan NAS')
+    expect(hote.textContent).toContain('Phase 1 — Protéger')
+    expect(hote.textContent).toContain('Retirer everyone de l\'ACL de docker')            // la phase 1 est ouverte d'emblée
+    expect(hote.textContent).not.toContain('Créer le partage pro-agesti')                 // la phase 4 est repliée
+    await act(async () => bouton('Phase 4 — Créer les partages nouveaux').click())
+    expect(hote.textContent).toContain('Créer le partage pro-agesti')
+    expect(hote.textContent).toContain('Dépendances : GED')
+    expect(hote.textContent).toContain('1 partage, 3 groupes, 4 comptes')
+    expect(hote.textContent).toContain('Tom — Thomas')
+    expect(hote.textContent).toContain('à (re)monter : T: · à retirer : L:')
+    await act(async () => bouton('Télécharger .md').click())
+    expect(partagesApi.telecharger).toHaveBeenCalledWith('/sorties/feuille-de-route?format=md', expect.stringMatching(/^feuille-de-route-nas-mato-\d{8}-\d{4}\.md$/), 'text/markdown')
+    await act(async () => bouton('Télécharger .json').click())
+    expect(partagesApi.telecharger).toHaveBeenCalledWith('/sorties/reference-netsight', expect.stringContaining('reference-netsight-nas-mato-'), 'application/json')
+    await act(async () => bouton('Script net use (.cmd)').click())
+    expect(partagesApi.telecharger).toHaveBeenCalledWith('/sorties/lecteurs/Tom', 'lecteurs-reseau-Tom.cmd', 'text/plain')
+    expect(toast.success).toHaveBeenCalledWith(expect.stringContaining("Rien n'est exécuté"))
+    // rien de validé : les boutons de la feuille et de la référence sont inactifs
+    partagesApi.sorties.mockResolvedValue({ ...SORTIES, compte: { proposee: 11, validee: 0, refusee: 0 }, feuille: { total: 0, phases: [] }, lecteurs: [] })
+    partagesApi.lire.mockResolvedValue({ ...CIBLE, compte: { proposee: 11, validee: 0, refusee: 0 } })
+    await act(async () => hote.querySelector<HTMLButtonElement>('button[aria-label="Actualiser"]')!.click())
+    expect(hote.textContent).toContain('Rien de validé pour l\'instant')
+    expect(bouton('Télécharger .pdf').disabled).toBe(true)
+    expect(hote.textContent).toContain('Aucun lecteur validé')
   })
 
   it('sans relevé : Proposer est désactivé, le gabarit se charge quand même', async () => {

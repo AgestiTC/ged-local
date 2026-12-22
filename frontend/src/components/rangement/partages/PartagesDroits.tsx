@@ -21,15 +21,16 @@ import Arborescence from './Arborescence'
 import Ecarts from './Ecarts'
 import Lecteurs from './Lecteurs'
 import MatriceDroits from './MatriceDroits'
+import Sorties from './Sorties'
 import { quand, type ActionsCible } from './commun'
 
 // Titre EXACT de la page d'aide du wiki (texte source : docs/aide/rangement-partages.md, étape 7).
 export const PAGE_AIDE_PARTAGES = 'Rangement › Partages & droits'
 
-type VoletEcran = 'arborescence' | 'droits' | 'lecteurs' | 'ecarts'
-const VOLETS: [VoletEcran, string][] = [['arborescence', 'Arborescence'], ['droits', 'Droits'], ['lecteurs', 'Lecteurs réseau'], ['ecarts', 'Écarts']]
+type VoletEcran = 'arborescence' | 'droits' | 'lecteurs' | 'ecarts' | 'sorties'
+const VOLETS: [VoletEcran, string][] = [['arborescence', 'Arborescence'], ['droits', 'Droits'], ['lecteurs', 'Lecteurs réseau'], ['ecarts', 'Écarts'], ['sorties', 'Sorties']]
 /** Les volets de la cible que « Tout valider ce volet » couvre, écran par écran. */
-export const VOLETS_CIBLE: Record<VoletEcran, Volet[]> = { arborescence: ['partages', 'dossiers'], droits: ['groupes', 'droits'], lecteurs: ['lecteurs'], ecarts: [] }
+export const VOLETS_CIBLE: Record<VoletEcran, Volet[]> = { arborescence: ['partages', 'dossiers'], droits: ['groupes', 'droits'], lecteurs: ['lecteurs'], ecarts: [], sorties: [] }
 
 /** Message après « Proposer » : lancé, ou déjà en file (rien n'est relancé en double). PURE. */
 export function messageProposition(statut: string, ia: boolean): string {
@@ -161,7 +162,8 @@ export default function PartagesDroits() {
       <div className="text-sm text-gray-600 space-y-1">
         <p>
           L'<strong>actuel</strong> vient de NetSight (comptes, groupes, droits des partages) ; la <strong>cible</strong> part du plan du 13/11,
-          puis des règles et de l'IA locale. Tu valides, refuses ou corriges ligne par ligne. Rien n'est appliqué au NAS d'ici.
+          puis des règles et de l'IA locale. Tu valides, refuses ou corriges ligne par ligne. Rien n'est appliqué au NAS d'ici : le
+          volet <strong>Sorties</strong> donne la feuille de route DSM, la référence NetSight et les scripts des lecteurs, à appliquer soi-même.
           {aide && <> <a href={aide} target="_blank" rel="noopener noreferrer" className="text-blue-600 underline">Comment ça marche ?</a></>}
         </p>
         {r ? (
@@ -234,6 +236,7 @@ export default function PartagesDroits() {
       {volet === 'droits' && <MatriceDroits partages={cible.partages} groupes={cible.groupes} droits={cible.droits} personnes={personnes} actions={actions} />}
       {volet === 'lecteurs' && <Lecteurs lecteurs={cible.lecteurs} personnes={personnes} actions={actions} />}
       {volet === 'ecarts' && <Ecarts cible={cible} actuel={actuel} />}
+      {volet === 'sorties' && <Sorties cible={cible} personnes={personnes} />}
     </div>
   )
 }
