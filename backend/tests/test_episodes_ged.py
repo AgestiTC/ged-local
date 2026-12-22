@@ -290,6 +290,26 @@ async def test_chercher_un_episode_par_ses_mots(db_session):
     assert await episodes_ged.rechercher_episodes("impôts", db_session) == []
 
 
+@pytest.mark.asyncio
+async def test_un_titre_qui_porte_tous_les_mots_est_garde_malgre_un_sens_faible(db_session):
+    # Régression (prod, 22/12/2026) : « charge mentale » → 6 titres trouvés par les mots, 0 montré,
+    # parce que leur proximité de sens (0,46 à 0,59) restait sous le seuil des documents (0,65).
+    _d, nid, _m = await _dossier(db_session)
+    await episodes_ged.enregistrer(db_session, nid.id, [_item("ep1", "La charge mentale"),
+                                                        _item("ep2", "Les réveils nocturnes")])
+    await db_session.commit()
+
+    async def sens_faible(q, db, dossiers=None, aussi=frozenset()):
+        return {i: 0.55 for i in aussi}
+
+    with patch("services.episodes_ged._par_le_sens", sens_faible):
+        res = await episodes_ged.rechercher_episodes("charge mentale", db_session)
+        assert [(r["titre"], r["pertinent"], r["etiquette"]) for r in res] == [("La charge mentale", True, "moyenne")]
+        # En « un mot suffit », le seuil reste le garde-fou : un seul mot commun ne force rien.
+        large = await episodes_ged.rechercher_episodes("charge mentale", db_session, un_mot=True)
+        assert large == []
+
+
 @pytest_asyncio.fixture
 async def client(db_session):
     from database import get_db

@@ -124,3 +124,16 @@ class TestPlafondItems:
     def test_un_flux_plus_court_que_le_plafond_passe_entier(self):
         _, items = parse_feed(self._flux(7), max_items=500)
         assert len(items) == 7
+
+
+def test_un_titre_encode_deux_fois_est_rendu_lisible():
+    # Régression : « Un podcast à soi » encode deux fois ses apostrophes ; le titre gardé était
+    # « Céder n&#x27;est pas consentir ». Le guid, lui, ne bouge pas (pas de doublon à la relecture).
+    flux = (b'<?xml version="1.0"?><rss version="2.0"><channel><title>Emission</title>'
+            b'<item><title>C\xc3\xa9der n&amp;#x27;est pas consentir &amp;amp; co</title>'
+            b'<link>https://exemple.invalid/1</link></item>'
+            b'<item><title>Parents &amp; enfants</title><guid>g2</guid></item></channel></rss>')
+    _, items = parse_feed(flux)
+    titres = {i["guid"]: i["titre"] for i in items}
+    assert titres["https://exemple.invalid/1"] == "Céder n'est pas consentir & co"
+    assert titres["g2"] == "Parents & enfants"

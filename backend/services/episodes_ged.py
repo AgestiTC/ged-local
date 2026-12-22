@@ -8,7 +8,8 @@ Les épisodes de podcast dans la recherche de la GED — plan GED-dossiers, lot 
   plage de nuit le retiennent). Le texte indexé est « Émission — titre » pour que le contexte survive à
   un résultat isolé (plan §3). La description de l'épisode n'est PAS indexée : trop de pavés de
   sponsors identiques d'un épisode à l'autre (plan §2).
-- **Chercher** : par les mots tout de suite, par le sens une fois indexé ; même gate que les documents,
+- **Chercher** : par les mots tout de suite, par le sens une fois indexé ; même gate que les documents (sauf un titre
+  qui porte tous les mots cherchés : toujours gardé),
   plafonné à `LIMITE` (un podcast à 1 000 épisodes ne doit pas noyer les fichiers).
 """
 from __future__ import annotations
@@ -345,6 +346,12 @@ async def rechercher_episodes(q: str, db: AsyncSession, *, inclure_non_pertinent
     for e, r, d in lignes:
         cos = sens.get(e.id)
         pertinent, etiquette = pertinence.evaluer(cos, e.id in lexical, haut, bas, nb_termes)
+        # Un titre d'épisode qui porte TOUS les mots cherchés est gardé quelle que soit la mesure de
+        # sens : sur un texte aussi court (« Émission — titre »), le cosinus tombe sous le seuil des
+        # documents alors que le titre dit exactement la question (« charge mentale » : 6 titres, 0 montré).
+        # Pas en `un_mot` : là un seul mot suffit à être trouvé, et le seuil reste le garde-fou.
+        if not pertinent and e.id in lexical and not un_mot:
+            pertinent, etiquette = True, pertinence.MOYENNE
         if not (pertinent or inclure_non_pertinents):
             continue
         date = e.date_pub.isoformat() if e.date_pub else None

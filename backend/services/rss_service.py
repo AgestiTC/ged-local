@@ -15,6 +15,7 @@ de fond) — voir le bandeau du modèle `models/flux_rss`.
 """
 
 import asyncio
+import html
 import re
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
@@ -67,6 +68,15 @@ def _findall(el: ET.Element, nom: str) -> list[ET.Element]:
 
 def _texte(el: ET.Element | None) -> str:
     return (el.text or "").strip() if el is not None and el.text else ""
+
+
+def _titre_lisible(s: str) -> str:
+    """
+    Titre tel qu'on le lit : certains éditeurs encodent DEUX fois leurs entités (« n&amp;#x27;est »
+    dans le flux), et le parseur XML n'en défait qu'une — il restait « n&#x27;est » à l'écran et
+    dans l'index de recherche.
+    """
+    return html.unescape(s).strip() if "&" in s else s
 
 
 def _sans_html(s: str) -> str | None:
@@ -178,7 +188,7 @@ def parse_feed(contenu: bytes, max_items: int = _MAX_ITEMS) -> tuple[str | None,
             guid = _texte(_find(entry, "id")) or lien or titre
             if titre or lien:
                 items.append({
-                    "guid": guid or titre, "titre": titre or "(sans titre)", "url": lien,
+                    "guid": guid or titre, "titre": _titre_lisible(titre) or "(sans titre)", "url": lien,
                     "auteur": auteur or None, "resume": _sans_html(resume), "date_pub": _date(date_s),
                     **_enclosure(entry),
                 })
@@ -196,7 +206,7 @@ def parse_feed(contenu: bytes, max_items: int = _MAX_ITEMS) -> tuple[str | None,
             guid = _texte(_find(it, "guid")) or lien or titre
             if titre or lien:
                 items.append({
-                    "guid": guid or titre, "titre": titre or "(sans titre)", "url": lien or None,
+                    "guid": guid or titre, "titre": _titre_lisible(titre) or "(sans titre)", "url": lien or None,
                     "auteur": auteur or None, "resume": _sans_html(resume), "date_pub": _date(date_s),
                     **_enclosure(it),
                 })
