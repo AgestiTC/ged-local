@@ -6,6 +6,20 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.367.2] — 2026-12-22 — Téléchargements : les consignes de clé et de jeton sont à jour
+
+### Corrigé
+- **Clé d'API de lycostorrent** : depuis lycostorrent 0.81.0, chaque appli a sa propre clé, créée dans lycostorrent
+  (*Paramètres › API*) ; l'ancienne clé partagée `LYCO_API_KEY` n'existe plus. Le texte du réglage, les messages
+  « clé refusée » et l'aide envoyaient encore vers cette variable : ils disent maintenant où créer et régénérer la clé.
+- **Jeton d'API de SeedMover** : SeedMover 0.16.0 en propose un. Le réglage le présente comme le mode conseillé, et
+  l'aide explique où le créer (il n'est affiché qu'une fois). Le mode « Compte et mot de passe » reste disponible.
+
+### Étapes applicatives
+- Aucune : les connexions déjà réglées ne changent pas.
+
+---
+
 ## [v1.367.1] — 2026-12-22 — Rangement : les vignettes QNAP ne sont plus inventoriées
 
 ### Corrigé

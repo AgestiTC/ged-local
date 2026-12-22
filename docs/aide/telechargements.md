@@ -132,15 +132,16 @@ Le contenu pour adultes n'apparaît dans aucun de ces onglets.
 **SeedMover** : **Paramètres › Intégrations › Téléchargements — SeedMover**.
 
 1. Saisissez l'adresse de SeedMover sur le réseau de la maison (`http://192.168.…:8780`).
-2. Choisissez **Compte et mot de passe**, et saisissez-les. Le mieux est de créer dans SeedMover un compte
-   réservé à Matothèque.
+2. Choisissez **Jeton d'API** : créez le jeton dans SeedMover (Paramètres › « Jeton d'API », version 0.16.0 ou
+   plus), copiez-le aussitôt — il n'est affiché qu'une fois — et collez-le ici. Avec un SeedMover plus ancien,
+   choisissez **Compte et mot de passe**, de préférence un compte réservé à Matothèque.
 3. **Enregistrer** : Matothèque teste aussitôt la connexion. **Tester** la refait plus tard.
 
 **lycostorrent** : **Paramètres › Intégrations › Recherche de médias — lycostorrent**.
 
-1. Dans lycostorrent, définissez une clé d'API (la variable `LYCO_API_KEY`, une longue suite de caractères au
-   hasard), puis redémarrez-le.
-2. Dans Matothèque, saisissez l'adresse de lycostorrent (`http://192.168.…:5002`) et la même clé.
+1. Dans lycostorrent, **Paramètres › API** : créez la clé de Matothèque (chaque appli a la sienne) et copiez-la.
+2. Dans Matothèque, saisissez l'adresse de lycostorrent (`http://192.168.…:5002`) et collez cette clé. Si elle
+   est refusée plus tard, régénérez-la au même endroit dans lycostorrent et ressaisissez-la.
 3. **Enregistrer**, puis **Tester** : le message donne le nombre de trackers joignables.
 
 Pour envoyer des résultats, au moins un client torrent doit être réglé et activé dans lycostorrent. Pour les

@@ -71,7 +71,7 @@ async def regler(body: ReglagesIn, db: AsyncSession = Depends(get_db)) -> dict:
     c = await reglages.connecteur(db)
     if not nouvelle:
         if c is None or not c.cle_chiffree:
-            raise HTTPException(400, "Saisis la clé d'API de lycostorrent (sa variable LYCO_API_KEY).")
+            raise HTTPException(400, "Saisis la clé d'API que lycostorrent donne à Matothèque (dans lycostorrent : Paramètres › API).")
         if c.url != url:
             raise HTTPException(400, "Adresse changée : ressaisis la clé d'API, l'ancienne n'est pas envoyée ailleurs.")
     if c is None:

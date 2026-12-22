@@ -70,7 +70,7 @@ export default function TelechargementsReglages() {
         <label className="flex flex-col gap-0.5"><span className="text-xs font-medium text-gray-600">Connexion</span>
           <select value={f.mode} onChange={e => setF({ ...f, mode: e.target.value as Formulaire['mode'] })} className={`${champ} bg-white`}>
             <option value="compte">Compte et mot de passe</option>
-            <option value="jeton">Jeton d'API (si SeedMover en propose un)</option>
+            <option value="jeton">Jeton d'API (conseillé — SeedMover 0.16.0 ou plus)</option>
           </select></label>
         {f.mode === 'compte' && <label className="flex flex-col gap-0.5"><span className="text-xs font-medium text-gray-600">Compte</span>
           <input value={f.compte} onChange={e => setF({ ...f, compte: e.target.value })} autoComplete="off" className={champ} /></label>}
