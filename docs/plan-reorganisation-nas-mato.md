@@ -1,6 +1,8 @@
 # Plan — Réorganisation du NAS-MATO (partages, comptes, groupes, homes)
 > **État :** terminé (v1.289.0) — réalisé via plan-partages-nas : fusion home → homes/Tom (04/12/2026), bascule svc-ged (05/12/2026).
 > **Réalisé via [plan-partages-nas.md](plan-partages-nas.md)** : la fusion `home` → `homes/Tom` a été appliquée en production le 04/12/2026 (étape 5 de ce plan-là, outil en v1.287.0), et la source GED lit désormais le NAS avec le compte `svc-ged` depuis le 05/12/2026 (étape 8). Ce document reste le relevé d'origine : ne pas le réappliquer sans relire plan-partages-nas.
+>
+> **La cible vit désormais dans Rangement › Partages & droits** *(22/12/2026, v1.365.0 ; [plan-rangement-partages-droits.md](plan-rangement-partages-droits.md))* : les § 4, 5 et 10 de ce document sont devenus le **gabarit du 13/11** de l'onglet, l'actuel y est relevé par NetSight, et la feuille de route DSM ordonnée, la référence NetSight et les scripts `net use` s'y téléchargent depuis les lignes validées. **Ne plus tenir la cible à jour ici** : corriger dans l'onglet.
 
 ---
 
