@@ -6,6 +6,21 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.367.0] — 2026-12-22 — Rangement › Photos : l'aide
+
+### Ajouté
+- **Aide « Ranger ses photos dans Synology Photos »**, nouvelle partie 6 de la page du wiki « Retrouver ses photos par date
+  et par lieu » : les trois dossiers de Synology Photos, ce que montre l'onglet *Rangement › Photos*, décider à qui sont
+  les photos, préparer, ranger un lot, ce qui se passe d'un compte à l'autre (copie contrôlée, original en quarantaine
+  `DOUBLON-MATOTEQUE`), annuler, ce qu'il faut avant (emplacements déclarés, droit d'écriture de `svc-rangement`), et
+  quatre nouvelles questions fréquentes. La page « Rangement » y renvoie.
+- **« Comment ça marche ? »** dans l'onglet *Rangement › Photos*, à côté du lien vers Synology Photos : il ouvre cette
+  page (quand l'adresse du wiki est réglée).
+
+Fin du plan [docs/plan-photos-synology.md](docs/plan-photos-synology.md).
+
+---
+
 ## [v1.366.2] — 2026-12-22 — Épisodes de podcast : un titre qui porte les mots cherchés est toujours montré
 
 ### Corrigé
