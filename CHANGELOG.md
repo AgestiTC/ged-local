@@ -77,6 +77,8 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
     seulement ; « Tom — Thomas » en face du compte.
 - Routes `GET /api/rangement/partages/sorties`, `…/sorties/feuille-de-route?format=md|pdf`, `…/sorties/reference-netsight`,
   `…/sorties/lecteurs/{personne}`.
+- **Aide** (étape 7, le 22/12 après la livraison) : page « Rangement › Partages & droits » publiée dans le wiki (livre
+  *Matothèque › Utilisation*, source `docs/aide/rangement-partages.md`), ouverte par « Comment ça marche ? » dans l'onglet.
 
 ### Refus assumés
 - **Rien n'est exécuté** : Matothèque n'écrit ni dans DSM, ni dans NetSight, ni sur un poste (D4). On télécharge, on relit, on applique.

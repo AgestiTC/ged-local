@@ -1,7 +1,7 @@
 # Plan — Rangement : arborescence cible, lecteurs réseau et droits par groupe (avec NetSight MATO)
 
 > **État :** plan écrit le 21/12/2026 ; **D1 à D8 validées par Thomas le 21/12** ; **étape 1 livrée** (NetSight v0.4.217,
-> en prod) ; **étapes 2 à 5 en prod** (Matothèque v1.358.0, v1.360.0, v1.362.0, v1.364.0) ; **étape 6 codée le 22/12** ; reste 7.
+> en prod) ; **étapes 2 à 5 en prod** (Matothèque v1.358.0, v1.360.0, v1.362.0, v1.364.0) ; **étape 6 en prod** (v1.365.0) ; **étape 7 faite le 22/12** (aide BookStack, docs), sauf la recette réelle qui attend la clé NetSight de Thomas.
 > ROADMAP : § 4 Rangement, item « Partages & droits ».
 
 > *Origine (21/12/2026)*, Thomas : « dans RANGEMENT l'IA me suggère une arborescence et les lecteurs
@@ -232,6 +232,14 @@ Rien n'est appliqué par Matothèque : la sortie est une **feuille de route DSM*
   CHANGELOG ; ROADMAP (§ 4 Rangement + renvoi dans l'épic NAS) ; mise à jour de
   `plan-reorganisation-nas-mato.md` (« la cible vit désormais dans Rangement »).
 - Livraison par `/livrer` (Matothèque) ; NetSight livré par son propre rail.
+- **État au 22/12/2026 : FAITE, sauf la recette réelle.** Recette sur pile jetable avec le jeu NetSight faite aux étapes 5
+  et 6 (gabarit + relevé importé + règles + tout validé → quatre volets, 69 gestes, PDF, référence, script) ; aide
+  `docs/aide/rangement-partages.md` **publiée dans BookStack** (livre *Matothèque*, chapitre *Utilisation*, titre exact
+  « Rangement › Partages & droits », retrouvée par le lien « Comment ça marche ? » de l'onglet) ; `docs/api.md`, CHANGELOG,
+  ROADMAP (§ 4, renvoi § 2) et `plan-reorganisation-nas-mato.md` (« la cible vit désormais dans Rangement ») à jour.
+  **Reste, et ne dépend pas du code** : la recette en prod avec un **vrai relevé**, qui attend la clé générée par Thomas
+  dans NetSight (étape 1 côté proxy) — en prod au 22/12, aucun relevé et aucune cible ; et, côté NetSight, une route pour
+  **charger** la référence produite (D5), à ouvrir dans ce dépôt-là.
 
 ## Risques
 
