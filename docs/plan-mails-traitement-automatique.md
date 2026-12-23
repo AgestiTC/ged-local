@@ -101,8 +101,8 @@ Thomas tranche A1 à A4. Mettre ce plan à jour (section « Tranché »).
   compte `a_decider` et dit le mode ; `PATCH /api/mail/comptes/{id}` accepte `traitement_auto`. Écran : `SuitePrevue`
   dans le volet, tuile « À décider », case « Traitement automatique de cette boîte » dans Mes boîtes, section
   Paramètres › Communication. Tests : `tests/test_mail_traitement.py` (25), `suitePrevue.test.tsx`,
-  `mailsTraitementAuto.test.tsx`. Choix : la confiance du tri vaut 1,0 (règle, personne) ou 0,7 (IA locale, qui
-  n'annonce pas de score) ; une pièce pas encore proposée attend la passe suivante ; un mail au statut posé à la
+  `mailsTraitementAuto.test.tsx`. Choix : la confiance du tri vaut 1,0 (règle, personne) ou 0,8 (IA locale, qui
+  n'annonce pas de score gardé : monter le seuil au-dessus de 0,8 envoie tout tri par l'IA en « à décider ») ; une pièce pas encore proposée attend la passe suivante ; un mail au statut posé à la
   main n'a jamais de suite ; la tâche de Commandes « si date de livraison » attend la lecture du mail (étape 3).
 
 ### Étape 2 — Suites sans risque : « traité » et pièces jointes sûres

@@ -48,8 +48,9 @@ ACTIONS: dict[str, str] = {
 A_RANGER_ET_TACHE = ("factures", "banque", "sante", "administratif")
 TRAITE_SANS_RIEN = ("information", "lettres_info", "supervision")
 #: Confiance attribuée au tri selon qui l'a posé : une règle ou la personne ne se trompent pas ; l'IA locale
-#: n'annonce pas de score (le statut n'est déjà proposé qu'au-dessus de `tri.STATUT_CONFIANCE_MIN`).
-CONFIANCE_TRI = {"regle": 1.0, "utilisateur": 1.0, "ia": 0.7}
+#: n'annonce pas de score gardé (le statut n'est déjà proposé qu'au-dessus de `tri.STATUT_CONFIANCE_MIN`) : on
+#: lui prête le seuil par défaut (0,8) — monter le seuil au-dessus envoie tout tri par l'IA en « à décider ».
+CONFIANCE_TRI = {"regle": 1.0, "utilisateur": 1.0, "ia": 0.8}
 LOT_MAX = 200     # mails examinés par passe
 
 

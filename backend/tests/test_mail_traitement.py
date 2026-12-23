@@ -73,8 +73,9 @@ def test_pieces_jointes_sures_ou_a_decider():
 
 
 def test_seuil_de_confiance_et_tri_par_l_ia():
-    # Le tri par une règle vaut 1.0 ; l'IA locale 0.7 : sous un seuil à 0.8, la suite est « à décider ».
-    assert traitement.confiance_du_tri("regle") == 1.0 and traitement.confiance_du_tri(None) is None
+    # Le tri par une règle vaut 1.0 ; l'IA locale 0.8 (le seuil par défaut) : un seuil plus haut l'envoie « à décider ».
+    assert (traitement.confiance_du_tri("regle"), traitement.confiance_du_tri("ia"), traitement.confiance_du_tri(None)) == (1.0, 0.8, None)
+    assert _actions(traitement.suite_prevue("commandes", None, None, 0.8, seuil=0.85)) == [("marquer_traite", "a_decider")]
     assert _actions(traitement.suite_prevue("commandes", None, None, 0.7, seuil=0.8)) == [("marquer_traite", "a_decider")]
     assert _actions(traitement.suite_prevue("commandes", None, None, 0.7, seuil=0.6)) == [("marquer_traite", "prevue")]
     assert _actions(traitement.suite_prevue("commandes", None, None, None, seuil=0.8)) == [("marquer_traite", "prevue")], \
@@ -107,7 +108,7 @@ async def _jeu(fabrique, *, traitement_auto=False):
         specs = [("Votre facture EDF", "factures", "regle", "a_traiter", None, False),
                  ("Invitation : réunion", "rendez_vous", "regle", "a_traiter", None, False),
                  ("Les nouveautés", "lettres_info", "regle", None, None, False),
-                 ("Commande expédiée", "commandes", "ia", None, None, False),
+                 ("Commande expédiée", "commandes", "ia", None, None, False),   # tri par l'IA : confiance 0.8
                  ("Devis signé", "administratif", "ia", "a_traiter", "traite", False),
                  ("Sans tri", None, None, None, None, False),
                  ("Gagnez un iPhone", "lettres_info", "regle", None, None, True)]
@@ -158,7 +159,7 @@ async def test_a_blanc_ecrit_les_suites_sans_rien_faire_et_reste_rejouable(test_
             assert await traitement.enfiler_si_besoin(db, cid) is False, "une passe attend déjà : pas deux"
             await db.commit()
         bilan = await traitement.calculer(cid)
-        assert (bilan["examines"], bilan["ecrites"], bilan["a_decider"]) == (4, 6, 2)
+        assert (bilan["examines"], bilan["ecrites"], bilan["a_decider"]) == (4, 6, 1)
         assert await traitement.calculer(cid) == {**bilan, "ecrites": 0, "a_decider": 0}, "rejouer n'écrit rien de plus"
     assert not ranger.called and not lier.called and not deposer.called, "à blanc : rien n'est exécuté"
     async with fabrique() as db:
@@ -171,7 +172,7 @@ async def test_a_blanc_ecrit_les_suites_sans_rien_faire_et_reste_rejouable(test_
     assert facture == [("creer_tache", "prevue", "a_blanc"), ("ranger_piece", "a_decider", "a_blanc"),
                        ("ranger_piece", "prevue", "a_blanc")]
     assert rdv == [("proposer_rdv", "prevue", "a_blanc")] and lettre == [("marquer_traite", "prevue", "a_blanc")]
-    assert commande == [("marquer_traite", "a_decider", "a_blanc")], "tri par l'IA (0.7) sous le seuil 0.8 : à décider"
+    assert commande == [("marquer_traite", "prevue", "a_blanc")], "tri par l'IA (0.8) au seuil 0.8 : prévue"
     assert set(par_mail) == set(ids[:4]), "statut posé à la main, non trié, indésirable : aucune suite"
     assert all(a.categorie and a.objet and a.expediteur for a in actions), "le journal se lit sans le mail"
 
