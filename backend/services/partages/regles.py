@@ -245,6 +245,21 @@ def r4_administrators(donnees: dict, p: Propositions) -> None:
                     "service qui a besoin d'être administrateur se valide comme exception)", 0.6, membres=[ADMIN])
 
 
+def _cible_hors_plan(nom: str) -> tuple[str, str, float]:
+    """Un partage que le plan ne nomme pas : déjà préfixé mais pas en minuscules (FAM-COMMUN) → la casse seulement,
+    jamais un second préfixe ; sinon un domaine deviné d'après le nom, à confirmer."""
+    bas = nom.lower()
+    if bas.startswith(PREFIXES):
+        return _slug(nom), f"R5 : {nom} s'écrit en minuscules, comme les autres partages cibles", 0.7
+    if "bkp" in bas or "backup" in bas or "sauvegarde" in bas:
+        prefixe = "bkp"
+    elif "script" in bas or "app" in bas or "log" in bas:
+        prefixe = "sys"
+    else:
+        prefixe = "fam"
+    return f"{prefixe}-{_slug(nom)}", f"R5 : préfixe de domaine manquant sur {nom} ; domaine « {prefixe} » à confirmer", 0.4
+
+
 def r5_prefixes(donnees: dict, p: Propositions) -> None:
     for s in donnees.get("shares") or []:
         nom = s["name"]
@@ -252,15 +267,7 @@ def r5_prefixes(donnees: dict, p: Propositions) -> None:
             continue
         cible = CORRESPONDANCE.get(nom)
         if cible is None:
-            b = nom.lower()
-            if "bkp" in b or "backup" in b or "sauvegarde" in b:
-                prefixe = "bkp"
-            elif "script" in b or "app" in b or "log" in b:
-                prefixe = "sys"
-            else:
-                prefixe = "fam"
-            cible = f"{prefixe}-{_slug(nom)}"
-            raison, confiance = f"R5 : préfixe de domaine manquant sur {nom} ; domaine « {prefixe} » à confirmer", 0.4
+            cible, raison, confiance = _cible_hors_plan(nom)
         else:
             raison, confiance = f"R5 : {nom} devient {cible} (correspondance du plan)", 0.8
         if cible not in p.partages:

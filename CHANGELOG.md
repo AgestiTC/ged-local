@@ -6,6 +6,16 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.368.1] — 2026-12-23 — Partages & droits : la règle R5 ne redouble plus le préfixe d'un partage déjà préfixé en majuscules
+
+### Corrigé
+- **Règle R5 (préfixe de domaine)** : un partage déjà préfixé mais en majuscules (`FAM-COMMUN`, apparu dans le relevé de
+  15 h 23) recevait un second préfixe (`fam-fam-commun`), parce que la comparaison tenait compte de la casse. R5 propose
+  désormais la casse seulement (`fam-commun`, « s'écrit en minuscules, comme les autres partages cibles », confiance 0,7),
+  et ne devine un domaine que pour un nom vraiment sans préfixe.
+- **Étape applicative** : refuser la ligne `fam-fam-commun` encore « proposée » (ou relancer *Règles seules* / *Proposer* :
+  la ligne non redite disparaît, `fam-commun` la remplace).
+
 ## [v1.368.0] — 2026-12-23 — Partages & droits : « Voir l'arbre » (arborescence cible en grand, PDF) ; réponse IA coupée dite comme telle
 
 ### Ajouté
