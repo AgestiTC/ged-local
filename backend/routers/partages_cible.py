@@ -10,6 +10,7 @@ Router Partages & droits — /api/rangement/partages (administrateur, jamais un 
                                                      (toutes, ou seulement celles des ids donnés) — « Tout valider ce volet »
   POST  /rangement/partages/{volet}/remise-a-zero    {tout: false} efface les propositions ouvertes du volet ;
                                                      {tout: true} efface aussi les lignes décidées
+  GET   /rangement/partages/arborescence?format=md|pdf  l'arbre cible (partages par domaine, dossiers) : la fenêtre « Voir l'arbre » et son PDF
   GET   /rangement/partages/sorties                  étape 6 : la feuille de route par phases, la référence, les lecteurs (résumé)
   GET   /rangement/partages/sorties/feuille-de-route?format=md|pdf   la feuille de route DSM ordonnée, à télécharger
   GET   /rangement/partages/sorties/reference-netsight               la cible validée au format `acces_nas_reference` (D5)
@@ -39,7 +40,7 @@ from models.partages_cible import (
 from models.job import Job
 from services import audit, job_worker
 from services.netsight import releves
-from services.partages import gabarit, sorties, taches
+from services.partages import arbre, gabarit, sorties, taches
 from utils.reponses_http import fichier_reponse
 
 log = get_logger(__name__)
@@ -285,6 +286,24 @@ async def remise_a_zero(volet: str, corps: RemiseAZeroIn, db: AsyncSession = Dep
 
 def _nom_sortie(base: str, extension: str) -> str:
     return f"{base}-{datetime.now().strftime('%Y%m%d-%H%M')}.{extension}"
+
+
+@router.get("/arborescence")
+async def arborescence_cible(format: str = "pdf", db: AsyncSession = Depends(get_db)) -> Response:
+    """L'arbre cible seul (partages par domaine, dossiers de premier niveau ; validé et à décider), en PDF ou en Markdown.
+    C'est le bouton « Générer le PDF » de la fenêtre « Voir l'arbre » (23/12)."""
+    if format not in ("md", "pdf"):
+        raise HTTPException(400, "format : md ou pdf")
+    md = arbre.markdown(await sorties.charger(db), audit.auteur_courant())
+    log.info("partages_arborescence", format=format)
+    if format == "md":
+        return fichier_reponse(md.encode("utf-8"), _nom_sortie("arborescence-cible-nas-mato", "md"), "text/markdown; charset=utf-8")
+    try:
+        from services.export_service import rendre_pdf
+        pdf = rendre_pdf(md, "Arborescence cible — NAS-MATO")
+    except ImportError:
+        raise HTTPException(500, "weasyprint non installé")
+    return fichier_reponse(pdf, _nom_sortie("arborescence-cible-nas-mato", "pdf"), "application/pdf")
 
 
 @router.get("/sorties")

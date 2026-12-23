@@ -6,6 +6,7 @@ Jeu : le gabarit du 13/11 entièrement validé face au relevé de test du NAS MA
 """
 import json
 import re
+from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
@@ -193,6 +194,33 @@ async def test_routes_des_sorties(client, cible_validee):
     assert r.status_code == 200 and r.headers["content-disposition"].endswith("lecteurs-reseau-Tom.cmd")
     assert r.text.startswith("@echo off") and "net use T:" in r.text
     assert (await client.get(f"{URL}/lecteurs/Bob")).status_code == 404
+
+
+async def test_arborescence_markdown_et_route(client, cible_validee, db_session):
+    """L'arbre cible (fenêtre « Voir l'arbre », 23/12) : partages par domaine dans l'ordre de la feuille de route, dossiers
+    dessous, le refusé compté mais hors de l'arbre ; la route rend le PDF et le Markdown."""
+    from services.partages import arbre
+    a = arbre.construire(cible_validee)
+    assert a["hote"] == "NAS-MATO" and [d["code"] for d in a["domaines"]][0] == "fam" and a["refuses"] == 0
+    fam = next(p for d in a["domaines"] for p in d["partages"] if p["nom"] == "fam-documents")
+    assert fam["statut"] == "validee" and "Partage-Nas-Mato" in fam["reprend"] and fam["dossiers"]
+    md = arbre.markdown(cible_validee, "tclement", datetime(2026, 12, 23, 15, 0, tzinfo=timezone.utc))
+    assert md.startswith("# Arborescence cible — NAS-MATO\n") and "Serveur : `\\\\NAS-MATO`" in md and "pour tclement" in md and "## Famille" in md
+    assert "- **fam-documents** — " in md and "reprend Partage-Nas-Mato" in md and f"    - {fam['dossiers'][0]['nom']} — validé" in md
+    # un partage refusé sort de l'arbre, et il est compté
+    p = next(x for x in cible_validee.partages if x.nom == "docker")
+    p.statut = "refusee"
+    await db_session.commit()
+    c = await sorties.charger(db_session)
+    a2 = arbre.construire(c)
+    assert a2["refuses"] >= 1 and "docker" not in {x["nom"] for d in a2["domaines"] for x in d["partages"]}
+    assert "refusé(s), hors de l'arbre" in arbre.markdown(c, None)
+    r = await client.get(f"{URL.rsplit('/', 1)[0]}/arborescence", params={"format": "md"})
+    assert r.status_code == 200 and r.text.startswith("# Arborescence cible") and "arborescence-cible-nas-mato-" in r.headers["content-disposition"]
+    assert (await client.get(f"{URL.rsplit('/', 1)[0]}/arborescence", params={"format": "xml"})).status_code == 400
+    pytest.importorskip("weasyprint")
+    r = await client.get(f"{URL.rsplit('/', 1)[0]}/arborescence")
+    assert r.status_code == 200 and r.headers["content-type"] == "application/pdf" and r.content.startswith(b"%PDF")
 
 
 async def test_route_pdf(client, cible_validee):
