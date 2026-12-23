@@ -37,7 +37,7 @@ from typing import Awaitable, Callable
 
 from logger import get_logger
 from models.scan import ScanProfil
-from services import scan_service
+from services import intentions, scan_service
 
 log = get_logger(__name__)
 
@@ -487,7 +487,7 @@ async def calculer(db, scan, *, appel: AppelIA | None = None, lister: Lister | N
         log.info("Scan — l'IA n'a rien proposé d'utilisable", scan=str(scan.id), modele=modele, par=par)
         return None
     prop.update({
-        "par": par, "modele": modele, "version_prompt": prompts.version_servie(CLE_PROMPT),
+        "par": par, "modele": intentions.modele_repondu(modele), "version_prompt": prompts.version_servie(CLE_PROMPT),
         "cree_le": maintenant.isoformat(),
         "pour_utilisateur_id": str(scan.utilisateur_id) if scan.utilisateur_id else None,
         "mots_cles": {"profil_id": indice["profil_id"], "nom": indice["nom"]} if indice else None,
