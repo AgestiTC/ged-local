@@ -272,6 +272,9 @@ Rien n'est appliqué par Matothèque : la sortie est une **feuille de route DSM*
   `musique-documents` (music/Livres Audio), `photo-documents` (photo/MaTo) + droits, et `grp-administrateurs` avec 3 membres.
   → **v1.370.0, 5ᵉ garde-fou** : préfixe de domaine obligatoire (sauf partage actuel gardé) ; pas de partage taillé dans
   les dossiers d'un partage « garder » (`connus["inchanges"]`, calculé depuis la cible hors lignes IA ouvertes).
+- **23/12 (v1.373.0)** : lien « Conseils d'autorisations des dossiers dans NetSight » dans l'en-tête de l'onglet → fiche du site
+  NetSight `?onglet=nas` (clé `netsight` de `GET /rangement/partages`, bâtie depuis le connecteur). Le panneau « Comptes et
+  droits » de NetSight ne se lie pas par l'URL : le chemin restant est dit dans l'info-bulle ; un lien profond serait côté NetSight.
   Même version : **« Voir l'arbre »** (demande de Thomas du 23/12) — l'arborescence cible en grand dans une fenêtre, page
   floutée, ✕, « Générer le PDF » (l'arbre seul : partages par domaine, dossiers ; `services/partages/arbre.py`, route
   `GET /rangement/partages/arborescence`, `ArbreCible.tsx`).

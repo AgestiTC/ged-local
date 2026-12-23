@@ -88,7 +88,7 @@ async def test_lecture_vide_puis_gabarit_par_la_route(client):
     d = (await client.get(URL)).json()
     assert d == {"partages": [], "groupes": [], "droits": [], "lecteurs": [], "releve": None,
                  "compte": {"proposee": 0, "validee": 0, "refusee": 0},
-                 "proposition": {"en_cours": None, "derniere": None}}
+                 "proposition": {"en_cours": None, "derniere": None}, "netsight": None}
     r = await client.post(f"{URL}/gabarit")
     assert r.status_code == 200
     d = r.json()
@@ -103,6 +103,17 @@ async def test_lecture_vide_puis_gabarit_par_la_route(client):
     # rejouer ne double rien
     d2 = (await client.post(f"{URL}/gabarit")).json()
     assert d2["bilan"]["partages"]["ajoutes"] == 0 and len(d2["droits"]) == len(d["droits"])
+
+
+async def test_le_lien_vers_les_conseils_netsight_suit_le_connecteur(client, db_session):
+    """Demande de Thomas du 23/12 : un lien vers les conseils d'autorisations de NetSight (fiche du site, onglet NAS,
+    panneau « Comptes et droits »). Sans connecteur : null ; avec : l'URL du site et le chemin restant, en clair."""
+    from models.netsight import NetsightConnecteur
+    assert (await client.get(URL)).json()["netsight"] is None
+    db_session.add(NetsightConnecteur(url="https://netsight.fictif", site_id=7))
+    await db_session.commit()
+    n = (await client.get(URL)).json()["netsight"]
+    assert n == {"url": "https://netsight.fictif/sites/7?onglet=nas", "chemin": "NAS › icône à côté de « NAS Synology » › Comptes et droits"}
 
 
 async def test_decision_horodatee_et_signee(client, auteur):

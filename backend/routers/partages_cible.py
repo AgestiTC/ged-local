@@ -40,6 +40,7 @@ from models.partages_cible import (
 from models.job import Job
 from services import audit, job_worker
 from services.netsight import releves
+from services.netsight import reglages as netsight_reglages
 from services.partages import arbre, gabarit, sorties, taches
 from utils.reponses_http import fichier_reponse
 
@@ -126,7 +127,22 @@ async def _tout(db: AsyncSession) -> dict:
             "lecteurs": [_lecteur(l) for l in lecteurs],
             "releve": releves.resume(dernier) if dernier else None,
             "compte": {s: sum(1 for l in lignes if l.statut == s) for s in STATUTS},
-            "proposition": await _proposition(db)}
+            "proposition": await _proposition(db),
+            "netsight": await _lien_netsight(db)}
+
+
+#: Où NetSight donne ses conseils d'autorisations : la fiche du site, onglet NAS ; le panneau « Comptes et droits »
+#: (critères D1 à D10, message rédigé pour l'administrateur) s'ouvre par l'icône à côté de « NAS Synology ».
+CHEMIN_CONSEILS_NETSIGHT = "NAS › icône à côté de « NAS Synology » › Comptes et droits"
+
+
+async def _lien_netsight(db: AsyncSession) -> dict | None:
+    """Le lien vers les conseils d'autorisations de NetSight pour ce NAS ; None tant qu'aucun connecteur n'est réglé.
+    L'onglet se demande par l'URL (`?onglet=nas`), le panneau ne se lie pas : le chemin restant est dit en clair."""
+    c = await netsight_reglages.connecteur(db)
+    if c is None:
+        return None
+    return {"url": f"{c.url}/sites/{c.site_id}?onglet=nas", "chemin": CHEMIN_CONSEILS_NETSIGHT}
 
 
 def _tache(j: Job) -> dict:

@@ -6,6 +6,16 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.373.0] — 2026-12-23 — Partages & droits : lien vers les conseils d'autorisations de NetSight
+
+### Ajouté
+- **« Conseils d'autorisations des dossiers dans NetSight »** (Rangement › Partages & droits, dans le texte d'en-tête, à
+  côté de « Comment ça marche ? ») : ouvre dans un nouvel onglet la fiche du site dans NetSight, onglet **NAS** ; le
+  panneau **Comptes et droits** (les dix critères D1 à D10 et le message rédigé pour l'administrateur) s'ouvre par
+  l'icône à côté de « NAS Synology », ce que l'info-bulle du lien rappelle. L'adresse et le site viennent du connecteur
+  réglé dans Paramètres › Intégrations › NetSight (MATO) ; sans connecteur, pas de lien. Matothèque n'écrit toujours rien
+  dans NetSight. *(Demande de Thomas du 23/12.)*
+
 ## [v1.372.0] — 2026-12-23 — Paramètres : lycostorrent et SeedMover réunis dans une seule section « Téléchargements »
 
 ### Modifié

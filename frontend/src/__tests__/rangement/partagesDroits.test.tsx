@@ -64,6 +64,7 @@ const CIBLE: CiblePartages = {
     site_nom: 'MATO', actif: true, raison: null, nb_comptes: 4, nb_groupes: 2, nb_partages: 3, nb_alertes: 1, empreinte: 'abc' },
   compte: { proposee: 8, validee: 3, refusee: 0 },
   proposition: { en_cours: null, derniere: null },
+  netsight: { url: 'https://netsight.fictif/sites/1?onglet=nas', chemin: 'NAS › icône à côté de « NAS Synology » › Comptes et droits' },
 }
 const ace = (titulaire: string, nom: string, ecriture: boolean) => ({ titulaire, nom, effet: 'allow', lecture: true, ecriture })
 const ACTUEL: ReleveDonnees = {
@@ -197,6 +198,11 @@ describe('à l’écran', () => {
     partagesApi.validerTout.mockResolvedValue({ ...CIBLE, validees: 1 })
     await monter('/rangement?onglet=partages&volet=ecarts')                   // lien direct : le volet s'ouvre
     expect(onglet('Écarts').getAttribute('aria-selected')).toBe('true')
+    // le lien vers les conseils d'autorisations de NetSight (fiche du site, onglet NAS), nouvel onglet
+    const conseils = hote.querySelector('a[href="https://netsight.fictif/sites/1?onglet=nas"]') as HTMLAnchorElement
+    expect(conseils.textContent).toContain("Conseils d'autorisations des dossiers dans NetSight")
+    expect(conseils.target).toBe('_blank')
+    expect(conseils.title).toContain('Comptes et droits')
     await act(async () => bouton('Proposer (règles + IA locale)').click())
     expect(partagesApi.proposer).toHaveBeenCalledWith(true)
     expect(toast.success).toHaveBeenCalledWith(expect.stringContaining('Proposition lancée'))
