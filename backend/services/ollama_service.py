@@ -27,7 +27,7 @@ from tenacity import retry, stop_after_attempt, wait_exponential
 
 from database import AsyncSessionLocal
 from logger import get_logger
-from services import carte_occupee, geco_secours, http_partage, ia_echecs, runtime_config
+from services import carte_occupee, geco_secours, http_partage, ia_echecs, intentions, runtime_config
 from services.ollama_contexte import (  # noqa: F401 — ré-exportés : importés depuis `ollama_service` partout
     _PRIORITE_IA,
     _USAGE_DEFAUT,
@@ -310,6 +310,10 @@ class OllamaService(EmbeddingsMixin, ModelesMixin):
             if images:
                 raise ErreurGeco("GECO ne traite que du texte : les images ne peuvent pas lui être envoyées.", 400)
             return await self._generate_geco(prompt, model, system, num_predict)
+        # Un usage confié à l'AIGUILLEUR part sous son alias `usage:<intention>` : c'est la passerelle qui
+        # choisit le modèle (services/intentions.py). Le vrai nom revient dans la réponse.
+        model = intentions.modele_envoye(model, self.base_url)
+        intentions.oublier_reponse()
         log.info("Génération Ollama", modele=model, nb_chars_prompt=len(prompt), nb_images=len(images or []))
 
         payload: dict = {"model": model, "prompt": prompt, "stream": False,
@@ -353,8 +357,9 @@ class OllamaService(EmbeddingsMixin, ModelesMixin):
             return await self._generate_geco(prompt, relais[1], system, num_predict, relais[0])
 
         texte = data.get("response", "")
-        self._signaler_rechargement(model, data)
-        log.info("Génération OK", modele=model, nb_chars_reponse=len(texte))
+        intentions.noter_reponse(data.get("model"))
+        self._signaler_rechargement(intentions.modele_repondu(model), data)
+        log.info("Génération OK", modele=intentions.modele_repondu(model), nb_chars_reponse=len(texte))
         return texte
 
     async def generate_stream(
@@ -387,6 +392,7 @@ class OllamaService(EmbeddingsMixin, ModelesMixin):
                 async for morceau in flux:
                     yield morceau
             return
+        model = intentions.modele_envoye(model, self.base_url)   # intention : la passerelle choisit
         log.info("Génération streaming Ollama", modele=model, think=think)
 
         # `keep_alive` était OUBLIÉ ici — seuls `generate()` et les embeddings le passaient. Le
@@ -468,6 +474,7 @@ class OllamaService(EmbeddingsMixin, ModelesMixin):
                 async for morceau in flux:
                     yield morceau
             return
+        model = intentions.modele_envoye(model, self.base_url)   # intention : la passerelle choisit
         log.info("Chat streaming Ollama", modele=model, nb_messages=len(messages))
         payload: dict = {"model": model, "messages": messages, "stream": True,
                          "keep_alive": self._keep_alive_for(model)}

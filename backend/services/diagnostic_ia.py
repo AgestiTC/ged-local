@@ -362,6 +362,10 @@ def analyser(faits: dict, usages: dict[str, str], vram_go: float, modele_epingle
     modeles: list[dict] = faits.get("modeles", [])
     par_nom = {m["nom"]: m for m in modeles}
     est_epingle = _epingle_de(modele_epingle)
+    # Un usage confié à l'AIGUILLEUR (`usage:<intention>`) n'a pas de modèle connu d'ici : aucune règle
+    # ne peut en juger (ni « absent », ni « inadapté »). Il reste affiché dans la liste des usages.
+    from services.intentions import est_intention
+    usages = {u: n for u, n in usages.items() if not est_intention(n)}
 
     # Ordre d'ajout 1 → 8 : le tri final est STABLE, il départage les constats de même niveau.
     constats: list[Constat] = _regle_usages_absents(usages, par_nom, modeles)

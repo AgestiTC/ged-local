@@ -617,6 +617,12 @@ async def model_candidates(usage: str) -> list[str]:
         primaires = [modele_embeddings()]
     else:
         primaires = [model_for(usage)]
+        # Usage confié à l'AIGUILLEUR (`usage:<x>`) : lui seul choisit. Pas de repli « même famille » —
+        # charger d'ici un autre modèle évincerait celui que la passerelle garde en mémoire pour tous
+        # (constaté le 23/12/2026 : un repli sur llama3.1 a délogé ministral-3:14b, puis bloqué sa file).
+        from services.intentions import est_intention
+        if est_intention(primaires[0]):
+            return primaires
 
     try:
         installes = await OllamaService().list_models_detailed()

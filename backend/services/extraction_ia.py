@@ -20,6 +20,7 @@ from services import (
     classement_echecs,
     corrections,
     ia_echecs,
+    intentions,
     prompts,
     regles_classement,
 )
@@ -155,7 +156,8 @@ class EnrichissementMixin:
                         await ia_echecs.noter(cand, "enrichissement", nature="inexploitable",
                                               message=f"réponse sans catégorie : {reponse[:200]}")
                         continue
-                    data, modele, reponse_ok = candidat_data, cand, True
+                    # Usage confié à l'AIGUILLEUR : la fiche porte le modèle qui a VRAIMENT répondu.
+                    data, modele, reponse_ok = candidat_data, intentions.modele_repondu(cand), True
                     break
                 except json.JSONDecodeError as e:
                     log.warning("Réponse LLM non-JSON", doc_id=str(doc.id), modele=cand, tentative=tentative, erreur=str(e))

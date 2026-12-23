@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from database import get_db
 from logger import get_logger
-from services import modeles_externes, runtime_config
+from services import intentions, modeles_externes, runtime_config
 from services.ollama_service import OllamaService, avec_usage  # usage IA déclaré (prompts A3b)
 from utils.erreurs import motif
 
@@ -166,6 +166,8 @@ async def list_models(
             "defaut": runtime_config.effective("default_model"),
             "par_usage": {u: runtime_config.model_for(u)
                           for u in ("rapport", "chat", "enrichissement", "vision", "embeddings")},
+            # Intentions que l'AIGUILLEUR sait router : un usage peut lui être confié (Paramètres).
+            "intentions": (await intentions.publiees() or []) if intentions.vers_passerelle() else [],
         }
     except HTTPException:
         raise
