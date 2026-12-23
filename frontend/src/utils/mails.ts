@@ -96,7 +96,7 @@ export const CHOIX_CATEGORIES: { code: string; label: string }[] = Object.entrie
   .sort((a, b) => a.label.localeCompare(b.label, 'fr'))
 
 /** Statut à AFFICHER (M4) : celui posé à la main, sinon celui proposé, marqué comme tel. */
-export function statutAffiche(m: { statut: StatutMail | null; statut_propose?: 'a_traiter' | 'a_repondre' | null }):
+export function statutAffiche(m: { statut: StatutMail | null; statut_propose?: StatutMail | null }):
   { statut: StatutMail; propose: boolean } | null {
   if (m.statut) return { statut: m.statut, propose: false }
   if (m.statut_propose) return { statut: m.statut_propose, propose: true }
@@ -112,6 +112,7 @@ export const ACTIONS_MAIL: Record<string, string> = {
 export const ETATS_SUITE: Record<string, { label: string; cls: string }> = {
   prevue: { label: 'prévue', cls: 'bg-sky-100 text-sky-800' },
   a_decider: { label: 'à décider', cls: 'bg-amber-100 text-amber-800' },
+  en_cours: { label: 'en cours', cls: 'bg-violet-100 text-violet-800' },
   faite: { label: 'faite', cls: 'bg-emerald-100 text-emerald-800' },
   annulee: { label: 'annulée', cls: 'bg-gray-100 text-gray-600' },
 }

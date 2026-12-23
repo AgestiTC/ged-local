@@ -3692,6 +3692,9 @@ export const mailApi = {
   reproposerPiece: (id: string) =>
     apiClient.post<{ piece_id: string; job_id: string | null; deja_en_file: boolean }>(
       `/mail/pieces/${id}/proposer`).then(r => r.data),
+  /** Traitement automatique (étape 2) : défaire une suite faite (statut proposé d'avant ; pièce en quarantaine,
+   *  fiche retirée), ou « ne rien faire » d'une suite encore prévue. */
+  annulerSuite: (id: string) => apiClient.post<MailSuiteAction>(`/mail/actions/${id}/annuler`).then(r => r.data),
 }
 
 export type MailPieceStatut = 'a_proposer' | 'a_ranger' | 'en_cours' | 'range' | 'ignore' | 'refuse'
@@ -3803,7 +3806,8 @@ export interface MailSuiteAction {
   cible: string | null
   raison: string | null
   confiance: number | null
-  etat: 'prevue' | 'a_decider' | 'faite' | 'annulee'
+  /** `en_cours` : le rangement de la pièce est en file (étape 2) ; `faite` : annulable. */
+  etat: 'prevue' | 'a_decider' | 'en_cours' | 'faite' | 'annulee'
   /** `a_blanc` : montrée, jamais faite (mode global, catégorie fermée ou boîte non ouverte) ; `actif` : sera faite. */
   mode: 'a_blanc' | 'actif'
   faite_le: string | null
@@ -3837,7 +3841,7 @@ export interface MailResume {
   /** Qui a posé la catégorie (M4) : `regle`, `ia` (IA locale), `utilisateur` (figé), `ia_echec`. */
   categorie_par?: 'regle' | 'ia' | 'utilisateur' | 'ia_echec' | null
   /** Statut PROPOSÉ par une règle ou l'IA locale (M4), distinct du statut posé à la main. */
-  statut_propose?: 'a_traiter' | 'a_repondre' | null
+  statut_propose?: 'a_traiter' | 'a_repondre' | 'traite' | null
   desinscription?: boolean
   /** Indésirables (M2) : dossier d'origine (`INBOX` ou `Spam` du fournisseur), verdict, qui l'a rendu, pourquoi. */
   dossier?: string

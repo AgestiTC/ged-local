@@ -1,15 +1,27 @@
 /**
- * Suite prévue d'un mail (plan mails-traitement-automatique, étape 1) : ce que Matothèque ferait seule d'après
- * la catégorie et le statut proposé, pourquoi, et l'état de chaque action. À l'étape 1 tout est « à blanc » :
- * la ligne montre, rien n'est fait. Une action « à décider » (confiance sous le seuil, cas nouveau) attend
- * la personne ; les boutons « Faire quand même » / « Ne rien faire » arrivent à l'étape 5.
+ * Suite prévue d'un mail (plan mails-traitement-automatique, étapes 1 et 2) : ce que Matothèque ferait — ou a fait —
+ * d'après la catégorie et le statut proposé, pourquoi, et l'état de chaque action. À blanc, la ligne montre, rien
+ * n'est fait. En mode actif, les actions sans risque (« marquer traité », pièce jointe d'un expéditeur déjà validé)
+ * sont FAITES et chacune porte un bouton « Annuler » qui remet tout en place. Une action « à décider » attend la
+ * personne ; les boutons « Faire quand même » / « Ne rien faire » arrivent à l'étape 5.
  */
-import { Wand2 } from 'lucide-react'
+import { Undo2, Wand2 } from 'lucide-react'
 import { clsx } from 'clsx'
-import type { MailResume } from '../../api'
-import { ACTIONS_MAIL, ETATS_SUITE } from '../../utils/mails'
+import type { MailResume, MailSuiteAction } from '../../api'
+import { ACTIONS_MAIL, ETATS_SUITE, dateCourte } from '../../utils/mails'
 
-export default function SuitePrevue({ m, mode }: { m: MailResume; mode?: 'eteint' | 'a_blanc' | 'actif' }) {
+/** Ce que défait « Annuler », dit avant le clic. */
+export function explicationAnnuler(s: MailSuiteAction): string {
+  if (s.action === 'ranger_piece') return 'Remet la pièce « à ranger » : le fichier écrit part en quarantaine (DOUBLON-MATOTEQUE), sa fiche est retirée.'
+  if (s.action === 'marquer_traite') return 'Le statut proposé redevient ce qu\'il était avant.'
+  return 'Annule cette suite.'
+}
+
+export default function SuitePrevue({ m, mode, onAnnuler }: {
+  m: MailResume; mode?: 'eteint' | 'a_blanc' | 'actif'
+  /** Étape 2 : défaire une suite faite. Sans lui, pas de bouton. */
+  onAnnuler?: (s: MailSuiteAction) => void
+}) {
   const suite = m.suite ?? []
   if (!suite.length || m.indesirable) return null
   const aBlanc = mode !== 'actif' || suite.every(s => s.mode === 'a_blanc')
@@ -31,6 +43,13 @@ export default function SuitePrevue({ m, mode }: { m: MailResume; mode?: 'eteint
               {s.raison && <span className="text-violet-800/80">({s.raison})</span>}
               {s.confiance != null && s.etat === 'a_decider' && (
                 <span className="text-[11px] text-violet-700" title="Confiance du tri ou de la proposition">confiance {Math.round(s.confiance * 100)} %</span>
+              )}
+              {s.etat === 'faite' && s.faite_le && <span className="text-[11px] text-violet-700">le {dateCourte(s.faite_le)}</span>}
+              {s.etat === 'faite' && onAnnuler && (
+                <button type="button" onClick={() => onAnnuler(s)} title={explicationAnnuler(s)}
+                  className="inline-flex items-center gap-1 text-[11px] text-violet-800 underline underline-offset-2 hover:text-violet-950">
+                  <Undo2 size={11} /> Annuler
+                </button>
               )}
             </li>
           )

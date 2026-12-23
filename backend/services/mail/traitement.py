@@ -35,7 +35,7 @@ log = get_logger(__name__)
 
 TYPE_JOB = "mail_traitement"
 MODES = ("eteint", "a_blanc", "actif")
-ETATS = ("prevue", "a_decider", "faite", "annulee")
+ETATS = ("prevue", "a_decider", "en_cours", "faite", "annulee")
 
 #: Libellés des actions (codes partagés avec le frontend, utils/mails.ts).
 ACTIONS: dict[str, str] = {
@@ -191,13 +191,15 @@ def candidats(MailMessage):
 
 async def calculer(compte_id) -> dict:
     """
-    Écrit les suites prévues manquantes des mails d'une boîte (au plus LOT_MAX, les plus récents d'abord).
-    Rejouable : une suite déjà écrite (même mail, action, cible) n'est jamais réécrite — ni une annulée.
-    N'EXÉCUTE RIEN (étape 1).
+    Écrit les suites prévues manquantes des mails d'une boîte (au plus LOT_MAX, les plus récents d'abord), puis
+    FAIT celles qui sont `prevue` et `actif` parmi les actions sans risque (étape 2 : `execution.EXECUTABLES`).
+    Rejouable : une suite déjà écrite (même mail, action, cible) n'est jamais réécrite — ni une annulée — et une
+    suite faite n'est jamais refaite. Le mode des lignes encore ouvertes suit les réglages du moment.
     """
     from sqlalchemy import select
 
     from models.mail import MailAction, MailCompte, MailMessage, MailPiece
+    from services.mail import execution
 
     r = reglages()
     if r["mode"] == "eteint":
@@ -206,33 +208,69 @@ async def calculer(compte_id) -> dict:
         c = await db.get(MailCompte, compte_id)
         if c is None:
             return {"ignore": True}
+        await _annuler_posees_a_la_main(db, compte_id)
         lot = (await db.execute(select(MailMessage).where(MailMessage.compte_id == compte_id, candidats(MailMessage))
                                 .order_by(MailMessage.date.desc().nullslast()).limit(LOT_MAX))).scalars().all()
         if not lot:
+            await db.commit()
             return {"examines": 0, "ecrites": 0}
         ids = [m.id for m in lot]
-        pieces_par_mail: dict = {}
-        for p in (await db.execute(select(MailPiece).where(MailPiece.mail_id.in_(ids)))).scalars().all():
-            pieces_par_mail.setdefault(p.mail_id, []).append(p)
-        deja = {(a.mail_id, a.action, a.cible) for a in
-                (await db.execute(select(MailAction).where(MailAction.mail_id.in_(ids)))).scalars().all()}
-        bilan = {"examines": len(lot), "ecrites": 0, "a_decider": 0, "mode": r["mode"]}
-        for m in lot:
-            mode = mode_effectif(r["mode"], m.categorie, r["categories"], bool(c.traitement_auto))
-            for s in suite_prevue(m.categorie, m.statut_propose, pieces_par_mail.get(m.id), confiance_du_tri(m.categorie_par),
-                                  seuil=r["seuil"]):
-                if (m.id, s["action"], s["cible"]) in deja:
-                    continue
-                db.add(MailAction(compte_id=compte_id, mail_id=m.id, action=s["action"], cible=s["cible"],
-                                  raison=s["raison"], confiance=s["confiance"], etat=s["etat"], mode=mode,
-                                  categorie=m.categorie, objet=m.objet, expediteur=m.expediteur))
-                deja.add((m.id, s["action"], s["cible"]))
-                bilan["ecrites"] += 1
-                bilan["a_decider"] += int(s["etat"] == "a_decider")
+        pieces = (await db.execute(select(MailPiece).where(MailPiece.mail_id.in_(ids)))).scalars().all()
+        actions = list((await db.execute(select(MailAction).where(MailAction.mail_id.in_(ids)))).scalars().all())
+        bilan = {"examines": len(lot), "mode": r["mode"], **_ecrire_suites(db, c, lot, pieces, actions, r)}
+        await db.flush()
+        fait = await execution.executer_lot(db, c, actions, {m.id: m for m in lot}, {str(p.id): p for p in pieces})
+        bilan["executees"] = fait["executees"]
+        bilan["a_decider"] += fait["a_decider"]
         await db.commit()
-        if bilan["ecrites"]:
-            log.info("Suites prévues écrites", compte=str(compte_id), **{k: v for k, v in bilan.items() if k != "mode"})
+        if bilan["ecrites"] or bilan["executees"]:
+            log.info("Suites des mails calculées", compte=str(compte_id), **{k: v for k, v in bilan.items() if k != "mode"})
         return bilan
+
+
+def _ecrire_suites(db, c, lot, pieces, actions: list, r: dict) -> dict:
+    """Ajoute à `actions` (et à la session) les suites manquantes ; remet le mode des lignes ouvertes."""
+    from models.mail import MailAction
+    pieces_par_mail: dict = {}
+    for p in pieces:
+        pieces_par_mail.setdefault(p.mail_id, []).append(p)
+    deja = {(a.mail_id, a.action, a.cible) for a in actions}
+    bilan = {"ecrites": 0, "a_decider": 0}
+    for m in lot:
+        mode = mode_effectif(r["mode"], m.categorie, r["categories"], bool(c.traitement_auto))
+        for a in actions:
+            if a.mail_id == m.id and a.etat in ("prevue", "a_decider"):
+                a.mode = mode
+        for s in suite_prevue(m.categorie, m.statut_propose, pieces_par_mail.get(m.id), confiance_du_tri(m.categorie_par),
+                              seuil=r["seuil"]):
+            if (m.id, s["action"], s["cible"]) in deja:
+                continue
+            a = MailAction(compte_id=c.id, mail_id=m.id, action=s["action"], cible=s["cible"], raison=s["raison"],
+                           confiance=s["confiance"], etat=s["etat"], mode=mode, categorie=m.categorie, objet=m.objet,
+                           expediteur=m.expediteur)
+            db.add(a)
+            actions.append(a)
+            deja.add((m.id, s["action"], s["cible"]))
+            bilan["ecrites"] += 1
+            bilan["a_decider"] += int(s["etat"] == "a_decider")
+    return bilan
+
+
+async def _annuler_posees_a_la_main(db, compte_id) -> int:
+    """Un mail dont la personne a posé le statut n'est JAMAIS retraité : ses suites encore ouvertes sont annulées."""
+    from datetime import datetime, timezone
+
+    from sqlalchemy import func, select, update
+
+    from models.mail import MailAction, MailMessage
+    from services.mail.execution import MOTIF_MAIN
+    posees = select(MailMessage.id).where(MailMessage.compte_id == compte_id, MailMessage.statut.is_not(None))
+    res = await db.execute(update(MailAction).where(
+        MailAction.compte_id == compte_id, MailAction.etat.in_(("prevue", "a_decider")), MailAction.mail_id.in_(posees))
+        .values(etat="annulee", annulee_le=datetime.now(tz=timezone.utc),
+                raison=func.coalesce(MailAction.raison, "") + f" — {MOTIF_MAIN}")
+        .execution_options(synchronize_session=False))
+    return res.rowcount or 0
 
 
 # ─── Lecture pour l'écran ─────────────────────────────────────────────────────────────────────────
