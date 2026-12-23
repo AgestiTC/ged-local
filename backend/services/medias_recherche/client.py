@@ -109,7 +109,7 @@ class ClientLyco:
     async def __aenter__(self) -> ClientLyco:
         if not cle_lisible(self._cle):
             raise CleRefusee("Clé d'API de lycostorrent absente ou illisible : ressaisis-la dans "
-                             "Paramètres › Intégrations › Recherche de médias.")
+                             "Paramètres › Intégrations › Téléchargements (partie lycostorrent).")
         ip = await verifier_adresse(self._url)
         u = httpx.URL(self._url)
         # En http, on vise l'IP VÉRIFIÉE : le nom n'est pas résolu une seconde fois.

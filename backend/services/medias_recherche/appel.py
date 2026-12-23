@@ -18,7 +18,7 @@ from services.medias_recherche import client, possession, reglages
 
 log = get_logger(__name__)
 
-PAS_REGLE = "Règle d'abord lycostorrent dans Paramètres › Intégrations › Recherche de médias."
+PAS_REGLE = "Règle d'abord lycostorrent dans Paramètres › Intégrations › Téléchargements."
 IdSimple = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_\-][A-Za-z0-9_.\-]{0,49}$")]   # tracker, client ou module : jamais « . » ni « .. »
 
 

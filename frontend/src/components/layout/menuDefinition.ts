@@ -9,7 +9,7 @@
  */
 import {
   BookOpen, BookText, BookUser, Boxes, CalendarDays, CheckSquare, Copy, Download, FolderOpen, HardDrive, Layers,
-  LayoutGrid, Library, Link2, Mail, Mic, Notebook, PenSquare, ScanLine, ScrollText, Settings, Tablet, Upload, Wrench,
+  LayoutGrid, Library, Link2, Mail, Mic, Notebook, PenSquare, ScanLine, ScrollText, Search, Settings, Tablet, Upload, Wrench,
   type LucideIcon,
 } from 'lucide-react'
 import { themeParId } from '../../utils/themes'
@@ -77,6 +77,12 @@ export const MENU: readonly GroupeMenu[] = [
   { id: 'personnel', ...theme('personnel'), entrees: [
     { id: 'dossiers', to: '/dossiers', label: 'Dossiers', Icon: Notebook, adulte: true },
   ] },
+  // Groupe à part (demande du 23/12) : sous Intégrations, on ne trouvait pas où chercher un média.
+  // Une seule page derrière les deux entrées : /medias l'ouvre sur lycostorrent, /telechargements sur SeedMover.
+  { id: 'telechargements', libelle: 'Téléchargements', Icon: Download, entrees: [
+    { id: 'medias', to: '/medias', label: 'Chercher un média — lycostorrent', Icon: Search, admin: true },
+    { id: 'telechargements', to: '/telechargements', label: 'Transferts — SeedMover', Icon: Download, admin: true },
+  ] },
   { id: 'integrations', ...theme('integrations'), entrees: [
     // Sans BookStack, seule « Réception des docs » subsiste : elle ne dépend pas du wiki pour recevoir.
     { id: 'wiki', to: '/wiki/livres', label: 'Wiki', Icon: BookOpen, sousEntrees: [
@@ -86,7 +92,6 @@ export const MENU: readonly GroupeMenu[] = [
         titre: 'Docs déposées par les applications : publication dans le wiki, versions' },
     ] },
     { id: 'huggingface', to: '/huggingface', label: 'HuggingFace', Icon: Boxes, admin: true, condition: 'huggingface' },
-    { id: 'telechargements', to: '/telechargements', label: 'Téléchargements', Icon: Download, admin: true },
   ] },
   { id: 'administration', libelle: 'Administration', Icon: Wrench, entrees: [
     // Ouverte au rôle utilisateur : la page porte l'aide à la déclaration (décision v1.147.0, MLB y accède).

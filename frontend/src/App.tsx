@@ -153,6 +153,14 @@ export default function App() {
               </Suspense>
             </ErrorBoundary>
           } />
+          {/* Même page, ouverte sur lycostorrent (menu Téléchargements › Chercher un média). */}
+          <Route path="medias" element={
+            <ErrorBoundary>
+              <Suspense fallback={<PageLoader />}>
+                <TelechargementsPage />
+              </Suspense>
+            </ErrorBoundary>
+          } />
           <Route path="doublons" element={
             <ErrorBoundary>
               <Suspense fallback={<PageLoader />}>

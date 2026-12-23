@@ -36,12 +36,13 @@ describe('menu ↔ routes', () => {
 
   it('suit le menu cible : groupes et ordre', () => {
     const tout = { admin: true, bookstack: true, huggingface: true, pageAdmin: true }
-    expect(MENU.map(g => g.id)).toEqual(['creer', 'documents', 'communication', 'personnel', 'integrations', 'administration'])
+    expect(MENU.map(g => g.id)).toEqual(['creer', 'documents', 'communication', 'personnel', 'telechargements', 'integrations', 'administration'])
     const noms = (id: string) => entreesVisibles(MENU.find(g => g.id === id)!, tout).map(e => e.label)
     expect(noms('documents')).toEqual(['GED', 'Scans', 'REMARKABLE', 'PLAUD', 'Regroupements', 'Liens', 'Doublons', 'Rangement'])
     expect(noms('communication')).toEqual(['Mails', 'Agenda', 'Tâches', 'Contacts'])
     expect(noms('personnel')).toEqual(['Dossiers'])
-    expect(noms('integrations')).toEqual(['Wiki', 'HuggingFace', 'Téléchargements'])
+    expect(noms('telechargements')).toEqual(['Chercher un média — lycostorrent', 'Transferts — SeedMover'])
+    expect(noms('integrations')).toEqual(['Wiki', 'HuggingFace'])
     expect(noms('administration')).toEqual(['Administration', 'Journaux', 'Paramètres'])
   })
 
@@ -66,7 +67,7 @@ describe('menu ↔ routes', () => {
   it('un utilisateur ne voit ni Doublons, ni Rangement, ni Journaux, ni Paramètres', () => {
     const vus = MENU.flatMap(g => entreesVisibles(g, { admin: false, bookstack: true, huggingface: true, pageAdmin: true }))
       .map(e => e.label)
-    for (const interdit of ['Doublons', 'Rangement', 'Journaux', 'Paramètres', 'HuggingFace']) {
+    for (const interdit of ['Doublons', 'Rangement', 'Journaux', 'Paramètres', 'HuggingFace', 'Chercher un média — lycostorrent', 'Transferts — SeedMover']) {
       expect(vus).not.toContain(interdit)
     }
     // La page Administration reste ouverte : elle porte l'aide à la déclaration (décision v1.147.0).
@@ -81,7 +82,7 @@ describe('menu ↔ routes', () => {
 
 describe('CHEMINS_ADMIN', () => {
   it('= exactement les pages réservées du menu (+ redirections exclues)', () => {
-    expect([...CHEMINS_ADMIN].sort()).toEqual(['/doublons', '/huggingface', '/logs', '/plaud', '/rangement', '/remarkable', '/settings', '/telechargements'])
+    expect([...CHEMINS_ADMIN].sort()).toEqual(['/doublons', '/huggingface', '/logs', '/medias', '/plaud', '/rangement', '/remarkable', '/settings', '/telechargements'])
   })
 
   it('toute entrée marquée admin est gardée, et inversement', () => {
