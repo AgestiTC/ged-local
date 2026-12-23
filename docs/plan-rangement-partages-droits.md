@@ -1,7 +1,7 @@
 # Plan — Rangement : arborescence cible, lecteurs réseau et droits par groupe (avec NetSight MATO)
 
 > **État :** plan écrit le 21/12/2026 ; **D1 à D8 validées par Thomas le 21/12** ; **étape 1 livrée** (NetSight v0.4.217,
-> en prod) ; **étapes 2 à 5 en prod** (Matothèque v1.358.0, v1.360.0, v1.362.0, v1.364.0) ; **étape 6 en prod** (v1.365.0) ; **étape 7 faite le 22/12** (aide BookStack, docs), sauf la recette réelle qui attend la clé NetSight de Thomas.
+> en prod) ; **étapes 2 à 5 en prod** (Matothèque v1.358.0, v1.360.0, v1.362.0, v1.364.0) ; **étape 6 en prod** (v1.365.0) ; **étape 7 faite le 22/12** (aide BookStack, docs ; recette sur les vraies données du NAS en pile jetable : 76 gestes), sauf la **recette en prod**, par Thomas dans l'interface — au 23/12, NetSight prod n'a toujours pas de clé Matothèque.
 > ROADMAP : § 4 Rangement, item « Partages & droits ».
 
 > *Origine (21/12/2026)*, Thomas : « dans RANGEMENT l'IA me suggère une arborescence et les lecteurs
@@ -237,9 +237,17 @@ Rien n'est appliqué par Matothèque : la sortie est une **feuille de route DSM*
   `docs/aide/rangement-partages.md` **publiée dans BookStack** (livre *Matothèque*, chapitre *Utilisation*, titre exact
   « Rangement › Partages & droits », retrouvée par le lien « Comment ça marche ? » de l'onglet) ; `docs/api.md`, CHANGELOG,
   ROADMAP (§ 4, renvoi § 2) et `plan-reorganisation-nas-mato.md` (« la cible vit désormais dans Rangement ») à jour.
-  **Reste, et ne dépend pas du code** : la recette en prod avec un **vrai relevé**, qui attend la clé générée par Thomas
-  dans NetSight (étape 1 côté proxy) — en prod au 22/12, aucun relevé et aucune cible ; et, côté NetSight, une route pour
-  **charger** la référence produite (D5), à ouvrir dans ce dépôt-là.
+  **Recette sur les VRAIES données du NAS faite le 22/12** (pile jetable, pas la prod) : relevé réel de MATOHOME produit
+  depuis la base de NetSight prod (18 comptes, 10 groupes, 20 partages, 7 alertes) déposé par « Déposer un relevé JSON »,
+  gabarit (19 partages, 2 dossiers, 8 groupes, 28 droits, 8 lecteurs), règles seules (1 partage + 4 droits « R2 everyone »
+  sur Associations, docker, surveillance), tout validé → **76 gestes en 11 phases**, PDF valide, référence NetSight
+  (16 partages / 17 groupes / 18 comptes), script `net use` de Tom. À regarder au moment de décider : la phase 8 retire
+  aussi `svc-ged` et `svc-rangement` de la racine de `homes` (le gabarit ne les cite pas sur homes).
+  **Reste, et ne dépend pas du code** : la recette **en prod**, par Thomas dans l'interface — les routes `/api/rangement/*`
+  et `/api/netsight/*` sont fermées aux automates (décision d'architecture n° 1), un agent ne peut donc pas la faire à sa
+  place. Au 23/12 au matin : **aucune clé** côté NetSight prod (`192.168.42.83:8095`, la clé n'y est conservée qu'en
+  empreinte : à générer LÀ, puis à coller aussitôt dans Matothèque), connecteur vide, aucun relevé, aucune cible en prod.
+  Et, côté NetSight, une route pour **charger** la référence produite (D5), à ouvrir dans ce dépôt-là.
 
 ## Risques
 
