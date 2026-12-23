@@ -16,7 +16,7 @@ import { ConfirmationSortieInternet } from '../common/ConfirmationSortieInternet
 import Modale from '../common/Modale'
 import { ListeTorrents } from './TorrentsMedias'
 
-const REGLAGE = '/settings?section=set-medias'
+const REGLAGE = '/settings?section=set-telechargements'
 
 export interface SuiviDecouvrir {
   /** Titres dont la fiche a déjà été confirmée (clé `type:tmdb_id`). */

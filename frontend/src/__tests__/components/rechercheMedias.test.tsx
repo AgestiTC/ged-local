@@ -53,7 +53,7 @@ describe('recherche de médias', () => {
   it('non réglé : renvoie vers les Paramètres', async () => {
     api.trackers.mockRejectedValue({ status: 409, detail: "Règle d'abord lycostorrent" })
     await rendre()
-    expect(hote.querySelector('a[href="/settings?section=set-medias"]')).not.toBeNull()
+    expect(hote.querySelector('a[href="/settings?section=set-telechargements"]')).not.toBeNull()
   })
 
   it('jamais de catégorie Adulte, et les trackers sont proposés', async () => {

@@ -12,7 +12,7 @@ import { mediasApi, type GroupeNouveautes, type LectureNouveautes, type TorrentC
 import { BadgePlex, BoiteErreur, EnvoiClient, NotePlex, useChargement, useEnvois, type Envois, type ResultatEnvoi } from './EnvoiClient'
 import { ListeTorrents } from './TorrentsMedias'
 
-const REGLAGE = '/settings?section=set-medias'
+const REGLAGE = '/settings?section=set-telechargements'
 /** Clé stable d'un groupe : elle ne change pas quand la liste se relit ou se réordonne. */
 const cleGroupe = (g: GroupeNouveautes) => `${g.media_type ?? ''}:${g.tmdb_id ?? g.titre}:${g.annee ?? ''}`
 

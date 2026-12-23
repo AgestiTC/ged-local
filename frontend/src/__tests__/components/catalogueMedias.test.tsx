@@ -104,7 +104,7 @@ describe('Nouveautés', () => {
   it('non réglé : renvoie vers les Paramètres', async () => {
     api.modules.mockRejectedValue({ response: { status: 409 }, detail: 'Règle' })
     await rendre(<Nouveautes />)
-    expect(hote.querySelector('a[href="/settings?section=set-medias"]')).not.toBeNull()
+    expect(hote.querySelector('a[href="/settings?section=set-telechargements"]')).not.toBeNull()
   })
 
   it('lit le premier module SANS confirmation Internet, avec badge Plex et trackers en erreur', async () => {
@@ -275,7 +275,7 @@ describe('Veille', () => {
   it('non réglé : renvoie vers les Paramètres', async () => {
     api.veilles.mockRejectedValue({ response: { status: 409 } })
     await rendre(<VeilleMedias />)
-    expect(hote.querySelector('a[href="/settings?section=set-medias"]')).not.toBeNull()
+    expect(hote.querySelector('a[href="/settings?section=set-telechargements"]')).not.toBeNull()
   })
 
   it('liste les veilles et propositions ; « Déjà envoyée » ; lien Ouvrir lycostorrent vers /veille/', async () => {

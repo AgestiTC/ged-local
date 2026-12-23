@@ -50,6 +50,9 @@ import AProposSection from '../components/settings/AProposSection'
 // section DOIT porter un thème. Dans un thème, l'ordre de ce tableau est l'ordre des cartes.
 // `mots` = mots-clés supplémentaires pour la recherche de section (sujets traités DANS la
 // section mais absents de son titre — ex. Drive/Dropbox, repliés sous « Sources & indexation »).
+/** Anciens identifiants de section, encore dans des favoris ou des pages d'aide : ils ouvrent la section qui les a absorbés. */
+const ANCIENNES_SECTIONS: Record<string, string> = { 'set-medias': 'set-telechargements' }
+
 const SETTINGS_SECTIONS: { id: string; groupe: ThemeParametres; title: string; Icon: LucideIcon; color: string; defaultOpen?: boolean; mots?: string }[] = [
   { id: 'set-sources', groupe: 'documents',     title: 'Sources & indexation',             Icon: Database,      color: 'text-blue-600',   defaultOpen: true,
     mots: 'connecteurs cloud google drive dropbox oauth nas smb partage import dossiers indexés scanner scan escl profil boîte à scans canon brother' },
@@ -71,10 +74,9 @@ const SETTINGS_SECTIONS: { id: string; groupe: ThemeParametres; title: string; I
     mots: 'tablette note manuscrite carnet ssh wifi synchroniser transcription écriture' },
   { id: 'set-plaud', groupe: 'integrations',       title: 'PLAUD — enregistrements',          Icon: Mic,           color: 'text-rose-600',
     mots: 'openplaud réunion enregistreur dictaphone transcription audio clé api synchroniser' },
-  { id: 'set-telechargements', groupe: 'integrations', title: 'Téléchargements — SeedMover',  Icon: Download,      color: 'text-indigo-600',
-    mots: 'seedmover seedbox transfert torrent nas file compte mot de passe' },
-  { id: 'set-medias', groupe: 'integrations', title: 'Recherche de médias — lycostorrent', Icon: Search,   color: 'text-indigo-600',
-    mots: 'lycostorrent lyco torrent indexeur tracker recherche film série musique clé api plex possédé' },
+  // Une seule section pour les deux applis du téléchargement (demande du 23/12) : on cherche avec lycostorrent, SeedMover rapatrie.
+  { id: 'set-telechargements', groupe: 'integrations', title: 'Téléchargements — lycostorrent et SeedMover', Icon: Download, color: 'text-indigo-600',
+    mots: 'seedmover seedbox transfert torrent nas file compte mot de passe jeton lycostorrent lyco indexeur tracker recherche de médias film série musique clé api plex possédé' },
   { id: 'set-photos', groupe: 'integrations', title: 'Synology Photos — lien', Icon: Images, color: 'text-emerald-600',
     mots: 'synology photos images album nas lien adresse dsm' },
   { id: 'set-netsight', groupe: 'integrations', title: 'NetSight (MATO) — comptes et droits du NAS', Icon: Network, color: 'text-cyan-600',
@@ -120,7 +122,8 @@ export default function SettingsPage() {
   // est ignoré plutôt que d'ouvrir une section vide.
   const [active, setActive] = useState<string | null>(() => {
     const demandee = new URLSearchParams(window.location.search).get('section')
-    return demandee && SETTINGS_SECTIONS.some(s => s.id === demandee) ? demandee : null
+    const id = ANCIENNES_SECTIONS[demandee ?? ''] ?? demandee
+    return id && SETTINGS_SECTIONS.some(s => s.id === id) ? id : null
   })
   const [openMap, setOpenMap] = useState<Record<string, boolean>>(() => {
     const m: Record<string, boolean> = {}
@@ -274,12 +277,18 @@ export default function SettingsPage() {
         {active === 'set-plaud' && <div className="pt-1"><PlaudReglages /></div>}
       </CollapsibleSection>
 
-      <CollapsibleSection {...secProps('set-telechargements')} id="set-telechargements" icon={<Download size={16} className="text-indigo-600" />} title="Téléchargements — SeedMover">
-        {active === 'set-telechargements' && <div className="pt-1"><TelechargementsReglages /></div>}
-      </CollapsibleSection>
-
-      <CollapsibleSection {...secProps('set-medias')} id="set-medias" icon={<Search size={16} className="text-indigo-600" />} title="Recherche de médias — lycostorrent">
-        {active === 'set-medias' && <div className="pt-1"><MediasReglages /></div>}
+      <CollapsibleSection {...secProps('set-telechargements')} id="set-telechargements" icon={<Download size={16} className="text-indigo-600" />} title="Téléchargements — lycostorrent et SeedMover">
+        {active === 'set-telechargements' && (
+          <div className="pt-1 space-y-6">
+            <section aria-labelledby="regl-lyco">
+              <h3 id="regl-lyco" className="text-sm font-semibold text-gray-800 flex items-center gap-2 mb-2"><Search size={14} className="text-indigo-600" aria-hidden /> lycostorrent — recherche de médias</h3>
+              <MediasReglages />
+            </section>
+            <section aria-labelledby="regl-seedmover" className="pt-5 border-t border-gray-200">
+              <h3 id="regl-seedmover" className="text-sm font-semibold text-gray-800 flex items-center gap-2 mb-2"><Download size={14} className="text-indigo-600" aria-hidden /> SeedMover — transferts de la seedbox vers le NAS</h3>
+              <TelechargementsReglages />
+            </section>
+          </div>)}
       </CollapsibleSection>
 
       <CollapsibleSection {...secProps('set-photos')} id="set-photos" icon={<Images size={16} className="text-emerald-600" />} title="Synology Photos — lien">
