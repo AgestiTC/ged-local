@@ -245,8 +245,12 @@ Rien n'est appliqué par Matothèque : la sortie est une **feuille de route DSM*
   aussi `svc-ged` et `svc-rangement` de la racine de `homes` (le gabarit ne les cite pas sur homes).
   **Reste, et ne dépend pas du code** : la recette **en prod**, par Thomas dans l'interface — les routes `/api/rangement/*`
   et `/api/netsight/*` sont fermées aux automates (décision d'architecture n° 1), un agent ne peut donc pas la faire à sa
-  place. Au 23/12 au matin : **aucune clé** côté NetSight prod (`192.168.42.83:8095`, la clé n'y est conservée qu'en
-  empreinte : à générer LÀ, puis à coller aussitôt dans Matothèque), connecteur vide, aucun relevé, aucune cible en prod.
+  place. **Commencée le 23/12 à 11 h** : clé générée sur NetSight prod (`https://netsightmato.tclement.fr`, site 1
+  MATOHOME ; la clé n'y est conservée qu'en empreinte, à coller aussitôt dans Matothèque), connecteur enregistré et testé,
+  **premier vrai relevé** reçu à 11 h 24 (18 comptes, 10 groupes, 20 partages, 20/20 ACL lues, aucune erreur), gabarit
+  chargé à 11 h 26. Restent Proposer, les décisions volet par volet, puis Sorties. Pièges vus pendant la recette : la page
+  « État du proxy » de NetSight (« Synchroniser maintenant ») n'est pas « Relever maintenant » ; la section Intégrations de
+  NetSight a trois blocs voisins (NetBox, HA-MATO, **Lecture par Matothèque**), seul le dernier compte.
   Et, côté NetSight, une route pour **charger** la référence produite (D5), à ouvrir dans ce dépôt-là.
 
 ## Risques
