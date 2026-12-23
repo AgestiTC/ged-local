@@ -57,12 +57,36 @@ def construire(c: Cible) -> dict:
                          for code, ps in domaines.items() if ps]}
 
 
+def dessin(a: dict) -> list[str]:
+    """L'arbre dessiné avec des traits (│ ├── └──), comme `tree` : ce que Thomas voulait voir dans le PDF (« mode graphique »,
+    23/12). Une ligne par nœud : le NAS, les domaines, les partages [action · statut] ← ce qu'ils reprennent, les dossiers."""
+    lignes = [f"\\\\{a['hote']}"]
+    doms = a["domaines"]
+    for i, dom in enumerate(doms):
+        fin_dom = i == len(doms) - 1
+        lignes.append(f"{'└── ' if fin_dom else '├── '}{dom['libelle'].upper()}  ({len(dom['partages'])})")
+        pre = "    " if fin_dom else "│   "
+        for j, p in enumerate(dom["partages"]):
+            fin_p = j == len(dom["partages"]) - 1
+            etat = f"  [{LIBELLE_ACTION.get(p['action'], p['action'])} · {LIBELLE_STATUT.get(p['statut'], p['statut'])}]"
+            reprend = f"  ← {', '.join(p['reprend'])}" if p["reprend"] else ""
+            lignes.append(f"{pre}{'└── ' if fin_p else '├── '}{p['nom']}{etat}{reprend}")
+            pre2 = pre + ("    " if fin_p else "│   ")
+            if p["description"]:
+                lignes.append(f"{pre2}{'│   ' if p['dossiers'] else '    '}« {p['description']} »")
+            for k, d in enumerate(p["dossiers"]):
+                fin_d = k == len(p["dossiers"]) - 1
+                suite = f"  ← {', '.join(d['reprend'])}" if d["reprend"] else ""
+                lignes.append(f"{pre2}{'└── ' if fin_d else '├── '}{d['nom']}  [{LIBELLE_STATUT.get(d['statut'], d['statut'])}]{suite}")
+    return lignes
+
+
 def markdown(c: Cible, auteur: str | None, quand: datetime | None = None) -> str:
-    """L'arbre seul, en Markdown (listes imbriquées) : c'est ce que le PDF rend."""
+    """L'arbre seul, dessiné (bloc à chasse fixe), avec son en-tête : c'est ce que le PDF rend."""
     a = construire(c)
     quand = quand or datetime.now(timezone.utc)
     # Pas de `\\\\HOTE` dans un titre Markdown : la barre oblique inverse y est un caractère d'échappement ; le chemin UNC
-    # va entre apostrophes inversées, où rien n'est interprété. Les sous-listes veulent QUATRE espaces (python-markdown).
+    # va entre apostrophes inversées (ou dans le bloc dessiné), où rien n'est interprété.
     lignes = [f"# Arborescence cible — {a['hote']}", "",
               f"Serveur : `\\\\{a['hote']}` · générée par Matothèque le {quand.astimezone().strftime('%d/%m/%Y à %H:%M')}"
               + (f" pour {auteur}" if auteur else "") + ".",
@@ -72,17 +96,7 @@ def markdown(c: Cible, auteur: str | None, quand: datetime | None = None) -> str
               "> la feuille de route (volet Sorties) donne les gestes, dans l'ordre.", ""]
     if not a["domaines"]:
         lignes += ["*Aucun partage dans la cible : charger le gabarit, ou « Proposer » après un relevé.*", ""]
-    for dom in a["domaines"]:
-        lignes += [f"## {dom['libelle']} ({len(dom['partages'])})", ""]
-        for p in dom["partages"]:
-            detail = [LIBELLE_ACTION.get(p["action"], p["action"]), LIBELLE_STATUT.get(p["statut"], p["statut"])]
-            if p["reprend"]:
-                detail.append("reprend " + ", ".join(p["reprend"]))
-            lignes.append(f"- **{p['nom']}** — " + " · ".join(detail))
-            if p["description"]:
-                lignes.append(f"    *{p['description']}*")
-            for d in p["dossiers"]:
-                suite = f" ({', '.join(d['reprend'])})" if d["reprend"] else ""
-                lignes.append(f"    - {d['nom']} — {LIBELLE_STATUT.get(d['statut'], d['statut'])}{suite}")
-        lignes.append("")
+        return "\n".join(lignes)
+    lignes += ["```text", *dessin(a), "```", "",
+               "Lecture : `├──` / `└──` = contenu du nœud au-dessus ; `[action · statut]` ; `←` = ce que la cible reprend de l'actuel.", ""]
     return "\n".join(lignes)

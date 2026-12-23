@@ -14,8 +14,10 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
   floutée, avec un ✕ pour fermer et un bouton **« Générer le PDF »**. L'arbre : le NAS, puis les partages par domaine
   (famille, pro, système, sauvegardes, DSM) dans l'ordre de la feuille de route, puis leurs dossiers de premier
   niveau ; plein = validé, pointillé = à décider ; le refusé est compté mais hors de l'arbre. Le PDF reprend cet arbre,
-  et lui seul (route `GET /rangement/partages/arborescence?format=pdf`, Markdown disponible aussi). Rien ne se décide
-  ni ne s'applique d'ici. *(Demande de Thomas du 23/12.)*
+  et lui seul, **dessiné avec des traits** comme la commande `tree` (`├──`, `│`, `└──`), chaque nœud avec son
+  `[action · statut]` et ce qu'il reprend de l'actuel (route `GET /rangement/partages/arborescence?format=pdf`,
+  Markdown disponible aussi). Rien ne se décide ni ne s'applique d'ici. *(Demande de Thomas du 23/12 : « en mode
+  graphique ».)*
 
 ### Corrigé
 - **Réponse de l'IA coupée** : en prod à 14 h 23, le modèle a rendu 12 800 caractères coupés au plafond de 4 000

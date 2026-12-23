@@ -205,8 +205,13 @@ async def test_arborescence_markdown_et_route(client, cible_validee, db_session)
     fam = next(p for d in a["domaines"] for p in d["partages"] if p["nom"] == "fam-documents")
     assert fam["statut"] == "validee" and "Partage-Nas-Mato" in fam["reprend"] and fam["dossiers"]
     md = arbre.markdown(cible_validee, "tclement", datetime(2026, 12, 23, 15, 0, tzinfo=timezone.utc))
-    assert md.startswith("# Arborescence cible — NAS-MATO\n") and "Serveur : `\\\\NAS-MATO`" in md and "pour tclement" in md and "## Famille" in md
-    assert "- **fam-documents** — " in md and "reprend Partage-Nas-Mato" in md and f"    - {fam['dossiers'][0]['nom']} — validé" in md
+    assert md.startswith("# Arborescence cible — NAS-MATO\n") and "Serveur : `\\\\NAS-MATO`" in md and "pour tclement" in md and "## " not in md
+    # le dessin : des traits comme `tree`, le NAS en racine, les domaines, les partages [action · statut] ← repris, les dossiers
+    lignes = arbre.dessin(a)
+    assert lignes[0] == "\\\\NAS-MATO" and lignes[1].startswith("├── FAMILLE  (") and lignes[-1].startswith("    └── ")
+    assert any(l.startswith("│   ├── fam-documents  [à renommer · validé]  ← Partage-Nas-Mato") for l in lignes)
+    assert any(l.startswith(f"│   │   ├── {fam['dossiers'][0]['nom']}  [validé]  ← Partage-Nas-Mato/") for l in lignes)
+    assert "```text\n\\\\NAS-MATO\n├── " in md and "Lecture : " in md
     # un partage refusé sort de l'arbre, et il est compté
     p = next(x for x in cible_validee.partages if x.nom == "docker")
     p.statut = "refusee"
