@@ -6,6 +6,33 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.369.0] — 2026-12-23 — Un usage peut être confié à l'AIGUILLEUR : plus de nom de modèle écrit dans Matothèque
+
+### Ajouté
+- **« Choisi par l'AIGUILLEUR »** dans Paramètres › Services & modèles IA › Modèle par usage. Un usage réglé
+  ainsi n'envoie plus de nom de modèle : Matothèque envoie l'intention (`usage:enrichissement`) et la passerelle
+  prend le modèle de sa propre table, la seule tenue à jour pour toutes les applications qui partagent la carte
+  de PC-GAME. Changer de modèle d'enrichissement se fait donc à un seul endroit, dans l'AIGUILLEUR, sans toucher
+  à Matothèque. *(Demande de Thomas du 23/12 : « pas de modèle en dur, c'est l'AIGUILLEUR qui donne le
+  meilleur ».)* Vérifié contre la passerelle réelle : l'intention « enrichissement » rend `ministral-3:14b`.
+- La fiche d'un document garde le nom du modèle qui a **vraiment** répondu (`ministral-3:14b`), pas l'alias.
+- Garde-fous à l'enregistrement : refusé pour les **embeddings** (changer de modèle rendrait les vecteurs
+  déjà stockés incomparables) et la **vision** (modèle choisi parmi ceux qui lisent une image) ; refusé si
+  l'IA n'est pas appelée par la passerelle ou si celle-ci ne publie pas l'intention. L'option n'apparaît que
+  pour les usages que l'AIGUILLEUR sait router (rapport, chat, enrichissement aujourd'hui).
+- Retour arrière vers l'Ollama direct de PC-GAME : un usage confié retombe sur le modèle par défaut, avec un
+  avertissement au journal, au lieu d'un « modèle introuvable ».
+- Le diagnostic IA ne signale pas un usage confié comme « modèle absent ».
+- Un usage confié n'a **pas** de repli sur un autre modèle installé : si la passerelle ne répond pas,
+  l'enrichissement échoue et se rejoue plus tard, au lieu de charger un second modèle sur la carte partagée.
+
+### Étapes applicatives
+- Paramètres › Services & modèles IA › **Enrichissement (indexation)** : choisir « Choisi par l'AIGUILLEUR »,
+  puis Enregistrer. Tant que ce n'est pas fait, l'enrichissement garde le nom écrit dans le réglage
+  (`ministral-3:14b` en prod).
+
+---
+
 ## [v1.368.1] — 2026-12-23 — Partages & droits : la règle R5 ne redouble plus le préfixe d'un partage déjà préfixé en majuscules
 
 ### Corrigé

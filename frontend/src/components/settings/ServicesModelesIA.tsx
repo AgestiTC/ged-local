@@ -14,9 +14,10 @@ import CollapsibleSection from '../common/CollapsibleSection'
 import { extractApiError, recommanderModeles } from './parametresUtils'
 import type { ParametresCtx, ParametresNav } from './useParametres'
 import { formatOctets } from '../../utils/format'
+import { USAGES_NOMMES, aliasIntention, estIntention } from '../../utils/intentions'
 
 export default function ServicesModelesIA({ ctx, nav }: { ctx: ParametresCtx; nav: ParametresNav }) {
-  const { statuts, ollamaInconnu, config, setConfig, savingConfig, testing, setTesting, models, externes, externesEtat, loadingModels, verifMaj, evalueeLe, setEvalueeLe, recos, setRecos, vramTableau, pulls, chargerModeles, marquerTest, badgeTest, testerService, urlGecoEnregistree, rechargeGeco, sauvegarderConfig } = ctx
+  const { statuts, ollamaInconnu, config, setConfig, savingConfig, testing, setTesting, models, externes, externesEtat, loadingModels, verifMaj, evalueeLe, setEvalueeLe, recos, setRecos, intentions, vramTableau, pulls, chargerModeles, marquerTest, badgeTest, testerService, urlGecoEnregistree, rechargeGeco, sauvegarderConfig } = ctx
   const { secProps } = nav
   const toast = useToast()
   const [reevaluation, setReevaluation] = useState(false)
@@ -278,6 +279,12 @@ export default function ServicesModelesIA({ ctx, nav }: { ctx: ParametresCtx; na
                       title="Modèle pour cet usage" aria-label={`Modèle pour ${u.label}`}
                       className="flex-1 text-xs border border-gray-200 rounded-md px-2 py-1 bg-white min-w-0">
                       <option value="">Auto (défaut)</option>
+                      {/* Usage confié à la passerelle : elle choisit le modèle, aucun nom n'est écrit ici. */}
+                      {(intentions.includes(u.key) || estIntention(map[u.key])) && !USAGES_NOMMES.includes(u.key) && (
+                        <option value={estIntention(map[u.key]) ? map[u.key] : aliasIntention(u.key)}>
+                          Choisi par l'AIGUILLEUR
+                        </option>
+                      )}
                       {/* Pas d'`externes` : le routage par usage ne sort jamais vers GECO. */}
                       <OptionsModeles modeles={models} />
                     </select>
@@ -286,7 +293,8 @@ export default function ServicesModelesIA({ ctx, nav }: { ctx: ParametresCtx; na
                 ))}
               </div>
               <p className="text-[10px] text-gray-400 mt-1.5">
-                <strong>Enregistre</strong> pour appliquer. « Auto » = modèle par défaut. Le backend route chaque tâche
+                <strong>Enregistre</strong> pour appliquer. « Auto » = modèle par défaut. « Choisi par l'AIGUILLEUR » =
+                aucun nom de modèle n'est envoyé : la passerelle prend celui de sa propre table. Le backend route chaque tâche
                 vers le modèle choisi ici (tâches de fond : toujours locales). Tes demandes interactives en « Auto »
                 (discussion, rapports, comparatifs) suivent le bouton IA LOCAL / IA GECO.
               </p>

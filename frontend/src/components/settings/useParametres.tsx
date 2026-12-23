@@ -46,6 +46,7 @@ export function useParametres() {
   // Recommandations calculées par le backend depuis les FAITS (capacités réelles, taille, MoE).
   // Tant que le tableau n'a jamais été évalué, elles sont nulles → repli sur l'heuristique de nom.
   const [recos, setRecos] = useState<Record<string, string | null> | null>(null)
+  const [intentions, setIntentions] = useState<string[]>([])   // usages que l'AIGUILLEUR sait router
   const vramTableau = (() => {
     try {
       const v = parseFloat(JSON.parse(localStorage.getItem('mtq_diagnostic_materiel') || '{}').vram)
@@ -132,6 +133,7 @@ export function useParametres() {
       setExternesEtat(r.externes_etat ?? 'non_configure')
       setEvalueeLe(r.evaluee_le ?? null)
       setRecos(r.recommandations ?? null)
+      setIntentions(r.intentions ?? [])
       if (checkUpdates) {
         const now = new Date().toISOString()
         localStorage.setItem('maj_derniere_verif', now)  // local uniquement
@@ -276,6 +278,7 @@ export function useParametres() {
     setEvalueeLe,
     recos,
     setRecos,
+    intentions,
     vramTableau,
     pulls,
     setPulls,

@@ -181,6 +181,7 @@ Routage, modèles, lots, prompts et RAG, HuggingFace, Q&R.
 - v1.175.1 — Registre unique des prompts ; v1.200.1 à v1.203.0 — prompts système dans Paramètres, consignes essentielles protégées ([docs/plan-prompts-et-rag-apprenant.md](docs/plan-prompts-et-rag-apprenant.md)).
 - v1.205.0 → v1.211.0 — Prompts et RAG qui apprend : mesures B0 à B7 (journal, retours, faits, corrections).
 - v1.254.0 — Les lots IA cèdent la carte aux transcriptions Voxtral ([docs/plan-lots-ia-par-modele.md](docs/plan-lots-ia-par-modele.md)).
+- v1.369.0 — Un usage peut être confié à l'AIGUILLEUR (« Choisi par l'AIGUILLEUR ») : Matothèque envoie l'intention, plus un nom de modèle ; l'enrichissement est le premier usage confié (23/12/2026).
 
 ### En cours
 

@@ -103,6 +103,13 @@ Le renvoi « §n » désigne la section n de l'index [docs/README.md](docs/READM
 > à part). Les apps n'appellent plus qu'une **intention** (`usage`), pas un nom de modèle. Matothèque, dont
 > la logique de routage (`runtime_config.model_for` + fallback famille) sert de **blueprint**, en sera le
 > **1ᵉʳ client**. Conception détaillée : **[docs/passerelle-ia-locale.md](docs/passerelle-ia-locale.md)**.
+>
+> **Pas de nom de modèle en dur (v1.369.0, 23/12/2026)** : un usage réglé sur « Choisi par l'AIGUILLEUR »
+> (Paramètres › Services & modèles IA) vaut `usage:<intention>` dans `usage_models` ; `model_for` rend cet
+> alias, le client Ollama l'envoie tel quel et la passerelle le remplace par le modèle de SA table
+> (`services/intentions.py`). Pour changer le modèle d'un usage confié, on change la table de l'AIGUILLEUR,
+> pas Matothèque. Jamais pour les embeddings ni la vision. Le vrai nom se lit dans la réponse
+> (`intentions.modele_repondu`) : ne pas écrire l'alias sur une fiche.
 
 ### Stack en place
 

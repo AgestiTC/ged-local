@@ -1927,6 +1927,8 @@ export const systemApi = {
       recommandations: Record<string, string | null> | null
       defaut: string
       par_usage?: Record<string, string>
+      /** Intentions que l'AIGUILLEUR sait router : un usage peut lui être confié (`usage:<intention>`). */
+      intentions?: string[]
       externes?: ModeleExterne[]
       externes_etat?: ExternesEtat
       ia_destination?: string

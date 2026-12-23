@@ -19,7 +19,7 @@ from config import get_settings
 from database import get_db
 from logger import get_logger
 from models.auth import Utilisateur
-from services import modeles_externes, oidc_service, runtime_config
+from services import intentions, modeles_externes, oidc_service, runtime_config
 from services.ollama_service import est_geco
 from services.reglages_systeme import ConfigUpdate, lien_http, masquer_secrets as _mask_secrets
 
@@ -140,6 +140,32 @@ def _nom_chaine(cle: str, valeur) -> str:
     return valeur.strip()
 
 
+async def _valider_intentions(envoye: dict[str, str]) -> None:
+    """
+    Un usage peut être CONFIÉ à l'AIGUILLEUR (`usage_models[usage] = "usage:<intention>"`,
+    services/intentions.py) : contrôlé à l'écriture — 422 si l'usage exige un modèle nommé (embeddings,
+    vision), si l'IA n'est pas appelée par la passerelle, ou si celle-ci ne publie pas l'intention.
+    `default_model` et `vision_model` restent des noms de modèle : ils servent de repli sans passerelle.
+    """
+    for cle in ("default_model", "vision_model"):
+        if intentions.est_intention(envoye.get(cle)):
+            raise HTTPException(status_code=422, detail=f"{cle} : un nom de modèle est attendu, pas une "
+                                                        "intention confiée à l'AIGUILLEUR")
+    if not (envoye.get("usage_models") or "").strip():
+        return
+    try:
+        tableau = json.loads(envoye["usage_models"])
+    except ValueError:
+        return
+    confies = {u: v for u, v in tableau.items() if intentions.est_intention(v)} if isinstance(tableau, dict) else {}
+    if not confies:
+        return
+    connues = await intentions.publiees()
+    for usage, modele in confies.items():
+        if refus := intentions.refus_reglage(usage, modele, connues):
+            raise HTTPException(status_code=422, detail=refus)
+
+
 async def _valider_reglages_ia(envoye: dict[str, str], request: Request) -> None:
     """
     Validation À L'ÉCRITURE des réglages liés à GECO (plan liste-modeles, étape 5a) — 422/403 sinon :
@@ -172,6 +198,8 @@ async def _valider_reglages_ia(envoye: dict[str, str], request: Request) -> None
         if cle in envoye:
             return (envoye[cle] or "").strip() or runtime_config.default_value(cle)
         return runtime_config.effective(cle)
+
+    await _valider_intentions(envoye)
 
     # Noms à contrôler : ce qui est écrit ; et, si la destination est/devient GECO, TOUT ce qui est déjà en base.
     cles = [c for c in ("default_model", "vision_model", "usage_models") if c in envoye or vers_geco]
