@@ -8,7 +8,6 @@ Endpoints :
   POST /export/docx   → Markdown → DOCX (python-docx)
 """
 
-from datetime import datetime
 from io import BytesIO
 
 from docx import Document as DocxDocument
@@ -19,6 +18,7 @@ from pydantic import BaseModel, Field
 from logger import get_logger
 from services.export_service import rendre_pdf
 from utils.reponses_http import fichier_reponse as _fichier_reponse
+from utils.fuseau import maintenant_local
 
 log = get_logger(__name__)
 router = APIRouter()
@@ -37,7 +37,7 @@ def _nom_export(title: str, extension: str) -> str:
     """Génère un nom de fichier propre pour l'export."""
     safe = "".join(c if c.isalnum() or c in "-_ " else "_" for c in title)
     safe = safe.strip().replace(" ", "_")[:50]
-    horodatage = datetime.now().strftime("%Y%m%d_%H%M%S")
+    horodatage = maintenant_local().strftime("%Y%m%d_%H%M%S")
     return f"{safe}_{horodatage}.{extension}"
 
 

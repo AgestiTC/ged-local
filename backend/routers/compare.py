@@ -29,7 +29,6 @@ import asyncio
 import json
 import uuid
 from collections import OrderedDict
-from datetime import datetime
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -53,6 +52,7 @@ from services.compare_service import (
 )
 from services.ollama_service import OllamaService
 from utils.reponses_http import fichier_reponse
+from utils.fuseau import maintenant_local
 
 log = get_logger(__name__)
 settings = get_settings()
@@ -472,7 +472,7 @@ async def download_compare(
     synthese = etat.get("synthese")
     reco = etat.get("recommandation")
     classement = calculer_classement(groupes, colonnes, etat.get("grille"))
-    horodatage = datetime.now().strftime("%Y%m%d_%H%M%S")
+    horodatage = maintenant_local().strftime("%Y%m%d_%H%M%S")
     titre = "Tableau comparatif"
 
     cle = (job_id, fmt, etat.get("rev", 0))

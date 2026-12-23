@@ -7,7 +7,7 @@
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Download, ListChecks, Loader2, RefreshCw, Sparkles, Wand2 } from 'lucide-react'
+import { Download, ExternalLink, ListChecks, Loader2, RefreshCw, Sparkles, Wand2 } from 'lucide-react'
 import { clsx } from 'clsx'
 import { authApi, extractApiError } from '../../../api'
 import { netsightApi } from '../../../api/netsight'
@@ -165,6 +165,11 @@ export default function PartagesDroits() {
           puis des règles et de l'IA locale. Tu valides, refuses ou corriges ligne par ligne. Rien n'est appliqué au NAS d'ici : le
           volet <strong>Sorties</strong> donne la feuille de route DSM, la référence NetSight et les scripts des lecteurs, à appliquer soi-même.
           {aide && <> <a href={aide} target="_blank" rel="noopener noreferrer" className="text-blue-600 underline">Comment ça marche ?</a></>}
+          {cible.netsight && <>
+            {' '}<a href={cible.netsight.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-blue-600 underline"
+              title={`Dans NetSight : ${cible.netsight.chemin}`}>
+              Conseils d'autorisations des dossiers dans NetSight <ExternalLink size={12} aria-hidden="true" /></a>
+          </>}
         </p>
         {r ? (
           <p className="text-xs">

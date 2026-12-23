@@ -6,6 +6,22 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.374.0] — 2026-12-23 — Partages & droits : lien vers les conseils d'autorisations de NetSight ; les exports datent en heure du foyer
+
+### Ajouté
+- **« Conseils d'autorisations des dossiers dans NetSight »** (Rangement › Partages & droits, dans le texte d'en-tête, à
+  côté de « Comment ça marche ? ») : ouvre dans un nouvel onglet la fiche du site dans NetSight, onglet **NAS** ; le
+  panneau **Comptes et droits** (les dix critères D1 à D10 et le message rédigé pour l'administrateur) s'ouvre par
+  l'icône à côté de « NAS Synology », ce que l'info-bulle du lien rappelle. L'adresse et le site viennent du connecteur
+  réglé dans Paramètres › Intégrations › NetSight (MATO) ; sans connecteur, pas de lien. Matothèque n'écrit toujours rien
+  dans NetSight. *(Demande de Thomas du 23/12.)*
+
+### Corrigé
+- **L'heure écrite dans les exports** était celle du conteneur, en UTC : le PDF de l'arborescence disait « généré à
+  15:32 » à 16 h 32. Le bandeau « Rapport généré le … » de tous les PDF, le pied des DOCX, les horodatages des noms de
+  fichiers (rapports, comparatifs, sorties de Partages & droits), la ligne « générée par Matothèque le … » de l'arbre,
+  de la feuille de route et des scripts `net use` sont désormais en **heure du foyer** (fuseau `TZ` de la configuration,
+  Europe/Paris par défaut). Le fuseau du conteneur lui-même n'est pas touché : ce qui s'écrit en base reste en UTC.
 ## [v1.373.0] — 2026-12-23 — Un onglet « Téléchargements » dans la barre du haut : lycostorrent et SeedMover à portée de clic
 
 ### Ajouté

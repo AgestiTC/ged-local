@@ -13,9 +13,10 @@ de route. Rien n'est appliqué au NAS.
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime
 
 from services.partages.sorties import Cible
+from utils.fuseau import fuseau_local, maintenant_local
 
 ORDRE_DOMAINES = ("fam", "pro", "sys", "bkp", "systeme")
 LIBELLE_DOMAINE = {"fam": "Famille", "pro": "Pro", "sys": "Système", "bkp": "Sauvegardes", "systeme": "DSM / paquets"}
@@ -84,11 +85,11 @@ def dessin(a: dict) -> list[str]:
 def markdown(c: Cible, auteur: str | None, quand: datetime | None = None) -> str:
     """L'arbre seul, dessiné (bloc à chasse fixe), avec son en-tête : c'est ce que le PDF rend."""
     a = construire(c)
-    quand = quand or datetime.now(timezone.utc)
+    quand = quand or maintenant_local()
     # Pas de `\\\\HOTE` dans un titre Markdown : la barre oblique inverse y est un caractère d'échappement ; le chemin UNC
     # va entre apostrophes inversées (ou dans le bloc dessiné), où rien n'est interprété.
     lignes = [f"# Arborescence cible — {a['hote']}", "",
-              f"Serveur : `\\\\{a['hote']}` · générée par Matothèque le {quand.astimezone().strftime('%d/%m/%Y à %H:%M')}"
+              f"Serveur : `\\\\{a['hote']}` · générée par Matothèque le {quand.astimezone(fuseau_local()).strftime('%d/%m/%Y à %H:%M')}"
               + (f" pour {auteur}" if auteur else "") + ".",
               f"Partages et dossiers : **{a['compte']['validee']}** validé(s) · {a['compte']['proposee']} encore à décider"
               + (f" · {a['refuses']} refusé(s), hors de l'arbre." if a["refuses"] else "."),

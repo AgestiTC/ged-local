@@ -8,11 +8,11 @@ Utilisé par les routers d'export et potentiellement en batch.
 """
 
 import html as _html
-from datetime import datetime
 from pathlib import Path
 
 from logger import get_logger
 from services import pdf_securite
+from utils.fuseau import maintenant_local
 
 log = get_logger(__name__)
 
@@ -67,7 +67,7 @@ def _nom_fichier(title: str, extension: str) -> str:
     """Génère un nom de fichier propre (sans caractères spéciaux)."""
     safe = "".join(c if c.isalnum() or c in "-_ " else "_" for c in title)
     safe = safe.strip().replace(" ", "_")[:50]
-    horodatage = datetime.now().strftime("%Y%m%d_%H%M%S")
+    horodatage = maintenant_local().strftime("%Y%m%d_%H%M%S")
     return f"{safe}_{horodatage}.{extension}"
 
 
@@ -107,7 +107,7 @@ class ExportService:
         html_complet = HTML_TEMPLATE.format(
             title=_html.escape(title or "Rapport"),
             content=contenu_html,
-            date=datetime.now().strftime("%d/%m/%Y à %H:%M"),
+            date=maintenant_local().strftime("%d/%m/%Y à %H:%M"),
         )
 
         try:
@@ -186,7 +186,7 @@ class ExportService:
         # Pied de page
         p = doc.add_paragraph()
         p.paragraph_format.space_before = Pt(24)
-        run = p.add_run(f"Généré par DocFlow AI — {datetime.now().strftime('%d/%m/%Y à %H:%M')}")
+        run = p.add_run(f"Généré par Matothèque — {maintenant_local().strftime('%d/%m/%Y à %H:%M')}")
         run.font.size = Pt(8)
         run.font.color.rgb = RGBColor(0x9C, 0xA3, 0xAF)
 
@@ -262,8 +262,7 @@ _PDF_CSS = """
 
 def _html_document(titre: str, contenu_html: str, paysage: bool = False) -> str:
     """Assemble le HTML complet stylé pour l'export PDF (rendu soigné du Markdown)."""
-    from datetime import datetime
-    date_str = datetime.now().strftime("%d/%m/%Y à %H:%M")
+    date_str = maintenant_local().strftime("%d/%m/%Y à %H:%M")   # heure du foyer, jamais l'UTC du conteneur
     titre_court = pdf_securite.titre_pour_css(titre)   # injecté dans le CSS : pas de guillemet ni `</style>`
     titre_html = _html.escape(titre or "Rapport")      # injecté dans le HTML : jamais de balise
     # `.replace()` et non l'opérateur `%` : le CSS contient des `100%` que `%` prendrait pour

@@ -80,6 +80,8 @@ export interface CiblePartages {
   releve: ReleveNetsight | null
   compte: Record<StatutCible, number>
   proposition: { en_cours: TachePartages | null; derniere: TachePartages | null }
+  /** Les conseils d'autorisations de NetSight pour ce NAS (fiche du site, onglet NAS) ; null sans connecteur. */
+  netsight: { url: string; chemin: string } | null
 }
 
 // ─── L'actuel : le relevé NetSight (schéma 1) ─────────────────────────────────────────────────────────
