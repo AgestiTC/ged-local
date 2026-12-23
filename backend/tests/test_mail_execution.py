@@ -98,7 +98,7 @@ async def test_actif_marque_traite_et_range_seulement_un_expediteur_valide(test_
     cid, ids, (p0, p2, _v) = await _jeu(fabrique)
     with patch.object(traitement, "AsyncSessionLocal", fabrique), _actif():
         bilan = await traitement.calculer(cid)
-    assert bilan["executees"] == 2, "« traité » sur la lettre + rangement de la facture d'EDF mis en file"
+    assert bilan["executees"] == 4, "« traité » sur la lettre + rangement de la facture d'EDF + les deux tâches mises en file"
     async with fabrique() as db:
         m0, m1, m2, m3 = [await db.get(MailMessage, i) for i in ids]
         assert m1.statut_propose == "traite" and m1.statut is None, "proposé, jamais posé"
@@ -110,7 +110,7 @@ async def test_actif_marque_traite_et_range_seulement_un_expediteur_valide(test_
     assert lettre["marquer_traite"].etat == "faite" and lettre["marquer_traite"].objet_lie == {"avant": None}
     edf = {a.action: a for a in await _actions(fabrique, ids[0])}
     assert edf["ranger_piece"].etat == "en_cours" and edf["ranger_piece"].objet_lie["job_id"]
-    assert edf["creer_tache"].etat == "prevue", "créer une tâche n'est pas une action sans risque : montrée, pas faite"
+    assert edf["creer_tache"].etat == "en_cours" and edf["creer_tache"].objet_lie["job_id"], "étape 3 : un job par tâche"
     inconnu = {a.action: a for a in await _actions(fabrique, ids[2])}
     assert inconnu["ranger_piece"].etat == "a_decider" and execution.MOTIF_INCONNU in inconnu["ranger_piece"].raison
     # Un mail traité À LA MAIN n'est jamais retraité : sa suite d'avant est annulée, son statut intact.
@@ -143,7 +143,7 @@ async def test_a_blanc_ne_fait_rien_et_le_mode_suit_les_reglages(test_engine):
     # La personne passe en actif : les lignes encore ouvertes suivent, et sont faites à la passe suivante.
     with patch.object(traitement, "AsyncSessionLocal", fabrique), _actif():
         bilan = await traitement.calculer(cid)
-    assert bilan["executees"] == 2
+    assert bilan["executees"] == 4
     assert {a.mode for a in await _actions(fabrique, ids[0])} == {"actif"}
 
 

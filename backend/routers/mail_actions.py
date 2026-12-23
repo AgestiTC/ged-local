@@ -3,7 +3,8 @@ API des SUITES du traitement automatique des mails (plan mails-traitement-automa
 
 - `POST /api/mail/actions/{id}/annuler` : défaire une suite FAITE par Matothèque (« marquer traité » revient
   au statut proposé d'avant ; une pièce rangée part en quarantaine `DOUBLON-MATOTEQUE`, journalisée, sa fiche est
-  retirée) — ou dire « ne rien faire » d'une suite encore prévue / à décider. Seules les suites de SES boîtes.
+  retirée ; une tâche / un RDV proposé est supprimé, serveur compris) — ou dire « ne rien faire » d'une suite
+  encore prévue / à décider. Seules les suites de SES boîtes.
 """
 
 from __future__ import annotations
@@ -17,6 +18,7 @@ from database import get_db
 from logger import get_logger
 from models.mail import MailAction, MailCompte
 from services.acces import exiger_utilisateur_mail as exiger_utilisateur
+from services.dav.client import ErreurDav
 from services.mail import execution, traitement
 
 log = get_logger(__name__)
@@ -42,10 +44,10 @@ async def annuler(aid: str, db: AsyncSession = Depends(get_db), qui=Depends(exig
         await execution.annuler(db, a, par=qui.id)
     except execution.ErreurAnnulation as e:
         raise HTTPException(409, str(e))
-    except (RuntimeError, OSError) as e:
+    except (RuntimeError, OSError, ErreurDav) as e:
         await db.rollback()
         log.warning("Suite de mail : annulation impossible", action=aid, erreur=str(e) or type(e).__name__)
-        raise HTTPException(502, f"Impossible de mettre le fichier en quarantaine : {e}")
+        raise HTTPException(502, f"Impossible de défaire cette suite : {e}")
     await db.commit()
     log.info("Suite de mail annulée", action=aid, quoi=a.action)
     return traitement.action_dict(a)

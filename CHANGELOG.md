@@ -6,6 +6,36 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.377.0] — 2026-12-23 — Mails : la tâche et le rendez-vous proposés sont créés, et refusables (traitement automatique, étape 3)
+
+### Ajouté
+- **En mode « Actif », Matothèque crée seule la tâche ou le rendez-vous** qu'annonce un mail (Factures, Banque,
+  Santé, Administratif → tâche avec l'échéance lue ; Rendez-vous → rendez-vous ; Commandes → tâche de suivi si une
+  date de livraison est lue). Chaque suite part dans un travail de fond : le mail est relu sur la boîte (lecture
+  seule), l'IA LOCALE en lit la date, l'heure, le lieu ou l'échéance (le même prompt que les boutons « Rendez-vous »
+  et « Tâche »), puis l'objet est créé **comme vous l'auriez fait depuis la fenêtre** : sur votre agenda Matothèque
+  ou votre liste de tâches par défaut (donc sur le téléphone, le Synology, Home Assistant), lié au mail, et marqué
+  **« proposé par Matothèque »** — dans l'écran Agenda / Tâches comme dans la note lisible sur le téléphone.
+- **Rien n'est créé quand c'est douteux** : la suite passe « à décider » avec son motif — pas de date lue, date
+  **incohérente** (le mail dit « jeudi 8 décembre » alors que le 8 est un mardi), IA muette ou GECO, aucun agenda
+  Matothèque / aucune liste par défaut réglé, serveur d'agenda qui refuse, mail parti de la boîte. Une tâche ou un
+  rendez-vous que vous aviez déjà créé à la main depuis ce mail n'est pas doublé ; une commande sans date de
+  livraison lue ne crée rien (« rien à suivre », sans alerte).
+- **Refuser** (bouton sur la suite faite, à la place d'« Annuler ») : le rendez-vous ou la tâche est **supprimé de
+  l'agenda et du téléphone**, le lien retiré ; le refus est gardé sur la ligne (par qui, quand) et la suite n'est
+  jamais recréée, même si le mail est relevé de nouveau. La suite montre l'objet créé (« → tâche « Payer la
+  crèche » pour le 15/12/2026 »).
+- `POST /api/agenda/evenements` passe par le nouveau `services/agenda/creation.py`, partagé avec l'automate
+  (un seul chemin d'écriture CalDAV).
+
+### Étapes applicatives
+- Rien à jouer en base (la colonne `mail_liens.propose` s'ajoute seule au démarrage, migration 0029). Pour que
+  quelque chose soit créé : mode « Actif » + la catégorie cochée (Paramètres › Communication › Traitement
+  automatique des mails), la boîte ouverte (Mes mails › Mes boîtes), **et** un agenda Matothèque en écriture / une
+  liste de tâches par défaut (Paramètres › Agendas et contacts). Sans eux, les suites passent « à décider ».
+
+---
+
 ## [v1.376.0] — 2026-12-23 — Mails : les suites sans risque sont faites, et annulables (traitement automatique, étape 2)
 
 ### Ajouté

@@ -186,7 +186,7 @@ class TestRoutes:
             "titre": p["titre"], "debut": "2026-12-08T18:30:00+01:00", "fin": "2026-12-08T19:30:00+01:00",
             "lieu": p["lieu"], "description": p["note"], "mail_id": str(m.id)})
         assert cree.status_code == 201, cree.text
-        assert cree.json()["mail"] == {"mail_id": str(m.id), "objet": "Réunion de rentrée",
+        assert cree.json()["mail"] == {"mail_id": str(m.id), "objet": "Réunion de rentrée", "propose": False,
                                        "expediteur": "direction@lutins.test", "expediteur_nom": "Crèche Les Lutins"}
         ics = next(v for _e, v in faux.dav.values() if "Réunion des parents" in v)
         assert "Depuis le mail" in ics, "la note dit d'où vient le RDV, même sur le téléphone"

@@ -229,22 +229,23 @@ async def mail_a_moi(db, mail_id: str | None, utilisateur_id):
     return m
 
 
-def lier(db, utilisateur_id, mail, quoi: str, uid: str) -> None:
-    """Garde le lien (dans la session de l'appelant, qui valide)."""
+def lier(db, utilisateur_id, mail, quoi: str, uid: str, *, propose: bool = False) -> None:
+    """Garde le lien (dans la session de l'appelant, qui valide). `propose` : créé par le traitement automatique
+    (étape 3), pas par un clic — l'écran le dit."""
     from models.mail import MailLien
     db.add(MailLien(utilisateur_id=utilisateur_id, mail_id=mail.id, quoi=quoi, uid=uid, objet=mail.objet,
-                    expediteur=mail.expediteur, expediteur_nom=mail.expediteur_nom))
+                    expediteur=mail.expediteur, expediteur_nom=mail.expediteur_nom, propose=propose))
 
 
 def lien_du_mail(mail) -> dict:
     """Le lien tel que l'API le rend, juste après la création (le mail est sous la main)."""
     return {"mail_id": str(mail.id), "objet": mail.objet, "expediteur": mail.expediteur,
-            "expediteur_nom": mail.expediteur_nom}
+            "expediteur_nom": mail.expediteur_nom, "propose": False}
 
 
 def lien_dict(lien) -> dict:
     return {"mail_id": str(lien.mail_id) if lien.mail_id else None, "objet": lien.objet,
-            "expediteur": lien.expediteur, "expediteur_nom": lien.expediteur_nom}
+            "expediteur": lien.expediteur, "expediteur_nom": lien.expediteur_nom, "propose": bool(lien.propose)}
 
 
 async def liens_par_uid(db, utilisateur_id, quoi: str, uids) -> dict[str, dict]:

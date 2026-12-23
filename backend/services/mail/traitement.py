@@ -8,7 +8,7 @@ d'après le tableau du plan (§ 4) :
 |---------------------------------------------|---------------------------------------------------------------|
 | Factures, Banque, Santé, Administratif      | `ranger_piece` (chaque PJ dont la proposition est sûre) + `creer_tache` |
 | Rendez-vous                                 | `proposer_rdv`                                                |
-| Commandes                                   | `marquer_traite` (+ `creer_tache` si une date de livraison est lue) |
+| Commandes                                   | `marquer_traite` + `creer_tache` (suivi de livraison, si une date est lue — étape 3) |
 | statut proposé « à répondre » (Famille…)    | `preparer_reponse`                                            |
 | Information, Lettres d'info, Supervision    | `marquer_traite`                                              |
 
@@ -82,7 +82,7 @@ def _suite(action: str, raison: str, confiance: float | None, seuil: float, cibl
 
 
 def suite_prevue(categorie: str | None, statut: str | None, pieces: list | None, confiance: float | None, *,
-                 seuil: float = 0.8, date_livraison: str | None = None) -> list[dict]:
+                 seuil: float = 0.8) -> list[dict]:
     """
     La suite prévue d'un mail — PURE. `categorie` : liste fermée D-10 (None = pas encore trié : rien) ;
     `statut` : le statut proposé (ou posé) ; `pieces` : objets avec `id`, `statut` et `proposition` (les
@@ -107,9 +107,9 @@ def suite_prevue(categorie: str | None, statut: str | None, pieces: list | None,
                              confiance, seuil))
     elif categorie == "commandes":
         suites.append(_suite("marquer_traite", "Commande : rien à faire sauf litige", confiance, seuil))
-        if date_livraison:
-            suites.append(_suite("creer_tache", f"Commande : suivre la livraison prévue le {date_livraison}",
-                                 confiance, seuil))
+        # Étape 3 : la date de livraison est lue dans le mail par le job ; sans date, la ligne s'annule d'elle-même.
+        suites.append(_suite("creer_tache", "Commande : suivre la livraison, si une date est lue dans le mail",
+                             confiance, seuil, cible="livraison"))
     elif categorie in TRAITE_SANS_RIEN:
         suites.append(_suite("marquer_traite", f"{libelle} : aucune action attendue", confiance, seuil))
     # Prioritaire et Famille sans question : la personne décide, rien d'automatique (plan § 4).
@@ -279,7 +279,16 @@ def action_dict(a) -> dict:
     return {"id": str(a.id), "action": a.action, "libelle": ACTIONS.get(a.action, a.action), "cible": a.cible or None,
             "raison": a.raison, "confiance": a.confiance, "etat": a.etat, "mode": a.mode,
             "faite_le": a.faite_le.isoformat() if a.faite_le else None,
-            "annulee_le": a.annulee_le.isoformat() if a.annulee_le else None}
+            "annulee_le": a.annulee_le.isoformat() if a.annulee_le else None,
+            # Étape 3 : l'objet créé (tâche / RDV), pour le montrer sous la ligne.
+            "objet": objet_cree(a)}
+
+
+def objet_cree(a) -> dict | None:
+    lie = a.objet_lie or {}
+    if a.etat != "faite" or not lie.get("uid"):
+        return None
+    return {"quoi": lie.get("quoi"), "titre": lie.get("titre"), "date": lie.get("date"), "id": lie.get("id")}
 
 
 async def suites_par_mail(db, mail_ids) -> dict[str, list[dict]]:

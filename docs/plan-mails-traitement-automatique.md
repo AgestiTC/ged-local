@@ -2,7 +2,7 @@
 
 > **État :** plan écrit le 23/12/2026 sur demande de Thomas (« BONUS plan mail : propose une méthode de
 > traitement automatique »). Étape 0 faite le 23/12/2026 (décisions tranchées, ci-dessous) ; **étape 1 livrée en
-> v1.375.0** et **étape 2 livrée en v1.376.0** (23/12/2026). Suite : étape 3.
+> v1.375.0**, **étape 2 livrée en v1.376.0** et **étape 3 livrée en v1.377.0** (23/12/2026). Suite : étape 4.
 > Format prêt pour `/ecc:plan-orchestrate`.
 
 ## Tranché (23/12/2026)
@@ -54,7 +54,7 @@ Chaque mail trié reçoit une **suite prévue** d'après sa catégorie et son st
 |---|---|---|
 | Factures, Banque, Santé, Administratif | pièce jointe rangée si la proposition est sûre (A2) ; tâche créée avec l'échéance lue | payer, contrôler les douteux |
 | Rendez-vous | rendez-vous préparé, marqué « proposé » | accepter ou refuser |
-| Commandes | marqué « traité » ; tâche de suivi si une date de livraison est lue | rien, sauf litige |
+| Commandes | marqué « traité » ; tâche de suivi si une date de livraison est lue (sinon rien, sans alerte) | rien, sauf litige |
 | À répondre (Famille, Prioritaire) | brouillon de réponse préparé (A3) | relire, envoyer |
 | Information, Lettres d'info, Supervision | marqué « traité » | rien |
 
@@ -129,13 +129,31 @@ Thomas tranche A1 à A4. Mettre ce plan à jour (section « Tranché »).
   correction si elle a choisi autrement). Les lignes `creer_tache`, `proposer_rdv`, `preparer_reponse` restent
   montrées sans être faites (étapes 3 et 4).
 
-### Étape 3 — Tâches et rendez-vous proposés
+### Étape 3 — Tâches et rendez-vous proposés — **faite, v1.377.0**
 - Actions `creer_tache` et `proposer_rdv` : appel de `depuis_mail.proposer` en lot de fond ; l'objet est créé
   **marqué « proposé »** et lié au mail (`depuis_mail.lier`). Garde-fou existant `jour_incoherent` : une date
   douteuse envoie le mail en « à décider ».
 - **Acceptation** : une facture avec échéance crée une tâche datée ; une date incohérente ne crée rien ; refuser
   un rendez-vous proposé le supprime et devient un exemple ; pas de doublon si le mail est relevé deux fois.
 - **Dépend de** : étape 2.
+- **Fait (23/12/2026)** : `services/mail/objets.py` — job GPU `mail_suite_objet`, **un par ligne** (`enfiler` depuis
+  `execution.executer_lot`, la ligne passe `en_cours`) ; `executer` relit le mail (`originaux.lire_original`,
+  lecture seule), appelle `depuis_mail.proposer` (même prompt que les boutons, usage `rapport`, jamais GECO), puis
+  crée l'objet par les **mêmes services que les routes** : `services/taches/creation.creer` (liste par défaut) ou le
+  nouveau `services/agenda/creation.creer` (agenda d'écriture CalDAV — extrait de `routers/agenda.creer_evenement`,
+  qui l'appelle désormais). Lien `mail_liens` avec la colonne **`propose`** (migration 0029) : l'écran Agenda /
+  Tâches porte le badge « proposé par Matothèque » (`LienVersMail`), et la note de l'objet le dit aussi sur le
+  téléphone. Garde-fous → `a_decider` avec le motif : IA muette / GECO / sans date, `jour_incoherent`, pas d'agenda
+  ou de liste réglé, serveur DAV en refus, mail illisible ; → `annulee` : statut posé à la main, objet déjà créé à
+  la main depuis ce mail, commande sans date de livraison (« rien à suivre »). Commandes : la ligne `creer_tache`
+  (cible `livraison`) est désormais toujours prévue, c'est le job qui lit la date. **Refuser** (`objets.defaire`,
+  via `execution.annuler` et la route existante) : suppression sur le serveur (`carnet.supprimer`) puis en local,
+  lien retiré ; bouton « Refuser » et objet créé affichés dans `SuitePrevue`. Tests : `tests/test_mail_objets.py`
+  (13, faux serveur CalDAV + IA simulée), `suitePrevue.test.tsx`.
+  **Écart assumé avec le plan** : « devient un exemple » = le refus est **gardé** sur la ligne (`annulee`,
+  `decide_par`, `annulee_le`) et la suite n'est jamais réécrite pour ce mail ; il n'alimente pas l'IA (les prompts
+  « depuis un mail » n'ont pas de mécanisme d'exemples, contrairement au tri). Et une tâche sans échéance lue va
+  « à décider » plutôt que d'être créée sans date : le plan la veut « datée ».
 
 ### Étape 4 — Brouillons de réponse
 - Action `preparer_reponse` : `reponse.rediger` en lot de fond pour les mails « à répondre », brouillon gardé

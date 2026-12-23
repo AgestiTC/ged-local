@@ -220,7 +220,11 @@ export default function MailsPage() {
       await mailApi.annulerSuite(s.id)
       toast.success(s.action === 'ranger_piece'
         ? 'Pièce remise « à ranger » : le fichier est en quarantaine (DOUBLON-MATOTEQUE).'
-        : 'Suite annulée : le statut proposé d’avant est revenu.')
+        : s.action === 'creer_tache' || s.action === 'proposer_rdv'
+          ? (s.etat === 'faite'
+            ? `${s.action === 'creer_tache' ? 'Tâche' : 'Rendez-vous'} refusé : supprimé de l’agenda et du téléphone, le refus est gardé.`
+            : 'Suite annulée : rien ne sera créé pour ce mail.')
+          : 'Suite annulée : le statut proposé d’avant est revenu.')
       await tout()
     } catch (e) {
       toast.error(extractApiError(e))
