@@ -260,6 +260,9 @@ Rien n'est appliqué par Matothèque : la sortie est une **feuille de route DSM*
   une ligne d'une autre origine ; un partage dont la source entière est déjà reprise sous un autre nom cible est rejeté ;
   un lecteur vers un serveur autre que ceux des lecteurs cibles et du NAS du relevé est rejeté. Le groupe
   `grp-administrateurs` (doublon d'`administrators`, membres réels) passe les contrôles : à refuser à la main.
+  Second passage réel (13 h 37, en 1.367.3) : 18 rejets justes, mais la référence des garde-fous comptait les propositions
+  ouvertes de l'IA elle-même (un lecteur `\\NAS` de la veille admettait ceux du jour) → **v1.367.4** : elles sont ignorées,
+  et le NAS du gabarit est toujours admis (le relevé NetSight ne porte pas de nom d'hôte).
   Et, côté NetSight, une route pour **charger** la référence produite (D5), à ouvrir dans ce dépôt-là.
 
 ## Risques

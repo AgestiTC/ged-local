@@ -37,7 +37,7 @@ from models.partages_cible import (
     PartageCible,
 )
 from services.ollama_service import avec_usage
-from services.partages import regles
+from services.partages import gabarit, regles
 
 log = get_logger(__name__)
 
@@ -264,10 +264,15 @@ def controler(reponse: dict, donnees: dict, connus: dict) -> tuple[regles.Propos
 
 async def connus_depuis_base(db: AsyncSession, donnees: dict) -> dict:
     """Ce que l'IA peut citer : noms cibles, sources déjà reprises (partage entier) et serveurs admis pour les lecteurs
-    (ceux des lecteurs cibles déjà posés, plus le NAS du relevé)."""
+    (ceux des lecteurs cibles déjà posés, le NAS du gabarit, le NAS du relevé). Les propositions OUVERTES de l'IA
+    elle-même ne comptent pas : elles vont être recalculées, et le 23/12 elles s'étaient validées entre elles (le
+    `\\\\NAS` d'un lecteur IA de la veille admettait ceux du jour)."""
     partages = list((await db.execute(select(PartageCible))).scalars())
-    reprises = {r["partage"]: p.nom for p in partages for r in (p.reprend or []) if isinstance(r, dict) and not r.get("dossier")}
-    hotes = {h for (c,) in (await db.execute(select(LecteurCible.chemin))).all() if (h := _serveur_unc(c))}
+    siennes = lambda l: l.par == PAR and l.statut == "proposee"   # noqa: E731
+    reprises = {r["partage"]: p.nom for p in partages if not siennes(p)
+                for r in (p.reprend or []) if isinstance(r, dict) and not r.get("dossier")}
+    hotes = {h for l in (await db.execute(select(LecteurCible))).scalars() if not siennes(l) and (h := _serveur_unc(l.chemin))}
+    hotes.add(_serveur_unc(gabarit.NAS + "\\x"))
     if donnees.get("hostname"):
         hotes.add(str(donnees["hostname"]).upper())
     return {"partages": {p.nom for p in partages},

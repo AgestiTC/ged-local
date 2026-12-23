@@ -6,6 +6,23 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.367.4] — 2026-12-23 — Partages & droits : l'IA ne se sert plus de ses propres propositions comme référence
+
+### Corrigé
+- **Référence de l'IA épurée** : en 1.367.3, les garde-fous prenaient pour « déjà connu » tout ce qui était en base,
+  y compris les propositions encore ouvertes de l'IA elle-même. Résultat vu en prod à 13 h 37 : un lecteur IA vers
+  `\\NAS` de la veille rendait ce serveur admissible pour ceux du jour, et `pro-documents` (ligne IA) comptait comme
+  « celui qui reprend Applications » à la place de `sys-logitheque` du gabarit. Les propositions ouvertes de l'IA sont
+  désormais ignorées quand on construit cette référence (elles vont être recalculées) ; le NAS du gabarit est toujours
+  un serveur admis, même sans lecteur posé et sans nom d'hôte dans le relevé.
+
+### Étapes applicatives
+- Relancer **Proposer (règles + IA locale)** : les deux lecteurs `\\NAS\fam-video` et `pro-documents` doivent
+  disparaître. Puis **Recharger le gabarit** pour retrouver la ligne « Tom T: » (retirée comme périmée après avoir été
+  réécrite par l'IA avant la 1.367.3).
+
+---
+
 ## [v1.367.3] — 2026-12-23 — Partages & droits : l'IA locale ne redouble plus le gabarit ni ne réécrit ses lecteurs
 
 ### Corrigé
