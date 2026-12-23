@@ -50,6 +50,24 @@ describe('SuitePrevue', () => {
     expect(hote.textContent).toBe('')
   })
 
+  it('étape 2 : une suite faite porte « Annuler », qui rend l’action ; une prévue non', async () => {
+    const faite = action({ id: 'f1', action: 'marquer_traite', libelle: 'marquer traité', etat: 'faite', mode: 'actif',
+      faite_le: '2026-12-23T10:00:00Z' })
+    const annulees: string[] = []
+    await act(async () => {
+      racine.render(<SuitePrevue m={mail([faite, action({ id: 'p1', mode: 'actif' })])} mode="actif" onAnnuler={s => annulees.push(s.id)} />)
+    })
+    const boutons = Array.from(hote.querySelectorAll('button'))
+    expect(boutons.map(b => b.textContent?.trim())).toEqual(['Annuler'])
+    expect(boutons[0].title).toContain('statut proposé')
+    expect(hote.textContent).toContain('faite')
+    await act(async () => { boutons[0].click() })
+    expect(annulees).toEqual(['f1'])
+    // Sans gestionnaire (écran qui ne sait pas annuler) : pas de bouton.
+    await act(async () => { racine.render(<SuitePrevue m={mail([faite])} mode="actif" />) })
+    expect(hote.querySelectorAll('button')).toHaveLength(0)
+  })
+
   it('actif et suite active : plus la mention « à blanc »', async () => {
     await act(async () => { racine.render(<SuitePrevue m={mail([action({ mode: 'actif' })])} mode="actif" />) })
     expect(hote.textContent).not.toContain("rien n'est fait")

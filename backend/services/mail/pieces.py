@@ -603,6 +603,7 @@ async def handler_mail_pj_ranger(ctx: JobContext) -> dict:
     """Range une PJ (clic de l'utilisateur) : relue, ré-examinée, écrite, indexée."""
     from models.mail import MailCompte, MailMessage, MailPiece
     from models.scan import ScanProfil
+    from services.mail import execution
 
     pid = ctx.parametres["piece_id"]
     await ctx.report(10, "Rangement de la pièce jointe…")
@@ -617,6 +618,8 @@ async def handler_mail_pj_ranger(ctx: JobContext) -> dict:
         try:
             r = await ranger(db, piece, compte, mail, profil=profil, dossier=ctx.parametres.get("dossier"),
                              nom=ctx.parametres.get("nom"))
+            # Traitement automatique (étape 2) : la suite `en_cours` qui a demandé ce rangement reçoit le verdict.
+            await execution.noter_resultat(db, ctx.parametres.get("action_id"), resultat=r)
             await db.commit()
         except Exception as e:  # noqa: BLE001 — la carte le dit, la PJ reste à ranger (ou refusée)
             refusee = piece.statut == "refuse"
@@ -626,6 +629,7 @@ async def handler_mail_pj_ranger(ctx: JobContext) -> dict:
             piece = await db.get(MailPiece, uuid.UUID(pid))
             if piece is not None:
                 piece.statut, piece.erreur = ("refuse" if refusee else "a_ranger"), motif
+                await execution.noter_resultat(db, ctx.parametres.get("action_id"), erreur=motif)
                 await db.commit()
             log.warning("PJ de mail : rangement en échec", piece=pid, erreur=str(e) or type(e).__name__)
             raise

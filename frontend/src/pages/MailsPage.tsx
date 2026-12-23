@@ -35,7 +35,7 @@ import PucesCategories from '../components/mails/PucesCategories'
 import TriMail from '../components/mails/TriMail'
 import SuitePrevue from '../components/mails/SuitePrevue'
 import {
-  extractApiError, mailApi, type MailFiltres, type MailLecture, type MailResume, type MailStatut, type MailTableau,
+  extractApiError, mailApi, type MailFiltres, type MailLecture, type MailResume, type MailStatut, type MailSuiteAction, type MailTableau,
 } from '../api'
 import { useToast } from '../components/common/Toast'
 import SeparateurVolets, { useLargeurVolet } from '../components/common/SeparateurVolets'
@@ -209,6 +209,19 @@ export default function MailsPage() {
       setMessages(ms => ms.map(x => x.id === id ? { ...x, ...r } : x))
       setLecture(l => l && l.id === id ? { ...l, ...r } : l)
       chargerTableau()
+    } catch (e) {
+      toast.error(extractApiError(e))
+    }
+  }
+
+  // Traitement automatique (étape 2) : défaire une suite faite par Matothèque, puis tout recharger (statut, PJ, compteurs).
+  const annulerSuite = async (s: MailSuiteAction) => {
+    try {
+      await mailApi.annulerSuite(s.id)
+      toast.success(s.action === 'ranger_piece'
+        ? 'Pièce remise « à ranger » : le fichier est en quarantaine (DOUBLON-MATOTEQUE).'
+        : 'Suite annulée : le statut proposé d’avant est revenu.')
+      await tout()
     } catch (e) {
       toast.error(extractApiError(e))
     }
@@ -484,7 +497,8 @@ export default function MailsPage() {
           {courant && (
             <VoletLecture m={courant} l={lecture && lecture.id === ouvert ? lecture : null}
               boite={libelleBoite[courant.compte_id] ?? ''} enCours={lectureEnCours} erreur={lectureErreur}
-              onStatut={poserStatut} onJugement={tout} onTri={surTri} modeAuto={tableau?.traitement_auto?.mode} />
+              onStatut={poserStatut} onJugement={tout} onTri={surTri} modeAuto={tableau?.traitement_auto?.mode}
+              onAnnulerSuite={annulerSuite} />
           )}
         </section>
       </div>
@@ -494,10 +508,12 @@ export default function MailsPage() {
 
 /** Volet de lecture : l'en-tête et le statut viennent de la LISTE (toujours là, même si la boîte est
  *  injoignable) ; seul le corps dépend de la lecture sur la boîte. */
-function VoletLecture({ m, l, boite, enCours, erreur, onStatut, onJugement, onTri, modeAuto }: {
+function VoletLecture({ m, l, boite, enCours, erreur, onStatut, onJugement, onTri, modeAuto, onAnnulerSuite }: {
   m: MailResume; l: MailLecture | null; boite: string; enCours: boolean; erreur: string | null
   /** Mode du traitement automatique (étape 1), pour dire « à blanc » sur la suite prévue. */
   modeAuto?: 'eteint' | 'a_blanc' | 'actif'
+  /** Étape 2 : défaire une suite faite par Matothèque. */
+  onAnnulerSuite: (s: MailSuiteAction) => void
   onStatut: (id: string, s: MailStatut | null) => void
   onJugement: () => void
   onTri: (r: MailResume) => void
@@ -565,7 +581,7 @@ function VoletLecture({ m, l, boite, enCours, erreur, onStatut, onJugement, onTr
       {depuis && <DepuisMail quoi={depuis} mail={m} onFermer={() => setDepuis(null)} onCree={onJugement} />}
       <BandeauIndesirable m={m} onChange={onJugement} />
       <TriMail m={m} onStatut={onStatut} onChange={onTri} />
-      <SuitePrevue m={m} mode={modeAuto} />
+      <SuitePrevue m={m} mode={modeAuto} onAnnuler={onAnnulerSuite} />
       {(m.nb_pj ?? (m.a_pj ? 1 : 0)) > 0 && <PiecesDuMail key={m.id} mailId={m.id} onChange={onJugement} />}
       {enCours && (
         <div className="flex-1 flex items-center justify-center text-sm text-gray-400 gap-2">

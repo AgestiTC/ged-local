@@ -2,7 +2,7 @@
 
 > **État :** plan écrit le 23/12/2026 sur demande de Thomas (« BONUS plan mail : propose une méthode de
 > traitement automatique »). Étape 0 faite le 23/12/2026 (décisions tranchées, ci-dessous) ; **étape 1 livrée en
-> v1.375.0** (23/12/2026). Suite : étape 2.
+> v1.375.0** et **étape 2 livrée en v1.376.0** (23/12/2026). Suite : étape 3.
 > Format prêt pour `/ecc:plan-orchestrate`.
 
 ## Tranché (23/12/2026)
@@ -105,7 +105,7 @@ Thomas tranche A1 à A4. Mettre ce plan à jour (section « Tranché »).
   n'annonce pas de score gardé : monter le seuil au-dessus de 0,8 envoie tout tri par l'IA en « à décider ») ; une pièce pas encore proposée attend la passe suivante ; un mail au statut posé à la
   main n'a jamais de suite ; la tâche de Commandes « si date de livraison » attend la lecture du mail (étape 3).
 
-### Étape 2 — Suites sans risque : « traité » et pièces jointes sûres
+### Étape 2 — Suites sans risque : « traité » et pièces jointes sûres — **faite, v1.376.0**
 - Exécution des actions `marquer_traite` (statut proposé, jamais par-dessus un statut posé à la main) et
   `ranger_piece` selon A2 (expéditeur déjà validé vers ce dossier : lecture des rangements validés existants).
 - Annulation : `marquer_traite` revient à l'état d'avant ; `ranger_piece` passe par l'annulation existante de
@@ -113,6 +113,21 @@ Thomas tranche A1 à A4. Mettre ce plan à jour (section « Tranché »).
 - **Acceptation** : un mail corrigé à la main n'est jamais retraité ; une pièce d'un expéditeur inconnu reste
   « à décider » ; annuler remet tout en place ; rejouer le job ne refait pas une action faite (idempotent).
 - **Dépend de** : étape 1.
+- **Fait (23/12/2026)** : `services/mail/execution.py` (`EXECUTABLES`, `executer_lot`, `marquer_traite`,
+  `ranger_piece` + `expediteurs_valides` pour A2, `noter_resultat`, `annuler`, `defaire_traite`,
+  `defaire_rangement`) ; `traitement.calculer` remet le mode des lignes ouvertes aux réglages du moment, annule les
+  suites d'un mail au statut posé à la main, puis fait les lignes `prevue` + `actif` ; le job `mail_pj_ranger`
+  reçoit `action_id` et rend son verdict à la suite (`faite` avec document et chemin, ou `a_decider` avec le motif) ;
+  nouvel état `en_cours` ; `POST /api/mail/actions/{id}/annuler` (`routers/mail_actions.py`) ; bouton « Annuler »
+  sur chaque suite faite dans `SuitePrevue`. Tests : `tests/test_mail_execution.py` (11), `suitePrevue.test.tsx`.
+  **Écart assumé avec le plan** : `services/deplacements.py` n'existe pas, et une pièce de mail n'a pas
+  d'« avant » (son original est le mail). Annuler un rangement met donc le fichier écrit en **quarantaine**
+  `DOUBLON-MATOTEQUE` à côté de son dossier (via `scan_service.deplacer`, le même exécutant que le rangement),
+  retire la fiche GED, remet la pièce « à ranger » et journalise dans `reorg_moves` (origine `quarantaine`) — rien
+  n'est supprimé. Une copie seulement liée à un document existant est déliée. « Validé par la personne » (A2) = une
+  pièce rangée par un clic (pas par l'automate), du même expéditeur (adresse ou nom), vers le même dossier (sa
+  correction si elle a choisi autrement). Les lignes `creer_tache`, `proposer_rdv`, `preparer_reponse` restent
+  montrées sans être faites (étapes 3 et 4).
 
 ### Étape 3 — Tâches et rendez-vous proposés
 - Actions `creer_tache` et `proposer_rdv` : appel de `depuis_mail.proposer` en lot de fond ; l'objet est créé

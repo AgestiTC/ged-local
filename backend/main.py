@@ -104,6 +104,7 @@ from routers import mail as mail_router
 from routers import mail_depuis as mail_depuis_router
 from routers import mail_modeles as mail_modeles_router
 from routers import mail_pieces as mail_pieces_router
+from routers import mail_actions as mail_actions_router
 from routers import mail_reponse as mail_reponse_router
 from routers import rappels as rappels_router
 from routers import taches as taches_router
@@ -493,6 +494,7 @@ app.include_router(taches_router.router, prefix=API_PREFIX, tags=["Tâches"])
 app.include_router(rappels_router.router, prefix=API_PREFIX, tags=["Rappels vocaux"])
 app.include_router(mail_router.router, prefix=API_PREFIX, tags=["Mails"])
 app.include_router(mail_pieces_router.router, prefix=API_PREFIX, tags=["Mails"])
+app.include_router(mail_actions_router.router, prefix=API_PREFIX, tags=["Mails"])  # traitement auto, étape 2
 app.include_router(mail_reponse_router.router, prefix=API_PREFIX, tags=["Mails"])
 app.include_router(mail_depuis_router.router, prefix=API_PREFIX, tags=["Mails"])  # D5c / D6c
 app.include_router(mail_modeles_router.router, prefix=API_PREFIX, tags=["Mails"])
