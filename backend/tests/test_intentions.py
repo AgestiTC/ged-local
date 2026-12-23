@@ -137,6 +137,14 @@ class TestReglage:
             await _valider_intentions({"usage_models": '{"enrichissement": "usage:enrichissement"}'})
 
     @pytest.mark.asyncio
+    async def test_le_plan_de_classement_se_confie_a_l_intention_plan(self, reglages):
+        # L'usage s'appelle `classement_plan` ici et `plan` chez l'AIGUILLEUR : c'est l'intention qui compte.
+        with patch("services.intentions.publiees", new=AsyncMock(return_value=["enrichissement", "plan"])):
+            await _valider_intentions({"usage_models": '{"classement_plan": "usage:plan"}'})
+        reglages["usage_models"] = '{"classement_plan": "usage:plan"}'
+        assert runtime_config.model_for("classement_plan") == "usage:plan"
+
+    @pytest.mark.asyncio
     @pytest.mark.parametrize("tableau, morceau", [
         ('{"embeddings": "usage:embeddings"}', "modèle nommé"),
         ('{"vision": "usage:vision"}', "modèle nommé"),

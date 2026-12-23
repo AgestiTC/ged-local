@@ -12,6 +12,15 @@ export function estIntention(modele: string | undefined | null): boolean {
   return m.startsWith(PREFIXE) && m.length > PREFIXE.length
 }
 
+/** Usages dont l'intention ne porte pas le même nom chez l'AIGUILLEUR. */
+const INTENTION_DE: Record<string, string> = { classement_plan: 'plan' }
+
+/** Intention de l'AIGUILLEUR qui correspond à un usage de Matothèque. */
+export function intentionDe(usage: string): string {
+  const u = usage.trim().toLowerCase()
+  return INTENTION_DE[u] ?? u
+}
+
 export function aliasIntention(usage: string): string {
-  return PREFIXE + usage.trim().toLowerCase()
+  return PREFIXE + intentionDe(usage)
 }

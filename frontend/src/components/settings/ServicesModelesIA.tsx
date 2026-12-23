@@ -14,7 +14,7 @@ import CollapsibleSection from '../common/CollapsibleSection'
 import { extractApiError, recommanderModeles } from './parametresUtils'
 import type { ParametresCtx, ParametresNav } from './useParametres'
 import { formatOctets } from '../../utils/format'
-import { USAGES_NOMMES, aliasIntention, estIntention } from '../../utils/intentions'
+import { USAGES_NOMMES, aliasIntention, estIntention, intentionDe } from '../../utils/intentions'
 
 export default function ServicesModelesIA({ ctx, nav }: { ctx: ParametresCtx; nav: ParametresNav }) {
   const { statuts, ollamaInconnu, config, setConfig, savingConfig, testing, setTesting, models, externes, externesEtat, loadingModels, verifMaj, evalueeLe, setEvalueeLe, recos, setRecos, intentions, vramTableau, pulls, chargerModeles, marquerTest, badgeTest, testerService, urlGecoEnregistree, rechargeGeco, sauvegarderConfig } = ctx
@@ -262,6 +262,7 @@ export default function ServicesModelesIA({ ctx, nav }: { ctx: ParametresCtx; na
             { key: 'rapport', label: 'Rapports / raisonnement', reco: r.raisonnement?.name },
             { key: 'chat', label: 'Dialogue avec l\'IA (chat)', reco: r.rapide?.name },
             { key: 'enrichissement', label: 'Enrichissement (indexation)', reco: r.rapide?.name },
+            { key: 'classement_plan', label: 'Plan de classement (Rangement, scans)', reco: r.rapide?.name },
             { key: 'embeddings', label: 'Recherche sémantique (embeddings)', reco: r.embeddings?.name },
             { key: 'vision', label: 'Vision / OCR de secours', reco: r.vision?.name },
             { key: 'resume_modele', label: 'Résumé de modèle (catalogue HF)', reco: r.rapide?.name },
@@ -280,7 +281,7 @@ export default function ServicesModelesIA({ ctx, nav }: { ctx: ParametresCtx; na
                       className="flex-1 text-xs border border-gray-200 rounded-md px-2 py-1 bg-white min-w-0">
                       <option value="">Auto (défaut)</option>
                       {/* Usage confié à la passerelle : elle choisit le modèle, aucun nom n'est écrit ici. */}
-                      {(intentions.includes(u.key) || estIntention(map[u.key])) && !USAGES_NOMMES.includes(u.key) && (
+                      {(intentions.includes(intentionDe(u.key)) || estIntention(map[u.key])) && !USAGES_NOMMES.includes(u.key) && (
                         <option value={estIntention(map[u.key]) ? map[u.key] : aliasIntention(u.key)}>
                           Choisi par l'AIGUILLEUR
                         </option>

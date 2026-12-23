@@ -367,6 +367,7 @@ async def calculer(db, piece, compte, mail, *, texte: str, appel=None, lister=No
     from utils.contexte_ia import budget_documents
     from utils.json_ia import lire_objet
 
+    from services import intentions
     modele = runtime_config.model_for(scan_proposition.USAGE_MODELE)
     if est_geco(modele):
         raise ErreurPiece("L'usage « classement_plan » désigne un modèle GECO : une pièce jointe de mail ne part "
@@ -390,7 +391,7 @@ async def calculer(db, piece, compte, mail, *, texte: str, appel=None, lister=No
                                                 maintenant=maintenant)
     if prop is None:
         return None
-    prop.update({"par": "local", "modele": modele, "version_prompt": prompts.version_servie(CLE_PROMPT),
+    prop.update({"par": "local", "modele": intentions.modele_repondu(modele), "version_prompt": prompts.version_servie(CLE_PROMPT),
                  "cree_le": maintenant.isoformat()})
     return prop
 

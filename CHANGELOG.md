@@ -6,6 +6,24 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.371.0] — 2026-12-23 — Le plan de classement peut être confié à l'AIGUILLEUR
+
+### Ajouté
+- **Ligne « Plan de classement (Rangement, scans) »** dans Paramètres › Services & modèles IA › Modèle par
+  usage, avec le choix « Choisi par l'AIGUILLEUR » (intention « plan » de la passerelle, qui rend aujourd'hui
+  `ministral-3:14b`). Cet usage sert au plan de classement, aux sagas, aux livres audio, à la musique, aux noms
+  des documents, à « Proposer » de Partages & droits et aux propositions de rangement des scans et des pièces
+  jointes. Il n'avait pas de ligne : il suivait le modèle par défaut (`llama3.1`), et chaque passage délogeait
+  de la carte le modèle de l'enrichissement et de JARVIS — c'est ce croisement qui a bloqué Ollama 20 minutes
+  le 23/12. *(Demande de Thomas du 23/12.)*
+- Une proposition de rangement (scan, pièce jointe de mail) garde le nom du modèle qui a vraiment répondu.
+
+### Étapes applicatives
+- Paramètres › Services & modèles IA › **Plan de classement (Rangement, scans)** : choisir « Choisi par
+  l'AIGUILLEUR », puis Enregistrer (et la même chose sur la ligne Enrichissement si ce n'est pas déjà fait).
+
+---
+
 ## [v1.370.0] — 2026-12-23 — Partages & droits : 5ᵉ garde-fou de l'IA — pas de partage sans préfixe, pas de découpage d'un partage que le plan garde
 
 ### Ajouté
