@@ -1,7 +1,7 @@
 # Recette — ce qui est codé, en prod, et attend l'essai de Thomas
 
-> **État au 23/12/2026 (v1.373.0 en prod).** Points 1 à 4 validés par Thomas le 23/12. Point 11 rouvert le
-> 23/12 (anomalies vues sur téléphone, à lister). Points 5 à 10 en attente.
+> **État au 23/12/2026 (v1.373.0 en prod).** Points 1 à 5 validés par Thomas le 23/12. Point 11 rouvert le
+> 23/12 (anomalies vues sur téléphone, à lister). Points 6 à 10 en attente.
 >
 > Un point est validé quand toutes ses cases sont cochées. Thomas dit « point N validé » (ou ce qui cloche) ;
 > la session met alors à jour ce fichier **et** la ROADMAP.
@@ -41,12 +41,14 @@ ouverts, hors recette : pilotage Bluetooth (en pause), essai de `plaude-hla` sur
 
 ROADMAP : étape 6 du plan [bascule automatique](plan-bascule-auto-geco.md) close, plan terminé.
 
-## 5. Accès par personne
-- [ ] Créer le groupe DSM des enfants et le saisir dans Paramètres › Authentification.
-- [ ] Paramètres › Utilisateurs › « Ce qu'elle voit » pour Marie-Laure : la liste est juste.
-- [ ] Marie-Laure se connecte : elle voit ses documents et pas les tiens.
-- [ ] « Partager avec… » sur une fiche : elle la voit, puis ne la voit plus après retrait.
-- [ ] Même contrôle avec un compte enfant.
+## 5. Accès par personne — ✅ validé le 23/12/2026
+- [x] Créer le groupe DSM des enfants et le saisir dans Paramètres › Authentification.
+- [x] Paramètres › Utilisateurs › « Ce qu'elle voit » pour Marie-Laure : la liste est juste.
+- [x] Marie-Laure se connecte : elle voit ses documents et pas les tiens.
+- [x] « Partager avec… » sur une fiche : elle la voit, puis ne la voit plus après retrait.
+- [x] Même contrôle avec un compte enfant.
+
+ROADMAP : « Partage & permissions » du plan [accès par dossier](plan-acces-par-dossier.md) clos.
 
 ## 6. Rangement homes/Tom
 - [ ] Sur Home-TOM, « Reprendre les dossiers actuels comme plan ».
