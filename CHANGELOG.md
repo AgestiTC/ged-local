@@ -6,6 +6,30 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.375.0] — 2026-12-23 — Mails : la « suite prévue » de chaque mail, à blanc (traitement automatique, étape 1)
+
+### Ajouté
+- **Une « suite prévue » sur chaque mail trié** (volet de lecture de « Mes mails ») : ce que Matothèque ferait seule
+  d'après la catégorie et le statut proposé — ranger la pièce jointe dont la proposition est sûre, créer une tâche
+  (Factures, Banque, Santé, Administratif), proposer le rendez-vous (Rendez-vous), préparer un brouillon de réponse
+  (mails « à répondre »), marquer traité (Commandes, Information, Lettres d'info, Supervision) — avec, pour chaque
+  action, **pourquoi**, et son état : *prévue*, ou *à décider* quand la confiance est sous le seuil (pièce jointe
+  douteuse, document presque identique déjà présent, tri par l'IA locale sous le seuil). **Rien n'est fait à cette
+  étape** : la ligne dit « à blanc », Matothèque montre ce qu'elle ferait. Prioritaire et Famille sans question
+  n'ont pas de suite automatique : la personne décide. Une tuile **« À décider »** filtre les mails qui l'attendent.
+- **Paramètres › Communication › « Traitement automatique des mails »** (administrateur) : le mode (*éteint* par
+  défaut — rien n'est calculé ; *à blanc* ; *actif*), les **catégories ouvertes** à l'exécution (A1) et le **seuil de
+  confiance** (0,8 par défaut). Dans **Mes mails › Mes boîtes**, chaque personne ouvre **sa** boîte au traitement
+  (A4) ; tant qu'une boîte n'est pas ouverte, ou qu'une catégorie est fermée, ses suites restent à blanc même en
+  mode actif. Le mode *actif* ne fait pas encore plus qu'*à blanc* : l'exécution arrive aux étapes 2 à 4.
+- En coulisses : journal `mail_actions` (une ligne par suite, rejouable, gardée quand le mail sort de la fenêtre de
+  relève), tâche de fond `mail_traitement` enfilée après la relève, le tri par l'IA et les propositions de pièces
+  jointes ; jamais d'appel à l'IA ni d'écriture sur la boîte. Plan : `docs/plan-mails-traitement-automatique.md`.
+
+### Étapes applicatives
+- Pour voir des suites prévues : **Paramètres › Communication › Traitement automatique des mails → mode « À blanc »**,
+  puis attendre la relève suivante (5 min). Rien à faire en base (migration à chaud).
+
 ## [v1.374.0] — 2026-12-23 — Partages & droits : lien vers les conseils d'autorisations de NetSight ; les exports datent en heure du foyer
 
 ### Ajouté

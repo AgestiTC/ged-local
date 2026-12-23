@@ -1,9 +1,19 @@
 # Plan — Mails : traitement automatique (« une suite prévue par catégorie »)
 
 > **État :** plan écrit le 23/12/2026 sur demande de Thomas (« BONUS plan mail : propose une méthode de
-> traitement automatique »). **Rien n'est codé.** Décisions A1 à A4 **proposées, pas encore tranchées** : les
-> étapes ci-dessous suivent les recommandations ; une réponse différente de Thomas change l'étape concernée.
+> traitement automatique »). Étape 0 faite le 23/12/2026 (décisions tranchées, ci-dessous) ; **étape 1 livrée en
+> v1.375.0** (23/12/2026). Suite : étape 2.
 > Format prêt pour `/ecc:plan-orchestrate`.
+
+## Tranché (23/12/2026)
+
+Thomas : « recommandations acceptées ».
+
+- **A1** : mode **à blanc d'abord**, puis ouverture catégorie par catégorie (interrupteurs dans Paramètres).
+- **A2** : une pièce jointe n'est rangée sans validation que si le **même expéditeur a déjà été validé vers ce
+  dossier** ; tout cas nouveau reste « à décider ».
+- **A3** : le brouillon de réponse reste **dans Matothèque** ; rien n'est écrit sur la boîte du fournisseur.
+- **A4** : la **boîte de Thomas d'abord**, réglage par boîte.
 
 ## 1. La demande
 
@@ -72,7 +82,7 @@ Chaque matin, **un seul** résumé dans la cloche : « 42 reçus, 35 traités se
 Thomas tranche A1 à A4. Mettre ce plan à jour (section « Tranché »).
 - **Acceptation** : les quatre réponses sont écrites ici, datées.
 
-### Étape 1 — Suite prévue, à blanc (sans rien exécuter)
+### Étape 1 — Suite prévue, à blanc (sans rien exécuter) — **faite, v1.375.0**
 - Table `mail_actions` (mail, action prévue, raison, confiance, état `prevue | faite | annulee | a_decider`,
   objet lié, dates). Migration à chaud dans `database.py`.
 - `services/mail/traitement.py` : fonction **pure** `suite_prevue(categorie, statut, pieces, confiance)` → liste
@@ -83,6 +93,17 @@ Thomas tranche A1 à A4. Mettre ce plan à jour (section « Tranché »).
 - **Acceptation** : jeu de mails fictifs ; chaque catégorie produit la suite du tableau ; mode `eteint` n'écrit
   rien ; aucun appel à `ranger`, `lier` ni `deposer_brouillon` en mode `a_blanc` (test).
 - **Dépend de** : étape 0.
+- **Fait (23/12/2026)** : `models/mail.py` → `MailAction` (table `mail_actions`, unicité mail + action + cible ;
+  `mode` a_blanc | actif figé au calcul) et `MailCompte.traitement_auto` (migration `0028`) ;
+  `services/mail/traitement.py` (`suite_prevue` pure, `mode_effectif`, `calculer` rejouable, job `mail_traitement`
+  enfilé par `releve`, `tri.trier` et `pieces.proposer_lot`) ; réglages `mail_auto_mode | categories | seuil`
+  (`/api/system/config`, validés) ; `/api/mail/messages` rend `suite` et accepte `a_decider` ; `/api/mail/tableau`
+  compte `a_decider` et dit le mode ; `PATCH /api/mail/comptes/{id}` accepte `traitement_auto`. Écran : `SuitePrevue`
+  dans le volet, tuile « À décider », case « Traitement automatique de cette boîte » dans Mes boîtes, section
+  Paramètres › Communication. Tests : `tests/test_mail_traitement.py` (25), `suitePrevue.test.tsx`,
+  `mailsTraitementAuto.test.tsx`. Choix : la confiance du tri vaut 1,0 (règle, personne) ou 0,8 (IA locale, qui
+  n'annonce pas de score gardé : monter le seuil au-dessus de 0,8 envoie tout tri par l'IA en « à décider ») ; une pièce pas encore proposée attend la passe suivante ; un mail au statut posé à la
+  main n'a jamais de suite ; la tâche de Commandes « si date de livraison » attend la lecture du mail (étape 3).
 
 ### Étape 2 — Suites sans risque : « traité » et pièces jointes sûres
 - Exécution des actions `marquer_traite` (statut proposé, jamais par-dessus un statut posé à la main) et

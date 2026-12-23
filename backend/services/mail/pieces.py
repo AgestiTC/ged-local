@@ -475,6 +475,12 @@ async def proposer_lot(compte_id=None, piece_ids: list[str] | None = None, **inj
             else:
                 bilan["proposees"] += 1
         # Il en reste ? La suite au prochain lot (la relève repasse toutes les 5 min).
+        # Les pièces viennent de recevoir leur proposition : la suite prévue des mails peut être complétée
+        # (plan traitement automatique, étape 1).
+        if lot and compte_id:
+            from services.mail import traitement
+            bilan["suites_en_file"] = await traitement.enfiler_si_besoin(db, compte_id)
+            await db.commit()
     return bilan
 
 

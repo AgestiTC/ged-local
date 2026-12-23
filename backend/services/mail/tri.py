@@ -420,6 +420,10 @@ async def trier(compte_id, *, appel=None) -> dict:
             bilan["proposes"] += int(tri[1] is not None)
             await poser_tri(m, {"categorie": tri[0], "categorie_par": "ia", "statut_propose": tri[1],
                                 "tri_raison": tri[2]})
+        # Les mails que l'IA vient de trier reçoivent leur suite prévue (plan traitement automatique, étape 1).
+        from services.mail import traitement
+        if await traitement.enfiler_si_besoin(db, compte_id):
+            await db.commit()
         return bilan
 
 

@@ -4,7 +4,7 @@
  * dont elle a besoin dans `ctx`, et la page lui donne `nav` (ouverture, recherche, section active).
  */
 import { useState } from 'react'
-import { AlertTriangle, Bell, BookOpen, Bot, ChevronLeft, Database, CalendarDays, Inbox, Send, FileText, Globe, HardDrive, Landmark, MessageSquare, Cast, FileSignature, Search, ShieldCheck, UserRound, type LucideIcon, Fingerprint, KeyRound, Mic, Tablet, Users, SquareTerminal, Palette, Download, Network, Images } from 'lucide-react'
+import { AlertTriangle, Bell, BookOpen, Bot, ChevronLeft, Database, CalendarDays, Inbox, Send, FileText, Globe, HardDrive, Landmark, MessageSquare, Cast, FileSignature, Search, ShieldCheck, UserRound, type LucideIcon, Fingerprint, KeyRound, Mic, Tablet, Users, SquareTerminal, Palette, Download, Network, Images, Wand2 } from 'lucide-react'
 import { PromptsSysteme } from '../components/settings/PromptsSysteme'
 import { clsx } from 'clsx'
 import { ConfirmationSortieInternet } from '../components/common/ConfirmationSortieInternet'
@@ -18,6 +18,7 @@ import ReglagesApparence from '../components/settings/ReglagesApparence'
 import AuthentificationAdmin from '../components/settings/AuthentificationAdmin'
 import AgendasEtContacts from '../components/settings/AgendasEtContacts'
 import BoitesMail from '../components/settings/BoitesMail'
+import MailsTraitementAuto from '../components/settings/MailsTraitementAuto'
 import MailjetMailing from '../components/settings/MailjetMailing'
 import { useAuthStore } from '../stores/authStore'
 import { grouperSections, libelleTheme, type ThemeParametres } from '../utils/themesParametres'
@@ -90,6 +91,8 @@ const SETTINGS_SECTIONS: { id: string; groupe: ThemeParametres; title: string; I
     mots: 'clamav virus scan securite non examine infecte jamais scanne' },
   { id: 'set-mails', groupe: 'communication',       title: 'Boîtes mail',                      Icon: Inbox,         color: 'text-teal-600',
     mots: 'mail courriel boîte imap smtp gmail yahoo outlook microsoft 365 exchange icloud orange free ovh synology mailplus connecter' },
+  { id: 'set-mails-auto', groupe: 'communication',  title: 'Traitement automatique des mails', Icon: Wand2,         color: 'text-violet-600',
+    mots: 'mail automatique suite prévue à blanc catégorie seuil confiance à décider pièce jointe tâche rendez-vous brouillon traité' },
   { id: 'set-mailjet', groupe: 'communication',     title: 'Mailing (Mailjet)',                Icon: Send,          color: 'text-teal-600',
     mots: 'mailjet mailing envoi groupé lettre information newsletter campagne gratuit' },
   { id: 'set-dav', groupe: 'communication',         title: 'Agendas et contacts',              Icon: CalendarDays,  color: 'text-emerald-600',
@@ -243,6 +246,10 @@ export default function SettingsPage() {
           Ces données ne sortent jamais de Matothèque : elles vivent dans la base locale. */}
       <CollapsibleSection {...secProps('set-mails')} id="set-mails" icon={<Inbox size={16} className="text-teal-600" />} title="Boîtes mail">
         <div className="pt-1"><BoitesMail /></div>
+      </CollapsibleSection>
+
+      <CollapsibleSection {...secProps('set-mails-auto')} id="set-mails-auto" icon={<Wand2 size={16} className="text-violet-600" />} title="Traitement automatique des mails">
+        {active === 'set-mails-auto' && <div className="pt-1"><MailsTraitementAuto /></div>}
       </CollapsibleSection>
 
       <CollapsibleSection {...secProps('set-mailjet')} id="set-mailjet" icon={<Send size={16} className="text-teal-600" />} title="Mailing (Mailjet)">

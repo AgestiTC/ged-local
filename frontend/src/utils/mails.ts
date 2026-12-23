@@ -104,6 +104,32 @@ export function statutAffiche(m: { statut: StatutMail | null; statut_propose?: '
 }
 
 /** Qui a classé le mail, en clair (survol de la catégorie). */
+/** Traitement automatique (étape 1) : libellés des suites prévues (codes de `services/mail/traitement.py`). */
+export const ACTIONS_MAIL: Record<string, string> = {
+  ranger_piece: 'ranger la pièce jointe', creer_tache: 'créer une tâche', proposer_rdv: 'proposer le rendez-vous',
+  preparer_reponse: 'préparer un brouillon de réponse', marquer_traite: 'marquer traité',
+}
+export const ETATS_SUITE: Record<string, { label: string; cls: string }> = {
+  prevue: { label: 'prévue', cls: 'bg-sky-100 text-sky-800' },
+  a_decider: { label: 'à décider', cls: 'bg-amber-100 text-amber-800' },
+  faite: { label: 'faite', cls: 'bg-emerald-100 text-emerald-800' },
+  annulee: { label: 'annulée', cls: 'bg-gray-100 text-gray-600' },
+}
+export const MODES_AUTO: Record<string, string> = {
+  eteint: 'éteint', a_blanc: 'à blanc (rien n\'est fait)', actif: 'actif',
+}
+
+/** « ranger la pièce jointe · créer une tâche » — pour une info-bulle ou une ligne courte. */
+export function resumeSuite(suite: { action: string; libelle?: string; etat: string }[] | undefined): string {
+  if (!suite?.length) return ''
+  return suite.map(s => `${s.libelle || ACTIONS_MAIL[s.action] || s.action}${s.etat === 'a_decider' ? ' ?' : ''}`).join(' · ')
+}
+
+/** Vrai si au moins une suite attend la décision de la personne. */
+export function suiteADecider(suite: { etat: string }[] | undefined): boolean {
+  return Boolean(suite?.some(s => s.etat === 'a_decider'))
+}
+
 export function origineTri(par: string | null | undefined): string {
   return ({ regle: 'règle', ia: 'IA locale', utilisateur: 'vous', ia_echec: "l'IA n'a pas su" } as Record<string, string>)[par ?? ''] ?? ''
 }

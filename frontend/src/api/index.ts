@@ -1195,6 +1195,8 @@ export interface SystemConfig {
   concurrence_gpu?: ConfigEntry; concurrence_io?: ConfigEntry
   lots_ia_plage_debut?: ConfigEntry; lots_ia_plage_fin?: ConfigEntry
   prewarm_enabled?: ConfigEntry
+  /** Traitement automatique des mails (étape 1) : mode, catégories ouvertes, seuil de confiance. */
+  mail_auto_mode?: ConfigEntry; mail_auto_categories?: ConfigEntry; mail_auto_seuil?: ConfigEntry
   parents_date_terme?: ConfigEntry   // AAAA-MM-JJ — ancre du rétroplanning « Devenir parent »
   // Fiche de l'utilisateur — au niveau de l'APPLICATION, pas d'un module : une adresse
   // sert à une distance, à un contrat, à un point sur une carte.
@@ -1253,6 +1255,7 @@ export interface ConfigUpdate {
   rattrapage_nuit_heure?: string; rattrapage_nuit_plafond?: string   // rattrapage de nuit (plafond 0 = coupé)
   wiki_reindex_actif?: string; wiki_reindex_heure?: string          // réindexation automatique du wiki (03/12/2026)
   lots_ia_plage_debut?: string; lots_ia_plage_fin?: string   // plage des lots IA, « HH:MM » (vides = toujours)
+  mail_auto_mode?: string; mail_auto_categories?: string; mail_auto_seuil?: string   // traitement automatique des mails
   prewarm_enabled?: string   // "1"/"0" — garder le modèle de rapport chaud en VRAM
   parents_date_terme?: string   // AAAA-MM-JJ — ancre du rétroplanning « Devenir parent »
   profil_nom?: string
@@ -3503,6 +3506,8 @@ export interface MailCompte {
   etiquette_imap: boolean
   /** Signature ajoutée aux réponses envoyées depuis Matothèque (vide = le nom de la personne). */
   signature?: string
+  /** Traitement automatique (A4) : la personne a ouvert cette boîte ; éteint, les suites restent « à blanc ». */
+  traitement_auto?: boolean
   resume: { dossiers?: number; inbox?: number; smtp?: boolean }
   /** 'oauth_microsoft' : boîte connectée par OAuth (aucun mot de passe stocké). */
   auth?: string
@@ -3582,7 +3587,7 @@ export const mailApi = {
     apiClient.post<{ ok: boolean; erreur: string | null; compte: MailCompte }>(`/mail/comptes/${id}/tester`).then(r => r.data),
   supprimer: (id: string) => apiClient.delete(`/mail/comptes/${id}`).then(r => r.data),
   /** Réglages d'une boîte (libellé, fenêtre, signature des réponses…). */
-  modifierCompte: (id: string, champs: { libelle?: string; fenetre_jours?: number; signature?: string }) =>
+  modifierCompte: (id: string, champs: { libelle?: string; fenetre_jours?: number; signature?: string; traitement_auto?: boolean }) =>
     apiClient.patch<MailCompte>(`/mail/comptes/${id}`, champs).then(r => r.data),
   /** Fenêtre « Répondre » (étapes 16/18) : à qui, objet, signature, envoi possible ? (mail relu en lecture seule) */
   preparerReponse: (id: string, mode: ModeRedaction = 'repondre') =>
@@ -3790,10 +3795,27 @@ export interface ReponseProposition<P> {
   mail: { id: string; objet: string | null; expediteur: string | null; expediteur_nom: string | null }
 }
 
+/** Une suite prévue pour un mail (traitement automatique, étape 1) : ce que Matothèque ferait, pourquoi, et son état. */
+export interface MailSuiteAction {
+  id: string
+  action: 'ranger_piece' | 'creer_tache' | 'proposer_rdv' | 'preparer_reponse' | 'marquer_traite' | string
+  libelle: string
+  cible: string | null
+  raison: string | null
+  confiance: number | null
+  etat: 'prevue' | 'a_decider' | 'faite' | 'annulee'
+  /** `a_blanc` : montrée, jamais faite (mode global, catégorie fermée ou boîte non ouverte) ; `actif` : sera faite. */
+  mode: 'a_blanc' | 'actif'
+  faite_le: string | null
+  annulee_le: string | null
+}
+
 export interface MailResume {
   id: string
   /** RDV / tâches déjà créés depuis ce mail (D5c / D6c). */
   liens?: ('rdv' | 'tache')[]
+  /** Suite prévue par le traitement automatique (étape 1), avec sa raison. */
+  suite?: MailSuiteAction[]
   compte_id: string
   expediteur: string | null
   expediteur_nom: string | null
@@ -3838,6 +3860,8 @@ export interface MailFiltres {
   categorie?: string
   /** Vue principale sans les lettres d'info (M6, au choix) — ignoré quand `categorie` est donnée. */
   sans_lettres?: boolean
+  /** Seulement les mails dont une suite prévue attend la décision de la personne (tuile « À décider »). */
+  a_decider?: boolean
 }
 
 export interface MailTableau {
@@ -3853,7 +3877,11 @@ export interface MailTableau {
     /** Vue remplie (M6) : catégorie « Prioritaire ». */
     prioritaires?: number
     /** Pièces jointes pas encore rangées ni ignorées (M5). */
-    pj_a_ranger?: number }
+    pj_a_ranger?: number
+    /** Traitement automatique (étape 1) : mails dont une suite attend la personne. */
+    a_decider?: number }
+  /** Traitement automatique : le mode global et les boîtes que leur personne a ouvertes (A4). */
+  traitement_auto?: { mode: 'eteint' | 'a_blanc' | 'actif'; boites_ouvertes: string[] }
   /** Puces de catégories (M6) : nombre de mails par catégorie dans la vue principale ; 'sans' = pas triés. */
   categories?: Record<string, number>
   fenetre_jours: number

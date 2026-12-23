@@ -33,6 +33,7 @@ import ExpediteurContact from '../components/mails/ExpediteurContact'
 import PiecesARanger, { PiecesDuMail } from '../components/mails/PiecesMail'
 import PucesCategories from '../components/mails/PucesCategories'
 import TriMail from '../components/mails/TriMail'
+import SuitePrevue from '../components/mails/SuitePrevue'
 import {
   extractApiError, mailApi, type MailFiltres, type MailLecture, type MailResume, type MailStatut, type MailTableau,
 } from '../api'
@@ -59,7 +60,7 @@ const CLE_VOLET_LISTE = 'mats.mails.largeurListe'
 
 const PAGE = 100
 
-type Filtre = 'tous' | 'non_lus' | 'indesirables' | 'proposes' | MailStatut
+type Filtre = 'tous' | 'non_lus' | 'indesirables' | 'proposes' | 'a_decider' | MailStatut
 
 // `categorie` : la tuile pose un filtre de catégorie au lieu d'un statut (« Prioritaires », M6) ; `panneau` : elle
 // ouvre un panneau à la place des volets (« PJ à ranger », M5).
@@ -72,6 +73,8 @@ const TUILES: { cle: Filtre; label: string; compteur: keyof MailTableau['compteu
   { cle: 'proposes', label: 'Proposés', compteur: 'proposes' },
   // Pièces jointes (M5) : l'IA locale propose où les ranger, la personne range.
   { cle: 'tous', label: 'PJ à ranger', compteur: 'pj_a_ranger', panneau: 'pieces' },
+  // Traitement automatique (étape 1) : une suite prévue attend la décision de la personne.
+  { cle: 'a_decider', label: 'À décider', compteur: 'a_decider' },
   { cle: 'traite', label: 'Traités', compteur: 'traites' },
   // Indésirables (M2) : hors de la vue principale, revus ici.
   { cle: 'indesirables', label: 'Indésirables', compteur: 'indesirables' },
@@ -84,6 +87,7 @@ function filtresDe(filtre: Filtre, compteId: string, recherche: string, categori
   if (compteId) f.compte_id = compteId
   if (filtre === 'non_lus') f.non_lus = true
   else if (filtre === 'indesirables') f.indesirables = true
+  else if (filtre === 'a_decider') f.a_decider = true
   else if (filtre !== 'tous') f.statut = filtre
   if (recherche.trim()) f.q = recherche.trim()
   if (categorie && filtre !== 'indesirables') f.categorie = categorie
@@ -333,7 +337,7 @@ export default function MailsPage() {
       ))}
 
       {/* Tuiles de compteurs (cliquables = filtre) */}
-      <div className="flex overflow-x-auto pb-1 sm:pb-0 sm:grid sm:grid-cols-5 lg:grid-cols-9 gap-2">
+      <div className="flex overflow-x-auto pb-1 sm:pb-0 sm:grid sm:grid-cols-5 lg:grid-cols-10 gap-2">
         {TUILES.map(t => {
           // « Total » = ni statut ni catégorie ; « Prioritaires » = la catégorie ; une tuile de statut se
           // combine avec la catégorie choisie dans les puces ; « PJ à ranger » ouvre son panneau.
@@ -480,7 +484,7 @@ export default function MailsPage() {
           {courant && (
             <VoletLecture m={courant} l={lecture && lecture.id === ouvert ? lecture : null}
               boite={libelleBoite[courant.compte_id] ?? ''} enCours={lectureEnCours} erreur={lectureErreur}
-              onStatut={poserStatut} onJugement={tout} onTri={surTri} />
+              onStatut={poserStatut} onJugement={tout} onTri={surTri} modeAuto={tableau?.traitement_auto?.mode} />
           )}
         </section>
       </div>
@@ -490,8 +494,10 @@ export default function MailsPage() {
 
 /** Volet de lecture : l'en-tête et le statut viennent de la LISTE (toujours là, même si la boîte est
  *  injoignable) ; seul le corps dépend de la lecture sur la boîte. */
-function VoletLecture({ m, l, boite, enCours, erreur, onStatut, onJugement, onTri }: {
+function VoletLecture({ m, l, boite, enCours, erreur, onStatut, onJugement, onTri, modeAuto }: {
   m: MailResume; l: MailLecture | null; boite: string; enCours: boolean; erreur: string | null
+  /** Mode du traitement automatique (étape 1), pour dire « à blanc » sur la suite prévue. */
+  modeAuto?: 'eteint' | 'a_blanc' | 'actif'
   onStatut: (id: string, s: MailStatut | null) => void
   onJugement: () => void
   onTri: (r: MailResume) => void
@@ -559,6 +565,7 @@ function VoletLecture({ m, l, boite, enCours, erreur, onStatut, onJugement, onTr
       {depuis && <DepuisMail quoi={depuis} mail={m} onFermer={() => setDepuis(null)} onCree={onJugement} />}
       <BandeauIndesirable m={m} onChange={onJugement} />
       <TriMail m={m} onStatut={onStatut} onChange={onTri} />
+      <SuitePrevue m={m} mode={modeAuto} />
       {(m.nb_pj ?? (m.a_pj ? 1 : 0)) > 0 && <PiecesDuMail key={m.id} mailId={m.id} onChange={onJugement} />}
       {enCours && (
         <div className="flex-1 flex items-center justify-center text-sm text-gray-400 gap-2">

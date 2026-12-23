@@ -10,7 +10,7 @@ DAV : seul son propriétaire la voit (la boîte COMMUNE à plusieurs utilisateur
 import uuid
 from datetime import datetime
 
-from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, Index, Integer, Text, UniqueConstraint
+from sqlalchemy import BigInteger, Boolean, DateTime, Float, ForeignKey, Index, Integer, Text, UniqueConstraint
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.sql import func
@@ -43,6 +43,9 @@ class MailCompte(Base):
     # Signature ajoutée sous chaque réponse envoyée ou mise en brouillon depuis Matothèque (étapes 16/18,
     # décision R-1 : propre à la BOÎTE). Vide = le nom de la personne connectée.
     signature: Mapped[str | None] = mapped_column(Text)
+    # Traitement automatique (plan mails-traitement-automatique, A4) : la personne ouvre SA boîte ; tant que
+    # c'est éteint, les suites prévues restent « à blanc » pour cette boîte, quel que soit le mode global.
+    traitement_auto: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
     # Mode d'authentification : 'mot_de_passe' (IMAP/SMTP classiques) ou 'oauth_microsoft' (étape 13 bis :
     # Microsoft 365 / Exchange / Outlook.com, jeton de rafraîchissement CHIFFRÉ, aucun mot de passe stocké).
     auth: Mapped[str] = mapped_column(Text, nullable=False, default="mot_de_passe")
@@ -233,3 +236,41 @@ class MailLien(Base):
     expediteur: Mapped[str | None] = mapped_column(Text)
     expediteur_nom: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class MailAction(Base):
+    """Une SUITE PRÉVUE pour un mail (plan mails-traitement-automatique, étape 1) : ce que Matothèque ferait
+    seule d'après la catégorie et le statut proposé (ranger la pièce jointe sûre, créer la tâche, proposer le
+    rendez-vous, préparer le brouillon, marquer traité), pourquoi, et avec quelle confiance.
+
+    `etat` : prevue (sera faite quand le mode le permettra) | a_decider (confiance sous le seuil, ou cas
+    nouveau : la personne tranche) | faite | annulee. `mode` au moment du calcul : a_blanc (rien ne sera
+    exécuté : mode global à blanc, catégorie fermée ou boîte non ouverte) | actif. `cible` : la pièce jointe
+    visée (`ranger_piece`), sinon vide — l'unicité (mail, action, cible) rend le calcul rejouable.
+    `objet_lie` : ce qui a été créé (uid de tâche ou de rendez-vous, document) quand l'action est faite.
+    La ligne survit au mail sorti de la fenêtre de relève (`mail_id` → NULL) : le journal reste lisible."""
+
+    __tablename__ = "mail_actions"
+    __table_args__ = (UniqueConstraint("mail_id", "action", "cible", name="uq_mail_action"),
+                      Index("ix_mail_actions_compte_etat", "compte_id", "etat"))
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    compte_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("mail_comptes.id", ondelete="CASCADE"), nullable=False)
+    mail_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("mail_messages.id", ondelete="SET NULL"), index=True)
+    action: Mapped[str] = mapped_column(Text, nullable=False)
+    cible: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
+    raison: Mapped[str | None] = mapped_column(Text)
+    confiance: Mapped[float | None] = mapped_column(Float)
+    etat: Mapped[str] = mapped_column(Text, nullable=False, default="prevue", index=True)
+    mode: Mapped[str] = mapped_column(Text, nullable=False, default="a_blanc")
+    categorie: Mapped[str | None] = mapped_column(Text)
+    objet: Mapped[str | None] = mapped_column(Text)            # objet du mail, gardé pour le journal
+    expediteur: Mapped[str | None] = mapped_column(Text)
+    objet_lie: Mapped[dict | None] = mapped_column(JSONB)
+    decide_par: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("utilisateurs.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    faite_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    annulee_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

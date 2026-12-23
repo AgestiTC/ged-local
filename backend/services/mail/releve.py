@@ -30,7 +30,7 @@ from services import crypto
 from services.mail.epinglage import ouvrir_imap
 from services.mail import connexion
 from services.mail import oauth_microsoft as msoauth
-from services.mail import indesirables, structure, tri
+from services.mail import indesirables, structure, traitement, tri
 
 log = get_logger(__name__)
 
@@ -292,6 +292,9 @@ async def relever(compte_id) -> dict:
         stats["douteux_en_file"] = await indesirables.enfiler_si_douteux(db, c.id, c.libelle)
         # Des mails qu'aucune règle ne classe : l'IA LOCALE propose catégorie et statut en lot de fond (M4).
         stats["tri_en_file"] = await tri.enfiler_si_besoin(db, c.id, c.libelle)
+        # Les mails déjà triés (par règle, à l'instant) reçoivent leur SUITE PRÉVUE en lot de fond (plan
+        # traitement automatique, étape 1) ; rien tant que le mode est éteint.
+        stats["suites_en_file"] = await traitement.enfiler_si_besoin(db, c.id, c.libelle)
         # Des pièces jointes utiles : l'IA LOCALE propose où les ranger, en lot de fond (M5). Un échec ici
         # ne coûte pas la relève : les PJ attendront la suivante.
         try:
