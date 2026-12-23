@@ -6,6 +6,30 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.376.0] — 2026-12-23 — Mails : les suites sans risque sont faites, et annulables (traitement automatique, étape 2)
+
+### Ajouté
+- **En mode « Actif », Matothèque fait deux choses seule** — et seulement celles-là — pour une catégorie ouverte
+  dans Paramètres et une boîte ouverte par sa personne : **marquer traité** (le statut PROPOSÉ passe à « Traité »,
+  jamais par-dessus un statut que vous avez posé) et **ranger la pièce jointe sûre**, à la condition A2 : vous avez
+  déjà rangé vous-même, d'un clic, une pièce du même expéditeur vers ce dossier. Sinon la suite passe « à décider »
+  avec sa raison (« expéditeur jamais validé vers ce dossier par vous »). Le rangement passe par le même chemin que
+  le clic « Ranger » (relecture sur la boîte, antivirus, indexation) ; la suite est « en cours » jusqu'au verdict.
+- **Annuler** sur chaque suite faite (volet de lecture, ligne « Suite prévue ») : « marquer traité » revient au
+  statut proposé d'avant ; une pièce rangée redevient « à ranger », le fichier écrit part en **quarantaine**
+  `DOUBLON-MATOTEQUE` à côté de son dossier (rien n'est supprimé), sa fiche est retirée de la GED, et le déplacement
+  est journalisé dans le journal commun des déplacements. Une copie qui n'avait été que liée est simplement déliée.
+- Un mail dont vous posez le statut à la main n'est **jamais** retraité : ses suites encore ouvertes sont annulées.
+  Quand vous passez une catégorie en « Actif », les suites déjà calculées à blanc suivent et sont faites à la
+  passe suivante (relève). Rejouer une passe ne refait jamais une suite faite.
+
+### Étapes applicatives
+- Rien à jouer en base. Pour que quelque chose soit FAIT : Paramètres › Communication › Traitement automatique des
+  mails → mode « Actif » + cocher une catégorie (conseil : Lettres d'info d'abord), et Mes mails › Mes boîtes →
+  « Traitement automatique de cette boîte ». Tant que le mode reste « À blanc », rien ne change.
+
+---
+
 ## [v1.375.0] — 2026-12-23 — Mails : la « suite prévue » de chaque mail, à blanc (traitement automatique, étape 1)
 
 ### Ajouté
