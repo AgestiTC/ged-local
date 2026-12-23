@@ -166,6 +166,54 @@ def test_l_ia_ne_peut_pas_inventer_de_noms():
     assert all(r["volet"] in ("partages", "groupes", "droits", "lecteurs") for r in rejets)
 
 
+def test_l_ia_ne_redouble_pas_une_source_deja_reprise_ni_un_autre_serveur():
+    """Recette prod du 23/12 : l'IA redisait quatre partages du gabarit sous d'autres noms et montait des lecteurs
+    vers `\\NAS` au lieu du NAS-MATO. Les deux sont rejetés dès le contrôle, avec la raison."""
+    reponse = {
+        "partages": [{"nom": "pro-documents", "domaine": "pro", "action": "renommer",
+                      "reprend": [{"partage": "Partage-Nas-Mato", "dossier": None}], "raison": "…"},        # déjà fam-documents
+                     {"nom": "fam-documents", "action": "renommer",
+                      "reprend": [{"partage": "Partage-Nas-Mato", "dossier": None}], "raison": "…"},        # redite du même nom : admise
+                     {"nom": "fam-tom", "action": "creer",
+                      "reprend": [{"partage": "Partage-Nas-Mato", "dossier": "Tom"}], "raison": "…"}],      # un dossier : admis
+        "lecteurs": [{"personne": "MLB", "lettre": "M:", "chemin": r"\\NAS\fam-documents", "action": "monter"},
+                     {"personne": "MLB", "lettre": "N:", "chemin": r"\\nas-mato\fam-documents", "action": "monter"},
+                     {"personne": "Tom", "lettre": "T:", "action": "retirer"}],
+    }
+    connus = {"partages": {"fam-documents"}, "groupes": set(),
+              "reprises": {"Partage-Nas-Mato": "fam-documents"}, "hotes": {"NAS-MATO"}}
+    p, rejets = proposer.controler(reponse, _audit(), connus)
+    assert set(p.partages) == {"fam-documents", "fam-tom"}
+    assert set(p.lecteurs) == {("MLB", "N:"), ("Tom", "T:")}
+    raisons = [r["raison"] for r in rejets]
+    assert len(rejets) == 2
+    assert "déjà repris" in raisons[0] and "'fam-documents'" in raisons[0] and rejets[0]["volet"] == "partages"
+    assert raisons[1] == "serveur inconnu dans le chemin : NAS (attendu NAS-MATO)" and rejets[1]["volet"] == "lecteurs"
+    # sans ces listes (ancien appelant), rien ne change
+    p, rejets = proposer.controler(reponse, _audit(), {"partages": set(), "groupes": set()})
+    assert set(p.partages) == {"pro-documents", "fam-documents", "fam-tom"} and len(p.lecteurs) == 3 and not rejets
+
+
+async def test_l_ia_n_ecrase_pas_un_lecteur_du_gabarit(db_session):
+    """23/12 : l'IA avait réécrit le T: du gabarit vers un autre serveur. Hors « retirer » (R6), une ligne d'une
+    autre origine reste intacte ; et la base fournit à l'IA les sources reprises et les serveurs admis."""
+    await gabarit.charger(db_session)
+    await db_session.commit()
+    async def modele(donnees, ctx):
+        return {"lecteurs": [{"personne": "Tom", "lettre": "T:", "chemin": r"\\NAS-MATO\pro-documents", "action": "monter"}],
+                "partages": [{"nom": "pro-documents", "action": "renommer", "reprend": [{"partage": "Partage-Nas-Mato", "dossier": None}]}]}
+
+    connus = await proposer.connus_depuis_base(db_session, _releve())
+    assert connus["hotes"] == {"NAS-MATO"} and connus["reprises"]["Partage-Nas-Mato"] == "fam-documents"
+    r = await proposer.executer(db_session, _releve(), modele)
+    await db_session.commit()
+    assert r.retenues == 1 and len(r.rejets) == 1 and "déjà repris" in r.rejets[0]["raison"]
+    assert dict(r.bilan["lecteurs"]) == {"ajoutes": 0, "mis_a_jour": 0, "intacts": 1, "retires": 0}
+    tom = {(x.personne, x.lettre): x for x in await _tous(db_session, LecteurCible)}[("Tom", "T:")]
+    assert tom.par == "gabarit" and tom.action == "garder" and tom.chemin == r"\\NAS-MATO\fam-documents"
+    assert "pro-documents" not in {x.nom for x in await _tous(db_session, PartageCible)}
+
+
 async def test_l_ia_ecrit_par_ia_sans_toucher_au_reste_et_se_recalcule(db_session):
     await gabarit.charger(db_session)
     await db_session.commit()

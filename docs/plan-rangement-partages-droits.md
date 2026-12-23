@@ -248,9 +248,18 @@ Rien n'est appliqué par Matothèque : la sortie est une **feuille de route DSM*
   place. **Commencée le 23/12 à 11 h** : clé générée sur NetSight prod (`https://netsightmato.tclement.fr`, site 1
   MATOHOME ; la clé n'y est conservée qu'en empreinte, à coller aussitôt dans Matothèque), connecteur enregistré et testé,
   **premier vrai relevé** reçu à 11 h 24 (18 comptes, 10 groupes, 20 partages, 20/20 ACL lues, aucune erreur), gabarit
-  chargé à 11 h 26. Restent Proposer, les décisions volet par volet, puis Sorties. Pièges vus pendant la recette : la page
+  chargé à 11 h 26, **Proposer terminé à 11 h 54** (règles : 1 partage + 4 droits « everyone » ; IA locale : 18 lignes
+  retenues, 0 rejet). Restent les décisions volet par volet, puis Sorties. Pièges vus pendant la recette : la page
   « État du proxy » de NetSight (« Synchroniser maintenant ») n'est pas « Relever maintenant » ; la section Intégrations de
   NetSight a trois blocs voisins (NetBox, HA-MATO, **Lecture par Matothèque**), seul le dernier compte.
+  **Ce que le premier passage réel a appris sur le moteur** (corrigé et **livré en v1.367.3** le 23/12, après la recette, pour ne pas
+  redémarrer le backend sous les clics de Thomas) : l'IA redisait **quatre partages du gabarit sous d'autres noms**
+  (`Applications` → `pro-documents` alors que le gabarit le reprenait déjà), montait **deux lecteurs vers `\\NAS`** au lieu
+  du NAS-MATO, et avait **réécrit la ligne gabarit « Tom T: »** — le bloc de `regles.ecrire` censé ne laisser passer que
+  R6 (« retirer ») à travers les origines ne testait pas l'action. Trois garde-fous : seul un lecteur « retirer » corrige
+  une ligne d'une autre origine ; un partage dont la source entière est déjà reprise sous un autre nom cible est rejeté ;
+  un lecteur vers un serveur autre que ceux des lecteurs cibles et du NAS du relevé est rejeté. Le groupe
+  `grp-administrateurs` (doublon d'`administrators`, membres réels) passe les contrôles : à refuser à la main.
   Et, côté NetSight, une route pour **charger** la référence produite (D5), à ouvrir dans ce dépôt-là.
 
 ## Risques

@@ -378,10 +378,11 @@ async def ecrire(db: AsyncSession, p: Propositions, par: str) -> dict:
 
     lecteurs = {(x.personne, x.lettre): x for x in (await db.execute(select(LecteurCible))).scalars()}
     # Un lecteur « à retirer » (R6) corrige une ligne existante encore ouverte, quelle que soit son origine : le
-    # gabarit et l'IA ne connaissent pas mieux que la règle la consigne « plus de lecteur sur homes ».
+    # gabarit et l'IA ne connaissent pas mieux que la règle la consigne « plus de lecteur sur homes ». Seul ce cas
+    # traverse les origines : le 23/12, l'IA avait réécrit le T: du gabarit vers un autre serveur.
     for cle, v in list(p.lecteurs.items()):
         l = lecteurs.get(cle)
-        if l is not None and l.statut == "proposee" and l.par not in ("humain", par):
+        if l is not None and v.get("action") == "retirer" and l.statut == "proposee" and l.par not in ("humain", par):
             bilan["lecteurs"]["mis_a_jour" if _poser(l, dict(v, par=par)) else "intacts"] += 1
             p.lecteurs.pop(cle)
             lecteurs.pop(cle)
