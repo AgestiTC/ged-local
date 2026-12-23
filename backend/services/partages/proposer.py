@@ -180,13 +180,17 @@ def controler(reponse: dict, donnees: dict, connus: dict) -> tuple[regles.Propos
     """Trie la réponse : ce qui cite des noms connus devient des propositions, le reste est rejeté avec sa raison.
     `connus` : {"partages": noms cibles déjà en base, "groupes": idem} — ce que l'IA peut citer sans le redéfinir ;
     facultatifs, "reprises" : {partage actuel: nom cible qui le reprend déjà} (un second nom pour la même source est
-    rejeté : recette du 23/12, l'IA redoublait quatre lignes du gabarit) et "hotes" : serveurs admis dans le chemin
-    d'un lecteur (le NAS du relevé ; un lecteur vers un autre serveur est rejeté)."""
+    rejeté : recette du 23/12, l'IA redoublait quatre lignes du gabarit), "hotes" : serveurs admis dans le chemin
+    d'un lecteur (le NAS du relevé ; un lecteur vers un autre serveur est rejeté) et "inchanges" : partages actuels que
+    le plan garde tels quels (media, photo, music…) : un nouveau partage taillé dans un de leurs dossiers est rejeté.
+    Toujours : un partage proposé porte un préfixe de domaine (fam-, pro-, sys-, bkp-), sauf un partage actuel gardé
+    sous son nom (5ᵉ garde-fou, 23/12 : « media-documents » pour media/Series, « photo-documents » pour photo/MaTo)."""
     comptes = {c["nom"] for c in donnees.get("comptes") or [] if c.get("nom")}
     partages_actuels = {s["name"] for s in donnees.get("shares") or []}
     groupes_actuels = {g["nom"] for g in donnees.get("groupes") or [] if g.get("nom")}
     reprises: dict[str, str] = connus.get("reprises") or {}
     hotes = {h.upper() for h in connus.get("hotes") or set()}
+    inchanges = set(connus.get("inchanges") or ())
     p = regles.Propositions()
     rejets: list[dict] = []
 
@@ -209,6 +213,10 @@ def controler(reponse: dict, donnees: dict, connus: dict) -> tuple[regles.Propos
                 rejeter("partages", x, f"{r['partage']!r} est déjà repris par la cible sous le nom {reprises[r['partage']]!r}")
                 reprend = None
                 break
+            if r.get("dossier") and r["partage"] in inchanges:
+                rejeter("partages", x, f"{r['partage']!r} est inchangé dans le plan : pas de nouveau partage taillé dans ses dossiers")
+                reprend = None
+                break
             reprend.append({"partage": r["partage"], "dossier": _texte(r.get("dossier"), 200)})
         if reprend is None:
             continue
@@ -217,6 +225,9 @@ def controler(reponse: dict, donnees: dict, connus: dict) -> tuple[regles.Propos
             action = x["action"]
         else:
             action = "creer" if not reprend else ("renommer" if reprend[0]["partage"] != nom else "garder")
+        if not nom.startswith(regles.PREFIXES) and not (action == "garder" and nom in partages_actuels):
+            rejeter("partages", x, f"nom sans préfixe de domaine (attendu fam-, pro-, sys- ou bkp-) : {nom}")
+            continue
         p.partages[nom] = dict(nom=nom, domaine=domaine, action=action, reprend=reprend, description=_texte(x.get("description")),
                                proprietaire=_texte(x.get("proprietaire"), 80), raison=_texte(x.get("raison")) or "proposé par l'IA",
                                confiance=_confiance(x.get("confiance")), ordre=100)
@@ -285,13 +296,15 @@ async def connus_depuis_base(db: AsyncSession, donnees: dict) -> dict:
     siennes = lambda l: l.par == PAR and l.statut == "proposee"   # noqa: E731
     reprises = {r["partage"]: p.nom for p in partages if not siennes(p)
                 for r in (p.reprend or []) if isinstance(r, dict) and not r.get("dossier")}
+    inchanges = {r["partage"] for p in partages if not siennes(p) and p.action == "garder"
+                 for r in (p.reprend or []) if isinstance(r, dict) and not r.get("dossier")}
     hotes = {h for l in (await db.execute(select(LecteurCible))).scalars() if not siennes(l) and (h := _serveur_unc(l.chemin))}
     hotes.add(_serveur_unc(gabarit.NAS + "\\x"))
     if donnees.get("hostname"):
         hotes.add(str(donnees["hostname"]).upper())
     return {"partages": {p.nom for p in partages},
             "groupes": {n for (n,) in (await db.execute(select(GroupeCible.nom))).all()},
-            "reprises": reprises, "hotes": hotes}
+            "reprises": reprises, "hotes": hotes, "inchanges": inchanges}
 
 
 async def executer(db: AsyncSession, donnees: dict, modele: Modele = proposer_par_ia,

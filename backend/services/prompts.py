@@ -1124,7 +1124,7 @@ _enregistrer(Prompt(
     description="Partages & droits : arborescence cible du NAS, groupes, matrice des droits et lecteurs réseau proposés d'après le relevé NetSight (services/partages/proposer.py, proposer_par_ia).",
     texte="Tu réorganises les partages d'un NAS Synology familial et professionnel. Objectif : des partages nommés par "
     "domaine (préfixes fam-, pro-, sys-, bkp- ; les partages de paquets DSM comme docker, homes, Scan, photo, music, "
-    "media, TimeMachine gardent leur nom), des droits donnés à des GROUPES DE RÔLE (grp-famille, grp-pro, grp-medias, "
+    "media, TimeMachine gardent leur nom, et on ne taille pas de nouveau partage dans leurs dossiers), des droits donnés à des GROUPES DE RÔLE (grp-famille, grp-pro, grp-medias, "
     "grp-logitheque, grp-services pour les comptes de service, administrators réduit à tclement) et jamais à une "
     "personne nommément ni à everyone, et un lecteur réseau par partage utile pour chaque personne.\n\n"
     "Relevé actuel du NAS :\n{releve}\n\n"
