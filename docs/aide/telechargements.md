@@ -3,7 +3,7 @@
 > **À publier dans le wiki** : livre *Matothèque › Utilisation*, sous ce titre exact. Texte rédigé le
 > 16/12/2026, mis à jour le 19/12/2026 pour la v1.347.0 (Nouveautés, Découvrir et Veille).
 
-La page **Téléchargements** (menu Intégrations, réservée à l'administrateur) réunit deux outils de la maison :
+La page **Téléchargements** (menu **Téléchargements** de la barre du haut, réservée à l'administrateur) réunit deux outils de la maison :
 
 - **SeedMover**, qui copie les fichiers de la seedbox vers le NAS : onglet **Transferts** ;
 - **lycostorrent**, qui cherche un film, une série ou un album sur les indexeurs : onglet **Recherche**.

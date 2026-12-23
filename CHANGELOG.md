@@ -6,7 +6,7 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
-## [v1.373.0] — 2026-12-23 — Partages & droits : lien vers les conseils d'autorisations de NetSight ; les exports datent en heure du foyer
+## [v1.374.0] — 2026-12-23 — Partages & droits : lien vers les conseils d'autorisations de NetSight ; les exports datent en heure du foyer
 
 ### Ajouté
 - **« Conseils d'autorisations des dossiers dans NetSight »** (Rangement › Partages & droits, dans le texte d'en-tête, à
@@ -22,6 +22,19 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
   fichiers (rapports, comparatifs, sorties de Partages & droits), la ligne « générée par Matothèque le … » de l'arbre,
   de la feuille de route et des scripts `net use` sont désormais en **heure du foyer** (fuseau `TZ` de la configuration,
   Europe/Paris par défaut). Le fuseau du conteneur lui-même n'est pas touché : ce qui s'écrit en base reste en UTC.
+## [v1.373.0] — 2026-12-23 — Un onglet « Téléchargements » dans la barre du haut : lycostorrent et SeedMover à portée de clic
+
+### Ajouté
+- **Groupe « Téléchargements » dans le menu**, entre « Personnel & foyer » et « Intégrations », avec deux entrées :
+  **« Chercher un média — lycostorrent »** (ouvre directement la Recherche) et **« Transferts — SeedMover »**.
+  Réservé à l'administrateur, comme avant.
+- Nouvelle adresse **`/medias`** : la même page que `/telechargements`, ouverte sur lycostorrent. L'entrée du menu
+  qui s'allume suit l'onglet montré ; passer de la Recherche aux Transferts et revenir garde les « Envoyé à … ».
+
+### Modifié
+- L'entrée « Téléchargements » quitte le groupe **Intégrations** (on n'y trouvait pas où chercher un média).
+- Trois messages d'erreur de lycostorrent citent le nouveau nom de la section de Paramètres (« Téléchargements »).
+- Aide `docs/aide/telechargements.md` : le chemin du menu est à jour.
 
 ## [v1.372.0] — 2026-12-23 — Paramètres : lycostorrent et SeedMover réunis dans une seule section « Téléchargements »
 

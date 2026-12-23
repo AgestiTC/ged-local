@@ -30,7 +30,7 @@ vi.mock('../../components/common/ConfirmationSortieInternet', () => ({
 import { createRoot, type Root } from 'react-dom/client'
 import { act } from 'react-dom/test-utils'
 import { MemoryRouter } from 'react-router-dom'
-import TelechargementsPage from '../../pages/TelechargementsPage'
+import TelechargementsPage, { adresseOnglet } from '../../pages/TelechargementsPage'
 import Nouveautes from '../../components/telechargements/Nouveautes'
 import DecouvrirMedias from '../../components/telechargements/DecouvrirMedias'
 import VeilleMedias, { lienVeille } from '../../components/telechargements/VeilleMedias'
@@ -85,6 +85,21 @@ describe('onglets de la page Téléchargements', () => {
     await clic(bouton('Nouveautés'))
     expect(bouton('Nouveautés').getAttribute('aria-pressed')).toBe('true')
     expect(api.modules).toHaveBeenCalled()
+  })
+
+  it('/medias (menu « Chercher un média ») ouvre la Recherche, et « Transferts » ramène à SeedMover', async () => {
+    api.trackers.mockRejectedValue({ detail: 'lycostorrent non réglé' })
+    await rendre(<TelechargementsPage />, '/medias')
+    expect(hote.querySelector('[aria-label=Section] button[aria-pressed=true]')?.textContent).toBe('Recherche')
+    expect(hote.querySelector('h1')?.textContent).toContain('Recherche de médias')
+    await clic(bouton('Transferts'))
+    expect(hote.querySelector('[aria-label=Section] button[aria-pressed=true]')?.textContent).toBe('Transferts')
+  })
+
+  it('chaque onglet a son adresse : SeedMover pour les transferts, lycostorrent pour le reste', () => {
+    expect(adresseOnglet('transferts')).toBe('/telechargements')
+    expect(adresseOnglet('recherche')).toBe('/medias')
+    expect(adresseOnglet('veille')).toBe('/medias?onglet=veille')
   })
 
   it('un onglet inconnu retombe sur Transferts', async () => {

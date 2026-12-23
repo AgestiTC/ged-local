@@ -25,7 +25,7 @@ async def ouvrir(c: LycoConnecteur) -> AsyncIterator[ClientLyco]:
         cle = crypto.decrypt(c.cle_chiffree)
     except Exception as e:  # noqa: BLE001 — clé de chiffrement changée : il faut ressaisir la clé d'API
         raise client.CleRefusee("Clé d'API illisible : ressaisis-la dans Paramètres › Intégrations › "
-                                "Recherche de médias.") from e
+                                "Téléchargements (partie lycostorrent).") from e
     async with ClientLyco(c.url, cle) as lyco:
         yield lyco
 
