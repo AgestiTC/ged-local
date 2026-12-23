@@ -36,7 +36,7 @@ def _actions(suites):
     ("sante", "a_traiter", [("creer_tache", "prevue")]),
     ("administratif", "a_traiter", [("creer_tache", "prevue")]),
     ("rendez_vous", "a_traiter", [("proposer_rdv", "prevue")]),
-    ("commandes", None, [("marquer_traite", "prevue")]),
+    ("commandes", None, [("marquer_traite", "prevue"), ("creer_tache", "prevue")]),
     ("famille", "a_repondre", [("preparer_reponse", "prevue")]),
     ("prioritaire", "a_repondre", [("preparer_reponse", "prevue")]),
     ("information", None, [("marquer_traite", "prevue")]),
@@ -75,13 +75,14 @@ def test_pieces_jointes_sures_ou_a_decider():
 def test_seuil_de_confiance_et_tri_par_l_ia():
     # Le tri par une règle vaut 1.0 ; l'IA locale 0.8 (le seuil par défaut) : un seuil plus haut l'envoie « à décider ».
     assert (traitement.confiance_du_tri("regle"), traitement.confiance_du_tri("ia"), traitement.confiance_du_tri(None)) == (1.0, 0.8, None)
-    assert _actions(traitement.suite_prevue("commandes", None, None, 0.8, seuil=0.85)) == [("marquer_traite", "a_decider")]
-    assert _actions(traitement.suite_prevue("commandes", None, None, 0.7, seuil=0.8)) == [("marquer_traite", "a_decider")]
-    assert _actions(traitement.suite_prevue("commandes", None, None, 0.7, seuil=0.6)) == [("marquer_traite", "prevue")]
-    assert _actions(traitement.suite_prevue("commandes", None, None, None, seuil=0.8)) == [("marquer_traite", "prevue")], \
+    assert _actions(traitement.suite_prevue("lettres_info", None, None, 0.8, seuil=0.85)) == [("marquer_traite", "a_decider")]
+    assert _actions(traitement.suite_prevue("lettres_info", None, None, 0.7, seuil=0.8)) == [("marquer_traite", "a_decider")]
+    assert _actions(traitement.suite_prevue("lettres_info", None, None, 0.7, seuil=0.6)) == [("marquer_traite", "prevue")]
+    assert _actions(traitement.suite_prevue("lettres_info", None, None, None, seuil=0.8)) == [("marquer_traite", "prevue")], \
         "confiance inconnue : pas un motif de blocage"
-    s = traitement.suite_prevue("commandes", None, None, 1.0, date_livraison="2026-12-28")
-    assert _actions(s) == [("marquer_traite", "prevue"), ("creer_tache", "prevue")] and "2026-12-28" in s[1]["raison"]
+    # Commandes (étape 3) : la tâche de suivi est toujours prévue ; c'est le job qui lit la date de livraison.
+    s = traitement.suite_prevue("commandes", None, None, 1.0)
+    assert _actions(s) == [("marquer_traite", "prevue"), ("creer_tache", "prevue")] and s[1]["cible"] == "livraison"
 
 
 def test_mode_effectif_et_categories():
@@ -159,7 +160,7 @@ async def test_a_blanc_ecrit_les_suites_sans_rien_faire_et_reste_rejouable(test_
             assert await traitement.enfiler_si_besoin(db, cid) is False, "une passe attend déjà : pas deux"
             await db.commit()
         bilan = await traitement.calculer(cid)
-        assert (bilan["examines"], bilan["ecrites"], bilan["a_decider"]) == (4, 6, 1)
+        assert (bilan["examines"], bilan["ecrites"], bilan["a_decider"]) == (4, 7, 1)
         assert await traitement.calculer(cid) == {**bilan, "ecrites": 0, "a_decider": 0}, "rejouer n'écrit rien de plus"
     assert not ranger.called and not lier.called and not deposer.called, "à blanc : rien n'est exécuté"
     async with fabrique() as db:
@@ -172,7 +173,8 @@ async def test_a_blanc_ecrit_les_suites_sans_rien_faire_et_reste_rejouable(test_
     assert facture == [("creer_tache", "prevue", "a_blanc"), ("ranger_piece", "a_decider", "a_blanc"),
                        ("ranger_piece", "prevue", "a_blanc")]
     assert rdv == [("proposer_rdv", "prevue", "a_blanc")] and lettre == [("marquer_traite", "prevue", "a_blanc")]
-    assert commande == [("marquer_traite", "prevue", "a_blanc")], "tri par l'IA (0.8) au seuil 0.8 : prévue"
+    assert commande == [("creer_tache", "prevue", "a_blanc"), ("marquer_traite", "prevue", "a_blanc")], \
+        "tri par l'IA (0.8) au seuil 0.8 : prévue"
     assert set(par_mail) == set(ids[:4]), "statut posé à la main, non trié, indésirable : aucune suite"
     assert all(a.categorie and a.objet and a.expediteur for a in actions), "le journal se lit sans le mail"
 
@@ -196,7 +198,7 @@ async def test_handler_enregistre(test_engine):
     cid, _ = await _jeu(fabrique)
     with patch.object(traitement, "AsyncSessionLocal", fabrique), _reglages("a_blanc"):
         r = await _HANDLERS[traitement.TYPE_JOB](JobContext("j", traitement.TYPE_JOB, {"compte_id": str(cid)}, None))
-    assert r["ecrites"] == 6
+    assert r["ecrites"] == 7
 
 
 # ─── Écran : suite, filtre et compteur « À décider », interrupteur de la boîte ─────────────────────

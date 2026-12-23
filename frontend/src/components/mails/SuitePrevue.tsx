@@ -3,18 +3,33 @@
  * d'après la catégorie et le statut proposé, pourquoi, et l'état de chaque action. À blanc, la ligne montre, rien
  * n'est fait. En mode actif, les actions sans risque (« marquer traité », pièce jointe d'un expéditeur déjà validé)
  * sont FAITES et chacune porte un bouton « Annuler » qui remet tout en place. Une action « à décider » attend la
- * personne ; les boutons « Faire quand même » / « Ne rien faire » arrivent à l'étape 5.
+ * personne ; les boutons « Faire quand même » / « Ne rien faire » arrivent à l'étape 5. Étape 3 : une tâche ou un
+ * rendez-vous créé par Matothèque est montré sous la ligne, et « Refuser » le supprime (téléphone compris).
  */
 import { Undo2, Wand2 } from 'lucide-react'
 import { clsx } from 'clsx'
 import type { MailResume, MailSuiteAction } from '../../api'
 import { ACTIONS_MAIL, ETATS_SUITE, dateCourte } from '../../utils/mails'
 
-/** Ce que défait « Annuler », dit avant le clic. */
+/** Ce que défait « Annuler » / « Refuser », dit avant le clic. */
 export function explicationAnnuler(s: MailSuiteAction): string {
   if (s.action === 'ranger_piece') return 'Remet la pièce « à ranger » : le fichier écrit part en quarantaine (DOUBLON-MATOTEQUE), sa fiche est retirée.'
   if (s.action === 'marquer_traite') return 'Le statut proposé redevient ce qu\'il était avant.'
+  if (s.action === 'creer_tache') return 'Supprime la tâche proposée, de votre liste et du téléphone. Le refus est gardé : elle ne sera pas recréée.'
+  if (s.action === 'proposer_rdv') return 'Supprime le rendez-vous proposé, de votre agenda et du téléphone. Le refus est gardé : il ne sera pas recréé.'
   return 'Annule cette suite.'
+}
+
+/** « Refuser » pour un objet proposé (tâche, RDV), « Annuler » pour le reste. */
+export function libelleAnnuler(s: MailSuiteAction): string {
+  return s.action === 'creer_tache' || s.action === 'proposer_rdv' ? 'Refuser' : 'Annuler'
+}
+
+/** « tâche « Payer la crèche », pour le 15/12/2026 » — l'objet créé par une suite faite. */
+export function resumeObjet(o: NonNullable<MailSuiteAction['objet']>): string {
+  const quoi = o.quoi === 'rdv' ? 'rendez-vous' : 'tâche'
+  const quand = o.date ? ` ${o.quoi === 'rdv' ? 'le' : 'pour le'} ${new Date(`${o.date}T00:00:00`).toLocaleDateString('fr-FR')}` : ''
+  return `${quoi} « ${o.titre || '(sans titre)'} »${quand}`
 }
 
 export default function SuitePrevue({ m, mode, onAnnuler }: {
@@ -45,10 +60,13 @@ export default function SuitePrevue({ m, mode, onAnnuler }: {
                 <span className="text-[11px] text-violet-700" title="Confiance du tri ou de la proposition">confiance {Math.round(s.confiance * 100)} %</span>
               )}
               {s.etat === 'faite' && s.faite_le && <span className="text-[11px] text-violet-700">le {dateCourte(s.faite_le)}</span>}
+              {s.etat === 'faite' && s.objet && (
+                <span className="text-violet-900" title="Créé par Matothèque, marqué « proposé » dans l’agenda / les tâches">→ {resumeObjet(s.objet)}</span>
+              )}
               {s.etat === 'faite' && onAnnuler && (
                 <button type="button" onClick={() => onAnnuler(s)} title={explicationAnnuler(s)}
                   className="inline-flex items-center gap-1 text-[11px] text-violet-800 underline underline-offset-2 hover:text-violet-950">
-                  <Undo2 size={11} /> Annuler
+                  <Undo2 size={11} /> {libelleAnnuler(s)}
                 </button>
               )}
             </li>

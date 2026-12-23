@@ -3764,6 +3764,8 @@ export interface LienMail {
   objet: string | null
   expediteur: string | null
   expediteur_nom: string | null
+  /** Étape 3 du traitement automatique : créé par Matothèque seule, pas par un clic — « proposé ». */
+  propose?: boolean
 }
 
 /** Ce que l'IA locale propose depuis un mail (D5c / D6c) : valeurs LOCALES, prêtes pour le formulaire. */
@@ -3812,6 +3814,8 @@ export interface MailSuiteAction {
   mode: 'a_blanc' | 'actif'
   faite_le: string | null
   annulee_le: string | null
+  /** Étape 3 : la tâche ou le RDV créé par cette suite (seulement quand elle est faite). */
+  objet?: { quoi: 'tache' | 'rdv' | string | null; titre: string | null; date: string | null; id: string | null } | null
 }
 
 export interface MailResume {

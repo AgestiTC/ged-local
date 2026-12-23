@@ -6,7 +6,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 
 import { createRoot, type Root } from 'react-dom/client'
 import { act } from 'react-dom/test-utils'
-import SuitePrevue from '../../components/mails/SuitePrevue'
+import SuitePrevue, { explicationAnnuler, libelleAnnuler } from '../../components/mails/SuitePrevue'
 import type { MailResume, MailSuiteAction } from '../../api'
 import { resumeSuite, suiteADecider, ACTIONS_MAIL } from '../../utils/mails'
 
@@ -84,5 +84,21 @@ describe('utils', () => {
     expect(suiteADecider(suite)).toBe(true)
     expect(suiteADecider([action({})])).toBe(false)
     expect(Object.keys(ACTIONS_MAIL)).toEqual(['ranger_piece', 'creer_tache', 'proposer_rdv', 'preparer_reponse', 'marquer_traite'])
+  })
+
+  it('étape 3 : une tâche créée est montrée sous la ligne et se « Refuse »', async () => {
+    const faite = action({ id: 't1', action: 'creer_tache', etat: 'faite', mode: 'actif', faite_le: '2026-12-23T10:00:00Z',
+      objet: { quoi: 'tache', titre: 'Payer la crèche', date: '2026-12-15', id: 'x' } })
+    const refusees: string[] = []
+    await act(async () => { racine.render(<SuitePrevue m={mail([faite])} mode="actif" onAnnuler={s => refusees.push(s.id)} />) })
+    const texte = hote.textContent ?? ''
+    expect(texte).toContain('tâche « Payer la crèche » pour le 15/12/2026')
+    const bouton = hote.querySelector('button')!
+    expect(bouton.textContent).toContain('Refuser')
+    expect(bouton.title).toContain('Supprime la tâche proposée')
+    await act(async () => { bouton.click() })
+    expect(refusees).toEqual(['t1'])
+    expect(explicationAnnuler(action({ action: 'proposer_rdv' }))).toContain('rendez-vous proposé')
+    expect(libelleAnnuler(action({ action: 'marquer_traite' }))).toBe('Annuler')
   })
 })

@@ -61,7 +61,7 @@ TYPES_ATTENDUS = [
     'contacts_synchro', 'demo', 'docs_cockpit', 'dossier_episodes', 'dossier_episodes_indexer', 'dossier_indexer', 'enrich', 'extraction', 'fill_template', 'ia_contenu',
     'ia_embed', 'ia_enrich', 'idees_evolution', 'index_connector', 'index_wiki', 'indexation',
     'inventaire_copies', 'inventaire_envoi', 'inventaire_import', 'inventaire_nuit', 'inventaire_scan',
-    'mail_indesirables', 'mail_pj', 'mail_pj_direct', 'mail_pj_ranger', 'mail_releve', 'mail_traitement', 'mail_tri',
+    'mail_indesirables', 'mail_pj', 'mail_pj_direct', 'mail_pj_ranger', 'mail_releve', 'mail_suite_objet', 'mail_traitement', 'mail_tri',
     'musique', 'partages_proposer', 'partages_regles', 'photos_entetes', 'plan_livres', 'plan_livres_ia', 'plan_livres_numeros',
     'plan_musique', 'plan_musique_ia', 'plan_musique_titres', 'plan_noms_documents', 'plan_noms_parlants', 'plan_propositions', 'plan_regles', 'plan_sagas',
     'plan_sagas_ia', 'plan_titres_episodes', 'plaud_synchro', 'plaud_synthese', 'plaud_transcription',

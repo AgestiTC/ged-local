@@ -1,8 +1,8 @@
 """
-Traitement automatique des mails — étape 2 : EXÉCUTION des suites sans risque, et leur ANNULATION
+Traitement automatique des mails — étapes 2 et 3 : EXÉCUTION des suites, et leur ANNULATION
 (plan mails-traitement-automatique, § 5, décisions A1 et A2).
 
-Deux actions seulement sont faites par Matothèque seule, quand la ligne est `prevue` et son mode `actif` :
+Quatre actions sont faites par Matothèque seule, quand la ligne est `prevue` et son mode `actif` :
 
 - **marquer_traite** : le statut PROPOSÉ passe à « traité ». Jamais par-dessus un statut posé à la main
   (`MailMessage.statut`) : une ligne dont le mail a reçu un statut de la personne est annulée, pas faite.
@@ -12,12 +12,16 @@ Deux actions seulement sont faites par Matothèque seule, quand la ligne est `pr
   avec sa raison. Le rangement lui-même passe par le MÊME exécutant que le clic « Ranger » (job
   `mail_pj_ranger`, `pieces.ranger`) : un seul chemin d'écriture, un seul contrôle antivirus. La ligne est
   `en_cours` jusqu'au verdict du job (`noter_resultat`).
+- **creer_tache** et **proposer_rdv** (étape 3, `services/mail/objets.py`) : un job GPU par ligne relit le mail,
+  demande à l'IA locale la date / l'échéance, et crée l'objet sur le serveur CalDAV, lié au mail et marqué
+  « proposé ». Date absente ou incohérente, agenda non réglé : « à décider ».
 
 **Annuler** (`annuler`) : « marquer traité » revient au statut proposé d'avant ; une pièce rangée part en
 QUARANTAINE (`DOUBLON-MATOTEQUE`, à côté du dossier où elle avait été écrite — rien n'est supprimé), sa fiche
 GED est retirée, la pièce redevient « à ranger », et le déplacement est journalisé dans `reorg_moves` (origine
 `quarantaine`), le journal commun à tout ce qui déplace un fichier. Une copie exacte seulement LIÉE à un
-document existant est simplement déliée. Une ligne `prevue` ou `a_decider` annulée = « ne rien faire ».
+document existant est simplement déliée. Une tâche / un RDV proposé est SUPPRIMÉ (serveur et copie locale) et
+son lien retiré : c'est le « refus », gardé sur la ligne. Une ligne `prevue` ou `a_decider` annulée = « ne rien faire ».
 
 Rejouable : une ligne `faite`, `en_cours` ou `annulee` n'est jamais refaite.
 """
@@ -31,8 +35,8 @@ from logger import get_logger
 
 log = get_logger(__name__)
 
-#: Les actions que Matothèque fait seule à l'étape 2. Les autres (tâche, RDV, réponse) restent montrées.
-EXECUTABLES = ("marquer_traite", "ranger_piece")
+#: Les actions que Matothèque fait seule (étapes 2 et 3). « préparer la réponse » reste montrée (étape 4).
+EXECUTABLES = ("marquer_traite", "ranger_piece", "creer_tache", "proposer_rdv")
 #: Nom du dossier de quarantaine (le même que celui des doublons et du Rangement).
 QUARANTAINE = "DOUBLON-MATOTEQUE"
 ORIGINE_QUARANTAINE = "quarantaine"
@@ -107,6 +111,7 @@ async def executer_lot(db, compte, actions: list, mails_par_id: dict, pieces_par
     Fait les lignes `prevue` + `actif` dont l'action est exécutable. Rend {"executees", "a_decider"}.
     Les écritures restent dans la session de l'appelant (qui committe).
     """
+    from services.mail import objets
     bilan = {"executees": 0, "a_decider": 0}
     cache_valides: dict[str, set[str]] = {}
     for a in actions:
@@ -117,6 +122,12 @@ async def executer_lot(db, compte, actions: list, mails_par_id: dict, pieces_par
             continue
         if a.action == "marquer_traite":
             bilan["executees"] += int(marquer_traite(a, m))
+            continue
+        if a.action in objets.QUOI:
+            if m.statut is not None:
+                _annuler_ligne(a, MOTIF_MAIN)
+            else:
+                bilan["executees"] += int(await objets.enfiler(db, a))
             continue
         piece = pieces_par_id.get(a.cible)
         dest = destination_validee(piece) if piece is not None else None
@@ -218,16 +229,19 @@ async def noter_resultat(db, action_id: str | None, *, resultat: dict | None = N
 async def annuler(db, a, *, par=None) -> None:
     """Défait la ligne `a` (voir l'en-tête). Les écritures restent dans la session de l'appelant."""
     from models.mail import MailMessage
+    from services.mail import objets
     if a.etat == "annulee":
         raise ErreurAnnulation("Cette suite est déjà annulée.")
     if a.etat == "en_cours":
-        raise ErreurAnnulation("Le rangement est en cours : attendez qu'il se termine pour l'annuler.")
+        raise ErreurAnnulation("Cette suite est en cours : attendez qu'elle se termine pour l'annuler.")
     if a.etat == "faite":
         if a.action == "marquer_traite":
             m = await db.get(MailMessage, a.mail_id) if a.mail_id else None
             defaire_traite(a, m)
         elif a.action == "ranger_piece":
             await defaire_rangement(db, a)
+        elif a.action in objets.QUOI:
+            await objets.defaire(db, a)
     a.etat, a.annulee_le, a.decide_par = "annulee", _maintenant(), par
 
 

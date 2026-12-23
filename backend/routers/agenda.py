@@ -8,10 +8,8 @@ copie locale, jamais rien chez le fournisseur. Chacun ne voit que SES sources (4
 """
 from __future__ import annotations
 
-import re
 import uuid
 from datetime import date, datetime, timedelta, timezone
-from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -28,7 +26,7 @@ from models.jalon import Jalon
 from models.mail import MailCompte
 from services.acces import exiger_utilisateur
 from services import crypto
-from services.agenda import anniversaires, ical, synchro
+from services.agenda import anniversaires, creation, ical, synchro
 from services.dav import carnet
 from services.dav.client import ErreurDav
 from services.mail import depuis_mail
@@ -475,10 +473,6 @@ async def _rdv_editable(db: AsyncSession, eid: str, qui, verbe: str) -> tuple[Ag
     return e, s, compte
 
 
-def _nom_ressource(uid: str) -> str:
-    return quote(re.sub(r"[^A-Za-z0-9._-]", "-", uid)) + ".ics"
-
-
 @router.post("/agenda/evenements", status_code=201, tags=["Agenda"])
 async def creer_evenement(body: EvenementIn, db: AsyncSession = Depends(get_db), qui=Depends(exiger_utilisateur)) -> dict:
     """Crée le RDV dans l'agenda Matothèque (CalDAV) — donc sur le Synology et sur le téléphone."""
@@ -487,25 +481,16 @@ async def creer_evenement(body: EvenementIn, db: AsyncSession = Depends(get_db),
         raise HTTPException(409, "Choisissez d'abord l'agenda où écrire (Paramètres › Agendas : « Agenda Matothèque »).")
     debut, fin = _bornes(body)
     mail = await depuis_mail.mail_a_moi(db, body.mail_id, qui.id)   # vérifié AVANT d'écrire sur le serveur
-    texte, uid = ical.creer_evenement(titre=body.titre.strip(), debut=debut, fin=fin,
-                                      lieu=_ou_rien(body.lieu), description=_ou_rien(body.description))
     compte = await db.get(DavCompte, cible.dav_compte_id)
     if compte is None:
         raise HTTPException(409, "Le compte DAV de l'agenda Matothèque a été retiré.")
-    href = cible.url.rstrip("/") + "/" + _nom_ressource(uid)
-    secret = crypto.decrypt(compte.secret_chiffre) if compte.secret_chiffre else None
     try:
-        async with carnet.client(compte.identifiant, secret, compte.tls_verifier) as cl:
-            etag = await carnet.ecrire(cl, href, texte, None, type_contenu="text/calendar; charset=utf-8")
-    except ErreurDav as e:
-        raise HTTPException(502, str(e)) from e
-    o = ical.occurrences(texte, datetime(1970, 1, 1, tzinfo=timezone.utc), datetime(2200, 1, 1, tzinfo=timezone.utc))[0]
-    e = AgendaEvenement(source_id=cible.id, utilisateur_id=qui.id, uid=uid, occurrence=None, href=href, etag=etag,
-                        titre=o["titre"], debut=o["debut"], fin=o["fin"], journee=o["journee"], recurrent=False,
-                        lieu=o["lieu"], description=o["description"])
-    db.add(e)
+        e = await creation.creer(db, cible, compte, titre=body.titre.strip(), debut=debut, fin=fin,
+                                 lieu=_ou_rien(body.lieu), description=_ou_rien(body.description))
+    except ErreurDav as err:
+        raise HTTPException(502, str(err)) from err
     if mail is not None:
-        depuis_mail.lier(db, qui.id, mail, "rdv", uid)
+        depuis_mail.lier(db, qui.id, mail, "rdv", e.uid)
     await db.commit()
     log.info("Rendez-vous créé", source=str(cible.id), depuis_mail=mail is not None)
     lien = depuis_mail.lien_du_mail(mail) if mail is not None else None
