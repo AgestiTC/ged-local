@@ -6,6 +6,20 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.373.0] — 2026-12-23 — Un onglet « Téléchargements » dans la barre du haut : lycostorrent et SeedMover à portée de clic
+
+### Ajouté
+- **Groupe « Téléchargements » dans le menu**, entre « Personnel & foyer » et « Intégrations », avec deux entrées :
+  **« Chercher un média — lycostorrent »** (ouvre directement la Recherche) et **« Transferts — SeedMover »**.
+  Réservé à l'administrateur, comme avant.
+- Nouvelle adresse **`/medias`** : la même page que `/telechargements`, ouverte sur lycostorrent. L'entrée du menu
+  qui s'allume suit l'onglet montré ; passer de la Recherche aux Transferts et revenir garde les « Envoyé à … ».
+
+### Modifié
+- L'entrée « Téléchargements » quitte le groupe **Intégrations** (on n'y trouvait pas où chercher un média).
+- Trois messages d'erreur de lycostorrent citent le nouveau nom de la section de Paramètres (« Téléchargements »).
+- Aide `docs/aide/telechargements.md` : le chemin du menu est à jour.
+
 ## [v1.372.0] — 2026-12-23 — Paramètres : lycostorrent et SeedMover réunis dans une seule section « Téléchargements »
 
 ### Modifié

@@ -4,7 +4,7 @@
  * Une panne de SeedMover laisse à l'écran la dernière lecture réussie.
  */
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import clsx from 'clsx'
 import { Compass, Download, ExternalLink, Eye, FlaskConical, Loader2, Pause, Pencil, Play, Plus, Rocket, Search, Settings, Sparkles, X } from 'lucide-react'
 import { extractApiError } from '../api'
@@ -264,6 +264,10 @@ function ResultatEssai({ essai, onFermer }: { essai: EssaiABlanc; onFermer: () =
 }
 
 type Onglet = 'transferts' | 'recherche' | 'nouveautes' | 'decouvrir' | 'veille'
+const CHEMIN_MEDIAS = '/medias'
+/** L'adresse d'un onglet : l'entrée du menu qui s'allume suit l'onglet montré (SeedMover pour les transferts, lycostorrent pour le reste). */
+export const adresseOnglet = (cle: Onglet) =>
+  cle === 'transferts' ? '/telechargements' : cle === 'recherche' ? CHEMIN_MEDIAS : `${CHEMIN_MEDIAS}?onglet=${cle}`
 const ONGLETS: { cle: Onglet; libelle: string }[] = [
   { cle: 'transferts', libelle: 'Transferts' }, { cle: 'recherche', libelle: 'Recherche' }, { cle: 'nouveautes', libelle: 'Nouveautés' },
   { cle: 'decouvrir', libelle: 'Découvrir' }, { cle: 'veille', libelle: 'Veille' },
@@ -277,9 +281,13 @@ const TITRES: Record<Exclude<Onglet, 'transferts'>, { titre: string; aide: strin
 
 /** Les transferts de SeedMover, et les médias de lycostorrent : recherche (étape 6), nouveautés, découvrir et veille (étape 7b). */
 export default function TelechargementsPage() {
-  const [params, setParams] = useSearchParams()
+  const [params] = useSearchParams()
+  const { pathname } = useLocation()
+  const navigate = useNavigate()
   const demande = params.get('onglet')
-  const courant: Onglet = ONGLETS.some(o => o.cle === demande) ? (demande as Onglet) : 'transferts'
+  // Deux adresses pour la même page (une par entrée du menu) : /medias s'ouvre sur la recherche, /telechargements sur les transferts.
+  const defaut: Onglet = pathname === CHEMIN_MEDIAS ? 'recherche' : 'transferts'
+  const courant: Onglet = ONGLETS.some(o => o.cle === demande) ? (demande as Onglet) : defaut
   // Montés ICI, au-dessus des onglets : « Envoyé à … » et les fiches déjà confirmées survivent à un changement d'onglet et à la fermeture d'une fiche.
   const envois = useEnvois()
   const [fichesConfirmees, setFichesConfirmees] = useState<Set<string>>(new Set())
@@ -288,7 +296,7 @@ export default function TelechargementsPage() {
     const actif = cle === courant
     return (
       <button key={cle} type="button" aria-pressed={actif}
-        onClick={() => setParams(cle === 'transferts' ? {} : { onglet: cle }, { replace: true })}
+        onClick={() => navigate(adresseOnglet(cle), { replace: true })}
         className={clsx('px-3 py-1.5 text-sm rounded-lg border', actif ? 'bg-indigo-50 border-indigo-200 text-indigo-800 font-medium' : 'border-gray-200 text-gray-600 hover:bg-gray-50')}>
         {libelle}</button>
     )
