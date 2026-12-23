@@ -131,6 +131,8 @@ export const partagesApi = {
   sorties: () => apiClient.get<SortiesPartages>(SORTIES).then(r => r.data),
   /** Chemins des fichiers à télécharger (relatifs à l'API). */
   chemins: {
+    /** L'arbre cible seul (partages par domaine, dossiers), ce que la fenêtre « Voir l'arbre » montre. */
+    arborescence: (format: 'md' | 'pdf') => `/rangement/partages/arborescence?format=${format}`,
     feuille: (format: 'md' | 'pdf') => `${SORTIES}/feuille-de-route?format=${format}`,
     reference: () => `${SORTIES}/reference-netsight`,
     lecteurs: (personne: string) => `${SORTIES}/lecteurs/${encodeURIComponent(personne)}`,

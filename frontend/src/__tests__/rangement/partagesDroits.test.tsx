@@ -14,6 +14,7 @@ import { nomFichier } from '../../components/rangement/partages/Sorties'
 import { caseDe, classeCase, lignesMatrice } from '../../components/rangement/partages/MatriceDroits'
 import { parPersonne } from '../../components/rangement/partages/Lecteurs'
 import { reprisesDe } from '../../components/rangement/partages/Arborescence'
+import { arbreParDomaine } from '../../components/rangement/partages/ArbreCible'
 import { classeStatut, personneDe } from '../../components/rangement/partages/commun'
 
 vi.unmock('react')
@@ -22,7 +23,7 @@ const { toast, partagesApi, netsightApi, utilisateurs, confirmerTexte } = vi.hoi
   partagesApi: {
     lire: vi.fn(), gabarit: vi.fn(), proposer: vi.fn(), decider: vi.fn(), corriger: vi.fn(), validerTout: vi.fn(), remiseAZero: vi.fn(), releve: vi.fn(),
     sorties: vi.fn(), telecharger: vi.fn(),
-    chemins: { feuille: (f: string) => `/sorties/feuille-de-route?format=${f}`, reference: () => '/sorties/reference-netsight', lecteurs: (p: string) => `/sorties/lecteurs/${p}` },
+    chemins: { arborescence: (f: string) => `/arborescence?format=${f}`, feuille: (f: string) => `/sorties/feuille-de-route?format=${f}`, reference: () => '/sorties/reference-netsight', lecteurs: (p: string) => `/sorties/lecteurs/${p}` },
   },
   netsightApi: { relever: vi.fn() },
   utilisateurs: vi.fn(),
@@ -112,6 +113,10 @@ describe('fonctions pures', () => {
     expect(parPersonne(CIBLE.lecteurs).map(([p, ls]) => [p, ls.map(l => l.lettre)])).toEqual([['Tom', ['L:', 'T:']]])
     expect(reprisesDe(CIBLE.partages, 'Partage-Nas-Mato').map(p => p.nom)).toEqual(['fam-documents'])
     expect(reprisesDe(CIBLE.partages, 'Scan')).toEqual([])
+    // l'arbre de la fenêtre « Voir l'arbre » : par domaine, dans l'ordre de la feuille de route, le refusé compté à part
+    const arbre = arbreParDomaine([DOCKER, FAM, { ...partage(3, 'pro-x', { domaine: 'pro', ordre: 0 }), statut: 'refusee' }])
+    expect(arbre.domaines.map(d => [d.code, d.partages.map(p => p.nom)])).toEqual([['fam', ['fam-documents']], ['systeme', ['docker']]])
+    expect(arbre.refuses).toBe(1)
     expect(messageProposition('demarre', true)).toContain("l'IA locale")
     expect(messageProposition('deja_en_file', false)).toContain('rien n\'est relancé')
     expect(resumeTache({ id: 'j', type: 'partages_proposer', statut: 'completed', progress: 100, message: null, ia: true, erreur: null, completed_at: null,
@@ -206,6 +211,23 @@ describe('à l’écran', () => {
     expect(hote.textContent).toContain('plus de lecteur')
     await act(async () => onglet('Arborescence').click())
     expect(hote.textContent).toContain('Partage-Nas-Mato')                     // ce que fam-documents reprend
+    // « Voir l'arbre » : la fenêtre par-dessus la page floutée, l'arbre par domaine, le PDF, le ✕
+    partagesApi.telecharger.mockResolvedValue(undefined)
+    await act(async () => bouton("Voir l'arbre").click())
+    const fenetre = hote.querySelector<HTMLElement>('[role=dialog][aria-label="Arborescence cible"]')!
+    expect(fenetre).toBeTruthy()
+    expect(fenetre.parentElement?.className).toContain('backdrop-blur')
+    const arbre = fenetre.querySelector('[role=tree]')!
+    expect(arbre.textContent).toContain('\\\\NAS-FICTIF')
+    expect(arbre.textContent).toContain('famille')
+    expect(arbre.textContent).toContain('fam-documents')
+    expect(arbre.textContent).toContain('[MaTo]')                             // le dossier de premier niveau
+    expect(arbre.textContent).toContain('docker')
+    await act(async () => bouton('Générer le PDF').click())
+    expect(partagesApi.telecharger).toHaveBeenCalledWith('/arborescence?format=pdf', expect.stringMatching(/^arborescence-cible-nas-mato-\d{8}-\d{4}\.pdf$/), 'application/pdf')
+    expect(toast.success).toHaveBeenCalledWith(expect.stringContaining('PDF de l\'arborescence'))
+    await act(async () => fenetre.querySelector<HTMLButtonElement>('button[aria-label="Fermer"]')!.click())
+    expect(hote.querySelector('[role=dialog]')).toBeNull()
     await act(async () => bouton('Actuel (3)').click())
     expect(hote.textContent).toContain('everyone')                            // l'ACL de docker, l'actuel
   })

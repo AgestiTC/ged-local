@@ -5,23 +5,20 @@
  * de racine, et ce qu'il devient). Rien n'est renommé ni déplacé d'ici : on décide, les sorties viendront à l'étape 6.
  */
 import { useMemo, useState } from 'react'
-import { Archive, Briefcase, Folder, HardDrive, Home, Pencil, Server, Users, User, Globe } from 'lucide-react'
+import { Folder, FolderTree, HardDrive, Pencil, Users, User, Globe } from 'lucide-react'
 import { clsx } from 'clsx'
-import type { AceActuelle, ActionPartage, Domaine, DossierCible, PartageActuel, PartageCible, ReleveDonnees, Reprise } from '../../../api/partages'
+import type { AceActuelle, ActionPartage, Domaine, DossierCible, PartageActuel, PartageCible, ReleveDonnees } from '../../../api/partages'
+import { extractApiError } from '../../../api'
+import { partagesApi } from '../../../api/partages'
 import ExplorateurDossiers from '../../explorateur/ExplorateurDossiers'
 import type { CarteEmplacement, Colonne, LigneDossier } from '../../explorateur/types'
-import { BadgeStatut, Decision, Origine, personneDe, type ActionsCible } from './commun'
+import { useToast } from '../../common/Toast'
+import ArbreCible from './ArbreCible'
+import { BadgeStatut, Decision, DOMAINES, ICONE_DOMAINE as ICONE, LIBELLE_ACTION, LIBELLE_DOMAINE, Origine, libelleReprise, personneDe, type ActionsCible } from './commun'
+import { nomFichier } from './Sorties'
 
-export const LIBELLE_ACTION: Record<ActionPartage, string> = {
-  renommer: 'à renommer', deplacer: 'à déplacer', garder: 'inchangé', creer: 'à créer', trier: 'à trier',
-}
-export const LIBELLE_DOMAINE: Record<Domaine, string> = { fam: 'famille', pro: 'pro', sys: 'système', bkp: 'sauvegardes', systeme: 'DSM / paquet' }
-const ICONE: Record<Domaine, typeof Folder> = { fam: Home, pro: Briefcase, sys: Server, bkp: Archive, systeme: Folder }
-const DOMAINES: Domaine[] = ['fam', 'pro', 'sys', 'bkp', 'systeme']
+export { LIBELLE_ACTION, LIBELLE_DOMAINE, libelleReprise }
 const ACTIONS: ActionPartage[] = ['garder', 'renommer', 'deplacer', 'creer', 'trier']
-
-/** « Partage-Nas-Mato » ou « homes/Tom ». PURE. */
-export const libelleReprise = (r: Reprise) => (r.dossier ? `${r.partage}/${r.dossier}` : r.partage)
 
 /** Les partages cibles qui reprennent (tout ou partie de) ce partage actuel. PURE. */
 export function reprisesDe(partages: readonly PartageCible[], nomActuel: string): PartageCible[] {
@@ -84,6 +81,9 @@ export default function Arborescence({ partages, actuel, personnes, actions }: {
   const [choisiActuel, setChoisiActuel] = useState<string | null>(null)
   const [dossierChoisi, setDossierChoisi] = useState<string | null>(null)
   const [corrige, setCorrige] = useState(false)
+  const [grand, setGrand] = useState(false)          // la fenêtre « Voir l'arbre » (page floutée, ✕, PDF)
+  const [pdfEnCours, setPdfEnCours] = useState(false)
+  const toast = useToast()
   const hote = actuel?.hostname || 'NAS'
   const tries = useMemo(() => [...partages].sort((a, b) => a.ordre - b.ordre || a.nom.localeCompare(b.nom)), [partages])
   const actuels = useMemo(() => [...(actuel?.shares ?? [])].sort((a, b) => a.name.localeCompare(b.name)), [actuel])
@@ -91,14 +91,30 @@ export default function Arborescence({ partages, actuel, personnes, actions }: {
   const p = tries.find(x => x.id === choisi) ?? tries[0] ?? null
   const s: PartageActuel | null = actuels.find(x => x.name === choisiActuel) ?? actuels[0] ?? null
 
+  const genererPdf = async () => {
+    setPdfEnCours(true)
+    try {
+      await partagesApi.telecharger(partagesApi.chemins.arborescence('pdf'), nomFichier('arborescence-cible-nas-mato', 'pdf'), 'application/pdf')
+      toast.success("PDF de l'arborescence cible téléchargé.")
+    } catch (err) { toast.error(extractApiError(err, 'PDF impossible')) }
+    finally { setPdfEnCours(false) }
+  }
+  const fenetre = grand && <ArbreCible partages={tries} hote={hote} occupe={pdfEnCours} onFermer={() => setGrand(false)} onPdf={genererPdf} />
   const bascule = (
-    <div className="flex gap-1 text-xs" role="tablist" aria-label="Angle">
-      {(['cible', 'actuel'] as const).map(m => (
-        <button key={m} type="button" role="tab" aria-selected={mode === m} onClick={() => setMode(m)}
-          className={clsx('px-2.5 py-1 rounded-full border', mode === m ? 'bg-blue-600 text-white border-blue-600' : 'border-gray-300 text-gray-600 hover:bg-gray-50')}>
-          {m === 'cible' ? `Cible (${partages.length})` : `Actuel (${actuels.length})`}
-        </button>
-      ))}
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex gap-1 text-xs" role="tablist" aria-label="Angle">
+        {(['cible', 'actuel'] as const).map(m => (
+          <button key={m} type="button" role="tab" aria-selected={mode === m} onClick={() => setMode(m)}
+            className={clsx('px-2.5 py-1 rounded-full border', mode === m ? 'bg-blue-600 text-white border-blue-600' : 'border-gray-300 text-gray-600 hover:bg-gray-50')}>
+            {m === 'cible' ? `Cible (${partages.length})` : `Actuel (${actuels.length})`}
+          </button>
+        ))}
+      </div>
+      {tries.length > 0 && (
+        <button type="button" onClick={() => setGrand(true)}
+          className="flex items-center gap-1 text-xs px-2.5 py-1 border border-gray-300 rounded hover:bg-gray-50"
+          title="L'arborescence cible en grand, avec le PDF"><FolderTree size={13} /> Voir l'arbre</button>
+      )}
     </div>
   )
 
@@ -119,6 +135,7 @@ export default function Arborescence({ partages, actuel, personnes, actions }: {
     return (
       <div className="space-y-3">
         {bascule}
+        {fenetre}
         <ExplorateurDossiers<LigneDossier>
           cartes={cartes} choisi={s?.name ?? null} onChoisir={id => setChoisiActuel(String(id))}
           teteGauche={<p className="text-xs text-gray-500">Les partages du NAS tels que NetSight les a relevés.</p>}
@@ -167,6 +184,7 @@ export default function Arborescence({ partages, actuel, personnes, actions }: {
   return (
     <div className="space-y-3">
       {bascule}
+      {fenetre}
       <ExplorateurDossiers<LigneDossierCible>
         cartes={cartes} choisi={p?.id ?? null} onChoisir={id => { setChoisi(Number(id)); setDossierChoisi(null); setCorrige(false) }}
         teteGauche={<p className="text-xs text-gray-500">Les partages que le NAS devrait avoir, dans l'ordre de la feuille de route.</p>}

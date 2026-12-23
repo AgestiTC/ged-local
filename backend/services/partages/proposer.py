@@ -42,6 +42,15 @@ from services.partages import gabarit, regles
 log = get_logger(__name__)
 
 PAR = "ia"
+NUM_PREDICT = 8000       # plafond de la réponse ; à 4 000, le JSON complet de la cible était coupé (23/12, 12 800 caractères)
+
+
+class ReponseIllisible(ValueError):
+    """Le modèle a répondu, mais sans JSON lisible (le plus souvent : réponse coupée au plafond)."""
+
+    def __init__(self, longueur: int) -> None:
+        super().__init__(f"Réponse de l'IA illisible ({longueur} caractères, sans doute coupée) : "
+                         "les propositions IA précédentes sont conservées, relancer plus tard.")
 CLE_PROMPT = "rangement.arborescence"
 LIGNES_MAX = 120          # au-delà, la réponse est tronquée : on ne garde que les premières lignes de chaque volet
 
@@ -130,8 +139,13 @@ async def proposer_par_ia(donnees: dict, ctx: Contexte) -> dict:
     demande = prompts.rendre_cadre(CLE_PROMPT, releve=prompts.encadrer_donnee(releve_en_clair(donnees, ctx), "relevé du NAS"),
                                    personnes=personnes, validees=validees)
     brut = await OllamaService().generate(demande, model=runtime_config.model_for("classement_plan"),
-                                          format="json", num_predict=4000)
-    return lire_objet(brut, strict=False) or {}
+                                          format="json", num_predict=NUM_PREDICT)
+    objet = lire_objet(brut, strict=False)
+    if objet is None:
+        # 23/12 en prod : 12 800 caractères coupés au plafond, pris pour « l'IA n'a rien à ajouter », statut ok —
+        # et toutes ses propositions précédentes retirées. Une réponse illisible est un échec, dit comme tel.
+        raise ReponseIllisible(len(brut or ""))
+    return objet
 
 
 # ─── Contrôle de la réponse ──────────────────────────────────────────────────────────────────────────────

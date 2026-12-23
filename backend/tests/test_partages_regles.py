@@ -272,7 +272,13 @@ async def test_l_ia_reste_locale_meme_bouton_geco(monkeypatch):
     prompt, kw = appels[0]
     assert kw["model"] == runtime_config.model_for("classement_plan") and not est_geco(kw["model"]) and kw["format"] == "json"
     assert "<<<DEBUT_DONNEE" in prompt and "Partage-Nas-Mato" in prompt and "Tom : Thomas" in prompt
-    assert proposer.proposer_par_ia.usage_ia == "analyse"
+    assert proposer.proposer_par_ia.usage_ia == "analyse" and kw["num_predict"] == proposer.NUM_PREDICT
+
+    async def coupe(self, prompt, **kw):
+        return '{"partages": [{"nom": "fam-doc'           # coupé au plafond (prod du 23/12)
+    monkeypatch.setattr(OllamaService, "generate", coupe)
+    with pytest.raises(proposer.ReponseIllisible, match="illisible .* conservées"):
+        await proposer.proposer_par_ia(_releve(), proposer.Contexte())
 
 
 # ─── La tâche du worker ─────────────────────────────────────────────────────────────────────────────────
@@ -309,6 +315,12 @@ async def test_la_tache_regles_puis_ia_et_carte_occupee(db_session):
     assert r["statut"] == "partiel" and "carte graphique" in r["message"] and r["ia"] is None
     assert r["regles"]["droits"]["ajoutes"] == 0 and "carte occupée" in progres[-1][1]
     assert "grp-invites" in {x.nom for x in await _tous(db_session, GroupeCible)}     # l'IA n'a pas tourné : rien de retiré
+
+    async def illisible(donnees, ctx):
+        raise proposer.ReponseIllisible(12804)
+    r = await taches.executer(db_session, ia=True, modele=illisible, carte=_carte, progres=noter)
+    assert r["statut"] == "partiel" and "12804" in r["message"] and r["ia"] is None and "illisible" in progres[-1][1]
+    assert "grp-invites" in {x.nom for x in await _tous(db_session, GroupeCible)}     # réponse coupée : rien de retiré non plus
 
 
 async def test_la_route_proposer_enfile_une_tache(client, db_session):

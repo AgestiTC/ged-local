@@ -6,6 +6,32 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.368.0] — 2026-12-23 — Partages & droits : « Voir l'arbre » (arborescence cible en grand, PDF) ; réponse IA coupée dite comme telle
+
+### Ajouté
+- **« Voir l'arbre »** (Rangement › Partages & droits › Arborescence, à droite des angles Cible / Actuel) : l'arborescence
+  cible, telle que le plan du 13/11, les règles et l'IA locale la proposent, dans une fenêtre par-dessus la page
+  floutée, avec un ✕ pour fermer et un bouton **« Générer le PDF »**. L'arbre : le NAS, puis les partages par domaine
+  (famille, pro, système, sauvegardes, DSM) dans l'ordre de la feuille de route, puis leurs dossiers de premier
+  niveau ; plein = validé, pointillé = à décider ; le refusé est compté mais hors de l'arbre. Le PDF reprend cet arbre,
+  et lui seul, **dessiné avec des traits** comme la commande `tree` (`├──`, `│`, `└──`), chaque nœud avec son
+  `[action · statut]` et ce qu'il reprend de l'actuel (route `GET /rangement/partages/arborescence?format=pdf`,
+  Markdown disponible aussi). Rien ne se décide ni ne s'applique d'ici. *(Demande de Thomas du 23/12 : « en mode
+  graphique ».)*
+
+### Corrigé
+- **Réponse de l'IA coupée** : en prod à 14 h 23, le modèle a rendu 12 800 caractères coupés au plafond de 4 000
+  jetons ; faute de JSON lisible, la tâche concluait « l'IA n'a rien à ajouter », statut « ok », et retirait toutes
+  ses propositions précédentes sans un mot. Désormais une réponse illisible met la tâche en « partielle » avec le
+  message « Réponse de l'IA illisible (N caractères, sans doute coupée) : les propositions IA précédentes sont
+  conservées, relancer plus tard » ; rien n'est retiré, les règles restent appliquées. Le plafond de la réponse passe
+  à 8 000 jetons.
+
+### Étapes applicatives
+- Aucune. Relancer **Proposer** si l'écran affiche ce message.
+
+---
+
 ## [v1.367.4] — 2026-12-23 — Partages & droits : l'IA ne se sert plus de ses propres propositions comme référence
 
 ### Corrigé

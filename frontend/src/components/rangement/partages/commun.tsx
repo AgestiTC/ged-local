@@ -5,9 +5,19 @@
  * mais reste visible (on ne perd rien).
  */
 import type { ReactNode } from 'react'
-import { Check, RotateCcw, X } from 'lucide-react'
+import { Archive, Briefcase, Check, Folder, Home, RotateCcw, Server, X } from 'lucide-react'
 import { clsx } from 'clsx'
-import type { LigneCible, OrigineCible, StatutCible, Volet } from '../../../api/partages'
+import type { ActionPartage, Domaine, LigneCible, OrigineCible, Reprise, StatutCible, Volet } from '../../../api/partages'
+
+export const LIBELLE_ACTION: Record<ActionPartage, string> = {
+  renommer: 'à renommer', deplacer: 'à déplacer', garder: 'inchangé', creer: 'à créer', trier: 'à trier',
+}
+export const LIBELLE_DOMAINE: Record<Domaine, string> = { fam: 'famille', pro: 'pro', sys: 'système', bkp: 'sauvegardes', systeme: 'DSM / paquet' }
+export const ICONE_DOMAINE: Record<Domaine, typeof Folder> = { fam: Home, pro: Briefcase, sys: Server, bkp: Archive, systeme: Folder }
+/** L'ordre des domaines à l'écran et dans le PDF : famille, pro, système, sauvegardes, DSM. */
+export const DOMAINES: Domaine[] = ['fam', 'pro', 'sys', 'bkp', 'systeme']
+/** « Partage-Nas-Mato » ou « homes/Tom ». PURE. */
+export const libelleReprise = (r: Reprise) => (r.dossier ? `${r.partage}/${r.dossier}` : r.partage)
 
 export const LIBELLE_ORIGINE: Record<OrigineCible, string> = {
   gabarit: 'Plan du 13/11', regle: 'Par une règle', ia: "Proposé par l'IA locale", humain: 'Décidé à la main',
