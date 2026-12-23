@@ -278,7 +278,11 @@ Rien n'est appliqué par Matothèque : la sortie est une **feuille de route DSM*
   Même version : **« Voir l'arbre »** (demande de Thomas du 23/12) — l'arborescence cible en grand dans une fenêtre, page
   floutée, ✕, « Générer le PDF » (l'arbre seul : partages par domaine, dossiers ; `services/partages/arbre.py`, route
   `GET /rangement/partages/arborescence`, `ArbreCible.tsx`).
-  Et, côté NetSight, une route pour **charger** la référence produite (D5), à ouvrir dans ce dépôt-là.
+  Et, côté NetSight, une route pour **charger** la référence produite (D5), à ouvrir dans ce dépôt-là : `develop` n'a que
+  `GET /sites/{id}/nas/acces` et `POST …/approuver` (l'état lu devient la référence) ; il manque un `POST …/nas/acces/reference`
+  qui accepte le JSON de Matothèque (bloc `reference` = forme de `acces_nas.instantane`) — demandé à la session NetSight le 23/12.
+- **23/12, 17 h 15** : PDF de l'arbre régénéré en 1.374.0 et vérifié en prod (« généré le 23/12/2026 à 17:15 », heure du foyer).
+  La cible prod n'a encore aucune décision (0 validé, 23 à décider) : la suite est à Thomas, dans l'onglet.
 
 ## Risques
 
