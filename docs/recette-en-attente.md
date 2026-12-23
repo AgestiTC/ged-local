@@ -1,0 +1,108 @@
+# Recette — ce qui est codé, en prod, et attend l'essai de Thomas
+
+> **État au 23/12/2026 (v1.373.0 en prod).** Points 1 à 4 validés par Thomas le 23/12. Point 11 rouvert le
+> 23/12 (anomalies vues sur téléphone, à lister). Points 5 à 10 en attente.
+>
+> Un point est validé quand toutes ses cases sont cochées. Thomas dit « point N validé » (ou ce qui cloche) ;
+> la session met alors à jour ce fichier **et** la ROADMAP.
+
+## 1. lyco / SeedMover — ✅ validé le 23/12/2026
+- [x] Faire une recherche dans Matothèque, envoyer un résultat vers `geco.useed`, confirmer la fenêtre de sortie internet.
+- [x] Voir le téléchargement apparaître et avancer dans Téléchargements.
+- [x] Essayer pause puis reprise, et annuler un transfert.
+- [x] Recevoir l'alerte « téléchargement terminé » dans la cloche.
+
+Chemin depuis v1.373.0 : barre du haut › **Téléchargements** › « Chercher un média — lycostorrent ».
+ROADMAP : étape 8 du plan [lycostorrent + SeedMover](plan-integration-lycostorrent-seedmover.md) close, plan terminé.
+
+## 2. reMarkable — ✅ validé le 23/12/2026
+- [x] Ouvrir trois notes de ta vraie écriture et juger la transcription.
+- [x] Vérifier que les passages douteux sont bien marqués « à vérifier ».
+- [x] Corriger une note, puis la ranger par la proposition de dossier.
+- [x] Ouvrir un PDF annoté : le fond est-il bien calé sous l'écriture ?
+- [x] Envoyer un EPUB sur la tablette.
+
+ROADMAP : chantier et étape 9 du plan [reMarkable](plan-remarkable.md) clos.
+
+## 3. PLAUD — ✅ validé le 23/12/2026
+- [x] En mode IA GECO, « Transcrire maintenant » sur un enregistrement court : plus de 504.
+- [x] « Refaire la transcription » sur l'enregistrement de 81 min : texte sans répétitions.
+- [x] Juger « Voix plus claire » sur un vrai enregistrement.
+- [x] Sur une vraie réunion : nommer les interlocuteurs, lancer la synthèse, générer le PDF.
+- [x] Trier les 31 articles du dossier « Veille PLAUD ».
+
+ROADMAP : connecteur, transcription par IA GECO, fiche de réunion et « Voix plus claire » clos. Restent
+ouverts, hors recette : pilotage Bluetooth (en pause), essai de `plaude-hla` sur un PC Linux.
+
+## 4. IA GECO de secours — ✅ validé le 23/12/2026
+- [x] PC-GAME éteint, attendre une minute : aucun voyant rouge dans la barre du haut.
+- [x] Poser une question dans le chat en « Auto » : la réponse arrive, par GECO.
+- [x] PC-GAME rallumé : retour à l'IA locale sans rien toucher.
+
+ROADMAP : étape 6 du plan [bascule automatique](plan-bascule-auto-geco.md) close, plan terminé.
+
+## 5. Accès par personne
+- [ ] Créer le groupe DSM des enfants et le saisir dans Paramètres › Authentification.
+- [ ] Paramètres › Utilisateurs › « Ce qu'elle voit » pour Marie-Laure : la liste est juste.
+- [ ] Marie-Laure se connecte : elle voit ses documents et pas les tiens.
+- [ ] « Partager avec… » sur une fiche : elle la voit, puis ne la voit plus après retrait.
+- [ ] Même contrôle avec un compte enfant.
+
+## 6. Rangement homes/Tom
+- [ ] Sur Home-TOM, « Reprendre les dossiers actuels comme plan ».
+- [ ] « Limiter au dossier » sur `@@@-trier URGENT`, puis Calculer.
+- [ ] Valider et ranger d'abord les 9 fichiers isolés, vérifier sur le NAS, essayer « Annuler ».
+- [ ] Mettre la clé BitLocker trouvée en clair dans Bitwarden.
+- [ ] Garder le dossier IMB (515 Go) pour la fin.
+
+## 7. Sagas de films
+- [ ] Rangement › Plan › Sagas de films › « Chercher les sagas ».
+- [ ] Dune est proposée avec tous ses films.
+- [ ] « Créer le dossier », valider, ranger : les films sont réunis et Plex les retrouve.
+
+## 8. Sauvegardes chiffrées
+- [ ] Paramètres › Maintenance : définir la phrase et la mettre dans Bitwarden.
+- [ ] « Chiffrer les sauvegardes », puis lancer une sauvegarde : elle apparaît chiffrée.
+- [ ] Demander un essai de restauration sur une base jetable (la phrase se saisit au clavier, jamais dans le chat).
+
+## 9. Connexion et alertes par mail
+- [ ] Paramètres › Authentification › 4 : saisir la boîte d'envoi, puis Activer.
+- [ ] Confirmer ton adresse par l'icône d'empreinte.
+- [ ] Se déconnecter, demander un lien de connexion, le recevoir, entrer avec.
+- [ ] Cloche › « Régler mes alertes » : cocher le mail ; le résumé du lendemain arrive, un seul.
+
+## 10. Lecture à voix haute
+- [ ] 🔊 sur une réponse du chat : lecture sur HA-JABRA.
+- [ ] Même essai sur HA-GOOGLEHOME.
+- [ ] 🔊 sur un rapport et dans l'aperçu d'un document.
+- [ ] Avec une voix non locale, la confirmation est demandée à chaque lecture.
+
+## 11. Petit écran (téléphone, par `https://ged.tclement.fr`) — 🔴 rouvert le 23/12/2026
+Thomas, 23/12 : « il faut tout revérifier car il y a des anomalies, ou étudier la faisabilité d'une
+application si plus simple ».
+
+- [ ] Une fiche GED, un mail et un contact s'ouvrent en plein écran avec un retour.
+- [ ] Le geste « retour » ferme le volet ouvert sans quitter la page.
+- [ ] Agenda : mois en points, semaine en liste.
+- [ ] Boutons et listes se touchent sans rater.
+- [ ] Quitter un mail en cours d'écriture demande « Abandonner ce mail ? ».
+
+**Contrôle automatique du 23/12** (pile jetable **vide**, écran simulé 390 × 844, 28 pages) :
+- aucune page ne déborde en largeur, aucune page en erreur ;
+- cibles trop petites au doigt : liens de texte « Comment ça marche ? », « Paramètres », « Doublons › Copies sur
+  disque » (16 à 19 px de haut) sur Scans, reMarkable, PLAUD, Rangement, Mails, Réorganiser ; liens de la page
+  Administration (16 à 20 px) ; cases à cocher de 20 × 20 px sur Créer et Apparence ; champ de seuil de 16 px sur
+  Doublons ;
+- texte de moins de 11,5 px : Agenda (7 éléments), Créer (3), Wiki (1).
+
+**Limite de ce contrôle** : base vide, sans compte connecté. Il ne dit rien des écrans remplis (liste de mails,
+fiche GED, contact, agenda chargé), là où Thomas a vu ses anomalies. **À faire** : Thomas liste les anomalies
+(page, geste, ce qui se passe) ; contrôle avec des données fictives ; puis décision « corriger le site » ou
+« application » (étude à écrire).
+
+## Rappel, hors de cette liste
+- Partages & droits : relancer « Proposer », décider volet par volet, ouvrir Sorties.
+- Paramètres › Services & modèles IA : « Choisi par l'AIGUILLEUR » sur **Enrichissement (indexation)** et
+  **Plan de classement (Rangement, scans)**.
+- Traitement automatique des mails : plan [plan-mails-traitement-automatique.md](plan-mails-traitement-automatique.md),
+  décisions A1 à A4 à trancher.

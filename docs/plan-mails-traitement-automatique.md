@@ -1,0 +1,134 @@
+# Plan — Mails : traitement automatique (« une suite prévue par catégorie »)
+
+> **État :** plan écrit le 23/12/2026 sur demande de Thomas (« BONUS plan mail : propose une méthode de
+> traitement automatique »). **Rien n'est codé.** Décisions A1 à A4 **proposées, pas encore tranchées** : les
+> étapes ci-dessous suivent les recommandations ; une réponse différente de Thomas change l'étape concernée.
+> Format prêt pour `/ecc:plan-orchestrate`.
+
+## 1. La demande
+
+Aujourd'hui Matothèque **prépare** chaque mail mais ne le **traite** pas : tout attend le passage de Thomas,
+mail par mail. Il veut une méthode qui traite seule ce qui peut l'être, et ne lui laisse que les exceptions.
+
+## 2. Ce qui existe (code au 23/12/2026, v1.373.0)
+
+| Brique | Fichier | Automatique aujourd'hui ? |
+|---|---|---|
+| Relève des boîtes | `services/mail/releve.py` | oui |
+| Indésirables (règles, puis IA sur les douteux) | `services/mail/indesirables.py` | oui |
+| Abonnements / lettres d'info | `services/mail/abonnements.py` | oui |
+| Tri : catégorie (liste fermée D-10) + statut proposé | `services/mail/tri.py` (job `mail_tri`) | oui, mais ce n'est qu'une étiquette |
+| Pièces jointes : proposition de rangement | `services/mail/pieces.py` (`proposer`, `est_sure`, `ranger`) | proposition oui, rangement sur validation |
+| Rendez-vous / tâche lus dans un mail | `services/mail/depuis_mail.py` (`proposer`) | non : au clic, mail par mail |
+| Brouillon de réponse par l'IA | `services/mail/reponse.py` (`rediger`, `deposer_brouillon`) | non : au clic |
+| Cloche et résumé par mail | notifications, alertes | oui pour d'autres sujets |
+
+Le traitement automatique est donc surtout un **chef d'orchestre** : il enchaîne des briques déjà testées.
+
+## 3. Règles qui ne bougent pas
+
+- **IA locale seulement** pour le contenu des mails, jamais GECO (D-8 du plan [mails-tri-pj](plan-mails-tri-pj.md)).
+- **Rien ne sort seul** : aucun mail envoyé, aucun désabonnement, aucune requête Internet sans confirmation.
+- **Rien ne s'efface ni ne se déplace sur la boîte** du fournisseur.
+- **État en base, jamais en mémoire** (2 processus d'API + worker) ; tout passe par le worker durable, dans la
+  plage horaire des lots.
+- **Pas de nom de modèle en dur** : usage déclaré, confié à l'AIGUILLEUR quand il l'est.
+- **Une correction de la personne fige le résultat** et sert d'exemple (mécanique de `mail_tri_exemples`).
+- Mails **personnels** : chaque boîte n'est traitée que pour son propriétaire (`services/mail/proprietaire.py`).
+
+## 4. La méthode
+
+Chaque mail trié reçoit une **suite prévue** d'après sa catégorie et son statut proposé :
+
+| Catégorie | Suite automatique | Reste à la personne |
+|---|---|---|
+| Factures, Banque, Santé, Administratif | pièce jointe rangée si la proposition est sûre (A2) ; tâche créée avec l'échéance lue | payer, contrôler les douteux |
+| Rendez-vous | rendez-vous préparé, marqué « proposé » | accepter ou refuser |
+| Commandes | marqué « traité » ; tâche de suivi si une date de livraison est lue | rien, sauf litige |
+| À répondre (Famille, Prioritaire) | brouillon de réponse préparé (A3) | relire, envoyer |
+| Information, Lettres d'info, Supervision | marqué « traité » | rien |
+
+Trois garde-fous :
+
+1. **Seuil de confiance** : en dessous, pas de traitement ; le mail va dans la file **« À décider »** avec la raison.
+2. **Journal et annulation** : chaque action automatique est écrite (`mail_actions` : mail, action, raison,
+   objet créé, date, annulée ou non) et s'annule d'un clic. Une annulation devient un exemple.
+3. **Interrupteur par catégorie** (A1) et par boîte (A4), tout éteint par défaut.
+
+Chaque matin, **un seul** résumé dans la cloche : « 42 reçus, 35 traités seuls, 7 à décider ».
+
+## 5. Décisions à trancher AVANT de coder (étape 0)
+
+| # | Question | Options | Recommandation |
+|---|---|---|---|
+| A1 | Niveau d'autonomie au départ | tout automatique · à blanc d'abord · catégorie par catégorie | **À blanc d'abord**, puis ouverture catégorie par catégorie (interrupteurs dans Paramètres › Communication). |
+| A2 | Ranger une pièce jointe sans validation | jamais · toujours si « sûre » · seulement si le même expéditeur a déjà été validé vers ce dossier | **Même expéditeur déjà validé** : respecte « c'est Thomas qui range » pour tout cas nouveau. |
+| A3 | Où va le brouillon de réponse | dans Matothèque seulement · déposé dans la boîte du fournisseur | **Matothèque seulement** au début (rien n'est écrit sur la boîte). |
+| A4 | Quelles boîtes | toutes · celle de Thomas d'abord | **Celle de Thomas d'abord**, réglage par boîte. |
+
+## 6. Étapes
+
+### Étape 0 — Cadrage
+Thomas tranche A1 à A4. Mettre ce plan à jour (section « Tranché »).
+- **Acceptation** : les quatre réponses sont écrites ici, datées.
+
+### Étape 1 — Suite prévue, à blanc (sans rien exécuter)
+- Table `mail_actions` (mail, action prévue, raison, confiance, état `prevue | faite | annulee | a_decider`,
+  objet lié, dates). Migration à chaud dans `database.py`.
+- `services/mail/traitement.py` : fonction **pure** `suite_prevue(categorie, statut, pieces, confiance)` → liste
+  d'actions ; job `mail_traitement` enfilé après `mail_tri`, qui **écrit** les actions en `prevue`, sans les faire.
+- Réglages (`runtime_config`) : `mail_auto_mode` (`eteint | a_blanc | actif`), `mail_auto_categories`,
+  `mail_auto_boites`, `mail_auto_seuil`. Section dans Paramètres, thème **Communication**.
+- Écran : sur chaque mail, une ligne « Suite prévue : … (pourquoi) » ; filtre « À décider ».
+- **Acceptation** : jeu de mails fictifs ; chaque catégorie produit la suite du tableau ; mode `eteint` n'écrit
+  rien ; aucun appel à `ranger`, `lier` ni `deposer_brouillon` en mode `a_blanc` (test).
+- **Dépend de** : étape 0.
+
+### Étape 2 — Suites sans risque : « traité » et pièces jointes sûres
+- Exécution des actions `marquer_traite` (statut proposé, jamais par-dessus un statut posé à la main) et
+  `ranger_piece` selon A2 (expéditeur déjà validé vers ce dossier : lecture des rangements validés existants).
+- Annulation : `marquer_traite` revient à l'état d'avant ; `ranger_piece` passe par l'annulation existante de
+  `services/deplacements.py` (un seul exécutant, un seul journal).
+- **Acceptation** : un mail corrigé à la main n'est jamais retraité ; une pièce d'un expéditeur inconnu reste
+  « à décider » ; annuler remet tout en place ; rejouer le job ne refait pas une action faite (idempotent).
+- **Dépend de** : étape 1.
+
+### Étape 3 — Tâches et rendez-vous proposés
+- Actions `creer_tache` et `proposer_rdv` : appel de `depuis_mail.proposer` en lot de fond ; l'objet est créé
+  **marqué « proposé »** et lié au mail (`depuis_mail.lier`). Garde-fou existant `jour_incoherent` : une date
+  douteuse envoie le mail en « à décider ».
+- **Acceptation** : une facture avec échéance crée une tâche datée ; une date incohérente ne crée rien ; refuser
+  un rendez-vous proposé le supprime et devient un exemple ; pas de doublon si le mail est relevé deux fois.
+- **Dépend de** : étape 2.
+
+### Étape 4 — Brouillons de réponse
+- Action `preparer_reponse` : `reponse.rediger` en lot de fond pour les mails « à répondre », brouillon gardé
+  selon A3. Jamais d'envoi. Le brouillon est dépassé (et dit comme tel) si un nouveau mail arrive dans le fil.
+- **Acceptation** : aucun appel SMTP dans tout le chemin (test) ; une lettre d'info n'a jamais de brouillon ;
+  le brouillon s'ouvre dans l'écran de réponse existant, modifiable.
+- **Dépend de** : étape 1.
+
+### Étape 5 — Résumé du matin et file « À décider »
+- Un seul événement de cloche par jour et par personne (« N reçus, N traités seuls, N à décider »), lien vers
+  `/mails?vue=a_decider` ; respect des réglages d'alertes existants (cloche, mail).
+- Vue « À décider » : la raison, et les boutons « Faire quand même » / « Ne rien faire ».
+- **Acceptation** : deux relèves dans la journée ne donnent qu'un résumé ; zéro mail = pas de résumé.
+- **Dépend de** : étapes 2 à 4.
+
+### Étape 6 — Recette, aide, livraison
+- Banc de bout en bout sur pile jetable (boîte fictive, IA simulée) ; contrôle sur téléphone ; aide
+  `docs/aide/mails.md` complétée et publiée au wiki ; ROADMAP ; essai réel par Thomas, catégorie par catégorie.
+- **Dépend de** : étapes 1 à 5.
+
+## 7. Ordre et effort
+
+0 → 1 → 2 → (3 et 4 en parallèle) → 5 → 6. L'étape 1 est la plus utile seule : une semaine « à blanc » sur de
+vrais mails dit si la méthode est juste avant qu'elle ne touche à quoi que ce soit.
+
+## 8. Risques
+
+- **Mauvais tri → mauvaise suite** : d'où le mode à blanc, le seuil, et les interrupteurs par catégorie.
+- **Charge GPU** (carte partagée avec JARVIS et Foulée) : tout en lot de fond, dans la plage horaire, après le tri.
+- **Doublons d'actions** (2 processus, relèves répétées) : clé unique (mail, action) en base.
+- **Confiance mal calibrée** : mesurer pendant le mode à blanc avant de fixer le seuil par défaut.
+- **Confidentialité** : la raison affichée et le journal ne recopient pas le corps du mail.
