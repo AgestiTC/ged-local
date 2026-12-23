@@ -31,6 +31,7 @@ MODULES_HANDLERS: tuple[str, ...] = (
     "services.mail.indesirables",   # mails douteux, IA locale
     "services.mail.tri",            # catégorie et statut proposés, IA locale
     "services.mail.pieces",         # pièces jointes rangées, IA locale
+    "services.mail.traitement",     # suite prévue de chaque mail (traitement automatique, étape 1)
     "services.contacts.synchro",    # synchro des carnets
     "services.agenda.synchro",      # synchro des agendas
     "services.taches.synchro",      # synchro des listes de tâches
