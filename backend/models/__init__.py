@@ -141,6 +141,7 @@ __all__ = [
     "MailCompte",
     "MailMessage",
     "MailTriExemple",
+    "MailAction",
     "MailListeExpediteur",
     "MailPiece",
     "MailModele",
