@@ -252,7 +252,7 @@ Rien n'est appliqué par Matothèque : la sortie est une **feuille de route DSM*
   retenues, 0 rejet). Restent les décisions volet par volet, puis Sorties. Pièges vus pendant la recette : la page
   « État du proxy » de NetSight (« Synchroniser maintenant ») n'est pas « Relever maintenant » ; la section Intégrations de
   NetSight a trois blocs voisins (NetBox, HA-MATO, **Lecture par Matothèque**), seul le dernier compte.
-  **Ce que le premier passage réel a appris sur le moteur** (corrigé sur la branche, à livrer après la recette, pour ne pas
+  **Ce que le premier passage réel a appris sur le moteur** (corrigé et **livré en v1.367.3** le 23/12, après la recette, pour ne pas
   redémarrer le backend sous les clics de Thomas) : l'IA redisait **quatre partages du gabarit sous d'autres noms**
   (`Applications` → `pro-documents` alors que le gabarit le reprenait déjà), montait **deux lecteurs vers `\\NAS`** au lieu
   du NAS-MATO, et avait **réécrit la ligne gabarit « Tom T: »** — le bloc de `regles.ecrire` censé ne laisser passer que

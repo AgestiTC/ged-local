@@ -6,6 +6,29 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.367.3] — 2026-12-23 — Partages & droits : l'IA locale ne redouble plus le gabarit ni ne réécrit ses lecteurs
+
+### Corrigé
+- **Lecteurs du gabarit protégés** : lors de la première recette en prod (23/12, premier vrai relevé NetSight), l'IA
+  avait réécrit la ligne « Tom T: » du gabarit vers un autre serveur. Désormais, seule la règle « plus de lecteur sur
+  homes » (R6, action « retirer ») peut corriger une ligne venue d'une autre origine ; l'IA et le gabarit n'écrasent
+  plus rien l'un chez l'autre. « Recharger le gabarit » remet d'aplomb une ligne déjà touchée.
+- **Partages en double rejetés** : l'IA proposait quatre partages reprenant une source que le gabarit reprenait déjà
+  sous un autre nom (`Applications` → `pro-documents`, par exemple). Une telle ligne est rejetée dès le contrôle, avec
+  la raison « déjà repris par la cible sous le nom … ». Redire le même nom reste admis, et reprendre un seul dossier aussi.
+- **Lecteurs vers un autre serveur rejetés** : deux lecteurs montaient `\\NAS\…` au lieu du NAS-MATO. Un lecteur dont
+  le serveur n'est ni celui des lecteurs cibles ni le NAS du relevé est rejeté, avec le serveur attendu dans la raison.
+
+### Non corrigé, assumé
+- Un groupe doublon aux membres réels (`grp-administrateurs` à côté d'`administrators`) passe les contrôles : c'est au
+  refus humain, ligne par ligne, de trancher — le moteur ne sait pas qu'un groupe « redit » un autre.
+
+### Étapes applicatives
+- Relancer **Proposer (règles + IA locale)** dans Rangement › Partages & droits : les lignes IA douteuses encore
+  ouvertes disparaissent d'elles-mêmes (l'IA ne les redit plus) ; les décisions déjà prises ne bougent pas.
+
+---
+
 ## [v1.367.2] — 2026-12-22 — Téléchargements : les consignes de clé et de jeton sont à jour
 
 ### Corrigé
