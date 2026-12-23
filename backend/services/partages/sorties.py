@@ -20,7 +20,8 @@ from __future__ import annotations
 import json
 import unicodedata
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime
+from utils.fuseau import fuseau_local, maintenant_local
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -400,11 +401,11 @@ def feuille_par_phase(gestes: list[Geste]) -> list[dict]:
 
 
 def feuille_markdown(c: Cible, gestes: list[Geste], auteur: str | None, quand: datetime | None = None) -> str:
-    quand = quand or datetime.now(timezone.utc)
+    quand = quand or maintenant_local()
     compte = c.compte()
     r = c.releve_resume or {}
     lignes = ["# Feuille de route DSM — NAS-MATO, partages & droits", "",
-              f"Générée par Matothèque le {quand.astimezone().strftime('%d/%m/%Y à %H:%M')}" + (f" pour {auteur}" if auteur else "") + ".",
+              f"Générée par Matothèque le {quand.astimezone(fuseau_local()).strftime('%d/%m/%Y à %H:%M')}" + (f" pour {auteur}" if auteur else "") + ".",
               f"Lignes validées : **{compte['validee']}** · refusées : {compte['refusee']} · encore à décider : {compte['proposee']}"
               + (" — **elles ne figurent pas ici** : décider d'abord, puis régénérer." if compte["proposee"] else "."),
               (f"Actuel : relevé NetSight {r.get('site_nom') or ''} ({r.get('hostname') or '?'}) du {r.get('releve_le') or r.get('recu_le') or '?'}."
@@ -432,7 +433,7 @@ def reference_netsight(c: Cible, auteur: str | None, quand: datetime | None = No
     « dossier par dossier » (svc-ged) a le partage en lecture (droits) mais n'est pas dans l'ACL de racine ; `homes`
     n'a personne à sa racine ; un groupe actuel que la cible ne nomme pas est repris tel quel.
     """
-    quand = quand or datetime.now(timezone.utc)
+    quand = quand or maintenant_local()
     comptes = {co["nom"]: {"actif": co.get("actif")} for co in (c.releve or {}).get("comptes") or [] if isinstance(co, dict) and co.get("nom")}
     groupes: dict[str, list[str] | None] = {}
     noms_cible = {g.nom for g in c.groupes}
@@ -489,10 +490,10 @@ def _ascii(s: str) -> str:
 def script_lecteurs(personne: str, lecteurs: list[LecteurCible], quand: datetime | None = None) -> str:
     """Le `.cmd` d'une personne : `net use` seulement (plus `@echo off` et des `rem`). Un lecteur à (re)monter est
     d'abord détaché (`/delete /y`, le chemin a pu changer) puis monté `/persistent:yes` ; un lecteur à retirer est détaché."""
-    quand = quand or datetime.now(timezone.utc)
+    quand = quand or maintenant_local()
     valides = [l for l in lecteurs if l.statut == "validee" and l.personne == personne]
     lignes = ["@echo off",
-              _ascii(f"rem Matotheque - lecteurs reseau de {personne} - genere le {quand.astimezone().strftime('%d/%m/%Y %H:%M')} - lignes validees seulement"),
+              _ascii(f"rem Matotheque - lecteurs reseau de {personne} - genere le {quand.astimezone(fuseau_local()).strftime('%d/%m/%Y %H:%M')} - lignes validees seulement"),
               "rem Rien n'est execute par Matotheque : relire, puis lancer sur le poste de la personne (session ouverte avec SON compte)."]
     for l in sorted(valides, key=lambda l: (l.action != "retirer", l.lettre)):
         lettre = l.lettre if l.lettre.endswith(":") else l.lettre + ":"

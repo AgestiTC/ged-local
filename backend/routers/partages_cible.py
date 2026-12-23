@@ -43,6 +43,7 @@ from services.netsight import releves
 from services.netsight import reglages as netsight_reglages
 from services.partages import arbre, gabarit, sorties, taches
 from utils.reponses_http import fichier_reponse
+from utils.fuseau import maintenant_local
 
 log = get_logger(__name__)
 router = APIRouter(prefix="/rangement/partages")
@@ -301,7 +302,7 @@ async def remise_a_zero(volet: str, corps: RemiseAZeroIn, db: AsyncSession = Dep
 # ─── Sorties (étape 6) : la cible VALIDÉE, et elle seule, téléchargeable — rien n'est exécuté ────────────
 
 def _nom_sortie(base: str, extension: str) -> str:
-    return f"{base}-{datetime.now().strftime('%Y%m%d-%H%M')}.{extension}"
+    return f"{base}-{maintenant_local().strftime('%Y%m%d-%H%M')}.{extension}"
 
 
 @router.get("/arborescence")

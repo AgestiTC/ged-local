@@ -212,6 +212,10 @@ async def test_arborescence_markdown_et_route(client, cible_validee, db_session)
     assert any(l.startswith("│   ├── fam-documents  [à renommer · validé]  ← Partage-Nas-Mato") for l in lignes)
     assert any(l.startswith(f"│   │   ├── {fam['dossiers'][0]['nom']}  [validé]  ← Partage-Nas-Mato/") for l in lignes)
     assert "```text\n\\\\NAS-MATO\n├── " in md and "Lecture : " in md
+    # 23/12 : le PDF disait « 15:32 » à 16 h 32 (le conteneur vit en UTC) → les sorties datent en heure du foyer
+    utc = datetime(2026, 12, 23, 15, 32, tzinfo=timezone.utc)
+    assert "le 23/12/2026 à 16:32 pour tclement" in arbre.markdown(cible_validee, "tclement", quand=utc)
+    assert "genere le 23/12/2026 16:32" in sorties.script_lecteurs("Tom", [], quand=utc)
     # un partage refusé sort de l'arbre, et il est compté
     p = next(x for x in cible_validee.partages if x.nom == "docker")
     p.statut = "refusee"
