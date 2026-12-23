@@ -6,7 +6,16 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
-## [v1.367.5] — 2026-12-23 — Partages & droits : une réponse IA illisible est un échec dit comme tel
+## [v1.368.0] — 2026-12-23 — Partages & droits : « Voir l'arbre » (arborescence cible en grand, PDF) ; réponse IA coupée dite comme telle
+
+### Ajouté
+- **« Voir l'arbre »** (Rangement › Partages & droits › Arborescence, à droite des angles Cible / Actuel) : l'arborescence
+  cible, telle que le plan du 13/11, les règles et l'IA locale la proposent, dans une fenêtre par-dessus la page
+  floutée, avec un ✕ pour fermer et un bouton **« Générer le PDF »**. L'arbre : le NAS, puis les partages par domaine
+  (famille, pro, système, sauvegardes, DSM) dans l'ordre de la feuille de route, puis leurs dossiers de premier
+  niveau ; plein = validé, pointillé = à décider ; le refusé est compté mais hors de l'arbre. Le PDF reprend cet arbre,
+  et lui seul (route `GET /rangement/partages/arborescence?format=pdf`, Markdown disponible aussi). Rien ne se décide
+  ni ne s'applique d'ici. *(Demande de Thomas du 23/12.)*
 
 ### Corrigé
 - **Réponse de l'IA coupée** : en prod à 14 h 23, le modèle a rendu 12 800 caractères coupés au plafond de 4 000

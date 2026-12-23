@@ -265,7 +265,10 @@ Rien n'est appliqué par Matothèque : la sortie est une **feuille de route DSM*
   et le NAS du gabarit est toujours admis (le relevé NetSight ne porte pas de nom d'hôte).
   Troisième passage (14 h 23, en 1.367.4) : cible propre, plus aucune ligne IA, « Tom T: » revenue par le gabarit — mais la
   réponse de l'IA (12 800 caractères, coupée au plafond de 4 000 jetons) avait été prise pour « rien à ajouter », statut ok
-  → **v1.367.5** : réponse illisible = tâche « partielle » avec message, propositions IA conservées, plafond 8 000 jetons.
+  → **v1.368.0** : réponse illisible = tâche « partielle » avec message, propositions IA conservées, plafond 8 000 jetons.
+  Même version : **« Voir l'arbre »** (demande de Thomas du 23/12) — l'arborescence cible en grand dans une fenêtre, page
+  floutée, ✕, « Générer le PDF » (l'arbre seul : partages par domaine, dossiers ; `services/partages/arbre.py`, route
+  `GET /rangement/partages/arborescence`, `ArbreCible.tsx`).
   Et, côté NetSight, une route pour **charger** la référence produite (D5), à ouvrir dans ce dépôt-là.
 
 ## Risques
