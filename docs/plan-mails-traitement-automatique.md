@@ -1,9 +1,18 @@
 # Plan — Mails : traitement automatique (« une suite prévue par catégorie »)
 
 > **État :** plan écrit le 23/12/2026 sur demande de Thomas (« BONUS plan mail : propose une méthode de
-> traitement automatique »). **Rien n'est codé.** Décisions A1 à A4 **proposées, pas encore tranchées** : les
-> étapes ci-dessous suivent les recommandations ; une réponse différente de Thomas change l'étape concernée.
+> traitement automatique »). Étape 0 faite le 23/12/2026 (décisions tranchées, ci-dessous) ; étape 1 en cours.
 > Format prêt pour `/ecc:plan-orchestrate`.
+
+## Tranché (23/12/2026)
+
+Thomas : « recommandations acceptées ».
+
+- **A1** : mode **à blanc d'abord**, puis ouverture catégorie par catégorie (interrupteurs dans Paramètres).
+- **A2** : une pièce jointe n'est rangée sans validation que si le **même expéditeur a déjà été validé vers ce
+  dossier** ; tout cas nouveau reste « à décider ».
+- **A3** : le brouillon de réponse reste **dans Matothèque** ; rien n'est écrit sur la boîte du fournisseur.
+- **A4** : la **boîte de Thomas d'abord**, réglage par boîte.
 
 ## 1. La demande
 
