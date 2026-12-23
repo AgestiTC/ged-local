@@ -155,12 +155,24 @@ def _liste(reponse: dict, volet: str) -> list[dict]:
     return [x for x in v if isinstance(x, dict)][:LIGNES_MAX] if isinstance(v, list) else []
 
 
-def controler(reponse: dict, donnees: dict, connus: dict[str, set[str]]) -> tuple[regles.Propositions, list[dict]]:
+def _serveur_unc(chemin) -> str | None:
+    """`\\\\NAS-MATO\\fam-documents` → `NAS-MATO` ; None quand ce n'est pas un chemin UNC."""
+    if not isinstance(chemin, str) or not chemin.startswith("\\\\"):
+        return None
+    return chemin[2:].split("\\", 1)[0].strip().upper() or None
+
+
+def controler(reponse: dict, donnees: dict, connus: dict) -> tuple[regles.Propositions, list[dict]]:
     """Trie la réponse : ce qui cite des noms connus devient des propositions, le reste est rejeté avec sa raison.
-    `connus` : {"partages": noms cibles déjà en base, "groupes": idem} — ce que l'IA peut citer sans le redéfinir."""
+    `connus` : {"partages": noms cibles déjà en base, "groupes": idem} — ce que l'IA peut citer sans le redéfinir ;
+    facultatifs, "reprises" : {partage actuel: nom cible qui le reprend déjà} (un second nom pour la même source est
+    rejeté : recette du 23/12, l'IA redoublait quatre lignes du gabarit) et "hotes" : serveurs admis dans le chemin
+    d'un lecteur (le NAS du relevé ; un lecteur vers un autre serveur est rejeté)."""
     comptes = {c["nom"] for c in donnees.get("comptes") or [] if c.get("nom")}
     partages_actuels = {s["name"] for s in donnees.get("shares") or []}
     groupes_actuels = {g["nom"] for g in donnees.get("groupes") or [] if g.get("nom")}
+    reprises: dict[str, str] = connus.get("reprises") or {}
+    hotes = {h.upper() for h in connus.get("hotes") or set()}
     p = regles.Propositions()
     rejets: list[dict] = []
 
@@ -177,6 +189,10 @@ def controler(reponse: dict, donnees: dict, connus: dict[str, set[str]]) -> tupl
             if not isinstance(r, dict) or r.get("partage") not in partages_actuels:
                 cite = r.get("partage") if isinstance(r, dict) else r
                 rejeter("partages", x, f"reprend un partage absent du relevé : {cite!r}")
+                reprend = None
+                break
+            if not r.get("dossier") and reprises.get(r["partage"]) not in (None, nom):
+                rejeter("partages", x, f"{r['partage']!r} est déjà repris par la cible sous le nom {reprises[r['partage']]!r}")
                 reprend = None
                 break
             reprend.append({"partage": r["partage"], "dossier": _texte(r.get("dossier"), 200)})
@@ -235,6 +251,8 @@ def controler(reponse: dict, donnees: dict, connus: dict[str, set[str]]) -> tupl
             rejeter("lecteurs", x, f"lettre de lecteur invalide : {lettre!r}")
         elif action not in ACTIONS_LECTEUR:
             rejeter("lecteurs", x, f"action inconnue : {action!r}")
+        elif action != "retirer" and hotes and (serveur := _serveur_unc(x.get("chemin"))) and serveur not in hotes:
+            rejeter("lecteurs", x, f"serveur inconnu dans le chemin : {serveur} (attendu {', '.join(sorted(hotes))})")
         else:
             chemin = _texte(x.get("chemin"), 300) if action != "retirer" else None
             p.lecteurs[(personne, lettre.upper())] = dict(personne=personne, lettre=lettre.upper(), chemin=chemin, action=action,
@@ -244,13 +262,25 @@ def controler(reponse: dict, donnees: dict, connus: dict[str, set[str]]) -> tupl
     return p, rejets
 
 
+async def connus_depuis_base(db: AsyncSession, donnees: dict) -> dict:
+    """Ce que l'IA peut citer : noms cibles, sources déjà reprises (partage entier) et serveurs admis pour les lecteurs
+    (ceux des lecteurs cibles déjà posés, plus le NAS du relevé)."""
+    partages = list((await db.execute(select(PartageCible))).scalars())
+    reprises = {r["partage"]: p.nom for p in partages for r in (p.reprend or []) if isinstance(r, dict) and not r.get("dossier")}
+    hotes = {h for (c,) in (await db.execute(select(LecteurCible.chemin))).all() if (h := _serveur_unc(c))}
+    if donnees.get("hostname"):
+        hotes.add(str(donnees["hostname"]).upper())
+    return {"partages": {p.nom for p in partages},
+            "groupes": {n for (n,) in (await db.execute(select(GroupeCible.nom))).all()},
+            "reprises": reprises, "hotes": hotes}
+
+
 async def executer(db: AsyncSession, donnees: dict, modele: Modele = proposer_par_ia,
                    ctx: Contexte | None = None) -> Resultat:
     """Demande, contrôle, écrit (`par=ia`). Rend le bilan, le nombre de lignes retenues et les rejets."""
     ctx = ctx or await contexte_depuis_base(db)
     reponse = await modele(donnees, ctx)
-    connus = {"partages": {n for (n,) in (await db.execute(select(PartageCible.nom))).all()},
-              "groupes": {n for (n,) in (await db.execute(select(GroupeCible.nom))).all()}}
+    connus = await connus_depuis_base(db, donnees)
     p, rejets = controler(reponse, donnees, connus)
     retenues = len(p.partages) + len(p.groupes) + len(p.droits) + len(p.lecteurs)
     bilan = await regles.ecrire(db, p, PAR)
