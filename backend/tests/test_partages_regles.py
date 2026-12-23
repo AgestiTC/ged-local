@@ -203,15 +203,23 @@ async def test_l_ia_n_ecrase_pas_un_lecteur_du_gabarit(db_session):
         return {"lecteurs": [{"personne": "Tom", "lettre": "T:", "chemin": r"\\NAS-MATO\pro-documents", "action": "monter"}],
                 "partages": [{"nom": "pro-documents", "action": "renommer", "reprend": [{"partage": "Partage-Nas-Mato", "dossier": None}]}]}
 
+    # les propositions ouvertes de l'IA elle-même (recette du 23/12 : un lecteur `\\NAS` et `pro-documents` reprenant
+    # Applications à la place de sys-logitheque) ne comptent ni comme serveur admis ni comme reprise
+    db_session.add(LecteurCible(personne="MLB", lettre="Z:", chemin=r"\\NAS\fam-video", action="garder", par="ia", statut="proposee"))
+    db_session.add(PartageCible(nom="pro-documents", domaine="pro", action="renommer", par="ia", statut="proposee",
+                                reprend=[{"partage": "Applications", "dossier": None}], raison="…"))
+    await db_session.commit()
     connus = await proposer.connus_depuis_base(db_session, _releve())
     assert connus["hotes"] == {"NAS-MATO"} and connus["reprises"]["Partage-Nas-Mato"] == "fam-documents"
+    assert connus["reprises"]["Applications"] == "sys-logitheque" and "pro-documents" in connus["partages"]
     r = await proposer.executer(db_session, _releve(), modele)
     await db_session.commit()
     assert r.retenues == 1 and len(r.rejets) == 1 and "déjà repris" in r.rejets[0]["raison"]
-    assert dict(r.bilan["lecteurs"]) == {"ajoutes": 0, "mis_a_jour": 0, "intacts": 1, "retires": 0}
+    assert dict(r.bilan["lecteurs"]) == {"ajoutes": 0, "mis_a_jour": 0, "intacts": 1, "retires": 1}   # Z: périmé, T: intact
     tom = {(x.personne, x.lettre): x for x in await _tous(db_session, LecteurCible)}[("Tom", "T:")]
     assert tom.par == "gabarit" and tom.action == "garder" and tom.chemin == r"\\NAS-MATO\fam-documents"
-    assert "pro-documents" not in {x.nom for x in await _tous(db_session, PartageCible)}
+    assert "pro-documents" not in {x.nom for x in await _tous(db_session, PartageCible)}    # rejetée, et l'ancienne retirée
+    assert ("MLB", "Z:") not in {(x.personne, x.lettre) for x in await _tous(db_session, LecteurCible)}
 
 
 async def test_l_ia_ecrit_par_ia_sans_toucher_au_reste_et_se_recalcule(db_session):
