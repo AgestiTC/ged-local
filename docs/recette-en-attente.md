@@ -1,7 +1,7 @@
 # Recette — ce qui est codé, en prod, et attend l'essai de Thomas
 
-> **État au 23/12/2026 (v1.373.0 en prod).** Points 1 à 5 validés par Thomas le 23/12. Point 11 rouvert le
-> 23/12 (anomalies vues sur téléphone, à lister). Points 6 à 10 en attente.
+> **État au 23/12/2026 (v1.373.0 en prod).** Points 1 à 6 validés par Thomas le 23/12. Point 11 rouvert le
+> 23/12 (anomalies vues sur téléphone, à lister). Points 7 à 10 en attente.
 >
 > Un point est validé quand toutes ses cases sont cochées. Thomas dit « point N validé » (ou ce qui cloche) ;
 > la session met alors à jour ce fichier **et** la ROADMAP.
@@ -50,12 +50,14 @@ ROADMAP : étape 6 du plan [bascule automatique](plan-bascule-auto-geco.md) clos
 
 ROADMAP : « Partage & permissions » du plan [accès par dossier](plan-acces-par-dossier.md) clos.
 
-## 6. Rangement homes/Tom
-- [ ] Sur Home-TOM, « Reprendre les dossiers actuels comme plan ».
-- [ ] « Limiter au dossier » sur `@@@-trier URGENT`, puis Calculer.
-- [ ] Valider et ranger d'abord les 9 fichiers isolés, vérifier sur le NAS, essayer « Annuler ».
-- [ ] Mettre la clé BitLocker trouvée en clair dans Bitwarden.
-- [ ] Garder le dossier IMB (515 Go) pour la fin.
+## 6. Rangement homes/Tom — ✅ validé le 23/12/2026
+- [x] Sur Home-TOM, « Reprendre les dossiers actuels comme plan ».
+- [x] « Limiter au dossier » sur `@@@-trier URGENT`, puis Calculer.
+- [x] Valider et ranger d'abord les 9 fichiers isolés, vérifier sur le NAS, essayer « Annuler ».
+- [x] Mettre la clé BitLocker trouvée en clair dans Bitwarden.
+- [x] Garder le dossier IMB (515 Go) pour la fin.
+
+ROADMAP : étape 10 « Ranger par lots, avec annulation » close. Restent, hors recette : la suite de `homes/Tom` (IMB en dernier) et les renommages à valider.
 
 ## 7. Sagas de films
 - [ ] Rangement › Plan › Sagas de films › « Chercher les sagas ».
