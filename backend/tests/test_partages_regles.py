@@ -46,6 +46,7 @@ def _nom_groupe(groupes: dict, gid) -> str | None:
 def test_les_regles_seules_sur_le_jeu_netsight():
     audit = _audit()
     audit["shares"].append({"name": "Vrac 2019", "comment": "", "hidden": False, "acl": []})
+    audit["shares"].append({"name": "FAM-COMMUN", "comment": "", "hidden": False, "acl": []})   # déjà préfixé, en majuscules
     p = regles.calculer(audit, ctx=regles.Contexte(dossiers_par_partage={"Partage-Nas-Mato": ["[MaTo]", "[Sophie]", "Photos"]}))
 
     # R2 : les 6 everyone de docker partent ; administrators garde son écriture
@@ -71,6 +72,9 @@ def test_les_regles_seules_sur_le_jeu_netsight():
     assert p.partages["bkp-divers"]["reprend"][0]["partage"] == "Bkp" and p.partages["bkp-divers"]["action"] == "renommer"
     assert p.partages["pro-rapports"]["reprend"][0]["partage"] == "Rapport-PDF"
     assert p.partages["fam-vrac-2019"]["confiance"] == 0.4 and "à confirmer" in p.partages["fam-vrac-2019"]["raison"]
+    # R5 : FAM-COMMUN est déjà préfixé → la casse seulement, jamais « fam-fam-commun » (vu en prod le 23/12)
+    assert "fam-fam-commun" not in p.partages and p.partages["fam-commun"]["reprend"] == [{"partage": "FAM-COMMUN", "dossier": None}]
+    assert p.partages["fam-commun"]["action"] == "renommer" and "minuscules" in p.partages["fam-commun"]["raison"]
     assert p.partages["docker"]["action"] == "garder" and "homes" not in p.partages
     assert p.partages["Scan"]["action"] == "garder" and p.droits[("Scan", "grp-famille", None)]["droit"] == "E"   # R1, pas R5
     assert {"grp-pro", "grp-medias", "grp-logitheque"} <= set(p.groupes)      # Tom nommément sur Partage-Geco, media, Applications
