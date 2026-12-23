@@ -157,6 +157,7 @@ export default function BoitesMail() {
                   : c.verifie_le ? ` · vérifiée le ${new Date(c.verifie_le).toLocaleString('fr-FR')}` : ''}
               </p>}
           <SignatureBoite compte={c} onEnregistre={charger} />
+          <TraitementAutoBoite compte={c} onEnregistre={charger} />
         </div>
       ))}
 
@@ -324,5 +325,29 @@ function SignatureBoite({ compte, onEnregistre }: { compte: MailCompte; onEnregi
         </button>
       </div>
     </details>
+  )
+}
+
+/** Traitement automatique des mails (plan mails-traitement-automatique, A4) : la personne ouvre SA boîte.
+ *  Tant que c'est fermé, les suites prévues de cette boîte restent « à blanc » (montrées, jamais faites),
+ *  quel que soit le mode réglé par l'administrateur dans Paramètres › Communication. */
+function TraitementAutoBoite({ compte, onEnregistre }: { compte: MailCompte; onEnregistre: () => void }) {
+  const toast = useToast()
+  const [enCours, setEnCours] = useState(false)
+  return (
+    <label className="flex items-center gap-1.5 text-xs text-gray-600">
+      <input type="checkbox" checked={Boolean(compte.traitement_auto)} disabled={enCours}
+        aria-label={`Traitement automatique de la boîte ${compte.libelle}`}
+        onChange={async e => {
+          setEnCours(true)
+          try {
+            await mailApi.modifierCompte(compte.id, { traitement_auto: e.target.checked })
+            toast.success(e.target.checked ? 'Boîte ouverte au traitement automatique' : 'Boîte fermée : les suites restent à blanc')
+            onEnregistre()
+          } catch (err) { toast.error(extractApiError(err)) } finally { setEnCours(false) }
+        }} />
+      Traitement automatique de cette boîte
+      <span className="text-gray-400">— fermé : Matothèque montre les suites prévues sans rien faire</span>
+    </label>
   )
 }

@@ -1,0 +1,70 @@
+/**
+ * Tests — suite prévue d'un mail (plan mails-traitement-automatique, étape 1). Rendu réel, données fictives.
+ * À blanc, la ligne dit qu'elle montre sans rien faire ; une suite « à décider » porte sa raison et sa confiance.
+ */
+import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+
+import { createRoot, type Root } from 'react-dom/client'
+import { act } from 'react-dom/test-utils'
+import SuitePrevue from '../../components/mails/SuitePrevue'
+import type { MailResume, MailSuiteAction } from '../../api'
+import { resumeSuite, suiteADecider, ACTIONS_MAIL } from '../../utils/mails'
+
+;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+
+const action = (champs: Partial<MailSuiteAction>): MailSuiteAction => ({
+  id: 'a1', action: 'creer_tache', libelle: 'créer une tâche', cible: null, raison: 'Factures : à payer', confiance: 1,
+  etat: 'prevue', mode: 'a_blanc', faite_le: null, annulee_le: null, ...champs,
+})
+const mail = (suite: MailSuiteAction[], champs: Partial<MailResume> = {}): MailResume => ({
+  id: 'm1', compte_id: 'c1', expediteur: 'compta@edf.test', expediteur_nom: 'EDF', destinataires: null, objet: 'Votre facture',
+  date: null, lu: false, a_pj: true, taille: null, statut: null, statut_par: null, statut_le: null, dossier: 'INBOX',
+  indesirable: false, indesirable_par: 'regle', indesirable_raison: null, categorie: 'factures', categorie_par: 'regle',
+  tri_raison: null, statut_propose: 'a_traiter', suite, ...champs,
+})
+
+let hote: HTMLDivElement
+let racine: Root
+beforeEach(() => { hote = document.createElement('div'); document.body.appendChild(hote); racine = createRoot(hote) })
+afterEach(() => { act(() => racine.unmount()); hote.remove() })
+
+describe('SuitePrevue', () => {
+  it('à blanc : montre chaque action, sa raison et dit que rien n’est fait', async () => {
+    const suite = [action({}), action({ id: 'a2', action: 'ranger_piece', libelle: 'ranger la pièce jointe', cible: 'p1',
+      raison: 'cgv.pdf : proposition de rangement peu sûre', confiance: 0.4, etat: 'a_decider' })]
+    await act(async () => { racine.render(<SuitePrevue m={mail(suite)} mode="a_blanc" />) })
+    const texte = hote.textContent ?? ''
+    expect(texte).toContain('Suite prévue')
+    expect(texte).toContain("rien n'est fait")
+    expect(texte).toContain('créer une tâche')
+    expect(texte).toContain('Factures : à payer')
+    expect(texte).toContain('à décider')
+    expect(texte).toContain('confiance 40 %')
+    expect(hote.querySelectorAll('li')).toHaveLength(2)
+  })
+
+  it('rien sans suite, ni pour un indésirable', async () => {
+    await act(async () => { racine.render(<SuitePrevue m={mail([])} mode="a_blanc" />) })
+    expect(hote.textContent).toBe('')
+    await act(async () => { racine.render(<SuitePrevue m={mail([action({})], { indesirable: true })} mode="a_blanc" />) })
+    expect(hote.textContent).toBe('')
+  })
+
+  it('actif et suite active : plus la mention « à blanc »', async () => {
+    await act(async () => { racine.render(<SuitePrevue m={mail([action({ mode: 'actif' })])} mode="actif" />) })
+    expect(hote.textContent).not.toContain("rien n'est fait")
+    await act(async () => { racine.render(<SuitePrevue m={mail([action({ mode: 'a_blanc' })])} mode="actif" />) })
+    expect(hote.textContent).toContain("rien n'est fait")
+  })
+})
+
+describe('utils', () => {
+  it('résume une suite et repère ce qui attend la personne', () => {
+    const suite = [action({}), action({ id: 'a2', action: 'ranger_piece', libelle: '', etat: 'a_decider' })]
+    expect(resumeSuite(suite)).toBe('créer une tâche · ranger la pièce jointe ?')
+    expect(resumeSuite(undefined)).toBe('')
+    expect(suiteADecider(suite)).toBe(true)
+    expect(suiteADecider([action({})])).toBe(false)
+    expect(Object.keys(ACTIONS_MAIL)).toEqual(['ranger_piece', 'creer_tache', 'proposer_rdv', 'preparer_reponse', 'marquer_traite'])
+  })
+})

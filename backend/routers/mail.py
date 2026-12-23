@@ -59,6 +59,8 @@ class ComptePatch(BaseModel):
     etiquette_imap: bool | None = None
     # Signature des réponses (R-1) ; une chaîne vide l'efface (retour au nom de la personne).
     signature: str | None = Field(default=None, max_length=2000)
+    # Traitement automatique (A4) : la personne ouvre SA boîte ; éteint, les suites restent « à blanc ».
+    traitement_auto: bool | None = None
 
 
 def _dict(c: MailCompte) -> dict:
@@ -70,6 +72,7 @@ def _dict(c: MailCompte) -> dict:
         "smtp_chiffrement": c.smtp_chiffrement, "fenetre_jours": c.fenetre_jours,
         "etiquette_imap": c.etiquette_imap, "resume": c.resume or {}, "auth": c.auth or "mot_de_passe",
         "signature": c.signature or "",
+        "traitement_auto": bool(c.traitement_auto),
         "verifie_le": c.verifie_le.isoformat() if c.verifie_le else None, "erreur": c.erreur,
         "derniere_releve": c.derniere_releve.isoformat() if c.derniere_releve else None,
     }
@@ -256,7 +259,8 @@ async def relever_maintenant(cid: str, db: AsyncSession = Depends(get_db), qui=D
 
 
 def _filtre_messages(q, MailMessage, statut: str | None, non_lus: bool, recherche: str | None,
-                     indesirables: bool = False, categorie: str | None = None, sans_lettres: bool = False):
+                     indesirables: bool = False, categorie: str | None = None, sans_lettres: bool = False,
+                     a_decider: bool = False):
     """Filtres de la liste « Mes mails » : statut affiché (posé, sinon proposé — M4), « sans », « proposes »
     (proposé et pas encore confirmé), non lus, texte (objet / expéditeur), catégorie (M6 ; « sans » = pas
     encore triée). La vue principale (réception sans les indésirables, et sans les lettres d'info si la
@@ -276,6 +280,10 @@ def _filtre_messages(q, MailMessage, statut: str | None, non_lus: bool, recherch
         q = q.where(statut_effectif(MailMessage) == statut)
     if non_lus:
         q = q.where(MailMessage.lu.is_(False))
+    if a_decider:
+        # Traitement automatique (étape 1) : au moins une suite prévue attend la décision de la personne.
+        from services.mail import traitement as _traitement
+        q = q.where(_traitement.a_decider(MailMessage))
     if recherche and recherche.strip():
         motif = f"%{recherche.strip()}%"
         q = q.where(MailMessage.objet.ilike(motif) | MailMessage.expediteur.ilike(motif)
@@ -286,7 +294,7 @@ def _filtre_messages(q, MailMessage, statut: str | None, non_lus: bool, recherch
 @router.get("/mail/messages", tags=["Mails"])
 async def lister_messages(compte_id: str | None = None, statut: str | None = None, non_lus: bool = False,
                           q: str | None = None, limite: int = 100, decalage: int = 0, indesirables: bool = False,
-                          categorie: str | None = None, sans_lettres: bool = False,
+                          categorie: str | None = None, sans_lettres: bool = False, a_decider: bool = False,
                           db: AsyncSession = Depends(get_db), qui=Depends(exiger_utilisateur)) -> dict:
     """Les en-têtes relevés des boîtes de l'utilisateur (les plus récents d'abord), filtrables."""
     from sqlalchemy import func as _func
@@ -299,7 +307,7 @@ async def lister_messages(compte_id: str | None = None, statut: str | None = Non
     req = select(MailMessage).where(MailMessage.compte_id.in_(mes))
     if compte_id:
         req = req.where(MailMessage.compte_id == (await _la_mienne(db, compte_id, qui)).id)
-    req = _filtre_messages(req, MailMessage, statut, non_lus, q, indesirables, categorie, sans_lettres)
+    req = _filtre_messages(req, MailMessage, statut, non_lus, q, indesirables, categorie, sans_lettres, a_decider)
     total = (await db.execute(select(_func.count()).select_from(req.subquery()))).scalar() or 0
     rows = (await db.execute(req.order_by(MailMessage.date.desc().nullslast(), MailMessage.uid.desc())
                              .offset(max(0, decalage)).limit(limite))).scalars().all()
@@ -307,7 +315,11 @@ async def lister_messages(compte_id: str | None = None, statut: str | None = Non
     # D5c / D6c : les RDV et tâches déjà créés depuis ces mails (puce dans la liste).
     from services.mail import depuis_mail
     liens = await depuis_mail.liens_par_mail(db, [m.id for m in rows])
-    return {"total": total, "messages": [{**_message_dict(m, noms), "liens": liens.get(str(m.id), [])} for m in rows]}
+    # Traitement automatique (étape 1) : la suite prévue de chaque mail, montrée avec sa raison.
+    from services.mail import traitement as _traitement
+    suites = await _traitement.suites_par_mail(db, [m.id for m in rows])
+    return {"total": total, "messages": [{**_message_dict(m, noms), "liens": liens.get(str(m.id), []),
+                                          "suite": suites.get(str(m.id), [])} for m in rows]}
 
 
 @router.get("/mail/tableau", tags=["Mails"])
@@ -368,6 +380,10 @@ async def tableau(compte_id: str | None = None, sans_lettres: bool = False, db: 
         compteurs["pj_a_ranger"] = int((await db.execute(select(_func.count()).select_from(MailPiece).join(
             MailMessage, _pieces.vue_pieces(MailMessage, MailPiece)).where(
             MailPiece.compte_id.in_(ids), MailPiece.statut.in_(("a_proposer", "a_ranger", "en_cours"))))).scalar() or 0)
+        # Traitement automatique (étape 1) : mails dont une suite attend la personne (tuile « À décider »).
+        from services.mail import traitement as _traitement
+        compteurs["a_decider"] = int((await db.execute(select(_func.count()).where(
+            MailMessage.compte_id.in_(ids), vue, _traitement.a_decider(MailMessage)))).scalar() or 0)
     return {
         "boites": [{"id": str(c.id), "libelle": c.libelle, "adresse": c.adresse, "fournisseur": c.fournisseur,
                     "fenetre_jours": c.fenetre_jours, "erreur": c.erreur,
@@ -376,7 +392,14 @@ async def tableau(compte_id: str | None = None, sans_lettres: bool = False, db: 
         "compteurs": compteurs,
         "categories": categories,
         "fenetre_jours": max((c.fenetre_jours for c in boites), default=7),
+        # Traitement automatique (étape 1) : le mode global, pour que l'écran dise « à blanc » ou « éteint ».
+        "traitement_auto": {"mode": _traitement_mode(), "boites_ouvertes": [str(c.id) for c in boites if c.traitement_auto]},
     }
+
+
+def _traitement_mode() -> str:
+    from services.mail import traitement
+    return traitement.reglages()["mode"]
 
 
 class LotIn(BaseModel):

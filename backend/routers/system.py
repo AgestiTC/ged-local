@@ -105,6 +105,28 @@ def _valider_plage_lots(envoye: dict) -> None:
                                                     "de fin, ou laisser les deux vides (lots autorisés en permanence)")
 
 
+def _valider_mail_auto(envoye: dict) -> None:
+    """Traitement automatique des mails : un mode de la liste, un seuil entre 0 et 1, des catégories connues."""
+    from services.mail import traitement
+    mode = envoye.get("mail_auto_mode")
+    if mode is not None and mode.strip() not in traitement.MODES:
+        raise HTTPException(status_code=422, detail="mail_auto_mode : « eteint », « a_blanc » ou « actif »")
+    seuil = envoye.get("mail_auto_seuil")
+    if seuil is not None and seuil.strip():
+        try:
+            v = float(seuil.strip().replace(",", "."))
+        except ValueError:
+            v = -1.0
+        if not 0.0 <= v <= 1.0:
+            raise HTTPException(status_code=422, detail="mail_auto_seuil : un nombre entre 0 et 1 (ex. 0.8)")
+        envoye["mail_auto_seuil"] = f"{v:g}"
+    cats = envoye.get("mail_auto_categories")
+    if cats is not None:
+        inconnues = traitement.categories_inconnues(cats)
+        if inconnues:
+            raise HTTPException(status_code=422, detail=f"mail_auto_categories : catégorie inconnue « {inconnues[0]} »")
+
+
 def _valider_rattrapage(envoye: dict) -> None:
     """Rattrapage de nuit : heure « HH:MM », plafond entier entre 0 (coupé) et PLAFOND_MAX."""
     from services.rattrapage_nuit import PLAFOND_MAX
@@ -283,6 +305,7 @@ async def update_config(body: ConfigUpdate, request: Request, db: AsyncSession =
         raise HTTPException(status_code=422, detail=f"{bascule_geco.CLE_ACTIVE} : « true » ou « false »")
     _valider_plage_lots(envoye)
     _valider_rattrapage(envoye)
+    _valider_mail_auto(envoye)
     # SSO : l'émetteur et l'adresse de retour doivent être en https (pas de requête aveugle vers
     # l'interne, ni de secret en clair).
     for cle in ("oidc_issuer", "oidc_redirect_uri"):

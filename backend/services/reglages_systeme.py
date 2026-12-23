@@ -98,6 +98,9 @@ class ConfigUpdate(BaseModel):
     mailjet_api_key: str | None = None
     ms_oauth_client_id: str | None = None
     mail_releve_minutes: str | None = None
+    mail_auto_mode: str | None = None          # traitement automatique des mails : eteint | a_blanc | actif
+    mail_auto_categories: str | None = None    # catégories ouvertes à l'exécution, séparées par des virgules
+    mail_auto_seuil: str | None = None         # confiance minimale (0 à 1)
     proxys_confiance: str | None = None   # proxys dont X-Forwarded-For est cru (limite de connexion par IP)
     reseau_hotes_autorises: str | None = None   # liste blanche LAN du garde anti-SSRF (admin)
     ms_oauth_tenant: str | None = None

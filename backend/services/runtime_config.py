@@ -155,6 +155,12 @@ _DEFAULTS = {
     # `ms_oauth_tenant` : ID d'annuaire, ou « organizations » / « common » (multi-locataire).
     # Relève des boîtes mail (étape 14) : toutes les N minutes ; 0 = coupée (bouton « Relever » seul).
     "mail_releve_minutes": lambda: "5",
+    # Traitement automatique des mails (plan mails-traitement-automatique, étape 1) : `eteint` (rien n'est
+    # calculé) | `a_blanc` (les suites prévues sont écrites et montrées, rien n'est fait) | `actif` (exécution,
+    # étape 2 et suivantes — seulement pour les catégories ouvertes ET les boîtes ouvertes par leur personne).
+    "mail_auto_mode": lambda: "eteint",
+    "mail_auto_categories": lambda: "",          # catégories ouvertes à l'exécution (A1), séparées par des virgules
+    "mail_auto_seuil": lambda: "0.8",            # confiance minimale d'une suite ; en dessous : « à décider »
     "ms_oauth_client_id": lambda: "",
     "ms_oauth_tenant": lambda: "organizations",
     "ms_oauth_client_secret": lambda: "",
