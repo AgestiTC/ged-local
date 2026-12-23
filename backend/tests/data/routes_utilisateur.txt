@@ -218,6 +218,7 @@ POST /api/generate/report
 POST /api/links
 POST /api/links/{link_id}/reject
 POST /api/links/{link_id}/validate
+POST /api/mail/actions/{aid}/annuler
 POST /api/mail/comptes
 POST /api/mail/comptes/{cid}/relever
 POST /api/mail/comptes/{cid}/tester
