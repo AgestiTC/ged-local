@@ -6,6 +6,21 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.367.5] — 2026-12-23 — Partages & droits : une réponse IA illisible est un échec dit comme tel
+
+### Corrigé
+- **Réponse de l'IA coupée** : en prod à 14 h 23, le modèle a rendu 12 800 caractères coupés au plafond de 4 000
+  jetons ; faute de JSON lisible, la tâche concluait « l'IA n'a rien à ajouter », statut « ok », et retirait toutes
+  ses propositions précédentes sans un mot. Désormais une réponse illisible met la tâche en « partielle » avec le
+  message « Réponse de l'IA illisible (N caractères, sans doute coupée) : les propositions IA précédentes sont
+  conservées, relancer plus tard » ; rien n'est retiré, les règles restent appliquées. Le plafond de la réponse passe
+  à 8 000 jetons.
+
+### Étapes applicatives
+- Aucune. Relancer **Proposer** si l'écran affiche ce message.
+
+---
+
 ## [v1.367.4] — 2026-12-23 — Partages & droits : l'IA ne se sert plus de ses propres propositions comme référence
 
 ### Corrigé

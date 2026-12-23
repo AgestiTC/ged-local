@@ -105,11 +105,12 @@ async def executer(db: AsyncSession, *, ia: bool, modele: proposer.Modele = prop
     ctx.dossiers_par_partage = dossiers
     try:
         r = await proposer.executer(db, donnees, modele, ctx)
-    except CarteOccupee as exc:
+    except (CarteOccupee, proposer.ReponseIllisible) as exc:
         await db.rollback()
         resultat.update(statut="partiel", message=str(exc))
-        log.warning("partages_ia_carte_occupee")
-        await dire(100, "Règles appliquées ; IA non jointe (carte occupée)")
+        occupee = isinstance(exc, CarteOccupee)
+        log.warning("partages_ia_carte_occupee" if occupee else "partages_ia_reponse_illisible", message=str(exc))
+        await dire(100, "Règles appliquées ; IA non jointe (carte occupée)" if occupee else "Règles appliquées ; réponse de l'IA illisible")
         return resultat
     await db.commit()
     resultat["ia"] = {"bilan": r.bilan, "retenues": r.retenues, "rejets": r.rejets}
