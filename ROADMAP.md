@@ -448,20 +448,20 @@ en GED et montré par la page (le Composeur Yealink), et un `manifeste.json` pub
 #### 🔀 Bascule automatique sur IA GECO quand PC-GAME est arrêté (v1.348.0)
 
 - [x] **Étapes 1 à 5** du plan [docs/plan-bascule-auto-geco.md](docs/plan-bascule-auto-geco.md) : relevés du worker (2 × « indisponible » ⇒ GECO, 2 × « disponible » ⇒ retour), bouton « IA GECO auto », pastille « IA GECO » dans le voyant au lieu du rouge, réglage dans Paramètres, notification.
-- [~] **Étape 6** : contrôle en prod, PC-GAME éteint ⇒ aucun rouge (à constater par Thomas). Page d'aide du wiki publiée le 20/12/2026 : « IA GECO : l'IA de secours quand PC-GAME est arrêté » (Matothèque › Utilisation, page 297, source [docs/aide/ia-geco.md](docs/aide/ia-geco.md)) ; page 267 « IA locale » mise à jour (adresse AIGUILLEUR .67, renvoi vers la 297).
+- [x] **Étape 6** : contrôle en prod, PC-GAME éteint ⇒ aucun rouge, réponse du chat par GECO, retour à l'IA locale au rallumage. **Validé par Thomas le 23/12/2026.** Page d'aide du wiki publiée le 20/12/2026 : « IA GECO : l'IA de secours quand PC-GAME est arrêté » (Matothèque › Utilisation, page 297, source [docs/aide/ia-geco.md](docs/aide/ia-geco.md)) ; page 267 « IA locale » mise à jour (adresse AIGUILLEUR .67, renvoi vers la 297).
 
 #### 🎙️ Épic — Connecteur « PLAUD » : réunions enregistrées → GED (v1.327.0)
 
-- [~] **Chantier**, par OpenPlaud : [docs/plan-connecteur-plaud.md](docs/plan-connecteur-plaud.md), 7 étapes livrées en v1.326.0, première synchronisation réelle réussie.
-- [~] **Transcription par IA GECO** à la demande (v1.327.0) ; `ged-local` autorisé dans l'AIGUILLEUR le 21/12 ; le premier essai a fini en **504** (parts de 10 min, le proxy de GECO coupe vers 90 s) → parts de **2 min** vers GECO en v1.350.0, à réessayer (**Thomas**).
-- [x] **Fiche de réunion « à la Plaud »** (v1.350.0, demande de Thomas du 21/12) : **nommer les interlocuteurs** (noms repris partout, sans nouvelle version du document), **synthèse IA** (accroche, chiffres clés en tuiles, thèmes, décisions, renvois numérotés vers la transcription, chiffres non sourcés marqués « à vérifier », lecture par parties des longues réunions, dépassée si la transcription change) et **fiche PDF**. Suit le bouton IA LOCAL | IA GECO. À juger par Thomas sur une vraie réunion.
-- [~] **Son jugé mauvais à l'écoute** (Thomas, 13/12/2026, à reprendre avec lui) : fichiers de Riffado sans trou ni saturation, restitués à l'identique par Chrome, mais presque sans aigus et parfois très faibles. Comparer d'abord avec l'appli Plaud ; bouton « Voix plus claire » livré en v1.328.0, à juger par Thomas.
+- [x] **Chantier**, par OpenPlaud : [docs/plan-connecteur-plaud.md](docs/plan-connecteur-plaud.md), 7 étapes livrées en v1.326.0, première synchronisation réelle réussie. **Validé par Thomas le 23/12/2026.**
+- [x] **Transcription par IA GECO** à la demande (v1.327.0) ; `ged-local` autorisé dans l'AIGUILLEUR le 21/12 ; le premier essai a fini en **504** (parts de 10 min, le proxy de GECO coupe vers 90 s) → parts de **2 min** vers GECO en v1.350.0. **Validé par Thomas le 23/12/2026.**
+- [x] **Fiche de réunion « à la Plaud »** (v1.350.0, demande de Thomas du 21/12) : **nommer les interlocuteurs** (noms repris partout, sans nouvelle version du document), **synthèse IA** (accroche, chiffres clés en tuiles, thèmes, décisions, renvois numérotés vers la transcription, chiffres non sourcés marqués « à vérifier », lecture par parties des longues réunions, dépassée si la transcription change) et **fiche PDF**. Suit le bouton IA LOCAL | IA GECO. **Validé par Thomas le 23/12/2026.**
+- [x] **Son jugé mauvais à l'écoute** (Thomas, 13/12/2026, à reprendre avec lui) : fichiers de Riffado sans trou ni saturation, restitués à l'identique par Chrome, mais presque sans aigus et parfois très faibles. Comparer d'abord avec l'appli Plaud ; bouton « Voix plus claire » livré en v1.328.0. **Validé par Thomas le 23/12/2026.**
 - [ ] Pilotage du boîtier en Bluetooth : [docs/plan-menu-plaud.md](docs/plan-menu-plaud.md), en pause depuis le 27/11/2026.
 - [~] **Veille « PLAUD sans le cloud »** (19/12/2026) : vérifié qu'OpenPlaud/Riffado lit le **cloud de Plaud** (`api.plaud.ai`, aucun Bluetooth) ; projets libres qui lisent le Note Pro en Bluetooth (`plaude-hla` sous Linux, `plaude-archiver`), clé initiale via le compte Plaud ; pas d'API officielle pour son propre compte. Flux à suivre et décision dans [docs/veille-plaud-local.md](docs/veille-plaud-local.md). Prochain pas : essai `plaude-hla` sur un PC Linux (**Thomas**).
 
-#### 📓 Épic — Menu « REMARKABLE » : notes manuscrites (v1.323.0, attend l’essai sur la vraie tablette)
+#### 📓 Épic — Menu « REMARKABLE » : notes manuscrites (v1.323.0, essai sur la vraie tablette validé par Thomas le 23/12/2026)
 
-- [~] **Chantier** : étapes 0 à 7 livrées en v1.323.0 (13/12/2026) ; première synchronisation réelle réussie le 14/12/2026 (126 lectures, aucune erreur) ; reste à juger la lecture sur l'écriture de Thomas.
+- [x] **Chantier** : étapes 0 à 7 livrées en v1.323.0 (13/12/2026) ; première synchronisation réelle réussie le 14/12/2026 (126 lectures, aucune erreur) ; lecture jugée sur l'écriture de Thomas. **Validé par Thomas le 23/12/2026.**
 
 Plan : [docs/plan-remarkable.md](docs/plan-remarkable.md) (format prêt pour `/ecc:plan-orchestrate`).
 Récupérer les notes de la tablette **en local** (SSH en Wi-Fi ou dépôt manuel ; le cloud seulement en
@@ -479,7 +479,7 @@ une proposition de dossier par l'IA. Réglage dans Paramètres › **Intégratio
 - [x] **Étape 6 — Correction de la note** (enregistrement auto, différences IA à accepter, brut conservé)
 - [x] **Étape 7 — Ranger la note** (IA propose dossier, nom et tags ; déplacement par `deplacements.py`) — fait par la boîte à scans
 - [x] **Étape 8 — Envoyer un document vers la tablette** (action confirmée) : v1.332.0, PDF validé sur la vraie tablette le 14/12/2026
-- [~] **Étape 9 — Recette, aide utilisateur, livraison** : reste l'essai réel (calage du fond des PDF annotés, qualité sur la vraie écriture)
+- [x] **Étape 9 — Recette, aide utilisateur, livraison** : essai réel fait (transcription sur la vraie écriture, passages « à vérifier », correction et rangement, calage du fond des PDF annotés, envoi vers la tablette). **Validé par Thomas le 23/12/2026.**
 
 - Connecteurs cloud (Google Drive, Dropbox, WebDAV) : à reprendre seulement sur demande ([docs/plan-connecteurs-cloud-multicomptes.md](docs/plan-connecteurs-cloud-multicomptes.md)).
 - **Piloter SeedMover et lycostorrent depuis Matothèque** ([docs/plan-integration-lycostorrent-seedmover.md](docs/plan-integration-lycostorrent-seedmover.md)) — décisions D1 à D7 validées le 16/12/2026, **Matothèque cliente** de leur API (D1), SeedMover d'abord. Reprend l’envoi de listes de films et séries (note du 16/11/2026).
@@ -490,7 +490,7 @@ une proposition de dossier par l'IA. Réglage dans Paramètres › **Intégratio
   - [x] **Étape 5 — SeedMover : relève et cloche**
   - [x] **Étape 6 — lycostorrent : connexion et recherche** (16/12/2026, v1.344.0 : clé d'API `X-Api-Key`, onglet Recherche, adulte bloqué, « Déjà dans Plex » par cache de titres rafraîchi par le worker ; attend `LYCO_API_KEY` côté lycostorrent + saisie dans Paramètres par Thomas)
   - [x] **Étape 7 — lycostorrent : envoi, Nouveautés, Veille** (7a envoi v1.345.0 ; 7b Nouveautés/Découvrir/Veille v1.347.0, 19/12/2026, après lycostorrent 0.74.0)
-  - [~] **Étape 8 — Recette et aide** (16/12/2026, v1.346.0 : banc `scripts/e2e-telechargements` 56 contrôles verts, aide publiée au wiki ; reste l'essai réel par Thomas)
+  - [x] **Étape 8 — Recette et aide** (16/12/2026, v1.346.0 : banc `scripts/e2e-telechargements` 56 contrôles verts, aide publiée au wiki ; **essai réel validé par Thomas le 23/12/2026** : recherche, envoi au client, confirmation de sortie Internet)
 
 ---
 
