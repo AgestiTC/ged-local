@@ -6,6 +6,18 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.370.0] — 2026-12-23 — Partages & droits : 5ᵉ garde-fou de l'IA — pas de partage sans préfixe, pas de découpage d'un partage que le plan garde
+
+### Ajouté
+- **Cinquième garde-fou sur les propositions de l'IA** (Rangement › Partages & droits › Proposer). Au passage réel de
+  15 h 52, l'IA proposait `media-documents` pour media/Series, `musique-documents` pour music/Livres Audio et
+  `photo-documents` pour photo/MaTo, avec leurs droits. Désormais : un partage proposé par l'IA **porte un préfixe de
+  domaine** (fam-, pro-, sys-, bkp-), sauf un partage actuel gardé sous son nom ; et **aucun nouveau partage n'est
+  taillé dans les dossiers d'un partage que le plan garde inchangé** (media, photo, music, docker, homes, Scan,
+  TimeMachine… : tout ce que la cible marque « garder »). Les rejets sont dits avec leur raison, comme les autres. Un
+  dossier d'un partage *renommé* (Partage-Geco/vrac) reste proposable. Le prompt le dit aussi à l'IA.
+- **Étape applicative** : les 3 partages, 3 droits et 2 groupes IA encore « proposés » en prod ne sont pas retirés par
+  la livraison : relancer *Proposer* (les lignes non redites disparaissent) ou les refuser à la main.
 ## [v1.369.0] — 2026-12-23 — Un usage peut être confié à l'AIGUILLEUR : plus de nom de modèle écrit dans Matothèque
 
 ### Ajouté

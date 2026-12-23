@@ -198,6 +198,40 @@ def test_l_ia_ne_redouble_pas_une_source_deja_reprise_ni_un_autre_serveur():
     assert set(p.partages) == {"pro-documents", "fam-documents", "fam-tom"} and len(p.lecteurs) == 3 and not rejets
 
 
+def test_l_ia_ne_taille_pas_dans_un_partage_inchange_et_prefixe_ses_partages():
+    """5ᵉ garde-fou (prod du 23/12, 15 h 52) : l'IA proposait « media-documents » pour media/Series, « photo-documents »
+    pour photo/MaTo et « musique-documents » pour music/Livres Audio — sans préfixe de domaine, et taillés dans des
+    partages que le plan garde inchangés. Un dossier d'un partage renommé reste admis, un partage actuel gardé aussi."""
+    reponse = {
+        "partages": [{"nom": "media-documents", "action": "renommer", "reprend": [{"partage": "media", "dossier": "Series"}]},
+                     {"nom": "fam-series", "action": "creer", "reprend": [{"partage": "media", "dossier": "Series"}]},     # préfixé, mais media inchangé
+                     {"nom": "pro-geco-vrac", "action": "creer", "reprend": [{"partage": "Partage-Geco", "dossier": "vrac"}]},  # dossier d'un partage renommé : admis
+                     {"nom": "surveillance", "action": "garder", "reprend": [{"partage": "surveillance", "dossier": None}]},  # actuel gardé tel quel : admis
+                     {"nom": "archives", "action": "creer", "reprend": []}],                                            # sans préfixe
+        "droits": [{"partage": "media-documents", "groupe": "grp-medias", "droit": "E"},
+                   {"partage": "pro-geco-vrac", "groupe": "grp-pro", "droit": "E"}],
+    }
+    connus = {"partages": set(), "groupes": {"grp-medias", "grp-pro"}, "inchanges": {"media", "photo", "music", "docker"}}
+    p, rejets = proposer.controler(reponse, _audit(), connus)
+    assert set(p.partages) == {"pro-geco-vrac", "surveillance"} and set(p.droits) == {("pro-geco-vrac", "grp-pro", None)}
+    raisons = [r["raison"] for r in rejets]
+    assert raisons[0] == "'media' est inchangé dans le plan : pas de nouveau partage taillé dans ses dossiers"
+    assert raisons[1] == raisons[0]
+    assert raisons[2] == "nom sans préfixe de domaine (attendu fam-, pro-, sys- ou bkp-) : archives"
+    assert raisons[3] == "partage inconnu : media-documents" and len(rejets) == 4
+    # sans la liste des inchangés, le préfixe reste exigé, le découpage passe
+    p, rejets = proposer.controler(reponse, _audit(), {"partages": set(), "groupes": set()})
+    assert set(p.partages) == {"fam-series", "pro-geco-vrac", "surveillance"} and [r["raison"][:7] for r in rejets] == ["nom san", "nom san", "partage", "groupe "]
+
+
+async def test_la_base_dit_a_l_ia_quels_partages_sont_inchanges(db_session):
+    await gabarit.charger(db_session)
+    await db_session.commit()
+    connus = await proposer.connus_depuis_base(db_session, _releve())
+    assert {"media", "photo", "music", "docker", "homes", "Scan", "TimeMachine"} <= connus["inchanges"]
+    assert not {"Partage-Nas-Mato", "Applications", "Bkp"} & connus["inchanges"]      # renommés / triés : découpables
+
+
 async def test_l_ia_n_ecrase_pas_un_lecteur_du_gabarit(db_session):
     """23/12 : l'IA avait réécrit le T: du gabarit vers un autre serveur. Hors « retirer » (R6), une ligne d'une
     autre origine reste intacte ; et la base fournit à l'IA les sources reprises et les serveurs admis."""
