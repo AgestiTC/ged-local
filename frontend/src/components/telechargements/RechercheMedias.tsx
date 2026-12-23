@@ -15,7 +15,7 @@ import { formatOctets } from '../../utils/format'
 import { ConfirmationSortieInternet } from '../common/ConfirmationSortieInternet'
 import { BadgePlex, EnvoiClient, MentionEnvoye, NotePlex, URL_WEB, statutHttp, useEnvois, type Envois, type ResultatEnvoi } from './EnvoiClient'
 
-const REGLAGE = '/settings?section=set-medias'
+const REGLAGE = '/settings?section=set-telechargements'
 export const CATEGORIES: { id: CategorieMedia | ''; libelle: string }[] = [
   { id: '', libelle: 'Toutes' }, { id: 'video', libelle: 'Vidéo (films, séries)' }, { id: 'music', libelle: 'Musique' },
   { id: 'game', libelle: 'Jeux vidéo' }, { id: 'app', libelle: 'Applications' }, { id: 'other', libelle: 'Autres' },

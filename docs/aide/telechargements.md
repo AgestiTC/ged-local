@@ -129,7 +129,7 @@ Le contenu pour adultes n'apparaît dans aucun de ces onglets.
 
 ## Réglage (administrateur)
 
-**SeedMover** : **Paramètres › Intégrations › Téléchargements — SeedMover**.
+**SeedMover** : **Paramètres › Intégrations › Téléchargements — lycostorrent et SeedMover** (partie « SeedMover »).
 
 1. Saisissez l'adresse de SeedMover sur le réseau de la maison (`http://192.168.…:8780`).
 2. Choisissez **Jeton d'API** : créez le jeton dans SeedMover (Paramètres › « Jeton d'API », version 0.16.0 ou
@@ -137,7 +137,7 @@ Le contenu pour adultes n'apparaît dans aucun de ces onglets.
    choisissez **Compte et mot de passe**, de préférence un compte réservé à Matothèque.
 3. **Enregistrer** : Matothèque teste aussitôt la connexion. **Tester** la refait plus tard.
 
-**lycostorrent** : **Paramètres › Intégrations › Recherche de médias — lycostorrent**.
+**lycostorrent** : **Paramètres › Intégrations › Téléchargements — lycostorrent et SeedMover** (partie « lycostorrent »).
 
 1. Dans lycostorrent, **Paramètres › API** : créez la clé de Matothèque (chaque appli a la sienne) et copiez-la.
 2. Dans Matothèque, saisissez l'adresse de lycostorrent (`http://192.168.…:5002`) et collez cette clé. Si elle

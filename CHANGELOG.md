@@ -6,6 +6,17 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.372.0] — 2026-12-23 — Paramètres : lycostorrent et SeedMover réunis dans une seule section « Téléchargements »
+
+### Modifié
+- **Paramètres › Intégrations › « Téléchargements — lycostorrent et SeedMover »** : les deux sections séparées
+  (« Recherche de médias — lycostorrent » et « Téléchargements — SeedMover ») n'en font plus qu'une, avec une
+  partie par application — lycostorrent d'abord (on cherche), SeedMover ensuite (il rapatrie). Les réglages
+  eux-mêmes ne changent pas : rien à ressaisir.
+- Les liens « Régler » des écrans Recherche, Nouveautés, Découvrir et Veille ouvrent cette section ; un ancien
+  lien `?section=set-medias` (favori, page d'aide) l'ouvre aussi.
+- Aide `docs/aide/telechargements.md` : chemins des réglages mis à jour.
+
 ## [v1.371.0] — 2026-12-23 — Le plan de classement peut être confié à l'AIGUILLEUR
 
 ### Ajouté

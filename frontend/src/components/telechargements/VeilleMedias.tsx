@@ -13,7 +13,7 @@ import { formatOctets } from '../../utils/format'
 import { ConfirmationSortieInternet } from '../common/ConfirmationSortieInternet'
 import { BadgePlex, BoiteErreur, EnvoiClient, MentionEnvoye, NotePlex, URL_WEB, statutHttp, useChargement, useEnvois, type Envois, type ResultatEnvoi } from './EnvoiClient'
 
-const REGLAGE = '/settings?section=set-medias'
+const REGLAGE = '/settings?section=set-telechargements'
 const STATUTS: Record<string, string> = { active: 'Active', paused: 'En pause', matched: 'Trouvée' }
 
 /** Adresse de la page Veille de lycostorrent : seulement si l'adresse réglée n'a ni identifiants, ni query, ni fragment. */
