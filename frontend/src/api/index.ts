@@ -1961,6 +1961,10 @@ export const systemApi = {
       vram_go: number
     }>('/system/models/reevaluer', null, { params: { vram_go, avec_ia } }).then(r => r.data),
 
+  /** Supprime un modèle d'Ollama (`ollama rm`) ; `confirmation` = le nom recopié par l'utilisateur (400 sinon). */
+  supprimerModeleIa: (name: string, confirmation: string) =>
+    apiClient.post<{ supprime: string }>('/system/models/supprimer', { name, confirmation }).then(r => r.data),
+
   // Met à jour / télécharge un modèle (ollama pull) en streaming de progression
   pullModel: async (name: string, onProgress: (p: PullProgress) => void) => {
     const base = apiClient.defaults.baseURL ?? ''

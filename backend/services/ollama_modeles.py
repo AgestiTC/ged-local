@@ -162,6 +162,22 @@ class ModelesMixin:
                         yield line
 
 
+    async def delete_model(self, name: str) -> None:
+        """
+        Supprime un modèle installé (`ollama rm`). Même adresse DIRECTE que le téléchargement :
+        l'AIGUILLEUR ne relaie pas la gestion des modèles. Lève `FileNotFoundError` si Ollama ne
+        connaît pas ce modèle ; toute autre réponse d'erreur remonte telle quelle (`HTTPStatusError`).
+        Ollama est partagé (JARVIS, Foulée) : l'appelant journalise, ici on n'agit que sur demande.
+        """
+        url_directe = runtime_config.effective("ollama_direct_url") or self.base_url
+        log.info("Suppression modèle Ollama", modele=name, url=url_directe)
+        async with httpx.AsyncClient(base_url=url_directe, timeout=self.timeout) as client:
+            response = await client.request("DELETE", "/api/delete", json={"model": name})
+        if response.status_code == 404:
+            raise FileNotFoundError(name)
+        response.raise_for_status()
+
+
     async def check_health(self) -> bool:
         """Vérifie qu'Ollama est disponible."""
         try:

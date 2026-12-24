@@ -2957,7 +2957,7 @@ la forme ci-dessus, en sachant que l'URL sera publique et le contenu chez Google
       badge ⚠️ « MAJ », ✓ à jour, ? custom hors registre (`GET /api/system/models?check_updates`)
 - [x] **Bouton mettre à jour** un modèle (`ollama pull`) avec progression en streaming
       (`POST /api/system/models/pull`)
-- [~] *(audit 24/11 : téléchargement via la page HuggingFace (/system/models/pull) ; reste : suppression, saisie libre d'un modèle Ollama.)* (option) supprimer / télécharger un **nouveau** modèle depuis l'UI
+- [x] *(audit 24/11 : téléchargement via la page HuggingFace (/system/models/pull) ; suppression et saisie libre livrées le 24/12/2026, v1.389.0 : `POST /system/models/supprimer`, bouton « Autre… ».)* (option) supprimer / télécharger un **nouveau** modèle depuis l'UI
 
 ---
 

@@ -6,6 +6,27 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.389.0] — 2026-12-24 — Administration des modèles IA : supprimer un modèle, saisir un nom librement
+
+### Ajouté
+- **Supprimer un modèle Ollama** depuis Paramètres › Services & modèles IA (corbeille au bout de chaque modèle
+  installé, administrateur seul). La suppression demande de **recopier le nom** du modèle, rappelle qu'Ollama est
+  partagé (JARVIS, Foulée), et le serveur **refuse** tant qu'un réglage désigne encore ce modèle : modèle par
+  défaut, un usage, la vision, les embeddings ou leur repli, le modèle épinglé — avec la liste de ce qu'il faut
+  changer d'abord. Un usage qui pointe vers un modèle disparu échoue en silence : c'est ce que ce refus évite.
+  Chaque suppression est inscrite au journal d'activité (`modele_supprime`). Comme le téléchargement, la
+  suppression parle à Ollama **en direct** (réglage « MAJ modèles »), l'AIGUILLEUR ne relayant pas la gestion des
+  modèles. Route `POST /api/system/models/supprimer`.
+- **Saisir librement un modèle** : un bouton « Autre… » à côté du modèle par défaut et de chaque modèle par usage
+  accepte un nom qui n'est pas (encore) installé (`llama3.2:3b`, `hf.co/org/modele:Q4_K_M`) ou `usage:<intention>`
+  pour confier l'usage à l'AIGUILLEUR. Un nom non installé reste visible dans la liste, marqué « (non installé) »,
+  au lieu d'être perdu ; le téléchargement se fait toujours depuis « Demandes Mise à jour internet ».
+
+### Étapes applicatives
+- Aucune. Avant un ménage de modèles, lancer d'abord *Demandes Mise à jour internet › Analyser* reste conseillé.
+
+---
+
 ## [v1.388.1] — 2026-12-24 — Ménage des restes : modèle vision par défaut, plans à jour
 
 ### Modifié
