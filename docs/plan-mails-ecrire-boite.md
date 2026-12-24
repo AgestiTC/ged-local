@@ -4,8 +4,24 @@
 > mails même sur le serveur ; propose le désabonnement de newsletter ; propose le classement des mails dans
 > des dossiers, les mêmes que le serveur, permettre la création / modification des dossiers ; propose
 > l'archivage de certains mails dans la GED, le fichier mail enregistré sur le NAS, dossier à définir »).
-> **Rien n'est codé.** Étape 0 : Thomas tranche B1 à B7 (§ 5), puis le plan passe en « Tranché ».
+> **Étape 0 faite le 24/12/2026** : Thomas a accepté les sept recommandations (section « Tranché »). Rien n'est codé ;
+> on commence par l'**étape 2** (archivage d'un mail dans la GED), indépendante des dossiers IMAP.
 > Format prêt pour `/ecc:plan-orchestrate`.
+
+## Tranché (24/12/2026)
+
+Thomas : « Oui, les sept recommandations ».
+
+- **B1** : supprimer = **corbeille du serveur** ; définitif = vidage après 30 jours, ou geste exprès confirmé par texte.
+- **B2** : automatique = **indésirables confirmés (7 j) + lettres d'info traitées (90 j)** seulement, à blanc d'abord ;
+  jamais Factures / Banque / Santé / Administratif / Famille / Prioritaire, sauf archivés dans la GED.
+- **B3** : classement automatique **seulement vers un dossier déjà utilisé par la personne** pour la catégorie.
+- **B4** : désabonnement **proposé + lot confirmé**, jamais automatique (sortie Internet).
+- **B5** : relever les **dossiers suivis** seulement.
+- **B6** : la **boîte de Thomas d'abord**, réglage par boîte.
+- **B7** : archiver **à côté des pièces jointes** quand il y en a, sinon `Mails/<Catégorie>/<AAAA>` sous une racine que
+  Thomas nommera **plus tard, dans Paramètres › Communication** (d'ici là, « Archiver » demande le dossier à chaque fois
+  et l'automatique reste « à décider »). Catégories ouvertes en automatique : Factures, Banque, Santé, Administratif.
 
 ## 1. La demande, et ce qu'elle change
 
