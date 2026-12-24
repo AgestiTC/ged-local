@@ -117,5 +117,6 @@ corbeille, une facture dans la GED), écran 390 × 844 tactile, 27 routes plus u
 - Partages & droits : relancer « Proposer », décider volet par volet, ouvrir Sorties.
 - Paramètres › Services & modèles IA : « Choisi par l'AIGUILLEUR » sur **Enrichissement (indexation)** et
   **Plan de classement (Rangement, scans)**.
-- Traitement automatique des mails : plan [plan-mails-traitement-automatique.md](plan-mails-traitement-automatique.md),
-  décisions A1 à A4 à trancher.
+- Mails : passer les interrupteurs « écrire dans la boîte » en **à blanc** une semaine, puis **Actif** catégorie par
+  catégorie (plans [plan-mails-traitement-automatique.md](plan-mails-traitement-automatique.md) et
+  [plan-mails-ecrire-boite.md](plan-mails-ecrire-boite.md), tous deux livrés).

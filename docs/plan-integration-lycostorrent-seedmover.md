@@ -1,6 +1,6 @@
 # Plan — Piloter « SeedMover » et « lycostorrent » depuis Matothèque
 
-> **État :** décisions D1 à D7 **validées par Thomas le 16/12/2026**, avec un changement sur D1 :
+> **État :** terminé côté code — décisions D1 à D7 **validées par Thomas le 16/12/2026** ; étapes 1 à 8 livrées (v1.336.0 → v1.347.0, recette v1.346.0) ; en prod, lycostorrent et SeedMover connectés le 22/12/2026 (jeton d'API) ; reste à Thomas le premier envoi réel. Changement sur D1 :
 > **Matothèque est cliente** des deux applis (elle les pilote par leur API) au lieu de reprendre leur code.
 > Ordre : **SeedMover d'abord**. Le déplacement éventuel des deux applis (« les passer » ailleurs) est
 > traité par Thomas directement avec les sessions de ces applis : hors de ce plan.

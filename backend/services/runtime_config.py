@@ -107,7 +107,7 @@ _DEFAULTS = {
     "geco_timeout_s": lambda: "300",
     "default_model": lambda: settings.ollama_model_default,
     # Modèle vision (fallback OCR / description d'image quand Tesseract/Tika ne rend rien).
-    # Défaut glm-ocr (installé) ; recommandé : qwen2.5vl:7b après `ollama pull qwen2.5vl:7b`.
+    # Défaut : qwen2.5vl:7b (le modèle vision du parc) ; glm-ocr, l'ancien défaut, est obsolète (catalogue).
     "vision_model": lambda: settings.ollama_model_ocr,
     "extensions": _default_extensions,
     # BookStack (wiki). Le secret est stocké chiffré (enc::…) ; le service le déchiffre.

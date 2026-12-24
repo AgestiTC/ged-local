@@ -45,7 +45,6 @@ from services.extraction_ocr import (  # noqa: F401
     _IMAGE_EXTS,
     _OCR_EXTS,
     _OCR_MAX_PAGES,
-    _OCR_MODEL,
     _SENTINELLE_AUCUN_TEXTE,
     _VISION_MAX_AVIS_VIDES,
     VisionMixin,
