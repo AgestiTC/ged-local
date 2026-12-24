@@ -9,7 +9,8 @@
 > **Étape 1 FAITE le 24/12/2026 (v1.382.0)** : dossiers du serveur en lecture, dossiers suivis (B5).
 > **Étape 3 FAITE le 24/12/2026 (v1.383.0)** : déplacer un mail, gérer les dossiers.
 > **Étape 4 FAITE le 24/12/2026 (v1.384.0)** : corbeille et suppression définitive, à la main.
-> **Étape 5 FAITE le 24/12/2026 (v1.385.0)** : suites automatiques qui écrivent (archiver, classer, corbeille, purge). Suite : étape 6 (désabonnement).
+> **Étape 5 FAITE le 24/12/2026 (v1.385.0)** : suites automatiques qui écrivent (archiver, classer, corbeille, purge).
+> **Étape 6 FAITE le 24/12/2026 (v1.386.0)** : désabonnement proposé, lot confirmé, `mailto:` envoyé depuis la boîte. Suite : étape 7 (recette, aide).
 > Format prêt pour `/ecc:plan-orchestrate`.
 
 ## Tranché (24/12/2026)
@@ -293,13 +294,26 @@ Thomas tranche B1 à B7, et nomme la racine d'archivage sur le NAS. Mettre ce pl
   des mails assez vieux (une corbeille jamais suivie n'est pas purgée) ; le résumé compte les gestes faits en mode actif
   dans la fenêtre du résumé, pas ceux faits à la main.
 
-### Étape 6 — Désabonnement proposé
+### Étape 6 — Désabonnement proposé — **FAITE (v1.386.0, 24/12/2026)**
 - Règle « jamais ouvert » (5 / 60 j, `\Seen` relu) → suite `desinscrire` **toujours à décider** ; lot dans *Mes
   abonnements* avec une confirmation ; `mailto:` envoyé depuis la boîte (SMTP existant) ; « désabonné le … » ; retour
   après 15 jours → proposer la liste noire ; proposition de mise à la corbeille des mails de l'expéditeur.
 - **Acceptation** : aucune requête ne part sans `confirme: true` (test) ; le lot rend un résultat par ligne ; un
   expéditeur ouvert une fois n'est pas proposé.
 - **Dépend de** : étape 1 (drapeaux `\Seen` relus) ; étape 4 pour la proposition de corbeille.
+- **Livré** : `services/mail/desabonnement.py` (règle pure `grouper`/`proposable`, `proposer` appelé par
+  `traitement.calculer` dès que le mode n'est pas éteint, `proposer_liste_noire`, `desinscrire_un` : un clic → mailto
+  envoyé → lien rendu, `_retenir`, `liste_noire`/`defaire_liste_noire`) ; modèle `MailDesabonnement`
+  (`mail_desabonnements`, unique boîte × expéditeur) ; `execution.forcer` refuse `desinscrire` avant toute mutation,
+  `_dispatcher` fait `marquer_indesirable`, `annuler` refuse une désinscription faite ; routes `POST
+  /mail/abonnements/desinscrire-lot` et `desinscrire` déléguées au service, `GET /mail/abonnements` + `a_decider`,
+  `desabonne_le`, `desabonne_mode` ; frontend `AbonnementsMails` (cases, lot, badges, corbeille proposée),
+  `SuitePrevue` (« Voir Mes abonnements » à la place de « Faire quand même ») ; 8 tests backend, 3 tests vitest ;
+  banc e2e section 11 (5 lettres jamais ouvertes → suite à décider, Faire refusé 409, lot sans accord 400, lot
+  confirmé → Bob reçoit « unsubscribe-e2e » depuis la boîte e2e, « désabonné le », pas reproposé). **Écarts** : les
+  seuils (5 / 60 / 15 jours) sont des constantes du module, pas des réglages ; la mise à la corbeille des lettres est
+  proposée par l'interface juste après le lot (bouton), pas écrite comme suite ; la liste noire n'est proposée qu'aux
+  mails relevés après la désinscription (pas de relecture du stock).
 
 ### Étape 7 — Recette, aide, livraison
 - Banc de bout en bout sur GreenMail + NAS simulé (archivage, dossiers, déplacement, corbeille, vidage, lot de
