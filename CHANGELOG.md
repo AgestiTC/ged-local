@@ -6,6 +6,33 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.380.0] — 2026-12-24 — Mails : recette du traitement automatique — aide du wiki et banc de bout en bout (étape 6, plan terminé)
+
+### Ajouté
+- **« Comment ça marche ? » sur la suite prévue d'un mail** : ouvre la page d'aide du wiki « Comment Matothèque
+  traite vos mails toute seule » (recherche par titre, comme la page du tri). La page dit la suite prévue par
+  catégorie, les trois réglages et la case par boîte, ce que fait chaque action et comment la défaire, la file
+  « À décider », le résumé du matin, et répond aux questions fréquentes. Texte : `docs/aide/mails-traitement-automatique.md`.
+- **Banc de bout en bout dans la suite de tests** (`test_mail_traitement_bout_en_bout.py`) : une boîte fictive,
+  cinq mails, IA locale et agenda simulés ; à blanc rien n'est fait, en actif les suites partent (traité, pièce de
+  l'expéditeur validé, tâches, rendez-vous, brouillon ; la pièce d'un inconnu attend), les jobs créent les objets
+  « proposés », un seul résumé du jour, puis « Faire quand même », « Ne rien faire », Annuler, Refuser, Oublier,
+  et un rejeu qui ne refait ni ne recrée rien. Une boîte fermée n'est jamais traitée ; une catégorie ouverte ne
+  fait que celle-là. Les six étapes du plan sont ainsi vérifiées ensemble à chaque livraison.
+
+### Corrigé
+- Le test des préférences de la cloche figeait la liste des alertes qu'un utilisateur peut régler : le résumé
+  du traitement des mails s'y ajoute (seul échec de la suite complète de l'étape 5).
+
+### Étapes applicatives
+- **Publier la page d'aide au wiki** : livre *Matothèque › Utilisation*, titre exact « Comment Matothèque traite
+  vos mails toute seule » (sinon le lien « Comment ça marche ? » n'aboutit à rien).
+- **Essai réel par Thomas**, catégorie par catégorie : mode *À blanc* + boîte cochée une semaine, puis *Actif*
+  avec *Lettres d'info*, puis les autres ; agenda en écriture et liste par défaut pour les tâches et rendez-vous.
+- Rien en base.
+
+---
+
 ## [v1.379.0] — 2026-12-24 — Mails : le résumé du matin dans la cloche, et « Faire quand même / Ne rien faire » (traitement automatique, étape 5)
 
 ### Ajouté
