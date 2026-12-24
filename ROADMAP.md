@@ -184,7 +184,7 @@ Routage, modèles, lots, prompts et RAG, HuggingFace, Q&R.
 - v1.369.0 — Un usage peut être confié à l'AIGUILLEUR (« Choisi par l'AIGUILLEUR ») : Matothèque envoie l'intention, plus un nom de modèle ; l'enrichissement est le premier usage confié (23/12/2026).
 - v1.371.0 — Le plan de classement (Rangement, scans) peut lui aussi être confié à l'AIGUILLEUR (intention « plan ») (23/12/2026).
 - v1.372.0 — Paramètres : lycostorrent et SeedMover réunis dans une seule section « Téléchargements » (23/12/2026).
-- v1.373.0 — Onglet « Téléchargements » dans la barre du haut : « Chercher un média — lycostorrent » et « Transferts — SeedMover » (23/12/2026).
+- v1.373.0 — Onglet « Téléchargements » dans la barre du haut : « Chercher un média — lycostorrent » et « Transferts — SeedMover » (23/12/2026) ; **remis sous Intégrations en v1.380.1** (24/12, demande de Thomas), mêmes adresses.
 
 ### En cours
 

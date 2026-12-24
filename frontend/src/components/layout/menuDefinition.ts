@@ -77,12 +77,6 @@ export const MENU: readonly GroupeMenu[] = [
   { id: 'personnel', ...theme('personnel'), entrees: [
     { id: 'dossiers', to: '/dossiers', label: 'Dossiers', Icon: Notebook, adulte: true },
   ] },
-  // Groupe à part (demande du 23/12) : sous Intégrations, on ne trouvait pas où chercher un média.
-  // Une seule page derrière les deux entrées : /medias l'ouvre sur lycostorrent, /telechargements sur SeedMover.
-  { id: 'telechargements', libelle: 'Téléchargements', Icon: Download, entrees: [
-    { id: 'medias', to: '/medias', label: 'Chercher un média — lycostorrent', Icon: Search, admin: true },
-    { id: 'telechargements', to: '/telechargements', label: 'Transferts — SeedMover', Icon: Download, admin: true },
-  ] },
   { id: 'integrations', ...theme('integrations'), entrees: [
     // Sans BookStack, seule « Réception des docs » subsiste : elle ne dépend pas du wiki pour recevoir.
     { id: 'wiki', to: '/wiki/livres', label: 'Wiki', Icon: BookOpen, sousEntrees: [
@@ -92,6 +86,10 @@ export const MENU: readonly GroupeMenu[] = [
         titre: 'Docs déposées par les applications : publication dans le wiki, versions' },
     ] },
     { id: 'huggingface', to: '/huggingface', label: 'HuggingFace', Icon: Boxes, admin: true, condition: 'huggingface' },
+    // Téléchargements : groupe à part du 23/12 au 24/12 (v1.373.0), remis sous Intégrations à la demande de Thomas.
+    // Une seule page derrière les deux entrées : /medias l'ouvre sur lycostorrent, /telechargements sur SeedMover.
+    { id: 'medias', to: '/medias', label: 'Chercher un média — lycostorrent', Icon: Search, admin: true },
+    { id: 'telechargements', to: '/telechargements', label: 'Téléchargements — SeedMover', Icon: Download, admin: true },
   ] },
   { id: 'administration', libelle: 'Administration', Icon: Wrench, entrees: [
     // Ouverte au rôle utilisateur : la page porte l'aide à la déclaration (décision v1.147.0, MLB y accède).

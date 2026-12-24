@@ -6,6 +6,15 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.380.1] — 2026-12-24 — Menu : « Téléchargements » revient sous Intégrations
+
+### Modifié
+- Le groupe « Téléchargements » de la barre du haut (v1.373.0) disparaît ; ses deux entrées, **« Chercher un média —
+  lycostorrent »** (`/medias`) et **« Téléchargements — SeedMover »** (`/telechargements`), sont de retour dans le menu
+  **Intégrations**, après Wiki et HuggingFace. Demande de Thomas du 24/12. Les adresses ne changent pas.
+
+---
+
 ## [v1.380.0] — 2026-12-24 — Mails : recette du traitement automatique — aide du wiki et banc de bout en bout (étape 6, plan terminé)
 
 ### Ajouté
