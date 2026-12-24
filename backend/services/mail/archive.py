@@ -193,6 +193,8 @@ async def archiver(db, archive, compte, mail, *, lecteur=None, indexer=None) -> 
         double = chemin.parent / f"envoi-{uuid.uuid4().hex}.eml"
         shutil.copyfile(chemin, double)
         final = await scan_service.deplacer(db, str(double), archive.dossier, archive.nom)
+        # Collision de nom : `deplacer` a écrit `…_(1).eml` — la ligne garde le nom RÉEL (l'annulation s'y fie).
+        archive.nom = final.replace("\\", "/").rsplit("/", 1)[-1]
         lu = chemin if final.startswith("smb://") else Path(final)
         try:
             doc_id = await (indexer or (lambda c, f: pieces._indexer(db, c, f)))(lu, final)
@@ -223,8 +225,7 @@ async def annuler(db, archive) -> None:
     if archive.statut != "archive":
         raise ErreurArchive("Ce mail n'est pas archivé.")
     # Copie exacte liée (pas écrite par nous) : le chemin de la fiche n'est pas `dossier/nom` → on délie seulement.
-    deja = bool(archive.chemin and archive.chemin.replace("\\", "/") != f"{archive.dossier}/{archive.nom}"
-                and archive.chemin.rsplit("/", 1)[-1] != archive.nom)
+    deja = bool(archive.chemin and archive.chemin.replace("\\", "/") != f"{archive.dossier}/{archive.nom}")
     if archive.chemin and not deja:
         nom = archive.chemin.replace("\\", "/").rsplit("/", 1)[-1]
         nouveau = await scan_service.deplacer(db, archive.chemin, execution.dossier_quarantaine(archive.chemin), nom)

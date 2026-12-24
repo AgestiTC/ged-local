@@ -183,6 +183,27 @@ async def test_annuler_quarantaine_et_fiche_retiree(db_session):
 
 
 @pytest.mark.asyncio
+async def test_collision_de_nom_le_nom_reel_est_garde_et_la_quarantaine_le_suit(db_session):
+    c = await _boite(db_session, CAMILLE)
+    m = await _mail(db_session, c)
+    a = archive.preparer(db_session, None, c, m, dossier="smb://nas/Archives/Mails/Divers/2026", nom=None)
+    await db_session.flush()
+    deplaces = []
+
+    async def deplacer(db, source, dossier, nom):
+        deplaces.append((dossier, nom))
+        return f"{dossier}/{nom[:-4]}_(1).eml" if len(deplaces) == 1 else f"{dossier}/{nom}"
+
+    with patch("services.scan_service.deplacer", deplacer):
+        r = await archive.archiver(db_session, a, c, m, lecteur=_lecteur, indexer=_indexeur(db_session))
+        assert a.nom == f"{NOM[:-4]}_(1).eml" and r["chemin"].endswith(a.nom), "le nom réellement écrit"
+        await archive.annuler(db_session, a)
+    assert deplaces[1] == ("smb://nas/Archives/Mails/Divers/2026/DOUBLON-MATOTEQUE", f"{NOM[:-4]}_(1).eml"), \
+        "mis en quarantaine, pas seulement délié"
+    assert a.statut == "annule"
+
+
+@pytest.mark.asyncio
 async def test_annuler_une_copie_liee_delie_seulement(db_session):
     import hashlib
     c = await _boite(db_session, CAMILLE)
