@@ -24,7 +24,8 @@ GED est retirée, la pièce redevient « à ranger », et le déplacement est jo
 `quarantaine`), le journal commun à tout ce qui déplace un fichier. Une copie exacte seulement LIÉE à un
 document existant est simplement déliée. Une tâche / un RDV proposé est SUPPRIMÉ (serveur et copie locale) et
 son lien retiré : c'est le « refus », gardé sur la ligne. Un brouillon préparé est OUBLIÉ (son texte retiré ; rien
-n'avait été écrit dans la boîte). Une ligne `prevue` ou `a_decider` annulée = « ne rien faire ».
+n'avait été écrit dans la boîte). Une ligne `prevue` ou `a_decider` annulée = « ne rien faire » ; **« Faire quand
+même »** (`forcer`, étape 5) fait une ligne `a_decider` sur décision de la personne, seuil et A2 levés.
 
 Rejouable : une ligne `faite`, `en_cours` ou `annulee` n'est jamais refaite.
 """
@@ -227,6 +228,52 @@ async def noter_resultat(db, action_id: str | None, *, resultat: dict | None = N
     a.objet_lie = {**(a.objet_lie or {}), "document_id": r.get("document_id"), "chemin": r.get("chemin"),
                    "deja": bool(r.get("deja"))}
     a.etat, a.faite_le = "faite", _maintenant()
+
+
+# ─── « Faire quand même » (étape 5) ─────────────────────────────────────────────────────────────
+
+async def forcer(db, a, compte, *, par=None) -> bool:
+    """
+    Une suite `a_decider` (ou `prevue` encore à blanc) est faite MAINTENANT, à la demande de la personne : son clic
+    vaut validation, le seuil de confiance et la règle A2 (expéditeur jamais validé) ne s'appliquent plus. La ligne
+    garde qui l'a demandé (`decide_par`) et `objet_lie.force`. Les écritures restent dans la session de l'appelant.
+    Lève `ErreurAnnulation` (motif lisible) quand la ligne ne s'y prête pas ou que la suite reste impossible
+    (pièce plus à ranger, dossier proposé plus valable…). Vrai si la suite est faite ou partie en tâche de fond.
+    """
+    from models.mail import MailMessage
+    if a.etat not in ("prevue", "a_decider"):
+        raise ErreurAnnulation("Cette suite n'attend plus de décision.")
+    m = await db.get(MailMessage, a.mail_id) if a.mail_id else None
+    if m is None:
+        raise ErreurAnnulation("Le mail n'est plus dans Mes mails.")
+    if m.statut is not None:
+        _annuler_ligne(a, MOTIF_MAIN)
+        raise ErreurAnnulation("Vous avez déjà posé un statut sur ce mail : la suite est annulée, rien à faire.")
+    a.mode, a.decide_par, a.etat = "actif", par, "prevue"
+    fait = await _dispatcher(db, a, m, compte)
+    a.objet_lie = {**(a.objet_lie or {}), "force": True}     # après : chaque exécutant pose son propre objet_lie
+    return fait
+
+
+async def _dispatcher(db, a, m, compte) -> bool:
+    from models.mail import MailPiece
+    from services.mail import brouillons, objets
+    if a.action == "marquer_traite":
+        return marquer_traite(a, m)
+    if a.action in objets.QUOI:
+        return await objets.enfiler(db, a)
+    if a.action == brouillons.ACTION:
+        return await brouillons.enfiler(db, a)
+    if a.action == "ranger_piece":
+        try:
+            piece = await db.get(MailPiece, uuid.UUID(a.cible or ""))
+        except ValueError:
+            piece = None
+        valides = {_adresse(x) for x in (m.expediteur, m.expediteur_nom) if x}   # le clic vaut validation (A2)
+        if await ranger_piece(db, a, m, compte, piece, valides):
+            return True
+        raise ErreurAnnulation(f"Impossible de ranger cette pièce : {(a.raison or '').rsplit(' — ', 1)[-1]}")
+    raise ErreurAnnulation("Suite inconnue.")
 
 
 # ─── Annulation ───────────────────────────────────────────────────────────────────────────────────

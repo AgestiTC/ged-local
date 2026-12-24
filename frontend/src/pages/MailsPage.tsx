@@ -62,6 +62,8 @@ const CLE_VOLET_LISTE = 'mats.mails.largeurListe'
 const PAGE = 100
 
 type Filtre = 'tous' | 'non_lus' | 'indesirables' | 'proposes' | 'a_decider' | MailStatut
+/** Les vues qu'un lien externe (cloche) peut demander par `?vue=`. */
+const VUES_PAR_LIEN: Filtre[] = ['tous', 'non_lus', 'proposes', 'a_decider']
 
 // `categorie` : la tuile pose un filtre de catégorie au lieu d'un statut (« Prioritaires », M6) ; `panneau` : elle
 // ouvre un panneau à la place des volets (« PJ à ranger », M5).
@@ -141,6 +143,14 @@ export default function MailsPage() {
     setCategorie(categorieDemandee)
     setParametres({}, { replace: true })
   }, [categorieDemandee, setParametres])
+  // Le résumé du matin dans la cloche ouvre la file « À décider » (`/mails?vue=a_decider`, étape 5).
+  const vueDemandee = parametres.get('vue')
+  useEffect(() => {
+    if (!vueDemandee || !VUES_PAR_LIEN.includes(vueDemandee as Filtre)) return
+    setFiltre(vueDemandee as Filtre)
+    setCategorie('')
+    setParametres({}, { replace: true })
+  }, [vueDemandee, setParametres])
 
   const chargerListe = useCallback(async (ajouter = false) => {
     const f = filtresDe(filtre, compteId, recherche, categorie, sansLettres)
@@ -215,19 +225,28 @@ export default function MailsPage() {
     }
   }
 
+  // Traitement automatique (étape 5) : « Faire quand même » une suite à décider — le clic vaut validation.
+  const faireSuite = async (s: MailSuiteAction) => {
+    try {
+      const r = await mailApi.faireSuite(s.id)
+      toast.success(r.etat === 'faite' ? 'Suite faite à votre demande.' : 'Suite lancée à votre demande : le résultat arrive dans la suite prévue.')
+      await tout()
+    } catch (e) {
+      toast.error(extractApiError(e))
+    }
+  }
+
   // Traitement automatique (étape 2) : défaire une suite faite par Matothèque, puis tout recharger (statut, PJ, compteurs).
   const annulerSuite = async (s: MailSuiteAction) => {
     try {
       await mailApi.annulerSuite(s.id)
-      toast.success(s.action === 'ranger_piece'
+      toast.success(s.etat !== 'faite' ? 'Ne rien faire : la suite est annulée, rien n’a été fait pour ce mail.'
+        : s.action === 'ranger_piece'
         ? 'Pièce remise « à ranger » : le fichier est en quarantaine (DOUBLON-MATOTEQUE).'
         : s.action === 'preparer_reponse'
-          ? (s.etat === 'faite' ? 'Brouillon oublié : rien n’avait été écrit dans la boîte ni envoyé.'
-            : 'Suite annulée : aucun brouillon ne sera préparé pour ce mail.')
+          ? 'Brouillon oublié : rien n’avait été écrit dans la boîte ni envoyé.'
         : s.action === 'creer_tache' || s.action === 'proposer_rdv'
-          ? (s.etat === 'faite'
-            ? `${s.action === 'creer_tache' ? 'Tâche' : 'Rendez-vous'} refusé : supprimé de l’agenda et du téléphone, le refus est gardé.`
-            : 'Suite annulée : rien ne sera créé pour ce mail.')
+          ? `${s.action === 'creer_tache' ? 'Tâche' : 'Rendez-vous'} refusé : supprimé de l’agenda et du téléphone, le refus est gardé.`
           : 'Suite annulée : le statut proposé d’avant est revenu.')
       await tout()
     } catch (e) {
@@ -506,7 +525,7 @@ export default function MailsPage() {
             <VoletLecture m={courant} l={lecture && lecture.id === ouvert ? lecture : null}
               boite={libelleBoite[courant.compte_id] ?? ''} enCours={lectureEnCours} erreur={lectureErreur}
               onStatut={poserStatut} onJugement={tout} onTri={surTri} modeAuto={tableau?.traitement_auto?.mode}
-              onAnnulerSuite={annulerSuite} />
+              onAnnulerSuite={annulerSuite} onFaireSuite={faireSuite} />
           )}
         </section>
       </div>
@@ -516,12 +535,14 @@ export default function MailsPage() {
 
 /** Volet de lecture : l'en-tête et le statut viennent de la LISTE (toujours là, même si la boîte est
  *  injoignable) ; seul le corps dépend de la lecture sur la boîte. */
-function VoletLecture({ m, l, boite, enCours, erreur, onStatut, onJugement, onTri, modeAuto, onAnnulerSuite }: {
+function VoletLecture({ m, l, boite, enCours, erreur, onStatut, onJugement, onTri, modeAuto, onAnnulerSuite, onFaireSuite }: {
   m: MailResume; l: MailLecture | null; boite: string; enCours: boolean; erreur: string | null
   /** Mode du traitement automatique (étape 1), pour dire « à blanc » sur la suite prévue. */
   modeAuto?: 'eteint' | 'a_blanc' | 'actif'
-  /** Étape 2 : défaire une suite faite par Matothèque. */
+  /** Étape 2 : défaire une suite faite par Matothèque ; étape 5 : « Ne rien faire ». */
   onAnnulerSuite: (s: MailSuiteAction) => void
+  /** Étape 5 : « Faire quand même » une suite à décider. */
+  onFaireSuite: (s: MailSuiteAction) => void
   onStatut: (id: string, s: MailStatut | null) => void
   onJugement: () => void
   onTri: (r: MailResume) => void
@@ -602,7 +623,7 @@ function VoletLecture({ m, l, boite, enCours, erreur, onStatut, onJugement, onTr
       {depuis && <DepuisMail quoi={depuis} mail={m} onFermer={() => setDepuis(null)} onCree={onJugement} />}
       <BandeauIndesirable m={m} onChange={onJugement} />
       <TriMail m={m} onStatut={onStatut} onChange={onTri} />
-      <SuitePrevue m={m} mode={modeAuto} onAnnuler={onAnnulerSuite} onOuvrirBrouillon={ouvrirBrouillon} />
+      <SuitePrevue m={m} mode={modeAuto} onAnnuler={onAnnulerSuite} onOuvrirBrouillon={ouvrirBrouillon} onFaire={onFaireSuite} />
       {(m.nb_pj ?? (m.a_pj ? 1 : 0)) > 0 && <PiecesDuMail key={m.id} mailId={m.id} onChange={onJugement} />}
       {enCours && (
         <div className="flex-1 flex items-center justify-center text-sm text-gray-400 gap-2">

@@ -7,6 +7,8 @@ API des SUITES du traitement automatique des mails (plan mails-traitement-automa
   « ne rien faire » d'une suite encore prévue / à décider. Seules les suites de SES boîtes.
 - `GET  /api/mail/actions/{id}/brouillon` (étape 4) : le brouillon de réponse préparé par l'IA locale, pour l'ouvrir
   dans la fenêtre « Répondre » — avec `depasse` si un mail plus récent du fil est arrivé depuis.
+- `POST /api/mail/actions/{id}/faire` (étape 5, « Faire quand même ») : une suite « à décider » est faite sur
+  décision de la personne — seuil et règle A2 levés ; « Ne rien faire » = `annuler`.
 """
 
 from __future__ import annotations
@@ -52,6 +54,20 @@ async def annuler(aid: str, db: AsyncSession = Depends(get_db), qui=Depends(exig
         raise HTTPException(502, f"Impossible de défaire cette suite : {e}")
     await db.commit()
     log.info("Suite de mail annulée", action=aid, quoi=a.action)
+    return traitement.action_dict(a)
+
+
+@router.post("/mail/actions/{aid}/faire", tags=["Mails"])
+async def faire(aid: str, db: AsyncSession = Depends(get_db), qui=Depends(exiger_utilisateur)) -> dict:
+    """« Faire quand même » : la suite est faite maintenant, ou part en tâche de fond (voir `execution.forcer`)."""
+    a, c = await _ma_suite(db, aid, qui)
+    try:
+        await execution.forcer(db, a, c, par=qui.id)
+    except execution.ErreurAnnulation as e:
+        await db.commit()      # une ligne annulée en chemin (statut posé) reste annulée
+        raise HTTPException(409, str(e))
+    await db.commit()
+    log.info("Suite de mail faite à la demande", action=aid, quoi=a.action, etat=a.etat)
     return traitement.action_dict(a)
 
 

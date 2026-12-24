@@ -3,12 +3,12 @@
  * d'après la catégorie et le statut proposé, pourquoi, et l'état de chaque action. À blanc, la ligne montre, rien
  * n'est fait. En mode actif, les actions sans risque (« marquer traité », pièce jointe d'un expéditeur déjà validé)
  * sont FAITES et chacune porte un bouton « Annuler » qui remet tout en place. Une action « à décider » attend la
- * personne ; les boutons « Faire quand même » / « Ne rien faire » arrivent à l'étape 5. Étape 3 : une tâche ou un
+ * personne : « Faire quand même » (son clic vaut validation) ou « Ne rien faire » (étape 5). Étape 3 : une tâche ou un
  * rendez-vous créé par Matothèque est montré sous la ligne, et « Refuser » le supprime (téléphone compris). Étape 4 :
  * un brouillon de réponse préparé s'« Ouvre » dans la fenêtre « Répondre » (modifiable, rien n'est parti) et
  * s'« Oublie ».
  */
-import { PenLine, Undo2, Wand2 } from 'lucide-react'
+import { Ban, PenLine, Play, Undo2, Wand2 } from 'lucide-react'
 import { clsx } from 'clsx'
 import type { MailResume, MailSuiteAction } from '../../api'
 import { ACTIONS_MAIL, ETATS_SUITE, dateCourte } from '../../utils/mails'
@@ -21,6 +21,14 @@ export function explicationAnnuler(s: MailSuiteAction): string {
   if (s.action === 'proposer_rdv') return 'Supprime le rendez-vous proposé, de votre agenda et du téléphone. Le refus est gardé : il ne sera pas recréé.'
   if (s.action === 'preparer_reponse') return 'Oublie le brouillon préparé dans Matothèque. Rien n\'avait été écrit dans la boîte ni envoyé ; il ne sera pas refait.'
   return 'Annule cette suite.'
+}
+
+/** Ce que fait « Faire quand même » sur une suite à décider, dit avant le clic. */
+export function explicationFaire(s: MailSuiteAction): string {
+  if (s.action === 'ranger_piece') return 'Range la pièce dans le dossier proposé, même si cet expéditeur n\'a jamais été validé : votre clic vaut validation.'
+  if (s.action === 'creer_tache' || s.action === 'proposer_rdv') return 'Relance la création par l\'IA locale malgré le doute. Si elle ne lit toujours pas de date, utilisez les boutons Tâche / Rendez-vous.'
+  if (s.action === 'preparer_reponse') return 'Relance la rédaction du brouillon par l\'IA locale. Rien ne part sans votre clic.'
+  return 'Fait la suite tout de suite, malgré le doute.'
 }
 
 /** « Refuser » pour un objet proposé (tâche, RDV), « Oublier » pour un brouillon, « Annuler » pour le reste. */
@@ -37,10 +45,12 @@ export function resumeObjet(o: NonNullable<MailSuiteAction['objet']>): string {
   return `${quoi} « ${o.titre || '(sans titre)'} »${quand}`
 }
 
-export default function SuitePrevue({ m, mode, onAnnuler, onOuvrirBrouillon }: {
+export default function SuitePrevue({ m, mode, onAnnuler, onOuvrirBrouillon, onFaire }: {
   m: MailResume; mode?: 'eteint' | 'a_blanc' | 'actif'
-  /** Étape 2 : défaire une suite faite. Sans lui, pas de bouton. */
+  /** Étape 2 : défaire une suite faite ; étape 5 : « Ne rien faire » d'une suite à décider. Sans lui, pas de bouton. */
   onAnnuler?: (s: MailSuiteAction) => void
+  /** Étape 5 : « Faire quand même » une suite à décider. Sans lui, pas de bouton. */
+  onFaire?: (s: MailSuiteAction) => void
   /** Étape 4 : ouvrir le brouillon préparé dans la fenêtre « Répondre ». Sans lui, pas de bouton. */
   onOuvrirBrouillon?: (s: MailSuiteAction) => void
 }) {
@@ -86,6 +96,18 @@ export default function SuitePrevue({ m, mode, onAnnuler, onOuvrirBrouillon }: {
                 <button type="button" onClick={() => onAnnuler(s)} title={explicationAnnuler(s)}
                   className="inline-flex items-center gap-1 text-[11px] text-violet-800 underline underline-offset-2 hover:text-violet-950">
                   <Undo2 size={11} /> {libelleAnnuler(s)}
+                </button>
+              )}
+              {s.etat === 'a_decider' && onFaire && (
+                <button type="button" onClick={() => onFaire(s)} title={explicationFaire(s)}
+                  className="inline-flex items-center gap-1 text-[11px] px-1.5 py-0.5 rounded border border-amber-300 bg-amber-100 text-amber-900 hover:bg-amber-200">
+                  <Play size={11} /> Faire quand même
+                </button>
+              )}
+              {s.etat === 'a_decider' && onAnnuler && (
+                <button type="button" onClick={() => onAnnuler(s)} title="Annule cette suite : rien ne sera fait pour ce mail, la décision est gardée."
+                  className="inline-flex items-center gap-1 text-[11px] px-1.5 py-0.5 rounded border border-gray-300 bg-white text-gray-700 hover:bg-gray-50">
+                  <Ban size={11} /> Ne rien faire
                 </button>
               )}
             </li>

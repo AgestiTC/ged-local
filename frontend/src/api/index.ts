@@ -3697,6 +3697,9 @@ export const mailApi = {
   annulerSuite: (id: string) => apiClient.post<MailSuiteAction>(`/mail/actions/${id}/annuler`).then(r => r.data),
   /** Étape 4 : le brouillon de réponse préparé par l'IA locale, pour l'ouvrir dans la fenêtre « Répondre ». */
   brouillonSuite: (id: string) => apiClient.get<MailBrouillonPrepare>(`/mail/actions/${id}/brouillon`).then(r => r.data),
+  /** Étape 5, « Faire quand même » : une suite « à décider » est faite sur décision de la personne (seuil et règle
+   *  de l'expéditeur déjà validé levés) — faite tout de suite, ou partie en tâche de fond. 409 si impossible. */
+  faireSuite: (id: string) => apiClient.post<MailSuiteAction>(`/mail/actions/${id}/faire`).then(r => r.data),
 }
 
 export type MailPieceStatut = 'a_proposer' | 'a_ranger' | 'en_cours' | 'range' | 'ignore' | 'refuse'
