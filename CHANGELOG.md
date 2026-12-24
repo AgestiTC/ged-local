@@ -6,6 +6,21 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.390.0] — 2026-12-24 — Présentations : réordonner, retoucher et supprimer des diapos dans la visionneuse
+
+### Ajouté
+- **Bouton « Modifier » dans la visionneuse** d'une présentation (`/presentation/:id`) : un panneau liste les
+  diapos ; pour chacune, le titre et les points (une ligne par puce), des flèches pour la monter ou la
+  descendre, une corbeille pour la retirer ; « Ajouter une diapo » en bas ; titre et sous-titre de la
+  présentation éditables. « Enregistrer » envoie la liste complète au serveur, qui nettoie les textes
+  comme ceux de l'IA (titre vide → « Diapositive N », puces vides ignorées) ; le diaporama se recharge
+  et **le PPTX téléchargé ensuite reflète l'état modifié**. Fermer avec des changements non enregistrés
+  demande confirmation. Route `PUT /api/presentations/{id}` (ouverte au rôle utilisateur, comme les
+  autres routes des présentations ; chacun ne voit que les siennes).
+
+### Étapes applicatives
+- Aucune. Les présentations existantes se modifient telles quelles.
+
 ## [v1.389.0] — 2026-12-24 — Administration des modèles IA : supprimer un modèle, saisir un nom librement
 
 ### Ajouté
