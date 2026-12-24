@@ -344,7 +344,9 @@ r = http.post("/api/mail/messages/supprimer", json={"ids": [mail["id"], devis["i
 ok(r.status_code == 200 and r.json()["supprimes"] == 3, "la sélection part à la corbeille", r.text[:200])
 ok(len(message_ids("Trash")) == 3 and message_ids("INBOX") == set(), "serveur : les trois sont dans Trash")
 # Définitif : jamais hors de la corbeille ; texte SUPPRIMER dès deux ; une pièce jointe non rangée (et pas d'archive) bloque.
-r = http.post("/api/mail/messages/supprimer-definitivement", json={"ids": [classes[0]["id"]], "confirmation": "SUPPRIMER"})
+# « Facture classée » a une nouvelle ligne de cache depuis que Factures est redevenu suivi (étape 3) : la relire.
+classee = http.get("/api/mail/messages", params={"dossier": par_nom["Factures"]["id"]}).json()["messages"][0]
+r = http.post("/api/mail/messages/supprimer-definitivement", json={"ids": [classee["id"]], "confirmation": "SUPPRIMER"})
 ok(r.status_code == 409 and "corbeille" in r.json()["detail"], "hors de la corbeille : refusé", r.text[:200])
 ok(http.post("/api/mail/messages/supprimer-definitivement", json={"ids": [devis["id"], pub["id"]]}).status_code == 400, "deux mails sans le texte : refusé (400)")
 r = http.post("/api/mail/messages/supprimer-definitivement", json={"ids": [devis["id"], pub["id"]], "confirmation": "SUPPRIMER"})
