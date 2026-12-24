@@ -1198,6 +1198,9 @@ export interface SystemConfig {
   /** Traitement automatique des mails (étape 1) : mode, catégories ouvertes, seuil de confiance. */
   mail_auto_mode?: ConfigEntry; mail_auto_categories?: ConfigEntry; mail_auto_seuil?: ConfigEntry
   mail_archive_racine?: ConfigEntry
+  /** Plan « écrire dans la boîte », étape 5 : interrupteurs des suites qui écrivent, catégories, purge de la corbeille. */
+  mail_auto_ecrire_boite?: ConfigEntry; mail_auto_archiver?: ConfigEntry
+  mail_auto_classer_categories?: ConfigEntry; mail_auto_archiver_categories?: ConfigEntry; mail_auto_corbeille_jours?: ConfigEntry
   parents_date_terme?: ConfigEntry   // AAAA-MM-JJ — ancre du rétroplanning « Devenir parent »
   // Fiche de l'utilisateur — au niveau de l'APPLICATION, pas d'un module : une adresse
   // sert à une distance, à un contrat, à un point sur une carte.
@@ -1258,6 +1261,8 @@ export interface ConfigUpdate {
   lots_ia_plage_debut?: string; lots_ia_plage_fin?: string   // plage des lots IA, « HH:MM » (vides = toujours)
   mail_auto_mode?: string; mail_auto_categories?: string; mail_auto_seuil?: string   // traitement automatique des mails
   mail_archive_racine?: string   // racine d'archivage des mails (.eml) dans la GED : smb://… ou dossier local
+  mail_auto_ecrire_boite?: string; mail_auto_archiver?: string   // "1"/"0" — suites qui écrivent (étape 5)
+  mail_auto_classer_categories?: string; mail_auto_archiver_categories?: string; mail_auto_corbeille_jours?: string
   prewarm_enabled?: string   // "1"/"0" — garder le modèle de rapport chaud en VRAM
   parents_date_terme?: string   // AAAA-MM-JJ — ancre du rétroplanning « Devenir parent »
   profil_nom?: string

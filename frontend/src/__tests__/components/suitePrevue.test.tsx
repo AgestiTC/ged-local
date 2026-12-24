@@ -84,7 +84,7 @@ describe('utils', () => {
     expect(resumeSuite(undefined)).toBe('')
     expect(suiteADecider(suite)).toBe(true)
     expect(suiteADecider([action({})])).toBe(false)
-    expect(Object.keys(ACTIONS_MAIL)).toEqual(['ranger_piece', 'creer_tache', 'proposer_rdv', 'preparer_reponse', 'marquer_traite', 'classer_dossier', 'supprimer', 'supprimer_definitivement'])
+    expect(Object.keys(ACTIONS_MAIL)).toEqual(['ranger_piece', 'creer_tache', 'proposer_rdv', 'preparer_reponse', 'marquer_traite', 'classer_dossier', 'supprimer', 'supprimer_definitivement', 'archiver_ged'])
   })
 
   it('étape 3 : une tâche créée est montrée sous la ligne et se « Refuse »', async () => {
