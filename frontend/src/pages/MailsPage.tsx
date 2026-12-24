@@ -120,7 +120,13 @@ export default function MailsPage() {
   const [piecesOuvert, setPiecesOuvert] = useState(false)
   const [recherche, setRecherche] = useState('')
   // Dossiers du serveur (plan mails-ecrire-boite, étape 1) : volet gauche, dossier choisi = filtre de la liste.
-  const [dossiersOuvert, setDossiersOuvert] = useState(() => window.localStorage.getItem(CLE_DOSSIERS_OUVERT) !== '0')
+  // Volet Dossiers : ouvert par défaut sur ordinateur (une colonne à gauche), fermé sur téléphone, où il
+  // s'empile au-dessus de la liste et la repoussait sous le pli (contrôle du 24/12/2026). Le choix fait est gardé.
+  const [dossiersOuvert, setDossiersOuvert] = useState(() => {
+    const garde = window.localStorage.getItem(CLE_DOSSIERS_OUVERT)
+    if (garde !== null) return garde !== '0'
+    return typeof window.matchMedia === 'function' ? window.matchMedia('(min-width: 1024px)').matches : true
+  })
   const [dossierChoisi, setDossierChoisi] = useState<MailDossier | null>(null)
   const [cleDossiers, setCleDossiers] = useState(0)
   // Étape 3 (écrire-boîte) : sélection de plusieurs mails pour « Déplacer vers… » ; vidée à chaque filtre.

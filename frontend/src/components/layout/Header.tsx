@@ -141,8 +141,9 @@ export default function Header({ onBurger, integre = false, theme }: { onBurger?
         </button>
         {/* Connecté : thème et disposition du menu sont dans le menu du compte (une barre sur une ligne). */}
         {!connecte && <><ThemeToggle integre={integre} /><DispositionToggle integre={integre} /></>}
-        {/* Bouton IA LOCAL / IA GECO : visible de tous, actionnable par l'admin ; à côté de « IA en pause » (même famille). */}
-        <BoutonIaDestination />
+        {/* Bouton IA LOCAL / IA GECO : visible de tous, actionnable par l'admin ; à côté de « IA en pause » (même famille).
+            Sous `sm`, il est dans le menu du compte : à 105 px, il faisait passer l'en-tête sur deux lignes (24/12/2026). */}
+        <div className="hidden sm:contents"><BoutonIaDestination /></div>
         {iaPause && (
           <button type="button" disabled={!voirServices}
             onClick={() => navigate('/settings')}
