@@ -36,13 +36,12 @@ describe('menu ↔ routes', () => {
 
   it('suit le menu cible : groupes et ordre', () => {
     const tout = { admin: true, bookstack: true, huggingface: true, pageAdmin: true }
-    expect(MENU.map(g => g.id)).toEqual(['creer', 'documents', 'communication', 'personnel', 'telechargements', 'integrations', 'administration'])
+    expect(MENU.map(g => g.id)).toEqual(['creer', 'documents', 'communication', 'personnel', 'integrations', 'administration'])
     const noms = (id: string) => entreesVisibles(MENU.find(g => g.id === id)!, tout).map(e => e.label)
     expect(noms('documents')).toEqual(['GED', 'Scans', 'REMARKABLE', 'PLAUD', 'Regroupements', 'Liens', 'Doublons', 'Rangement'])
     expect(noms('communication')).toEqual(['Mails', 'Agenda', 'Tâches', 'Contacts'])
     expect(noms('personnel')).toEqual(['Dossiers'])
-    expect(noms('telechargements')).toEqual(['Chercher un média — lycostorrent', 'Transferts — SeedMover'])
-    expect(noms('integrations')).toEqual(['Wiki', 'HuggingFace'])
+    expect(noms('integrations')).toEqual(['Wiki', 'HuggingFace', 'Chercher un média — lycostorrent', 'Téléchargements — SeedMover'])
     expect(noms('administration')).toEqual(['Administration', 'Journaux', 'Paramètres'])
   })
 
