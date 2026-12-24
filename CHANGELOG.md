@@ -6,6 +6,34 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.378.0] — 2026-12-24 — Mails : le brouillon de réponse est préparé, gardé dans Matothèque (traitement automatique, étape 4)
+
+### Ajouté
+- **En mode « Actif », Matothèque prépare seule le brouillon de réponse** d'un mail « à répondre » (Famille,
+  Prioritaire). La suite part dans un travail de fond : le mail est relu sur la boîte (lecture seule), l'IA LOCALE
+  rédige la réponse — **le même prompt que le bouton « ✨ Rédiger »**, au nom de la personne, sans consigne — et le
+  texte est **gardé dans Matothèque seulement** (décision A3) : rien n'est déposé dans le dossier Brouillons de la
+  boîte, rien n'est envoyé. Un test structurel garantit que ce chemin ne touche ni IMAP ni SMTP.
+- **La suite montre le brouillon** (« → brouillon de réponse prêt : « Bonjour, merci pour… » ») avec **Ouvrir** : la
+  fenêtre « Répondre » habituelle s'ouvre, texte pré-rempli et modifiable, bandeau « Brouillon préparé par Matothèque
+  (IA locale) le … au nom de … ». Vos deux clics restent les mêmes : « Créer le brouillon » (dans la boîte) ou
+  « Envoyer maintenant ».
+- **Dépassé** : si un mail plus récent du même expéditeur, sur le même objet, est arrivé depuis, la fenêtre le dit
+  (date et objet) — la réponse ne porte peut-être plus sur le dernier mot du fil.
+- **Oublier** (à la place d'« Annuler ») : le texte est retiré, le refus gardé sur la ligne ; rien à défaire sur la
+  boîte. Une suite encore prévue annulée = aucun brouillon ne sera préparé pour ce mail.
+- **Rien n'est préparé quand c'est douteux** : IA muette ou GECO, mail illisible ou parti → « à décider » avec le
+  motif ; statut posé à la main → ligne annulée ; une lettre d'info, une information ou une supervision n'a
+  **jamais** de brouillon.
+- `GET /api/mail/actions/{id}/brouillon` (texte, au nom de qui, quand, dépassé ou non).
+
+### Étapes applicatives
+- Rien à jouer en base (le brouillon vit dans la colonne `objet_lie` existante). Pour qu'un brouillon soit préparé :
+  mode « Actif » + la catégorie Famille et/ou Prioritaire cochée (Paramètres › Communication › Traitement
+  automatique des mails) et la boîte ouverte (Mes mails › Mes boîtes).
+
+---
+
 ## [v1.377.0] — 2026-12-23 — Mails : la tâche et le rendez-vous proposés sont créés, et refusables (traitement automatique, étape 3)
 
 ### Ajouté
