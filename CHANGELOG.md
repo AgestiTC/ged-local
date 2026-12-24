@@ -6,6 +6,35 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.384.0] — 2026-12-24 — Mails : corbeille et suppression définitive, à la main (plan « écrire dans la boîte », étape 4)
+
+### Ajouté
+- **« Supprimer »** sur un mail (volet de lecture) et sur une **sélection** : le mail part dans la **corbeille du serveur**
+  (celle du téléphone), comme tout client mail — décision B1. C'est un déplacement : journalisé dans la suite du mail
+  (« mettre à la corbeille → dossier « … » »), **« Restaurer »** le remet dans son dossier d'origine ; la corbeille devient
+  suivie, le mail y reste visible dans Matothèque.
+- **Vue Corbeille** (cliquer la corbeille dans l'arbre des dossiers) : « Restaurer » et **« Supprimer définitivement »**
+  sur un mail ou une sélection. Définitif = `\Deleted` + `EXPUNGE`, **irréversible**, donc confiné : seulement des mails
+  déjà dans la corbeille, confirmation simple pour un mail, **texte « SUPPRIMER » à taper dès deux mails**. Un mail mis à
+  la corbeille par le téléphone se restaure aussi (vers la réception).
+- **« Vider la corbeille… »** : tout, ou seulement les mails de plus de N jours (30 par défaut), **depuis le serveur**
+  (mails mis là par les autres appareils compris) ; texte « SUPPRIMER » toujours. La fenêtre liste la **trace** des
+  suppressions définitives des 30 derniers jours (quand, par qui, quel mail).
+- **Garde-fou** : un mail dont une **pièce jointe n'est pas rangée** dans la GED et qui n'y est **pas archivé** n'est jamais
+  supprimé définitivement — la sélection est refusée en le nommant (« Rangez la pièce jointe ou archivez le mail »), le
+  vidage le garde et le dit. Une suppression définitive ne s'annule pas (Matothèque le refuse) ; sa trace est purgée après
+  30 jours.
+- La corbeille est reconnue par l'attribut `\Trash` du serveur, et sinon par son **nom** (Trash, Corbeille, Deleted Items,
+  Éléments supprimés…) : les serveurs qui n'annoncent pas d'usage spécial (GreenMail, anciens Dovecot) ont quand même
+  une corbeille. Sans corbeille connue, rien ne se supprime : Matothèque dit de créer un dossier « Corbeille ».
+
+### Refusé, à dessein
+- Pas de « supprimer définitivement » depuis la réception : deux temps, toujours (corbeille d'abord).
+- Rien en automatique encore : les suites `supprimer` du traitement automatique (indésirables 7 j, lettres d'info
+  90 j, purge de la corbeille à 30 j) viennent à l'étape 5, à blanc d'abord.
+
+---
+
 ## [v1.383.0] — 2026-12-24 — Mails : déplacer un mail, gérer les dossiers du serveur (plan « écrire dans la boîte », étape 3)
 
 ### Ajouté

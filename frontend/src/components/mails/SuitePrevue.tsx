@@ -26,6 +26,7 @@ export function explicationAnnuler(s: MailSuiteAction): string {
   if (s.action === 'proposer_rdv') return 'Supprime le rendez-vous proposé, de votre agenda et du téléphone. Le refus est gardé : il ne sera pas recréé.'
   if (s.action === 'preparer_reponse') return 'Oublie le brouillon préparé dans Matothèque. Rien n\'avait été écrit dans la boîte ni envoyé ; il ne sera pas refait.'
   if (s.action === 'classer_dossier') return 'Remet le mail dans son dossier d\'origine, sur le serveur.'
+  if (s.action === 'supprimer') return 'Sort le mail de la corbeille du serveur et le remet dans son dossier d\'origine.'
   return 'Annule cette suite.'
 }
 
@@ -39,6 +40,7 @@ export function explicationFaire(s: MailSuiteAction): string {
 
 /** « Refuser » pour un objet proposé (tâche, RDV), « Oublier » pour un brouillon, « Annuler » pour le reste. */
 export function libelleAnnuler(s: MailSuiteAction): string {
+  if (s.action === 'supprimer') return 'Restaurer'
   if (s.action === 'creer_tache' || s.action === 'proposer_rdv') return 'Refuser'
   if (s.action === 'preparer_reponse') return 'Oublier'
   return 'Annuler'
@@ -91,7 +93,7 @@ export default function SuitePrevue({ m, mode, onAnnuler, onOuvrirBrouillon, onF
               {s.confiance != null && s.etat === 'a_decider' && (
                 <span className="text-[11px] text-violet-700" title="Confiance du tri ou de la proposition">confiance {Math.round(s.confiance * 100)} %</span>
               )}
-              {s.action === 'classer_dossier' && s.cible && <span className="text-violet-900">→ dossier « {s.cible} »</span>}
+              {(s.action === 'classer_dossier' || s.action === 'supprimer') && s.cible && <span className="text-violet-900">→ dossier « {s.cible} »</span>}
               {s.etat === 'faite' && s.faite_le && <span className="text-[11px] text-violet-700">le {dateCourte(s.faite_le)}</span>}
               {s.etat === 'faite' && s.objet && (
                 <span className="text-violet-900" title="Créé par Matothèque, marqué « proposé » dans l’agenda / les tâches">→ {resumeObjet(s.objet)}</span>
@@ -108,7 +110,7 @@ export default function SuitePrevue({ m, mode, onAnnuler, onOuvrirBrouillon, onF
                   <PenLine size={11} /> Ouvrir
                 </button>
               )}
-              {s.etat === 'faite' && onAnnuler && (
+              {s.etat === 'faite' && onAnnuler && s.action !== 'supprimer_definitivement' && (
                 <button type="button" onClick={() => onAnnuler(s)} title={explicationAnnuler(s)}
                   className="inline-flex items-center gap-1 text-[11px] text-violet-800 underline underline-offset-2 hover:text-violet-950">
                   <Undo2 size={11} /> {libelleAnnuler(s)}

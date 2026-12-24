@@ -31,7 +31,7 @@ from services.mail.epinglage import ouvrir_imap
 from services.mail import connexion
 from services.mail import oauth_microsoft as msoauth
 from services.mail import dossiers as dossiers_imap
-from services.mail import indesirables, structure, traitement, tri
+from services.mail import corbeille, indesirables, structure, traitement, tri
 
 log = get_logger(__name__)
 
@@ -305,6 +305,7 @@ async def relever(compte_id) -> dict:
         stats["dossiers"] = await dossiers_imap.synchroniser(db, c, r.get("liste") or [], r.get("spam_nom") or c.spam_dossier)
         stats["suivis"] = await _appliquer_suivis(db, MailMessage, c, r.get("dossiers") or {}, listes)
         await db.execute(delete(MailMessage).where(MailMessage.compte_id == c.id, MailMessage.dossier.like("%\x1fperdu")))
+        stats["traces_purgees"] = await corbeille.purger_traces(db, c.id)     # étape 4 : trace gardée 30 jours
         stats["classes"] = await rattraper_classement(db, MailMessage, c.id)
         stats["indesirables_rejuges"] = await rattraper_indesirables(db, MailMessage, c.id, listes)
         await db.flush()
