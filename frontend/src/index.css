@@ -33,6 +33,17 @@
     button:has(> svg + .hidden:last-child) { justify-content: center; } /* libellé masqué sur petit écran */
     input:is([type="checkbox"], [type="radio"]) { width: 1.25rem; height: 1.25rem; flex-shrink: 0; }
     label:has(> input:is([type="checkbox"], [type="radio"])) { min-height: 2.5rem; align-items: center; }
+    /* Contrôle du 23/12/2026 sur téléphone : ce qui restait trop petit au doigt.
+       Case hors d'une étiquette (ligne d'un arbre, d'un historique) : 24 px, le minimum tactile ;
+       dans une étiquette, c'est l'étiquette (40 px) qui reçoit le doigt. */
+    input:is([type="checkbox"], [type="radio"]):not(label > *) { width: 1.5rem; height: 1.5rem; }
+    /* Curseur (seuil des doublons) : toute la hauteur de la boîte déplace le bouton. */
+    input[type="range"] { height: 2.5rem; }
+    /* Lien texte (« Comment ça marche ? », « Paramètres »…) : 16 px de haut, impossible à viser. La zone touchée
+       déborde de 8 px autour, sans rien changer à l'écran : 32 px, et pas 40, pour ne pas mordre sur le lien
+       voisin d'une liste. Les liens-boutons (« rounded ») ont déjà leur hauteur plus haut. */
+    a[href]:not([class*="rounded"]) { position: relative; }
+    a[href]:not([class*="rounded"])::after { content: ''; position: absolute; inset: -0.5rem -0.25rem; }
   }
 }
 
@@ -230,4 +241,14 @@
   .dark .entete-integree .bouton-integre svg,
   .dark .entete-integree .bouton-integre [class*="text-gray-"] { color: #fff; }
   .dark .entete-integree .ia-integree { background-color: rgb(255 255 255 / .15); border-color: rgb(255 255 255 / .6); }
+}
+
+/* ─── Lisible au doigt (contrôle du 23/12/2026) ──────────────────────────────
+   Les textes dessinés pour un écran d'ordinateur (8 à 11 px : légendes, compteurs, mentions) passent à 12 px
+   sur téléphone. Hors des couches Tailwind, donc après les utilitaires, qu'une règle de même spécificité
+   battrait sinon à l'ordre. Les pastilles rondes de compteur (16 px de haut) gardent leur taille. */
+@media (max-width: 767px), (pointer: coarse) and (max-width: 1023px) {
+  html :is(.text-\[8px\], .text-\[9px\], .text-\[10px\], .text-\[10\.5px\], .text-\[11px\]):not(.rounded-full) {
+    font-size: 0.75rem;
+  }
 }
