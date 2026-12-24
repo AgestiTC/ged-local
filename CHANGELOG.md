@@ -6,6 +6,39 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.381.0] — 2026-12-24 — Mails : « Archiver dans la GED » (plan « écrire dans la boîte », étape 2)
+
+### Ajouté
+- **« Archiver dans la GED » sur un mail** (volet de lecture de Mes mails) : le mail d'origine (`.eml`, tel que le
+  serveur le garde) est relu sur la boîte, examiné par l'antivirus, écrit sur le NAS puis indexé comme n'importe quel
+  document — il se retrouve par une recherche sur un mot du message, avec les étiquettes « mail archivé » et sa
+  catégorie. **Rien n'est écrit ni effacé dans la boîte.** Dossier proposé (décision B7) : **à côté des pièces jointes
+  déjà rangées** de ce mail, sinon `Mails/‹Catégorie›/‹Année›` sous la **racine d'archivage** (nouveau réglage,
+  Paramètres › Communication › Traitement automatique des mails) ; sans l'un ni l'autre, le dossier se choisit parmi les
+  profils de rangement, comme pour une pièce jointe. Nom proposé `AAAA-MM-JJ_‹expéditeur›_‹objet›.eml`, modifiable.
+  Tâche de fond `mail_archiver` ; état sous le mail (en cours, archivé → « Voir la fiche », erreur avec le motif) et
+  icône dans la liste.
+- **Deux fois = un seul fichier** : un mail déjà archivé ne l'est pas une seconde fois (409) ; un contenu identique déjà
+  dans la GED est seulement lié, sans écriture.
+- **« Annuler l'archivage »** : le fichier part en quarantaine `DOUBLON-MATOTEQUE` à côté de son dossier (journalisé
+  dans `reorg_moves`), la fiche est retirée ; un fichier seulement lié est délié. On peut ré-archiver ensuite.
+- **La fiche GED renvoie au mail** : « Mail archivé de … le … — « objet » · voir le mail » (à la seule personne dont
+  c'est la boîte), à côté des pièces jointes reçues par mail.
+- Formats : **`.eml`** ajouté aux extensions indexées (watcher, sources) — Tika lit le `message/rfc822`.
+
+### Technique
+- Table `mail_archives` (créée au démarrage), routes `GET /api/mail/messages/{mid}/archivage`,
+  `POST /api/mail/messages/{mid}/archiver`, `POST /api/mail/archives/{aid}/annuler` ; réglage `mail_archive_racine`
+  (validé : `smb://hote/partage/…` ou dossier local sous la racine documents).
+- Écarts assumés par rapport au plan : l'état d'archivage vit dans `mail_archives` (pas un `MailLien` « document ») ;
+  le bouton porte sur **un** mail (la sélection viendra avec les gestes en lot de l'étape 3).
+
+### Étapes applicatives
+- Pour que « Archiver » propose un dossier à un mail sans pièce jointe rangée : **Paramètres › Communication ›
+  Traitement automatique des mails › Racine d'archivage** (ex. `smb://nas/Documents/Archives`). Facultatif.
+
+---
+
 ## [v1.380.1] — 2026-12-24 — Menu : « Téléchargements » revient sous Intégrations
 
 ### Modifié
