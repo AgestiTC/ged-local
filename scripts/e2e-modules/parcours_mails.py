@@ -254,4 +254,55 @@ r = http.patch(f"/api/mail/dossiers/{par_nom['Factures']['id']}", json={"suivi":
 ok(r.status_code == 200 and r.json()["dossier"]["nb"] == 0, "décoché : ses mails quittent Matothèque", r.text[:200])
 ok(len(messages("e2e", "Factures")) == 1, "serveur : le mail est toujours dans Factures (rien n'est écrit sur la boîte)")
 
+# ─── 8. Écrire dans la boîte : déplacer un mail, gérer les dossiers (plan mails-ecrire-boite, étape 3) ───
+def message_ids(dossier: str) -> set[str]:
+    return {m["Message-ID"] for m in messages("e2e", dossier)}
+
+
+ok(message_ids("INBOX") == {"<facture-e2e@mato.test>"}, "serveur, avant : la facture est dans la réception")
+r = http.post("/api/mail/messages/deplacer", json={"ids": [mail["id"]], "dossier_id": par_nom["Factures"]["id"]})
+ok(r.status_code == 200 and r.json()["deplaces"] == 1, "« Déplacer vers Factures » : fait", r.text[:300])
+ok(r.json()["dossier"]["suivi"] is True, "le dossier cible devient suivi (B5)", r.json()["dossier"])
+suite = r.json()["actions"][0]
+ok(suite["action"] == "classer_dossier" and suite["etat"] == "faite" and suite["mode"] == "manuel",
+   "journalisé : classer_dossier, faite, manuel", suite)
+ok(message_ids("INBOX") == set() and "<facture-e2e@mato.test>" in message_ids("Factures"),
+   "serveur : le mail est passé de la réception à Factures, même Message-ID")
+dans_factures = http.get("/api/mail/messages", params={"dossier": par_nom["Factures"]["id"]}).json()["messages"]
+ok(any(m["id"] == mail["id"] for m in dans_factures), "le cache suit (même ligne, nouveau dossier) grâce à COPYUID",
+   [(m["objet"], m["id"] == mail["id"]) for m in dans_factures])
+ok(http.get("/api/mail/messages", params={"compte_id": cid}).json()["total"] == 0, "la vue principale ne le montre plus")
+r = http.post(f"/api/mail/actions/{suite['id']}/annuler")
+ok(r.status_code == 200 and r.json()["etat"] == "annulee", "Annuler le classement", r.text[:300])
+ok(message_ids("INBOX") == {"<facture-e2e@mato.test>"} and "<facture-e2e@mato.test>" not in message_ids("Factures"),
+   "serveur : le mail est revenu dans la réception, même Message-ID")
+principale = http.get("/api/mail/messages", params={"compte_id": cid}).json()["messages"]
+ok([m["id"] for m in principale] == [mail["id"]], "la vue principale le montre à nouveau, même ligne", [m["objet"] for m in principale])
+ok(http.post(f"/api/mail/actions/{suite['id']}/annuler").status_code == 409, "annuler deux fois : refusé")
+# Une relève après l'aller-retour ne double rien (le mail a changé d'UID, sa ligne est déjà en cache).
+r = http.post(f"/api/mail/comptes/{cid}/relever")
+job_fini(r.json()["job_id"])
+ok(http.get("/api/mail/messages", params={"compte_id": cid}).json()["total"] == 1, "après relève : toujours un seul mail dans la réception")
+ok([m["objet"] for m in http.get("/api/mail/messages", params={"dossier": par_nom["Factures"]["id"]}).json()["messages"]] == ["Facture classée"],
+   "après relève : Factures (suivi) ne contient que sa facture classée")
+# Dossiers : créer un sous-dossier (nom accentué → UTF-7 modifié sur le serveur), renommer, supprimer.
+r = http.post("/api/mail/dossiers", json={"compte_id": cid, "libelle": "Devis", "parent_id": par_nom["Factures"]["id"]})
+ok(r.status_code == 201 and r.json()["dossier"]["nom"] == f"Factures{DELIM}Devis", "sous-dossier créé", r.text[:300])
+devis = r.json()["dossier"]
+_t, lignes_list = imap("e2e").list()
+ok(any(f'"Factures{DELIM}Devis"'.encode() in (ligne or b"") for ligne in lignes_list), "serveur : le sous-dossier existe", lignes_list)
+r = http.patch(f"/api/mail/dossiers/{devis['id']}", json={"libelle": "Devis signés"})
+ok(r.status_code == 200 and r.json()["dossier"]["nom"] == f"Factures{DELIM}Devis sign&AOk-s"
+   and r.json()["dossier"]["libelle"] == "Devis signés", "renommé, accent en UTF-7 modifié", r.text[:300])
+_t, lignes_list = imap("e2e").list()
+ok(any(f'"Factures{DELIM}Devis sign&AOk-s"'.encode() in (ligne or b"") for ligne in lignes_list), "serveur : renommé", lignes_list)
+ok(http.patch(f"/api/mail/dossiers/{par_nom['INBOX']['id']}", json={"libelle": "Boîte"}).status_code == 400, "la réception ne se renomme pas")
+ok(http.delete(f"/api/mail/dossiers/{par_nom['Factures']['id']}").status_code == 409, "un dossier non vide ne se supprime pas")
+ok(http.delete(f"/api/mail/dossiers/{par_nom['INBOX']['id']}").status_code == 400, "la réception ne se supprime pas")
+r = http.delete(f"/api/mail/dossiers/{devis['id']}")
+ok(r.status_code == 200, "le sous-dossier vide est supprimé", r.text[:300])
+_t, lignes_list = imap("e2e").list()
+ok(not any(b"Devis" in (ligne or b"") for ligne in lignes_list), "serveur : le sous-dossier n'existe plus", lignes_list)
+ok(len(messages("e2e", "Factures")) == 1 and len(messages("e2e", "INBOX")) == 1, "serveur, à la fin : rien d'autre n'a bougé")
+
 print(f"MAILS : {compteur} contrôles verts.")

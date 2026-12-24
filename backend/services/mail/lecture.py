@@ -107,9 +107,13 @@ def analyser_message(brut: bytes) -> dict:
 
 
 def dossier_imap(compte, message) -> str:
-    """Nom, sur le serveur, du dossier d'un mail du cache : la réception, ou le dossier Spam relevé (M1b)."""
-    if getattr(message, "dossier", "INBOX") == "INBOX":
+    """Nom, sur le serveur, du dossier d'un mail du cache : la réception, le dossier Spam relevé (M1b), ou un
+    dossier suivi (plan mails-ecrire-boite, étape 1 : son nom serveur, tel quel)."""
+    dossier = getattr(message, "dossier", "INBOX") or "INBOX"
+    if dossier == "INBOX":
         return "INBOX"
+    if dossier != "Spam":
+        return dossier
     if not getattr(compte, "spam_dossier", None):
         raise ErreurLecture("Le dossier Spam de cette boîte n'est plus connu : relevez-la, puis rouvrez le mail.")
     return compte.spam_dossier

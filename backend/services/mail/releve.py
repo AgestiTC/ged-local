@@ -304,6 +304,7 @@ async def relever(compte_id) -> dict:
         # sous son nom serveur — les lots IA et les suites prévues ne regardent que la réception et le Spam.
         stats["dossiers"] = await dossiers_imap.synchroniser(db, c, r.get("liste") or [], r.get("spam_nom") or c.spam_dossier)
         stats["suivis"] = await _appliquer_suivis(db, MailMessage, c, r.get("dossiers") or {}, listes)
+        await db.execute(delete(MailMessage).where(MailMessage.compte_id == c.id, MailMessage.dossier.like("%\x1fperdu")))
         stats["classes"] = await rattraper_classement(db, MailMessage, c.id)
         stats["indesirables_rejuges"] = await rattraper_indesirables(db, MailMessage, c.id, listes)
         await db.flush()
@@ -384,7 +385,13 @@ async def _appliquer(db, MailMessage, compte_id, dossier: str, r: dict, dernier_
     if r["reconstruire"]:
         await db.execute(delete(MailMessage).where(*du_dossier))
     nouveaux_uids = {e["uid"] for e in r["nouveaux"]}
+    # Déjà en cache sous cet UID (mail déplacé ici par l'étape 3, ligne suivie grâce à COPYUID) : pas de doublon.
+    deja = {uid for (uid,) in (await db.execute(select(MailMessage.uid).where(
+        *du_dossier, MailMessage.uidvalidity == r["uidvalidity"], MailMessage.uid.in_(list(nouveaux_uids))))).all()} \
+        if nouveaux_uids and not r["reconstruire"] else set()
     for e in r["nouveaux"]:
+        if e["uid"] in deja:
+            continue
         champs = analyser_entetes(e["entetes"] or b"")
         pieces = structure.pieces_jointes(e.get("structure"))
         if pieces is not None:      # structure lue : elle fait foi (images intégrées et signatures écartées)
@@ -405,7 +412,7 @@ async def _appliquer(db, MailMessage, compte_id, dossier: str, r: dict, dernier_
     if retires:
         await db.execute(delete(MailMessage).where(MailMessage.id.in_(retires)))
     base = 0 if r["reconstruire"] else (dernier_connu or 0)
-    return {"nouveaux": len(r["nouveaux"]), "fenetre": len(r["fenetre"]), "retires": len(retires),
+    return {"nouveaux": len(r["nouveaux"]) - len(deja), "fenetre": len(r["fenetre"]), "retires": len(retires),
             "dernier_uid": max([base, *nouveaux_uids])}
 
 

@@ -6,6 +6,36 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.383.0] — 2026-12-24 — Mails : déplacer un mail, gérer les dossiers du serveur (plan « écrire dans la boîte », étape 3)
+
+### Ajouté
+- **« Déplacer vers… »** dans le volet de lecture d'un mail, et pour **une sélection** (nouvelles cases dans la liste,
+  bandeau « N sélectionnés ») : le mail change de dossier **sur le serveur** (le téléphone et les autres appareils le
+  voient là), avec `UID MOVE` quand le serveur le sait, sinon copie puis suppression. Le dossier d'arrivée **devient
+  suivi** (décision B5) : le mail reste visible dans Matothèque, sous son nouveau dossier, avec son statut, sa catégorie,
+  ses pièces et ses suites (la ligne est gardée grâce à `COPYUID`).
+- Le déplacement est **journalisé dans la suite du mail** (« classer dans un dossier → dossier « … » », mode manuel) et
+  **« Annuler » le remet d'où il venait**, sur le serveur, avec le même `Message-ID`. Refusé si le mail a de nouveau
+  bougé, si le dossier d'origine n'existe plus ou si le dossier a changé côté serveur (relever, puis recommencer).
+- **Gestion des dossiers** dans le volet « Dossiers » : menu « ⋯ » d'un dossier — *Nouveau sous-dossier…* (avec le
+  séparateur du serveur), *Renommer…* (jamais un dossier à usage spécial : réception, corbeille, indésirables,
+  envoyés, brouillons, archives ; le cache et les sous-dossiers suivent), *Supprimer* (un dossier **vide** seulement :
+  ni mails ni sous-dossiers, vérifié aussi sur le serveur) ; « Nouveau dossier » à la racine de chaque boîte. Les noms
+  accentués sont écrits en UTF-7 modifié, comme le veut IMAP.
+
+### Corrigé
+- Ouvrir un mail d'un **dossier suivi** le relisait dans le dossier Spam (lecture impossible) : le dossier serveur est
+  maintenant le bon.
+- Une relève après un déplacement **ne double plus** le mail déplacé : un UID déjà en cache n'est pas réinséré.
+
+### Technique
+- `services/mail/deplacement.py` (déplacer, défaire, `COPYUID`, groupes par dossier et UIDVALIDITY), gestion des
+  dossiers dans `services/mail/dossiers.py` (`creer`, `renommer`, `supprimer`, `encoder_utf7`, `valider_libelle`) ;
+  routes `POST /api/mail/messages/deplacer`, `POST /api/mail/dossiers`, `PATCH /api/mail/dossiers/{did}` (`libelle`),
+  `DELETE /api/mail/dossiers/{did}` ; action `classer_dossier` dans `mail_actions`, annulée par la route des suites.
+  Un mail déplacé sans `COPYUID` est mis hors de toute vue et purgé à la relève (le dossier cible le retrouve). Banc de
+  bout en bout (GreenMail) : déplacer, annuler, relève sans doublon, créer / renommer / supprimer.
+
 ## [v1.382.0] — 2026-12-24 — Mails : les dossiers du serveur, en lecture (plan « écrire dans la boîte », étape 1)
 
 ### Ajouté

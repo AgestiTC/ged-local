@@ -10,18 +10,21 @@ décochables), plus ceux que la personne coche. Un dossier suivi a son propre su
 dernier UID) ; ses mails entrent dans le cache sous `mail_messages.dossier = <nom serveur>`. La réception reste
 `INBOX` et le dossier des indésirables reste `Spam` (nom logique) : rien ne change pour l'existant.
 
-Rien n'est écrit sur le serveur ici (déplacer / créer / renommer : étape 3).
+Étape 3 : créer, renommer, supprimer un dossier (`CREATE` / `RENAME` / `DELETE`, un dossier VIDE seulement ; jamais
+un dossier à usage spécial) — le déplacement des mails est dans `deplacement.py`.
 """
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import re
 from datetime import datetime, timezone
 
-from sqlalchemy import delete, func, select, text
+from sqlalchemy import delete, func, select, text, update
 
 from logger import get_logger
+from services.mail import connexion
 
 log = get_logger(__name__)
 
@@ -249,3 +252,165 @@ async def enfiler_releve(db, compte) -> bool:
         return False
     await job_worker.enqueue(db, "mail_releve", {"compte_id": str(compte.id), "cible": compte.libelle})
     return True
+
+
+# ─── Gestion des dossiers (étape 3) : écriture sur le serveur ─────────────────────────
+
+LIBELLE_MAX = 100
+
+
+class ErreurDossier(Exception):
+    """Motif lisible : nom refusé, dossier à usage spécial, non vide, serveur qui refuse."""
+
+
+def encoder_utf7(texte: str) -> str:
+    """Texte → UTF-7 modifié (RFC 3501 §5.1.3) pour nommer un dossier : `Reçu & vu` → `Re&AOc-u &- vu`. PURE."""
+    out: list[str] = []
+    tampon: list[str] = []
+
+    def vider() -> None:
+        if tampon:
+            b = base64.b64encode("".join(tampon).encode("utf-16-be")).decode().rstrip("=").replace("/", ",")
+            out.append(f"&{b}-")
+            tampon.clear()
+    for ch in texte:
+        if 0x20 <= ord(ch) <= 0x7E:
+            vider()
+            out.append("&-" if ch == "&" else ch)
+        else:
+            tampon.append(ch)
+    vider()
+    return "".join(out)
+
+
+def valider_libelle(libelle: str | None, delimiteur: str | None) -> str:
+    """Le nom lisible d'un dossier à créer ou renommer : non vide, borné, sans le délimiteur ni caractère interdit."""
+    lib = (libelle or "").strip()
+    if not lib:
+        raise ValueError("Donnez un nom au dossier.")
+    if len(lib) > LIBELLE_MAX:
+        raise ValueError(f"Nom trop long ({LIBELLE_MAX} caractères au plus).")
+    if delimiteur and delimiteur in lib:
+        raise ValueError(f"Le nom ne peut pas contenir « {delimiteur} » : c'est le séparateur des sous-dossiers.")
+    if any(ord(c) < 32 or c in '"\\%*' for c in lib) or lib in (".", ".."):
+        raise ValueError("Le nom contient un caractère interdit.")
+    return lib
+
+
+def _gestion_sync(imap: tuple, verifier: bool, identifiant: str, secret: str, geste: str, nom: str,
+                  nouveau: str | None = None) -> list:
+    """CREATE / RENAME / DELETE sur le serveur, puis LIST (l'arbre à jour). DELETE : le dossier doit être vide."""
+    from services.mail.releve import _connecter, _quoter
+    m = _connecter(*imap, verifier, identifiant, secret)
+    try:
+        if geste == "creer":
+            typ, rep = m.create(_quoter(nom))
+        elif geste == "renommer":
+            typ, rep = m.rename(_quoter(nom), _quoter(nouveau or ""))
+        else:
+            typ, rep = m.select(_quoter(nom), readonly=True)
+            if typ == "OK":
+                if int((rep or [b"0"])[0] or 0) > 0:
+                    raise ErreurDossier("Ce dossier n'est pas vide sur le serveur : déplacez ses mails d'abord.")
+                m.close()
+            typ, rep = m.delete(_quoter(nom))
+        if typ != "OK":
+            raise ErreurDossier(f"Le serveur refuse : {((rep or [b''])[0] or b'').decode('utf-8', 'replace')}")
+        return m.list('""', "*")[1] or []
+    finally:
+        try:
+            m.logout()
+        except Exception:  # noqa: BLE001
+            pass
+
+
+async def _gerer(db, compte, geste: str, nom: str, nouveau: str | None = None) -> list:
+    from services.mail.releve import secret_de
+    secret = await secret_de(db, compte)
+    try:
+        return await asyncio.to_thread(_gestion_sync, (compte.imap_hote, compte.imap_port, compte.imap_chiffrement),
+                                       compte.imap_verifier_tls, compte.identifiant, secret, geste, nom, nouveau)
+    except (ErreurDossier, connexion.ErreurConnexion):
+        raise
+    except Exception as e:  # noqa: BLE001
+        raise ErreurDossier(connexion.traduire(e, "IMAP")) from e
+
+
+async def _delimiteur(db, compte) -> str | None:
+    from models.mail import MailDossier
+    return (await db.execute(select(MailDossier.delimiteur).where(
+        MailDossier.compte_id == compte.id, MailDossier.delimiteur.is_not(None)).limit(1))).scalar_one_or_none()
+
+
+async def _par_nom(db, compte, nom: str):
+    from models.mail import MailDossier
+    return (await db.execute(select(MailDossier).where(MailDossier.compte_id == compte.id,
+                                                       MailDossier.nom == nom))).scalar_one_or_none()
+
+
+async def creer(db, compte, libelle: str, parent=None):
+    """Crée un dossier (sous `parent` s'il est donné, avec le délimiteur du serveur) et rend sa ligne."""
+    delim = parent.delimiteur if parent is not None else await _delimiteur(db, compte)
+    lib = valider_libelle(libelle, delim)
+    if parent is not None and not delim:
+        raise ErreurDossier("Ce serveur n'annonce pas de séparateur : pas de sous-dossier possible.")
+    nom = f"{parent.nom}{delim}{encoder_utf7(lib)}" if parent is not None else encoder_utf7(lib)
+    if await _par_nom(db, compte, nom) is not None:
+        raise ErreurDossier("Un dossier porte déjà ce nom.")
+    lignes = await _gerer(db, compte, "creer", nom)
+    await synchroniser(db, compte, analyser_liste(lignes), getattr(compte, "spam_dossier", None))
+    d = await _par_nom(db, compte, nom)
+    if d is None:
+        raise ErreurDossier("Dossier créé, mais le serveur ne le liste pas encore : relevez la boîte.")
+    log.info("Dossier mail créé", compte=str(compte.id), dossier=nom)
+    return d
+
+
+async def renommer(db, compte, d, libelle: str):
+    """Renomme `d` (même parent) ; le cache suit, sous-dossiers compris. Jamais un dossier à usage spécial."""
+    from models.mail import MailDossier, MailMessage
+    if d.usage is not None:
+        raise ErreurDossier("Un dossier à usage spécial (réception, corbeille, indésirables, envoyés, brouillons, archives) ne se renomme pas.")
+    lib = valider_libelle(libelle, d.delimiteur)
+    nouveau = (f"{d.parent_nom}{d.delimiteur}" if d.parent_nom and d.delimiteur else "") + encoder_utf7(lib)
+    if nouveau == d.nom:
+        return d
+    if await _par_nom(db, compte, nouveau) is not None:
+        raise ErreurDossier("Un dossier porte déjà ce nom.")
+    lignes = await _gerer(db, compte, "renommer", d.nom, nouveau)
+    ancien = d.nom
+    prefixe = ancien + (d.delimiteur or "\x00")
+    rows = (await db.execute(select(MailDossier).where(MailDossier.compte_id == compte.id))).scalars().all()
+    for r in rows:
+        if r.nom == ancien or r.nom.startswith(prefixe):
+            apres = nouveau + r.nom[len(ancien):]
+            await db.execute(update(MailMessage).where(MailMessage.compte_id == compte.id,
+                                                       MailMessage.dossier == r.nom).values(dossier=apres))
+            r.nom = apres
+            if r.parent_nom and (r.parent_nom == ancien or r.parent_nom.startswith(prefixe)):
+                r.parent_nom = nouveau + r.parent_nom[len(ancien):]
+    await db.flush()
+    await synchroniser(db, compte, analyser_liste(lignes), getattr(compte, "spam_dossier", None))
+    log.info("Dossier mail renommé", compte=str(compte.id), de=ancien, vers=nouveau)
+    return d
+
+
+async def supprimer(db, compte, d) -> None:
+    """Supprime un dossier VIDE (ni mails en cache ou sur le serveur, ni sous-dossiers) ; jamais un usage spécial."""
+    from models.mail import MailDossier, MailMessage
+    if d.usage is not None:
+        raise ErreurDossier("Un dossier à usage spécial (réception, corbeille, indésirables, envoyés, brouillons, archives) ne se supprime pas.")
+    enfants = (await db.execute(select(func.count()).select_from(MailDossier).where(
+        MailDossier.compte_id == compte.id, MailDossier.parent_nom == d.nom))).scalar() or 0
+    if enfants:
+        raise ErreurDossier("Ce dossier contient des sous-dossiers : supprimez-les d'abord.")
+    nb = (await db.execute(select(func.count()).select_from(MailMessage).where(
+        MailMessage.compte_id == compte.id, MailMessage.dossier == nom_cache(d)))).scalar() or 0
+    if nb:
+        raise ErreurDossier(f"Ce dossier n'est pas vide ({nb} mail{'s' if nb > 1 else ''}) : déplacez-les d'abord.")
+    lignes = await _gerer(db, compte, "supprimer", d.nom)
+    await synchroniser(db, compte, analyser_liste(lignes), getattr(compte, "spam_dossier", None))
+    if await _par_nom(db, compte, d.nom) is not None:
+        await db.delete(await _par_nom(db, compte, d.nom))
+        await db.flush()
+    log.info("Dossier mail supprimé", compte=str(compte.id), dossier=d.nom)

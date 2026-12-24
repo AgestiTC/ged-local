@@ -2,15 +2,17 @@
  * Dossiers du serveur (plan mails-ecrire-boite, étape 1) : l'arbre de chaque boîte tel que `LIST` le donne, relu à
  * chaque relève. Un clic filtre la liste sur un dossier ; la case « suivre » (décision B5) relève ses mails à la
  * prochaine relève, qui part aussitôt ; décocher retire ses mails de Matothèque (jamais du serveur). La réception et
- * le Spam sont toujours relevés. Rien n'est écrit sur le serveur ici (déplacer, créer, renommer : étape 3).
+ * le Spam sont toujours relevés. Étape 3 : le menu « ⋯ » d'un dossier crée un sous-dossier, renomme (jamais un dossier
+ * à usage spécial) ou supprime (vide seulement) — sur le serveur ; « Nouveau dossier » par boîte.
  */
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { clsx } from 'clsx'
 import {
-  Archive, ChevronDown, ChevronRight, FileEdit, Folder, Inbox, Loader2, Mail, Send, ShieldAlert, Star, Trash2, X,
+  Archive, ChevronDown, ChevronRight, FileEdit, Folder, FolderPlus, Inbox, Loader2, Mail, MoreHorizontal, Pencil, Send, ShieldAlert,
+  Star, Trash2, X,
 } from 'lucide-react'
 import { extractApiError, mailApi, type MailDossier } from '../../api'
-import { confirmerTexte } from '../common/Confirmation'
+import { confirmerTexte, saisirTexte } from '../common/Confirmation'
 import { useToast } from '../common/Toast'
 
 export const CLE_DOSSIERS_OUVERT = 'mats.mails.dossiersOuvert'
@@ -58,6 +60,9 @@ export default function DossiersMails({ compteId, boites, choisi, onChoisir, onC
   const [dossiers, setDossiers] = useState<MailDossier[] | null>(null)
   const [replies, setReplies] = useState<Set<string>>(() => new Set())
   const [enCours, setEnCours] = useState<string | null>(null)
+  // Étape 3 : le menu « ⋯ » ouvert (id du dossier), et le geste en cours sur le serveur.
+  const [menu, setMenu] = useState<string | null>(null)
+  const [geste, setGeste] = useState(false)
 
   const charger = useCallback(() => mailApi.dossiers(compteId || undefined).then(setDossiers).catch(() => setDossiers([])), [compteId])
   useEffect(() => { void charger() }, [charger, cle])
@@ -95,6 +100,50 @@ export default function DossiersMails({ compteId, boites, choisi, onChoisir, onC
 
   const basculerRepli = (nom: string) => setReplies(s => { const n = new Set(s); if (n.has(nom)) n.delete(nom); else n.add(nom); return n })
 
+  // ─── Étape 3 : créer / renommer / supprimer, sur le serveur ─────────────────────────
+  const agir = async (travail: () => Promise<string>) => {
+    setGeste(true)
+    setMenu(null)
+    try {
+      toast.success(await travail())
+      await charger()
+      onChange?.()
+    } catch (e) {
+      toast.error(extractApiError(e))
+    } finally {
+      setGeste(false)
+    }
+  }
+  const creer = async (compteId: string, parent?: MailDossier) => {
+    setMenu(null)
+    const libelle = await saisirTexte(parent ? `Nom du sous-dossier de « ${parent.chemin} » :` : 'Nom du nouveau dossier :')
+    if (libelle === null || !libelle.trim()) return
+    await agir(async () => {
+      const d = await mailApi.creerDossier({ compte_id: compteId, libelle: libelle.trim(), parent_id: parent?.id })
+      return `Dossier « ${d.chemin} » créé sur le serveur.`
+    })
+  }
+  const renommer = async (d: MailDossier) => {
+    setMenu(null)
+    const libelle = await saisirTexte(`Nouveau nom de « ${d.chemin} » :`, d.libelle)
+    if (libelle === null || !libelle.trim() || libelle.trim() === d.libelle) return
+    await agir(async () => {
+      const r = await mailApi.renommerDossier(d.id, libelle.trim())
+      if (choisi?.id === d.id) onChoisir(r)
+      return `Dossier renommé « ${r.chemin} ».`
+    })
+  }
+  const supprimer = async (d: MailDossier) => {
+    setMenu(null)
+    const ok = await confirmerTexte(`Supprimer le dossier « ${d.chemin} » du serveur ? Seul un dossier vide peut l’être.`, 'Supprimer', 'Garder')
+    if (!ok) return
+    await agir(async () => {
+      await mailApi.supprimerDossier(d.id)
+      if (choisi?.id === d.id) onChoisir(null)
+      return `Dossier « ${d.chemin} » supprimé.`
+    })
+  }
+
   const ligne = (n: Noeud, niveau: number): ReactNode => {
     const d = n.d
     const Icone = ICONES[d.usage ?? ''] ?? Folder
@@ -129,7 +178,32 @@ export default function DossiersMails({ compteId, boites, choisi, onChoisir, onC
                 className="h-3.5 w-3.5 accent-blue-600" />
             )
           )}
+          <button type="button" onClick={() => setMenu(menu === d.id ? null : d.id)} disabled={geste}
+            aria-label={`Gérer ${d.chemin}`} aria-expanded={menu === d.id} title="Nouveau sous-dossier, renommer, supprimer"
+            className={clsx('p-0.5 text-gray-400 hover:text-gray-700', menu === d.id ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 focus:opacity-100')}>
+            <MoreHorizontal size={12} />
+          </button>
         </div>
+        {menu === d.id && (
+          <div role="menu" aria-label={`Gérer ${d.chemin}`} className="my-0.5 mr-1 rounded-md border border-gray-200 bg-white shadow-sm text-xs flex flex-col"
+            style={{ marginLeft: `${niveau * 12 + 21}px` }}>
+            <button type="button" role="menuitem" disabled={!d.delimiteur} onClick={() => void creer(d.compte_id, d)}
+              title={d.delimiteur ? 'Créer un dossier dans celui-ci, sur le serveur' : 'Ce serveur n’annonce pas de séparateur : pas de sous-dossier'}
+              className="flex items-center gap-1.5 px-2 py-1 text-left hover:bg-gray-50 disabled:text-gray-300">
+              <FolderPlus size={12} /> Nouveau sous-dossier…
+            </button>
+            <button type="button" role="menuitem" disabled={d.usage !== null} onClick={() => void renommer(d)}
+              title={d.usage !== null ? 'Un dossier à usage spécial (réception, corbeille, indésirables…) ne se renomme pas' : 'Renommer sur le serveur ; le cache et les sous-dossiers suivent'}
+              className="flex items-center gap-1.5 px-2 py-1 text-left hover:bg-gray-50 disabled:text-gray-300">
+              <Pencil size={12} /> Renommer…
+            </button>
+            <button type="button" role="menuitem" disabled={d.usage !== null || n.enfants.length > 0 || d.nb > 0} onClick={() => void supprimer(d)}
+              title={d.usage !== null ? 'Un dossier à usage spécial ne se supprime pas' : n.enfants.length > 0 ? 'Supprimez ses sous-dossiers d’abord' : d.nb > 0 ? 'Déplacez ses mails d’abord' : 'Supprimer ce dossier vide du serveur'}
+              className="flex items-center gap-1.5 px-2 py-1 text-left hover:bg-red-50 text-red-700 disabled:text-gray-300">
+              <Trash2 size={12} /> Supprimer
+            </button>
+          </div>
+        )}
         {!replie && n.enfants.length > 0 && (
           <ul>{n.enfants.map(e => ligne(e, niveau + 1))}</ul>
         )}
@@ -158,6 +232,11 @@ export default function DossiersMails({ compteId, boites, choisi, onChoisir, onC
               <div className="px-2 pt-1 pb-0.5 text-[11px] uppercase tracking-wide text-gray-400 truncate">{boite.libelle}</div>
             )}
             <ul>{arbre.map(n => ligne(n, 0))}</ul>
+            <button type="button" onClick={() => void creer(boite.id)} disabled={geste}
+              className="mt-0.5 ml-1 flex items-center gap-1 text-[11px] text-gray-500 hover:text-blue-700 disabled:text-gray-300"
+              title="Créer un dossier à la racine de cette boîte, sur le serveur">
+              {geste ? <Loader2 size={11} className="animate-spin" /> : <FolderPlus size={11} />} Nouveau dossier
+            </button>
           </div>
         ))}
       </div>

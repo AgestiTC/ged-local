@@ -281,7 +281,10 @@ GET /api/mail/messages/{mid}/archivage
 POST /api/mail/messages/{mid}/archiver
 POST /api/mail/archives/{aid}/annuler
 GET /api/mail/dossiers
+POST /api/mail/dossiers
 PATCH /api/mail/dossiers/{did}
+DELETE /api/mail/dossiers/{did}
+POST /api/mail/messages/deplacer
 PUT /api/agenda/evenements/{eid}
 GET /api/agenda/contact/{cid}
 GET /api/taches/listes

@@ -1,18 +1,20 @@
 /**
  * Tests — dossiers du serveur dans « Mes mails » (plan mails-ecrire-boite, étape 1) : arbre (parents, ordre, réception
  * en tête), clic = filtre, case « suivre » (B5 : lance la relève ; décocher demande confirmation), réception / Spam /
- * dossier sans mails sans case, dossiers absents avant la première relève. API simulée, données fictives.
+ * dossier sans mails sans case, dossiers absents avant la première relève. Étape 3 : menu « ⋯ » (nouveau sous-dossier,
+ * renommer, supprimer — désactivés selon l'usage et le contenu), « Nouveau dossier ». API simulée, données fictives.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 
 vi.unmock('react')
 
-const api = vi.hoisted(() => ({ dossiers: vi.fn(), suivreDossier: vi.fn() }))
+const api = vi.hoisted(() => ({ dossiers: vi.fn(), suivreDossier: vi.fn(), creerDossier: vi.fn(), renommerDossier: vi.fn(), supprimerDossier: vi.fn() }))
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn() }))
 const confirmer = vi.hoisted(() => vi.fn())
+const saisir = vi.hoisted(() => vi.fn())
 vi.mock('../../api', () => ({ mailApi: api, extractApiError: (e: unknown, d = 'Erreur') => (e as Error)?.message ?? d }))
 vi.mock('../../components/common/Toast', () => ({ useToast: () => toast }))
-vi.mock('../../components/common/Confirmation', () => ({ confirmerTexte: confirmer }))
+vi.mock('../../components/common/Confirmation', () => ({ confirmerTexte: confirmer, saisirTexte: saisir }))
 
 import { createRoot, type Root } from 'react-dom/client'
 import { act } from 'react-dom/test-utils'
@@ -49,7 +51,12 @@ beforeEach(() => {
   Object.values(api).forEach(f => f.mockReset())
   Object.values(toast).forEach(f => f.mockReset())
   confirmer.mockReset()
+  saisir.mockReset()
 })
+const menuDe = async (chemin: string) => {
+  await act(async () => { (hote.querySelector(`button[aria-label="Gérer ${chemin}"]`) as HTMLButtonElement).click() })
+  return [...hote.querySelectorAll('[role="menuitem"]')] as HTMLButtonElement[]
+}
 afterEach(() => { act(() => racine.unmount()); hote.remove() })
 
 const rendre = async (props: Partial<Parameters<typeof DossiersMails>[0]> = {}) => {
@@ -134,6 +141,87 @@ describe('DossiersMails', () => {
     await attendre()
     expect(api.suivreDossier).toHaveBeenCalledWith('id-Factures/2026', false)
     expect(toast.error).toHaveBeenCalledWith('Boîte injoignable')
+  })
+
+  it('le menu « ⋯ » crée un sous-dossier (nom demandé), renomme, et désactive ce que le serveur refuserait', async () => {
+    api.dossiers.mockResolvedValue(DOSSIERS)
+    api.creerDossier.mockResolvedValue(d('Factures/Devis'))
+    api.renommerDossier.mockResolvedValue(d('Compta'))
+    const { onChange } = await rendre()
+    // Réception : ni renommer ni supprimer ; Factures : pas de suppression (sous-dossier) ; 2026 : pas de suppression (4 mails).
+    let items = await menuDe('INBOX')
+    expect(items.map(i => [i.textContent?.trim(), i.disabled])).toEqual([
+      ['Nouveau sous-dossier…', false], ['Renommer…', true], ['Supprimer', true]])
+    items = await menuDe('Factures')
+    expect(items.map(i => i.disabled)).toEqual([false, false, true])
+    items = await menuDe('Factures / 2026')
+    expect(items.map(i => i.disabled)).toEqual([false, false, true])
+    // Nouveau sous-dossier de Factures : le nom est demandé, l'API appelée avec le parent, l'arbre relu.
+    saisir.mockResolvedValueOnce('Devis')
+    items = await menuDe('Factures')
+    await act(async () => { items[0].click() })
+    await attendre()
+    expect(saisir).toHaveBeenCalledWith(expect.stringContaining('« Factures »'))
+    expect(api.creerDossier).toHaveBeenCalledWith({ compte_id: 'b1', libelle: 'Devis', parent_id: 'id-Factures' })
+    expect(toast.success).toHaveBeenCalledWith(expect.stringContaining('Factures / Devis'))
+    expect(api.dossiers).toHaveBeenCalledTimes(2)
+    expect(onChange).toHaveBeenCalled()
+    // Renommer : nom proposé = libellé actuel ; même nom ou vide = rien ; nouveau nom = API.
+    saisir.mockResolvedValueOnce('Factures')
+    items = await menuDe('Factures')
+    await act(async () => { items[1].click() })
+    await attendre()
+    expect(api.renommerDossier).not.toHaveBeenCalled()
+    saisir.mockResolvedValueOnce('Compta')
+    items = await menuDe('Factures')
+    await act(async () => { items[1].click() })
+    await attendre()
+    expect(saisir).toHaveBeenLastCalledWith(expect.stringContaining('Nouveau nom'), 'Factures')
+    expect(api.renommerDossier).toHaveBeenCalledWith('id-Factures', 'Compta')
+    expect(toast.success).toHaveBeenLastCalledWith('Dossier renommé « Compta ».')
+    // « Nouveau dossier » à la racine de la boîte ; annulé (null) = rien.
+    saisir.mockResolvedValueOnce(null)
+    await act(async () => { bouton('Nouveau dossier').click() })
+    await attendre()
+    expect(api.creerDossier).toHaveBeenCalledTimes(1)
+    saisir.mockResolvedValueOnce('Perso')
+    await act(async () => { bouton('Nouveau dossier').click() })
+    await attendre()
+    expect(api.creerDossier).toHaveBeenLastCalledWith({ compte_id: 'b1', libelle: 'Perso', parent_id: undefined })
+  })
+
+  it('supprimer demande confirmation, appelle l’API, et montre le refus du serveur', async () => {
+    api.dossiers.mockResolvedValue(DOSSIERS)
+    api.supprimerDossier.mockRejectedValueOnce(new Error('Ce dossier n’est pas vide sur le serveur'))
+    confirmer.mockResolvedValueOnce(false)
+    const { onChoisir } = await rendre({ choisi: DOSSIERS[3] })
+    let items = await menuDe('Corbeille')
+    expect(items[2].disabled).toBe(true)            // usage spécial
+    items = await menuDe('Corbeille')               // referme
+    // Un dossier vide sans enfant : Archives n'a pas de mails mais n'est pas sélectionnable… prenons Corbeille sans usage.
+    api.dossiers.mockResolvedValue([...DOSSIERS.filter(x => x.nom !== 'Corbeille'), d('Corbeille', { rang: 3 })])
+    await act(async () => { racine.render(<DossiersMails compteId="" boites={BOITES} choisi={DOSSIERS[3]} onChoisir={onChoisir} onFermer={vi.fn()} cle={1} />) })
+    await attendre()
+    items = await menuDe('Corbeille')
+    expect(items[2].disabled).toBe(false)
+    await act(async () => { items[2].click() })
+    await attendre()
+    expect(confirmer).toHaveBeenCalledWith(expect.stringContaining('« Corbeille »'), 'Supprimer', 'Garder')
+    expect(api.supprimerDossier).not.toHaveBeenCalled()
+    confirmer.mockResolvedValueOnce(true)
+    items = await menuDe('Corbeille')
+    await act(async () => { items[2].click() })
+    await attendre()
+    expect(api.supprimerDossier).toHaveBeenCalledWith('id-Corbeille')
+    expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('pas vide'))
+    expect(onChoisir).not.toHaveBeenCalled()
+    confirmer.mockResolvedValueOnce(true)
+    api.supprimerDossier.mockResolvedValueOnce({ supprime: 'Corbeille' })
+    items = await menuDe('Corbeille')
+    await act(async () => { items[2].click() })
+    await attendre()
+    expect(toast.success).toHaveBeenCalledWith('Dossier « Corbeille » supprimé.')
+    expect(onChoisir).toHaveBeenCalledWith(null)    // c'était le dossier qui filtrait la liste
   })
 
   it('sans dossier encore relevé, le dit ; le bouton de fermeture prévient la page', async () => {

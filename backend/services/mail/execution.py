@@ -281,7 +281,7 @@ async def _dispatcher(db, a, m, compte) -> bool:
 async def annuler(db, a, *, par=None) -> None:
     """Défait la ligne `a` (voir l'en-tête). Les écritures restent dans la session de l'appelant."""
     from models.mail import MailMessage
-    from services.mail import brouillons, objets
+    from services.mail import brouillons, connexion, deplacement, objets
     if a.etat == "annulee":
         raise ErreurAnnulation("Cette suite est déjà annulée.")
     if a.etat == "en_cours":
@@ -296,6 +296,12 @@ async def annuler(db, a, *, par=None) -> None:
             await objets.defaire(db, a)
         elif a.action == brouillons.ACTION:
             brouillons.defaire(a)
+        elif a.action == deplacement.ACTION:
+            # Plan mails-ecrire-boite, étape 3 : le mail revient d'où il venait, sur le serveur.
+            try:
+                await deplacement.defaire(db, a)
+            except (deplacement.ErreurDeplacement, connexion.ErreurConnexion) as e:
+                raise ErreurAnnulation(str(e)) from e
     a.etat, a.annulee_le, a.decide_par = "annulee", _maintenant(), par
 
 

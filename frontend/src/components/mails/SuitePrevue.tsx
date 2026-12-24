@@ -25,6 +25,7 @@ export function explicationAnnuler(s: MailSuiteAction): string {
   if (s.action === 'creer_tache') return 'Supprime la tâche proposée, de votre liste et du téléphone. Le refus est gardé : elle ne sera pas recréée.'
   if (s.action === 'proposer_rdv') return 'Supprime le rendez-vous proposé, de votre agenda et du téléphone. Le refus est gardé : il ne sera pas recréé.'
   if (s.action === 'preparer_reponse') return 'Oublie le brouillon préparé dans Matothèque. Rien n\'avait été écrit dans la boîte ni envoyé ; il ne sera pas refait.'
+  if (s.action === 'classer_dossier') return 'Remet le mail dans son dossier d\'origine, sur le serveur.'
   return 'Annule cette suite.'
 }
 
@@ -62,7 +63,9 @@ export default function SuitePrevue({ m, mode, onAnnuler, onOuvrirBrouillon, onF
   const aide = lienAideWiki(useAuthStore(s => s.wikiUrl), PAGE_AIDE_TRAITEMENT)
   const suite = m.suite ?? []
   if (!suite.length || m.indesirable) return null
-  const aBlanc = mode !== 'actif' || suite.every(s => s.mode === 'a_blanc')
+  // « À blanc » ne concerne que les suites du traitement automatique : un geste manuel (déplacer) est toujours réel.
+  const auto = suite.filter(s => s.mode !== 'manuel')
+  const aBlanc = auto.length > 0 && (mode !== 'actif' || auto.every(s => s.mode === 'a_blanc'))
   return (
     <div role="status" aria-label="Suite prévue"
       className="mx-4 mt-2 text-xs rounded-md border border-violet-200 bg-violet-50 text-violet-950 px-3 py-1.5 flex flex-col gap-1">
@@ -88,6 +91,7 @@ export default function SuitePrevue({ m, mode, onAnnuler, onOuvrirBrouillon, onF
               {s.confiance != null && s.etat === 'a_decider' && (
                 <span className="text-[11px] text-violet-700" title="Confiance du tri ou de la proposition">confiance {Math.round(s.confiance * 100)} %</span>
               )}
+              {s.action === 'classer_dossier' && s.cible && <span className="text-violet-900">→ dossier « {s.cible} »</span>}
               {s.etat === 'faite' && s.faite_le && <span className="text-[11px] text-violet-700">le {dateCourte(s.faite_le)}</span>}
               {s.etat === 'faite' && s.objet && (
                 <span className="text-violet-900" title="Créé par Matothèque, marqué « proposé » dans l’agenda / les tâches">→ {resumeObjet(s.objet)}</span>
