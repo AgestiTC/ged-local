@@ -8,7 +8,7 @@
  * un brouillon de réponse préparé s'« Ouvre » dans la fenêtre « Répondre » (modifiable, rien n'est parti) et
  * s'« Oublie ».
  */
-import { Ban, PenLine, Play, Undo2, Wand2 } from 'lucide-react'
+import { Ban, Newspaper, PenLine, Play, Undo2, Wand2 } from 'lucide-react'
 import { clsx } from 'clsx'
 import type { MailResume, MailSuiteAction } from '../../api'
 import { ACTIONS_MAIL, ETATS_SUITE, dateCourte } from '../../utils/mails'
@@ -28,6 +28,7 @@ export function explicationAnnuler(s: MailSuiteAction): string {
   if (s.action === 'classer_dossier') return 'Remet le mail dans son dossier d\'origine, sur le serveur.'
   if (s.action === 'supprimer') return 'Sort le mail de la corbeille du serveur et le remet dans son dossier d\'origine.'
   if (s.action === 'archiver_ged') return 'Met le mail archivé (.eml) en quarantaine (DOUBLON-MATOTEQUE) et retire sa fiche de la GED.'
+  if (s.action === 'marquer_indesirable') return 'Sort l\'expéditeur de votre liste noire ; le mail n\'est plus indésirable.'
   return 'Annule cette suite.'
 }
 
@@ -39,8 +40,13 @@ export function explicationFaire(s: MailSuiteAction): string {
   if (s.action === 'archiver_ged') return 'Archive le mail (.eml) dans la GED tout de suite : à côté de ses pièces jointes rangées, sinon sous la racine d\'archivage, même si ce dossier n\'a jamais servi.'
   if (s.action === 'classer_dossier') return 'Déplace le mail dans ce dossier du serveur tout de suite. Sans dossier appris, classez-le à la main : Matothèque s\'en souviendra.'
   if (s.action === 'supprimer') return 'Met le mail à la corbeille du serveur tout de suite, même si une pièce jointe n\'est pas rangée : votre clic vaut validation. Restaurable depuis la corbeille.'
+  if (s.action === 'marquer_indesirable') return 'Met l\'expéditeur dans votre liste noire : ce mail et ses frères deviennent indésirables, les suivants aussi. Rien ne sort de Matothèque.'
   return 'Fait la suite tout de suite, malgré le doute.'
 }
+
+/** Étape 6 : la désinscription est une SORTIE INTERNET — elle ne se force pas d'un clic sur la suite, elle se fait
+ *  depuis « Mes abonnements », une ligne ou toute une sélection, avec une confirmation. */
+export const EXPLICATION_DESINSCRIRE = 'Se désinscrire prévient l\'expéditeur (connexion vers Internet) : ça se fait depuis « Mes abonnements », seul ou en lot, après votre accord.'
 
 /** « Refuser » pour un objet proposé (tâche, RDV), « Oublier » pour un brouillon, « Annuler » pour le reste. */
 export function libelleAnnuler(s: MailSuiteAction): string {
@@ -57,7 +63,7 @@ export function resumeObjet(o: NonNullable<MailSuiteAction['objet']>): string {
   return `${quoi} « ${o.titre || '(sans titre)'} »${quand}`
 }
 
-export default function SuitePrevue({ m, mode, onAnnuler, onOuvrirBrouillon, onFaire }: {
+export default function SuitePrevue({ m, mode, onAnnuler, onOuvrirBrouillon, onFaire, onOuvrirAbonnements }: {
   m: MailResume; mode?: 'eteint' | 'a_blanc' | 'actif'
   /** Étape 2 : défaire une suite faite ; étape 5 : « Ne rien faire » d'une suite à décider. Sans lui, pas de bouton. */
   onAnnuler?: (s: MailSuiteAction) => void
@@ -65,6 +71,9 @@ export default function SuitePrevue({ m, mode, onAnnuler, onOuvrirBrouillon, onF
   onFaire?: (s: MailSuiteAction) => void
   /** Étape 4 : ouvrir le brouillon préparé dans la fenêtre « Répondre ». Sans lui, pas de bouton. */
   onOuvrirBrouillon?: (s: MailSuiteAction) => void
+  /** Écrire-boîte, étape 6 : une suite « se désinscrire » ne se force pas ici (sortie Internet) — ce bouton ouvre
+   *  « Mes abonnements », où la désinscription se confirme. Sans lui, pas de bouton. */
+  onOuvrirAbonnements?: () => void
 }) {
   const aide = lienAideWiki(useAuthStore(s => s.wikiUrl), PAGE_AIDE_TRAITEMENT)
   const suite = m.suite ?? []
@@ -120,7 +129,13 @@ export default function SuitePrevue({ m, mode, onAnnuler, onOuvrirBrouillon, onF
                   <Undo2 size={11} /> {libelleAnnuler(s)}
                 </button>
               )}
-              {s.etat === 'a_decider' && onFaire && (
+              {s.etat === 'a_decider' && s.action === 'desinscrire' && onOuvrirAbonnements && (
+                <button type="button" onClick={onOuvrirAbonnements} title={EXPLICATION_DESINSCRIRE}
+                  className="inline-flex items-center gap-1 text-[11px] px-1.5 py-0.5 rounded border border-amber-300 bg-amber-100 text-amber-900 hover:bg-amber-200">
+                  <Newspaper size={11} /> Voir Mes abonnements
+                </button>
+              )}
+              {s.etat === 'a_decider' && s.action !== 'desinscrire' && onFaire && (
                 <button type="button" onClick={() => onFaire(s)} title={explicationFaire(s)}
                   className="inline-flex items-center gap-1 text-[11px] px-1.5 py-0.5 rounded border border-amber-300 bg-amber-100 text-amber-900 hover:bg-amber-200">
                   <Play size={11} /> Faire quand même

@@ -241,8 +241,12 @@ async def forcer(db, a, compte, *, par=None) -> bool:
     (pièce plus à ranger, dossier proposé plus valable…). Vrai si la suite est faite ou partie en tâche de fond.
     """
     from models.mail import MailMessage
+    from services.mail import desabonnement
     if a.etat not in ("prevue", "a_decider"):
         raise ErreurAnnulation("Cette suite n'attend plus de décision.")
+    if a.action == desabonnement.ACTION:
+        # Étape 6 : une sortie Internet ne se force pas d'un clic sur la suite — AVANT toute mutation (la route commite).
+        raise ErreurAnnulation(desabonnement.MOTIF_INTERNET)
     m = await db.get(MailMessage, a.mail_id) if a.mail_id else None
     if m is None:
         raise ErreurAnnulation("Le mail n'est plus dans Mes mails.")
@@ -257,7 +261,7 @@ async def forcer(db, a, compte, *, par=None) -> bool:
 
 async def _dispatcher(db, a, m, compte) -> bool:
     from models.mail import MailPiece
-    from services.mail import brouillons, objets, suites_boite
+    from services.mail import brouillons, desabonnement, objets, suites_boite
     if a.action == "marquer_traite":
         return marquer_traite(a, m)
     if a.action in objets.QUOI:
@@ -276,6 +280,9 @@ async def _dispatcher(db, a, m, compte) -> bool:
     if a.action in suites_boite.ACTIONS_BOITE:
         # Plan mails-ecrire-boite, étape 5 : archiver dans la GED, classer, corbeille — le clic vaut validation.
         return await suites_boite.forcer(db, a, m, compte)
+    if a.action == desabonnement.ACTION_LISTE_NOIRE:
+        # Étape 6 : liste noire de la personne (rien ne sort de Matothèque) ; `desinscrire` est refusé plus haut.
+        return await desabonnement.liste_noire(db, a, m, compte, par=a.decide_par)
     raise ErreurAnnulation("Suite inconnue.")
 
 
@@ -283,10 +290,12 @@ async def _dispatcher(db, a, m, compte) -> bool:
 
 async def annuler(db, a, *, par=None) -> None:
     """Défait la ligne `a` (voir l'en-tête). Les écritures restent dans la session de l'appelant."""
-    from models.mail import MailMessage
-    from services.mail import brouillons, connexion, corbeille, deplacement, objets, suites_boite
+    from models.mail import MailCompte, MailMessage
+    from services.mail import brouillons, connexion, corbeille, deplacement, desabonnement, objets, suites_boite
     if a.action == corbeille.ACTION_DEFINITIF:
         raise ErreurAnnulation("Une suppression définitive ne se défait pas : le mail n'existe plus sur le serveur.")
+    if a.action == desabonnement.ACTION and a.etat == "faite":
+        raise ErreurAnnulation(desabonnement.MOTIF_IRREVERSIBLE)
     if a.etat == "annulee":
         raise ErreurAnnulation("Cette suite est déjà annulée.")
     if a.etat == "en_cours":
@@ -304,6 +313,11 @@ async def annuler(db, a, *, par=None) -> None:
         elif a.action == suites_boite.ACTION_ARCHIVER:
             # Étape 5 : le `.eml` archivé par l'automate part en quarantaine, sa fiche est retirée.
             await suites_boite.defaire_archive(db, a)
+        elif a.action == desabonnement.ACTION_LISTE_NOIRE:
+            # Étape 6 : l'expéditeur sort de la liste noire, le mail n'est plus indésirable.
+            m = await db.get(MailMessage, a.mail_id) if a.mail_id else None
+            compte = await db.get(MailCompte, a.compte_id)
+            await desabonnement.defaire_liste_noire(db, a, m, compte)
         elif a.action in (deplacement.ACTION, corbeille.ACTION_CORBEILLE):
             # Plan mails-ecrire-boite, étapes 3 et 4 : le mail revient d'où il venait, sur le serveur (sort de la corbeille).
             try:

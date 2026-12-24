@@ -52,6 +52,10 @@ ACTIONS: dict[str, str] = {
     # Étape 5 : archivage (.eml) dans la GED par l'automate — avec `classer_dossier` et `supprimer` en automatique,
     # voir `suites_boite.py`.
     "archiver_ged": "archiver dans la GED",
+    # Étape 6 : désabonnement PROPOSÉ (toujours à décider, fait depuis « Mes abonnements » avec l'accord de la
+    # personne — sortie Internet), et liste noire proposée quand une lettre revient après la désinscription.
+    "desinscrire": "se désinscrire",
+    "marquer_indesirable": "marquer indésirable (liste noire)",
 }
 A_RANGER_ET_TACHE = ("factures", "banque", "sante", "administratif")
 TRAITE_SANS_RIEN = ("information", "lettres_info", "supervision")
@@ -210,7 +214,7 @@ async def calculer(compte_id) -> dict:
     from sqlalchemy import select
 
     from models.mail import MailAction, MailCompte, MailMessage, MailPiece
-    from services.mail import execution, resume, suites_boite
+    from services.mail import desabonnement, execution, resume, suites_boite
 
     r = reglages()
     if r["mode"] == "eteint":
@@ -230,6 +234,13 @@ async def calculer(compte_id) -> dict:
         ecrit = await suites_boite.ecrire(db, c, lot, pieces, actions, r, rb)
         bilan["ecrites"] += ecrit["ecrites"]
         bilan["a_decider"] += ecrit["a_decider"]
+        # Étape 6 : désabonnement proposé (jamais fait seul) et liste noire après un retour — toujours à décider.
+        mode_lettres = mode_effectif(r["mode"], "lettres_info", r["categories"], bool(c.traitement_auto))
+        prop = await desabonnement.proposer(db, c, actions, mode=mode_lettres)
+        prop["ecrites"] += await desabonnement.proposer_liste_noire(db, c, lot, actions, mode=mode_lettres)
+        bilan["ecrites"] += prop["ecrites"]
+        bilan["a_decider"] += prop["ecrites"]
+        bilan["desabonnements"] = prop
         await db.flush()
         mails_par_id = {m.id: m for m in [*lot, *ecrit["mails"]]}
         pieces_par_id = {str(p.id): p for p in [*pieces, *ecrit["pieces"]]}

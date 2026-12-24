@@ -336,3 +336,25 @@ class MailAction(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     faite_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     annulee_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class MailDesabonnement(Base):
+    """« Désabonné le … » (plan mails-ecrire-boite, étape 6) : une désinscription FAITE depuis une boîte, pour un
+    expéditeur (adresse en minuscules). Sert à ne plus la reproposer, à l'afficher dans « Mes abonnements », et à
+    proposer la liste noire quand une lettre revient `RETOUR_JOURS` jours plus tard.
+
+    `mode` : un_clic (POST RFC 8058 par le serveur) | mailto (mail envoyé depuis la boîte) | lien (page ouverte par
+    la personne, qui a dit l'avoir finie)."""
+
+    __tablename__ = "mail_desabonnements"
+    __table_args__ = (UniqueConstraint("compte_id", "expediteur", name="uq_mail_desabonnement"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    compte_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("mail_comptes.id", ondelete="CASCADE"), nullable=False, index=True)
+    utilisateur_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("utilisateurs.id", ondelete="SET NULL"))
+    expediteur: Mapped[str] = mapped_column(Text, nullable=False)
+    mode: Mapped[str | None] = mapped_column(Text)
+    desabonne_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
