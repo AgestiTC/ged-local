@@ -44,6 +44,8 @@ ACTIONS: dict[str, str] = {
     "proposer_rdv": "proposer le rendez-vous",
     "preparer_reponse": "préparer un brouillon de réponse",
     "marquer_traite": "marquer traité",
+    # Plan mails-ecrire-boite, étape 3 : déplacement fait par la personne (mode « manuel »), annulable.
+    "classer_dossier": "classer dans un dossier",
 }
 A_RANGER_ET_TACHE = ("factures", "banque", "sante", "administratif")
 TRAITE_SANS_RIEN = ("information", "lettres_info", "supervision")
