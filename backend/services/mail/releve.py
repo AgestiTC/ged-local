@@ -30,6 +30,7 @@ from services import crypto
 from services.mail.epinglage import ouvrir_imap
 from services.mail import connexion
 from services.mail import oauth_microsoft as msoauth
+from services.mail import dossiers as dossiers_imap
 from services.mail import indesirables, structure, traitement, tri
 
 log = get_logger(__name__)
@@ -129,12 +130,7 @@ NOMS_SPAM = ("[gmail]/spam", "spam", "junk", "junk e-mail", "junk email", "courr
 _LISTE = re.compile(rb'^\((?P<drapeaux>[^)]*)\)\s+(?:"(?:[^"\\]|\\.)*"|NIL)\s+(?P<nom>.+)$', re.I)
 
 
-def _nom_liste(brut: bytes) -> str:
-    """Nom de dossier tel que LIST le donne : guillemets retirés, échappements `\\"` et `\\\\` défaits."""
-    nom = brut.strip()
-    if nom.startswith(b'"') and nom.endswith(b'"') and len(nom) >= 2:
-        nom = re.sub(rb"\\(.)", lambda m: m.group(1), nom[1:-1])
-    return nom.decode("utf-8", "replace")
+_nom_liste = dossiers_imap._nom_liste   # une seule lecture des noms de LIST (étape 1 des dossiers)
 
 
 def trouver_spam(lignes: list) -> str | None:
@@ -208,27 +204,45 @@ def _releve_dossier(m, dossier: str, fenetre_jours: int, uidvalidity_connue: int
 
 def _releve_sync(imap: tuple, verifier: bool, identifiant: str, secret: str, fenetre_jours: int,
                  uidvalidity_connue: int | None, dernier_uid: int | None, maintenant: datetime,
-                 spam: dict | None = None) -> dict:
+                 spam: dict | None = None, dossiers: list[dict] | None = None) -> dict:
     """
     Le travail IMAP (thread) : la boîte de réception, puis — si `spam` est donné ({nom, uidvalidity,
     dernier_uid} déjà connus, ou vides) — le dossier Spam du fournisseur, lui aussi en lecture seule.
     Un Spam introuvable ou illisible n'est jamais un échec de relève (`r["spam"]` vaut alors None).
+    Étape 1 des dossiers : `LIST "" "*"` est lu à chaque relève (`r["liste"]`, l'arbre du serveur), et les
+    dossiers SUIVIS donnés (`dossiers` : {nom, uidvalidity, dernier_uid}) sont relevés à leur tour, en lecture
+    seule, chacun pour son compte (`r["dossiers"][nom]`, None si le dossier ne s'ouvre pas).
     """
     m = _connecter(*imap, verifier, identifiant, secret)
     try:
         r = _releve_dossier(m, "INBOX", fenetre_jours, uidvalidity_connue, dernier_uid, maintenant)
         if r is None:
             raise connexion.ErreurConnexion("IMAP : boîte de réception introuvable.")
+        lignes: list = []
+        if spam is not None or dossiers is not None:
+            try:
+                lignes = m.list('""', "*")[1] or []
+            except Exception as e:  # noqa: BLE001 — sans LIST, l'arbre n'est pas rafraîchi ; la relève continue
+                log.info("Liste des dossiers non lue", erreur=str(e) or type(e).__name__)
+            r["liste"] = dossiers_imap.analyser_liste(lignes)
         if spam is not None:
             r["spam"], r["spam_nom"] = None, None
             try:
-                nom = spam.get("nom") or trouver_spam(m.list('""', "*")[1])
+                nom = spam.get("nom") or trouver_spam(lignes)
                 if nom:
                     r["spam_nom"] = nom
                     r["spam"] = _releve_dossier(m, nom, fenetre_jours, spam.get("uidvalidity"),
                                                 spam.get("dernier_uid"), maintenant)
             except Exception as e:  # noqa: BLE001
                 log.info("Dossier Spam non relevé", erreur=str(e) or type(e).__name__)
+        r["dossiers"] = {}
+        for d in dossiers or []:
+            try:
+                r["dossiers"][d["nom"]] = _releve_dossier(m, d["nom"], fenetre_jours, d.get("uidvalidity"),
+                                                          d.get("dernier_uid"), maintenant)
+            except Exception as e:  # noqa: BLE001 — un dossier illisible ne coûte pas la relève
+                log.info("Dossier suivi non relevé", dossier=d["nom"], erreur=str(e) or type(e).__name__)
+                r["dossiers"][d["nom"]] = None
         return r
     finally:
         try:
@@ -267,10 +281,11 @@ async def relever(compte_id) -> dict:
         secret = await secret_de(db, c)
         maintenant = datetime.now(timezone.utc)
         spam = {"nom": c.spam_dossier, "uidvalidity": c.spam_uidvalidity, "dernier_uid": c.spam_dernier_uid}
+        suivis = await dossiers_imap.a_relever(db, c.id)
         try:
             r = await asyncio.to_thread(_releve_sync, (c.imap_hote, c.imap_port, c.imap_chiffrement),
                                         c.imap_verifier_tls, c.identifiant, secret, c.fenetre_jours,
-                                        c.uidvalidity, c.dernier_uid, maintenant, spam)
+                                        c.uidvalidity, c.dernier_uid, maintenant, spam, suivis)
         except connexion.ErreurConnexion:
             raise
         except Exception as e:  # noqa: BLE001 — tout échec IMAP devient un motif lisible
@@ -285,6 +300,10 @@ async def relever(compte_id) -> dict:
             c.spam_dossier, c.spam_uidvalidity = r["spam_nom"], r["spam"]["uidvalidity"]
             c.spam_dernier_uid = s.pop("dernier_uid")
             stats["spam"] = s
+        # Dossiers du serveur (étape 1) : l'arbre est rafraîchi, puis chaque dossier SUIVI met son cache à jour,
+        # sous son nom serveur — les lots IA et les suites prévues ne regardent que la réception et le Spam.
+        stats["dossiers"] = await dossiers_imap.synchroniser(db, c, r.get("liste") or [], r.get("spam_nom") or c.spam_dossier)
+        stats["suivis"] = await _appliquer_suivis(db, MailMessage, c, r.get("dossiers") or {}, listes)
         stats["classes"] = await rattraper_classement(db, MailMessage, c.id)
         stats["indesirables_rejuges"] = await rattraper_indesirables(db, MailMessage, c.id, listes)
         await db.flush()
@@ -337,6 +356,24 @@ async def rattraper_indesirables(db, MailMessage, compte_id, listes: dict[str, s
     candidats = (await db.execute(select(MailMessage).where(
         MailMessage.compte_id == compte_id, MailMessage.indesirable_par.is_(None)).limit(RATTRAPAGE_MAX))).scalars().all()
     return sum(1 for m in candidats if indesirables.poser(m, m.entetes_tri, listes))
+
+
+async def _appliquer_suivis(db, MailMessage, c, resultats: dict, listes: dict[str, str]) -> int:
+    """Les dossiers suivis relevés → leur cache et leur suivi incrémental. Rend le nombre de nouveaux mails."""
+    from models.mail import MailDossier
+    if not resultats:
+        return 0
+    rows = (await db.execute(select(MailDossier).where(
+        MailDossier.compte_id == c.id, MailDossier.nom.in_(list(resultats))))).scalars().all()
+    nouveaux = 0
+    for d in rows:
+        rd = resultats.get(d.nom)
+        if not rd:
+            continue
+        s = await _appliquer(db, MailMessage, c.id, d.nom, rd, d.dernier_uid, listes)
+        d.uidvalidity, d.dernier_uid = rd["uidvalidity"], s["dernier_uid"]
+        nouveaux += s["nouveaux"]
+    return nouveaux
 
 
 async def _appliquer(db, MailMessage, compte_id, dossier: str, r: dict, dernier_connu: int | None,

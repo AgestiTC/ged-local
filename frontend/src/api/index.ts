@@ -3705,6 +3705,13 @@ export const mailApi = {
   /** Archivage d'un mail dans la GED (plan mails-ecrire-boite, étape 2) : l'état et le dossier proposé (B7 : à côté des
    *  pièces jointes rangées, sinon <racine>/Mails/<Catégorie>/<AAAA>). */
   archivage: (id: string) => apiClient.get<MailArchivage>(`/mail/messages/${id}/archivage`).then(r => r.data),
+  /** Dossiers du serveur (étape 1) : l'arbre de mes boîtes, ordre du serveur, compteurs du cache. */
+  dossiers: (compteId?: string) =>
+    apiClient.get<{ dossiers: MailDossier[] }>('/mail/dossiers', { params: compteId ? { compte_id: compteId } : {} })
+      .then(r => r.data.dossiers),
+  /** « Suivre ce dossier » (B5) : coché, une relève part ; décoché, ses mails quittent Matothèque (pas le serveur). */
+  suivreDossier: (id: string, suivi: boolean) =>
+    apiClient.patch<{ dossier: MailDossier; releve_lancee: boolean }>(`/mail/dossiers/${id}`, { suivi }).then(r => r.data),
   /** « Archiver dans la GED » : relu sur la boîte, antivirus, écrit, indexé (tâche de fond). 409 si déjà archivé. */
   archiver: (id: string, choix: { profil_id?: string; dossier?: string; nom?: string } = {}) =>
     apiClient.post<{ archive: MailArchive; job_id: string }>(`/mail/messages/${id}/archiver`, choix).then(r => r.data),
@@ -3925,6 +3932,31 @@ export interface MailFiltres {
   sans_lettres?: boolean
   /** Seulement les mails dont une suite prévue attend la décision de la personne (tuile « À décider »). */
   a_decider?: boolean
+  /** Un dossier du serveur (plan mails-ecrire-boite, étape 1) : la liste montre ce dossier-là, à la place de la vue principale. */
+  dossier?: string
+}
+
+/** Un dossier IMAP d'une boîte (étape 1), tel que `LIST` le donne à chaque relève. Décision B5 : seuls les dossiers
+ *  `suivi` sont relevés ; la réception et le Spam le sont toujours (`toujours_suivi`). `usage` = attribut RFC 6154. */
+export interface MailDossier {
+  id: string
+  compte_id: string
+  /** Nom serveur (UTF-7 modifié, tel quel) ; `chemin` et `libelle` sont lisibles. */
+  nom: string
+  chemin: string
+  libelle: string
+  parent_nom: string | null
+  delimiteur: string | null
+  usage: 'inbox' | 'trash' | 'junk' | 'archive' | 'sent' | 'drafts' | 'flagged' | 'all' | 'important' | null
+  /** Faux pour un dossier qui ne contient que des sous-dossiers (`\Noselect`). */
+  selectionnable: boolean
+  suivi: boolean
+  toujours_suivi: boolean
+  rang: number | null
+  /** Compteurs du cache (mails relevés), pas du serveur : 0 pour un dossier non suivi. */
+  nb: number
+  non_lus: number
+  vu_le: string | null
 }
 
 export interface MailTableau {

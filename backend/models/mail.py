@@ -240,6 +240,34 @@ class MailLien(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class MailDossier(Base):
+    """Un dossier IMAP d'une boîte (plan mails-ecrire-boite, étape 1), relu par `LIST` à chaque relève.
+    `nom` = nom serveur (UTF-7 modifié, tel quel) ; `chemin` / `libelle` = lisibles ; `usage` = attribut RFC 6154
+    (inbox, trash, junk, archive, sent, drafts, flagged, all, important) ou NULL ; `selectionnable` = faux pour un
+    dossier qui ne contient que des sous-dossiers (`\\Noselect`). Décision B5 : seuls les dossiers `suivi` sont
+    relevés (la réception et le Spam toujours), chacun avec son suivi incrémental (`uidvalidity`, `dernier_uid`)."""
+
+    __tablename__ = "mail_dossiers"
+    __table_args__ = (UniqueConstraint("compte_id", "nom", name="uq_mail_dossier_nom"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    compte_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("mail_comptes.id", ondelete="CASCADE"), nullable=False, index=True)
+    nom: Mapped[str] = mapped_column(Text, nullable=False)
+    delimiteur: Mapped[str | None] = mapped_column(Text)
+    parent_nom: Mapped[str | None] = mapped_column(Text)
+    libelle: Mapped[str | None] = mapped_column(Text)
+    chemin: Mapped[str | None] = mapped_column(Text)
+    usage: Mapped[str | None] = mapped_column(Text)
+    selectionnable: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    suivi: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    rang: Mapped[int | None] = mapped_column(Integer)
+    uidvalidity: Mapped[int | None] = mapped_column(BigInteger)
+    dernier_uid: Mapped[int | None] = mapped_column(Integer)
+    vu_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 class MailArchive(Base):
     """Un mail ARCHIVÉ dans la GED (plan mails-ecrire-boite, étape 2) : le `.eml` d'origine écrit sur le NAS,
     indexé comme un document. Une ligne par mail (unique) ; ce qu'il faut pour dire d'où il vient survit à la
