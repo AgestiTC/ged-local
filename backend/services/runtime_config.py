@@ -161,6 +161,10 @@ _DEFAULTS = {
     "mail_auto_mode": lambda: "eteint",
     "mail_auto_categories": lambda: "",          # catégories ouvertes à l'exécution (A1), séparées par des virgules
     "mail_auto_seuil": lambda: "0.8",            # confiance minimale d'une suite ; en dessous : « à décider »
+    # Archivage d'un mail (.eml) dans la GED (plan mails-ecrire-boite, étape 2, B7) : racine sur le NAS
+    # (`smb://hote/partage/dossier`) ou dossier local sous la racine documents ; le mail va dans
+    # `<racine>/Mails/<Catégorie>/<AAAA>`. Vide = à côté des PJ rangées, sinon choix à la main.
+    "mail_archive_racine": lambda: "",
     "ms_oauth_client_id": lambda: "",
     "ms_oauth_tenant": lambda: "organizations",
     "ms_oauth_client_secret": lambda: "",

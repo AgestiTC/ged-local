@@ -92,7 +92,7 @@ const SETTINGS_SECTIONS: { id: string; groupe: ThemeParametres; title: string; I
   { id: 'set-mails', groupe: 'communication',       title: 'Boîtes mail',                      Icon: Inbox,         color: 'text-teal-600',
     mots: 'mail courriel boîte imap smtp gmail yahoo outlook microsoft 365 exchange icloud orange free ovh synology mailplus connecter' },
   { id: 'set-mails-auto', groupe: 'communication',  title: 'Traitement automatique des mails', Icon: Wand2,         color: 'text-violet-600',
-    mots: 'mail automatique suite prévue à blanc catégorie seuil confiance à décider pièce jointe tâche rendez-vous brouillon traité' },
+    mots: 'mail automatique suite prévue à blanc catégorie seuil confiance à décider pièce jointe tâche rendez-vous brouillon traité archiver archivage eml racine nas ged' },
   { id: 'set-mailjet', groupe: 'communication',     title: 'Mailing (Mailjet)',                Icon: Send,          color: 'text-teal-600',
     mots: 'mailjet mailing envoi groupé lettre information newsletter campagne gratuit' },
   { id: 'set-dav', groupe: 'communication',         title: 'Agendas et contacts',              Icon: CalendarDays,  color: 'text-emerald-600',

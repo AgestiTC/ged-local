@@ -16,6 +16,7 @@ import TagManager from './TagManager'
 import CategorieFiche from './CategorieFiche'
 import MarqueCorrection from './MarqueCorrection'
 import VersionHistory from './VersionHistory'
+import { Link } from 'react-router-dom'
 import DocumentLinks from './DocumentLinks'
 import LoadingSpinner from '../common/LoadingSpinner'
 import { useToast } from '../common/Toast'
@@ -481,13 +482,14 @@ export default function FicheDocument({ documentId, onClose, onUseInReport, onOp
                         </span>
                       </div>
                     )}
-                    {/* Pièce jointe rangée depuis « Mes mails » (M5) : d'où elle vient. */}
+                    {/* Pièce jointe rangée depuis « Mes mails » (M5), ou mail archivé (.eml) : d'où il vient. */}
                     {doc.mails?.map((m, i) => (
-                      <div key={i} className="flex items-start gap-2" title={`Pièce jointe « ${m.piece} »`}>
+                      <div key={i} className="flex items-start gap-2" title={m.piece ? `Pièce jointe « ${m.piece} »` : 'Mail archivé dans la GED'}>
                         <Mail size={11} className="text-sky-500 shrink-0 mt-0.5" />
                         <span className="text-sky-800">
-                          Reçu par mail{m.expediteur ? ` de ${m.expediteur}` : ''}{m.date ? ` le ${formatDate(m.date) ?? ''}` : ''}
+                          {m.piece ? 'Reçu par mail' : 'Mail archivé'}{m.expediteur ? ` de ${m.expediteur}` : ''}{m.date ? ` le ${formatDate(m.date) ?? ''}` : ''}
                           {m.objet ? <> — « {m.objet} »</> : null}
+                          {m.mail_id && <> · <Link to={`/mails?mail=${m.mail_id}`} className="underline hover:text-sky-950">voir le mail</Link></>}
                         </span>
                       </div>
                     ))}

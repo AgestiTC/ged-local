@@ -53,7 +53,8 @@ describe('MailsTraitementAuto', () => {
     await act(async () => { setter.call(seuil, '0.7'); seuil.dispatchEvent(new Event('input', { bubbles: true })) })
     expect(bouton().disabled).toBe(false)
     await act(async () => { bouton().click() })
-    expect(systeme.updateConfig).toHaveBeenCalledWith({ mail_auto_mode: 'a_blanc', mail_auto_categories: 'factures,banque', mail_auto_seuil: '0.7' })
+    expect(systeme.updateConfig).toHaveBeenCalledWith({ mail_auto_mode: 'a_blanc', mail_auto_categories: 'factures,banque', mail_auto_seuil: '0.7',
+      mail_archive_racine: '' })
     expect(toast.success).toHaveBeenCalled()
     expect(bouton().disabled).toBe(true)
   })

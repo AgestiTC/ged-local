@@ -21,7 +21,7 @@ import BarreRetour from '../components/common/BarreRetour'
 import { VOLET_PLEIN_ECRAN } from '../utils/voletPleinEcran'
 import { useRetourFerme } from '../hooks/useRetourFerme'
 import {
-  AlertTriangle, CalendarPlus, CheckCheck, FileText, Forward, Inbox, ListPlus, Loader2, Mail, MailOpen, Newspaper, Paperclip,
+  AlertTriangle, Archive, CalendarPlus, CheckCheck, FileText, Forward, Inbox, ListPlus, Loader2, Mail, MailOpen, Newspaper, Paperclip,
   PenSquare, RefreshCw, Reply, ReplyAll, Search, Settings, ShieldCheck,
 } from 'lucide-react'
 import AbonnementsMails from '../components/mails/AbonnementsMails'
@@ -29,6 +29,7 @@ import MesModelesMail from '../components/mails/MesModelesMail'
 import BandeauIndesirable from '../components/mails/BandeauIndesirable'
 import FenetreRepondre from '../components/mails/FenetreRepondre'
 import DepuisMail, { type QuoiDepuisMail } from '../components/mails/DepuisMail'
+import ArchiverMail, { ArchiveDuMail } from '../components/mails/ArchiverMail'
 import ExpediteurContact from '../components/mails/ExpediteurContact'
 import PiecesARanger, { PiecesDuMail } from '../components/mails/PiecesMail'
 import PucesCategories from '../components/mails/PucesCategories'
@@ -492,6 +493,9 @@ export default function MailsPage() {
                     {m.liens?.includes('tache') && (
                       <span className="text-emerald-700" title="Une tâche a été créée depuis ce mail"><ListPlus size={12} /></span>
                     )}
+                    {m.archive?.statut === 'archive' && (
+                      <span className="text-sky-700" title="Archivé dans la GED"><Archive size={12} /></span>
+                    )}
                     <StatutLigne m={m} />
                   </div>
                 </button>
@@ -564,6 +568,8 @@ function VoletLecture({ m, l, boite, enCours, erreur, onStatut, onJugement, onTr
   const fermerRedaction = () => { setRediger(null); setBrouillon(null) }
   // D5c / D6c : RDV ou tâche depuis ce mail (pré-rempli par l'IA locale, enregistré sur clic).
   const [depuis, setDepuis] = useState<QuoiDepuisMail | null>(null)
+  // Plan mails-ecrire-boite, étape 2 : archiver le mail (.eml) dans la GED.
+  const [archiver, setArchiver] = useState(false)
   const de = c?.de || (m.expediteur_nom ? `${m.expediteur_nom} <${m.expediteur ?? ''}>` : m.expediteur ?? '')
   const objet = c?.objet ?? m.objet
   return (
@@ -614,6 +620,11 @@ function VoletLecture({ m, l, boite, enCours, erreur, onStatut, onJugement, onTr
             className="flex items-center gap-1 text-xs px-2 py-1 rounded-md border border-gray-200 text-gray-700 hover:bg-gray-50">
             <ListPlus size={12} /> Tâche
           </button>
+          <button type="button" onClick={() => setArchiver(true)}
+            title="Garder ce mail dans la GED : le fichier d'origine (.eml) est écrit sur le NAS et indexé, la boîte n'est pas modifiée"
+            className="flex items-center gap-1 text-xs px-2 py-1 rounded-md border border-gray-200 text-gray-700 hover:bg-gray-50">
+            <Archive size={12} /> Archiver dans la GED
+          </button>
         </div>
       </div>
       {rediger && (
@@ -621,9 +632,11 @@ function VoletLecture({ m, l, boite, enCours, erreur, onStatut, onJugement, onTr
           onFermer={fermerRedaction} onEnvoye={onTri} />
       )}
       {depuis && <DepuisMail quoi={depuis} mail={m} onFermer={() => setDepuis(null)} onCree={onJugement} />}
+      {archiver && <ArchiverMail mail={m} onFermer={() => setArchiver(false)} onDemande={onJugement} />}
       <BandeauIndesirable m={m} onChange={onJugement} />
       <TriMail m={m} onStatut={onStatut} onChange={onTri} />
       <SuitePrevue m={m} mode={modeAuto} onAnnuler={onAnnulerSuite} onOuvrirBrouillon={ouvrirBrouillon} onFaire={onFaireSuite} />
+      <ArchiveDuMail archive={m.archive} onChange={onJugement} />
       {(m.nb_pj ?? (m.a_pj ? 1 : 0)) > 0 && <PiecesDuMail key={m.id} mailId={m.id} onChange={onJugement} />}
       {enCours && (
         <div className="flex-1 flex items-center justify-center text-sm text-gray-400 gap-2">

@@ -45,7 +45,7 @@ def test_tout_module_qui_enregistre_un_handler_est_dans_le_registre():
 
 
 def test_le_registre_ne_contient_pas_de_doublon():
-    assert len(set(jobs_registry.MODULES_HANDLERS)) == len(jobs_registry.MODULES_HANDLERS) == 32
+    assert len(set(jobs_registry.MODULES_HANDLERS)) == len(jobs_registry.MODULES_HANDLERS) == 33
 
 
 def test_charger_handlers_enregistre_tous_les_types():
@@ -61,7 +61,7 @@ TYPES_ATTENDUS = [
     'contacts_synchro', 'demo', 'docs_cockpit', 'dossier_episodes', 'dossier_episodes_indexer', 'dossier_indexer', 'enrich', 'extraction', 'fill_template', 'ia_contenu',
     'ia_embed', 'ia_enrich', 'idees_evolution', 'index_connector', 'index_wiki', 'indexation',
     'inventaire_copies', 'inventaire_envoi', 'inventaire_import', 'inventaire_nuit', 'inventaire_scan',
-    'mail_indesirables', 'mail_pj', 'mail_pj_direct', 'mail_pj_ranger', 'mail_releve', 'mail_suite_brouillon', 'mail_suite_objet', 'mail_traitement', 'mail_tri',
+    'mail_archiver', 'mail_indesirables', 'mail_pj', 'mail_pj_direct', 'mail_pj_ranger', 'mail_releve', 'mail_suite_brouillon', 'mail_suite_objet', 'mail_traitement', 'mail_tri',
     'musique', 'partages_proposer', 'partages_regles', 'photos_entetes', 'plan_livres', 'plan_livres_ia', 'plan_livres_numeros',
     'plan_musique', 'plan_musique_ia', 'plan_musique_titres', 'plan_noms_documents', 'plan_noms_parlants', 'plan_propositions', 'plan_regles', 'plan_sagas',
     'plan_sagas_ia', 'plan_titres_episodes', 'plaud_synchro', 'plaud_synthese', 'plaud_transcription',

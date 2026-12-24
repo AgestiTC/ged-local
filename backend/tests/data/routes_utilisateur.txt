@@ -277,6 +277,9 @@ POST /api/mail/messages/{mid}/reponse/rediger
 POST /api/mail/messages/{mid}/reponse/brouillon
 POST /api/mail/messages/{mid}/reponse/envoyer
 POST /api/mail/messages/{mid}/proposer
+GET /api/mail/messages/{mid}/archivage
+POST /api/mail/messages/{mid}/archiver
+POST /api/mail/archives/{aid}/annuler
 PUT /api/agenda/evenements/{eid}
 GET /api/agenda/contact/{cid}
 GET /api/taches/listes

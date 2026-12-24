@@ -258,12 +258,22 @@ async def _mails_d_origine(db: AsyncSession, document_id, qui) -> list[dict]:
     personnelle : seule la personne à qui appartient la boîte voit d'où vient la pièce."""
     if qui is None:
         return []
-    from models.mail import MailCompte, MailPiece
-    lignes = (await db.execute(select(MailPiece.expediteur, MailPiece.objet, MailPiece.date_mail, MailPiece.nom)
+    from models.mail import MailArchive, MailCompte, MailPiece
+    lignes = (await db.execute(select(MailPiece.expediteur, MailPiece.objet, MailPiece.date_mail, MailPiece.nom,
+                                      MailPiece.mail_id)
                                .join(MailCompte, MailCompte.id == MailPiece.compte_id)
                                .where(MailPiece.document_id == document_id, MailCompte.utilisateur_id == qui.id)
                                .order_by(MailPiece.date_mail.desc().nullslast()).limit(10))).all()
-    return [{"expediteur": e, "objet": o, "date": d.isoformat() if d else None, "piece": n} for e, o, d, n in lignes]
+    # Mail archivé (.eml) dans ce document (plan mails-ecrire-boite, étape 2) : `piece` vaut None.
+    archives = (await db.execute(select(MailArchive.expediteur, MailArchive.objet, MailArchive.date_mail,
+                                        MailArchive.mail_id)
+                                 .join(MailCompte, MailCompte.id == MailArchive.compte_id)
+                                 .where(MailArchive.document_id == document_id, MailArchive.statut == "archive",
+                                        MailCompte.utilisateur_id == qui.id))).all()
+    return ([{"expediteur": e, "objet": o, "date": d.isoformat() if d else None, "piece": n,
+              "mail_id": str(mid) if mid else None} for e, o, d, n, mid in lignes]
+            + [{"expediteur": e, "objet": o, "date": d.isoformat() if d else None, "piece": None,
+                "mail_id": str(mid) if mid else None} for e, o, d, mid in archives])
 
 
 _TYPES_ACTIFS = frozenset({

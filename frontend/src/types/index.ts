@@ -34,7 +34,8 @@ export interface Document {
   /** L'original, quand la fiche est une copie (détail d'un document uniquement). */
   original?: { id: string; nom: string; chemin: string } | null
   /** Mails dont une pièce jointe a été rangée dans ce document (M5) — visibles seulement par la personne à qui appartient la boîte. */
-  mails?: { expediteur: string | null; objet: string | null; date: string | null; piece: string }[]
+  /** D'où vient le document : pièce jointe rangée (`piece` = son nom) ou mail archivé (.eml, `piece` null). */
+  mails?: { expediteur: string | null; objet: string | null; date: string | null; piece: string | null; mail_id?: string | null }[]
   nom: string
   extension: string
   type_mime?: string

@@ -125,6 +125,13 @@ def _valider_mail_auto(envoye: dict) -> None:
         inconnues = traitement.categories_inconnues(cats)
         if inconnues:
             raise HTTPException(status_code=422, detail=f"mail_auto_categories : catégorie inconnue « {inconnues[0]} »")
+    racine = envoye.get("mail_archive_racine")
+    if racine is not None:
+        from services.mail import archive
+        motif = archive.racine_valide(racine)
+        if motif:
+            raise HTTPException(status_code=422, detail=f"mail_archive_racine : {motif}")
+        envoye["mail_archive_racine"] = racine.strip().replace("\\", "/").rstrip("/")
 
 
 def _valider_rattrapage(envoye: dict) -> None:
