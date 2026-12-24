@@ -165,6 +165,15 @@ _DEFAULTS = {
     # (`smb://hote/partage/dossier`) ou dossier local sous la racine documents ; le mail va dans
     # `<racine>/Mails/<Catégorie>/<AAAA>`. Vide = à côté des PJ rangées, sinon choix à la main.
     "mail_archive_racine": lambda: "",
+    # Suites qui ÉCRIVENT (plan mails-ecrire-boite, étape 5) — deux interrupteurs À PART du mode : éteints, ces
+    # suites n'existent pas. `ecrire_boite` = classer dans les dossiers du serveur (vers un dossier déjà utilisé à la
+    # main pour la catégorie, B3) + corbeille (indésirables confirmés 7 j, lettres d'info traitées 90 j, B2) + purge de
+    # la corbeille à N jours (0 = jamais) ; `archiver` = `.eml` dans la GED pour les catégories listées (B7).
+    "mail_auto_ecrire_boite": lambda: "0",
+    "mail_auto_archiver": lambda: "0",
+    "mail_auto_classer_categories": lambda: "",
+    "mail_auto_archiver_categories": lambda: "factures,banque,sante,administratif",
+    "mail_auto_corbeille_jours": lambda: "30",
     "ms_oauth_client_id": lambda: "",
     "ms_oauth_tenant": lambda: "organizations",
     "ms_oauth_client_secret": lambda: "",

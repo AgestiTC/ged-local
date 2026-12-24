@@ -40,8 +40,18 @@ def _n(n: int, un: str, des: str) -> str:
     return f"{n} {un if n == 1 else des}"
 
 
-def composer(recus: int, traites: int, a_decider: int) -> tuple[str, str]:
-    """(titre, contenu Markdown) du résumé. PURE. Les nombres seulement : rien du contenu des mails."""
+#: Les suites qui ÉCRIVENT (plan mails-ecrire-boite, étape 5), comptées à part dans le résumé.
+ECRITS = (("archives", "archiver_ged", "archivé dans la GED", "archivés dans la GED"),
+          ("classes", "classer_dossier", "classé dans un dossier du serveur", "classés dans un dossier du serveur"),
+          ("corbeille", "supprimer", "mis à la corbeille", "mis à la corbeille"),
+          ("purges", "supprimer_definitivement", "supprimé définitivement de la corbeille",
+           "supprimés définitivement de la corbeille"))
+
+
+def composer(recus: int, traites: int, a_decider: int, ecrits: dict | None = None) -> tuple[str, str]:
+    """(titre, contenu Markdown) du résumé. PURE. Les nombres seulement : rien du contenu des mails.
+    `ecrits` (étape 5 du plan « écrire dans la boîte ») : {archives, classes, corbeille, purges} — une ligne de plus
+    quand l'un d'eux n'est pas nul."""
     titre = f"✉️ Mails : {_n(recus, 'reçu', 'reçus')}, {_n(traites, 'traité seul', 'traités seuls')}, {a_decider} à décider"
     lignes = [f"- **{_n(recus, 'mail reçu', 'mails reçus')}** depuis le dernier résumé.",
               f"- **{traites}** {'traité' if traites == 1 else 'traités'} par Matothèque seule (suite prévue faite : "
@@ -49,6 +59,9 @@ def composer(recus: int, traites: int, a_decider: int) -> tuple[str, str]:
               (f"- **{_n(a_decider, 'mail attend', 'mails attendent')} votre décision** : « Faire quand même » ou "
                "« Ne rien faire », dans la file À décider." if a_decider
                else "- Rien n'attend votre décision.")]
+    parts = [f"**{_n((ecrits or {}).get(cle, 0), un, des)}**" for cle, _action, un, des in ECRITS if (ecrits or {}).get(cle)]
+    if parts:
+        lignes.insert(2, f"- Et sur la boîte : {', '.join(parts)} — chaque geste se défait depuis la suite du mail.")
     return titre, "\n".join(lignes)
 
 
@@ -98,7 +111,13 @@ async def compter(db, utilisateur_id, debut: datetime, maintenant: datetime) -> 
     a_decider = (await db.execute(select(func.count()).select_from(MailMessage).where(
         MailMessage.compte_id.in_(boites), MailMessage.indesirable.is_not(True),
         traitement.a_decider(MailMessage)))).scalar() or 0
-    return {"recus": int(recus), "traites": int(traites), "a_decider": int(a_decider)}
+    # Étape 5 du plan « écrire dans la boîte » : ce qui a été écrit sur la boîte ou dans la GED par l'automate.
+    par_action = dict((await db.execute(select(MailAction.action, func.count()).where(
+        MailAction.compte_id.in_(boites), MailAction.etat == "faite", MailAction.mode == "actif",
+        MailAction.action.in_([action for _cle, action, *_ in ECRITS]),
+        MailAction.faite_le > d0, MailAction.faite_le <= d1).group_by(MailAction.action))).all())
+    ecrits = {cle: int(par_action.get(action, 0)) for cle, action, *_ in ECRITS}
+    return {"recus": int(recus), "traites": int(traites), "a_decider": int(a_decider), "ecrits": ecrits}
 
 
 # ─── Signaler ────────────────────────────────────────────────────────────────────────────────────
@@ -126,11 +145,12 @@ async def signaler(db, utilisateur_id, *, maintenant: datetime | None = None) ->
     n = await compter(db, utilisateur_id, debut, maintenant)
     if not n["recus"]:
         return 0
-    titre, contenu = composer(n["recus"], n["traites"], n["a_decider"])
+    titre, contenu = composer(n["recus"], n["traites"], n["a_decider"], n.get("ecrits"))
     ecrit = await notifier.notifier_personne(db, notifier.Evenement(type=TYPE, cle=cle, titre=titre, contenu=contenu,
                                                                     lien=LIEN), uid)
     if ecrit:
-        log.info("Résumé du traitement des mails", utilisateur=str(uid), **n)
+        log.info("Résumé du traitement des mails", utilisateur=str(uid), **{k: v for k, v in n.items() if k != "ecrits"},
+                 **n.get("ecrits", {}))
     return int(ecrit)
 
 
