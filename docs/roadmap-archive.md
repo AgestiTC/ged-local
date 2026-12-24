@@ -3017,8 +3017,8 @@ fichiers (doublons) + sources local/SMB.
       **plein écran**, navigation **flèches ←/→ + clic**, **Lecture/Pause** (auto-slide), bouton **PPTX**.
 - [x] *(audit 24/11 : fait autrement : sélection dans la GED + « Créer une présentation » (v1.10.0).)* **2a** (renvoyer sur la GED pour sélectionner) : couvert différemment — la sélection se fait
       **dans la GED** (cases à cocher) et le bouton « Créer une présentation » lance le flux. OK.
-- [ ] Reste optionnel : montage/édition des slides (réordonner, éditer) ; « Surprends-moi » explicite ;
-      images/extraits dans les diapos.
+- [x] *(24/12/2026, v1.390.0 : bouton « Modifier » de la visionneuse — réordonner, retoucher, supprimer, ajouter ; `PUT /presentations/{id}` ; le PPTX suit.)* Montage/édition des slides (réordonner, éditer).
+- [ ] Reste optionnel : « Surprends-moi » explicite ; images/extraits dans les diapos.
 
 **Décisions prises (27/06)** : viewer = **reveal.js** ; **PPTX + visionneuse lecture seule** d'abord
 (montage intégré = plus tard / outil tiers) ; bouton **icône + texte** dans la barre d'actions.

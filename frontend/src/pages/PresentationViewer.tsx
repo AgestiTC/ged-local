@@ -2,17 +2,19 @@
  * PresentationViewer — visionneuse de diaporama (reveal.js)
  * ========================================================
  * Page plein écran (hors layout). Navigation : flèches ← →, clic, molette ;
- * boutons Lecture/Pause (auto-slide), Plein écran, et téléchargement PPTX.
+ * boutons Lecture/Pause (auto-slide), Modifier (réordonner, retoucher, supprimer des diapos),
+ * Plein écran, et téléchargement PPTX.
  * S'ouvre typiquement dans un nouvel onglet (`/presentation/:id`).
  */
 import { useEffect, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
-import { Play, Pause, Maximize, Download, Loader2 } from 'lucide-react'
+import { Play, Pause, Maximize, Download, Loader2, Pencil } from 'lucide-react'
 // @ts-expect-error — reveal.js n'expose pas de types
 import Reveal from 'reveal.js'
 import 'reveal.js/dist/reveal.css'
 import 'reveal.js/dist/theme/white.css'
 import { presentationsApi, type Presentation } from '../api'
+import EditeurDiapos from '../components/presentations/EditeurDiapos'
 
 export default function PresentationViewer() {
   const { id } = useParams<{ id: string }>()
@@ -21,6 +23,7 @@ export default function PresentationViewer() {
   const [pres, setPres] = useState<Presentation | null>(null)
   const [erreur, setErreur] = useState(false)
   const [auto, setAuto] = useState(false)
+  const [edition, setEdition] = useState(false)
 
   useEffect(() => {
     if (!id) return
@@ -56,6 +59,10 @@ export default function PresentationViewer() {
           className="flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-lg bg-white/90 hover:bg-white text-gray-800 shadow">
           {auto ? <Pause size={15} /> : <Play size={15} />}{auto ? 'Pause' : 'Lecture'}
         </button>
+        <button onClick={() => setEdition(true)} title="Réordonner, retoucher ou supprimer des diapos"
+          className="flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-lg bg-white/90 hover:bg-white text-gray-800 shadow">
+          <Pencil size={15} /> Modifier
+        </button>
         <button onClick={plein} title="Plein écran"
           className="flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-lg bg-white/90 hover:bg-white text-gray-800 shadow">
           <Maximize size={15} /> Plein écran
@@ -65,6 +72,12 @@ export default function PresentationViewer() {
           <Download size={15} /> PPTX
         </a>
       </div>
+
+      {edition && (
+        <EditeurDiapos presentation={pres}
+          onEnregistre={p => { setPres(p); setEdition(false) }}
+          onFermer={() => setEdition(false)} />
+      )}
 
       <div className="reveal h-full" ref={deckEl}>
         <div className="slides">

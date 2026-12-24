@@ -60,13 +60,7 @@ async def generer_slides(document_ids: list[str], db: AsyncSession, consigne: st
     if data is None:
         raise json.JSONDecodeError("Aucun objet JSON dans la réponse", reponse, 0)
 
-    # Normalisation défensive
-    slides = data.get("slides") or []
-    slides = [
-        {"titre": str(s.get("titre", "")).strip() or f"Diapositive {i + 1}",
-         "points": [str(p).strip() for p in (s.get("points") or []) if str(p).strip()]}
-        for i, s in enumerate(slides) if isinstance(s, dict)
-    ]
+    slides = normaliser_slides(data.get("slides") or [])
     if not slides:
         raise ValueError("L'IA n'a pas produit de diapositives")
 
@@ -76,6 +70,22 @@ async def generer_slides(document_ids: list[str], db: AsyncSession, consigne: st
         "slides": slides,
         "modele_utilise": used,
     }
+
+
+def normaliser_slides(brut: list) -> list[dict]:
+    """
+    Nettoie une liste de diapos, qu'elle vienne de l'IA ou d'une saisie dans la visionneuse :
+    titre sans espaces superflus (sinon « Diapositive N »), points vides retirés, entrées qui ne
+    sont pas des objets ignorées. Même forme en sortie : [{titre, points[]}].
+    """
+    slides: list[dict] = []
+    for s in brut:
+        if not isinstance(s, dict):
+            continue
+        points = [str(p).strip() for p in (s.get("points") or []) if str(p).strip()]
+        slides.append({"titre": str(s.get("titre") or "").strip() or f"Diapositive {len(slides) + 1}",
+                       "points": points})
+    return slides
 
 
 def slides_to_pptx(titre: str, slides: list[dict]) -> bytes:

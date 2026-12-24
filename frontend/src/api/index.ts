@@ -1651,6 +1651,10 @@ export const presentationsApi = {
   get: (id: string) =>
     apiClient.get<Presentation>(`/presentations/${id}`).then(r => r.data),
 
+  // Édition dans la visionneuse : la liste COMPLÈTE des diapos dans l'ordre voulu (+ titre, thème)
+  modifier: (id: string, corps: { titre?: string; theme?: string | null; slides: Slide[] }) =>
+    apiClient.put<Presentation>(`/presentations/${id}`, corps).then(r => r.data),
+
   pptxUrl: (id: string) => {
     const base = import.meta.env.VITE_API_URL ?? ''
     return `${base}/api/presentations/${id}/pptx`
