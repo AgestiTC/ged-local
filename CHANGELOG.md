@@ -6,6 +6,29 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.387.0] — 2026-12-24 — Mails : recette, aide du wiki et banc complet (plan « écrire dans la boîte », étape 7 — plan terminé)
+
+### Ajouté
+- **Page d'aide du wiki « Comment Matothèque range, archive et nettoie votre boîte mail »** (source
+  `docs/aide/mails-ecrire-boite.md`, publiée dans BookStack, livre Matothèque › Utilisation, page 304) : dossiers du
+  serveur et dossiers suivis, déplacer, corbeille et suppression définitive, archiver un mail dans la GED, les deux
+  interrupteurs de l'automate, le désabonnement proposé, questions fréquentes (téléphone, corbeille qui ne se vide
+  pas, rien de classé, SMTP). La page « Comment Matothèque traite vos mails toute seule » se termine par un renvoi
+  vers elle.
+- Lien **« Comment ça marche ? »** vers cette page dans le volet **Dossiers** et dans **Mes abonnements** (recherche
+  du titre exact dans le wiki, seulement si un wiki est réglé — comme la suite prévue).
+- Banc de bout en bout (GreenMail) complété d'une **section 12 : archiver un mail (`.eml`) dans la GED** sur le NAS
+  simulé — refus sans dossier d'archivage, archivage par un profil, fiche GED de source « mail », deux fois = un seul
+  fichier, rien ne bouge dans la boîte, annulation = quarantaine et fiche retirée. Les douze sections couvrent
+  maintenant tout le plan : dossiers, déplacement, corbeille et vidage, suites automatiques, désabonnement, archivage.
+
+### Reste à faire, hors code
+- **Contrôle sur le téléphone de Thomas** : un dossier créé et un mail déplacé depuis Matothèque apparaissent, la
+  corbeille se vide ; puis passer les interrupteurs « écrire dans la boîte » en **à blanc** une semaine, et ouvrir
+  **Actif** catégorie par catégorie, boîte par boîte.
+
+---
+
 ## [v1.386.0] — 2026-12-24 — Mails : le désabonnement proposé, jamais automatique (plan « écrire dans la boîte », étape 6)
 
 ### Ajouté

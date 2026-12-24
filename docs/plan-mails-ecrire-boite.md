@@ -10,7 +10,8 @@
 > **Étape 3 FAITE le 24/12/2026 (v1.383.0)** : déplacer un mail, gérer les dossiers.
 > **Étape 4 FAITE le 24/12/2026 (v1.384.0)** : corbeille et suppression définitive, à la main.
 > **Étape 5 FAITE le 24/12/2026 (v1.385.0)** : suites automatiques qui écrivent (archiver, classer, corbeille, purge).
-> **Étape 6 FAITE le 24/12/2026 (v1.386.0)** : désabonnement proposé, lot confirmé, `mailto:` envoyé depuis la boîte. Suite : étape 7 (recette, aide).
+> **Étape 6 FAITE le 24/12/2026 (v1.386.0)** : désabonnement proposé, lot confirmé, `mailto:` envoyé depuis la boîte.
+> **Étape 7 FAITE le 24/12/2026 (v1.387.0)** : aide du wiki publiée (page 304), liens dans l'interface, banc complet (section 12 : archivage). **PLAN TERMINÉ côté code** ; reste à Thomas le contrôle sur le téléphone et l'essai réel (à blanc, puis actif).
 > Format prêt pour `/ecc:plan-orchestrate`.
 
 ## Tranché (24/12/2026)
@@ -315,11 +316,20 @@ Thomas tranche B1 à B7, et nomme la racine d'archivage sur le NAS. Mettre ce pl
   proposée par l'interface juste après le lot (bouton), pas écrite comme suite ; la liste noire n'est proposée qu'aux
   mails relevés après la désinscription (pas de relecture du stock).
 
-### Étape 7 — Recette, aide, livraison
+### Étape 7 — Recette, aide, livraison — **FAITE (v1.387.0, 24/12/2026)**
 - Banc de bout en bout sur GreenMail + NAS simulé (archivage, dossiers, déplacement, corbeille, vidage, lot de
   désinscription simulé) ; contrôle sur le téléphone de Thomas (le dossier créé et le mail déplacé apparaissent, la
   corbeille se vide) ; aide du wiki (nouvelle page ou chapitre de « Comment Matothèque traite vos mails toute
   seule ») ; ROADMAP.
+- **Livré** : page d'aide `docs/aide/mails-ecrire-boite.md`, titre exact « Comment Matothèque range, archive et
+  nettoie votre boîte mail », **publiée dans BookStack** (livre 154 › chapitre 163 Utilisation) depuis le conteneur
+  backend de prod ; la page 303 (traitement automatique) se termine par un renvoi vers elle ; lien « Comment ça
+  marche ? » dans le volet Dossiers et dans Mes abonnements (`PAGE_AIDE_ECRIRE_BOITE`, `utils/mails.ts`) ; banc
+  `scripts/e2e-modules/parcours_mails.py` section 12 (archivage `.eml` par un profil, fiche GED, 409 au second
+  archivage, annulation = quarantaine) — les sections 7 à 12 couvrent les étapes 1 à 6. **Écarts** : le contrôle sur
+  le téléphone et l'essai réel restent à Thomas (listés dans le CHANGELOG) ; le banc n'exerce pas la purge
+  automatique de la corbeille (couverte par `test_mail_suites_boite.py`, le cache du banc n'ayant pas de mail de
+  corbeille assez vieux).
 
 ## 7. Ordre et effort
 
