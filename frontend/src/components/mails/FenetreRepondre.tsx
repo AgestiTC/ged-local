@@ -14,8 +14,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import Modale from '../common/Modale'
 import { Forward, Loader2, Mail, Paperclip, PenLine, Reply, ReplyAll, Send, Sparkles, X } from 'lucide-react'
 import {
-  extractApiError, mailApi, type MailCompte, type MailModele, type MailRedige, type MailReponsePrete, type MailResume,
-  type ModeRedaction,
+  extractApiError, mailApi, type MailBrouillonPrepare, type MailCompte, type MailModele, type MailRedige,
+  type MailReponsePrete, type MailResume, type ModeRedaction,
 } from '../../api'
 import { useToast } from '../common/Toast'
 import { confirmerTexte } from '../common/Confirmation'
@@ -26,8 +26,12 @@ import { formatOctets } from '../../utils/format'
 const AJOUT_MAX = 10 * 1024 * 1024
 
 export type CibleRedaction =
-  | { mode: 'repondre' | 'tous' | 'transferer'; mail: MailResume }
+  /** `brouillon` (étape 4 du traitement automatique) : le texte préparé par Matothèque, pré-rempli, modifiable. */
+  | { mode: 'repondre' | 'tous' | 'transferer'; mail: MailResume; brouillon?: MailBrouillonPrepare | null }
   | { mode: 'nouveau'; comptes: Pick<MailCompte, 'id' | 'libelle' | 'adresse'>[]; compteId?: string }
+
+/** Qui a préparé le texte et quand ; `auto` : Matothèque seule (suite prévue), avec `depasse` si le fil a bougé. */
+interface OrigineTexte { au_nom_de: string; le: string; auto?: boolean; depasse?: { date: string | null; objet: string | null } | null }
 
 interface Props {
   cible: CibleRedaction
@@ -51,6 +55,7 @@ export default function FenetreRepondre({ cible, onFermer, onEnvoye }: Props) {
   const mail = cible.mode === 'nouveau' ? null : cible.mail
   const mailId = mail?.id ?? null
   const comptesEnvoi = cible.mode === 'nouveau' ? cible.comptes : []
+  const prepare = cible.mode !== 'nouveau' ? cible.brouillon ?? null : null
   const [compteId, setCompteId] = useState(cible.mode === 'nouveau' ? (cible.compteId ?? cible.comptes[0]?.id ?? '') : '')
   const [pret, setPret] = useState<MailReponsePrete | null>(null)
   const [erreur, setErreur] = useState<string | null>(null)
@@ -58,9 +63,11 @@ export default function FenetreRepondre({ cible, onFermer, onEnvoye }: Props) {
   const [cc, setCc] = useState('')
   const [objet, setObjet] = useState('')
   const [consigne, setConsigne] = useState('')
-  const [texte, setTexte] = useState('')
-  const [origine, setOrigine] = useState<{ au_nom_de: string; le: string } | null>(null)
-  const [texteIA, setTexteIA] = useState<string | null>(null)
+  const [texte, setTexte] = useState(prepare?.texte ?? '')
+  const [origine, setOrigine] = useState<OrigineTexte | null>(prepare
+    ? { au_nom_de: prepare.au_nom_de ?? '', le: prepare.redige_le ?? new Date().toISOString(), auto: true, depasse: prepare.depasse }
+    : null)
+  const [texteIA, setTexteIA] = useState<string | null>(prepare?.texte ?? null)
   const [garderPj, setGarderPj] = useState(true)
   const [fichiers, setFichiers] = useState<File[]>([])
   const [action, setAction] = useState<Action>(null)
@@ -94,8 +101,9 @@ export default function FenetreRepondre({ cible, onFermer, onEnvoye }: Props) {
     return () => { actif = false }
   }, [mailId, mode, compteId])
 
-  // Tout ce que la personne a saisi ou fait écrire ; ce que la fenêtre a pré-rempli elle-même ne compte pas.
-  const commence = Boolean(texte.trim() || consigne.trim() || fichiers.length
+  // Tout ce que la personne a saisi ou fait écrire ; ce que la fenêtre a pré-rempli elle-même (dont le brouillon
+  // préparé par Matothèque, qui reste gardé sur la suite) ne compte pas.
+  const commence = Boolean((texte.trim() && texte !== (prepare?.texte ?? '')) || consigne.trim() || fichiers.length
     || a !== (pret?.a ?? '') || cc !== (pret?.cc ?? '') || objet !== (pret?.objet ?? ''))
   const questionPosee = useRef(false)
   /** Croix, Annuler, Échap, clic à côté et geste « retour » : on demande avant de perdre un mail commencé. */
@@ -266,9 +274,18 @@ export default function FenetreRepondre({ cible, onFermer, onEnvoye }: Props) {
 
             {origine && (
               <p className="text-xs text-violet-900 bg-violet-50 border border-violet-100 rounded-md px-2 py-1.5">
-                Réponse préparée par l'IA locale le {new Date(origine.le).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })} au
+                {origine.auto ? 'Brouillon préparé par Matothèque (IA locale)' : "Réponse préparée par l'IA locale"} le{' '}
+                {new Date(origine.le).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })} au
                 nom de {origine.au_nom_de} : relisez et adaptez avant d'envoyer. « Rédiger » en produit une nouvelle
                 version avec votre consigne.
+                {origine.auto && ' Rien n\'a été écrit dans la boîte ni envoyé.'}
+              </p>
+            )}
+            {origine?.depasse && (
+              <p role="alert" className="text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-md px-2 py-1.5">
+                Brouillon dépassé : un mail plus récent de cet expéditeur est arrivé dans ce fil
+                {origine.depasse.date ? ` le ${new Date(origine.depasse.date).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}` : ''}
+                {origine.depasse.objet ? ` (« ${origine.depasse.objet} »)` : ''}. Relisez-le avant de répondre.
               </p>
             )}
 

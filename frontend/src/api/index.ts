@@ -3695,6 +3695,8 @@ export const mailApi = {
   /** Traitement automatique (étape 2) : défaire une suite faite (statut proposé d'avant ; pièce en quarantaine,
    *  fiche retirée), ou « ne rien faire » d'une suite encore prévue. */
   annulerSuite: (id: string) => apiClient.post<MailSuiteAction>(`/mail/actions/${id}/annuler`).then(r => r.data),
+  /** Étape 4 : le brouillon de réponse préparé par l'IA locale, pour l'ouvrir dans la fenêtre « Répondre ». */
+  brouillonSuite: (id: string) => apiClient.get<MailBrouillonPrepare>(`/mail/actions/${id}/brouillon`).then(r => r.data),
 }
 
 export type MailPieceStatut = 'a_proposer' | 'a_ranger' | 'en_cours' | 'range' | 'ignore' | 'refuse'
@@ -3816,6 +3818,22 @@ export interface MailSuiteAction {
   annulee_le: string | null
   /** Étape 3 : la tâche ou le RDV créé par cette suite (seulement quand elle est faite). */
   objet?: { quoi: 'tache' | 'rdv' | string | null; titre: string | null; date: string | null; id: string | null } | null
+  /** Étape 4 : le brouillon de réponse préparé par l'IA locale (seulement quand la suite est faite) — le texte
+   *  entier se lit par `mailApi.brouillonSuite`. */
+  brouillon?: { redige_le: string | null; modele: string | null; apercu: string } | null
+}
+
+/** Le brouillon préparé par Matothèque (étape 4) : gardé dans Matothèque, jamais dans la boîte (A3). `depasse` :
+ *  un mail plus récent du même expéditeur, sur le même objet, est arrivé depuis. */
+export interface MailBrouillonPrepare {
+  texte: string
+  modele: string | null
+  au_nom_de: string | null
+  redige_le: string | null
+  a: string | null
+  objet: string | null
+  mail_id: string | null
+  depasse: { date: string | null; objet: string | null } | null
 }
 
 export interface MailResume {

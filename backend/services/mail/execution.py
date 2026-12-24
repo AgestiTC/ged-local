@@ -15,13 +15,16 @@ Quatre actions sont faites par Matothèque seule, quand la ligne est `prevue` et
 - **creer_tache** et **proposer_rdv** (étape 3, `services/mail/objets.py`) : un job GPU par ligne relit le mail,
   demande à l'IA locale la date / l'échéance, et crée l'objet sur le serveur CalDAV, lié au mail et marqué
   « proposé ». Date absente ou incohérente, agenda non réglé : « à décider ».
+- **preparer_reponse** (étape 4, `services/mail/brouillons.py`) : un job GPU par ligne relit le mail et demande à
+  l'IA locale le texte de réponse, gardé DANS Matothèque (A3) — rien n'est déposé dans la boîte ni envoyé.
 
 **Annuler** (`annuler`) : « marquer traité » revient au statut proposé d'avant ; une pièce rangée part en
 QUARANTAINE (`DOUBLON-MATOTEQUE`, à côté du dossier où elle avait été écrite — rien n'est supprimé), sa fiche
 GED est retirée, la pièce redevient « à ranger », et le déplacement est journalisé dans `reorg_moves` (origine
 `quarantaine`), le journal commun à tout ce qui déplace un fichier. Une copie exacte seulement LIÉE à un
 document existant est simplement déliée. Une tâche / un RDV proposé est SUPPRIMÉ (serveur et copie locale) et
-son lien retiré : c'est le « refus », gardé sur la ligne. Une ligne `prevue` ou `a_decider` annulée = « ne rien faire ».
+son lien retiré : c'est le « refus », gardé sur la ligne. Un brouillon préparé est OUBLIÉ (son texte retiré ; rien
+n'avait été écrit dans la boîte). Une ligne `prevue` ou `a_decider` annulée = « ne rien faire ».
 
 Rejouable : une ligne `faite`, `en_cours` ou `annulee` n'est jamais refaite.
 """
@@ -35,8 +38,8 @@ from logger import get_logger
 
 log = get_logger(__name__)
 
-#: Les actions que Matothèque fait seule (étapes 2 et 3). « préparer la réponse » reste montrée (étape 4).
-EXECUTABLES = ("marquer_traite", "ranger_piece", "creer_tache", "proposer_rdv")
+#: Les actions que Matothèque fait seule (étapes 2 à 4) : toutes celles du tableau du plan.
+EXECUTABLES = ("marquer_traite", "ranger_piece", "creer_tache", "proposer_rdv", "preparer_reponse")
 #: Nom du dossier de quarantaine (le même que celui des doublons et du Rangement).
 QUARANTAINE = "DOUBLON-MATOTEQUE"
 ORIGINE_QUARANTAINE = "quarantaine"
@@ -111,7 +114,7 @@ async def executer_lot(db, compte, actions: list, mails_par_id: dict, pieces_par
     Fait les lignes `prevue` + `actif` dont l'action est exécutable. Rend {"executees", "a_decider"}.
     Les écritures restent dans la session de l'appelant (qui committe).
     """
-    from services.mail import objets
+    from services.mail import brouillons, objets
     bilan = {"executees": 0, "a_decider": 0}
     cache_valides: dict[str, set[str]] = {}
     for a in actions:
@@ -123,9 +126,11 @@ async def executer_lot(db, compte, actions: list, mails_par_id: dict, pieces_par
         if a.action == "marquer_traite":
             bilan["executees"] += int(marquer_traite(a, m))
             continue
-        if a.action in objets.QUOI:
+        if a.action in objets.QUOI or a.action == brouillons.ACTION:
             if m.statut is not None:
                 _annuler_ligne(a, MOTIF_MAIN)
+            elif a.action == brouillons.ACTION:
+                bilan["executees"] += int(await brouillons.enfiler(db, a))
             else:
                 bilan["executees"] += int(await objets.enfiler(db, a))
             continue
@@ -229,7 +234,7 @@ async def noter_resultat(db, action_id: str | None, *, resultat: dict | None = N
 async def annuler(db, a, *, par=None) -> None:
     """Défait la ligne `a` (voir l'en-tête). Les écritures restent dans la session de l'appelant."""
     from models.mail import MailMessage
-    from services.mail import objets
+    from services.mail import brouillons, objets
     if a.etat == "annulee":
         raise ErreurAnnulation("Cette suite est déjà annulée.")
     if a.etat == "en_cours":
@@ -242,6 +247,8 @@ async def annuler(db, a, *, par=None) -> None:
             await defaire_rangement(db, a)
         elif a.action in objets.QUOI:
             await objets.defaire(db, a)
+        elif a.action == brouillons.ACTION:
+            brouillons.defaire(a)
     a.etat, a.annulee_le, a.decide_par = "annulee", _maintenant(), par
 
 

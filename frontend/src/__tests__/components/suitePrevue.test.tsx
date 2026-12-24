@@ -101,4 +101,26 @@ describe('utils', () => {
     expect(explicationAnnuler(action({ action: 'proposer_rdv' }))).toContain('rendez-vous proposé')
     expect(libelleAnnuler(action({ action: 'marquer_traite' }))).toBe('Annuler')
   })
+
+  it('étape 4 : un brouillon préparé montre son aperçu, s’« Ouvre » et s’« Oublie »', async () => {
+    const faite = action({ id: 'b1', action: 'preparer_reponse', libelle: 'préparer un brouillon de réponse', etat: 'faite',
+      mode: 'actif', faite_le: '2026-12-24T06:00:00Z',
+      brouillon: { redige_le: '2026-12-24T06:00:00Z', modele: 'llama3.1:latest', apercu: 'Bonjour, Merci pour l’information…' } })
+    const ouverts: string[] = []
+    const oublies: string[] = []
+    await act(async () => {
+      racine.render(<SuitePrevue m={mail([faite])} mode="actif" onAnnuler={s => oublies.push(s.id)} onOuvrirBrouillon={s => ouverts.push(s.id)} />)
+    })
+    expect(hote.textContent).toContain('brouillon de réponse prêt : « Bonjour, Merci pour l’information… »')
+    const boutons = Array.from(hote.querySelectorAll('button'))
+    expect(boutons.map(b => b.textContent?.trim())).toEqual(['Ouvrir', 'Oublier'])
+    expect(boutons[1].title).toContain('Rien n\'avait été écrit dans la boîte')
+    await act(async () => { boutons[0].click() })
+    await act(async () => { boutons[1].click() })
+    expect(ouverts).toEqual(['b1'])
+    expect(oublies).toEqual(['b1'])
+    // Sans gestionnaire d'ouverture : l'aperçu reste, le bouton « Ouvrir » non.
+    await act(async () => { racine.render(<SuitePrevue m={mail([faite])} mode="actif" onAnnuler={() => undefined} />) })
+    expect(Array.from(hote.querySelectorAll('button')).map(b => b.textContent?.trim())).toEqual(['Oublier'])
+  })
 })

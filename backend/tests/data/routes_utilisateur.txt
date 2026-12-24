@@ -262,6 +262,7 @@ PUT /api/journal-questions/{qid}/retour
 PUT /api/notifications/preferences
 PUT /api/regroupements/{rid}
 GET /api/mail/abonnements
+GET /api/mail/actions/{aid}/brouillon
 POST /api/mail/abonnements/desinscrire
 POST /api/mail/messages/{mid}/indesirable
 GET /api/mail/pieces

@@ -4,9 +4,11 @@
  * n'est fait. En mode actif, les actions sans risque (« marquer traité », pièce jointe d'un expéditeur déjà validé)
  * sont FAITES et chacune porte un bouton « Annuler » qui remet tout en place. Une action « à décider » attend la
  * personne ; les boutons « Faire quand même » / « Ne rien faire » arrivent à l'étape 5. Étape 3 : une tâche ou un
- * rendez-vous créé par Matothèque est montré sous la ligne, et « Refuser » le supprime (téléphone compris).
+ * rendez-vous créé par Matothèque est montré sous la ligne, et « Refuser » le supprime (téléphone compris). Étape 4 :
+ * un brouillon de réponse préparé s'« Ouvre » dans la fenêtre « Répondre » (modifiable, rien n'est parti) et
+ * s'« Oublie ».
  */
-import { Undo2, Wand2 } from 'lucide-react'
+import { PenLine, Undo2, Wand2 } from 'lucide-react'
 import { clsx } from 'clsx'
 import type { MailResume, MailSuiteAction } from '../../api'
 import { ACTIONS_MAIL, ETATS_SUITE, dateCourte } from '../../utils/mails'
@@ -17,12 +19,15 @@ export function explicationAnnuler(s: MailSuiteAction): string {
   if (s.action === 'marquer_traite') return 'Le statut proposé redevient ce qu\'il était avant.'
   if (s.action === 'creer_tache') return 'Supprime la tâche proposée, de votre liste et du téléphone. Le refus est gardé : elle ne sera pas recréée.'
   if (s.action === 'proposer_rdv') return 'Supprime le rendez-vous proposé, de votre agenda et du téléphone. Le refus est gardé : il ne sera pas recréé.'
+  if (s.action === 'preparer_reponse') return 'Oublie le brouillon préparé dans Matothèque. Rien n\'avait été écrit dans la boîte ni envoyé ; il ne sera pas refait.'
   return 'Annule cette suite.'
 }
 
-/** « Refuser » pour un objet proposé (tâche, RDV), « Annuler » pour le reste. */
+/** « Refuser » pour un objet proposé (tâche, RDV), « Oublier » pour un brouillon, « Annuler » pour le reste. */
 export function libelleAnnuler(s: MailSuiteAction): string {
-  return s.action === 'creer_tache' || s.action === 'proposer_rdv' ? 'Refuser' : 'Annuler'
+  if (s.action === 'creer_tache' || s.action === 'proposer_rdv') return 'Refuser'
+  if (s.action === 'preparer_reponse') return 'Oublier'
+  return 'Annuler'
 }
 
 /** « tâche « Payer la crèche », pour le 15/12/2026 » — l'objet créé par une suite faite. */
@@ -32,10 +37,12 @@ export function resumeObjet(o: NonNullable<MailSuiteAction['objet']>): string {
   return `${quoi} « ${o.titre || '(sans titre)'} »${quand}`
 }
 
-export default function SuitePrevue({ m, mode, onAnnuler }: {
+export default function SuitePrevue({ m, mode, onAnnuler, onOuvrirBrouillon }: {
   m: MailResume; mode?: 'eteint' | 'a_blanc' | 'actif'
   /** Étape 2 : défaire une suite faite. Sans lui, pas de bouton. */
   onAnnuler?: (s: MailSuiteAction) => void
+  /** Étape 4 : ouvrir le brouillon préparé dans la fenêtre « Répondre ». Sans lui, pas de bouton. */
+  onOuvrirBrouillon?: (s: MailSuiteAction) => void
 }) {
   const suite = m.suite ?? []
   if (!suite.length || m.indesirable) return null
@@ -62,6 +69,18 @@ export default function SuitePrevue({ m, mode, onAnnuler }: {
               {s.etat === 'faite' && s.faite_le && <span className="text-[11px] text-violet-700">le {dateCourte(s.faite_le)}</span>}
               {s.etat === 'faite' && s.objet && (
                 <span className="text-violet-900" title="Créé par Matothèque, marqué « proposé » dans l’agenda / les tâches">→ {resumeObjet(s.objet)}</span>
+              )}
+              {s.etat === 'faite' && s.brouillon && (
+                <span className="text-violet-900" title="Préparé par l’IA locale, gardé dans Matothèque : rien n’a été écrit dans la boîte ni envoyé">
+                  → brouillon de réponse prêt : « {s.brouillon.apercu} »
+                </span>
+              )}
+              {s.etat === 'faite' && s.brouillon && onOuvrirBrouillon && (
+                <button type="button" onClick={() => onOuvrirBrouillon(s)}
+                  title="Ouvre la fenêtre « Répondre » avec ce texte, à relire et corriger — rien ne part sans votre clic"
+                  className="inline-flex items-center gap-1 text-[11px] text-violet-800 underline underline-offset-2 hover:text-violet-950">
+                  <PenLine size={11} /> Ouvrir
+                </button>
               )}
               {s.etat === 'faite' && onAnnuler && (
                 <button type="button" onClick={() => onAnnuler(s)} title={explicationAnnuler(s)}
