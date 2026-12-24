@@ -13,8 +13,8 @@ d'après le tableau du plan (§ 4) :
 | Information, Lettres d'info, Supervision    | `marquer_traite`                                              |
 
 **Étape 1 = à blanc** : ce module ÉCRIT les suites dans `mail_actions` (état `prevue` ou `a_decider`) et
-n'en EXÉCUTE aucune — aucun appel à `pieces.ranger`, `depuis_mail.lier` ni `reponse.deposer_brouillon` ici.
-Les étapes 2 à 4 brancheront l'exécution, action par action.
+n'en EXÉCUTE aucune lui-même — l'exécution est dans `execution.py` (étapes 2 à 4 : `marquer_traite`, `ranger_piece`,
+`creer_tache`, `proposer_rdv`, `preparer_reponse`), appelée en fin de passe pour les lignes `prevue` + `actif`.
 
 Trois garde-fous (plan § 4) : le **seuil de confiance** (`mail_auto_seuil`, en dessous : `a_decider`, avec la
 raison) ; le **journal** (une ligne par suite, rejouable : unicité mail + action + cible) ; les
@@ -280,8 +280,8 @@ def action_dict(a) -> dict:
             "raison": a.raison, "confiance": a.confiance, "etat": a.etat, "mode": a.mode,
             "faite_le": a.faite_le.isoformat() if a.faite_le else None,
             "annulee_le": a.annulee_le.isoformat() if a.annulee_le else None,
-            # Étape 3 : l'objet créé (tâche / RDV), pour le montrer sous la ligne.
-            "objet": objet_cree(a)}
+            # Étape 3 : l'objet créé (tâche / RDV), pour le montrer sous la ligne ; étape 4 : le brouillon préparé.
+            "objet": objet_cree(a), "brouillon": brouillon_prepare(a)}
 
 
 def objet_cree(a) -> dict | None:
@@ -289,6 +289,11 @@ def objet_cree(a) -> dict | None:
     if a.etat != "faite" or not lie.get("uid"):
         return None
     return {"quoi": lie.get("quoi"), "titre": lie.get("titre"), "date": lie.get("date"), "id": lie.get("id")}
+
+
+def brouillon_prepare(a) -> dict | None:
+    from services.mail import brouillons
+    return brouillons.resume(a)
 
 
 async def suites_par_mail(db, mail_ids) -> dict[str, list[dict]]:

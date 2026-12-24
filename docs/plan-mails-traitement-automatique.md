@@ -2,7 +2,8 @@
 
 > **État :** plan écrit le 23/12/2026 sur demande de Thomas (« BONUS plan mail : propose une méthode de
 > traitement automatique »). Étape 0 faite le 23/12/2026 (décisions tranchées, ci-dessous) ; **étape 1 livrée en
-> v1.375.0**, **étape 2 livrée en v1.376.0** et **étape 3 livrée en v1.377.0** (23/12/2026). Suite : étape 4.
+> v1.375.0**, **étape 2 livrée en v1.376.0**, **étape 3 livrée en v1.377.0** (23/12/2026) et **étape 4 livrée en
+> v1.378.0** (24/12/2026). Suite : étape 5.
 > Format prêt pour `/ecc:plan-orchestrate`.
 
 ## Tranché (23/12/2026)
@@ -155,12 +156,25 @@ Thomas tranche A1 à A4. Mettre ce plan à jour (section « Tranché »).
   « depuis un mail » n'ont pas de mécanisme d'exemples, contrairement au tri). Et une tâche sans échéance lue va
   « à décider » plutôt que d'être créée sans date : le plan la veut « datée ».
 
-### Étape 4 — Brouillons de réponse
+### Étape 4 — Brouillons de réponse — **faite, v1.378.0**
 - Action `preparer_reponse` : `reponse.rediger` en lot de fond pour les mails « à répondre », brouillon gardé
   selon A3. Jamais d'envoi. Le brouillon est dépassé (et dit comme tel) si un nouveau mail arrive dans le fil.
 - **Acceptation** : aucun appel SMTP dans tout le chemin (test) ; une lettre d'info n'a jamais de brouillon ;
   le brouillon s'ouvre dans l'écran de réponse existant, modifiable.
 - **Dépend de** : étape 1.
+- **Fait (24/12/2026)** : `services/mail/brouillons.py` — job GPU `mail_suite_brouillon`, **un par ligne** (`enfiler`
+  depuis `execution.executer_lot`, la ligne passe `en_cours`) ; `executer` relit le mail (lecture seule) et appelle
+  `reponse.rediger` (le **même prompt que « ✨ Rédiger »**, sans consigne, usage `rapport`, jamais GECO) ; le texte
+  est gardé **dans `mail_actions.objet_lie`** (A3 : `quoi`, `texte`, `modele`, `au_nom_de`, `redige_le`, `a`,
+  `objet`) — le module n'importe ni IMAP ni SMTP, n'appelle ni `deposer_brouillon` ni `envoyer` (test structurel).
+  Route `GET /mail/actions/{id}/brouillon` → `brouillons.lire` : texte + `depasse` ({date, objet} du mail plus
+  récent du **même expéditeur sur le même objet** sans « Re : », `cle_fil` — aucun en-tête de fil n'est gardé en
+  base, c'est l'heuristique retenue). Garde-fous → `a_decider` : IA muette / GECO, mail illisible ou parti ;
+  → `annulee` : statut posé à la main, catégorie sans statut (lettre d'info, information, supervision).
+  **Oublier** (`brouillons.defaire` via `execution.annuler`) : le texte est retiré (`oublie`), le refus gardé, rien
+  à défaire sur la boîte. Écran : `SuitePrevue` montre « → brouillon de réponse prêt : « aperçu » », bouton
+  **Ouvrir** (→ `FenetreRepondre` en mode « Répondre », texte pré-rempli, bandeau « préparé par Matothèque », alerte
+  « dépassé ») et **Oublier**. Tests : `tests/test_mail_brouillons.py` (12), `suitePrevue.test.tsx`.
 
 ### Étape 5 — Résumé du matin et file « À décider »
 - Un seul événement de cloche par jour et par personne (« N reçus, N traités seuls, N à décider »), lien vers

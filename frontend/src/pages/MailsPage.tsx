@@ -35,7 +35,8 @@ import PucesCategories from '../components/mails/PucesCategories'
 import TriMail from '../components/mails/TriMail'
 import SuitePrevue from '../components/mails/SuitePrevue'
 import {
-  extractApiError, mailApi, type MailFiltres, type MailLecture, type MailResume, type MailStatut, type MailSuiteAction, type MailTableau,
+  extractApiError, mailApi, type MailBrouillonPrepare, type MailFiltres, type MailLecture, type MailResume, type MailStatut,
+  type MailSuiteAction, type MailTableau,
 } from '../api'
 import { useToast } from '../components/common/Toast'
 import SeparateurVolets, { useLargeurVolet } from '../components/common/SeparateurVolets'
@@ -220,6 +221,9 @@ export default function MailsPage() {
       await mailApi.annulerSuite(s.id)
       toast.success(s.action === 'ranger_piece'
         ? 'Pièce remise « à ranger » : le fichier est en quarantaine (DOUBLON-MATOTEQUE).'
+        : s.action === 'preparer_reponse'
+          ? (s.etat === 'faite' ? 'Brouillon oublié : rien n’avait été écrit dans la boîte ni envoyé.'
+            : 'Suite annulée : aucun brouillon ne sera préparé pour ce mail.')
         : s.action === 'creer_tache' || s.action === 'proposer_rdv'
           ? (s.etat === 'faite'
             ? `${s.action === 'creer_tache' ? 'Tâche' : 'Rendez-vous'} refusé : supprimé de l’agenda et du téléphone, le refus est gardé.`
@@ -523,8 +527,20 @@ function VoletLecture({ m, l, boite, enCours, erreur, onStatut, onJugement, onTr
   onTri: (r: MailResume) => void
 }) {
   const c = l?.contenu ?? null
+  const toast = useToast()
   // Fenêtre « Répondre » (étapes 16/18) : rédaction par l'IA locale, brouillon dans la boîte, envoi.
   const [rediger, setRediger] = useState<'repondre' | 'tous' | 'transferer' | null>(null)
+  // Traitement automatique, étape 4 : le brouillon préparé par Matothèque, ouvert dans la même fenêtre.
+  const [brouillon, setBrouillon] = useState<MailBrouillonPrepare | null>(null)
+  const ouvrirBrouillon = async (s: MailSuiteAction) => {
+    try {
+      setBrouillon(await mailApi.brouillonSuite(s.id))
+      setRediger('repondre')
+    } catch (e) {
+      toast.error(extractApiError(e, 'Brouillon introuvable'))
+    }
+  }
+  const fermerRedaction = () => { setRediger(null); setBrouillon(null) }
   // D5c / D6c : RDV ou tâche depuis ce mail (pré-rempli par l'IA locale, enregistré sur clic).
   const [depuis, setDepuis] = useState<QuoiDepuisMail | null>(null)
   const de = c?.de || (m.expediteur_nom ? `${m.expediteur_nom} <${m.expediteur ?? ''}>` : m.expediteur ?? '')
@@ -580,12 +596,13 @@ function VoletLecture({ m, l, boite, enCours, erreur, onStatut, onJugement, onTr
         </div>
       </div>
       {rediger && (
-        <FenetreRepondre cible={{ mode: rediger, mail: m }} onFermer={() => setRediger(null)} onEnvoye={onTri} />
+        <FenetreRepondre cible={{ mode: rediger, mail: m, brouillon: rediger === 'repondre' ? brouillon : null }}
+          onFermer={fermerRedaction} onEnvoye={onTri} />
       )}
       {depuis && <DepuisMail quoi={depuis} mail={m} onFermer={() => setDepuis(null)} onCree={onJugement} />}
       <BandeauIndesirable m={m} onChange={onJugement} />
       <TriMail m={m} onStatut={onStatut} onChange={onTri} />
-      <SuitePrevue m={m} mode={modeAuto} onAnnuler={onAnnulerSuite} />
+      <SuitePrevue m={m} mode={modeAuto} onAnnuler={onAnnulerSuite} onOuvrirBrouillon={ouvrirBrouillon} />
       {(m.nb_pj ?? (m.a_pj ? 1 : 0)) > 0 && <PiecesDuMail key={m.id} mailId={m.id} onChange={onJugement} />}
       {enCours && (
         <div className="flex-1 flex items-center justify-center text-sm text-gray-400 gap-2">
