@@ -306,10 +306,10 @@ ok(not any(b"Devis" in (ligne or b"") for ligne in lignes_list), "serveur : le s
 ok(len(messages("e2e", "Factures")) == 1 and len(messages("e2e", "INBOX")) == 1, "serveur, à la fin : rien d'autre n'a bougé")
 
 # ─── 9. Corbeille et suppression définitive (plan mails-ecrire-boite, étape 4, B1) ─────────────
-def envoyer(objet: str, message_id: str, pj: bool) -> None:
+def envoyer(objet: str, message_id: str, pj: bool, *, de: str = BOB, quand: float | None = None) -> None:
     e = EmailMessage()
-    e["From"], e["To"], e["Subject"], e["Message-ID"] = BOB, MOI, objet, message_id
-    e["Date"] = email.utils.formatdate(localtime=True)
+    e["From"], e["To"], e["Subject"], e["Message-ID"] = de, MOI, objet, message_id
+    e["Date"] = email.utils.formatdate(quand, localtime=True)
     e.set_content(f"{objet}, de Bob.")
     if pj:
         e.add_attachment(PDF, maintype="application", subtype="pdf", filename="devis.pdf")
@@ -374,5 +374,68 @@ r = http.post("/api/mail/messages/restaurer", json={"ids": [devis["id"]]})
 ok(r.status_code == 200 and r.json()["restaures"] == 1, "le devis est restauré")
 ok(message_ids("INBOX") == {"<devis-e2e@mato.test>"} and message_ids("Trash") == set() and len(messages("e2e", "Factures")) == 1,
    "serveur, à la fin : le devis dans la réception, la corbeille vide, Factures intact")
+
+# ─── 10. Suites automatiques qui écrivent (plan mails-ecrire-boite, étape 5) ────────────────────
+# Mode actif, catégorie « factures » ouverte, interrupteur « écrire dans la boîte » allumé (classer les factures),
+# archivage éteint, purge jamais. Le worker relit ses réglages toutes les ~10 s.
+PUB = "pub@mato.test"
+r = http.put("/api/system/config", json={"mail_auto_mode": "actif", "mail_auto_categories": "factures", "mail_auto_seuil": "0.8",
+                                         "mail_auto_ecrire_boite": "1", "mail_auto_classer_categories": "factures",
+                                         "mail_auto_archiver": "0", "mail_auto_corbeille_jours": "0"})
+ok(r.status_code == 200, "réglages : actif sur « factures », écrire dans la boîte (classer les factures), archivage éteint", r.text[:300])
+r = http.patch(f"/api/mail/comptes/{cid}", json={"traitement_auto": True})
+ok(r.status_code == 200 and r.json()["traitement_auto"] is True, "la boîte est ouverte au traitement automatique", r.text[:200])
+# B3 : Matothèque n'apprend un dossier que d'un classement fait À LA MAIN — le devis, en « factures », va dans Factures.
+ok(http.patch(f"/api/mail/messages/{devis['id']}/categorie", json={"categorie": "factures"}).status_code == 200, "le devis est en « factures »")
+r = http.post("/api/mail/messages/deplacer", json={"ids": [devis["id"]], "dossier_id": par_nom["Factures"]["id"]})
+ok(r.status_code == 200 and r.json()["deplaces"] == 1, "classé à la main dans Factures : « factures → Factures » est appris", r.text[:200])
+time.sleep(12)
+# Deux mails de plus : une facture de Bob, et une pub d'il y a cent jours d'un autre expéditeur.
+envoyer("Facture de décembre", "<facture-dec-e2e@mato.test>", pj=False)
+envoyer("Pub d'il y a cent jours", "<pub-vieille-e2e@mato.test>", pj=False, de=PUB, quand=time.time() - 100 * 86400)
+attendre("mails livrés", lambda: len(messages("e2e")) == 2)
+job_fini(http.post(f"/api/mail/comptes/{cid}/relever").json()["job_id"])
+
+
+def trouver(objet: str) -> dict | None:
+    for ind in (False, True):
+        for m in http.get("/api/mail/messages", params={"compte_id": cid, "indesirables": ind}).json()["messages"]:
+            if m["objet"] == objet:
+                return m
+    return None
+
+
+def passe_de_traitement() -> dict:
+    """La relève enfile une passe de calcul des suites (worker) : on attend qu'elle soit finie."""
+    jobs = http.get("/api/jobs", params={"type": "mail_traitement", "limit": 1}).json()["jobs"]
+    ok(bool(jobs), "la relève a enfilé la passe du traitement automatique")
+    return job_fini(jobs[0]["id"])
+
+
+passe_de_traitement()
+facture_dec, vieille_pub = trouver("Facture de décembre"), trouver("Pub d'il y a cent jours")
+ok(facture_dec is not None and vieille_pub is not None, "les deux mails sont relevés", (facture_dec, vieille_pub))
+ok(http.patch(f"/api/mail/messages/{facture_dec['id']}/categorie", json={"categorie": "factures"}).status_code == 200, "la facture est en « factures »")
+r = http.post(f"/api/mail/messages/{vieille_pub['id']}/indesirable", json={"indesirable": True})
+ok(r.status_code == 200, "la vieille pub est marquée indésirable par la personne (confirmé)", r.text[:200])
+job_fini(http.post(f"/api/mail/comptes/{cid}/relever").json()["job_id"])
+passe_de_traitement()
+facture_dec = trouver("Facture de décembre")
+suites = {s["action"]: s for s in facture_dec["suite"]}
+ok("classer_dossier" in suites and (suites["classer_dossier"]["etat"], suites["classer_dossier"]["mode"], suites["classer_dossier"]["cible"])
+   == ("faite", "actif", "Factures"), "suite « classer dans un dossier → Factures » faite seule (dossier appris)", suites)
+ok("<facture-dec-e2e@mato.test>" in message_ids("Factures") and "<facture-dec-e2e@mato.test>" not in message_ids("INBOX"),
+   "serveur : la facture a été classée dans Factures par l'automate")
+vieille_pub = trouver("Pub d'il y a cent jours")
+sp = {s["action"]: s for s in vieille_pub["suite"]}
+ok("supprimer" in sp and (sp["supprimer"]["etat"], sp["supprimer"]["mode"]) == ("faite", "actif"),
+   "l'indésirable confirmé de cent jours : mis à la corbeille seul", sp)
+ok(message_ids("Trash") == {"<pub-vieille-e2e@mato.test>"}, "serveur : la pub est dans Trash", message_ids("Trash"))
+# Annuler le geste de l'automate : le mail revient dans la réception, sur le serveur.
+r = http.post(f"/api/mail/actions/{suites['classer_dossier']['id']}/annuler")
+ok(r.status_code == 200, "annuler le classement automatique", r.text[:200])
+ok("<facture-dec-e2e@mato.test>" in message_ids("INBOX"), "serveur : la facture est revenue dans la réception")
+ok(len(messages("e2e", "Factures")) == 2, "serveur : Factures garde « Facture classée » et le devis classé à la main")
+ok(http.put("/api/system/config", json={"mail_auto_mode": "eteint", "mail_auto_ecrire_boite": "0"}).status_code == 200, "réglages remis : éteint")
 
 print(f"MAILS : {compteur} contrôles verts.")
