@@ -398,8 +398,12 @@ job_fini(http.post(f"/api/mail/comptes/{cid}/relever").json()["job_id"])
 
 
 def trouver(objet: str) -> dict | None:
-    for ind in (False, True):
-        for m in http.get("/api/mail/messages", params={"compte_id": cid, "indesirables": ind}).json()["messages"]:
+    """Le mail par son objet, où qu'il soit : vue principale, indésirables, puis chaque dossier suivi (l'automate
+    a pu le classer dès la première passe, la facture étant triée « factures » par les règles)."""
+    vues = [{"compte_id": cid, "indesirables": False}, {"compte_id": cid, "indesirables": True}]
+    vues += [{"dossier": d["id"]} for d in http.get("/api/mail/dossiers", params={"compte_id": cid}).json()["dossiers"] if d["suivi"]]
+    for params in vues:
+        for m in http.get("/api/mail/messages", params=params).json()["messages"]:
             if m["objet"] == objet:
                 return m
     return None
