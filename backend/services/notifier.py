@@ -62,6 +62,9 @@ TYPES: dict[str, dict] = {
     # Bascule automatique sur IA GECO (services/bascule_geco.py) : une notification par bascule et par retour.
     "ia_bascule_geco": {"libelle": "PC-GAME arrêté ou revenu (bascule automatique sur IA GECO)",
                         "admin": True, "defaut": True},
+    # Traitement automatique des mails (services/mail/resume.py) : un résumé par jour, pour la personne de la boîte.
+    "mail_traitement_resume": {"libelle": "Mes mails : résumé du traitement automatique (reçus, traités seuls, à décider)",
+                               "admin": False, "defaut": True},
 }
 
 _HEURE = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)$")
@@ -203,6 +206,19 @@ async def notifier(db: AsyncSession, ev: Evenement, *, pour_role: str | None = A
     if ecrites:
         log.info("Notification", type=ev.type, cle=ev.cle, destinataires=ecrites)
     return ecrites
+
+
+async def notifier_personne(db: AsyncSession, ev: Evenement, uid: uuid.UUID | None, *,
+                            maintenant_local: datetime | None = None) -> int:
+    """Écrit la notification pour UNE personne nommée (`uid`), ou pour le poste local (`uid=None`, authentification
+    éteinte) — jamais pour « tout le monde ». Selon ses préférences et son silence. Rend 1 si écrite, 0 sinon.
+    N'engage pas : l'appelant fait `commit`."""
+    pref = await preferences(db, uid)
+    if not accepte(pref, ev):
+        return 0
+    await _ecrire(db, ev, uid, None, fin_de_silence(pref, maintenant_local or _maintenant_local()))
+    log.info("Notification", type=ev.type, cle=ev.cle, destinataires=1)
+    return 1
 
 
 # --------------------------------------------------------------------------- #

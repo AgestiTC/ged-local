@@ -195,11 +195,12 @@ async def calculer(compte_id) -> dict:
     FAIT celles qui sont `prevue` et `actif` parmi les actions sans risque (étape 2 : `execution.EXECUTABLES`).
     Rejouable : une suite déjà écrite (même mail, action, cible) n'est jamais réécrite — ni une annulée — et une
     suite faite n'est jamais refaite. Le mode des lignes encore ouvertes suit les réglages du moment.
+    Puis le résumé du jour de la personne est écrit ou mis à jour (étape 5, `resume.signaler`).
     """
     from sqlalchemy import select
 
     from models.mail import MailAction, MailCompte, MailMessage, MailPiece
-    from services.mail import execution
+    from services.mail import execution, resume
 
     r = reglages()
     if r["mode"] == "eteint":
@@ -212,8 +213,10 @@ async def calculer(compte_id) -> dict:
         lot = (await db.execute(select(MailMessage).where(MailMessage.compte_id == compte_id, candidats(MailMessage))
                                 .order_by(MailMessage.date.desc().nullslast()).limit(LOT_MAX))).scalars().all()
         if not lot:
+            # Étape 5 : le résumé du jour se met à jour même sans suite nouvelle (deux relèves = un résumé).
+            vu = await resume.signaler(db, c.utilisateur_id)
             await db.commit()
-            return {"examines": 0, "ecrites": 0}
+            return {"examines": 0, "ecrites": 0, "resume": vu}
         ids = [m.id for m in lot]
         pieces = (await db.execute(select(MailPiece).where(MailPiece.mail_id.in_(ids)))).scalars().all()
         actions = list((await db.execute(select(MailAction).where(MailAction.mail_id.in_(ids)))).scalars().all())
@@ -222,6 +225,8 @@ async def calculer(compte_id) -> dict:
         fait = await execution.executer_lot(db, c, actions, {m.id: m for m in lot}, {str(p.id): p for p in pieces})
         bilan["executees"] = fait["executees"]
         bilan["a_decider"] += fait["a_decider"]
+        await db.flush()
+        bilan["resume"] = await resume.signaler(db, c.utilisateur_id)   # étape 5 : un résumé par jour et par personne
         await db.commit()
         if bilan["ecrites"] or bilan["executees"]:
             log.info("Suites des mails calculées", compte=str(compte_id), **{k: v for k, v in bilan.items() if k != "mode"})

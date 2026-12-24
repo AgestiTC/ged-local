@@ -6,7 +6,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 
 import { createRoot, type Root } from 'react-dom/client'
 import { act } from 'react-dom/test-utils'
-import SuitePrevue, { explicationAnnuler, libelleAnnuler } from '../../components/mails/SuitePrevue'
+import SuitePrevue, { explicationAnnuler, explicationFaire, libelleAnnuler } from '../../components/mails/SuitePrevue'
 import type { MailResume, MailSuiteAction } from '../../api'
 import { resumeSuite, suiteADecider, ACTIONS_MAIL } from '../../utils/mails'
 
@@ -122,5 +122,27 @@ describe('utils', () => {
     // Sans gestionnaire d'ouverture : l'aperçu reste, le bouton « Ouvrir » non.
     await act(async () => { racine.render(<SuitePrevue m={mail([faite])} mode="actif" onAnnuler={() => undefined} />) })
     expect(Array.from(hote.querySelectorAll('button')).map(b => b.textContent?.trim())).toEqual(['Oublier'])
+  })
+
+  it('étape 5 : une suite à décider porte « Faire quand même » et « Ne rien faire »', async () => {
+    const douteuse = action({ id: 'd1', action: 'ranger_piece', libelle: 'ranger la pièce jointe', cible: 'p1', etat: 'a_decider',
+      mode: 'actif', raison: 'facture.pdf → /Factures — expéditeur jamais validé vers ce dossier par vous', confiance: 0.95 })
+    const faites: string[] = []
+    const rien: string[] = []
+    await act(async () => {
+      racine.render(<SuitePrevue m={mail([douteuse, action({ id: 'p2', mode: 'actif' })])} mode="actif"
+        onFaire={s => faites.push(s.id)} onAnnuler={s => rien.push(s.id)} />)
+    })
+    const boutons = Array.from(hote.querySelectorAll('button'))
+    expect(boutons.map(b => b.textContent?.trim())).toEqual(['Faire quand même', 'Ne rien faire'])
+    expect(boutons[0].title).toContain('votre clic vaut validation')
+    await act(async () => { boutons[0].click() })
+    await act(async () => { boutons[1].click() })
+    expect(faites).toEqual(['d1'])
+    expect(rien).toEqual(['d1'])
+    expect(explicationFaire(action({ action: 'creer_tache' }))).toContain('boutons Tâche / Rendez-vous')
+    // Une suite prévue (pas à décider) n'a aucun bouton.
+    await act(async () => { racine.render(<SuitePrevue m={mail([action({ mode: 'actif' })])} mode="actif" onFaire={() => undefined} onAnnuler={() => undefined} />) })
+    expect(hote.querySelectorAll('button')).toHaveLength(0)
   })
 })
