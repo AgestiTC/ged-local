@@ -4,8 +4,8 @@
 > mails même sur le serveur ; propose le désabonnement de newsletter ; propose le classement des mails dans
 > des dossiers, les mêmes que le serveur, permettre la création / modification des dossiers ; propose
 > l'archivage de certains mails dans la GED, le fichier mail enregistré sur le NAS, dossier à définir »).
-> **Étape 0 faite le 24/12/2026** : Thomas a accepté les sept recommandations (section « Tranché »). Rien n'est codé ;
-> on commence par l'**étape 2** (archivage d'un mail dans la GED), indépendante des dossiers IMAP.
+> **Étape 0 faite le 24/12/2026** : Thomas a accepté les sept recommandations (section « Tranché »).
+> **Étape 2 FAITE le 24/12/2026 (v1.381.0)** : « Archiver dans la GED » sur un mail. Suite : étape 1 (dossiers, en lecture).
 > Format prêt pour `/ecc:plan-orchestrate`.
 
 ## Tranché (24/12/2026)
@@ -182,7 +182,7 @@ Thomas tranche B1 à B7, et nomme la racine d'archivage sur le NAS. Mettre ce pl
   l'arbre est juste ; cocher un dossier relève ses mails ; le Spam et la réception restent comme avant.
 - **Dépend de** : étape 0.
 
-### Étape 2 — Archiver un mail dans la GED, à la main
+### Étape 2 — Archiver un mail dans la GED, à la main — **FAITE (v1.381.0, 24/12/2026)**
 - `.eml` dans `SUPPORTED_EXTENSIONS` ; `services/mail/archive.py` : `archiver(db, mail, compte, dossier)` sur la chaîne de
   `pieces.ranger` (antivirus, empreinte, écriture, indexation), métadonnées `source = mail`, `MailLien` quoi
   `document` ; racine d'archivage dans Paramètres › Communication (B7) ; bouton « Archiver dans la GED » (mail et
@@ -191,6 +191,11 @@ Thomas tranche B1 à B7, et nomme la racine d'archivage sur le NAS. Mettre ce pl
 - **Acceptation** : un mail avec pièce jointe archivé donne un `.eml` à côté de la pièce, indexé, trouvé par une
   recherche sur un mot du corps ; archivé deux fois = un seul fichier ; annulé = fichier en quarantaine, fiche retirée.
 - **Dépend de** : étape 0 (B7). Indépendante de l'étape 1 : peut se livrer en premier.
+- **Livré** : `services/mail/archive.py` (job `mail_archiver`, chaîne de `pieces.ranger`), table `mail_archives` (l'état
+  vit là, pas dans `MailLien`), routes `GET …/archivage`, `POST …/archiver`, `POST /mail/archives/{aid}/annuler`,
+  réglage `mail_archive_racine`, fenêtre `ArchiverMail`, état `ArchiveDuMail` sous le mail, fiche GED « Mail archivé ·
+  voir le mail », `.eml` indexé partout. **Écart** : le bouton porte sur un mail ; la sélection viendra avec les gestes
+  en lot de l'étape 3.
 
 ### Étape 3 — Déplacer à la main, gérer les dossiers
 - `services/mail/dossiers.py` : `deplacer` (MOVE ou COPY+DELETE+EXPUNGE, `COPYUID`, cache suivi), `creer`, `renommer`,

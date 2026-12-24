@@ -3,10 +3,11 @@
  * Trois interrupteurs (A1) : le MODE global (éteint / à blanc / actif), les CATÉGORIES ouvertes à l'exécution,
  * le SEUIL de confiance. La boîte s'ouvre à part, par sa personne, dans Mes mails › Mes boîtes (A4).
  * À l'étape 1, « actif » ne fait encore rien de plus qu'« à blanc » : l'exécution arrive étape par étape.
+ * Plan mails-ecrire-boite (étape 2, B7) : la RACINE D'ARCHIVAGE des mails (.eml) dans la GED, sur le NAS.
  */
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Loader2, Wand2 } from 'lucide-react'
+import { Archive, Loader2, Wand2 } from 'lucide-react'
 import { extractApiError, systemApi } from '../../api'
 import { useToast } from '../common/Toast'
 import { CHOIX_CATEGORIES, MODES_AUTO } from '../../utils/mails'
@@ -28,6 +29,7 @@ export default function MailsTraitementAuto() {
   const [mode, setMode] = useState<Mode>('eteint')
   const [categories, setCategories] = useState<string[]>([])
   const [seuil, setSeuil] = useState('0.8')
+  const [racine, setRacine] = useState('')
   const [initial, setInitial] = useState('')
   const [occupe, setOccupe] = useState(false)
 
@@ -36,21 +38,23 @@ export default function MailsTraitementAuto() {
       const m = (c.mail_auto_mode?.valeur as Mode) || 'eteint'
       const cats = lireCategories(c.mail_auto_categories?.valeur)
       const s = c.mail_auto_seuil?.valeur || '0.8'
-      setMode(m); setCategories(cats); setSeuil(s)
-      setInitial(JSON.stringify([m, cats, s]))
+      const r = c.mail_archive_racine?.valeur ?? ''
+      setMode(m); setCategories(cats); setSeuil(s); setRacine(r)
+      setInitial(JSON.stringify([m, cats, s, r]))
       setCharge(true)
     }).catch(e => toast.error(extractApiError(e, 'Réglages illisibles')))
   }, [toast])
 
-  const modifie = charge && JSON.stringify([mode, categories, seuil]) !== initial
+  const modifie = charge && JSON.stringify([mode, categories, seuil, racine]) !== initial
   const basculer = (code: string) =>
     setCategories(c => c.includes(code) ? c.filter(x => x !== code) : [...c, code])
 
   const enregistrer = async () => {
     setOccupe(true)
     try {
-      await systemApi.updateConfig({ mail_auto_mode: mode, mail_auto_categories: categories.join(','), mail_auto_seuil: seuil.trim() })
-      setInitial(JSON.stringify([mode, categories, seuil]))
+      await systemApi.updateConfig({ mail_auto_mode: mode, mail_auto_categories: categories.join(','), mail_auto_seuil: seuil.trim(),
+        mail_archive_racine: racine.trim() })
+      setInitial(JSON.stringify([mode, categories, seuil, racine]))
       toast.success(`Traitement automatique : ${MODES_AUTO[mode] ?? mode}`)
     } catch (e) {
       toast.error(extractApiError(e, 'Enregistrement impossible'))
@@ -100,6 +104,17 @@ export default function MailsTraitementAuto() {
         <input type="number" min={0} max={1} step={0.05} value={seuil} disabled={!charge} onChange={e => setSeuil(e.target.value)}
           aria-label="Seuil de confiance" className="text-sm border border-gray-200 rounded-md px-2 py-1.5 bg-white" />
         <span className="text-xs text-gray-400">Entre 0 et 1. En dessous, la suite n'est pas faite : le mail va dans « À décider », avec la raison.</span>
+      </label>
+
+      <label className="flex flex-col gap-0.5">
+        <span className="text-xs font-semibold text-gray-700 flex items-center gap-1"><Archive size={12} /> Racine d'archivage des mails dans la GED</span>
+        <input value={racine} disabled={!charge} onChange={e => setRacine(e.target.value)} aria-label="Racine d'archivage des mails"
+          placeholder="smb://nas/Documents/Archives" className="text-sm border border-gray-200 rounded-md px-2 py-1.5 bg-white font-mono" />
+        <span className="text-xs text-gray-400">
+          « Archiver dans la GED » écrit le mail d'origine (.eml) à côté de ses pièces jointes déjà rangées, sinon dans
+          <span className="font-mono"> Mails/‹Catégorie›/‹Année›</span> sous cette racine (un partage <span className="font-mono">smb://hote/partage/dossier</span>,
+          ou un dossier local de la racine documents). Vide : le dossier se choisit à la main, parmi les profils de rangement.
+        </span>
       </label>
 
       <p className="text-xs text-gray-500">

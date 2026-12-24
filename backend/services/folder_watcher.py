@@ -26,6 +26,7 @@ EXTENSIONS_ACCEPTEES = {
     # Bureautique / documents
     "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "ppsx",
     "odt", "ods", "odp", "rtf", "txt", "md", "csv",
+    "eml",   # mails archivés dans la GED (plan mails-ecrire-boite, étape 2) : Tika lit le message/rfc822
     # Images
     "jpg", "jpeg", "png", "gif", "bmp", "tiff", "tif", "webp", "svg", "ico",
     "heic", "heif", "avif", "raw", "cr2", "nef", "arw", "psd", "ai", "xcf",

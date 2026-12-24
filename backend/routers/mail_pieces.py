@@ -18,9 +18,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from database import get_db
 from logger import get_logger
 from models.mail import MailCompte, MailMessage, MailPiece
-from models.scan import ScanProfil
 from services.acces import exiger_utilisateur_mail as exiger_utilisateur
-from services import scan_proposition, scan_service
+from services import scan_proposition
 from services.mail import pieces
 
 router = APIRouter()
@@ -111,20 +110,11 @@ class RangerIn(BaseModel):
 async def _profil_et_dossier(db: AsyncSession, utilisateur_id, profil_id: str, dossier: str | None):
     """Le profil (visible par la personne) et le dossier, vérifié SOUS celui du profil. 400/404 sinon."""
     try:
-        profil = await db.get(ScanProfil, uuid.UUID(profil_id))
-    except ValueError:
-        profil = None
-    if profil is None or not scan_proposition.profils_visibles([profil], utilisateur_id):
-        raise HTTPException(404, "Profil introuvable")
-    try:
-        base = scan_service.resoudre_destination(
-            profil.destination, utilisateur=await scan_service.identifiant_utilisateur(db, utilisateur_id))
+        return await pieces.profil_et_dossier(db, utilisateur_id, profil_id, dossier)
+    except LookupError as e:
+        raise HTTPException(404, str(e)) from e
     except ValueError as e:
-        raise HTTPException(400, str(e))
-    d = (dossier or "").strip().replace("\\", "/").rstrip("/") or base
-    if not scan_service.dans_dossier(d, base):
-        raise HTTPException(400, f"Ce dossier n'est pas dans celui du profil « {profil.nom} » ({base})")
-    return profil, d
+        raise HTTPException(400, str(e)) from e
 
 
 async def _mettre_en_rangement(db: AsyncSession, p: MailPiece, compte: MailCompte, body: RangerIn) -> str:

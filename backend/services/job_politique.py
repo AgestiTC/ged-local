@@ -122,6 +122,7 @@ INTERACTIF_TYPES: frozenset[str] = frozenset({
     "briefing",                  # tasse de café (D8) : demandé à l'écran, ou prêt pour le réveil
     "dossier_indexer",           # « Indexer ce dossier » : quelques dizaines de textes courts, attendus à l'écran
     "mail_pj_direct", "mail_pj_ranger",   # « Reproposer » / « Ranger » une pièce jointe de mail (M5)
+    "mail_archiver",             # « Archiver dans la GED » un mail (.eml) : demandé à l'écran
     "remarkable_lecture_directe", "remarkable_correction", "remarkable_envoi",   # « Lire maintenant » / « Proposer une correction » / « Envoyer »
     "plaud_synthese",            # « Créer la synthèse » d'un enregistrement
     "extraction",                # fichier déposé / « Relancer » : l'utilisateur attend sa fiche
@@ -136,7 +137,7 @@ INTERACTIF_TYPES: frozenset[str] = frozenset({
 # d'un document que la personne n'a pas déposé ou désigné elle-même.
 TYPES_SANS_FILTRE: frozenset[str] = frozenset({
     "extraction", "ia_contenu", "ia_enrich", "ia_embed", "analyze", "enrich", "reprise_texte",
-    "scan_capture", "scan_finaliser", "scan_ranger", "mail_pj_ranger",
+    "scan_capture", "scan_finaliser", "scan_ranger", "mail_pj_ranger", "mail_archiver",
     "dossier_indexer", "dossier_episodes", "dossier_episodes_indexer", "index_wiki",
 })
 

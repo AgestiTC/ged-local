@@ -1197,6 +1197,7 @@ export interface SystemConfig {
   prewarm_enabled?: ConfigEntry
   /** Traitement automatique des mails (étape 1) : mode, catégories ouvertes, seuil de confiance. */
   mail_auto_mode?: ConfigEntry; mail_auto_categories?: ConfigEntry; mail_auto_seuil?: ConfigEntry
+  mail_archive_racine?: ConfigEntry
   parents_date_terme?: ConfigEntry   // AAAA-MM-JJ — ancre du rétroplanning « Devenir parent »
   // Fiche de l'utilisateur — au niveau de l'APPLICATION, pas d'un module : une adresse
   // sert à une distance, à un contrat, à un point sur une carte.
@@ -1256,6 +1257,7 @@ export interface ConfigUpdate {
   wiki_reindex_actif?: string; wiki_reindex_heure?: string          // réindexation automatique du wiki (03/12/2026)
   lots_ia_plage_debut?: string; lots_ia_plage_fin?: string   // plage des lots IA, « HH:MM » (vides = toujours)
   mail_auto_mode?: string; mail_auto_categories?: string; mail_auto_seuil?: string   // traitement automatique des mails
+  mail_archive_racine?: string   // racine d'archivage des mails (.eml) dans la GED : smb://… ou dossier local
   prewarm_enabled?: string   // "1"/"0" — garder le modèle de rapport chaud en VRAM
   parents_date_terme?: string   // AAAA-MM-JJ — ancre du rétroplanning « Devenir parent »
   profil_nom?: string
@@ -3700,6 +3702,14 @@ export const mailApi = {
   /** Étape 5, « Faire quand même » : une suite « à décider » est faite sur décision de la personne (seuil et règle
    *  de l'expéditeur déjà validé levés) — faite tout de suite, ou partie en tâche de fond. 409 si impossible. */
   faireSuite: (id: string) => apiClient.post<MailSuiteAction>(`/mail/actions/${id}/faire`).then(r => r.data),
+  /** Archivage d'un mail dans la GED (plan mails-ecrire-boite, étape 2) : l'état et le dossier proposé (B7 : à côté des
+   *  pièces jointes rangées, sinon <racine>/Mails/<Catégorie>/<AAAA>). */
+  archivage: (id: string) => apiClient.get<MailArchivage>(`/mail/messages/${id}/archivage`).then(r => r.data),
+  /** « Archiver dans la GED » : relu sur la boîte, antivirus, écrit, indexé (tâche de fond). 409 si déjà archivé. */
+  archiver: (id: string, choix: { profil_id?: string; dossier?: string; nom?: string } = {}) =>
+    apiClient.post<{ archive: MailArchive; job_id: string }>(`/mail/messages/${id}/archiver`, choix).then(r => r.data),
+  /** Défaire un archivage : fichier en quarantaine à côté de son dossier, fiche retirée. */
+  annulerArchive: (id: string) => apiClient.post<{ archive: MailArchive }>(`/mail/archives/${id}/annuler`).then(r => r.data),
 }
 
 export type MailPieceStatut = 'a_proposer' | 'a_ranger' | 'en_cours' | 'range' | 'ignore' | 'refuse'
@@ -3764,6 +3774,28 @@ export interface MailAbonnement {
 export type MailStatut = 'a_traiter' | 'a_repondre' | 'traite'
 
 /** Le mail d'où vient un RDV ou une tâche (D5c / D6c). `mail_id` nul : le mail a quitté le cache des mails. */
+/** Un mail archivé (.eml) dans la GED (plan mails-ecrire-boite, étape 2). */
+export interface MailArchive {
+  id: string
+  mail_id: string | null
+  statut: 'en_cours' | 'archive' | 'erreur' | 'annule'
+  dossier: string | null
+  nom: string | null
+  chemin: string | null
+  document_id: string | null
+  erreur: string | null
+  archive_le: string | null
+}
+
+export interface MailArchivage {
+  archive: MailArchive | null
+  dossier_propose: string | null
+  /** `pieces` : à côté des pièces jointes rangées ; `racine` : sous la racine réglée ; `aucun` : à choisir. */
+  origine: 'pieces' | 'racine' | 'aucun'
+  nom_propose: string
+  racine_reglee: boolean
+}
+
 export interface LienMail {
   mail_id: string | null
   objet: string | null
@@ -3845,6 +3877,8 @@ export interface MailResume {
   liens?: ('rdv' | 'tache')[]
   /** Suite prévue par le traitement automatique (étape 1), avec sa raison. */
   suite?: MailSuiteAction[]
+  /** Archivage dans la GED (plan mails-ecrire-boite, étape 2) : le .eml en cours, écrit, ou en erreur ; absent sinon. */
+  archive?: MailArchive | null
   compte_id: string
   expediteur: string | null
   expediteur_nom: string | null

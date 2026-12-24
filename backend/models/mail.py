@@ -240,6 +240,38 @@ class MailLien(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class MailArchive(Base):
+    """Un mail ARCHIVÉ dans la GED (plan mails-ecrire-boite, étape 2) : le `.eml` d'origine écrit sur le NAS,
+    indexé comme un document. Une ligne par mail (unique) ; ce qu'il faut pour dire d'où il vient survit à la
+    sortie du mail de la fenêtre de relève (`mail_id` passe à NULL). La fiche supprimée délie (`document_id` NULL).
+
+    `statut` : en_cours (tâche en file) | archive | erreur (motif dans `erreur`, à refaire) | annule (quarantaine)."""
+
+    __tablename__ = "mail_archives"
+    __table_args__ = (UniqueConstraint("mail_id", name="uq_mail_archive_mail"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    compte_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("mail_comptes.id", ondelete="CASCADE"), nullable=False, index=True)
+    mail_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("mail_messages.id", ondelete="SET NULL"), index=True)
+    expediteur: Mapped[str | None] = mapped_column(Text)
+    expediteur_nom: Mapped[str | None] = mapped_column(Text)
+    objet: Mapped[str | None] = mapped_column(Text)
+    date_mail: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    categorie: Mapped[str | None] = mapped_column(Text)
+    statut: Mapped[str] = mapped_column(Text, nullable=False, default="en_cours", index=True)
+    dossier: Mapped[str | None] = mapped_column(Text)
+    nom: Mapped[str | None] = mapped_column(Text)
+    chemin: Mapped[str | None] = mapped_column(Text)
+    document_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("documents.id", ondelete="SET NULL"), index=True)
+    sha256: Mapped[str | None] = mapped_column(Text)
+    erreur: Mapped[str | None] = mapped_column(Text)
+    archive_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 class MailAction(Base):
     """Une SUITE PRÉVUE pour un mail (plan mails-traitement-automatique, étape 1) : ce que Matothèque ferait
     seule d'après la catégorie et le statut proposé (ranger la pièce jointe sûre, créer la tâche, proposer le

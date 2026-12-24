@@ -318,8 +318,12 @@ async def lister_messages(compte_id: str | None = None, statut: str | None = Non
     # Traitement automatique (étape 1) : la suite prévue de chaque mail, montrée avec sa raison.
     from services.mail import traitement as _traitement
     suites = await _traitement.suites_par_mail(db, [m.id for m in rows])
+    # Archivage dans la GED (plan mails-ecrire-boite, étape 2) : le .eml écrit, en cours ou en erreur.
+    from services.mail import archive as _archive
+    archives = await _archive.archives_par_mail(db, [m.id for m in rows])
     return {"total": total, "messages": [{**_message_dict(m, noms), "liens": liens.get(str(m.id), []),
-                                          "suite": suites.get(str(m.id), [])} for m in rows]}
+                                          "suite": suites.get(str(m.id), []), "archive": archives.get(str(m.id))}
+                                         for m in rows]}
 
 
 @router.get("/mail/tableau", tags=["Mails"])

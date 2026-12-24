@@ -341,6 +341,25 @@ async def corrections_recentes(db, utilisateur_id, proposables) -> list[dict]:
     return [c for c in lignes if isinstance(c, dict) and (c.get("choix") or {}).get("profil_id") in permis][:EXEMPLES_MAX]
 
 
+async def profil_et_dossier(db, utilisateur_id, profil_id: str, dossier: str | None):
+    """Le profil (visible par la personne) et le dossier, vérifié SOUS celui du profil.
+    LookupError si le profil n'existe pas ou n'est pas visible ; ValueError si le dossier sort du profil."""
+    from models.scan import ScanProfil
+    from services import scan_proposition, scan_service
+    try:
+        profil = await db.get(ScanProfil, uuid.UUID(profil_id))
+    except ValueError:
+        profil = None
+    if profil is None or not scan_proposition.profils_visibles([profil], utilisateur_id):
+        raise LookupError("Profil introuvable")
+    base = scan_service.resoudre_destination(
+        profil.destination, utilisateur=await scan_service.identifiant_utilisateur(db, utilisateur_id))
+    d = (dossier or "").strip().replace("\\", "/").rstrip("/") or base
+    if not scan_service.dans_dossier(d, base):
+        raise ValueError(f"Ce dossier n'est pas dans celui du profil « {profil.nom} » ({base})")
+    return profil, d
+
+
 async def contexte_rangement(db, utilisateur_id, *, lister=None, maintenant: datetime | None = None):
     """(profils proposables, liste fermée des dossiers) pour la personne — comme pour ses scans."""
     from sqlalchemy import select

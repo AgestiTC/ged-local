@@ -101,6 +101,7 @@ class ConfigUpdate(BaseModel):
     mail_auto_mode: str | None = None          # traitement automatique des mails : eteint | a_blanc | actif
     mail_auto_categories: str | None = None    # catégories ouvertes à l'exécution, séparées par des virgules
     mail_auto_seuil: str | None = None         # confiance minimale (0 à 1)
+    mail_archive_racine: str | None = None     # racine d'archivage des mails (.eml) dans la GED : smb://… ou local
     proxys_confiance: str | None = None   # proxys dont X-Forwarded-For est cru (limite de connexion par IP)
     reseau_hotes_autorises: str | None = None   # liste blanche LAN du garde anti-SSRF (admin)
     ms_oauth_tenant: str | None = None

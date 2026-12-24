@@ -6,7 +6,7 @@ Utilitaires fichiers — DocFlow AI
 from pathlib import Path
 
 # Extensions supportées par DocFlow AI
-SUPPORTED_EXTENSIONS = {".pdf", ".docx", ".pptx", ".ppsx", ".xlsx", ".zip"}
+SUPPORTED_EXTENSIONS = {".pdf", ".docx", ".pptx", ".ppsx", ".xlsx", ".zip", ".eml"}
 
 
 def sous_chemin(base: str | Path | None, chemin: str | None) -> Path:
