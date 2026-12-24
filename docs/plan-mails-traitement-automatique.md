@@ -2,8 +2,8 @@
 
 > **État :** plan écrit le 23/12/2026 sur demande de Thomas (« BONUS plan mail : propose une méthode de
 > traitement automatique »). Étape 0 faite le 23/12/2026 (décisions tranchées, ci-dessous) ; **étape 1 livrée en
-> v1.375.0**, **étape 2 livrée en v1.376.0**, **étape 3 livrée en v1.377.0** (23/12/2026) et **étape 4 livrée en
-> v1.378.0** (24/12/2026). Suite : étape 5.
+> v1.375.0**, **étape 2 livrée en v1.376.0**, **étape 3 livrée en v1.377.0** (23/12/2026), **étape 4 livrée en
+> v1.378.0** et **étape 5 livrée en v1.379.0** (24/12/2026). Suite : étape 6 (recette, aide).
 > Format prêt pour `/ecc:plan-orchestrate`.
 
 ## Tranché (23/12/2026)
@@ -176,12 +176,26 @@ Thomas tranche A1 à A4. Mettre ce plan à jour (section « Tranché »).
   **Ouvrir** (→ `FenetreRepondre` en mode « Répondre », texte pré-rempli, bandeau « préparé par Matothèque », alerte
   « dépassé ») et **Oublier**. Tests : `tests/test_mail_brouillons.py` (12), `suitePrevue.test.tsx`.
 
-### Étape 5 — Résumé du matin et file « À décider »
+### Étape 5 — Résumé du matin et file « À décider » — **faite, v1.379.0**
 - Un seul événement de cloche par jour et par personne (« N reçus, N traités seuls, N à décider »), lien vers
   `/mails?vue=a_decider` ; respect des réglages d'alertes existants (cloche, mail).
 - Vue « À décider » : la raison, et les boutons « Faire quand même » / « Ne rien faire ».
 - **Acceptation** : deux relèves dans la journée ne donnent qu'un résumé ; zéro mail = pas de résumé.
 - **Dépend de** : étapes 2 à 4.
+- **Fait (24/12/2026)** : `services/mail/resume.py` — `signaler(db, utilisateur_id)` appelé en fin de chaque passe
+  `traitement.calculer` (même sans suite nouvelle) : clé `mail-resume:<personne>:<jour>`, type d'alerte
+  **`mail_traitement_resume`** (coupable dans Paramètres › Alertes, heures de silence et mail récapitulatif existants
+  respectés) ; tant que le résumé du jour n'est pas lu, la passe suivante le **met à jour** (`notifier._ecrire`
+  remplace la non lue) ; lu → plus rien ce jour-là ; **zéro reçu → rien**. Fenêtre = depuis le résumé précédent
+  (48 h au plus ; 24 h sans précédent) ; « reçus » = mails relevés hors indésirables, « traités seuls » = mails
+  avec une suite faite en mode actif, « à décider » = file ouverte à l'instant. Le destinataire est **la personne
+  de la boîte** seule (`notifier.notifier_personne`, nouveau), jamais « tout le monde ». **« Faire quand même »** :
+  `execution.forcer` + `POST /mail/actions/{id}/faire` — la ligne `a_decider` (ou `prevue` à blanc) passe `actif`,
+  `decide_par` posé, `objet_lie.force` ; marquer traité fait tout de suite, pièce rangée **sans la règle A2** (le
+  clic vaut validation), tâche / RDV / brouillon remis en file (si l'IA ne lit toujours pas de date, la ligne
+  revient « à décider » : les boutons Tâche / Rendez-vous restent le recours). **« Ne rien faire »** = la route
+  d'annulation existante. Écran : boutons sur chaque suite à décider dans `SuitePrevue`, `?vue=a_decider` lu par
+  `MailsPage` (le lien de la cloche ouvre la file). Tests : `tests/test_mail_resume.py` (10), `suitePrevue.test.tsx`.
 
 ### Étape 6 — Recette, aide, livraison
 - Banc de bout en bout sur pile jetable (boîte fictive, IA simulée) ; contrôle sur téléphone ; aide

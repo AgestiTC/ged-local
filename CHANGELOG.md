@@ -6,6 +6,29 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.379.0] — 2026-12-24 — Mails : le résumé du matin dans la cloche, et « Faire quand même / Ne rien faire » (traitement automatique, étape 5)
+
+### Ajouté
+- **Un résumé par jour dans la cloche** : « ✉️ Mails : 42 reçus, 35 traités seuls, 7 à décider », écrit à la fin
+  de la passe de traitement automatique, pour la personne dont c'est la boîte. Deux relèves le même jour ne font
+  qu'un résumé (tant qu'il n'est pas lu, il est mis à jour ; lu, plus rien ce jour-là) ; aucun mail reçu, aucun
+  résumé. Les nombres seulement, jamais un expéditeur ni un objet. Le lien ouvre la file **À décider**
+  (`/mails?vue=a_decider`). Nouveau type d'alerte « Mes mails : résumé du traitement automatique », coupable dans
+  Paramètres › Alertes ; heures de silence et mail récapitulatif existants respectés.
+- **Faire quand même** (sur chaque suite « à décider ») : votre clic vaut validation — le seuil de confiance et la
+  règle « expéditeur déjà validé » sont levés. « Marquer traité » est fait tout de suite ; la pièce jointe est
+  rangée dans le dossier proposé ; la tâche, le rendez-vous ou le brouillon repartent en tâche de fond (si l'IA
+  locale ne lit toujours pas de date, la suite revient « à décider » : les boutons Tâche / Rendez-vous restent le
+  recours). La suite garde qui l'a demandé.
+- **Ne rien faire** : la suite est annulée, rien n'est fait pour ce mail, la décision est gardée.
+- `POST /api/mail/actions/{id}/faire`.
+
+### Étapes applicatives
+- Rien à jouer en base. Le résumé n'apparaît qu'en mode « À blanc » ou « Actif » (Paramètres › Communication ›
+  Traitement automatique des mails), à la première passe du jour qui trouve des mails relevés.
+
+---
+
 ## [v1.378.0] — 2026-12-24 — Mails : le brouillon de réponse est préparé, gardé dans Matothèque (traitement automatique, étape 4)
 
 ### Ajouté
