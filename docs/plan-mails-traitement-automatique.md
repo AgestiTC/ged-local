@@ -3,7 +3,8 @@
 > **État :** plan écrit le 23/12/2026 sur demande de Thomas (« BONUS plan mail : propose une méthode de
 > traitement automatique »). Étape 0 faite le 23/12/2026 (décisions tranchées, ci-dessous) ; **étape 1 livrée en
 > v1.375.0**, **étape 2 livrée en v1.376.0**, **étape 3 livrée en v1.377.0** (23/12/2026), **étape 4 livrée en
-> v1.378.0** et **étape 5 livrée en v1.379.0** (24/12/2026). Suite : étape 6 (recette, aide).
+> v1.378.0**, **étape 5 livrée en v1.379.0** et **étape 6 livrée en v1.380.0** (24/12/2026) : **plan terminé**
+> côté code. Reste à Thomas l'essai réel, catégorie par catégorie (§ étape 6, « Reste à faire »).
 > Format prêt pour `/ecc:plan-orchestrate`.
 
 ## Tranché (23/12/2026)
@@ -197,10 +198,27 @@ Thomas tranche A1 à A4. Mettre ce plan à jour (section « Tranché »).
   d'annulation existante. Écran : boutons sur chaque suite à décider dans `SuitePrevue`, `?vue=a_decider` lu par
   `MailsPage` (le lien de la cloche ouvre la file). Tests : `tests/test_mail_resume.py` (10), `suitePrevue.test.tsx`.
 
-### Étape 6 — Recette, aide, livraison
+### Étape 6 — Recette, aide, livraison — **faite, v1.380.0**
 - Banc de bout en bout sur pile jetable (boîte fictive, IA simulée) ; contrôle sur téléphone ; aide
   `docs/aide/mails.md` complétée et publiée au wiki ; ROADMAP ; essai réel par Thomas, catégorie par catégorie.
 - **Dépend de** : étapes 1 à 5.
+- **Fait (24/12/2026)** : banc de bout en bout `backend/tests/test_mail_traitement_bout_en_bout.py` — une boîte
+  fictive, cinq mails (facture d'un expéditeur validé avec pièce, lettre d'info, rendez-vous, mail de famille « à
+  répondre », facture d'un inconnu avec pièce), IA locale et CalDAV simulés ; il déroule à blanc → actif → jobs →
+  résumé du jour → Faire quand même / Ne rien faire / Annuler / Refuser / Oublier → rejeu, et vérifie que les
+  étapes 1 à 5 s'emboîtent (rien de fait à blanc, 6 suites faites en actif dont la pièce de l'inconnu à décider,
+  objets « proposés » sur le serveur, un seul résumé, refus gardé au rejeu). Plus : boîte fermée jamais traitée,
+  une catégorie ouverte ne fait que celle-là. Il tourne sur SQLite dans la suite pytest : pas de pile jetable à
+  monter pour le rejouer, et il fait foi à chaque livraison.
+  Aide : page `docs/aide/mails-traitement-automatique.md` (nouvelle page plutôt que `mails.md`, qui n'existe
+  pas : la page du tri est `mails-tri-pj.md`), titre exact « Comment Matothèque traite vos mails toute seule »,
+  à publier dans *Matothèque › Utilisation* ; la suite prévue d'un mail y mène par « Comment ça marche ? »
+  (recherche de titre, comme la page du tri). La publication au wiki est une étape applicative de la 1.380.0.
+- **Reste à faire (Thomas)** : l'essai réel — *Paramètres › Communication › Traitement automatique des mails* en
+  mode **À blanc**, cocher sa boîte dans *Mes mails › Mes boîtes*, relire les suites une semaine ; puis mode
+  **Actif** avec *Lettres d'info* seule, et ouvrir les catégories une à une. Pour les tâches et rendez-vous : un
+  agenda Matothèque en écriture et une liste de tâches par défaut. Le contrôle sur téléphone (tâche ou rendez-vous
+  « proposé » qui apparaît, puis disparaît au refus) se fait à ce moment-là, sur de vrais mails.
 
 ## 7. Ordre et effort
 
