@@ -9,24 +9,18 @@ import asyncio
 import re
 from pathlib import Path
 
-from config import get_settings
 from logger import get_logger
 from services import classement_echecs, prompts
 
 log = get_logger(__name__)
-settings = get_settings()
-
 
 # ─── OCR / vision de secours (Phase 2) ────────────────────────────────────────
 # Quand Tika ne rend aucun texte (image, PDF scanné), on tente une transcription via un
-# modèle vision Ollama (glm-ocr). Les PDF sont rastérisés page par page (pymupdf).
+# modèle vision Ollama (réglage « vision_model », qwen2.5vl:7b par défaut). Les PDF sont rastérisés page par page (pymupdf).
 _IMAGE_EXTS = {"jpg", "jpeg", "png", "gif", "bmp", "webp", "tif", "tiff"}
 
 
 _OCR_EXTS = _IMAGE_EXTS | {"pdf"}
-
-
-_OCR_MODEL = "glm-ocr:latest"
 
 
 _VISION_MAX_AVIS_VIDES = 2  # modèles interrogés au plus quand tout revient vide
@@ -97,7 +91,9 @@ class VisionMixin:
         # autres modèles vision INSTALLÉS (même famille). On garde le 1er qui répond sans erreur.
         candidats = await runtime_config.model_candidates("vision")
         if not candidats:
-            candidats = [runtime_config.usage_model("vision") or runtime_config.effective("vision_model") or _OCR_MODEL]
+            # Dernier recours : le réglage « vision_model » (défaut de la configuration), jamais un nom écrit ici
+            # (reste de l'étape 13 du plan Cohérence, soldé le 24/12/2026).
+            candidats = [m for m in (runtime_config.usage_model("vision") or runtime_config.effective("vision_model"),) if m]
 
         def _propre(t: str) -> str:
             t = (t or "").strip()

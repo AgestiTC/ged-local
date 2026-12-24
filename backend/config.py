@@ -131,7 +131,7 @@ class Settings(BaseSettings):
     ollama_model_default: str = Field(default="llama3.1:latest", description="Modèle principal")
     ollama_model_embedding: str = Field(default="qwen3-embedding:8b", description="Modèle embeddings")
     ollama_model_embedding_fallback: str = Field(default="nomic-embed-text:latest", description="Modèle embeddings fallback")
-    ollama_model_ocr: str = Field(default="glm-ocr:latest", description="Modèle OCR")
+    ollama_model_ocr: str = Field(default="qwen2.5vl:7b", description="Modèle vision (OCR de secours, description d'images) — le seul installé du parc depuis le 15/09/2026")
     # Contexte (num_ctx) envoyé à CHAQUE génération. Le défaut d'Ollama (4096) tronque le DÉBUT
     # d'un prompt trop long — donc les consignes : 1 220 docs longs « enrichis » à vide (16/09/2026).
     # ⚠️ Garder la MÊME valeur que `OLLAMA_CONTEXT_LENGTH` du PC-GAME (16384) : un num_ctx différent
