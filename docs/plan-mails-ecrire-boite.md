@@ -206,7 +206,7 @@ Thomas tranche B1 à B7, et nomme la racine d'archivage sur le NAS. Mettre ce pl
   voir le mail », `.eml` indexé partout. **Écart** : le bouton porte sur un mail ; la sélection viendra avec les gestes
   en lot de l'étape 3.
 
-### Étape 3 — Déplacer à la main, gérer les dossiers
+### Étape 3 — Déplacer à la main, gérer les dossiers — **FAITE (v1.383.0, 24/12/2026)**
 - `services/mail/dossiers.py` : `deplacer` (MOVE ou COPY+DELETE+EXPUNGE, `COPYUID`, cache suivi), `creer`, `renommer`,
   `supprimer` (vide seulement) ; routes `/mail/dossiers*` et `POST /mail/messages/deplacer` ; « Déplacer vers… » sur un
   mail et une sélection ; menu du dossier (créer un sous-dossier, renommer, supprimer) ; journal `mail_actions`
@@ -214,6 +214,21 @@ Thomas tranche B1 à B7, et nomme la racine d'archivage sur le NAS. Mettre ce pl
 - **Acceptation** : déplacer puis annuler remet le mail au même endroit avec le même `Message-ID` ; un dossier non
   vide refuse la suppression ; un dossier à usage spécial refuse le renommage ; UIDVALIDITY changé = relève complète.
 - **Dépend de** : étape 1.
+- **Livré** : le déplacement vit dans **`services/mail/deplacement.py`** (un fichier = une responsabilité ; `dossiers.py`
+  garde l'arbre et la gestion des dossiers) : `UID MOVE` si la capacité est annoncée, sinon `UID COPY` + `\Deleted` +
+  `UID EXPUNGE` (ou `EXPUNGE`) ; `COPYUID` lu pour que la ligne du cache suive (nouveau dossier, nouvel UID) ; un groupe
+  (dossier, UIDVALIDITY) à la fois, UIDVALIDITY changé = refus (relever d'abord) ; le dossier cible devient suivi (B5) ;
+  `defaire` par `execution.annuler` (même route et même bouton « Annuler » que les autres suites) ; sans `COPYUID`, la
+  ligne est mise hors de toute vue et purgée à la relève. Dossiers : `creer` / `renommer` / `supprimer` (DELETE vérifie
+  aussi que le dossier est vide sur le serveur), `encoder_utf7`, `valider_libelle`. Routes `POST /mail/messages/deplacer`,
+  `POST /mail/dossiers`, `PATCH /mail/dossiers/{did}` (`libelle`), `DELETE /mail/dossiers/{did}`. UI : fenêtre
+  `DeplacerMail` (volet de lecture + sélection par cases dans la liste), menu « ⋯ » et « Nouveau dossier » dans
+  `DossiersMails`, suite « classer dans un dossier → dossier « … » ». Banc e2e : déplacer, annuler (même `Message-ID`),
+  relève sans doublon, créer / renommer (UTF-7) / supprimer. **Au passage** : `lecture.dossier_imap` renvoyait le Spam
+  pour tout dossier suivi (lecture impossible), corrigé ; la relève ignore un UID déjà en cache (sinon le mail déplacé
+  était doublé). **Écarts** : « Déplacer vers… » ne mélange pas deux boîtes (une sélection multi-boîtes est refusée,
+  boîte par boîte) ; le journal montre le nom serveur du dossier cible ; la suppression d'un dossier non vide n'est pas
+  proposée en cascade (déplacer ses mails d'abord).
 
 ### Étape 4 — Corbeille et suppression définitive, à la main
 - « Supprimer » = déplacer vers `\Trash` (`dossiers.deplacer`) ; vue « Corbeille » ; « Restaurer » ; « Vider la corbeille »
