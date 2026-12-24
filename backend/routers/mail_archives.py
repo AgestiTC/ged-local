@@ -49,8 +49,13 @@ async def archivage(mid: str, db: AsyncSession = Depends(get_db), qui=Depends(ex
 async def _dossier_choisi(db: AsyncSession, qui, m, body: ArchiverIn) -> str:
     """Le dossier où écrire, contrôlé : profil (liste fermée), sous la proposition, ou la proposition."""
     if body.profil_id:
-        from routers.mail_pieces import _profil_et_dossier
-        _profil, d = await _profil_et_dossier(db, qui.id, body.profil_id, body.dossier)
+        from services.mail import pieces
+        try:
+            _profil, d = await pieces.profil_et_dossier(db, qui.id, body.profil_id, body.dossier)
+        except LookupError as e:
+            raise HTTPException(404, str(e)) from e
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from e
         return d
     propose, _origine = await archive.dossier_propose(db, m)
     if body.dossier and body.dossier.strip():
