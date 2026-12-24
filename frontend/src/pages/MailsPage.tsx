@@ -32,6 +32,7 @@ import DepuisMail, { type QuoiDepuisMail } from '../components/mails/DepuisMail'
 import DossiersMails, { CLE_DOSSIERS_OUVERT } from '../components/mails/DossiersMails'
 import ArchiverMail, { ArchiveDuMail } from '../components/mails/ArchiverMail'
 import DeplacerMail from '../components/mails/DeplacerMail'
+import { BoutonSupprimer, BoutonsCorbeille, ViderCorbeille, estDansLaCorbeille } from '../components/mails/CorbeilleMails'
 import ExpediteurContact from '../components/mails/ExpediteurContact'
 import PiecesARanger, { PiecesDuMail } from '../components/mails/PiecesMail'
 import PucesCategories from '../components/mails/PucesCategories'
@@ -196,12 +197,16 @@ export default function MailsPage() {
   const courant = messages.find(x => x.id === ouvert) ?? null
   const selectionnes = useMemo(() => messages.filter(m => selection.has(m.id)), [messages, selection])
   const basculerSelection = (id: string) => setSelection(s => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n })
-  // Après un déplacement : les mails ont quitté la vue (ou changé de dossier) ; la liste et l'arbre sont relus.
+  // Après un déplacement, une mise à la corbeille, une restauration ou une suppression (étapes 3 et 4) : les mails ont
+  // quitté la vue (ou changé de dossier) ; la liste, les tuiles et l'arbre des dossiers sont relus.
   const apresDeplacement = (ids: string[]) => {
     setSelection(new Set())
     if (ouvert && ids.includes(ouvert)) { setOuvert(null); setLecture(null) }
+    setCleDossiers(n => n + 1)
     void tout()
   }
+  // Étape 4 : la vue courante est la corbeille du serveur → « Restaurer » et « Supprimer définitivement » à la place de « Supprimer ».
+  const enCorbeille = estDansLaCorbeille(dossierChoisi)
   const libelleBoite = useMemo(() => Object.fromEntries(boites.map(b => [b.id, b.libelle])), [boites])
 
   const ouvrir = async (m: MailResume) => {
@@ -481,6 +486,9 @@ export default function MailsPage() {
                   title="Déplacer les mails cochés dans un dossier du serveur">
                   <FolderInput size={11} /> Déplacer vers…
                 </button>
+                {enCorbeille
+                  ? <BoutonsCorbeille mails={selectionnes} variante="lien" onFait={() => apresDeplacement(selectionnes.map(m => m.id))} />
+                  : <BoutonSupprimer mails={selectionnes} variante="lien" onFait={() => apresDeplacement(selectionnes.map(m => m.id))} />}
                 <button type="button" onClick={() => setSelection(new Set())} aria-label="Vider la sélection" className="hover:text-amber-950">×</button>
               </span>
             )}
@@ -489,6 +497,7 @@ export default function MailsPage() {
                 · {tableau?.compteurs.a_trier} en attente du tri
               </span>
             )}
+            {enCorbeille && dossierChoisi && <ViderCorbeille dossier={dossierChoisi} onFait={() => apresDeplacement(messages.map(m => m.id))} />}
             <button type="button" onClick={marquerListeLue} className="ml-auto flex items-center gap-1 hover:text-blue-700">
               <MailOpen size={12} /> Marquer la liste lue
             </button>
@@ -588,7 +597,7 @@ export default function MailsPage() {
             <VoletLecture m={courant} l={lecture && lecture.id === ouvert ? lecture : null}
               boite={libelleBoite[courant.compte_id] ?? ''} enCours={lectureEnCours} erreur={lectureErreur}
               onStatut={poserStatut} onJugement={tout} onTri={surTri} modeAuto={tableau?.traitement_auto?.mode}
-              onAnnulerSuite={annulerSuite} onFaireSuite={faireSuite} onDeplace={() => apresDeplacement([courant.id])} />
+              onAnnulerSuite={annulerSuite} onFaireSuite={faireSuite} onDeplace={() => apresDeplacement([courant.id])} enCorbeille={enCorbeille} />
           )}
         </section>
       </div>
@@ -602,10 +611,12 @@ export default function MailsPage() {
 
 /** Volet de lecture : l'en-tête et le statut viennent de la LISTE (toujours là, même si la boîte est
  *  injoignable) ; seul le corps dépend de la lecture sur la boîte. */
-function VoletLecture({ m, l, boite, enCours, erreur, onStatut, onJugement, onTri, modeAuto, onAnnulerSuite, onFaireSuite, onDeplace }: {
+function VoletLecture({ m, l, boite, enCours, erreur, onStatut, onJugement, onTri, modeAuto, onAnnulerSuite, onFaireSuite, onDeplace, enCorbeille }: {
   m: MailResume; l: MailLecture | null; boite: string; enCours: boolean; erreur: string | null
-  /** Écrire-boîte, étape 3 : le mail vient d'être déplacé sur le serveur (il a quitté la vue). */
+  /** Écrire-boîte, étapes 3 et 4 : le mail vient d'être déplacé, mis à la corbeille, restauré ou supprimé (il a quitté la vue). */
   onDeplace: () => void
+  /** Étape 4 : le mail est lu depuis la corbeille du serveur (Restaurer / Supprimer définitivement). */
+  enCorbeille?: boolean
   /** Mode du traitement automatique (étape 1), pour dire « à blanc » sur la suite prévue. */
   modeAuto?: 'eteint' | 'a_blanc' | 'actif'
   /** Étape 2 : défaire une suite faite par Matothèque ; étape 5 : « Ne rien faire ». */
@@ -697,6 +708,9 @@ function VoletLecture({ m, l, boite, enCours, erreur, onStatut, onJugement, onTr
             className="flex items-center gap-1 text-xs px-2 py-1 rounded-md border border-gray-200 text-gray-700 hover:bg-gray-50">
             <FolderInput size={12} /> Déplacer vers…
           </button>
+          {enCorbeille
+            ? <BoutonsCorbeille mails={[m]} variante="bouton" onFait={onDeplace} />
+            : <BoutonSupprimer mails={[m]} variante="bouton" onFait={onDeplace} />}
         </div>
       </div>
       {rediger && (

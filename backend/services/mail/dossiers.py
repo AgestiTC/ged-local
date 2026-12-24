@@ -38,6 +38,10 @@ USAGES = (
 TOUJOURS_SUIVIS = ("inbox", "junk")
 NOM_CACHE_INBOX = "INBOX"
 NOM_CACHE_SPAM = "Spam"
+# Étape 4 : la corbeille quand aucun attribut `\\Trash` ne la désigne — noms des clients courants, en minuscules,
+# comparés au nom serveur entier puis à son dernier segment.
+NOMS_CORBEILLE = ("trash", "corbeille", "deleted items", "deleted messages", "[gmail]/trash", "inbox.trash",
+                  "inbox/trash", "&AMk-l&AOk-ments supprim&AOk-s", "elements supprimes", "papierkorb", "deleted")
 
 _LISTE = re.compile(rb'^\((?P<drapeaux>[^)]*)\)\s+(?P<delim>"(?:[^"\\]|\\.)*"|NIL)\s+(?P<nom>.+)$', re.I)
 
@@ -94,6 +98,21 @@ def analyser_liste(lignes) -> list[dict]:
     return out
 
 
+def corbeille_par_nom(liste: list[dict]) -> str | None:
+    """Le nom serveur du dossier à prendre pour corbeille quand aucun n'est marqué `\\Trash` : le premier dont le
+    nom (ou le dernier segment) est un nom connu. None si le serveur en marque déjà une, ou si rien ne ressemble. PURE."""
+    if any(e.get("usage") == "trash" for e in liste):
+        return None
+    for e in liste:
+        if e.get("usage") is not None or not e.get("selectionnable", True):
+            continue
+        nom = e["nom"].lower()
+        dernier = nom.rsplit(e["delimiteur"], 1)[-1] if e.get("delimiteur") else nom
+        if nom in NOMS_CORBEILLE or dernier in NOMS_CORBEILLE:
+            return e["nom"]
+    return None
+
+
 def parent_de(nom: str, delimiteur: str | None) -> str | None:
     """`INBOX.Factures` (délimiteur `.`) → `INBOX` ; `[Gmail]/Spam` → `[Gmail]` ; un dossier racine → None."""
     if delimiteur and delimiteur in nom:
@@ -147,10 +166,13 @@ async def synchroniser(db, compte, liste: list[dict], nom_spam: str | None = Non
         select(MailDossier).where(MailDossier.compte_id == compte.id))).scalars().all()}
     vus: set[str] = set()
     nouveaux = 0
+    nom_corbeille = corbeille_par_nom(liste)
     for rang, e in enumerate(liste):
         usage = e["usage"]
         if usage is None and nom_spam and e["nom"] == nom_spam:
             usage = "junk"
+        elif usage is None and nom_corbeille and e["nom"] == nom_corbeille:
+            usage = "trash"
         d = existants.get(e["nom"])
         if d is None:
             d = MailDossier(compte_id=compte.id, nom=e["nom"])

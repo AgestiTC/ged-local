@@ -28,6 +28,7 @@ log = get_logger(__name__)
 
 ACTION = "classer_dossier"
 MODE_MANUEL = "manuel"
+RAISON = "déplacé par vous"
 LOT_MAX = 500
 PERDU = "\x1fperdu"      # suffixe de `mail_messages.dossier` d'un mail déplacé sans COPYUID : hors de toute vue
 
@@ -160,26 +161,29 @@ def _suivre_cache(mails: list, r: dict, cache_cible: str) -> int:
     return retrouves
 
 
-async def _journal(db, compte, m, cible_nom: str, *, de: str, uid_avant: int, uidvalidity_avant: int, par):
-    """La ligne `classer_dossier` du mail (réutilisée si le même déplacement a déjà eu lieu : unicité mail/action/cible)."""
+async def _journal(db, compte, m, cible_nom: str, *, de: str, uid_avant: int, uidvalidity_avant: int, par,
+                   action: str = ACTION, raison: str = RAISON):
+    """La ligne du journal du mail (`classer_dossier`, ou `supprimer` pour la corbeille — étape 4), réutilisée si
+    le même déplacement a déjà eu lieu (unicité mail/action/cible)."""
     from models.mail import MailAction
     a = (await db.execute(select(MailAction).where(
-        MailAction.mail_id == m.id, MailAction.action == ACTION, MailAction.cible == cible_nom))).scalar_one_or_none()
+        MailAction.mail_id == m.id, MailAction.action == action, MailAction.cible == cible_nom))).scalar_one_or_none()
     if a is None:
-        a = MailAction(compte_id=compte.id, mail_id=m.id, action=ACTION, cible=cible_nom, categorie=m.categorie,
+        a = MailAction(compte_id=compte.id, mail_id=m.id, action=action, cible=cible_nom, categorie=m.categorie,
                        objet=m.objet, expediteur=m.expediteur, confiance=None)
         db.add(a)
     a.etat, a.mode, a.decide_par, a.faite_le, a.annulee_le = "faite", MODE_MANUEL, par, _maintenant(), None
-    a.raison = "déplacé par vous"
+    a.raison = raison
     a.objet_lie = {"de": de, "vers": cible_nom, "uid_avant": uid_avant, "uidvalidity_avant": uidvalidity_avant,
                    "message_id": m.message_id}
     return a
 
 
-async def deplacer(db, compte, mails: list, cible, *, par=None) -> list:
+async def deplacer(db, compte, mails: list, cible, *, par=None, action: str = ACTION, raison: str = RAISON) -> list:
     """
     Déplace les `mails` (du cache, tous de la boîte `compte`) vers le dossier `cible` (`MailDossier`), un groupe
-    (dossier source, UIDVALIDITY) à la fois. Les mails déjà dans ce dossier sont ignorés. Rend les lignes du journal.
+    (dossier source, UIDVALIDITY) à la fois. Les mails déjà dans ce dossier sont ignorés. Rend les lignes du journal
+    (`action` / `raison` : `classer_dossier` par défaut ; `supprimer` quand la cible est la corbeille — étape 4).
     Lève `ErreurDeplacement` / `ErreurConnexion` (motif lisible) ; les écritures restent dans la session de l'appelant.
     """
     if not cible.selectionnable:
@@ -202,7 +206,7 @@ async def deplacer(db, compte, mails: list, cible, *, par=None) -> list:
             _suivre_cache(morceau, r, cache_cible)
             for m, (uid_avant, validite_avant) in zip(morceau, avant):
                 actions.append(await _journal(db, compte, m, cible.nom, de=source_cache, uid_avant=uid_avant,
-                                              uidvalidity_avant=validite_avant, par=par))
+                                              uidvalidity_avant=validite_avant, par=par, action=action, raison=raison))
     if actions and not cible.suivi and cible.usage not in dossiers_imap.TOUJOURS_SUIVIS:
         cible.suivi = True        # B5 : un mail classé ne disparaît pas de Matothèque
     await db.flush()

@@ -6,7 +6,9 @@
 > l'archivage de certains mails dans la GED, le fichier mail enregistré sur le NAS, dossier à définir »).
 > **Étape 0 faite le 24/12/2026** : Thomas a accepté les sept recommandations (section « Tranché »).
 > **Étape 2 FAITE le 24/12/2026 (v1.381.0)** : « Archiver dans la GED » sur un mail.
-> **Étape 1 FAITE le 24/12/2026 (v1.382.0)** : dossiers du serveur en lecture, dossiers suivis (B5). Suite : étape 3 (déplacer, gérer les dossiers).
+> **Étape 1 FAITE le 24/12/2026 (v1.382.0)** : dossiers du serveur en lecture, dossiers suivis (B5).
+> **Étape 3 FAITE le 24/12/2026 (v1.383.0)** : déplacer un mail, gérer les dossiers.
+> **Étape 4 FAITE le 24/12/2026 (v1.384.0)** : corbeille et suppression définitive, à la main. Suite : étape 5 (suites automatiques).
 > Format prêt pour `/ecc:plan-orchestrate`.
 
 ## Tranché (24/12/2026)
@@ -230,7 +232,7 @@ Thomas tranche B1 à B7, et nomme la racine d'archivage sur le NAS. Mettre ce pl
   boîte par boîte) ; le journal montre le nom serveur du dossier cible ; la suppression d'un dossier non vide n'est pas
   proposée en cascade (déplacer ses mails d'abord).
 
-### Étape 4 — Corbeille et suppression définitive, à la main
+### Étape 4 — Corbeille et suppression définitive, à la main — **FAITE (v1.384.0, 24/12/2026)**
 - « Supprimer » = déplacer vers `\Trash` (`dossiers.deplacer`) ; vue « Corbeille » ; « Restaurer » ; « Vider la corbeille »
   (tout / plus vieux que N jours) et « Supprimer définitivement » sur sélection : `\Deleted` + `EXPUNGE`, confirmation par
   texte dès 2 mails ; trace gardée 30 jours ; refus si une pièce jointe n'est pas rangée **et** que le mail n'est pas
@@ -238,6 +240,23 @@ Thomas tranche B1 à B7, et nomme la racine d'archivage sur le NAS. Mettre ce pl
 - **Acceptation** : un mail supprimé est dans la corbeille du serveur simulé et restaurable ; vidé, il n'existe plus
   sur le serveur et sa trace dit quand et par qui ; un mail avec PJ non rangée et non archivé n'est pas supprimé en lot.
 - **Dépend de** : étapes 2 et 3.
+- **Livré** : `services/mail/corbeille.py` — « Supprimer » = `deplacement.deplacer` vers le dossier `\Trash` (ou reconnu
+  par son nom : `dossiers.corbeille_par_nom`, GreenMail n'annonçant pas d'usage spécial), journal `mail_actions` action
+  `supprimer` (mode manuel), « Restaurer » = `execution.annuler` (retour d'origine) sinon vers la réception (mail mis là
+  par le téléphone) ; « Supprimer définitivement » = `\Deleted` + `UID EXPUNGE` (UIDPLUS, sinon `EXPUNGE`), **confiné à
+  la corbeille**, texte « SUPPRIMER » dès deux mails (toujours pour vider), refus si une pièce jointe est `a_proposer` /
+  `a_ranger` / `en_cours` sans `mail_archives` en état `archive` ; « Vider » = `UID SEARCH ALL` / `BEFORE` sur le serveur
+  moins les mails gardés ; trace = ligne `mail_actions` `supprimer_definitivement` sans mail (dossier, UID, `Message-ID`,
+  objet, date, qui), jamais annulable, purgée à la relève après 30 jours. Routes `POST /mail/messages/supprimer`,
+  `/restaurer`, `/supprimer-definitivement`, `POST /mail/dossiers/{did}/vider`, `GET /mail/corbeille/traces`. UI :
+  `CorbeilleMails.tsx` (« Supprimer » dans le volet et le bandeau de sélection ; dans la vue Corbeille : « Restaurer »,
+  « Supprimer définitivement », « Vider la corbeille… » avec tout / plus de N jours, texte, trace des 30 jours) ; suite
+  « mettre à la corbeille → dossier « … » » avec « Restaurer » à la place d'« Annuler ». Banc e2e : corbeille par nom,
+  supprimer / restaurer, refus hors corbeille, 400 sans texte, 409 pièce non rangée, définitif d'un mail, vidage qui
+  garde le devis, trace. **Écarts** : le définitif ne se fait **que** depuis la corbeille (pas de « Maj+Suppr ») ; la
+  trace n'a pas d'écran à part, elle est dans la fenêtre « Vider » ; un mail de la corbeille inconnu du cache (corbeille
+  jamais suivie) n'est pas protégé par le garde-fou des pièces jointes : Matothèque ne l'a jamais vu ; la purge automatique
+  à 30 jours de la corbeille est l'étape 5.
 
 ### Étape 5 — Suites prévues `archiver_ged`, `classer_dossier`, `supprimer` (traitement automatique)
 - Règles catégorie → dossier serveur et catégorie → archivage par boîte (Paramètres › Communication) ;

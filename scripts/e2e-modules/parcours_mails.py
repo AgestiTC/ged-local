@@ -305,4 +305,74 @@ _t, lignes_list = imap("e2e").list()
 ok(not any(b"Devis" in (ligne or b"") for ligne in lignes_list), "serveur : le sous-dossier n'existe plus", lignes_list)
 ok(len(messages("e2e", "Factures")) == 1 and len(messages("e2e", "INBOX")) == 1, "serveur, à la fin : rien d'autre n'a bougé")
 
+# ─── 9. Corbeille et suppression définitive (plan mails-ecrire-boite, étape 4, B1) ─────────────
+def envoyer(objet: str, message_id: str, pj: bool) -> None:
+    e = EmailMessage()
+    e["From"], e["To"], e["Subject"], e["Message-ID"] = BOB, MOI, objet, message_id
+    e["Date"] = email.utils.formatdate(localtime=True)
+    e.set_content(f"{objet}, de Bob.")
+    if pj:
+        e.add_attachment(PDF, maintype="application", subtype="pdf", filename="devis.pdf")
+    with smtplib.SMTP(HOTE, 3025) as s:
+        s.send_message(e)
+
+
+d = {d["nom"]: d for d in http.get("/api/mail/dossiers", params={"compte_id": cid}).json()["dossiers"]}
+ok(d["Trash"]["usage"] == "trash", "la corbeille est reconnue par son NOM (GreenMail n'annonce pas \\Trash)", d["Trash"])
+corbeille = d["Trash"]
+# « Supprimer » = corbeille du serveur, journalisé, visible sous la corbeille (suivie), annulable.
+r = http.post("/api/mail/messages/supprimer", json={"ids": [mail["id"]]})
+ok(r.status_code == 200 and r.json()["supprimes"] == 1 and r.json()["dossier"]["usage"] == "trash", "« Supprimer » : mis à la corbeille du serveur", r.text[:300])
+suite = r.json()["actions"][0]
+ok(suite["action"] == "supprimer" and suite["etat"] == "faite" and suite["mode"] == "manuel", "journalisé : supprimer, faite, manuel", suite)
+ok(message_ids("INBOX") == set() and message_ids("Trash") == {"<facture-e2e@mato.test>"}, "serveur : le mail est dans Trash, même Message-ID")
+ok(http.get("/api/mail/messages", params={"compte_id": cid}).json()["total"] == 0, "la vue principale ne le montre plus")
+ok([m["id"] for m in http.get("/api/mail/messages", params={"dossier": corbeille["id"]}).json()["messages"]] == [mail["id"]],
+   "la corbeille (devenue suivie) le montre, même ligne")
+r = http.post("/api/mail/messages/restaurer", json={"ids": [mail["id"]]})
+ok(r.status_code == 200 and r.json() == {"restaures": 1}, "« Restaurer »", r.text[:300])
+ok(message_ids("INBOX") == {"<facture-e2e@mato.test>"} and message_ids("Trash") == set(), "serveur : revenu dans la réception")
+# Deux mails de plus : un devis avec une pièce jointe (jamais rangée) et une pub sans pièce.
+envoyer("Devis de Bob", "<devis-e2e@mato.test>", pj=True)
+envoyer("Pub de Bob", "<pub-e2e@mato.test>", pj=False)
+attendre("mails livrés", lambda: len(messages("e2e")) == 3)
+job_fini(http.post(f"/api/mail/comptes/{cid}/relever").json()["job_id"])
+par_objet = {m["objet"]: m for m in http.get("/api/mail/messages", params={"compte_id": cid}).json()["messages"]}
+ok(set(par_objet) == {"Facture de novembre", "Devis de Bob", "Pub de Bob"}, "les trois mails sont relevés", sorted(par_objet))
+devis, pub = par_objet["Devis de Bob"], par_objet["Pub de Bob"]
+r = http.post("/api/mail/messages/supprimer", json={"ids": [mail["id"], devis["id"], pub["id"]]})
+ok(r.status_code == 200 and r.json()["supprimes"] == 3, "la sélection part à la corbeille", r.text[:200])
+ok(len(message_ids("Trash")) == 3 and message_ids("INBOX") == set(), "serveur : les trois sont dans Trash")
+# Définitif : jamais hors de la corbeille ; texte SUPPRIMER dès deux ; une pièce jointe non rangée (et pas d'archive) bloque.
+# « Facture classée » a une nouvelle ligne de cache depuis que Factures est redevenu suivi (étape 3) : la relire.
+classee = http.get("/api/mail/messages", params={"dossier": par_nom["Factures"]["id"]}).json()["messages"][0]
+r = http.post("/api/mail/messages/supprimer-definitivement", json={"ids": [classee["id"]], "confirmation": "SUPPRIMER"})
+ok(r.status_code == 409 and "corbeille" in r.json()["detail"], "hors de la corbeille : refusé", r.text[:200])
+ok(http.post("/api/mail/messages/supprimer-definitivement", json={"ids": [devis["id"], pub["id"]]}).status_code == 400, "deux mails sans le texte : refusé (400)")
+r = http.post("/api/mail/messages/supprimer-definitivement", json={"ids": [devis["id"], pub["id"]], "confirmation": "SUPPRIMER"})
+ok(r.status_code == 409 and "devis.pdf" in r.json()["detail"], "pièce jointe non rangée : rien n'est supprimé, le mail est nommé", r.text[:300])
+ok(len(message_ids("Trash")) == 3, "serveur : rien n'a été expurgé")
+r = http.post("/api/mail/messages/supprimer-definitivement", json={"ids": [pub["id"]]})
+ok(r.status_code == 200 and r.json()["supprimes"] == 1 and r.json()["traces"][0]["objet"] == "Pub de Bob", "un mail sans pièce : supprimé définitivement (pas de texte à 1)", r.text[:300])
+ok(message_ids("Trash") == {"<facture-e2e@mato.test>", "<devis-e2e@mato.test>"}, "serveur : la pub n'existe plus")
+ok(http.get("/api/mail/messages", params={"dossier": corbeille["id"]}).json()["total"] == 2, "le cache suit : deux mails dans la corbeille")
+# Vider la corbeille : tout, depuis le serveur ; le devis (pièce non rangée) est gardé et nommé.
+ok(http.post(f"/api/mail/dossiers/{corbeille['id']}/vider", json={}).status_code == 400, "vider sans le texte : refusé (400)")
+ok(http.post(f"/api/mail/dossiers/{par_nom['Factures']['id']}/vider", json={"confirmation": "SUPPRIMER"}).status_code == 409, "vider un dossier qui n'est pas la corbeille : refusé")
+r = http.post(f"/api/mail/dossiers/{corbeille['id']}/vider", json={"confirmation": "SUPPRIMER", "jours": 365})
+ok(r.status_code == 200 and r.json()["supprimes"] == 0, "« plus vieux que 365 jours » : rien d'assez vieux", r.text[:200])
+r = http.post(f"/api/mail/dossiers/{corbeille['id']}/vider", json={"confirmation": "SUPPRIMER"})
+ok(r.status_code == 200 and (r.json()["supprimes"], r.json()["gardes"]) == (1, 1) and "devis.pdf" in r.json()["motifs"],
+   "vidée : la facture (pièce rangée) part, le devis (pièce non rangée) est gardé et nommé", r.text[:300])
+ok(message_ids("Trash") == {"<devis-e2e@mato.test>"}, "serveur : seul le devis reste dans Trash")
+traces = http.get("/api/mail/corbeille/traces", params={"compte_id": cid}).json()
+ok(sorted(t["objet"] for t in traces["traces"]) == ["Facture de novembre", "Pub de Bob"] and all(t["faite_le"] for t in traces["traces"]),
+   "la trace dit quels mails ont été supprimés définitivement, et quand", traces)
+ok(http.post(f"/api/mail/actions/{suite['id']}/annuler").status_code == 409,
+   "la mise à la corbeille de la facture ne s'annule plus : le mail n'existe plus sur le serveur")
+r = http.post("/api/mail/messages/restaurer", json={"ids": [devis["id"]]})
+ok(r.status_code == 200 and r.json()["restaures"] == 1, "le devis est restauré")
+ok(message_ids("INBOX") == {"<devis-e2e@mato.test>"} and message_ids("Trash") == set() and len(messages("e2e", "Factures")) == 1,
+   "serveur, à la fin : le devis dans la réception, la corbeille vide, Factures intact")
+
 print(f"MAILS : {compteur} contrôles verts.")

@@ -46,6 +46,9 @@ ACTIONS: dict[str, str] = {
     "marquer_traite": "marquer traité",
     # Plan mails-ecrire-boite, étape 3 : déplacement fait par la personne (mode « manuel »), annulable.
     "classer_dossier": "classer dans un dossier",
+    # Étape 4 : mise à la corbeille (annulable) et suppression définitive (trace sans mail, jamais annulable).
+    "supprimer": "mettre à la corbeille",
+    "supprimer_definitivement": "supprimer définitivement",
 }
 A_RANGER_ET_TACHE = ("factures", "banque", "sante", "administratif")
 TRAITE_SANS_RIEN = ("information", "lettres_info", "supervision")

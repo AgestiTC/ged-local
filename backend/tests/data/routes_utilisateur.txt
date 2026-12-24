@@ -284,7 +284,12 @@ GET /api/mail/dossiers
 POST /api/mail/dossiers
 PATCH /api/mail/dossiers/{did}
 DELETE /api/mail/dossiers/{did}
+POST /api/mail/dossiers/{did}/vider
 POST /api/mail/messages/deplacer
+POST /api/mail/messages/supprimer
+POST /api/mail/messages/restaurer
+POST /api/mail/messages/supprimer-definitivement
+GET /api/mail/corbeille/traces
 PUT /api/agenda/evenements/{eid}
 GET /api/agenda/contact/{cid}
 GET /api/taches/listes

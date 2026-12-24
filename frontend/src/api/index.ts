@@ -3725,6 +3725,20 @@ export const mailApi = {
     apiClient.patch<{ dossier: MailDossier; releve_lancee: boolean }>(`/mail/dossiers/${id}`, { libelle }).then(r => r.data.dossier),
   /** Étape 3 : supprimer un dossier VIDE du serveur (409 s'il contient des mails ou des sous-dossiers). */
   supprimerDossier: (id: string) => apiClient.delete<{ supprime: string }>(`/mail/dossiers/${id}`).then(r => r.data),
+  /** Étape 4 (B1) : « Supprimer » = mettre dans la CORBEILLE DU SERVEUR (déplacement journalisé `supprimer`, annulable). */
+  supprimerMails: (ids: string[]) =>
+    apiClient.post<{ supprimes: number; actions: MailSuiteAction[]; dossier: MailDossier }>('/mail/messages/supprimer', { ids }).then(r => r.data),
+  /** Étape 4 : sortir des mails de la corbeille (retour au dossier d'origine, sinon la réception). */
+  restaurerMails: (ids: string[]) => apiClient.post<{ restaures: number }>('/mail/messages/restaurer', { ids }).then(r => r.data),
+  /** Étape 4 : IRRÉVERSIBLE — mails de la corbeille seulement ; `confirmation` = « SUPPRIMER » dès deux mails. */
+  supprimerDefinitivement: (ids: string[], confirmation?: string) =>
+    apiClient.post<{ supprimes: number; traces: MailTraceSuppression[] }>('/mail/messages/supprimer-definitivement', { ids, confirmation }).then(r => r.data),
+  /** Étape 4 : vider la corbeille du serveur (tout, ou plus vieux que `jours`) ; confirmation « SUPPRIMER » toujours. */
+  viderCorbeille: (dossierId: string, choix: { jours?: number; confirmation: string }) =>
+    apiClient.post<{ supprimes: number; gardes: number; motifs: string; traces: number }>(`/mail/dossiers/${dossierId}/vider`, choix).then(r => r.data),
+  /** Étape 4 : les suppressions définitives des 30 derniers jours (quand, par qui, quel mail). */
+  tracesCorbeille: (compteId?: string) =>
+    apiClient.get<{ traces: MailTraceSuppression[]; jours: number }>('/mail/corbeille/traces', { params: compteId ? { compte_id: compteId } : {} }).then(r => r.data),
   /** « Archiver dans la GED » : relu sur la boîte, antivirus, écrit, indexé (tâche de fond). 409 si déjà archivé. */
   archiver: (id: string, choix: { profil_id?: string; dossier?: string; nom?: string } = {}) =>
     apiClient.post<{ archive: MailArchive; job_id: string }>(`/mail/messages/${id}/archiver`, choix).then(r => r.data),
@@ -3860,7 +3874,8 @@ export interface ReponseProposition<P> {
 /** Une suite prévue pour un mail (traitement automatique, étape 1) : ce que Matothèque ferait, pourquoi, et son état. */
 export interface MailSuiteAction {
   id: string
-  action: 'ranger_piece' | 'creer_tache' | 'proposer_rdv' | 'preparer_reponse' | 'marquer_traite' | 'classer_dossier' | string
+  action: 'ranger_piece' | 'creer_tache' | 'proposer_rdv' | 'preparer_reponse' | 'marquer_traite' | 'classer_dossier'
+    | 'supprimer' | 'supprimer_definitivement' | string
   libelle: string
   cible: string | null
   raison: string | null
@@ -3952,6 +3967,20 @@ export interface MailFiltres {
 
 /** Un dossier IMAP d'une boîte (étape 1), tel que `LIST` le donne à chaque relève. Décision B5 : seuls les dossiers
  *  `suivi` sont relevés ; la réception et le Spam le sont toujours (`toujours_suivi`). `usage` = attribut RFC 6154. */
+/** Trace d'un mail supprimé définitivement (plan mails-ecrire-boite, étape 4) : gardée 30 jours, sans le mail. */
+export interface MailTraceSuppression {
+  id: string
+  objet: string | null
+  expediteur: string | null
+  categorie: string | null
+  dossier: string | null
+  message_id: string | null
+  date: string | null
+  faite_le: string | null
+  par: string | null
+  raison: string | null
+}
+
 export interface MailDossier {
   id: string
   compte_id: string
