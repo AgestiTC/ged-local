@@ -486,4 +486,27 @@ passe_de_traitement()
 ok(len([s for s in trouver("Lettre 0")["suite"] if s["action"] == "desinscrire"]) == 1, "rejouable : un désabonné n'est pas reproposé")
 ok(http.put("/api/system/config", json={"mail_auto_mode": "eteint"}).status_code == 200, "réglages remis : éteint")
 
+# ─── 12. Archiver un mail (.eml) dans la GED, sur le NAS simulé (plan mails-ecrire-boite, étape 2) ─
+# La facture de décembre est revenue dans la réception (section 10). Sans racine d'archivage ni pièce rangée, le dossier
+# se choisit par un profil de rangement (celui de la section 6) ; le `.eml` est écrit, indexé, puis l'annulation le met
+# en quarantaine et retire la fiche. Rien ne bouge dans la boîte.
+facture_dec = trouver("Facture de décembre")
+r = http.get(f"/api/mail/messages/{facture_dec['id']}/archivage")
+ok(r.status_code == 200 and r.json()["archive"] is None and r.json()["nom_propose"].endswith(".eml"), "pas encore archivé ; un nom .eml est proposé", r.text[:300])
+ok(http.post(f"/api/mail/messages/{facture_dec['id']}/archiver", json={}).status_code == 409, "sans racine ni pièce rangée : aucun dossier proposé (409)")
+r = http.post(f"/api/mail/messages/{facture_dec['id']}/archiver", json={"profil_id": profil})
+ok(r.status_code == 202 and r.json()["archive"]["statut"] == "en_cours", "archivage lancé via le profil de rangement", r.text[:300])
+job_fini(r.json()["job_id"])
+arch = attendre("mail archivé", lambda: (lambda a: a if a and a["statut"] == "archive" else None)(
+    http.get(f"/api/mail/messages/{facture_dec['id']}/archivage").json()["archive"]))
+ok((arch["chemin"] or "").startswith("/docs/mails/") and arch["chemin"].endswith(".eml") and arch["document_id"], "le .eml est écrit sous le profil et a une fiche GED", arch)
+doc = http.get(f"/api/documents/{arch['document_id']}")
+ok(doc.status_code == 200 and doc.json().get("source") == "mail", "fiche GED du mail archivé, source « mail »", doc.text[:200])
+ok(http.post(f"/api/mail/messages/{facture_dec['id']}/archiver", json={"profil_id": profil}).status_code == 409, "deux fois = un seul fichier (409)")
+ok("<facture-dec-e2e@mato.test>" in message_ids("INBOX"), "serveur : archiver n'a rien écrit ni effacé dans la boîte")
+r = http.post(f"/api/mail/archives/{arch['id']}/annuler")
+ok(r.status_code == 200 and r.json()["archive"]["statut"] == "annule", "annuler l'archivage : quarantaine, fiche retirée", r.text[:300])
+ok(http.get(f"/api/documents/{arch['document_id']}").status_code == 404, "la fiche GED n'existe plus")
+ok(http.get(f"/api/mail/messages/{facture_dec['id']}/archivage").json()["archive"] is None, "le mail est de nouveau archivable")
+
 print(f"MAILS : {compteur} contrôles verts.")

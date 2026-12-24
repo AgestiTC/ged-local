@@ -113,6 +113,8 @@ export const ACTIONS_MAIL: Record<string, string> = {
   archiver_ged: 'archiver dans la GED',
   desinscrire: 'se désinscrire', marquer_indesirable: 'marquer indésirable (liste noire)',
 }
+/** Titre exact de la page d'aide du wiki (docs/aide/mails-ecrire-boite.md) : dossiers, corbeille, archivage, désabonnement. */
+export const PAGE_AIDE_ECRIRE_BOITE = 'Comment Matothèque range, archive et nettoie votre boîte mail'
 export const ETATS_SUITE: Record<string, { label: string; cls: string }> = {
   prevue: { label: 'prévue', cls: 'bg-sky-100 text-sky-800' },
   a_decider: { label: 'à décider', cls: 'bg-amber-100 text-amber-800' },

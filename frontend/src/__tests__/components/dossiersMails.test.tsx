@@ -20,6 +20,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { act } from 'react-dom/test-utils'
 import DossiersMails, { arbreDe } from '../../components/mails/DossiersMails'
 import type { MailDossier } from '../../api'
+import { useAuthStore } from '../../stores/authStore'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -231,5 +232,29 @@ describe('DossiersMails', () => {
     expect(hote.textContent).toContain('après la prochaine relève')
     await act(async () => { (hote.querySelector('[aria-label="Masquer les dossiers"]') as HTMLButtonElement).click() })
     expect(onFermer).toHaveBeenCalled()
+  })
+})
+
+describe('DossiersMails — aide du wiki (écrire dans la boîte, étape 7)', () => {
+  let hote: HTMLDivElement
+  let racine: Root
+  beforeEach(() => { hote = document.createElement('div'); document.body.appendChild(hote); racine = createRoot(hote); api.dossiers.mockResolvedValue(DOSSIERS) })
+  afterEach(() => { act(() => racine.unmount()); hote.remove(); useAuthStore.setState({ wikiUrl: '' }) })
+
+  async function rendre() {
+    await act(async () => { racine.render(<DossiersMails compteId="b1" boites={BOITES} choisi={null} onChoisir={vi.fn()} onFermer={vi.fn()} />) })
+    await act(async () => { await Promise.resolve() })
+  }
+
+  it('sans wiki réglé, aucun lien externe ; avec un wiki, « Comment ça marche ? » cherche la page par son titre exact', async () => {
+    await rendre()
+    expect(hote.querySelector('a[target="_blank"]')).toBeNull()
+    act(() => racine.unmount()); racine = createRoot(hote)
+    useAuthStore.setState({ wikiUrl: 'https://wiki.test/' })
+    await rendre()
+    const lien = hote.querySelector('a[target="_blank"]') as HTMLAnchorElement
+    expect(lien).not.toBeNull()
+    expect(lien.textContent).toContain('Comment ça marche ?')
+    expect(lien.getAttribute('href')).toBe(`https://wiki.test/search?term=${encodeURIComponent('"Comment Matothèque range, archive et nettoie votre boîte mail"')}`)
   })
 })

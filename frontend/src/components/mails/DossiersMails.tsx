@@ -14,6 +14,9 @@ import {
 import { extractApiError, mailApi, type MailDossier } from '../../api'
 import { confirmerTexte, saisirTexte } from '../common/Confirmation'
 import { useToast } from '../common/Toast'
+import { lienAideWiki } from '../../utils/aideWiki'
+import { PAGE_AIDE_ECRIRE_BOITE } from '../../utils/mails'
+import { useAuthStore } from '../../stores/authStore'
 
 export const CLE_DOSSIERS_OUVERT = 'mats.mails.dossiersOuvert'
 
@@ -57,6 +60,7 @@ interface Props {
 
 export default function DossiersMails({ compteId, boites, choisi, onChoisir, onChange, onFermer, cle = 0 }: Props) {
   const toast = useToast()
+  const aide = lienAideWiki(useAuthStore(s => s.wikiUrl), PAGE_AIDE_ECRIRE_BOITE)
   const [dossiers, setDossiers] = useState<MailDossier[] | null>(null)
   const [replies, setReplies] = useState<Set<string>>(() => new Set())
   const [enCours, setEnCours] = useState<string | null>(null)
@@ -215,7 +219,13 @@ export default function DossiersMails({ compteId, boites, choisi, onChoisir, onC
     <aside className="min-h-0 flex flex-col border border-gray-200 rounded-lg bg-white overflow-hidden lg:w-60" aria-label="Dossiers du serveur">
       <div className="flex items-center gap-2 px-3 py-2 border-b border-gray-100 text-xs text-gray-500">
         <Folder size={12} /> <span className="font-medium text-gray-700">Dossiers</span>
-        <button type="button" onClick={onFermer} className="ml-auto p-0.5 hover:text-gray-800" aria-label="Masquer les dossiers"><X size={12} /></button>
+        {aide && (
+          <a href={aide} target="_blank" rel="noopener noreferrer" className="ml-auto text-[11px] text-blue-700 underline underline-offset-2 hover:text-blue-900"
+            title="Ouvre l'aide du wiki : dossiers du serveur, déplacer, corbeille, archiver dans la GED, désabonnement">
+            Comment ça marche ?
+          </a>
+        )}
+        <button type="button" onClick={onFermer} className={clsx('p-0.5 hover:text-gray-800', !aide && 'ml-auto')} aria-label="Masquer les dossiers"><X size={12} /></button>
       </div>
       <div className="lg:flex-1 lg:overflow-y-auto p-1.5 text-sm">
         <button type="button" onClick={() => onChoisir(null)}

@@ -16,7 +16,10 @@ import { ArrowLeft, Loader2, MailOpen, Newspaper, Trash2, UserMinus } from 'luci
 import { extractApiError, mailApi, type MailAbonnement, type MailDesinscriptionResultat } from '../../api'
 import { useToast } from '../common/Toast'
 import { confirmerTexte } from '../common/Confirmation'
-import { dateCourte } from '../../utils/mails'
+import { PAGE_AIDE_ECRIRE_BOITE, dateCourte } from '../../utils/mails'
+import { lienAideWiki } from '../../utils/aideWiki'
+import { useAuthStore } from '../../stores/authStore'
+import { clsx } from 'clsx'
 
 interface Props {
   compteId?: string
@@ -46,6 +49,7 @@ export function bilanLot(resultats: MailDesinscriptionResultat[]): { faits: numb
 
 export default function AbonnementsMails({ compteId, onChange, onFermer }: Props) {
   const toast = useToast()
+  const aide = lienAideWiki(useAuthStore(s => s.wikiUrl), PAGE_AIDE_ECRIRE_BOITE)
   const [liste, setListe] = useState<MailAbonnement[] | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [coches, setCoches] = useState<Set<string>>(new Set())
@@ -140,7 +144,13 @@ export default function AbonnementsMails({ compteId, onChange, onFermer }: Props
           {liste ? `${liste.length} expéditeur${liste.length > 1 ? 's' : ''}` : ''} — lettres d'info reconnues à leurs en-têtes
           {proposes > 0 && ` · ${proposes} désinscription${proposes > 1 ? 's' : ''} proposée${proposes > 1 ? 's' : ''}`}
         </span>
-        <button type="button" onClick={onFermer} className="ml-auto flex items-center gap-1 text-xs text-gray-600 hover:text-blue-700">
+        {aide && (
+          <a href={aide} target="_blank" rel="noopener noreferrer" className="ml-auto text-[11px] text-blue-700 underline underline-offset-2 hover:text-blue-900"
+            title="Ouvre l'aide du wiki : comment le désabonnement est proposé, le lot, le mailto envoyé depuis votre boîte">
+            Comment ça marche ?
+          </a>
+        )}
+        <button type="button" onClick={onFermer} className={clsx('flex items-center gap-1 text-xs text-gray-600 hover:text-blue-700', !aide && 'ml-auto')}>
           <ArrowLeft size={12} /> Retour aux mails
         </button>
       </div>
