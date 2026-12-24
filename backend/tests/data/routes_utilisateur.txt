@@ -280,6 +280,8 @@ POST /api/mail/messages/{mid}/proposer
 GET /api/mail/messages/{mid}/archivage
 POST /api/mail/messages/{mid}/archiver
 POST /api/mail/archives/{aid}/annuler
+GET /api/mail/dossiers
+PATCH /api/mail/dossiers/{did}
 PUT /api/agenda/evenements/{eid}
 GET /api/agenda/contact/{cid}
 GET /api/taches/listes

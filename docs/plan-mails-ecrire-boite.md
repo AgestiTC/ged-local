@@ -5,7 +5,8 @@
 > des dossiers, les mêmes que le serveur, permettre la création / modification des dossiers ; propose
 > l'archivage de certains mails dans la GED, le fichier mail enregistré sur le NAS, dossier à définir »).
 > **Étape 0 faite le 24/12/2026** : Thomas a accepté les sept recommandations (section « Tranché »).
-> **Étape 2 FAITE le 24/12/2026 (v1.381.0)** : « Archiver dans la GED » sur un mail. Suite : étape 1 (dossiers, en lecture).
+> **Étape 2 FAITE le 24/12/2026 (v1.381.0)** : « Archiver dans la GED » sur un mail.
+> **Étape 1 FAITE le 24/12/2026 (v1.382.0)** : dossiers du serveur en lecture, dossiers suivis (B5). Suite : étape 3 (déplacer, gérer les dossiers).
 > Format prêt pour `/ecc:plan-orchestrate`.
 
 ## Tranché (24/12/2026)
@@ -175,12 +176,20 @@ Ce qui existe reste (un expéditeur, un clic, une confirmation). On ajoute :
 Thomas tranche B1 à B7, et nomme la racine d'archivage sur le NAS. Mettre ce plan à jour (section « Tranché »).
 - **Acceptation** : les sept réponses sont écrites ici, datées.
 
-### Étape 1 — Les dossiers, en lecture
+### Étape 1 — Les dossiers, en lecture — **FAITE (v1.382.0, 24/12/2026)**
 - `mail_dossiers` (migration à chaud) ; `LIST` à chaque relève avec attributs RFC 6154 ; arbre dans *Mes mails*
   (volet gauche), filtre par dossier ; case « suivre ce dossier » ; relève incrémentale des dossiers suivis (B5).
 - **Acceptation** : serveur IMAP simulé (GreenMail du banc e2e) avec 5 dossiers dont `\Trash` et un sous-dossier ;
   l'arbre est juste ; cocher un dossier relève ses mails ; le Spam et la réception restent comme avant.
 - **Dépend de** : étape 0.
+- **Livré** : `services/mail/dossiers.py` (analyse de `LIST`, UTF-7 modifié, synchronisation de l'arbre, suivi),
+  table `mail_dossiers`, relève des dossiers suivis dans `releve.py` (un suivi UIDVALIDITY / dernier UID par
+  dossier, cache sous le nom serveur), routes `GET /mail/dossiers`, `PATCH /mail/dossiers/{did}`, filtre
+  `GET /mail/messages?dossier=`, volet `DossiersMails` dans *Mes mails* ; banc e2e étendu (dossiers, sous-dossier,
+  dépôt direct, coche, relève, retrait). **Écarts** : la vue principale et les lots IA restent bornés à la réception
+  et au Spam (un dossier suivi se lit par l'arbre) ; la corbeille n'est reconnue que par l'attribut `\Trash` du
+  serveur (GreenMail n'en annonce pas : le banc le constate sans l'exiger) ; décocher retire les mails du cache
+  (statuts posés sur ces mails compris).
 
 ### Étape 2 — Archiver un mail dans la GED, à la main — **FAITE (v1.381.0, 24/12/2026)**
 - `.eml` dans `SUPPORTED_EXTENSIONS` ; `services/mail/archive.py` : `archiver(db, mail, compte, dossier)` sur la chaîne de

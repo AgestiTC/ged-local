@@ -21,7 +21,7 @@ import BarreRetour from '../components/common/BarreRetour'
 import { VOLET_PLEIN_ECRAN } from '../utils/voletPleinEcran'
 import { useRetourFerme } from '../hooks/useRetourFerme'
 import {
-  AlertTriangle, Archive, CalendarPlus, CheckCheck, FileText, Forward, Inbox, ListPlus, Loader2, Mail, MailOpen, Newspaper, Paperclip,
+  AlertTriangle, Archive, CalendarPlus, CheckCheck, FileText, Folder, Forward, Inbox, ListPlus, Loader2, Mail, MailOpen, Newspaper, Paperclip,
   PenSquare, RefreshCw, Reply, ReplyAll, Search, Settings, ShieldCheck,
 } from 'lucide-react'
 import AbonnementsMails from '../components/mails/AbonnementsMails'
@@ -29,6 +29,7 @@ import MesModelesMail from '../components/mails/MesModelesMail'
 import BandeauIndesirable from '../components/mails/BandeauIndesirable'
 import FenetreRepondre from '../components/mails/FenetreRepondre'
 import DepuisMail, { type QuoiDepuisMail } from '../components/mails/DepuisMail'
+import DossiersMails, { CLE_DOSSIERS_OUVERT } from '../components/mails/DossiersMails'
 import ArchiverMail, { ArchiveDuMail } from '../components/mails/ArchiverMail'
 import ExpediteurContact from '../components/mails/ExpediteurContact'
 import PiecesARanger, { PiecesDuMail } from '../components/mails/PiecesMail'
@@ -36,7 +37,7 @@ import PucesCategories from '../components/mails/PucesCategories'
 import TriMail from '../components/mails/TriMail'
 import SuitePrevue from '../components/mails/SuitePrevue'
 import {
-  extractApiError, mailApi, type MailBrouillonPrepare, type MailFiltres, type MailLecture, type MailResume, type MailStatut,
+  extractApiError, mailApi, type MailBrouillonPrepare, type MailDossier, type MailFiltres, type MailLecture, type MailResume, type MailStatut,
   type MailSuiteAction, type MailTableau,
 } from '../api'
 import { useToast } from '../components/common/Toast'
@@ -86,9 +87,11 @@ const TUILES: { cle: Filtre; label: string; compteur: keyof MailTableau['compteu
 ]
 
 function filtresDe(filtre: Filtre, compteId: string, recherche: string, categorie = '',
-  sansLettres = false): MailFiltres {
+  sansLettres = false, dossier: string | null = null): MailFiltres {
   const f: MailFiltres = { limite: PAGE }
   if (compteId) f.compte_id = compteId
+  // Un dossier du serveur choisi dans l'arbre (étape 1) : la liste montre ce dossier-là ; les autres filtres se combinent.
+  if (dossier) f.dossier = dossier
   if (filtre === 'non_lus') f.non_lus = true
   else if (filtre === 'indesirables') f.indesirables = true
   else if (filtre === 'a_decider') f.a_decider = true
@@ -114,6 +117,10 @@ export default function MailsPage() {
   const [modelesOuvert, setModelesOuvert] = useState(false)
   const [piecesOuvert, setPiecesOuvert] = useState(false)
   const [recherche, setRecherche] = useState('')
+  // Dossiers du serveur (plan mails-ecrire-boite, étape 1) : volet gauche, dossier choisi = filtre de la liste.
+  const [dossiersOuvert, setDossiersOuvert] = useState(() => window.localStorage.getItem(CLE_DOSSIERS_OUVERT) !== '0')
+  const [dossierChoisi, setDossierChoisi] = useState<MailDossier | null>(null)
+  const [cleDossiers, setCleDossiers] = useState(0)
   const [messages, setMessages] = useState<MailResume[]>([])
   const [total, setTotal] = useState(0)
   const [chargement, setChargement] = useState(true)
@@ -131,6 +138,7 @@ export default function MailsPage() {
   const relireEntete = useMailsEnteteStore(s => s.relire)
   const chargerTableau = useCallback(() => {
     relireEntete()
+    setCleDossiers(n => n + 1)      // l'arbre des dossiers (compteurs) se relit avec les tuiles
     return mailApi.tableau(compteId || undefined, sansLettres).then(setTableau).catch(() => {})
   }, [compteId, sansLettres, relireEntete])
 
@@ -154,7 +162,7 @@ export default function MailsPage() {
   }, [vueDemandee, setParametres])
 
   const chargerListe = useCallback(async (ajouter = false) => {
-    const f = filtresDe(filtre, compteId, recherche, categorie, sansLettres)
+    const f = filtresDe(filtre, compteId, recherche, categorie, sansLettres, dossierChoisi?.id ?? null)
     if (ajouter) f.decalage = nbAffiches.current
     try {
       const r = await mailApi.messages(f)
@@ -165,7 +173,7 @@ export default function MailsPage() {
     } finally {
       setChargement(false)
     }
-  }, [filtre, compteId, recherche, categorie, sansLettres, toast])
+  }, [filtre, compteId, recherche, categorie, sansLettres, dossierChoisi, toast])
 
   const tout = useCallback(async () => { await Promise.all([chargerTableau(), chargerListe()]) }, [chargerTableau, chargerListe])
 
@@ -321,7 +329,7 @@ export default function MailsPage() {
       {/* En-tête : titre, filtre par boîte, recherche, actions */}
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="text-lg font-semibold text-gray-800 flex items-center gap-2 mr-2"><Mail size={20} /> Mes mails</h1>
-        <select value={compteId} onChange={e => { setCompteId(e.target.value); setOuvert(null); setLecture(null) }}
+        <select value={compteId} onChange={e => { setCompteId(e.target.value); setDossierChoisi(null); setOuvert(null); setLecture(null) }}
           aria-label="Boîte" className="max-w-full text-sm border border-gray-200 rounded-md px-2 py-1.5 bg-white">
           <option value="">Toutes les boîtes ({boites.length})</option>
           {boites.map(b => <option key={b.id} value={b.id}>{b.libelle} — {b.adresse}</option>)}
@@ -427,11 +435,32 @@ export default function MailsPage() {
 
       {/* Liste | séparateur réglable | lecture. Sous `lg`, la liste prend toute la page et le mail ouvert couvre l'écran. */}
       <div ref={zoneVolets} style={{ '--mails-liste': `${largeurListe}%` } as CSSProperties}
-        className={clsx('lg:flex-1 lg:min-h-0 grid grid-cols-1 gap-3 lg:gap-0 lg:grid-cols-[minmax(280px,var(--mails-liste))_14px_minmax(0,1fr)]',
+        className={clsx('lg:flex-1 lg:min-h-0 grid grid-cols-1 gap-3 lg:gap-0',
+          dossiersOuvert ? 'lg:grid-cols-[auto_minmax(280px,var(--mails-liste))_14px_minmax(0,1fr)]' : 'lg:grid-cols-[minmax(280px,var(--mails-liste))_14px_minmax(0,1fr)]',
           (abonnementsOuvert || piecesOuvert) && 'hidden')}>
+        {/* Dossiers du serveur (étape 1) : l'arbre, un clic = filtre ; masquable (réglage gardé). */}
+        {dossiersOuvert && (
+          <div className="lg:mr-3 min-h-0 flex">
+            <DossiersMails compteId={compteId} boites={boites} choisi={dossierChoisi} cle={cleDossiers}
+              onChoisir={d => { setDossierChoisi(d); setOuvert(null); setLecture(null) }} onChange={tout}
+              onFermer={() => { setDossiersOuvert(false); window.localStorage.setItem(CLE_DOSSIERS_OUVERT, '0') }} />
+          </div>
+        )}
         {/* Liste */}
         <section className="min-h-0 flex flex-col border border-gray-200 rounded-lg bg-white overflow-hidden">
           <div className="flex flex-wrap items-center gap-2 px-3 py-2 border-b border-gray-100 text-xs text-gray-500">
+            {!dossiersOuvert && (
+              <button type="button" onClick={() => { setDossiersOuvert(true); window.localStorage.setItem(CLE_DOSSIERS_OUVERT, '1') }}
+                className="flex items-center gap-1 hover:text-blue-700" title="Afficher les dossiers du serveur">
+                <Folder size={12} /> Dossiers
+              </button>
+            )}
+            {dossierChoisi && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 text-blue-800 px-2 py-0.5">
+                <Folder size={11} /> {dossierChoisi.chemin}
+                <button type="button" onClick={() => setDossierChoisi(null)} aria-label="Revenir à la vue principale" className="hover:text-blue-950">×</button>
+              </span>
+            )}
             <span>{total} mail{total > 1 ? 's' : ''}</span>
             {(tableau?.compteurs.a_trier ?? 0) > 0 && (
               <span title="L'IA locale les classe en tâche de fond, dans la plage horaire des lots">
@@ -448,7 +477,11 @@ export default function MailsPage() {
           <ul className="lg:flex-1 lg:overflow-y-auto divide-y divide-gray-100">
             {chargement && <li className="p-4 text-sm text-gray-400 flex items-center gap-2"><Loader2 size={14} className="animate-spin" /> Chargement…</li>}
             {!chargement && messages.length === 0 && (
-              <li className="p-6 text-sm text-gray-400 text-center">Aucun mail{filtre !== 'tous' || recherche || categorie ? ' pour ce filtre' : ''}.</li>
+              <li className="p-6 text-sm text-gray-400 text-center">
+                {dossierChoisi && !dossierChoisi.suivi
+                  ? <>Dossier non suivi : cochez sa case dans l’arbre pour relever ses mails.</>
+                  : <>Aucun mail{filtre !== 'tous' || recherche || categorie || dossierChoisi ? ' pour ce filtre' : ''}.</>}
+              </li>
             )}
             {messages.map(m => (
               <li key={m.id}>

@@ -260,12 +260,18 @@ async def relever_maintenant(cid: str, db: AsyncSession = Depends(get_db), qui=D
 
 def _filtre_messages(q, MailMessage, statut: str | None, non_lus: bool, recherche: str | None,
                      indesirables: bool = False, categorie: str | None = None, sans_lettres: bool = False,
-                     a_decider: bool = False):
+                     a_decider: bool = False, par_dossier: str | None = None):
     """Filtres de la liste « Mes mails » : statut affiché (posé, sinon proposé — M4), « sans », « proposes »
     (proposé et pas encore confirmé), non lus, texte (objet / expéditeur), catégorie (M6 ; « sans » = pas
     encore triée). La vue principale (réception sans les indésirables, et sans les lettres d'info si la
     personne les masque — sauf quand elle les demande par leur catégorie), ou seulement les indésirables (M2)."""
-    q = q.where(vue_indesirables(MailMessage) if indesirables else vue_principale(MailMessage))
+    if par_dossier is not None:
+        # Étape 1 des dossiers : la liste est déjà bornée à UN dossier du serveur (son usage est donné) ; on y
+        # montre tout ce qu'il contient, sauf les indésirables — qui gardent leur tuile — hors du dossier Spam.
+        if par_dossier != "junk":
+            q = q.where(MailMessage.indesirable.is_not(True))
+    else:
+        q = q.where(vue_indesirables(MailMessage) if indesirables else vue_principale(MailMessage))
     if categorie == "sans":
         q = q.where(MailMessage.categorie.is_(None))
     elif categorie:
@@ -295,8 +301,10 @@ def _filtre_messages(q, MailMessage, statut: str | None, non_lus: bool, recherch
 async def lister_messages(compte_id: str | None = None, statut: str | None = None, non_lus: bool = False,
                           q: str | None = None, limite: int = 100, decalage: int = 0, indesirables: bool = False,
                           categorie: str | None = None, sans_lettres: bool = False, a_decider: bool = False,
+                          dossier: str | None = None,
                           db: AsyncSession = Depends(get_db), qui=Depends(exiger_utilisateur)) -> dict:
-    """Les en-têtes relevés des boîtes de l'utilisateur (les plus récents d'abord), filtrables."""
+    """Les en-têtes relevés des boîtes de l'utilisateur (les plus récents d'abord), filtrables. `dossier` = l'id
+    d'un dossier du serveur (étape 1) : la liste montre ce dossier-là, suivi ou non (vide s'il ne l'est pas)."""
     from sqlalchemy import func as _func
     from models.mail import MailMessage
     from services.mail import tri as _tri
@@ -307,7 +315,16 @@ async def lister_messages(compte_id: str | None = None, statut: str | None = Non
     req = select(MailMessage).where(MailMessage.compte_id.in_(mes))
     if compte_id:
         req = req.where(MailMessage.compte_id == (await _la_mienne(db, compte_id, qui)).id)
-    req = _filtre_messages(req, MailMessage, statut, non_lus, q, indesirables, categorie, sans_lettres, a_decider)
+    par_dossier = None
+    if dossier:
+        from services.mail import dossiers as _dossiers
+        d = await _dossiers.dossier_a_moi(db, dossier, qui.id)
+        if d is None:
+            raise HTTPException(404, "Dossier introuvable")
+        req = req.where(MailMessage.compte_id == d.compte_id, MailMessage.dossier == _dossiers.nom_cache(d))
+        par_dossier = d.usage or ""
+    req = _filtre_messages(req, MailMessage, statut, non_lus, q, indesirables, categorie, sans_lettres, a_decider,
+                           par_dossier)
     total = (await db.execute(select(_func.count()).select_from(req.subquery()))).scalar() or 0
     rows = (await db.execute(req.order_by(MailMessage.date.desc().nullslast(), MailMessage.uid.desc())
                              .offset(max(0, decalage)).limit(limite))).scalars().all()
