@@ -338,7 +338,8 @@ par défaut.** Prérequis strict : **authentification active** (sinon le module 
 
 ### À faire
 
-- Aucun item validé hors de l'épic ci-dessus.
+- [ ] **Mails : écrire dans la boîte** (bonus demandé par Thomas, 24/12/2026) : classement dans les **dossiers du serveur** (mêmes que le téléphone ; créer / renommer / supprimer un dossier), **suppression définitive** (corbeille du serveur puis vidage, confirmé par texte ; indésirables et vieilles lettres d'info en automatique, à blanc d'abord), **désabonnement proposé** (lettres jamais ouvertes, lot avec une confirmation, `mailto:` envoyé depuis la boîte), **archivage d'un mail (`.eml`) dans la GED** sur le NAS (même chaîne que les pièces jointes, `.eml` à ajouter aux formats). Plan en 7 étapes, décisions **B1 à B7 à trancher par Thomas** (dont la racine d'archivage sur le NAS) : [docs/plan-mails-ecrire-boite.md](docs/plan-mails-ecrire-boite.md). Rien de codé.
+- Aucun autre item validé hors de l'épic ci-dessus.
 
 ### Idées
 
