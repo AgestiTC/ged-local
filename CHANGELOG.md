@@ -6,6 +6,29 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.388.0] — 2026-12-24 — Matothèque sur téléphone, deuxième passe : au doigt, et sur une ligne
+
+### Modifié
+- **En-tête sur une seule ligne**, même quand un service est en panne : le libellé (« 3 services en panne ») ne
+  s'affiche plus sur téléphone (la pastille rouge reste, le détail est à un toucher), et la bascule **IA LOCAL /
+  IA GECO** (administrateur) passe dans le **menu du compte**, comme le thème en v1.333.0.
+- **Mes mails** : le volet **Dossiers** est fermé par défaut sur téléphone (il s'empilait au-dessus de la liste et la
+  repoussait sous le pli) ; ouvert ou fermé, le choix fait est gardé.
+- **Au doigt** : les liens texte (« Comment ça marche ? », « Paramètres »…) ont une zone touchée de 32 px, sans rien
+  changer à l'écran ; les cases à cocher hors d'une étiquette font 24 px ; les curseurs de seuil 40 px de haut ; tout
+  texte sous 12 px passe à 12 px sur téléphone (sauf les pastilles rondes de compteur).
+
+### Contrôle
+- Pile jetable **remplie** (boîte mail du banc : six mails, dossiers du serveur, corbeille, une facture dans la GED),
+  écran 390 × 844 tactile, 27 routes plus un mail ouvert et une fiche GED : aucune cible sous 24 px, aucun texte sous
+  11,5 px, aucun débordement en largeur, aucune page en erreur, en-tête à 49 px partout.
+
+### Reste à Thomas
+- Dire quelles anomalies il a vues sur son téléphone (page, geste, ce qui se passe) : ce contrôle ne couvre ni
+  l'agenda chargé ni les contacts, vides dans le banc.
+
+---
+
 ## [v1.387.0] — 2026-12-24 — Mails : recette, aide du wiki et banc complet (plan « écrire dans la boîte », étape 7 — plan terminé)
 
 ### Ajouté

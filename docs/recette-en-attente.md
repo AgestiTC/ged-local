@@ -104,6 +104,15 @@ fiche GED, contact, agenda chargé), là où Thomas a vu ses anomalies. **À fai
 (page, geste, ce qui se passe) ; contrôle avec des données fictives ; puis décision « corriger le site » ou
 « application » (étude à écrire).
 
+**Passe du 24/12/2026 (v1.388.0)** — pile jetable **remplie** (boîte mail du banc : six mails, dossiers du serveur,
+corbeille, une facture dans la GED), écran 390 × 844 tactile, 27 routes plus un mail ouvert et une fiche GED :
+- corrigé : les cibles trop petites du 23/12 (liens texte à 32 px de zone touchée, cases hors étiquette à 24 px,
+  curseurs à 40 px), les textes sous 12 px (remontés à 12 px, sauf pastilles), l'en-tête sur deux lignes dès
+  qu'un service est en panne (libellé masqué sur téléphone, bascule IA LOCAL / GECO dans le menu du compte), le
+  volet Dossiers des mails qui repoussait la liste sous le pli (fermé par défaut sur téléphone) ;
+- après correction : aucune cible sous 24 px, aucun texte sous 11,5 px, aucun débordement, en-tête à 49 px partout ;
+- non couvert : agenda chargé et contacts (vides dans le banc). **Reste à Thomas** la liste de ses anomalies.
+
 ## Rappel, hors de cette liste
 - Partages & droits : relancer « Proposer », décider volet par volet, ouvrir Sorties.
 - Paramètres › Services & modèles IA : « Choisi par l'AIGUILLEUR » sur **Enrichissement (indexation)** et
