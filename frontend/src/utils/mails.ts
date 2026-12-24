@@ -108,6 +108,7 @@ export function statutAffiche(m: { statut: StatutMail | null; statut_propose?: S
 export const ACTIONS_MAIL: Record<string, string> = {
   ranger_piece: 'ranger la pièce jointe', creer_tache: 'créer une tâche', proposer_rdv: 'proposer le rendez-vous',
   preparer_reponse: 'préparer un brouillon de réponse', marquer_traite: 'marquer traité',
+  classer_dossier: 'classer dans un dossier',
 }
 export const ETATS_SUITE: Record<string, { label: string; cls: string }> = {
   prevue: { label: 'prévue', cls: 'bg-sky-100 text-sky-800' },

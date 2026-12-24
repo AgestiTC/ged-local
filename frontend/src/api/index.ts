@@ -3712,6 +3712,19 @@ export const mailApi = {
   /** « Suivre ce dossier » (B5) : coché, une relève part ; décoché, ses mails quittent Matothèque (pas le serveur). */
   suivreDossier: (id: string, suivi: boolean) =>
     apiClient.patch<{ dossier: MailDossier; releve_lancee: boolean }>(`/mail/dossiers/${id}`, { suivi }).then(r => r.data),
+  /** Étape 3 : déplacer des mails (d'UNE boîte) vers un dossier du serveur — `UID MOVE`, journalisé dans la suite
+   *  de chaque mail (`classer_dossier`, annulable). 409 si le dossier a changé sur le serveur (relever d'abord). */
+  deplacerMails: (ids: string[], dossierId: string) =>
+    apiClient.post<{ deplaces: number; actions: MailSuiteAction[]; dossier: MailDossier }>('/mail/messages/deplacer', { ids, dossier_id: dossierId })
+      .then(r => r.data),
+  /** Étape 3 : créer un dossier sur le serveur (sous `parent_id` : sous-dossier, avec le séparateur du serveur). */
+  creerDossier: (choix: { compte_id: string; libelle: string; parent_id?: string }) =>
+    apiClient.post<{ dossier: MailDossier }>('/mail/dossiers', choix).then(r => r.data.dossier),
+  /** Étape 3 : renommer un dossier (jamais un dossier à usage spécial) ; le cache et les sous-dossiers suivent. */
+  renommerDossier: (id: string, libelle: string) =>
+    apiClient.patch<{ dossier: MailDossier; releve_lancee: boolean }>(`/mail/dossiers/${id}`, { libelle }).then(r => r.data.dossier),
+  /** Étape 3 : supprimer un dossier VIDE du serveur (409 s'il contient des mails ou des sous-dossiers). */
+  supprimerDossier: (id: string) => apiClient.delete<{ supprime: string }>(`/mail/dossiers/${id}`).then(r => r.data),
   /** « Archiver dans la GED » : relu sur la boîte, antivirus, écrit, indexé (tâche de fond). 409 si déjà archivé. */
   archiver: (id: string, choix: { profil_id?: string; dossier?: string; nom?: string } = {}) =>
     apiClient.post<{ archive: MailArchive; job_id: string }>(`/mail/messages/${id}/archiver`, choix).then(r => r.data),
@@ -3847,15 +3860,16 @@ export interface ReponseProposition<P> {
 /** Une suite prévue pour un mail (traitement automatique, étape 1) : ce que Matothèque ferait, pourquoi, et son état. */
 export interface MailSuiteAction {
   id: string
-  action: 'ranger_piece' | 'creer_tache' | 'proposer_rdv' | 'preparer_reponse' | 'marquer_traite' | string
+  action: 'ranger_piece' | 'creer_tache' | 'proposer_rdv' | 'preparer_reponse' | 'marquer_traite' | 'classer_dossier' | string
   libelle: string
   cible: string | null
   raison: string | null
   confiance: number | null
   /** `en_cours` : le rangement de la pièce est en file (étape 2) ; `faite` : annulable. */
   etat: 'prevue' | 'a_decider' | 'en_cours' | 'faite' | 'annulee'
-  /** `a_blanc` : montrée, jamais faite (mode global, catégorie fermée ou boîte non ouverte) ; `actif` : sera faite. */
-  mode: 'a_blanc' | 'actif'
+  /** `a_blanc` : montrée, jamais faite (mode global, catégorie fermée ou boîte non ouverte) ; `actif` : sera faite ;
+   *  `manuel` : geste de la personne (déplacer un mail, étape 3 d'écrire-boîte), journalisé pour pouvoir l'annuler. */
+  mode: 'a_blanc' | 'actif' | 'manuel'
   faite_le: string | null
   annulee_le: string | null
   /** Étape 3 : la tâche ou le RDV créé par cette suite (seulement quand elle est faite). */

@@ -21,7 +21,7 @@ import BarreRetour from '../components/common/BarreRetour'
 import { VOLET_PLEIN_ECRAN } from '../utils/voletPleinEcran'
 import { useRetourFerme } from '../hooks/useRetourFerme'
 import {
-  AlertTriangle, Archive, CalendarPlus, CheckCheck, FileText, Folder, Forward, Inbox, ListPlus, Loader2, Mail, MailOpen, Newspaper, Paperclip,
+  AlertTriangle, Archive, CalendarPlus, CheckCheck, FileText, Folder, FolderInput, Forward, Inbox, ListPlus, Loader2, Mail, MailOpen, Newspaper, Paperclip,
   PenSquare, RefreshCw, Reply, ReplyAll, Search, Settings, ShieldCheck,
 } from 'lucide-react'
 import AbonnementsMails from '../components/mails/AbonnementsMails'
@@ -31,6 +31,7 @@ import FenetreRepondre from '../components/mails/FenetreRepondre'
 import DepuisMail, { type QuoiDepuisMail } from '../components/mails/DepuisMail'
 import DossiersMails, { CLE_DOSSIERS_OUVERT } from '../components/mails/DossiersMails'
 import ArchiverMail, { ArchiveDuMail } from '../components/mails/ArchiverMail'
+import DeplacerMail from '../components/mails/DeplacerMail'
 import ExpediteurContact from '../components/mails/ExpediteurContact'
 import PiecesARanger, { PiecesDuMail } from '../components/mails/PiecesMail'
 import PucesCategories from '../components/mails/PucesCategories'
@@ -121,6 +122,9 @@ export default function MailsPage() {
   const [dossiersOuvert, setDossiersOuvert] = useState(() => window.localStorage.getItem(CLE_DOSSIERS_OUVERT) !== '0')
   const [dossierChoisi, setDossierChoisi] = useState<MailDossier | null>(null)
   const [cleDossiers, setCleDossiers] = useState(0)
+  // Étape 3 (écrire-boîte) : sélection de plusieurs mails pour « Déplacer vers… » ; vidée à chaque filtre.
+  const [selection, setSelection] = useState<Set<string>>(() => new Set())
+  const [deplacerSelection, setDeplacerSelection] = useState(false)
   const [messages, setMessages] = useState<MailResume[]>([])
   const [total, setTotal] = useState(0)
   const [chargement, setChargement] = useState(true)
@@ -190,6 +194,14 @@ export default function MailsPage() {
 
   const boites = useMemo(() => tableau?.boites ?? [], [tableau])
   const courant = messages.find(x => x.id === ouvert) ?? null
+  const selectionnes = useMemo(() => messages.filter(m => selection.has(m.id)), [messages, selection])
+  const basculerSelection = (id: string) => setSelection(s => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n })
+  // Après un déplacement : les mails ont quitté la vue (ou changé de dossier) ; la liste et l'arbre sont relus.
+  const apresDeplacement = (ids: string[]) => {
+    setSelection(new Set())
+    if (ouvert && ids.includes(ouvert)) { setOuvert(null); setLecture(null) }
+    void tout()
+  }
   const libelleBoite = useMemo(() => Object.fromEntries(boites.map(b => [b.id, b.libelle])), [boites])
 
   const ouvrir = async (m: MailResume) => {
@@ -462,6 +474,16 @@ export default function MailsPage() {
               </span>
             )}
             <span>{total} mail{total > 1 ? 's' : ''}</span>
+            {selectionnes.length > 0 && (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 text-amber-900 px-2 py-0.5" role="status">
+                {selectionnes.length} sélectionné{selectionnes.length > 1 ? 's' : ''}
+                <button type="button" onClick={() => setDeplacerSelection(true)} className="inline-flex items-center gap-1 underline underline-offset-2 hover:text-amber-950"
+                  title="Déplacer les mails cochés dans un dossier du serveur">
+                  <FolderInput size={11} /> Déplacer vers…
+                </button>
+                <button type="button" onClick={() => setSelection(new Set())} aria-label="Vider la sélection" className="hover:text-amber-950">×</button>
+              </span>
+            )}
             {(tableau?.compteurs.a_trier ?? 0) > 0 && (
               <span title="L'IA locale les classe en tâche de fond, dans la plage horaire des lots">
                 · {tableau?.compteurs.a_trier} en attente du tri
@@ -484,9 +506,13 @@ export default function MailsPage() {
               </li>
             )}
             {messages.map(m => (
-              <li key={m.id}>
+              <li key={m.id} className={clsx('flex items-stretch', selection.has(m.id) && 'bg-amber-50/60')}>
+                <label className="flex items-start pl-2 pt-3 cursor-pointer" title="Sélectionner ce mail (déplacer plusieurs mails à la fois)">
+                  <input type="checkbox" checked={selection.has(m.id)} onChange={() => basculerSelection(m.id)}
+                    aria-label={`Sélectionner « ${m.objet || '(sans objet)'} »`} className="h-3.5 w-3.5 accent-amber-600" />
+                </label>
                 <button type="button" onClick={() => ouvrir(m)}
-                  className={clsx('w-full text-left px-3 py-2 flex flex-col gap-0.5 hover:bg-gray-50',
+                  className={clsx('flex-1 min-w-0 text-left px-2 py-2 flex flex-col gap-0.5 hover:bg-gray-50',
                     ouvert === m.id && 'bg-blue-50 hover:bg-blue-50')}>
                   <div className="flex items-center gap-2 text-sm">
                     {!m.lu && <span className="w-2 h-2 rounded-full bg-blue-500 shrink-0" aria-label="non lu" />}
@@ -562,18 +588,24 @@ export default function MailsPage() {
             <VoletLecture m={courant} l={lecture && lecture.id === ouvert ? lecture : null}
               boite={libelleBoite[courant.compte_id] ?? ''} enCours={lectureEnCours} erreur={lectureErreur}
               onStatut={poserStatut} onJugement={tout} onTri={surTri} modeAuto={tableau?.traitement_auto?.mode}
-              onAnnulerSuite={annulerSuite} onFaireSuite={faireSuite} />
+              onAnnulerSuite={annulerSuite} onFaireSuite={faireSuite} onDeplace={() => apresDeplacement([courant.id])} />
           )}
         </section>
       </div>
+      {deplacerSelection && selectionnes.length > 0 && (
+        <DeplacerMail mails={selectionnes} onFermer={() => setDeplacerSelection(false)}
+          onDeplace={() => apresDeplacement(selectionnes.map(m => m.id))} />
+      )}
     </div>
   )
 }
 
 /** Volet de lecture : l'en-tête et le statut viennent de la LISTE (toujours là, même si la boîte est
  *  injoignable) ; seul le corps dépend de la lecture sur la boîte. */
-function VoletLecture({ m, l, boite, enCours, erreur, onStatut, onJugement, onTri, modeAuto, onAnnulerSuite, onFaireSuite }: {
+function VoletLecture({ m, l, boite, enCours, erreur, onStatut, onJugement, onTri, modeAuto, onAnnulerSuite, onFaireSuite, onDeplace }: {
   m: MailResume; l: MailLecture | null; boite: string; enCours: boolean; erreur: string | null
+  /** Écrire-boîte, étape 3 : le mail vient d'être déplacé sur le serveur (il a quitté la vue). */
+  onDeplace: () => void
   /** Mode du traitement automatique (étape 1), pour dire « à blanc » sur la suite prévue. */
   modeAuto?: 'eteint' | 'a_blanc' | 'actif'
   /** Étape 2 : défaire une suite faite par Matothèque ; étape 5 : « Ne rien faire ». */
@@ -603,6 +635,8 @@ function VoletLecture({ m, l, boite, enCours, erreur, onStatut, onJugement, onTr
   const [depuis, setDepuis] = useState<QuoiDepuisMail | null>(null)
   // Plan mails-ecrire-boite, étape 2 : archiver le mail (.eml) dans la GED.
   const [archiver, setArchiver] = useState(false)
+  // Écrire-boîte, étape 3 : « Déplacer vers… » un dossier du serveur.
+  const [deplacer, setDeplacer] = useState(false)
   const de = c?.de || (m.expediteur_nom ? `${m.expediteur_nom} <${m.expediteur ?? ''}>` : m.expediteur ?? '')
   const objet = c?.objet ?? m.objet
   return (
@@ -658,6 +692,11 @@ function VoletLecture({ m, l, boite, enCours, erreur, onStatut, onJugement, onTr
             className="flex items-center gap-1 text-xs px-2 py-1 rounded-md border border-gray-200 text-gray-700 hover:bg-gray-50">
             <Archive size={12} /> Archiver dans la GED
           </button>
+          <button type="button" onClick={() => setDeplacer(true)}
+            title="Déplacer ce mail dans un dossier du serveur (annulable depuis sa suite)"
+            className="flex items-center gap-1 text-xs px-2 py-1 rounded-md border border-gray-200 text-gray-700 hover:bg-gray-50">
+            <FolderInput size={12} /> Déplacer vers…
+          </button>
         </div>
       </div>
       {rediger && (
@@ -666,6 +705,7 @@ function VoletLecture({ m, l, boite, enCours, erreur, onStatut, onJugement, onTr
       )}
       {depuis && <DepuisMail quoi={depuis} mail={m} onFermer={() => setDepuis(null)} onCree={onJugement} />}
       {archiver && <ArchiverMail mail={m} onFermer={() => setArchiver(false)} onDemande={onJugement} />}
+      {deplacer && <DeplacerMail mails={[m]} onFermer={() => setDeplacer(false)} onDeplace={onDeplace} />}
       <BandeauIndesirable m={m} onChange={onJugement} />
       <TriMail m={m} onStatut={onStatut} onChange={onTri} />
       <SuitePrevue m={m} mode={modeAuto} onAnnuler={onAnnulerSuite} onOuvrirBrouillon={ouvrirBrouillon} onFaire={onFaireSuite} />
