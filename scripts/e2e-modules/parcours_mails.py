@@ -19,6 +19,7 @@ import email.policy
 import email.utils
 import imaplib
 import os
+import re
 import smtplib
 import ssl
 import sys
@@ -98,6 +99,20 @@ def texte_de(m: EmailMessage) -> str:
 # ─── 0. Préparation côté serveur : Bob écrit à e2e, avec une facture en PDF ─────────────────────
 c = imap("e2e")
 c.create('"Sent"')          # GreenMail n'a pas de dossier Envoyés : la copie de l'envoi doit y arriver
+# Dossiers du serveur (plan mails-ecrire-boite, étape 1) : un dossier, un sous-dossier (avec le délimiteur que le
+# serveur annonce), une corbeille ; un mail est déposé directement dans « Factures ».
+_t, lignes_list = c.list()
+DELIM = (re.search(rb'\)\s+"(.)"\s+', lignes_list[0] or b"") or [None, b"/"])[1]
+DELIM = DELIM.decode() if isinstance(DELIM, bytes) else "/"
+SOUS_DOSSIER = f"Factures{DELIM}2026"
+for nom in ("Factures", SOUS_DOSSIER, "Trash"):
+    c.create(f'"{nom}"')
+classe = EmailMessage()
+classe["From"], classe["To"], classe["Subject"] = BOB, MOI, "Facture classée"
+classe["Message-ID"] = "<classee-e2e@mato.test>"
+classe["Date"] = email.utils.formatdate(localtime=True)
+classe.set_content("Déjà rangée dans Factures par la personne.")
+c.append('"Factures"', "", None, classe.as_bytes())
 c.logout()
 m = EmailMessage()
 m["From"], m["To"], m["Subject"] = BOB, MOI, "Facture de novembre"
@@ -207,5 +222,36 @@ ok((piece["chemin"] or "").startswith("/docs/mails/") and piece["chemin"].endswi
    "fichier rangé sous le profil", piece["chemin"])
 doc = http.get(f"/api/documents/{piece['document_id']}")
 ok(doc.status_code == 200 and doc.json().get("source") == "mail", "fiche GED créée, source « mail »", doc.text[:300])
+
+# ─── 7. Dossiers du serveur, en lecture (plan mails-ecrire-boite, étape 1) ─────────────────────
+dossiers = http.get("/api/mail/dossiers", params={"compte_id": cid}).json()["dossiers"]
+par_nom = {d["nom"]: d for d in dossiers}
+ok({"INBOX", "Factures", SOUS_DOSSIER, "Trash", "Sent"} <= set(par_nom), "l'arbre du serveur est relevé", sorted(par_nom))
+ok(par_nom["INBOX"]["suivi"] and par_nom["INBOX"]["toujours_suivi"] and par_nom["INBOX"]["usage"] == "inbox",
+   "la réception est toujours suivie", par_nom["INBOX"])
+ok(par_nom[SOUS_DOSSIER]["parent_nom"] == "Factures" and par_nom[SOUS_DOSSIER]["libelle"] == "2026",
+   "le sous-dossier est sous son parent", par_nom[SOUS_DOSSIER])
+ok(not par_nom["Factures"]["suivi"] and par_nom["Factures"]["nb"] == 0, "un dossier non coché n'est pas relevé", par_nom["Factures"])
+print(f"   (attribut de la corbeille annoncé par le serveur : {par_nom['Trash']['usage']!r})")
+ok(http.get("/api/mail/messages", params={"dossier": par_nom["Factures"]["id"]}).json()["total"] == 0,
+   "le filtre sur un dossier non suivi ne montre rien")
+r = http.patch(f"/api/mail/dossiers/{par_nom['INBOX']['id']}", json={"suivi": False})
+ok(r.status_code == 400, "la réception ne se décoche pas", r.status_code)
+r = http.patch(f"/api/mail/dossiers/{par_nom['Factures']['id']}", json={"suivi": True})
+ok(r.status_code == 200 and r.json()["dossier"]["suivi"] is True and r.json()["releve_lancee"] is True,
+   "« suivre Factures » : coché, relève lancée", r.text[:200])
+classes = attendre("mails de Factures relevés", lambda: http.get(
+    "/api/mail/messages", params={"dossier": par_nom["Factures"]["id"]}).json()["messages"])
+ok([m["objet"] for m in classes] == ["Facture classée"], "le mail du dossier est relevé, sous ce dossier", classes)
+principale = http.get("/api/mail/messages", params={"compte_id": cid}).json()
+ok([m["objet"] for m in principale["messages"]] == ["Facture de novembre"],
+   "la vue principale reste la réception", [m["objet"] for m in principale["messages"]])
+ok(http.get("/api/mail/tableau", params={"compte_id": cid}).json()["compteurs"]["total"] == 1,
+   "les tuiles ne comptent pas le dossier suivi")
+d = {d["nom"]: d for d in http.get("/api/mail/dossiers", params={"compte_id": cid}).json()["dossiers"]}
+ok(d["Factures"]["nb"] == 1 and d["Factures"]["non_lus"] == 1, "compteur du dossier suivi", d["Factures"])
+r = http.patch(f"/api/mail/dossiers/{par_nom['Factures']['id']}", json={"suivi": False})
+ok(r.status_code == 200 and r.json()["dossier"]["nb"] == 0, "décoché : ses mails quittent Matothèque", r.text[:200])
+ok(len(messages("e2e", "Factures")) == 1, "serveur : le mail est toujours dans Factures (rien n'est écrit sur la boîte)")
 
 print(f"MAILS : {compteur} contrôles verts.")

@@ -67,7 +67,9 @@ docker run -d --name "$P-api" --network-alias backend "${COMMUN[@]}" --entrypoin
 attendre "backend" docker exec "$P-api" python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/version')"
 
 # IA en pause (aucun lot GPU ne vient réécrire une pièce pendant qu'on la range), pas de relève auto.
-sql "INSERT INTO config (cle, valeur) VALUES ('ia_pause','1'), ('mail_releve_minutes','0')
+# GreenMail est sur le réseau du banc (adresse privée) : le garde réseau des serveurs mail (06/12) le refuse
+# sans la liste blanche LAN `reseau_hotes_autorises` — le même réglage que pour un serveur mail de la maison.
+sql "INSERT INTO config (cle, valeur) VALUES ('ia_pause','1'), ('mail_releve_minutes','0'), ('reseau_hotes_autorises','greenmail')
      ON CONFLICT (cle) DO UPDATE SET valeur = EXCLUDED.valeur" >/dev/null
 
 docker run -d --name "$P-worker" "${COMMUN[@]}" -v "$P-media:/mnt/media" --entrypoint python "$IMG_BACK" worker.py >/dev/null

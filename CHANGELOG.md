@@ -6,6 +6,33 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.382.0] — 2026-12-24 — Mails : les dossiers du serveur, en lecture (plan « écrire dans la boîte », étape 1)
+
+### Ajouté
+- **L'arbre des dossiers de la boîte dans Mes mails** (volet gauche « Dossiers », masquable, réglage gardé) : les
+  mêmes dossiers que le téléphone et le client mail, relus sur le serveur **à chaque relève** (`LIST`, attributs
+  RFC 6154 : réception, corbeille, indésirables, archives, envoyés, brouillons ; sous-dossiers sous leur parent ; noms
+  accentués décodés). Un clic sur un dossier **filtre la liste** sur lui (les autres filtres se combinent) ; la pastille
+  « Dossier : … × » ramène à la vue principale.
+- **« Suivre ce dossier » (décision B5)** : seuls les dossiers **cochés** sont relevés, chacun avec son propre suivi
+  incrémental ; cocher lance une relève aussitôt. La **réception et les indésirables restent toujours relevés**, et
+  rien ne change pour eux : la vue principale, les tuiles, les lots IA et les suites prévues ne regardent qu'eux — un
+  dossier suivi se consulte par l'arbre. Décocher (confirmé) retire ses mails de Matothèque ; **ils restent sur le
+  serveur** : rien n'est écrit dans la boîte à cette étape.
+- Un dossier disparu du serveur quitte l'arbre, et son cache avec lui ; un dossier qui ne contient que des
+  sous-dossiers se déplie mais ne se coche pas.
+
+### Technique
+- Table `mail_dossiers` (créée au démarrage ; l'arbre apparaît après la première relève qui suit la mise à jour),
+  routes `GET /api/mail/dossiers`, `PATCH /api/mail/dossiers/{did}` ; `GET /api/mail/messages?dossier=` ; les
+  mails d'un dossier suivi portent son **nom serveur** dans `mail_messages.dossier` (la réception reste `INBOX`, les
+  indésirables `Spam`). Banc de bout en bout (`scripts/e2e-modules`, GreenMail) : dossiers, sous-dossier, dépôt direct
+  dans « Factures », coche, relève, retrait.
+- Écart assumé : la corbeille et les dossiers à usage spécial ne sont reconnus que par les **attributs** que le serveur
+  annonce (GreenMail n'en annonce aucun) ; aucun nom n'est deviné, sauf celui des indésirables (déjà le cas).
+
+---
+
 ## [v1.381.0] — 2026-12-24 — Mails : « Archiver dans la GED » (plan « écrire dans la boîte », étape 2)
 
 ### Ajouté
