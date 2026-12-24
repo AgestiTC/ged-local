@@ -6,6 +6,48 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.385.0] — 2026-12-24 — Mails : les suites automatiques qui écrivent (plan « écrire dans la boîte », étape 5)
+
+### Ajouté
+- **Deux interrupteurs à part** dans Paramètres › Communication › Traitement automatique des mails, **éteints par
+  défaut** : **« Archiver dans la GED »** (catégories à archiver : factures, banque, santé, administratif par défaut) et
+  **« Écrire dans la boîte »** (catégories à classer, purge de la corbeille à N jours). Éteints, ces suites n'existent
+  pas : rien n'est montré. Allumés, elles suivent le mode : **montrées à blanc, faites en actif** pour les catégories et
+  les boîtes ouvertes — exactement comme les suites sans risque de v1.375 à v1.380.
+- Suite **« archiver dans la GED »** (B7) : le `.eml` va **à côté de ses pièces jointes rangées**, sinon sous la racine
+  d'archivage dans un dossier **que vous avez déjà utilisé pour archiver à la main** ; autrement il attend votre décision
+  (« Faire quand même » vaut validation). Même job et même chaîne que le clic « Archiver » ; le verdict (fait, ou en
+  échec avec le motif) revient sur la suite.
+- Suite **« classer dans un dossier du serveur »** (B3) : seulement vers le **dernier dossier où vous avez classé un
+  mail de cette catégorie à la main**. Sans dossier appris : à décider, avec la marche à suivre (classer un mail une
+  fois, Matothèque suit). Un mail déjà déplacé par le téléphone n'est pas touché.
+- Suite **« mettre à la corbeille »** (B2) : les **indésirables confirmés** (par vous ou par vos règles — jamais l'IA
+  seule) depuis plus de 7 jours, les **lettres d'info traitées** depuis plus de 90 jours, les mails **archivés et
+  traités** depuis plus de 90 jours. **Jamais** une facture, un relevé, un mail de santé, administratif, de famille,
+  prioritaire ou un rendez-vous non archivé. Une pièce jointe pas rangée → à décider (rangez-la ou archivez le mail).
+- Dans un même mail : **archiver d'abord**, puis classer ou corbeille (le classement attend que l'archivage soit fait) ;
+  un aller-retour serveur par dossier cible. **Chaque geste se défait** depuis la suite du mail : Annuler ramène le
+  mail d'où il venait ; annuler un archivage met le `.eml` en quarantaine et retire sa fiche.
+- **Purge de la corbeille** au-delà de N jours (30 par défaut, 0 = jamais) : en mode actif, interrupteur allumé, boîte
+  ouverte, et seulement s'il y a quelque chose d'assez vieux dans le cache ; même garde-fou des pièces jointes, même
+  trace 30 jours que « Vider la corbeille ».
+- **Résumé du matin** complété d'une ligne « Et sur la boîte : N archivés dans la GED, N classés, N mis à la corbeille,
+  N supprimés définitivement » quand l'automate a écrit quelque chose.
+
+### Refusé, à dessein
+- Un mail dont **vous avez posé le statut** n'est jamais retraité ; un indésirable signalé **par l'IA seule** n'est jamais
+  mis à la corbeille ; un dossier sous la racine **jamais utilisé** n'est jamais choisi seul.
+- Pas de désabonnement : c'est l'étape 6.
+
+### Étapes applicatives
+- Paramètres › Communication › Traitement automatique des mails : allumer **« Archiver dans la GED »** et/ou **« Écrire
+  dans la boîte »**, choisir les catégories, régler la purge ; **à blanc d'abord**, puis actif.
+- Pour que l'automate classe, **classer une fois à la main** un mail de chaque catégorie vers son dossier ; pour qu'il
+  archive sous la racine, **archiver une fois à la main** un mail dans ce dossier (ou laisser les pièces jointes rangées
+  guider).
+
+---
+
 ## [v1.384.0] — 2026-12-24 — Mails : corbeille et suppression définitive, à la main (plan « écrire dans la boîte », étape 4)
 
 ### Ajouté
