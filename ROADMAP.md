@@ -696,7 +696,7 @@ Déploiement, sauvegardes, journaux, performance, paramètres, cohérence du cod
 > Pistes à mûrir. Rien ici ne doit être implémenté tant que l'utilisateur ne l'a pas explicitement
 > sorti de cette section.
 
-- [~] **Petit écran (smartphone)** — **rouvert par Thomas le 23/12/2026** (anomalies vues sur téléphone, à lister ; ou étudier une application) : état et contrôle du 23/12 dans [docs/recette-en-attente.md](docs/recette-en-attente.md), point 11. Validé par Thomas le 14/12/2026, livré en v1.333.0. Relevé de 27 pages et
+- [~] **Petit écran (smartphone)** — **rouvert par Thomas le 23/12/2026** (anomalies vues sur téléphone, à lister ; ou étudier une application) : état et contrôle du 23/12 dans [docs/recette-en-attente.md](docs/recette-en-attente.md), point 11. **Passe du 24/12/2026 (v1.388.0)** : en-tête sur une ligne (libellé des pannes masqué, bascule IA dans le menu du compte), volet Dossiers des mails fermé par défaut, liens / cases / curseurs / textes au doigt ; contrôle sur pile remplie, 27 routes vertes ; reste la liste des anomalies de Thomas. Validé par Thomas le 14/12/2026, livré en v1.333.0. Relevé de 27 pages et
   25 sections de Paramètres à 360 px, puis corrections : Mails, Contacts et fiche GED en plein écran avec retour,
   Agenda (mois en points, semaine en liste), en-tête sur une ligne, Wiki empilé, fenêtres et trois sections de
   Paramètres. Boutons, listes et champs à 40 px au doigt depuis v1.333.3

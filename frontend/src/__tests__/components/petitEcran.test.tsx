@@ -44,6 +44,8 @@ describe('menu du compte', () => {
     expect(entree('Apparence')?.getAttribute('href')).toBe('/apparence')
     expect(entree('Menu à gauche')).toBeTruthy()
     expect(entree("Mes clés d'accès")?.getAttribute('href')).toBe('/cles-acces')
+    // Téléphone (24/12/2026) : la bascule IA LOCAL / IA GECO de l'admin est dans le menu (masquée dès `sm` par CSS).
+    expect(hote.querySelector(`[role="menu"] [role="group"][aria-label="Destination de l'IA"]`)).toBeTruthy()
     await act(async () => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })) })
     expect(icone().getAttribute('aria-expanded')).toBe('false')
     await act(async () => { icone().click() })

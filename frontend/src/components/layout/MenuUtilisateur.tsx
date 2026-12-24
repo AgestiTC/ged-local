@@ -14,6 +14,7 @@ import { useApparenceStore } from '../../stores/apparenceStore'
 import { libelleRole } from '../../utils/acces'
 import { clsx } from 'clsx'
 import { boutonIntegre, useEntete } from './enteteIntegre'
+import BoutonIaDestination from '../ia/BoutonIaDestination'
 
 /** Petit bonnet de Père Noël posé sur l'avatar (SVG inline : la CSP interdit les images externes). */
 function BonnetNoel() {
@@ -76,6 +77,11 @@ export default function MenuUtilisateur() {
             <p className="px-3 py-2 border-b border-gray-100 text-sm font-medium text-gray-800 truncate">
               {nom} <span className="font-normal text-xs text-gray-500">· {libelleRole(utilisateur.role)}</span>
             </p>
+            {/* Téléphone : la bascule IA LOCAL / IA GECO (admin) vit ici, l'en-tête n'a pas la place (24/12/2026).
+                Le composant ne rend rien pour un utilisateur. */}
+            <div className="sm:hidden px-3 py-2 border-b border-gray-100 flex items-center gap-2 text-xs text-gray-600">
+              <span>Destination de l'IA</span><BoutonIaDestination />
+            </div>
             <button type="button" role="menuitem" onClick={toggle} className={ligne}>
               {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />} {theme === 'dark' ? 'Thème clair' : 'Thème sombre'}
             </button>

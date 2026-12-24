@@ -61,8 +61,10 @@ export default function VoyantServices({ services }: { services: Service[] }) {
           souci ? 'font-medium ' + (etat === 'down' ? 'text-red-700' : 'text-amber-800') : 'text-gray-500',
           boutonIntegre(integre))}>
         <span aria-hidden className={clsx('w-2 h-2 rounded-full inline-block', etat ? COULEUR[etat] : 'bg-gray-300')} />
-        {/* Sans souci, le mot ne s'affiche que sur grand écran : une pastille verte suffit ailleurs. */}
-        <span className={clsx(!souci && 'hidden 2xl:inline')}>{texte}</span>
+        {/* Sans souci, le mot ne s'affiche que sur grand écran : une pastille verte suffit ailleurs. Avec un souci,
+            pas sur téléphone non plus (« 3 services en panne » faisait passer l'en-tête sur deux lignes, 24/12) :
+            la pastille rouge et le libellé accessible restent, le détail est à un toucher. */}
+        <span className={clsx(souci ? 'hidden sm:inline' : 'hidden 2xl:inline')}>{texte}</span>
       </button>
       {ouvert && (
         <div role="dialog" aria-label="État des services"
