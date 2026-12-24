@@ -1,5 +1,5 @@
 # Plan — Scanner directement dans la GED (Canon G3570 + Brother ADS-1200)
-> **État :** en cours (reste : phase 3, Brother en partie ; phase 4 non planifiée ; phase 5, proposition de rangement par l'IA, à coder). Phases 0 à 2 en v1.103.0.
+> **État :** en cours (reste : phase 3, Brother en partie ; phase 4 non planifiée). Phases 0 à 2 en v1.103.0 ; la proposition de nom et de dossier par l'IA en v1.236.0, puis le plan de classement par catégorie en v1.331.0.
 
 > *Point d'étape (11/09/2026) : phases 0, 1 et 2 codées* (guide : [setup-scanners.md](setup-scanners.md)) ;
 > à brancher sur le matériel (§8). Demandé le 11/09/2026.

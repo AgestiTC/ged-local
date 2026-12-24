@@ -6,6 +6,22 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.388.1] — 2026-12-24 — Ménage des restes : modèle vision par défaut, plans à jour
+
+### Modifié
+- Le **modèle vision par défaut** (OCR de secours, description d'images) est `qwen2.5vl:7b`, le seul du parc, au lieu de
+  `glm-ocr` (obsolète, supplanté par Tesseract dans Tika). Sans effet quand le réglage « vision » est saisi dans
+  Paramètres, ce qui est le cas en prod. Le dernier nom de modèle écrit en dur dans l'extraction est retiré (reste de
+  l'étape 13 du plan Cohérence) : le dernier recours est le réglage lui-même.
+- Six plans de `docs/` disent enfin leur vrai état (Cohérence, performance 2026-09, livres audio, barre et thèmes,
+  lycostorrent / SeedMover, scans) ; la liste de rappels de la recette remplace les décisions des mails, déjà prises,
+  par l'essai à blanc puis actif des interrupteurs.
+
+### Étapes applicatives
+- Aucune.
+
+---
+
 ## [v1.388.0] — 2026-12-24 — Matothèque sur téléphone, deuxième passe : au doigt, et sur une ligne
 
 ### Modifié

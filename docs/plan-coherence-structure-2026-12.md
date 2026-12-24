@@ -1,5 +1,5 @@
 # Plan — Cohérence, structure, sécurité et performance (audit du 05/12/2026)
-> **État :** en cours (étape 4 en cours ; lots A à E, étapes 1 à 3 et 5 à 17, à faire). Code audité : v1.289.0.
+> **État :** terminé — 17 étapes livrées (v1.290.0 → v1.304.0), tous les « bis » (v1.305.0, v1.306.0), 3 ter (v1.308.0) ; les restes acceptés sont listés dans la ROADMAP (épic Cohérence). Code audité : v1.289.0.
 
 > Branche `audit/structure-2026-12` (worktree `c:/tmp/ged-audit`),
 > code audité = `main` Gitea **v1.289.0**. Cinq relectures en lecture seule (frontend/menus, backend/modules,

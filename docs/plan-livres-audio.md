@@ -1,5 +1,5 @@
 # Plan — Rangement : ranger les livres audio par auteur et titre
-> **État :** décisions D1 à D5 validées par Thomas le 09/12/2026 ; en cours. Suite de [plan-rangement-musique.md](plan-rangement-musique.md) (v1.309.0 et v1.310.0).
+> **État :** terminé — décisions D1 à D5 validées par Thomas le 09/12/2026, livré en v1.311.0. Suite de [plan-rangement-musique.md](plan-rangement-musique.md) (v1.309.0 et v1.310.0).
 
 ## Constat (06/12/2026, lecture seule)
 
