@@ -6,8 +6,9 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 
 import { createRoot, type Root } from 'react-dom/client'
 import { act } from 'react-dom/test-utils'
-import SuitePrevue, { explicationAnnuler, explicationFaire, libelleAnnuler } from '../../components/mails/SuitePrevue'
+import SuitePrevue, { PAGE_AIDE_TRAITEMENT, explicationAnnuler, explicationFaire, libelleAnnuler } from '../../components/mails/SuitePrevue'
 import type { MailResume, MailSuiteAction } from '../../api'
+import { useAuthStore } from '../../stores/authStore'
 import { resumeSuite, suiteADecider, ACTIONS_MAIL } from '../../utils/mails'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -26,7 +27,7 @@ const mail = (suite: MailSuiteAction[], champs: Partial<MailResume> = {}): MailR
 let hote: HTMLDivElement
 let racine: Root
 beforeEach(() => { hote = document.createElement('div'); document.body.appendChild(hote); racine = createRoot(hote) })
-afterEach(() => { act(() => racine.unmount()); hote.remove() })
+afterEach(() => { act(() => racine.unmount()); hote.remove(); useAuthStore.setState({ wikiUrl: null }) })
 
 describe('SuitePrevue', () => {
   it('à blanc : montre chaque action, sa raison et dit que rien n’est fait', async () => {
@@ -144,5 +145,16 @@ describe('utils', () => {
     // Une suite prévue (pas à décider) n'a aucun bouton.
     await act(async () => { racine.render(<SuitePrevue m={mail([action({ mode: 'actif' })])} mode="actif" onFaire={() => undefined} onAnnuler={() => undefined} />) })
     expect(hote.querySelectorAll('button')).toHaveLength(0)
+  })
+
+  it('étape 6 : « Comment ça marche ? » mène à la page d’aide du wiki, par son titre, seulement si un wiki est réglé', async () => {
+    await act(async () => { racine.render(<SuitePrevue m={mail([action({})])} mode="a_blanc" />) })
+    expect(hote.querySelector('a')).toBeNull()
+    useAuthStore.setState({ wikiUrl: 'https://wiki.test/' })
+    await act(async () => { racine.render(<SuitePrevue m={mail([action({ id: 'a2' })])} mode="a_blanc" />) })
+    const lien = hote.querySelector('a') as HTMLAnchorElement
+    expect(lien.textContent?.trim()).toBe('Comment ça marche ?')
+    expect(lien.href).toBe(`https://wiki.test/search?term=${encodeURIComponent(`"${PAGE_AIDE_TRAITEMENT}"`)}`)
+    expect(lien.target).toBe('_blank')
   })
 })

@@ -12,6 +12,11 @@ import { Ban, PenLine, Play, Undo2, Wand2 } from 'lucide-react'
 import { clsx } from 'clsx'
 import type { MailResume, MailSuiteAction } from '../../api'
 import { ACTIONS_MAIL, ETATS_SUITE, dateCourte } from '../../utils/mails'
+import { lienAideWiki } from '../../utils/aideWiki'
+import { useAuthStore } from '../../stores/authStore'
+
+/** Titre exact de la page d'aide du wiki (docs/aide/mails-traitement-automatique.md) : retrouvée par recherche. */
+export const PAGE_AIDE_TRAITEMENT = 'Comment Matothèque traite vos mails toute seule'
 
 /** Ce que défait « Annuler » / « Refuser », dit avant le clic. */
 export function explicationAnnuler(s: MailSuiteAction): string {
@@ -54,6 +59,7 @@ export default function SuitePrevue({ m, mode, onAnnuler, onOuvrirBrouillon, onF
   /** Étape 4 : ouvrir le brouillon préparé dans la fenêtre « Répondre ». Sans lui, pas de bouton. */
   onOuvrirBrouillon?: (s: MailSuiteAction) => void
 }) {
+  const aide = lienAideWiki(useAuthStore(s => s.wikiUrl), PAGE_AIDE_TRAITEMENT)
   const suite = m.suite ?? []
   if (!suite.length || m.indesirable) return null
   const aBlanc = mode !== 'actif' || suite.every(s => s.mode === 'a_blanc')
@@ -64,6 +70,12 @@ export default function SuitePrevue({ m, mode, onAnnuler, onOuvrirBrouillon, onF
         <Wand2 size={13} className="shrink-0" />
         Suite prévue
         {aBlanc && <span className="font-normal text-violet-700">— à blanc : rien n'est fait, Matothèque montre ce qu'elle ferait</span>}
+        {aide && (
+          <a href={aide} target="_blank" rel="noopener noreferrer" className="ml-auto font-normal text-[11px] text-violet-700 underline underline-offset-2 hover:text-violet-950"
+            title="Ouvre l'aide du wiki : ce que Matothèque prévoit par catégorie, les réglages, comment défaire">
+            Comment ça marche ?
+          </a>
+        )}
       </div>
       <ul className="flex flex-col gap-0.5">
         {suite.map(s => {
