@@ -262,23 +262,29 @@ from services.job_worker import JobContext, register  # noqa: E402
 
 @register(TYPE_JOB)
 async def handler_mail_archiver(ctx: JobContext) -> dict:
-    """Archive un mail (clic de la personne) : relu, examiné, écrit, indexé."""
+    """Archive un mail (clic de la personne, ou suite `archiver_ged` de l'automate — étape 5, `action_id` : la ligne
+    du journal reçoit le verdict, faite ou à décider) : relu, examiné, écrit, indexé."""
     from models.mail import MailArchive, MailCompte, MailMessage
+    from services.mail import execution
 
-    aid = ctx.parametres["archive_id"]
+    aid, action_id = ctx.parametres["archive_id"], ctx.parametres.get("action_id")
     await ctx.report(10, "Archivage du mail…")
     async with AsyncSessionLocal() as db:
         archive = await db.get(MailArchive, uuid.UUID(aid))
         if archive is None or archive.statut != "en_cours":
+            await execution.noter_resultat(db, action_id, erreur="l'archive n'est plus en cours")
+            await db.commit()
             return {"archive_id": aid, "ignore": True}
         compte = await db.get(MailCompte, archive.compte_id)
         mail = await db.get(MailMessage, archive.mail_id) if archive.mail_id else None
         if mail is None:
             archive.statut, archive.erreur = "erreur", "Le mail n'est plus dans la fenêtre relevée : il ne peut plus être lu."
+            await execution.noter_resultat(db, action_id, erreur=archive.erreur)
             await db.commit()
             return {"archive_id": aid, "erreur": archive.erreur}
         try:
             r = await archiver(db, archive, compte, mail)
+            await execution.noter_resultat(db, action_id, resultat=r)
             await db.commit()
         except Exception as e:  # noqa: BLE001 — la fenêtre le dit, l'archive reste à refaire
             motif = str(e) if isinstance(e, (ErreurArchive, RuntimeError, ValueError)) else \
@@ -287,7 +293,8 @@ async def handler_mail_archiver(ctx: JobContext) -> dict:
             archive = await db.get(MailArchive, uuid.UUID(aid))
             if archive is not None:
                 archive.statut, archive.erreur = "erreur", motif
-                await db.commit()
+            await execution.noter_resultat(db, action_id, erreur=motif)
+            await db.commit()
             log.warning("Archivage d'un mail échoué", archive=aid, erreur=str(e) or type(e).__name__)
             return {"archive_id": aid, "erreur": motif}
     await ctx.report(100, "Mail archivé")

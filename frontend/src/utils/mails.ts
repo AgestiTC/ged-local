@@ -110,6 +110,7 @@ export const ACTIONS_MAIL: Record<string, string> = {
   preparer_reponse: 'préparer un brouillon de réponse', marquer_traite: 'marquer traité',
   classer_dossier: 'classer dans un dossier',
   supprimer: 'mettre à la corbeille', supprimer_definitivement: 'supprimer définitivement',
+  archiver_ged: 'archiver dans la GED',
 }
 export const ETATS_SUITE: Record<string, { label: string; cls: string }> = {
   prevue: { label: 'prévue', cls: 'bg-sky-100 text-sky-800' },

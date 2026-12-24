@@ -27,6 +27,7 @@ export function explicationAnnuler(s: MailSuiteAction): string {
   if (s.action === 'preparer_reponse') return 'Oublie le brouillon préparé dans Matothèque. Rien n\'avait été écrit dans la boîte ni envoyé ; il ne sera pas refait.'
   if (s.action === 'classer_dossier') return 'Remet le mail dans son dossier d\'origine, sur le serveur.'
   if (s.action === 'supprimer') return 'Sort le mail de la corbeille du serveur et le remet dans son dossier d\'origine.'
+  if (s.action === 'archiver_ged') return 'Met le mail archivé (.eml) en quarantaine (DOUBLON-MATOTEQUE) et retire sa fiche de la GED.'
   return 'Annule cette suite.'
 }
 
@@ -35,6 +36,9 @@ export function explicationFaire(s: MailSuiteAction): string {
   if (s.action === 'ranger_piece') return 'Range la pièce dans le dossier proposé, même si cet expéditeur n\'a jamais été validé : votre clic vaut validation.'
   if (s.action === 'creer_tache' || s.action === 'proposer_rdv') return 'Relance la création par l\'IA locale malgré le doute. Si elle ne lit toujours pas de date, utilisez les boutons Tâche / Rendez-vous.'
   if (s.action === 'preparer_reponse') return 'Relance la rédaction du brouillon par l\'IA locale. Rien ne part sans votre clic.'
+  if (s.action === 'archiver_ged') return 'Archive le mail (.eml) dans la GED tout de suite : à côté de ses pièces jointes rangées, sinon sous la racine d\'archivage, même si ce dossier n\'a jamais servi.'
+  if (s.action === 'classer_dossier') return 'Déplace le mail dans ce dossier du serveur tout de suite. Sans dossier appris, classez-le à la main : Matothèque s\'en souviendra.'
+  if (s.action === 'supprimer') return 'Met le mail à la corbeille du serveur tout de suite, même si une pièce jointe n\'est pas rangée : votre clic vaut validation. Restaurable depuis la corbeille.'
   return 'Fait la suite tout de suite, malgré le doute.'
 }
 

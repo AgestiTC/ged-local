@@ -222,7 +222,7 @@ async def noter_resultat(db, action_id: str | None, *, resultat: dict | None = N
     if a is None or a.etat != "en_cours":
         return
     if erreur:
-        _a_decider(a, f"rangement en échec : {erreur}")
+        _a_decider(a, f"{'archivage' if a.action == 'archiver_ged' else 'rangement'} en échec : {erreur}")
         return
     r = resultat or {}
     a.objet_lie = {**(a.objet_lie or {}), "document_id": r.get("document_id"), "chemin": r.get("chemin"),
@@ -257,7 +257,7 @@ async def forcer(db, a, compte, *, par=None) -> bool:
 
 async def _dispatcher(db, a, m, compte) -> bool:
     from models.mail import MailPiece
-    from services.mail import brouillons, objets
+    from services.mail import brouillons, objets, suites_boite
     if a.action == "marquer_traite":
         return marquer_traite(a, m)
     if a.action in objets.QUOI:
@@ -273,6 +273,9 @@ async def _dispatcher(db, a, m, compte) -> bool:
         if await ranger_piece(db, a, m, compte, piece, valides):
             return True
         raise ErreurAnnulation(f"Impossible de ranger cette pièce : {(a.raison or '').rsplit(' — ', 1)[-1]}")
+    if a.action in suites_boite.ACTIONS_BOITE:
+        # Plan mails-ecrire-boite, étape 5 : archiver dans la GED, classer, corbeille — le clic vaut validation.
+        return await suites_boite.forcer(db, a, m, compte)
     raise ErreurAnnulation("Suite inconnue.")
 
 
@@ -281,7 +284,7 @@ async def _dispatcher(db, a, m, compte) -> bool:
 async def annuler(db, a, *, par=None) -> None:
     """Défait la ligne `a` (voir l'en-tête). Les écritures restent dans la session de l'appelant."""
     from models.mail import MailMessage
-    from services.mail import brouillons, connexion, corbeille, deplacement, objets
+    from services.mail import brouillons, connexion, corbeille, deplacement, objets, suites_boite
     if a.action == corbeille.ACTION_DEFINITIF:
         raise ErreurAnnulation("Une suppression définitive ne se défait pas : le mail n'existe plus sur le serveur.")
     if a.etat == "annulee":
@@ -298,6 +301,9 @@ async def annuler(db, a, *, par=None) -> None:
             await objets.defaire(db, a)
         elif a.action == brouillons.ACTION:
             brouillons.defaire(a)
+        elif a.action == suites_boite.ACTION_ARCHIVER:
+            # Étape 5 : le `.eml` archivé par l'automate part en quarantaine, sa fiche est retirée.
+            await suites_boite.defaire_archive(db, a)
         elif a.action in (deplacement.ACTION, corbeille.ACTION_CORBEILLE):
             # Plan mails-ecrire-boite, étapes 3 et 4 : le mail revient d'où il venait, sur le serveur (sort de la corbeille).
             try:

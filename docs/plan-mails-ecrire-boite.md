@@ -8,7 +8,8 @@
 > **Étape 2 FAITE le 24/12/2026 (v1.381.0)** : « Archiver dans la GED » sur un mail.
 > **Étape 1 FAITE le 24/12/2026 (v1.382.0)** : dossiers du serveur en lecture, dossiers suivis (B5).
 > **Étape 3 FAITE le 24/12/2026 (v1.383.0)** : déplacer un mail, gérer les dossiers.
-> **Étape 4 FAITE le 24/12/2026 (v1.384.0)** : corbeille et suppression définitive, à la main. Suite : étape 5 (suites automatiques).
+> **Étape 4 FAITE le 24/12/2026 (v1.384.0)** : corbeille et suppression définitive, à la main.
+> **Étape 5 FAITE le 24/12/2026 (v1.385.0)** : suites automatiques qui écrivent (archiver, classer, corbeille, purge). Suite : étape 6 (désabonnement).
 > Format prêt pour `/ecc:plan-orchestrate`.
 
 ## Tranché (24/12/2026)
@@ -258,7 +259,7 @@ Thomas tranche B1 à B7, et nomme la racine d'archivage sur le NAS. Mettre ce pl
   jamais suivie) n'est pas protégé par le garde-fou des pièces jointes : Matothèque ne l'a jamais vu ; la purge automatique
   à 30 jours de la corbeille est l'étape 5.
 
-### Étape 5 — Suites prévues `archiver_ged`, `classer_dossier`, `supprimer` (traitement automatique)
+### Étape 5 — Suites prévues `archiver_ged`, `classer_dossier`, `supprimer` (traitement automatique) — **FAITE (v1.385.0, 24/12/2026)**
 - Règles catégorie → dossier serveur et catégorie → archivage par boîte (Paramètres › Communication) ;
   `traitement.suite_prevue` ajoute `archiver_ged` (B7), `classer_dossier` (B3) et `supprimer` (B2 : indésirables 7 j,
   lettres d'info traitées 90 j, archivés) ; ordre dans un même mail : archiver → classer ou corbeille ; exécution par le
@@ -269,6 +270,28 @@ Thomas tranche B1 à B7, et nomme la racine d'archivage sur le NAS. Mettre ce pl
   non archivée reste ; une catégorie sans dossier déjà utilisé va « à décider » ; Annuler ramène le mail et met le `.eml`
   en quarantaine.
 - **Dépend de** : étape 4.
+- **Livré** : `services/mail/suites_boite.py` — réglages `mail_auto_ecrire_boite`, `mail_auto_archiver`,
+  `mail_auto_classer_categories`, `mail_auto_archiver_categories`, `mail_auto_corbeille_jours` (défauts éteints ;
+  validés par `routers/system._valider_mail_auto`) ; `ecrire` ajoute aux suites du lot `archiver_ged` (B7 :
+  `dossier_archive` = parent de la PJ rangée la plus récente, sinon `<racine>/Mails/<Catégorie>/<AAAA>` **si déjà
+  utilisé à la main**, sinon à décider), `classer_dossier` (B3 : `dossiers_appris` = dernier `classer_dossier` manuel
+  fait par catégorie, dossier existant et sélectionnable, hors réception / spam / corbeille ; depuis la réception
+  seulement) et `supprimer` (B2 : `motif_suppression`, depuis INBOX / Spam, statut non posé ; indésirables confirmés
+  `utilisateur` / `regle` > 7 j cherchés hors du lot, lettres d'info traitées > 90 j, archivés traités > 90 j ; pièce
+  non rangée → à décider) ; le mode d'une suite d'écriture = `mode_de(action, mode_effectif, rb)` (interrupteur éteint
+  → à blanc ; interrupteurs éteints → aucune ligne) ; `executer_lot` : archivage mis en file (`mail_archiver` avec
+  `action_id` → `execution.noter_resultat`), classement / corbeille d'un mail en cours d'archivage reportés, groupes
+  (action, dossier) via `deplacement.deplacer(mode="actif", raison=None)` qui réutilise la ligne `prevue` ; `forcer`
+  (« Faire quand même » : `force=True` pour la racine, corbeille retrouvée) ; `defaire_archive` (Annuler → `archive.annuler`
+  = quarantaine) ; `purger_corbeille` (mode actif + interrupteur + boîte ouverte + jours > 0 + quelque chose d'assez
+  vieux dans le cache → `corbeille.vider` mode actif, raison « purge automatique »). `traitement.calculer` enchaîne
+  écrire → exécuter → purger → résumé (`resume.composer` : ligne « Et sur la boîte … »). UI : section « Écrire dans la
+  boîte et dans la GED » de `MailsTraitementAuto.tsx` ; `SuitePrevue` explique Faire / Annuler des trois suites. Banc
+  e2e section 10 : dossier appris à la main, facture classée seule, pub indésirable de cent jours mise à la corbeille
+  seule, Annuler ramène le mail. **Écarts** : les règles catégorie → dossier ne se saisissent pas dans Paramètres, elles
+  s'**apprennent** du geste de la personne (B3 au pied de la lettre) ; la purge n'interroge le serveur que si le cache a
+  des mails assez vieux (une corbeille jamais suivie n'est pas purgée) ; le résumé compte les gestes faits en mode actif
+  dans la fenêtre du résumé, pas ceux faits à la main.
 
 ### Étape 6 — Désabonnement proposé
 - Règle « jamais ouvert » (5 / 60 j, `\Seen` relu) → suite `desinscrire` **toujours à décider** ; lot dans *Mes

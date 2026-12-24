@@ -120,11 +120,24 @@ def _valider_mail_auto(envoye: dict) -> None:
         if not 0.0 <= v <= 1.0:
             raise HTTPException(status_code=422, detail="mail_auto_seuil : un nombre entre 0 et 1 (ex. 0.8)")
         envoye["mail_auto_seuil"] = f"{v:g}"
-    cats = envoye.get("mail_auto_categories")
-    if cats is not None:
-        inconnues = traitement.categories_inconnues(cats)
-        if inconnues:
-            raise HTTPException(status_code=422, detail=f"mail_auto_categories : catégorie inconnue « {inconnues[0]} »")
+    for cle in ("mail_auto_categories", "mail_auto_classer_categories", "mail_auto_archiver_categories"):
+        cats = envoye.get(cle)
+        if cats is not None:
+            inconnues = traitement.categories_inconnues(cats)
+            if inconnues:
+                raise HTTPException(status_code=422, detail=f"{cle} : catégorie inconnue « {inconnues[0]} »")
+    # Plan mails-ecrire-boite, étape 5 : interrupteurs « 0 » / « 1 », purge de la corbeille en jours (0 = jamais).
+    for cle in ("mail_auto_ecrire_boite", "mail_auto_archiver"):
+        v = envoye.get(cle)
+        if v is not None and v.strip() and v.strip() not in ("0", "1"):
+            raise HTTPException(status_code=422, detail=f"{cle} : « 0 » ou « 1 »")
+    jours = envoye.get("mail_auto_corbeille_jours")
+    if jours is not None and jours.strip():
+        from services.mail import suites_boite
+        if not jours.strip().isdigit() or int(jours.strip()) > suites_boite.CORBEILLE_JOURS_MAX:
+            raise HTTPException(status_code=422,
+                                detail=f"mail_auto_corbeille_jours : un nombre de jours entre 0 (jamais) et {suites_boite.CORBEILLE_JOURS_MAX}")
+        envoye["mail_auto_corbeille_jours"] = str(int(jours.strip()))
     racine = envoye.get("mail_archive_racine")
     if racine is not None:
         from services.mail import archive

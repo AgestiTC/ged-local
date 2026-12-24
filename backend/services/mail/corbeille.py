@@ -234,12 +234,13 @@ async def mails_bloques(db, mails: list) -> dict:
     return bloques(mails, par_mail, archives)
 
 
-def _trace(db, compte, m, cible: str, *, par):
-    """La trace d'un mail supprimé définitivement : une ligne `mail_actions` SANS mail (sa ligne du cache part)."""
+def _trace(db, compte, m, cible: str, *, par, raison: str = RAISON_DEFINITIF, mode: str = deplacement.MODE_MANUEL):
+    """La trace d'un mail supprimé définitivement : une ligne `mail_actions` SANS mail (sa ligne du cache part).
+    `raison` / `mode` : la purge automatique (étape 5) y écrit les siens."""
     from models.mail import MailAction
     a = MailAction(compte_id=compte.id, mail_id=None, action=ACTION_DEFINITIF, cible=cible, categorie=m.categorie,
-                   objet=m.objet, expediteur=m.expediteur, confiance=None, etat="faite", mode=deplacement.MODE_MANUEL,
-                   decide_par=par, faite_le=_maintenant(), raison=RAISON_DEFINITIF,
+                   objet=m.objet, expediteur=m.expediteur, confiance=None, etat="faite", mode=mode,
+                   decide_par=par, faite_le=_maintenant(), raison=raison,
                    objet_lie={"dossier": m.dossier, "uid": m.uid, "uidvalidity": m.uidvalidity,
                               "message_id": m.message_id, "date": m.date.isoformat() if m.date else None})
     db.add(a)
@@ -285,11 +286,13 @@ async def supprimer_definitivement(db, compte, mails: list, *, par=None, confirm
     return traces
 
 
-async def vider(db, compte, corbeille, *, par=None, jours: int | None = None, confirmation: str | None = None) -> dict:
+async def vider(db, compte, corbeille, *, par=None, jours: int | None = None, confirmation: str | None = None,
+                raison: str = RAISON_DEFINITIF, mode: str = deplacement.MODE_MANUEL) -> dict:
     """
     « Vider la corbeille » : tout ce que le SERVEUR y garde (mails mis là par le téléphone compris), ou seulement ce qui
     a plus de `jours` jours ; confirmation par texte toujours. Les mails connus du cache dont une pièce jointe n'est pas
     rangée (et qui ne sont pas archivés) sont GARDÉS et nommés. Rend {supprimes, gardes, motifs, traces}.
+    La purge automatique (étape 5) passe par ici aussi, avec sa `raison` et son `mode` pour la trace.
     """
     from models.mail import MailMessage
     if not est_corbeille(corbeille) or corbeille.compte_id != compte.id:
@@ -306,7 +309,7 @@ async def vider(db, compte, corbeille, *, par=None, jours: int | None = None, co
     traces = 0
     for m in connus:
         if m.uid in faits and m.uidvalidity == r["uidvalidity"]:
-            _trace(db, compte, m, corbeille.nom, par=par)
+            _trace(db, compte, m, corbeille.nom, par=par, raison=raison, mode=mode)
             await db.delete(m)
             traces += 1
     await db.flush()

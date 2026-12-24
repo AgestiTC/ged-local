@@ -54,8 +54,33 @@ describe('MailsTraitementAuto', () => {
     expect(bouton().disabled).toBe(false)
     await act(async () => { bouton().click() })
     expect(systeme.updateConfig).toHaveBeenCalledWith({ mail_auto_mode: 'a_blanc', mail_auto_categories: 'factures,banque', mail_auto_seuil: '0.7',
-      mail_archive_racine: '' })
+      mail_archive_racine: '', mail_auto_archiver: '0', mail_auto_archiver_categories: 'factures,banque,sante,administratif',
+      mail_auto_ecrire_boite: '0', mail_auto_classer_categories: '', mail_auto_corbeille_jours: '30' })
     expect(toast.success).toHaveBeenCalled()
     expect(bouton().disabled).toBe(true)
+  })
+
+  it('étape 5 : les interrupteurs d\'écriture sont à part ; leurs catégories ne s\'ouvrent qu\'allumés', async () => {
+    systeme.getConfig.mockResolvedValue({
+      mail_auto_mode: { valeur: 'actif', source: 'db' }, mail_auto_categories: { valeur: 'factures', source: 'db' },
+      mail_auto_seuil: { valeur: '0.8', source: 'env' }, mail_auto_ecrire_boite: { valeur: '0', source: 'env' },
+      mail_auto_archiver: { valeur: '0', source: 'env' }, mail_auto_classer_categories: { valeur: '', source: 'env' },
+      mail_auto_archiver_categories: { valeur: 'factures,banque', source: 'db' }, mail_auto_corbeille_jours: { valeur: '15', source: 'db' },
+    })
+    await rendre()
+    const bloc = hote.querySelector('[data-testid="suites-ecriture"]')!
+    const casesClasser = Array.from(bloc.querySelectorAll('[data-testid="categories-classer"] input')) as HTMLInputElement[]
+    expect(casesClasser.every(c => c.disabled)).toBe(true)
+    const ecrire = bloc.querySelector('input[aria-label="Écrire dans la boîte"]') as HTMLInputElement
+    await act(async () => { ecrire.click() })
+    expect(casesClasser.every(c => !c.disabled)).toBe(true)
+    await act(async () => { casesClasser.find(c => c.parentElement?.textContent?.trim() === 'Factures')!.click() })
+    const archiver = bloc.querySelector('input[aria-label="Archiver dans la GED"]') as HTMLInputElement
+    await act(async () => { archiver.click() })
+    await act(async () => { bouton().click() })
+    expect(systeme.updateConfig).toHaveBeenCalledWith(expect.objectContaining({
+      mail_auto_ecrire_boite: '1', mail_auto_classer_categories: 'factures', mail_auto_archiver: '1',
+      mail_auto_archiver_categories: 'factures,banque', mail_auto_corbeille_jours: '15', mail_auto_mode: 'actif',
+    }))
   })
 })

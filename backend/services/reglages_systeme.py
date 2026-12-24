@@ -102,6 +102,12 @@ class ConfigUpdate(BaseModel):
     mail_auto_categories: str | None = None    # catégories ouvertes à l'exécution, séparées par des virgules
     mail_auto_seuil: str | None = None         # confiance minimale (0 à 1)
     mail_archive_racine: str | None = None     # racine d'archivage des mails (.eml) dans la GED : smb://… ou local
+    # Plan mails-ecrire-boite, étape 5 : les suites qui ÉCRIVENT (interrupteurs à part du mode)
+    mail_auto_ecrire_boite: str | None = None        # « 1 » : classer dans les dossiers du serveur, corbeille, purge
+    mail_auto_archiver: str | None = None            # « 1 » : archiver le mail (.eml) dans la GED
+    mail_auto_classer_categories: str | None = None  # catégories classées vers un dossier appris (B3)
+    mail_auto_archiver_categories: str | None = None # catégories archivées (B7)
+    mail_auto_corbeille_jours: str | None = None     # purge de la corbeille au-delà de N jours (0 = jamais)
     proxys_confiance: str | None = None   # proxys dont X-Forwarded-For est cru (limite de connexion par IP)
     reseau_hotes_autorises: str | None = None   # liste blanche LAN du garde anti-SSRF (admin)
     ms_oauth_tenant: str | None = None

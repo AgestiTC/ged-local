@@ -49,6 +49,9 @@ ACTIONS: dict[str, str] = {
     # Étape 4 : mise à la corbeille (annulable) et suppression définitive (trace sans mail, jamais annulable).
     "supprimer": "mettre à la corbeille",
     "supprimer_definitivement": "supprimer définitivement",
+    # Étape 5 : archivage (.eml) dans la GED par l'automate — avec `classer_dossier` et `supprimer` en automatique,
+    # voir `suites_boite.py`.
+    "archiver_ged": "archiver dans la GED",
 }
 A_RANGER_ET_TACHE = ("factures", "banque", "sante", "administratif")
 TRAITE_SANS_RIEN = ("information", "lettres_info", "supervision")
@@ -201,15 +204,18 @@ async def calculer(compte_id) -> dict:
     Rejouable : une suite déjà écrite (même mail, action, cible) n'est jamais réécrite — ni une annulée — et une
     suite faite n'est jamais refaite. Le mode des lignes encore ouvertes suit les réglages du moment.
     Puis le résumé du jour de la personne est écrit ou mis à jour (étape 5, `resume.signaler`).
+    Plan mails-ecrire-boite, étape 5 : les suites qui ÉCRIVENT (archiver dans la GED, classer, corbeille) et la
+    purge de la corbeille sont dans `suites_boite`, appelé ici dans le même ordre : écrire, exécuter, purger.
     """
     from sqlalchemy import select
 
     from models.mail import MailAction, MailCompte, MailMessage, MailPiece
-    from services.mail import execution, resume
+    from services.mail import execution, resume, suites_boite
 
     r = reglages()
     if r["mode"] == "eteint":
         return {"ignore": True, "mode": "eteint"}
+    rb = suites_boite.reglages()
     async with AsyncSessionLocal() as db:
         c = await db.get(MailCompte, compte_id)
         if c is None:
@@ -217,20 +223,23 @@ async def calculer(compte_id) -> dict:
         await _annuler_posees_a_la_main(db, compte_id)
         lot = (await db.execute(select(MailMessage).where(MailMessage.compte_id == compte_id, candidats(MailMessage))
                                 .order_by(MailMessage.date.desc().nullslast()).limit(LOT_MAX))).scalars().all()
-        if not lot:
-            # Étape 5 : le résumé du jour se met à jour même sans suite nouvelle (deux relèves = un résumé).
-            vu = await resume.signaler(db, c.utilisateur_id)
-            await db.commit()
-            return {"examines": 0, "ecrites": 0, "resume": vu}
         ids = [m.id for m in lot]
-        pieces = (await db.execute(select(MailPiece).where(MailPiece.mail_id.in_(ids)))).scalars().all()
-        actions = list((await db.execute(select(MailAction).where(MailAction.mail_id.in_(ids)))).scalars().all())
-        bilan = {"examines": len(lot), "mode": r["mode"], **_ecrire_suites(db, c, lot, pieces, actions, r)}
+        pieces = list((await db.execute(select(MailPiece).where(MailPiece.mail_id.in_(ids)))).scalars().all()) if ids else []
+        actions = list((await db.execute(select(MailAction).where(MailAction.mail_id.in_(ids)))).scalars().all()) if ids else []
+        bilan = {"examines": len(lot), "mode": r["mode"], **_ecrire_suites(db, c, lot, pieces, actions, r, rb)}
+        ecrit = await suites_boite.ecrire(db, c, lot, pieces, actions, r, rb)
+        bilan["ecrites"] += ecrit["ecrites"]
+        bilan["a_decider"] += ecrit["a_decider"]
         await db.flush()
-        fait = await execution.executer_lot(db, c, actions, {m.id: m for m in lot}, {str(p.id): p for p in pieces})
-        bilan["executees"] = fait["executees"]
-        bilan["a_decider"] += fait["a_decider"]
+        mails_par_id = {m.id: m for m in [*lot, *ecrit["mails"]]}
+        pieces_par_id = {str(p.id): p for p in [*pieces, *ecrit["pieces"]]}
+        fait = await execution.executer_lot(db, c, actions, mails_par_id, pieces_par_id)
+        boite = await suites_boite.executer_lot(db, c, actions, mails_par_id, pieces_par_id)
+        bilan["executees"] = fait["executees"] + boite["executees"]
+        bilan["a_decider"] += fait["a_decider"] + boite["a_decider"]
+        bilan["reportees"] = boite["reportees"]
         await db.flush()
+        bilan["purge"] = await suites_boite.purger_corbeille(db, c, r, rb)
         bilan["resume"] = await resume.signaler(db, c.utilisateur_id)   # étape 5 : un résumé par jour et par personne
         await db.commit()
         if bilan["ecrites"] or bilan["executees"]:
@@ -238,9 +247,10 @@ async def calculer(compte_id) -> dict:
         return bilan
 
 
-def _ecrire_suites(db, c, lot, pieces, actions: list, r: dict) -> dict:
+def _ecrire_suites(db, c, lot, pieces, actions: list, r: dict, rb: dict | None = None) -> dict:
     """Ajoute à `actions` (et à la session) les suites manquantes ; remet le mode des lignes ouvertes."""
     from models.mail import MailAction
+    from services.mail import suites_boite
     pieces_par_mail: dict = {}
     for p in pieces:
         pieces_par_mail.setdefault(p.mail_id, []).append(p)
@@ -250,7 +260,7 @@ def _ecrire_suites(db, c, lot, pieces, actions: list, r: dict) -> dict:
         mode = mode_effectif(r["mode"], m.categorie, r["categories"], bool(c.traitement_auto))
         for a in actions:
             if a.mail_id == m.id and a.etat in ("prevue", "a_decider"):
-                a.mode = mode
+                a.mode = suites_boite.mode_de(a.action, mode, rb) if rb is not None else mode
         for s in suite_prevue(m.categorie, m.statut_propose, pieces_par_mail.get(m.id), confiance_du_tri(m.categorie_par),
                               seuil=r["seuil"]):
             if (m.id, s["action"], s["cible"]) in deja:
