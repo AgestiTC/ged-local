@@ -265,6 +265,7 @@ PUT /api/regroupements/{rid}
 GET /api/mail/abonnements
 GET /api/mail/actions/{aid}/brouillon
 POST /api/mail/abonnements/desinscrire
+POST /api/mail/abonnements/desinscrire-lot
 POST /api/mail/messages/{mid}/indesirable
 GET /api/mail/pieces
 GET /api/mail/pieces/destinations

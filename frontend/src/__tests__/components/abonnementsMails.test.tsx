@@ -7,7 +7,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 
 vi.unmock('react')
 
-const api = vi.hoisted(() => ({ abonnements: vi.fn(), marquerLus: vi.fn(), desinscrire: vi.fn() }))
+const api = vi.hoisted(() => ({ abonnements: vi.fn(), marquerLus: vi.fn(), desinscrire: vi.fn(), desinscrireLot: vi.fn(), supprimerMails: vi.fn() }))
 const confirmations = vi.hoisted(() => ({ reponses: [] as boolean[], messages: [] as string[] }))
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn() }))
 vi.mock('../../api', () => ({ mailApi: api, extractApiError: (_e: unknown, d = 'Erreur') => d }))
@@ -95,6 +95,48 @@ describe('Mes abonnements', () => {
     await cliquer('Se désinscrire')
     expect(confirmations.messages[0]).toContain('nouvel onglet')
     expect(ouvrir).toHaveBeenCalledWith('https://lettre.exemple.test/desabo', '_blank', 'noopener,noreferrer')
+    ouvrir.mockRestore()
+  })
+
+  it('étape 6 : badge « à décider », cases, UNE confirmation pour le lot, puis corbeille proposée', async () => {
+    const second = abonnement({ compte_id: 'c1', expediteur: 'promo@boutique.test', expediteur_nom: 'Boutique', message_id: 'p1',
+      ids: ['p1', 'p2'], desinscription: { un_clic: false, lien: false, mailto: true } })
+    api.abonnements.mockResolvedValue({ total: 2, abonnements: [abonnement({ a_decider: true }), second] })
+    api.desinscrireLot.mockResolvedValue({ faits: 1, resultats: [
+      { message_id: 'm1', expediteur: 'news@exemple.test', mode: 'un_clic', fait: true, statut_http: 200 },
+      { message_id: 'p1', expediteur: 'promo@boutique.test', mode: null, fait: false, erreur: 'pas de SMTP' },
+    ] })
+    api.supprimerMails.mockResolvedValue({ supprimes: 3, actions: [], dossier: null })
+    await rendre()
+    expect(hote.textContent).toContain('jamais ouvertes — se désinscrire ?')
+    expect(hote.textContent).toContain('1 désinscription proposée')
+    expect(bouton('Se désinscrire de la sélection')).toBeUndefined()        // rien de coché : pas de bouton de lot
+    const cases = Array.from(hote.querySelectorAll('input[type=checkbox]')) as HTMLInputElement[]
+    await act(async () => { cases[0].click() }); await act(async () => { cases[1].click() }); await attendre()
+    await cliquer('Se désinscrire de la sélection (2)')
+    expect(confirmations.messages).toHaveLength(1)                          // UNE confirmation pour tout le lot
+    expect(confirmations.messages[0]).toContain('Internet')
+    expect(confirmations.messages[0]).toContain('Lettre fictive, Boutique')
+    expect(api.desinscrireLot).toHaveBeenCalledWith(['m1', 'p1'])
+    expect(toast.success).toHaveBeenCalledWith('1 désinscription envoyée')
+    expect(toast.error).toHaveBeenCalledWith('promo@boutique.test : pas de SMTP')
+    // la corbeille est proposée pour les lettres de l'expéditeur désinscrit seulement (3 ids), et reste à décider
+    await cliquer('Mettre à la corbeille ses 3 lettres')
+    expect(api.supprimerMails).toHaveBeenCalledWith(['m1', 'm2', 'm3'])
+  })
+
+  it('étape 6 : « désabonné le » affiché, case grisée ; le mailto est envoyé par le serveur', async () => {
+    api.abonnements.mockResolvedValue({ total: 1, abonnements: [abonnement({ desabonne_le: '2026-12-20T10:00:00Z', desabonne_mode: 'mailto',
+      desinscription: { un_clic: false, lien: false, mailto: true } })] })
+    api.desinscrire.mockResolvedValue({ mode: 'mailto', fait: true, envoye_a: 'desabo@exemple.test' })
+    const ouvrir = vi.spyOn(window, 'open').mockReturnValue(null)
+    await rendre()
+    expect(hote.textContent).toContain('désabonné le')
+    expect((hote.querySelector('input[type=checkbox]') as HTMLInputElement).disabled).toBe(true)
+    await cliquer('Se désinscrire')
+    expect(confirmations.messages[0]).toContain('depuis votre boîte')
+    expect(ouvrir).not.toHaveBeenCalled()
+    expect(toast.success).toHaveBeenCalledWith('Mail de désinscription envoyé à desabo@exemple.test')
     ouvrir.mockRestore()
   })
 

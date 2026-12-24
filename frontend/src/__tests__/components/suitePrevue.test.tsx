@@ -84,7 +84,7 @@ describe('utils', () => {
     expect(resumeSuite(undefined)).toBe('')
     expect(suiteADecider(suite)).toBe(true)
     expect(suiteADecider([action({})])).toBe(false)
-    expect(Object.keys(ACTIONS_MAIL)).toEqual(['ranger_piece', 'creer_tache', 'proposer_rdv', 'preparer_reponse', 'marquer_traite', 'classer_dossier', 'supprimer', 'supprimer_definitivement', 'archiver_ged'])
+    expect(Object.keys(ACTIONS_MAIL)).toEqual(['ranger_piece', 'creer_tache', 'proposer_rdv', 'preparer_reponse', 'marquer_traite', 'classer_dossier', 'supprimer', 'supprimer_definitivement', 'archiver_ged', 'desinscrire', 'marquer_indesirable'])
   })
 
   it('étape 3 : une tâche créée est montrée sous la ligne et se « Refuse »', async () => {
@@ -145,6 +145,22 @@ describe('utils', () => {
     // Une suite prévue (pas à décider) n'a aucun bouton.
     await act(async () => { racine.render(<SuitePrevue m={mail([action({ mode: 'actif' })])} mode="actif" onFaire={() => undefined} onAnnuler={() => undefined} />) })
     expect(hote.querySelectorAll('button')).toHaveLength(0)
+    // Écrire-boîte, étape 6 : « se désinscrire » (sortie Internet) ne se force pas ici — « Voir Mes abonnements » à la place.
+    let ouverts = 0
+    const desinscrire = action({ id: 'u1', action: 'desinscrire', libelle: 'se désinscrire', cible: 'news@exemple.test', etat: 'a_decider',
+      mode: 'actif', raison: '6 lettres en 60 jours, aucune ouverte — se désinscrire ?', confiance: null })
+    await act(async () => {
+      racine.render(<SuitePrevue m={mail([desinscrire], { categorie: 'lettres_info' })} mode="actif"
+        onFaire={s => faites.push(s.id)} onAnnuler={s => rien.push(s.id)} onOuvrirAbonnements={() => { ouverts += 1 }} />)
+    })
+    const b6 = Array.from(hote.querySelectorAll('button'))
+    expect(b6.map(b => b.textContent?.trim())).toEqual(['Voir Mes abonnements', 'Ne rien faire'])
+    expect(b6[0].title).toContain('Internet')
+    await act(async () => { b6[0].click() })
+    expect(ouverts).toBe(1)
+    expect(faites).toEqual(['d1'])
+    expect(explicationFaire(action({ action: 'marquer_indesirable' }))).toContain('liste noire')
+    expect(explicationAnnuler(action({ action: 'marquer_indesirable' }))).toContain('liste noire')
   })
 
   it('étape 6 : « Comment ça marche ? » mène à la page d’aide du wiki, par son titre, seulement si un wiki est réglé', async () => {

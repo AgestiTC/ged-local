@@ -111,7 +111,7 @@ async def test_sans_un_clic_le_lien_est_rendu_au_navigateur(client, db_session):
     with patch("services.audit.emit_strict", journal):
         r = (await http.post("/api/mail/abonnements/desinscrire",
                              json={"message_id": str(m.id), "confirme": True})).json()
-    assert r == {"mode": "lien", "url": "https://x.test/page", "mailto": None}
+    assert r == {"mode": "lien", "fait": False, "url": "https://x.test/page", "mailto": None}
     journal.assert_not_called()                     # rien n'est envoyé par le serveur : rien à journaliser
 
 

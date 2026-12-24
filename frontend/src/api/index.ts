@@ -3669,8 +3669,13 @@ export const mailApi = {
    *  (RFC 8058) le serveur s'en charge ; sinon il rend le lien ou le mailto, que le navigateur ouvre. */
   desinscrire: (messageId: string) =>
     apiClientLong.post<{ mode: 'un_clic' | 'lien' | 'mailto'; fait?: boolean; statut_http?: number;
-      url?: string | null; mailto?: string | null }>('/mail/abonnements/desinscrire',
+      url?: string | null; mailto?: string | null ; envoye_a?: string }>('/mail/abonnements/desinscrire',
       { message_id: messageId, confirme: true }).then(r => r.data),
+  /** Étape 6 (écrire-boîte, B4) : désinscription d'une SÉLECTION, avec UNE confirmation — un résultat par ligne
+   *  (fait, `lien` à finir dans le navigateur, ou `erreur`). Le `mailto:` est ENVOYÉ par le serveur depuis la boîte. */
+  desinscrireLot: (messageIds: string[]) =>
+    apiClientLong.post<{ faits: number; resultats: MailDesinscriptionResultat[] }>('/mail/abonnements/desinscrire-lot',
+      { message_ids: messageIds, confirme: true }).then(r => r.data),
   /** Indésirables (M2) : `false` = « Ce n'est pas indésirable » (liste blanche de l'expéditeur), `true` =
    *  « Toujours indésirable » (liste noire). Les autres mails de l'expéditeur sont rejugés ; rien n'est
    *  déplacé dans la boîte. */
@@ -3808,6 +3813,23 @@ export interface MailAbonnement {
   /** Mail porteur du lien de désinscription (à passer à `desinscrire`). */
   message_id: string | null
   ids: string[]
+  /** Étape 6 (écrire-boîte) : une suite « se désinscrire » attend votre décision (lettres jamais ouvertes). */
+  a_decider?: boolean
+  /** Étape 6 : désinscription déjà faite depuis Matothèque (date ISO), et comment. */
+  desabonne_le?: string | null
+  desabonne_mode?: 'un_clic' | 'mailto' | 'lien' | null
+}
+
+/** Résultat d'une ligne de `desinscrireLot`. */
+export interface MailDesinscriptionResultat {
+  message_id: string
+  expediteur: string | null
+  mode: 'un_clic' | 'lien' | 'mailto' | null
+  fait: boolean
+  statut_http?: number
+  envoye_a?: string
+  url?: string | null
+  erreur?: string
 }
 
 export type MailStatut = 'a_traiter' | 'a_repondre' | 'traite'
@@ -3880,7 +3902,7 @@ export interface ReponseProposition<P> {
 export interface MailSuiteAction {
   id: string
   action: 'ranger_piece' | 'creer_tache' | 'proposer_rdv' | 'preparer_reponse' | 'marquer_traite' | 'classer_dossier'
-    | 'supprimer' | 'supprimer_definitivement' | string
+    | 'supprimer' | 'supprimer_definitivement' | 'archiver_ged' | 'desinscrire' | 'marquer_indesirable' | string
   libelle: string
   cible: string | null
   raison: string | null

@@ -306,10 +306,13 @@ ok(not any(b"Devis" in (ligne or b"") for ligne in lignes_list), "serveur : le s
 ok(len(messages("e2e", "Factures")) == 1 and len(messages("e2e", "INBOX")) == 1, "serveur, à la fin : rien d'autre n'a bougé")
 
 # ─── 9. Corbeille et suppression définitive (plan mails-ecrire-boite, étape 4, B1) ─────────────
-def envoyer(objet: str, message_id: str, pj: bool, *, de: str = BOB, quand: float | None = None) -> None:
+def envoyer(objet: str, message_id: str, pj: bool, *, de: str = BOB, quand: float | None = None,
+            entetes: dict[str, str] | None = None) -> None:
     e = EmailMessage()
     e["From"], e["To"], e["Subject"], e["Message-ID"] = de, MOI, objet, message_id
     e["Date"] = email.utils.formatdate(quand, localtime=True)
+    for nom, valeur in (entetes or {}).items():
+        e[nom] = valeur
     e.set_content(f"{objet}, de Bob.")
     if pj:
         e.add_attachment(PDF, maintype="application", subtype="pdf", filename="devis.pdf")
@@ -441,5 +444,46 @@ ok(r.status_code == 200, "annuler le classement automatique", r.text[:200])
 ok("<facture-dec-e2e@mato.test>" in message_ids("INBOX"), "serveur : la facture est revenue dans la réception")
 ok(len(messages("e2e", "Factures")) == 2, "serveur : Factures garde « Facture classée » et le devis classé à la main")
 ok(http.put("/api/system/config", json={"mail_auto_mode": "eteint", "mail_auto_ecrire_boite": "0"}).status_code == 200, "réglages remis : éteint")
+
+# ─── 11. Désabonnement proposé, jamais automatique (plan mails-ecrire-boite, étape 6, B4) ───────
+# Mode actif sur « lettres_info », écriture dans la boîte éteinte : la seule suite nouvelle est « se désinscrire »,
+# TOUJOURS à décider. Cinq lettres de news@mato.test, jamais ouvertes, dans la fenêtre de 60 jours, avec un
+# `List-Unsubscribe: <mailto:bob@…>` — le mail de désinscription doit arriver chez Bob, envoyé depuis la boîte e2e.
+NEWS = "news@mato.test"
+r = http.put("/api/system/config", json={"mail_auto_mode": "actif", "mail_auto_categories": "lettres_info", "mail_auto_ecrire_boite": "0"})
+ok(r.status_code == 200, "réglages : actif sur « lettres_info », écriture dans la boîte éteinte", r.text[:300])
+time.sleep(12)
+for i in range(5):
+    envoyer(f"Lettre {i}", f"<lettre-{i}-e2e@mato.test>", pj=False, de=NEWS, quand=time.time() - i * 5 * 86400,
+            entetes={"List-Unsubscribe": "<mailto:bob@mato.test?subject=unsubscribe-e2e>"})
+attendre("lettres livrées", lambda: len([m for m in messages("e2e") if (m["From"] or "").endswith(NEWS)]) == 5)
+job_fini(http.post(f"/api/mail/comptes/{cid}/relever").json()["job_id"])
+passe_de_traitement()
+lettre = trouver("Lettre 0")
+ok(lettre is not None and lettre["categorie"] == "lettres_info", "la lettre est reconnue « lettre d'info » à ses en-têtes (sans IA)", lettre)
+sd = {s["action"]: s for s in lettre["suite"]}
+ok("desinscrire" in sd and (sd["desinscrire"]["etat"], sd["desinscrire"]["cible"]) == ("a_decider", NEWS)
+   and "aucune ouverte" in (sd["desinscrire"]["raison"] or ""), "suite « se désinscrire » proposée, À DÉCIDER (jamais faite seule)", sd)
+r = http.post(f"/api/mail/actions/{sd['desinscrire']['id']}/faire")
+ok(r.status_code == 409 and "Mes abonnements" in r.text, "« Faire quand même » est REFUSÉ : sortie Internet, à confirmer depuis Mes abonnements", r.text[:300])
+ok(len([m for m in messages("bob") if m["Subject"] == "unsubscribe-e2e"]) == 0, "serveur : aucun mail de désinscription n'est parti sans accord")
+abos = {a["expediteur"]: a for a in http.get("/api/mail/abonnements", params={"compte_id": cid}).json()["abonnements"]}
+ok(NEWS in abos and abos[NEWS]["a_decider"] is True and abos[NEWS]["desabonne_le"] is None and abos[NEWS]["nb"] == 5,
+   "Mes abonnements : la ligne porte la proposition (5 lettres, à décider)", abos.get(NEWS))
+porteur = abos[NEWS]["message_id"]
+ok(http.post("/api/mail/abonnements/desinscrire-lot", json={"message_ids": [porteur]}).status_code == 400, "le lot sans accord est refusé (400)")
+r = http.post("/api/mail/abonnements/desinscrire-lot", json={"message_ids": [porteur], "confirme": True})
+ok(r.status_code == 200 and r.json()["faits"] == 1 and r.json()["resultats"][0]["mode"] == "mailto", "lot confirmé : désinscription par mail, faite", r.text[:300])
+attendre("mail de désinscription chez Bob", lambda: any(m["Subject"] == "unsubscribe-e2e" and (m["From"] or "").endswith(MOI) for m in messages("bob")))
+ok(True, "serveur : Bob a reçu « unsubscribe-e2e » envoyé depuis la boîte e2e")
+abos = {a["expediteur"]: a for a in http.get("/api/mail/abonnements", params={"compte_id": cid}).json()["abonnements"]}
+ok(abos[NEWS]["desabonne_le"] is not None and abos[NEWS]["desabonne_mode"] == "mailto" and abos[NEWS]["a_decider"] is False,
+   "Mes abonnements : « désabonné le … », plus rien à décider", abos[NEWS])
+sd = {s["action"]: s for s in trouver("Lettre 0")["suite"]}
+ok(sd["desinscrire"]["etat"] == "faite", "la suite est passée à « faite »", sd["desinscrire"])
+job_fini(http.post(f"/api/mail/comptes/{cid}/relever").json()["job_id"])
+passe_de_traitement()
+ok(len([s for s in trouver("Lettre 0")["suite"] if s["action"] == "desinscrire"]) == 1, "rejouable : un désabonné n'est pas reproposé")
+ok(http.put("/api/system/config", json={"mail_auto_mode": "eteint"}).status_code == 200, "réglages remis : éteint")
 
 print(f"MAILS : {compteur} contrôles verts.")

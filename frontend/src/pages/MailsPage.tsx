@@ -597,7 +597,8 @@ export default function MailsPage() {
             <VoletLecture m={courant} l={lecture && lecture.id === ouvert ? lecture : null}
               boite={libelleBoite[courant.compte_id] ?? ''} enCours={lectureEnCours} erreur={lectureErreur}
               onStatut={poserStatut} onJugement={tout} onTri={surTri} modeAuto={tableau?.traitement_auto?.mode}
-              onAnnulerSuite={annulerSuite} onFaireSuite={faireSuite} onDeplace={() => apresDeplacement([courant.id])} enCorbeille={enCorbeille} />
+              onAnnulerSuite={annulerSuite} onFaireSuite={faireSuite} onDeplace={() => apresDeplacement([courant.id])} enCorbeille={enCorbeille}
+              onOuvrirAbonnements={() => { setPiecesOuvert(false); setAbonnementsOuvert(true) }} />
           )}
         </section>
       </div>
@@ -611,8 +612,11 @@ export default function MailsPage() {
 
 /** Volet de lecture : l'en-tête et le statut viennent de la LISTE (toujours là, même si la boîte est
  *  injoignable) ; seul le corps dépend de la lecture sur la boîte. */
-function VoletLecture({ m, l, boite, enCours, erreur, onStatut, onJugement, onTri, modeAuto, onAnnulerSuite, onFaireSuite, onDeplace, enCorbeille }: {
+function VoletLecture({ m, l, boite, enCours, erreur, onStatut, onJugement, onTri, modeAuto, onAnnulerSuite, onFaireSuite, onDeplace, enCorbeille,
+  onOuvrirAbonnements }: {
   m: MailResume; l: MailLecture | null; boite: string; enCours: boolean; erreur: string | null
+  /** Écrire-boîte, étape 6 : ouvrir « Mes abonnements » depuis une suite « se désinscrire » (sortie Internet, à confirmer là). */
+  onOuvrirAbonnements?: () => void
   /** Écrire-boîte, étapes 3 et 4 : le mail vient d'être déplacé, mis à la corbeille, restauré ou supprimé (il a quitté la vue). */
   onDeplace: () => void
   /** Étape 4 : le mail est lu depuis la corbeille du serveur (Restaurer / Supprimer définitivement). */
@@ -722,7 +726,8 @@ function VoletLecture({ m, l, boite, enCours, erreur, onStatut, onJugement, onTr
       {deplacer && <DeplacerMail mails={[m]} onFermer={() => setDeplacer(false)} onDeplace={onDeplace} />}
       <BandeauIndesirable m={m} onChange={onJugement} />
       <TriMail m={m} onStatut={onStatut} onChange={onTri} />
-      <SuitePrevue m={m} mode={modeAuto} onAnnuler={onAnnulerSuite} onOuvrirBrouillon={ouvrirBrouillon} onFaire={onFaireSuite} />
+      <SuitePrevue m={m} mode={modeAuto} onAnnuler={onAnnulerSuite} onOuvrirBrouillon={ouvrirBrouillon} onFaire={onFaireSuite}
+        onOuvrirAbonnements={onOuvrirAbonnements} />
       <ArchiveDuMail archive={m.archive} onChange={onJugement} />
       {(m.nb_pj ?? (m.a_pj ? 1 : 0)) > 0 && <PiecesDuMail key={m.id} mailId={m.id} onChange={onJugement} />}
       {enCours && (

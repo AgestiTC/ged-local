@@ -6,6 +6,40 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.386.0] — 2026-12-24 — Mails : le désabonnement proposé, jamais automatique (plan « écrire dans la boîte », étape 6)
+
+### Ajouté
+- Suite **« se désinscrire »**, **toujours à décider** (B4) : une lettre d'info reçue **au moins 5 fois en 60 jours sans
+  jamais être ouverte** (le drapeau « lu » du serveur fait foi) est proposée au désabonnement, sur la lettre la plus
+  récente qui porte le lien. Une lettre ouverte, ou moins de lettres : la proposition s'annule d'elle-même. « Ne rien
+  faire » est gardé : l'expéditeur n'est pas reproposé. La proposition existe dès que le traitement automatique n'est
+  pas éteint, à blanc comme en actif : **l'automate ne se désinscrit jamais seul**.
+- Sur la suite, **« Faire quand même » est refusé** : la désinscription est une **sortie Internet**, elle se confirme
+  dans **Mes abonnements** (bouton « Voir Mes abonnements » à la place). Là : badge **« jamais ouvertes — se
+  désinscrire ? »**, **cases à cocher** et **« Se désinscrire de la sélection (N) »** avec **une seule confirmation**
+  pour tout le lot ; un résultat par ligne (fait, page à finir ouverte dans un onglet, ou erreur avec son motif — une
+  erreur n'arrête pas les autres).
+- **Le `mailto:` est désormais envoyé par Matothèque depuis votre boîte** (serveur d'envoi réglé dans Mes boîtes), avec
+  le sujet et le corps que demande l'expéditeur — plus besoin de votre messagerie. Le lien un clic (RFC 8058) reste
+  posté par le serveur vers une adresse publique vérifiée, ligne de journal **avant** l'envoi ; un simple lien s'ouvre
+  toujours chez vous.
+- **« Désabonné le … »** est retenu par boîte et par expéditeur (table `mail_desabonnements`) et affiché dans Mes
+  abonnements ; après une désinscription, Matothèque **propose de mettre à la corbeille** les lettres de cet expéditeur
+  (corbeille du serveur, restaurable).
+- Une lettre qui **revient 15 jours ou plus après** votre désinscription → suite **« marquer indésirable (liste noire) »**,
+  à décider : Faire = le même geste que « Toujours indésirable » (liste noire, ses autres mails rejugés) ; Annuler le
+  défait. Rien ne sort de Matothèque.
+
+### Refusé, à dessein
+- Aucune désinscription sans `confirme: true` (400) ; une désinscription **envoyée ne se défait pas** (réabonnez-vous chez
+  l'expéditeur). Sans serveur d'envoi, le `mailto:` est refusé (502) avec la marche à suivre, rien n'est retenu.
+
+### Étapes applicatives
+- Aucune : la table se crée au démarrage. Pour que le `mailto:` parte, la boîte doit avoir un **serveur d'envoi (SMTP)**
+  réglé dans Mes mails › Mes boîtes.
+
+---
+
 ## [v1.385.0] — 2026-12-24 — Mails : les suites automatiques qui écrivent (plan « écrire dans la boîte », étape 5)
 
 ### Ajouté
