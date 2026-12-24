@@ -325,3 +325,53 @@ async def pull_model(body: PullRequest):
             yield _json.dumps({"error": str(exc)}) + "\n"
 
     return StreamingResponse(_stream(), media_type="application/x-ndjson")
+
+
+class SuppressionModeleRequest(BaseModel):
+    """Modèle à supprimer d'Ollama ; `confirmation` = son nom recopié par l'utilisateur."""
+    name: str
+    confirmation: str = ""
+
+
+@router.post("/system/models/supprimer", tags=["Système"])
+async def supprimer_modele(body: SuppressionModeleRequest) -> dict:
+    """
+    Supprime un modèle d'Ollama (`ollama rm`), en direct comme le téléchargement. Trois refus avant
+    d'agir : nom recopié différent (400), modèle encore désigné par un réglage (409 : le changer
+    d'abord — un usage qui pointe vers un modèle absent échoue en silence), modèle inconnu
+    d'Ollama (404). Ollama est partagé (JARVIS, Foulée) : chaque suppression est journalisée.
+    Administrateur seul (règle `/api/system/*`).
+    """
+    from services import audit
+    from services import modeles_reglages
+    from services.ollama_erreurs import est_geco
+
+    nom = body.name.strip()
+    if not nom or body.confirmation.strip() != nom:
+        raise HTTPException(status_code=400,
+                            detail="Recopie exactement le nom du modèle pour confirmer sa suppression")
+    if est_geco(nom):
+        raise HTTPException(status_code=400, detail="Un modèle GECO n'est pas installé ici : rien à supprimer")
+    references = modeles_reglages.references_modele(nom)
+    if references:
+        raise HTTPException(status_code=409, detail=(
+            f"« {nom} » est encore désigné par : {', '.join(references)}. "
+            "Change ces réglages (puis Enregistrer) avant de le supprimer."))
+    ollama = OllamaService()
+    try:
+        installes = {m["name"] for m in await ollama.list_models_detailed()}
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"Ollama injoignable : {motif(exc)}")
+    if nom not in installes:
+        raise HTTPException(status_code=404, detail=f"« {nom} » n'est pas installé")
+    try:
+        await ollama.delete_model(nom)
+    except FileNotFoundError:
+        raise HTTPException(status_code=404, detail=f"« {nom} » n'est pas installé")
+    except Exception as exc:
+        await audit.emit("modele_supprime", "erreur", cible=nom, message=motif(exc))
+        raise HTTPException(status_code=502, detail=f"Ollama a refusé la suppression : {motif(exc)}")
+    await audit.emit("modele_supprime", "ok", cible=nom,
+                     message="Supprimé depuis Paramètres › Services & modèles IA")
+    log.info("Modèle Ollama supprimé", modele=nom)
+    return {"supprime": nom}

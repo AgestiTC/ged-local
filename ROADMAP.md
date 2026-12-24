@@ -192,7 +192,7 @@ Routage, modèles, lots, prompts et RAG, HuggingFace, Q&R.
 
 ### À faire
 
-- Administration des modèles IA, option restante (archive, « Administration des modèles IA ») : supprimer un modèle, saisir librement un modèle Ollama. Code, en option.
+- Administration des modèles IA, option restante : **fait le 24/12/2026 (v1.389.0)** — supprimer un modèle (nom recopié, refus tant qu'un réglage le désigne, journal) et saisir librement un modèle Ollama ou `usage:<intention>`. Détail : archive, « Administration des modèles IA ».
 
 ### Idées
 

@@ -8,7 +8,8 @@ import { systemApi } from '../../api'
 import { useToast } from '../common/Toast'
 import { OptionsModeles } from '../common/OptionsModeles'
 import { ReglageIaGeco } from '../ia/ReglageIaGeco'
-import { grouperModeles, type ModeleListe } from '../../utils/modeles'
+import { grouperModeles, referencesModele, type ModeleListe } from '../../utils/modeles'
+import { BoutonModeleLibre, BoutonSupprimerModele } from './ActionsModele'
 import LoadingSpinner from '../common/LoadingSpinner'
 import CollapsibleSection from '../common/CollapsibleSection'
 import { extractApiError, recommanderModeles } from './parametresUtils'
@@ -217,6 +218,7 @@ export default function ServicesModelesIA({ ctx, nav }: { ctx: ParametresCtx; na
             <OptionsModeles modeles={models}
               libelle={m => `${m.name}${m.classe === 'uncensored' ? ' 😈' : ''} (${formatOctets(m.size, { base: 1000 })})`} />
           </select>
+          <BoutonModeleLibre pour="le modèle par défaut" onChoix={v => setConfig(c => ({ ...c, default_model: v }))} />
           <button
             type="button"
             onClick={() => chargerModeles()}
@@ -280,6 +282,10 @@ export default function ServicesModelesIA({ ctx, nav }: { ctx: ParametresCtx; na
                       title="Modèle pour cet usage" aria-label={`Modèle pour ${u.label}`}
                       className="flex-1 text-xs border border-gray-200 rounded-md px-2 py-1 bg-white min-w-0">
                       <option value="">Auto (défaut)</option>
+                      {/* Nom saisi à la main (« Autre… ») et pas installé : gardé visible plutôt que perdu. */}
+                      {map[u.key] && !estIntention(map[u.key]) && !models.some(m => m.name === map[u.key]) && (
+                        <option value={map[u.key]}>{map[u.key]} (non installé)</option>
+                      )}
                       {/* Usage confié à la passerelle : elle choisit le modèle, aucun nom n'est écrit ici. */}
                       {(intentions.includes(intentionDe(u.key)) || estIntention(map[u.key])) && !USAGES_NOMMES.includes(u.key) && (
                         <option value={estIntention(map[u.key]) ? map[u.key] : aliasIntention(u.key)}>
@@ -289,6 +295,7 @@ export default function ServicesModelesIA({ ctx, nav }: { ctx: ParametresCtx; na
                       {/* Pas d'`externes` : le routage par usage ne sort jamais vers GECO. */}
                       <OptionsModeles modeles={models} />
                     </select>
+                    <BoutonModeleLibre pour={u.label} onChoix={v => setUsage(u.key, v)} />
                     {u.reco && <span className="text-gray-400 shrink-0" title="Recommandé (heuristique locale)">💡 {u.reco}</span>}
                   </div>
                 ))}
@@ -374,6 +381,7 @@ export default function ServicesModelesIA({ ctx, nav }: { ctx: ParametresCtx; na
                       {pull.status}{pull.pct ? ` ${pull.pct}%` : ''}
                     </span>
                   )}
+                  <BoutonSupprimerModele nom={m.name} references={referencesModele(m.name, config)} onSupprime={() => chargerModeles()} />
                 </li>
               )
               }),

@@ -46,3 +46,21 @@ export function grouperModeles<T extends ModeleListe>(
     .sort(([a], [b]) => rangGroupe(a) - rangGroupe(b) || comparerNoms(a, b))
     .map(([groupe, liste]) => ({ groupe, modeles: [...liste].sort((a, b) => comparerNoms(cle(a), cle(b))) }))
 }
+
+/**
+ * Les réglages DE LA PAGE qui désignent encore ce modèle par son nom : miroir partiel de
+ * `runtime_config.references_modele` côté serveur, qui reste juge (il connaît aussi l'environnement :
+ * vision, embeddings et leur repli, modèle épinglé). Sert à griser le bouton « Supprimer » d'avance.
+ */
+export function referencesModele(nom: string, config: { default_model?: string; usage_models?: string }): string[] {
+  const refs: string[] = []
+  if ((config.default_model ?? '').trim() === nom) refs.push('modèle par défaut')
+  let usages: unknown = {}
+  try { usages = JSON.parse(config.usage_models || '{}') } catch { usages = {} }
+  if (usages && typeof usages === 'object') {
+    for (const [u, m] of Object.entries(usages as Record<string, unknown>).sort(([a], [b]) => a.localeCompare(b))) {
+      if (typeof m === 'string' && m.trim() === nom) refs.push(`usage « ${u} »`)
+    }
+  }
+  return refs
+}
