@@ -91,7 +91,16 @@ export default function PresentationViewer() {
           {pres.slides.map((s, i) => (
             <section key={i}>
               <h2>{s.titre}</h2>
-              <ul>{s.points.map((p, j) => <li key={j}>{p}</li>)}</ul>
+              {s.document_id ? (
+                // Illustration : texte à gauche, image (1re page du PDF ou photo) à droite
+                <div style={{ display: 'flex', gap: '1em', alignItems: 'center' }}>
+                  <ul style={{ flex: 1 }}>{s.points.map((p, j) => <li key={j}>{p}</li>)}</ul>
+                  <img src={presentationsApi.illustrationUrl(pres.id, s.document_id)} alt=""
+                    style={{ maxWidth: '45%', maxHeight: '60vh', objectFit: 'contain' }} />
+                </div>
+              ) : (
+                <ul>{s.points.map((p, j) => <li key={j}>{p}</li>)}</ul>
+              )}
             </section>
           ))}
         </div>

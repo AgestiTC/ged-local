@@ -120,6 +120,7 @@ GET /api/musique/{job_id}/fichier
 GET /api/notifications
 GET /api/notifications/preferences
 GET /api/presentations/{presentation_id}
+GET /api/presentations/{presentation_id}/illustrations/{document_id}
 GET /api/presentations/{presentation_id}/pptx
 GET /api/projets
 GET /api/projets/{projet_id}

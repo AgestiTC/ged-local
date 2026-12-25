@@ -1038,11 +1038,12 @@ Réponds UNIQUEMENT par un objet JSON valide (sans markdown), de la forme :
   "titre": "Titre de la présentation",
   "theme": "un thème en 1-3 mots",
   "slides": [
-    {{"titre": "Titre de la diapo", "points": ["point clé 1", "point clé 2", "..."]}}
+    {{"titre": "Titre de la diapo", "points": ["point clé 1", "point clé 2", "..."], "source": 1}}
   ]
 }}
 Règles : 6 à 12 diapositives, 3 à 6 points par diapo, concis et factuel, en français.
-Première diapo = introduction/contexte, dernière = synthèse/conclusion.{consigne}
+Première diapo = introduction/contexte, dernière = synthèse/conclusion.
+"source" = le numéro du document (1, 2, …) qui illustre le mieux la diapo, ou null si aucun ne convient.{consigne}
 
 Documents :
 {contexte}""",

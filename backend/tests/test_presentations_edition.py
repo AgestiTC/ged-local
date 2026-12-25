@@ -53,9 +53,9 @@ class TestNormaliserSlides:
             {"points": [3]},
         ])
         assert res == [
-            {"titre": "Vue d'ensemble", "points": ["a", "b"]},
-            {"titre": "Diapositive 2", "points": []},
-            {"titre": "Diapositive 3", "points": ["3"]},
+            {"titre": "Vue d'ensemble", "points": ["a", "b"], "document_id": None},
+            {"titre": "Diapositive 2", "points": [], "document_id": None},
+            {"titre": "Diapositive 3", "points": ["3"], "document_id": None},
         ]
 
     def test_liste_vide(self):
@@ -72,8 +72,8 @@ class TestRouteModifier:
         r = await client.put(f"/api/presentations/{presentation.id}", json=corps)
         assert r.status_code == 200, r.text
         assert r.json()["slides"] == [
-            {"titre": "Conclusion", "points": ["Fin"]},
-            {"titre": "Contexte revu", "points": ["Un", "Deux"]},
+            {"titre": "Conclusion", "points": ["Fin"], "document_id": None},
+            {"titre": "Contexte revu", "points": ["Un", "Deux"], "document_id": None},
         ]
         assert r.json()["titre"] == "Bilan fictif"          # non fourni : inchangé
         assert r.json()["theme"] == "Essai"
@@ -86,7 +86,7 @@ class TestRouteModifier:
         assert r.status_code == 200, r.text
         assert r.json()["titre"] == "Nouveau titre"
         assert r.json()["theme"] is None                    # thème vidé explicitement
-        assert r.json()["slides"] == [{"titre": "Diapositive 1", "points": []}]
+        assert r.json()["slides"] == [{"titre": "Diapositive 1", "points": [], "document_id": None}]
 
     async def test_titre_blanc_garde_l_ancien(self, client, presentation):
         r = await client.put(f"/api/presentations/{presentation.id}", json={"titre": "   ", "slides": SLIDES})

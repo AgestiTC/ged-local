@@ -8,7 +8,10 @@ const modifier = vi.fn()
 const confirmerTexte = vi.fn<(m: string, c?: string, a?: string) => Promise<boolean>>()
 const toast = { success: vi.fn(), error: vi.fn(), info: vi.fn() }
 vi.mock('../../api', () => ({
-  presentationsApi: { modifier: (...a: unknown[]) => modifier(...(a as [])) },
+  presentationsApi: {
+    modifier: (...a: unknown[]) => modifier(...(a as [])),
+    illustrationUrl: (id: string, doc: string) => `/api/presentations/${id}/illustrations/${doc}`,
+  },
   extractApiError: (e: unknown) => (e as { message?: string })?.message ?? 'erreur',
 }))
 vi.mock('../../components/common/Confirmation', () => ({ confirmerTexte: (...a: unknown[]) => confirmerTexte(...(a as [string])) }))
@@ -25,6 +28,10 @@ import EditeurDiapos from '../../components/presentations/EditeurDiapos'
 const PRES = {
   id: 'p1', titre: 'Bilan fictif', theme: 'Essai',
   slides: [{ titre: 'Contexte', points: ['Un', 'Deux'] }, { titre: 'Chiffres', points: ['Trois'] }, { titre: 'Fin', points: [] }],
+  documents: [
+    { id: 'doc-pdf', nom: 'bilan.pdf', extension: 'pdf', illustrable: true },
+    { id: 'doc-docx', nom: 'note.docx', extension: 'docx', illustrable: false },
+  ],
 }
 
 let hote: HTMLDivElement
@@ -66,7 +73,7 @@ describe('EditeurDiapos', () => {
     await cliquer(parTexte('Enregistrer'))
     expect(modifier).toHaveBeenCalledWith('p1', {
       titre: 'Bilan fictif', theme: 'Essai',
-      slides: [{ titre: 'Chiffres', points: ['Trois'] }, { titre: '', points: [] }],
+      slides: [{ titre: 'Chiffres', points: ['Trois'], document_id: null }, { titre: '', points: [], document_id: null }],
     })
     expect(toast.success).toHaveBeenCalled()
     expect(onEnregistre).toHaveBeenCalledWith(retour)
@@ -95,5 +102,33 @@ describe('EditeurDiapos', () => {
     confirmerTexte.mockResolvedValueOnce(true)
     await cliquer(parTexte('Fermer'))
     expect(onFermer).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('illustrations', () => {
+  const choix = (n: number) => hote.querySelector<HTMLSelectElement>(`select[aria-label="Illustration de la diapo ${n}"]`)!
+
+  it('propose les seuls documents illustrables, montre l\'aperçu, et envoie document_id', async () => {
+    modifier.mockResolvedValueOnce(PRES)
+    await rendre()
+    const options = Array.from(choix(1).options).map(o => o.textContent)
+    expect(options).toEqual(['Sans image', 'bilan.pdf'])                 // note.docx n'y est pas
+    expect(hote.querySelector('img')).toBeNull()
+    await act(async () => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!
+      setter.call(choix(1), 'doc-pdf')
+      choix(1).dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    expect(hote.querySelector('img')?.getAttribute('src')).toBe('/api/presentations/p1/illustrations/doc-pdf')
+    await cliquer(parTexte('Enregistrer'))
+    expect(modifier.mock.calls[0][1].slides.map((s: { document_id: string | null }) => s.document_id))
+      .toEqual(['doc-pdf', null, null])
+  })
+
+  it('sans document illustrable : pas de sélecteur', async () => {
+    await act(async () => {
+      racine.render(<EditeurDiapos presentation={{ ...PRES, documents: [] }} onEnregistre={onEnregistre} onFermer={onFermer} />)
+    })
+    expect(hote.querySelector('select')).toBeNull()
   })
 })

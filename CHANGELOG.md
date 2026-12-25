@@ -6,6 +6,28 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.391.0] — 2026-12-25 — Présentations : une image par diapo, tirée des documents sources
+
+### Ajouté
+- **Illustrations dans les diapos.** À la génération, l'IA désigne pour chaque diapo le document
+  source qui l'illustre le mieux (ou aucun). L'image est la **1re page du PDF** ou la **photo
+  elle-même**, rendue en PNG par le serveur au premier affichage puis mise en cache
+  (`storage/presentations/<présentation>/<document>.png`). Visible dans la visionneuse (texte à
+  gauche, image à droite) et **dans le PPTX** (image ajustée sur la moitié droite de la diapo).
+- **Dans l'éditeur** (bouton « Modifier ») : un sélecteur « Illustration » par diapo, limité aux
+  documents sources dont on sait tirer une image (PDF, photos), avec un aperçu ; « Sans image »
+  pour la retirer. Un document étranger à la présentation est ignoré par le serveur.
+- Route `GET /api/presentations/{id}/illustrations/{document}` (PNG, documents de la présentation
+  seulement, 415 pour un format sans image) ; `GET /api/presentations/{id}` renvoie désormais la
+  liste des documents sources avec « illustrable ».
+
+### Modifié
+- Prompt `presentation.slides` : les documents du contexte sont numérotés et l'IA renvoie « source »
+  par diapo. Les présentations déjà générées n'ont pas d'image : les ajouter depuis l'éditeur.
+
+### Étapes applicatives
+- Aucune. Le dossier de cache se crée seul sous le volume `storage` déjà monté.
+
 ## [v1.390.0] — 2026-12-24 — Présentations : réordonner, retoucher et supprimer des diapos dans la visionneuse
 
 ### Ajouté
