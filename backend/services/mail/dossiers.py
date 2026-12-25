@@ -235,16 +235,20 @@ async def lister(db, comptes: list) -> list[dict]:
     return [dossier_dict(d, *nombres.get((d.compte_id, nom_cache(d)), (0, 0))) for d in rows]
 
 
-async def dossier_a_moi(db, dossier_id, utilisateur_id):
-    """Le dossier s'il appartient à une boîte de l'utilisateur, sinon None."""
+async def dossier_a_moi(db, dossier_id, utilisateur_id, droit: str | None = None):
+    """Le dossier s'il appartient à une boîte de l'utilisateur, sinon None. Avec `droit`, une boîte commune
+    ouverte à la personne avec au moins ce droit compte aussi (plan-boite-commune)."""
     import uuid
     from models.mail import MailCompte, MailDossier
+    from services.mail import proprietaire
     try:
         did = uuid.UUID(str(dossier_id))
     except ValueError:
         return None
+    a_moi = (MailCompte.utilisateur_id == utilisateur_id if droit is None
+             else MailCompte.id.in_(proprietaire.boites_accessibles(utilisateur_id, droit)))
     return (await db.execute(select(MailDossier).join(MailCompte, MailCompte.id == MailDossier.compte_id).where(
-        MailDossier.id == did, MailCompte.utilisateur_id == utilisateur_id))).scalar_one_or_none()
+        MailDossier.id == did, a_moi))).scalar_one_or_none()
 
 
 async def changer_suivi(db, d, suivi: bool) -> None:

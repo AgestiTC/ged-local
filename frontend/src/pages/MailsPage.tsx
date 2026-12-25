@@ -25,6 +25,7 @@ import {
   PenSquare, RefreshCw, Reply, ReplyAll, Search, Settings, ShieldCheck,
 } from 'lucide-react'
 import AbonnementsMails from '../components/mails/AbonnementsMails'
+import { libelleDroit } from '../components/settings/PartageBoite'
 import MesModelesMail from '../components/mails/MesModelesMail'
 import BandeauIndesirable from '../components/mails/BandeauIndesirable'
 import FenetreRepondre from '../components/mails/FenetreRepondre'
@@ -214,6 +215,8 @@ export default function MailsPage() {
   // Étape 4 : la vue courante est la corbeille du serveur → « Restaurer » et « Supprimer définitivement » à la place de « Supprimer ».
   const enCorbeille = estDansLaCorbeille(dossierChoisi)
   const libelleBoite = useMemo(() => Object.fromEntries(boites.map(b => [b.id, b.libelle])), [boites])
+  // Écrire un nouveau mail : depuis mes boîtes, et depuis les boîtes communes où j'ai le droit d'envoi.
+  const boitesEnvoi = useMemo(() => boites.filter(b => !b.proprietaire || b.droit === 'envoi'), [boites])
 
   const ouvrir = async (m: MailResume) => {
     setOuvert(m.id)
@@ -355,7 +358,11 @@ export default function MailsPage() {
         <select value={compteId} onChange={e => { setCompteId(e.target.value); setDossierChoisi(null); setOuvert(null); setLecture(null) }}
           aria-label="Boîte" className="max-w-full text-sm border border-gray-200 rounded-md px-2 py-1.5 bg-white">
           <option value="">Toutes les boîtes ({boites.length})</option>
-          {boites.map(b => <option key={b.id} value={b.id}>{b.libelle} — {b.adresse}</option>)}
+          {boites.map(b => (
+            <option key={b.id} value={b.id}>
+              {b.libelle} — {b.adresse}{b.proprietaire ? ` (boîte de ${b.proprietaire}, ${libelleDroit(b.droit)})` : ''}
+            </option>
+          ))}
         </select>
         <label className="relative flex-1 min-w-[180px] max-w-sm">
           <Search size={14} className="absolute left-2 top-1/2 -translate-y-1/2 text-gray-400" />
@@ -370,7 +377,8 @@ export default function MailsPage() {
             <PenSquare size={13} /> Nouveau mail
           </button>
           {nouveauMail && (
-            <FenetreRepondre cible={{ mode: 'nouveau', comptes: boites, compteId: compteId || undefined }}
+            <FenetreRepondre cible={{ mode: 'nouveau', comptes: boitesEnvoi,
+              compteId: boitesEnvoi.some(b => b.id === compteId) ? compteId : undefined }}
               onFermer={() => setNouveauMail(false)} />
           )}
           <button type="button" onClick={() => setModelesOuvert(true)}

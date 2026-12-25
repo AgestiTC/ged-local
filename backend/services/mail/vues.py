@@ -54,7 +54,8 @@ async def compteurs_entete(db: AsyncSession, utilisateur_id, sans_lettres: bool 
     chaque minute. Mêmes règles que les tuiles de « Mes mails » (vue principale, lettres d'info au choix)."""
     from sqlalchemy import case, func as _func
     from models.mail import MailMessage
-    mes = select(MailCompte.id).where(MailCompte.utilisateur_id == utilisateur_id)
+    from services.mail import proprietaire
+    mes = proprietaire.boites_accessibles(utilisateur_id)   # mes boîtes et les boîtes communes ouvertes à moi
     boites = int((await db.execute(select(_func.count()).select_from(mes.subquery()))).scalar() or 0)
     if not boites:
         return {"boites": 0, "non_lus": 0, "prioritaires": 0}

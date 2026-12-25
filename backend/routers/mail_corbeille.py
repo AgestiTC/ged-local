@@ -45,14 +45,18 @@ class ViderIn(BaseModel):
     confirmation: str | None = Field(default=None, max_length=50)
 
 
-async def _mes_mails(db: AsyncSession, ids: list[str], qui) -> tuple[MailCompte, list]:
-    """Les mails demandés, s'ils sont tous à moi et d'UNE seule boîte (404 sinon ; 409 si plusieurs boîtes)."""
+async def _mes_mails(db: AsyncSession, ids: list[str], qui, droit: str | None = None) -> tuple[MailCompte, list]:
+    """Les mails demandés, s'ils sont tous à moi et d'UNE seule boîte (404 sinon ; 409 si plusieurs boîtes).
+    Avec `droit`, les mails d'une boîte commune ouverte à la personne avec au moins ce droit comptent aussi."""
+    from services.mail import proprietaire
+    a_moi = (MailCompte.utilisateur_id == qui.id if droit is None
+             else MailCompte.id.in_(proprietaire.boites_accessibles(qui.id, droit)))
     try:
         uids = {uuid.UUID(i) for i in ids}
     except ValueError:
         raise HTTPException(404, "Mail introuvable")
     mails = (await db.execute(select(MailMessage).join(MailCompte, MailCompte.id == MailMessage.compte_id).where(
-        MailMessage.id.in_(uids), MailCompte.utilisateur_id == qui.id))).scalars().all()
+        MailMessage.id.in_(uids), a_moi))).scalars().all()
     if len(mails) != len(uids):
         raise HTTPException(404, "Un de ces mails n'est plus dans Mes mails.")
     boites = {m.compte_id for m in mails}
@@ -74,7 +78,7 @@ async def _echec(db: AsyncSession, e: Exception) -> HTTPException:
 @router.post("/mail/messages/supprimer", tags=["Mails"])
 async def supprimer(body: IdsIn, db: AsyncSession = Depends(get_db), qui=Depends(exiger_utilisateur)) -> dict:
     """« Supprimer » : vers la corbeille du serveur ; annulable depuis la suite du mail (dans la corbeille)."""
-    compte, mails = await _mes_mails(db, body.ids, qui)
+    compte, mails = await _mes_mails(db, body.ids, qui, droit="traitement")
     try:
         actions, cible = await corbeille.mettre_a_la_corbeille(db, compte, mails, par=qui.id)
     except (corbeille.ErreurCorbeille, deplacement.ErreurDeplacement, connexion.ErreurConnexion) as e:
@@ -87,7 +91,7 @@ async def supprimer(body: IdsIn, db: AsyncSession = Depends(get_db), qui=Depends
 @router.post("/mail/messages/restaurer", tags=["Mails"])
 async def restaurer(body: IdsIn, db: AsyncSession = Depends(get_db), qui=Depends(exiger_utilisateur)) -> dict:
     """« Restaurer » : les mails de la corbeille reviennent d'où ils venaient (sinon dans la réception)."""
-    compte, mails = await _mes_mails(db, body.ids, qui)
+    compte, mails = await _mes_mails(db, body.ids, qui, droit="traitement")
     try:
         n = await corbeille.restaurer(db, compte, mails, par=qui.id)
     except (corbeille.ErreurCorbeille, deplacement.ErreurDeplacement, connexion.ErreurConnexion) as e:
@@ -99,7 +103,8 @@ async def restaurer(body: IdsIn, db: AsyncSession = Depends(get_db), qui=Depends
 @router.post("/mail/messages/supprimer-definitivement", tags=["Mails"])
 async def supprimer_definitivement(body: DefinitifIn, db: AsyncSession = Depends(get_db),
                                    qui=Depends(exiger_utilisateur)) -> dict:
-    """IRRÉVERSIBLE : `\\Deleted` + `EXPUNGE` de mails déjà dans la corbeille. Texte « SUPPRIMER » dès deux mails."""
+    """IRRÉVERSIBLE : `\\Deleted` + `EXPUNGE` de mails déjà dans la corbeille. Texte « SUPPRIMER » dès deux mails.
+    Réservé au propriétaire de la boîte : un membre met à la corbeille et restaure, il n'efface pas."""
     compte, mails = await _mes_mails(db, body.ids, qui)
     try:
         traces = await corbeille.supprimer_definitivement(db, compte, mails, par=qui.id, confirmation=body.confirmation)

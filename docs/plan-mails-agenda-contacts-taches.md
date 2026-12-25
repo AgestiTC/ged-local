@@ -1,5 +1,5 @@
 # Plan — Mails, agenda unique, contacts, tâches et assistant vocal
-> **État :** en cours (reste : D2 boîte commune, Mailjet, sources Google et Microsoft). Voir l'index des trois plans mails en tête de fichier.
+> **État :** en cours (reste : Mailjet ; boîte commune = [plan-boite-commune.md](plan-boite-commune.md), étapes 1 à 3 en v1.401.0, sources Google et Microsoft). Voir l'index des trois plans mails en tête de fichier.
 
 ## Les trois plans mails (index)
 

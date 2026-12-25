@@ -19,7 +19,8 @@ export default function MesBoitesPage() {
         <Inbox size={20} className="text-teal-600" /> Mes boîtes mail
       </h1>
       <p className="mt-1 text-sm text-gray-500">
-        Vos boîtes ne sont visibles que par vous : ajoutez-en une, testez-la, réglez la signature de vos mails.
+        Une boîte n'est visible que par vous, sauf si vous la partagez : ajoutez-en une, testez-la, réglez la
+        signature de vos mails, ouvrez-la à une autre personne du foyer.
       </p>
       <div className="mt-4 bg-white border border-gray-200 rounded-lg p-4">
         <BoitesMail />
