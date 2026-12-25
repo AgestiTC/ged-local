@@ -4,6 +4,7 @@
  * Fonctions typées pour chaque endpoint backend.
  */
 
+import type { VerificationTitre } from '../utils/wikiTitre'
 import { signalerNouveauJob } from '../stores/jobsStore'
 import { apiClient, apiClientLong } from './client'
 import { paramsInfos, type ChoixInfos } from '../utils/filtresInfos'
@@ -1739,6 +1740,10 @@ export const bookstackApi = {
   // Propose un titre + emplacement par rapprochement thématique (LLM)
   suggest: (input: SuggestInput) =>
     apiClientLong.post<BookStackSuggestion>('/bookstack/suggest', input).then(r => r.data),
+
+  /** Les pages qui portent déjà ce titre (casse et espaces ignorés) : on avertit, on ne bloque pas. */
+  titreExiste: (titre: string) =>
+    apiClient.get<VerificationTitre>('/bookstack/titre-existe', { params: { titre } }).then(r => r.data),
 }
 
 // ─── Passerelle de publication (projets & jetons entrants) ────────────────────

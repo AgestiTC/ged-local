@@ -246,9 +246,10 @@ async def test_preferences_par_personne(client, db_session, auth_on):
 
     # Un utilisateur n'a pas les alertes du Rangement, et ne peut pas les régler. Il n'a que les
     # alertes ouvertes à tous (échéances du planning, 24/11/2026 ; de ses tâches, D6 ; résumé du traitement de
-    # ses mails, 24/12/2026), qu'il peut couper.
+    # ses mails, 24/12/2026 ; rappel de la déclaration d'impôts, 25/12/2026), qu'il peut couper.
     r = await client.get("/api/notifications/preferences", headers=cu)
-    assert [x["type"] for x in r.json()["alertes"]] == ["jalons_echeance", "taches_echeance", "mail_traitement_resume"]
+    assert [x["type"] for x in r.json()["alertes"]] == ["jalons_echeance", "taches_echeance", "mail_traitement_resume",
+                                                    "fiscalite_campagne"]
     assert r.json()["seuil_disque_pct"] == 80                                  # celles de A ne le touchent pas
     r = await client.put("/api/notifications/preferences", json=corps, headers=cu)
     assert r.status_code == 403
@@ -257,7 +258,8 @@ async def test_preferences_par_personne(client, db_session, auth_on):
     assert r.status_code == 200 and r.json()["alertes"] == [
         {"type": "jalons_echeance", "libelle": notifier.TYPES["jalons_echeance"]["libelle"], "active": False},
         {"type": "taches_echeance", "libelle": notifier.TYPES["taches_echeance"]["libelle"], "active": True},
-        {"type": "mail_traitement_resume", "libelle": notifier.TYPES["mail_traitement_resume"]["libelle"], "active": True}]
+        {"type": "mail_traitement_resume", "libelle": notifier.TYPES["mail_traitement_resume"]["libelle"], "active": True},
+        {"type": "fiscalite_campagne", "libelle": notifier.TYPES["fiscalite_campagne"]["libelle"], "active": True}]
 
     r = await client.put("/api/notifications/preferences", json=corps | {"silence_fin": "25:00"}, headers=ca)
     assert r.status_code == 422

@@ -6,6 +6,37 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.404.0] — 2026-12-25 — Impôts : rappel au printemps · Wiki : publier depuis une fiche, alerte de titre existant
+
+### Ajouté
+- **Rappel de la déclaration d'impôts dans la cloche** : une notification par an, dès mars, pour les adultes du
+  foyer : « Déclaration des revenus N : votre récapitulatif est prêt », avec le lien vers *Administration › Aide à la
+  déclaration*. Jamais deux fois la même année, même si la notification est supprimée (l'année rappelée est gardée en
+  base). Aucune date limite affirmée, comme le bandeau. Se coupe dans *Paramètres › Alertes*.
+- **« Wiki » dans la fiche d'un document** : publie son texte extrait comme page du wiki, dans la fenêtre de
+  publication habituelle (titre proposé = nom du fichier sans extension, emplacement, étagère, « Proposer »).
+  Masqué pour un média sans texte, un document pas encore extrait et un compte enfant.
+- **« Une page porte déjà ce titre »** : la fenêtre de publication (fiche, rapports) vérifie le titre pendant la
+  saisie, casse et espaces ignorés, et montre le lien de la page existante. Elle avertit, elle n'interdit pas :
+  le bouton devient « Publier quand même ». Wiki injoignable : « Titre non vérifié », la publication reste possible.
+
+### Constaté
+- L'**export PDF/DOCX** du récapitulatif fiscal et le **bandeau de saison** existaient déjà (commit 98cf7dee) : la
+  case « lot 4 » du plan n'avait pas été cochée. Les étagères du wiki aussi étaient livrées ; cases cochées.
+
+### Corrigé
+- `test_auth_protection` était rouge depuis la v1.401.0 : les trois routes des membres d'une boîte commune
+  n'avaient pas été inscrites dans la référence des routes ouvertes aux utilisateurs. Elles le sont (décision : ouvertes
+  aux utilisateurs, chacun partage SES boîtes, le contrôle « propriétaire seul » est fait dans la route).
+- `test_models_registre` était rouge depuis la v1.401.0 : la table des membres (`MailCompteAcces`) manquait au
+  registre `models/__init__.py`. Sans effet en prod (la table y existe, vérifiée le 25/12), corrigé.
+
+### Étapes applicatives
+- Aucune. Le rappel part seul la première fois en mars 2027 ; la page d'aide « Publier un document dans le wiki » est
+  publiée dans le livre *Matothèque › Utilisation*.
+
+---
+
 ## [v1.403.0] — 2026-12-25 — Boîte commune : l'alerte « déjà connectée » aussi pour Microsoft
 
 ### Ajouté

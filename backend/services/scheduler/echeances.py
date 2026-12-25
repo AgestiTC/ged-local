@@ -38,6 +38,12 @@ async def _jalons_scheduler() -> None:
                 await alertes_ged.signaler(db)
         except Exception as e:  # noqa: BLE001
             log.warning("Alertes GED (nouveaux documents, échecs) échouées", erreur=str(e))
+        try:
+            from services.fiscalite import rappel as rappel_impots
+            async with AsyncSessionLocal() as db:
+                await rappel_impots.signaler(db)
+        except Exception as e:  # noqa: BLE001
+            log.warning("Rappel de la déclaration d'impôts échoué", erreur=str(e))
         try:   # après les autres alertes : le mail compte aussi celles de cette passe
             from services import alertes_mail
             async with AsyncSessionLocal() as db:

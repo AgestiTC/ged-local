@@ -20,6 +20,7 @@ DELETE /api/journal-questions
 DELETE /api/journal-questions/{qid}
 DELETE /api/links/{link_id}
 DELETE /api/mail/comptes/{cid}
+DELETE /api/mail/comptes/{cid}/membres/{uid}
 DELETE /api/notifications/{notification_id}
 DELETE /api/projets/{projet_id}
 DELETE /api/regroupements/{rid}
@@ -28,8 +29,10 @@ GET /api/agenda/evenements
 GET /api/agenda/sources
 GET /api/apparence
 GET /api/bookstack/targets
+GET /api/bookstack/titre-existe
 GET /api/conges/regles/verification
 GET /api/consignes/{cle}
+GET /api/mail/comptes/{cid}/membres
 GET /api/rag/perimetre
 POST /api/agenda/evenements
 POST /api/agenda/sources/caldav
@@ -264,6 +267,7 @@ PUT /api/apparence/defaut
 PUT /api/dossiers/{ref}/conges
 PUT /api/emploi-domicile/contrats/{cid}/journal/{annee}/{mois}
 PUT /api/emploi-domicile/intervenants/{iid}/identite
+PUT /api/mail/comptes/{cid}/membres/{uid}
 PUT /api/presentations/{presentation_id}
 PUT /api/journal-questions/{qid}/retour
 PUT /api/notifications/preferences

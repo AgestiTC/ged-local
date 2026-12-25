@@ -252,4 +252,6 @@ v1.84.3 déjà payée une fois : *ne plus conditionner une commande à une donn�
       vit dans `documents.annee_fiscale` et prime définitivement ; elle se relâche.
       **Aucune sortie réseau** (la date est dans la pièce) et **aucune IA** (une expression
       régulière suffit, et ne se trompe pas différemment à chaque appel).
-- [ ] **Lot 4 — Export PDF récapitulatif** et rappel annuel (jalon, printemps).
+- [x] **Lot 4 — Export PDF récapitulatif** et rappel annuel (jalon, printemps). *(Constaté le 25/12/2026 : export
+      PDF/DOCX et bandeau de saison déjà livrés au commit 98cf7dee, la case n'avait pas été cochée ; le rappel dans la
+      cloche, une fois par an, ajouté en v1.404.0 — [plan-impots-pdf-wiki-fiche.md](plan-impots-pdf-wiki-fiche.md).)*

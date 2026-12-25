@@ -45,7 +45,7 @@ from models.rappels import RappelVocal  # noqa: E402 — rappels vocaux par HA (
 from models.lecture_voix import LectureVoix  # noqa: E402 — lecture à voix haute des réponses de l'IA
 from models.apparence import ApparenceUtilisateur  # noqa: E402 — barre ou menu, thème des saisons (par personne)
 from models.briefing import Briefing, BriefingAcces  # noqa: E402 — briefing « tasse de café » (D8)
-from models.mail import MailAction, MailArchive, MailCompte, MailDesabonnement, MailDossier, MailLien, MailListeExpediteur, MailMessage, MailModele, MailPiece, MailTriExemple  # noqa: E402 — boîtes mail (plan mails, étapes 13-14 ; PJ M5 ; modèles étape 16 ; suites prévues)
+from models.mail import MailAction, MailArchive, MailCompte, MailCompteAcces, MailDesabonnement, MailDossier, MailLien, MailListeExpediteur, MailMessage, MailModele, MailPiece, MailTriExemple  # noqa: E402 — boîtes mail (plan mails, étapes 13-14 ; PJ M5 ; modèles étape 16 ; suites prévues)
 
 from models.plan_classement import PlanAlbum, PlanLot, PlanNoeud, PlanProposition, PlanRegle, PlanSaga  # noqa: E402 — plan de classement (Rangement)
 from models.rag_question import RagQuestion  # noqa: E402 — journal des questions (plan RAG, B2)
@@ -139,6 +139,7 @@ __all__ = [
     "Briefing",
     "BriefingAcces",
     "MailCompte",
+    "MailCompteAcces",
     "MailMessage",
     "MailTriExemple",
     "MailAction",

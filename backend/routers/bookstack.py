@@ -8,13 +8,14 @@ Publication de tutos sur le wiki BookStack externe.
                               (ou du texte extrait d'un document indexé) ;
                               cible existante OU créée à la volée (new_book/new_chapter)
   POST /bookstack/suggest   → propose titre + emplacement (LLM)
+  GET  /bookstack/titre-existe?titre=… → pages qui portent déjà ce titre (avertir, jamais bloquer)
 
 Pré-requis : BookStack configuré (URL + jeton) via /api/system/config.
 """
 
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -91,6 +92,22 @@ async def list_targets() -> dict:
         log.warning("BookStack étagères indisponibles", erreur=str(exc))
         etageres = []
     return {"books": livres, "chapters": chapitres, "shelves": etageres}
+
+
+@router.get("/bookstack/titre-existe", tags=["BookStack"])
+async def titre_existe(titre: str = Query(..., min_length=1, max_length=255)) -> dict:
+    """Les pages du wiki qui portent DÉJÀ ce titre (casse et espaces ignorés), pour avertir avant de
+    publier un doublon. Ne lève jamais pour un wiki absent ou injoignable : la fenêtre de publication
+    doit rester utilisable, elle dit seulement qu'elle n'a pas pu vérifier."""
+    service = BookStackService()
+    if not service.configured:
+        return {"verifie": False, "motif": "BookStack non configuré.", "existe": False, "pages": []}
+    try:
+        pages = await service.pages_de_titre(titre)
+    except Exception as exc:  # noqa: BLE001
+        log.warning("Contrôle du titre BookStack impossible", erreur=str(exc))
+        return {"verifie": False, "motif": f"BookStack injoignable : {motif(exc)}", "existe": False, "pages": []}
+    return {"verifie": True, "motif": None, "existe": bool(pages), "pages": pages}
 
 
 async def _resolve_markdown(markdown: str | None, document_id: str | None, db: AsyncSession) -> str:

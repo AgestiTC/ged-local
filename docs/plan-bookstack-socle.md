@@ -175,18 +175,18 @@ Impossible de choisir/créer une étagère ni d'y rattacher le livre publié.
 - Proposition Matothèque : suggérer l'étagère par rapprochement thématique (même logique).
 
 **Plan d'action** :
-- [ ] Backend : `list_shelves()`, `create_shelf()`, `attach_book_to_shelf(shelf_id, book_id)`
+- [x] *(constaté dans le code le 25/12/2026 : `list_shelves`, `create_shelf`, `ensure_shelf`, `ensure_book_in_shelf`)* Backend : `list_shelves()`, `create_shelf()`, `attach_book_to_shelf(shelf_id, book_id)`
       (lecture-modification-écriture de la liste `books`).
-- [ ] Backend : exposer les étagères dans `/targets` (`shelves`) et accepter `shelf_id` /
+- [x] *(constaté le 25/12/2026)* Backend : exposer les étagères dans `/targets` (`shelves`) et accepter `shelf_id` /
       `new_shelf` dans `/publish`.
-- [ ] Frontend : ajouter un 3ᵉ niveau **« Étagère »** (existante / + nouvelle) au-dessus du livre.
+- [x] *(constaté le 25/12/2026 : sélecteur « Étagère (optionnel) » de la fenêtre de publication)* Frontend : ajouter un 3ᵉ niveau **« Étagère »** (existante / + nouvelle) au-dessus du livre.
 - [ ] Tests : création + rattachement + idempotence.
 
 ---
 
 ## 6. Lot 2 — Améliorations (backlog, hors MVP)
 
-- [ ] Bouton **« Publier sur le wiki »** aussi depuis la **fiche document** (GED),
+- [x] *(v1.404.0 : bouton « Wiki » de la fiche, texte extrait publié)* Bouton **« Publier sur le wiki »** aussi depuis la **fiche document** (GED),
       pas seulement depuis les rapports.
 - [ ] Table **`publications`** (document_id, service, external_id, external_url,
       published_at) pour **tracer** et permettre la **republication / mise à jour**
@@ -196,7 +196,7 @@ Impossible de choisir/créer une étagère ni d'y rattacher le livre publié.
 - [ ] **Tests** pytest pour `bookstack_service` (health/configured/page_url) + test
       d'intégration du router (httpx mické).
 - [ ] Choix d'un **livre par défaut** mémorisé dans la config (cible récurrente).
-- [ ] Gestion des **doublons de titre** (avertir si une page du même nom existe déjà).
+- [x] *(v1.404.0 : `GET /api/bookstack/titre-existe`, alerte et « Publier quand même » dans la fenêtre)* Gestion des **doublons de titre** (avertir si une page du même nom existe déjà).
 
 ---
 

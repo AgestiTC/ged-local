@@ -65,6 +65,9 @@ TYPES: dict[str, dict] = {
     # Traitement automatique des mails (services/mail/resume.py) : un résumé par jour, pour la personne de la boîte.
     "mail_traitement_resume": {"libelle": "Mes mails : résumé du traitement automatique (reçus, traités seuls, à décider)",
                                "admin": False, "defaut": True},
+    # Impôts (services/fiscalite/rappel.py) : une notification par an, au printemps, pour les adultes du foyer.
+    "fiscalite_campagne": {"libelle": "Rappel de la déclaration d'impôts (une fois par an, au printemps)",
+                           "admin": False, "defaut": True},
 }
 
 _HEURE = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)$")

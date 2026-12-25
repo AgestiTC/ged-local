@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react'
 import {
   X, FileText, FolderOpen, Clock, Hash, HardDrive, CalendarPlus, PenLine,
   RefreshCw, ExternalLink, CalendarDays, MapPin, PartyPopper, Globe, Shield, AlignLeft, Copy, Check, Bot, Loader2, Link2, Mail, Share2,
+  BookOpen,
 } from 'lucide-react'
 import { documentsApi, dossiersApi, extractApiError, suivreJob } from '../../api'
 import type { Document, MetadonneeIA } from '../../types'
@@ -29,6 +30,9 @@ import PartagerAvec from './PartagerAvec'
 import PlaceSynologyPhotos from './PlaceSynologyPhotos'
 import EnvoyerTablette from '../remarkable/EnvoyerTablette'
 import PropositionsDossiers from '../dossiers/PropositionsDossiers'
+import PublishBookStackModal from '../common/PublishBookStackModal'
+import { estEnfant } from '../../utils/acces'
+import { nomSansExtension, peutPublierAuWiki } from '../../utils/wikiTitre'
 
 interface Props {
   documentId: string
@@ -110,6 +114,9 @@ export default function FicheDocument({ documentId, onClose, onUseInReport, onOp
   const [savingResume, setSavingResume] = useState(false)
   // Partager exige une session d'administrateur (le serveur inscrit qui ouvre quoi à qui).
   const peutPartager = useAuthStore(s => s.authActive && s.utilisateur?.role === 'admin')
+  // Publier le texte extrait dans le wiki (ouvert à tous sauf aux enfants, comme /api/bookstack côté serveur).
+  const enfant = useAuthStore(estEnfant)
+  const [publier, setPublier] = useState(false)
   const [partage, setPartage] = useState(false)
   const toast = useToast()
   const { relaunchExtraction, selectDocument } = useDocumentStore()
@@ -283,6 +290,8 @@ export default function FicheDocument({ documentId, onClose, onUseInReport, onOp
 
   return (
     <div className="flex flex-col h-full bg-white border-l border-gray-200">
+      {doc && <PublishBookStackModal isOpen={publier} onClose={() => setPublier(false)}
+        defaultTitle={nomSansExtension(doc.nom)} documentId={doc.id} />}
       {partage && doc && <PartagerAvec documentId={doc.id} nom={doc.nom} onFermer={() => setPartage(false)} />}
       {/* En-tête */}
       <div className="flex items-start gap-3 p-4 border-b border-gray-200 shrink-0">
@@ -307,6 +316,13 @@ export default function FicheDocument({ documentId, onClose, onUseInReport, onOp
             className="flex items-center gap-1 text-xs px-2 py-1 rounded-md text-violet-600 hover:bg-violet-50 shrink-0 disabled:opacity-50">
             {enriching ? <Loader2 size={13} className="animate-spin" /> : <Bot size={13} />}
             {enriching ? 'IA…' : isMedia ? 'Forcer l\'analyse' : 'Relancer l\'IA'}
+          </button>
+        )}
+        {doc && !enfant && peutPublierAuWiki(doc.statut) && (
+          <button type="button" onClick={() => setPublier(true)}
+            title="Publier le texte extrait de ce document comme page du wiki (BookStack)"
+            className="flex items-center gap-1 text-xs px-2 py-1 rounded-md text-purple-600 hover:bg-purple-50 shrink-0">
+            <BookOpen size={13} /> Wiki
           </button>
         )}
         <button onClick={onClose} className="text-gray-400 hover:text-gray-600 shrink-0 p-0.5">

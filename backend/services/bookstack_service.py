@@ -25,6 +25,16 @@ log = get_logger(__name__)
 settings = get_settings()
 
 
+def normaliser_titre(titre: str) -> str:
+    """Un titre comparable : espaces réduits, casse ignorée (« Mon  Tuto » = « mon tuto »)."""
+    return " ".join((titre or "").split()).casefold()
+
+
+def meme_titre(a: str, b: str) -> bool:
+    """Deux titres que BookStack afficherait comme identiques aux yeux d'un lecteur."""
+    return bool(normaliser_titre(a)) and normaliser_titre(a) == normaliser_titre(b)
+
+
 class BookStackService:
     """Client async pour l'API BookStack."""
 
@@ -338,6 +348,24 @@ class BookStackService:
                 return r.content, r.headers.get("content-type", "image/jpeg")
         except Exception:  # noqa: BLE001
             return None
+
+    async def pages_de_titre(self, titre: str) -> list[dict]:
+        """Les pages dont le titre est LE MÊME que `titre`, casse et espaces ignorés (`meme_titre`).
+        BookStack filtre grossièrement (`like`), la comparaison exacte est faite ici. Chaque page :
+        id, titre, livre (nom), url. Pas de nouvel essai : on avertit, on ne bloque pas."""
+        cherche = normaliser_titre(titre)
+        if not cherche:
+            return []
+        async with self._get_client() as client:
+            r = await client.get("/api/pages", params={"filter[name:like]": f"%{cherche}%", "count": 50})
+            r.raise_for_status()
+            pages = [p for p in r.json().get("data", []) if meme_titre(p.get("name", ""), titre)]
+            if not pages:
+                return []
+            livres = await client.get("/api/books", params={"count": 500})
+            noms = {b["id"]: b["name"] for b in livres.json().get("data", [])} if livres.status_code == 200 else {}
+        return [{"id": p["id"], "titre": p["name"], "livre": noms.get(p.get("book_id")), "url": self.page_url(p)}
+                for p in pages]
 
     def book_url(self, book: dict) -> str:
         """URL publique d'un livre (pour « Ouvrir dans BookStack »)."""
