@@ -2,7 +2,7 @@
 
 > Côté Matothèque. Le côté Voxtral (pont Bluetooth `plaud-bridge`, proxy `/v1/jobs`, n8n) est
 > décrit dans `O:\Github\voxtral\docs\plan\plaud-ble-local.md` et réalisé par la session Voxtral.
-> **Statut : proposé, pas encore validé par Thomas** (voir « Décisions »). Rien n'est codé avant
+> **Statut : abandonné le 25/12/2026 par Thomas** — la récupération par le cloud de Plaud (Riffado, [plan-connecteur-plaud.md](plan-connecteur-plaud.md)) lui suffit. Ancien statut : proposé, pas encore validé (voir « Décisions »). Rien n'est codé avant
 > le succès de l'**étape P0** (essai Bluetooth sur le vrai boîtier).
 
 ## Objectif

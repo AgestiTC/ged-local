@@ -1,6 +1,8 @@
 # Veille — récupérer les enregistrements PLAUD sans le cloud de Plaud
 
-> Ouverte le 19/12/2026 à la demande de Thomas. À relire à chaque relevé (voir « Flux suivis »).
+> **Close le 25/12/2026 par Thomas** : la récupération par le cloud de Plaud (Riffado) lui suffit ; l'essai
+> `plaude-hla` n'est pas prévu. Ouverte le 19/12/2026 à sa demande. Les flux de veille créés dans Matothèque restent
+> en place tant qu'il ne les retire pas.
 > Lié à : [plan-connecteur-plaud.md](plan-connecteur-plaud.md) (en service) et
 > [plan-menu-plaud.md](plan-menu-plaud.md) (pont Bluetooth, en pause depuis le 27/11/2026).
 
