@@ -2305,6 +2305,8 @@ export interface Jalon {
   sa: number | null          // semaines d'aménorrhée, quand l'échéance se dit ainsi
   /** Date d'un rendez-vous PRIS. Prime sur `sa` et `mois` — cf. `date_prevue`. */
   date_reelle: string | null
+  /** Dernier jour d'une période (congé posé) ; null = un seul jour. */
+  date_fin: string | null
   /** Créneau « HH:MM ». Heures locales flottantes, jamais converties de fuseau. */
   heure_debut: string | null
   heure_fin: string | null
@@ -3100,6 +3102,8 @@ export interface Conges {
     coparent?: Record<string, unknown>
   }
   terme: string | null
+  /** Comptes Matothèque (adultes) parmi lesquels dire qui est la mère et qui est le co-parent. */
+  personnes: { id: string; nom: string }[]
   situations: { cle: string; libelle: string; aide: string | null }[]
   regles: {
     verifie_le: string

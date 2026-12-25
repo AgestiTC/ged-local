@@ -56,6 +56,9 @@ class Jalon(Base):
     sa: Mapped[int | None] = mapped_column(Integer)
     # Date d'un rendez-vous RÉELLEMENT pris. Prime sur `sa` et `mois` (cf. docstring).
     date_reelle: Mapped[date | None] = mapped_column(Date)
+    # Dernier jour d'une PÉRIODE (congé de maternité, de paternité…) : avec `date_reelle` comme premier
+    # jour, l'agenda reçoit un événement sur toute la durée (25/12/2026). Vide = un seul jour.
+    date_fin: Mapped[date | None] = mapped_column(Date)
     # Horaires en texte « HH:MM ». Du texte et non un `Time` : ces heures sont *locales et
     # flottantes* (13h à la maternité reste 13h), alors qu'un type horaire invite à des
     # conversions de fuseau qui décaleraient le rendez-vous. Vides = journée entière.

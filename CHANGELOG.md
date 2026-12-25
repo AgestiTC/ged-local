@@ -6,6 +6,26 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.398.0] — 2026-12-25 — Congés de naissance : au prénom du parent et sur toute leur durée dans l'agenda Synology
+
+### Ajouté
+- **Qui est la mère, qui est le co-parent** (panneau *Congés de naissance*, cadre du haut) : un compte
+  Matothèque (le prénom est alors le premier mot de son nom) et/ou un prénom saisi, qui l'emporte. Le prénom
+  remplace « Mère » / « Co-parent » dans les titres des jalons, donc dans l'agenda Matothèque CalDAV (Synology)
+  de chaque parent qui a coché le dossier, et dans le briefing vocal (champ « personne concernée »). Vide = le rôle.
+- **Chaque congé validé porte son dernier jour** (`jalons.date_fin`, migration 0030) : l'export `.ics` et la
+  publication CalDAV posent l'événement du premier au dernier jour (fin exclusive le lendemain, transparent),
+  au lieu d'un point au premier jour. Les préavis et la reprise du travail restent des jalons d'un jour. Le
+  planning affiche « → fin » sur ces jalons.
+- Le panneau rend la liste des **adultes non bloqués** (nom seul) pour ce choix : il est ouvert à tout le foyer,
+  la liste complète des personnes reste réservée à l'administrateur.
+
+### Étapes applicatives
+- Dans *Personnel & foyer › Devenir parent › Congés de naissance* : choisir le compte (ou saisir le prénom) de
+  chaque parent, puis **revalider** les congés déjà posés (bouton « Tout valider dans l'agenda ») pour que les
+  titres et les durées se mettent à jour ; la publication CalDAV suit à la passe suivante. Chaque parent coche
+  « Devenir parent » dans *Paramètres › Agendas* sur son agenda Matothèque pour recevoir le planning sur le Synology.
+
 ## [v1.397.0] — 2026-12-25 — RAG ouvert aux applis (étape 4) : Journaux, contrat écrit, banc — plan terminé
 
 ### Ajouté

@@ -49,6 +49,12 @@ const ETATS: Record<GroupeConge['etat'], { label: string; classe: string; aide: 
 
 const jolie = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString('fr-FR')
 
+/** Le prénom renseigné pour un parent, sinon son rôle — la règle des titres du serveur. */
+export function prenomOuRole(valeurs: Record<string, unknown>, role: string): string {
+  const prenom = typeof valeurs.prenom === 'string' ? valeurs.prenom.trim() : ''
+  return prenom || role
+}
+
 export default function CongesNaissance({ slug, onFerme, onChange }:
   { slug: string; onFerme: () => void; onChange: () => void }) {
   const toast = useToast()
@@ -141,12 +147,17 @@ export default function CongesNaissance({ slug, onFerme, onChange }:
                 onBlur={e => simuler({ naissance_reelle: e.target.value || null })}
                 className="text-sm border border-gray-300 rounded-md px-2 py-1.5" />
             </label>
+            <QuiEstQui role="Mère" valeurs={mere} personnes={data.personnes} onChange={v => simuler({ mere: v })} />
+            <QuiEstQui role="Co-parent" valeurs={coparent} personnes={data.personnes}
+              onChange={v => simuler({ coparent: v })} />
             <p className="text-[11px] text-gray-400 flex-1 min-w-[16rem] leading-relaxed">
               Terme : <strong>{data.terme ? jolie(data.terme) : '—'}</strong>.{' '}
               {data.plan.previsionnel
                 ? "Tant que la naissance n'a pas eu lieu, toutes les dates sont prévisionnelles : "
                   + 'saisissez la date réelle dès qu’elle est connue, tout sera recalculé.'
-                : 'Les dates sont calculées depuis la naissance réelle.'}
+                : 'Les dates sont calculées depuis la naissance réelle.'}{' '}
+              Le prénom remplace « Mère » et « Co-parent » dans le planning et dans l'agenda Synology, où chaque
+              congé validé est posé sur toute sa durée.
             </p>
           </div>
 
@@ -156,7 +167,7 @@ export default function CongesNaissance({ slug, onFerme, onChange }:
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 p-3">
             {/* ── La mère ───────────────────────────────────────────────────────── */}
-            <Colonne titre="Mère" plan={data.plan.mere}
+            <Colonne titre={prenomOuRole(mere, 'Mère')} plan={data.plan.mere}
               groupes={['pathologique', 'maternite', 'csn']} groupeDe={g => groupe('mere', g)}
               occupe={occupe} onValider={t => valider({ parents: ['mere'], types: [t] })}
               onRetirer={t => retirer('mere', t)} onPrevenu={marquerPrevenu}>
@@ -192,7 +203,7 @@ export default function CongesNaissance({ slug, onFerme, onChange }:
             </Colonne>
 
             {/* ── Le co-parent ──────────────────────────────────────────────────── */}
-            <Colonne titre="Co-parent" plan={data.plan.coparent}
+            <Colonne titre={prenomOuRole(coparent, 'Co-parent')} plan={data.plan.coparent}
               groupes={['naissance', 'paternite', 'csn']} groupeDe={g => groupe('coparent', g)}
               occupe={occupe} onValider={t => valider({ parents: ['coparent'], types: [t] })}
               onRetirer={t => retirer('coparent', t)} onPrevenu={marquerPrevenu}>
@@ -516,5 +527,38 @@ function Colonne({ titre, plan, groupes, groupeDe, occupe, onValider, onRetirer,
         })}
       </div>
     </section>
+  )
+}
+
+/**
+ * Qui est la mère, qui est le co-parent (25/12/2026) : un compte Matothèque (le prénom est alors le premier
+ * mot de son nom) et/ou un prénom saisi, qui l'emporte. Vide = le rôle. C'est ce prénom qui titre les
+ * jalons du planning et les événements de l'agenda Synology, et que le briefing vocal prononce.
+ */
+function QuiEstQui({ role, valeurs, personnes, onChange }: {
+  role: string
+  valeurs: Record<string, unknown>
+  personnes: { id: string; nom: string }[]
+  onChange: (v: { utilisateur_id?: string | null; prenom?: string | null }) => void
+}) {
+  const compte = typeof valeurs.utilisateur_id === 'string' ? valeurs.utilisateur_id : ''
+  const prenom = typeof valeurs.prenom === 'string' ? valeurs.prenom : ''
+  return (
+    <div className="flex flex-col gap-0.5">
+      <span className="text-[10px] font-semibold uppercase tracking-wide text-gray-400">{role}</span>
+      <span className="flex items-center gap-1">
+        <select value={compte} aria-label={`Compte : ${role}`}
+          onChange={e => onChange({ utilisateur_id: e.target.value || null })}
+          className="text-sm border border-gray-300 rounded-md px-2 py-1.5 bg-white max-w-[11rem]">
+          <option value="">— compte —</option>
+          {personnes.map(p => <option key={p.id} value={p.id}>{p.nom}</option>)}
+        </select>
+        {/* `key` : le prénom déduit du compte arrive du serveur, le champ non contrôlé doit le reprendre. */}
+        <input key={prenom} type="text" defaultValue={prenom} placeholder={role} maxLength={40}
+          aria-label={`Prénom : ${role}`}
+          onBlur={e => { if (e.target.value.trim() !== prenom) onChange({ prenom: e.target.value.trim() || null }) }}
+          className="text-sm border border-gray-300 rounded-md px-2 py-1.5 w-28" />
+      </span>
+    </div>
   )
 }

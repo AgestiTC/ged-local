@@ -1236,6 +1236,7 @@ export default function PlanningMensuel({ slug, conges }: { slug: string; conges
                           <p className="flex items-center gap-1 text-[11px] mt-1 text-blue-700 font-medium">
                             <Clock size={10} className="shrink-0" />
                             {jolieDate(j.date_reelle)}
+                            {j.date_fin && j.date_fin !== j.date_reelle && <> → {jolieDate(j.date_fin)}</>}
                             {j.heure_debut && <> · {joliCreneau(j.heure_debut, j.heure_fin)}</>}
                           </p>
                         )}
