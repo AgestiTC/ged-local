@@ -9,6 +9,10 @@ Le panneau « Congés de naissance » du **planning** d'un dossier qui déclare 
   POST   /dossiers/{ref}/conges/agenda   → VALIDER : pose dans le planning, par parent / type
   DELETE /dossiers/{ref}/conges/agenda   → retire ce qui a été validé (tout, un parent, un type)
 
+Depuis le 25/12/2026, chaque parent peut être nommé (compte Matothèque et/ou prénom) : le prénom remplace
+« Mère » / « Co-parent » dans les titres, et chaque congé posé porte son dernier jour (`date_fin`), donc
+l'agenda Matothèque CalDAV (Synology) le reçoit sur toute sa durée (`services/agenda/vevent.py`).
+
 **Les paramètres vivent dans la table `config`** (clé `conges_naissance`, JSON), lue et écrite
 directement comme les réponses fiscales : une poignée de valeurs par foyer, sans relation ni
 cycle de vie propre. Pas via le cache de `runtime_config`, qui est local à chaque processus —
@@ -27,6 +31,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import uuid
 from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -52,6 +57,10 @@ PREFIXE_ORIGINE = "conges:"
 # ─── Schémas ───────────────────────────────────────────────────────────────────────────
 
 class MereIn(BaseModel):
+    # Qui est la mère (25/12/2026) : un compte Matothèque et/ou un prénom. Le prénom remplace le rôle dans les
+    # titres des jalons, donc dans l'agenda Synology ; vide = « Mère ».
+    utilisateur_id: str | None = None
+    prenom: str | None = Field(default=None, max_length=40)
     salariee: bool | None = None
     report_prenatal_semaines: int | None = Field(default=None, ge=0, le=regles.REPORT_PRENATAL_MAX_SEMAINES)
     patho_prenatal_jours: int | None = Field(default=None, ge=0, le=regles.PATHO_PRENATAL_MAX_JOURS)
@@ -63,6 +72,8 @@ class MereIn(BaseModel):
 
 
 class CoparentIn(BaseModel):
+    utilisateur_id: str | None = None
+    prenom: str | None = Field(default=None, max_length=40)
     salarie: bool | None = None
     solde_pris: bool | None = None
     solde_fractionne: bool | None = None
@@ -211,7 +222,14 @@ def _type_de(cle: str) -> str:
     return "autre"
 
 
-def _jalons_attendus(plan: calcul.Plan) -> list[dict]:
+def _qui(data: dict | None, parent: str) -> tuple[str, str | None]:
+    """Comment nommer un parent dans les titres : son prénom s'il est renseigné (25/12/2026), sinon son rôle.
+    Rend aussi le prénom seul, posé dans `concerne` du jalon (le briefing vocal s'en sert)."""
+    prenom = str(((data or {}).get(parent) or {}).get("prenom") or "").strip()
+    return (prenom or PARENTS[parent]), (prenom or None)
+
+
+def _jalons_attendus(plan: calcul.Plan, data: dict | None = None) -> list[dict]:
     """
     Ce que le plan pose dans l'agenda : chaque congé à sa date de début, chaque préavis, et la
     reprise du travail. L'`origine` (`conges:<parent>:<clé>`) est la CLÉ STABLE du jalon — c'est
@@ -219,31 +237,32 @@ def _jalons_attendus(plan: calcul.Plan) -> list[dict]:
     """
     attendus: list[dict] = []
     for p in (plan.mere, plan.coparent):
-        qui = PARENTS[p.parent]
+        qui, prenom = _qui(data, p.parent)
         for x in p.periodes:
             attendus.append({
-                "parent": p.parent, "type": _type_de(x.cle),
+                "parent": p.parent, "type": _type_de(x.cle), "concerne": prenom,
                 "origine": f"{PREFIXE_ORIGINE}{p.parent}:{x.cle}",
                 "titre": f"{qui} — {x.libelle}",
-                "date": x.debut,
+                # Du premier au dernier jour : l'agenda pose le congé sur toute sa durée.
+                "date": x.debut, "fin": x.fin,
                 "detail": f"Du {x.debut.strftime('%d/%m/%Y')} au {x.fin.strftime('%d/%m/%Y')} "
                           f"({x.jours} jours) · {x.paye_par}." + (f" {x.note}" if x.note else ""),
                 "obligatoire": x.obligatoire, "echeance": None,
             })
         for e in p.echeances:
             attendus.append({
-                "parent": p.parent, "type": _type_de(e.cle),
+                "parent": p.parent, "type": _type_de(e.cle), "concerne": prenom,
                 "origine": f"{PREFIXE_ORIGINE}{p.parent}:{e.cle}",
                 "titre": f"{qui} — {e.libelle}",
-                "date": e.date, "detail": e.note, "obligatoire": e.obligatoire,
+                "date": e.date, "fin": None, "detail": e.note, "obligatoire": e.obligatoire,
                 "echeance": f"Au plus tard le {e.date.strftime('%d/%m/%Y')}",
             })
         if p.reprise:
             attendus.append({
-                "parent": p.parent, "type": "reprise",
+                "parent": p.parent, "type": "reprise", "concerne": prenom,
                 "origine": f"{PREFIXE_ORIGINE}{p.parent}:reprise",
                 "titre": f"{qui} — Reprise du travail",
-                "date": p.reprise,
+                "date": p.reprise, "fin": None,
                 "detail": "Fin de tous les congés prévus"
                           + (" (prévisionnel)." if plan.previsionnel else "."),
                 "obligatoire": False, "echeance": None,
@@ -293,6 +312,37 @@ def _dans_portee(groupe: str, parents: list[str] | None, types: list[str] | None
     return True
 
 
+async def _personnes(db: AsyncSession) -> list[dict]:
+    """Comptes Matothèque parmi lesquels dire qui est la mère et qui est le co-parent (25/12/2026) : les adultes
+    non bloqués, par leur nom seulement — ni les enfants, ni les adresses. Le panneau est ouvert à tout le foyer,
+    la liste complète des personnes (`/auth/utilisateurs`) reste réservée à l'administrateur."""
+    from models.auth import Utilisateur
+    lignes = (await db.execute(select(Utilisateur).where(Utilisateur.bloque.is_(False))
+                               .order_by(Utilisateur.nom, Utilisateur.identifiant))).scalars().all()
+    return [{"id": str(u.id), "nom": u.nom or u.identifiant or "?"} for u in lignes if u.role != "enfant"]
+
+
+async def _prenom_du_compte(db: AsyncSession, utilisateur_id) -> str | None:
+    """Le prénom d'un compte = le premier mot de son nom (« Marie-Laure Dupont » → « Marie-Laure »)."""
+    from models.auth import Utilisateur
+    if not utilisateur_id:
+        return None
+    try:
+        u = await db.get(Utilisateur, uuid.UUID(str(utilisateur_id)))
+    except ValueError:
+        u = None
+    mots = ((u.nom or u.identifiant or "") if u else "").split()
+    return mots[0][:40] if mots else None
+
+
+async def _completer_prenom(db: AsyncSession, params: dict, fournis: dict) -> None:
+    """Un prénom saisi l'emporte (vide = retour au rôle) ; sinon un compte choisi donne le sien."""
+    if "prenom" in fournis:
+        params["prenom"] = (fournis["prenom"] or "").strip()[:40] or None
+    elif "utilisateur_id" in fournis:
+        params["prenom"] = await _prenom_du_compte(db, fournis["utilisateur_id"])
+
+
 async def _reponse(db: AsyncSession, data: dict, dossier_id) -> dict:
     from services.jalons_planning import ancre_courante as _ancre_courante
 
@@ -300,6 +350,7 @@ async def _reponse(db: AsyncSession, data: dict, dossier_id) -> dict:
     base = {
         "parametres": {k: v for k, v in data.items() if k != "agenda_empreintes"},
         "terme": terme.isoformat() if terme else None,
+        "personnes": await _personnes(db),
         "situations": [{"cle": k, "libelle": v.libelle, "aide": v.aide}
                        for k, v in regles.SITUATIONS.items()],
         "regles": {"verifie_le": regles.VERIFIE_LE.isoformat(), "sources": regles.SOURCES,
@@ -315,7 +366,7 @@ async def _reponse(db: AsyncSession, data: dict, dossier_id) -> dict:
                            "tous les congés se calculent depuis elle."}
 
     plan = _plan(data, terme)
-    attendus = _par_groupe(_jalons_attendus(plan))
+    attendus = _par_groupe(_jalons_attendus(plan, data))
     empreintes = data.get("agenda_empreintes") or {}
 
     comptes: dict[str, int] = {}
@@ -393,6 +444,7 @@ async def simuler(ref: str, body: CongesIn, db: AsyncSession = Depends(get_db)) 
     for parent in PARENTS:
         if fournis.get(parent) is not None:
             data[parent] = {**(data.get(parent) or {}), **fournis[parent]}
+            await _completer_prenom(db, data[parent], fournis[parent])
 
     await _ecrire(db, data)
     log.info("Congés simulés", champs=sorted(fournis.keys()))
@@ -427,7 +479,7 @@ async def valider(ref: str, body: ValiderIn | None = None,
             raise HTTPException(status_code=422, detail=f"Type de congé inconnu : {t}")
 
     data = await _lire(db)
-    attendus = _par_groupe(_jalons_attendus(_plan(data, terme)))
+    attendus = _par_groupe(_jalons_attendus(_plan(data, terme), data))
     existants = {j.origine: j for j in await _poses(db, d.id)}
     empreintes = dict(data.get("agenda_empreintes") or {})
 
@@ -454,6 +506,9 @@ async def valider(ref: str, body: ValiderIn | None = None,
             # Le rendez-vous est réécrit ; le SUIVI (fait, note perso) ne l'est jamais.
             j.titre, j.detail, j.date_reelle, j.mois = a["titre"], a["detail"], a["date"], mois
             j.obligatoire, j.echeance, j.categorie = a["obligatoire"], a["echeance"], "conges"
+            j.date_fin = a.get("fin")
+            if a.get("concerne"):
+                j.concerne = a["concerne"]
         empreintes[groupe] = _empreinte(jalons)
 
     for origine, j in existants.items():

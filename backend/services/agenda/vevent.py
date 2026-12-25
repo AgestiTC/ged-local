@@ -108,10 +108,12 @@ def vevent(j: Jalon, ancre: date | None, horodatage: str) -> list[str]:
             "TRANSP:OPAQUE",
         ]
     else:
+        # Une PÉRIODE (congé posé avec son dernier jour, 25/12/2026) court jusqu'à `date_fin` ; sinon un seul
+        # jour. Fin exclusive le lendemain : c'est ainsi qu'on dit « journée(s) entière(s) ».
+        dernier = j.date_fin if (precise and j.date_fin and j.date_fin >= debut) else debut
         lignes += [
             ics_ligne("DTSTART;VALUE=DATE", debut.strftime("%Y%m%d")),
-            # Fin exclusive le lendemain : c'est ainsi qu'on dit « une journée entière ».
-            ics_ligne("DTEND;VALUE=DATE", (debut + timedelta(days=1)).strftime("%Y%m%d")),
+            ics_ligne("DTEND;VALUE=DATE", (dernier + timedelta(days=1)).strftime("%Y%m%d")),
             ics_ligne("SUMMARY", ics_echapper(j.titre + ("" if precise else " (période)"))),
             ics_ligne("CATEGORIES", ics_echapper(CATEGORIES.get(j.categorie, j.categorie))),
             # Informatif : ne doit pas marquer l'agenda comme occupé.

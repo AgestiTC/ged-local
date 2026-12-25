@@ -366,6 +366,7 @@ Dossiers, Nounou, congés, fiscalité, podcasts, briefing du foyer.
 - v1.334.0 — Réponses de l'IA lues à voix haute sur un assistant vocal ou une enceinte (chat, GED, rapports) ; reste l'essai de Thomas sur HA-JABRA et HA-GOOGLEHOME.
 - v1.335.0 — 🔊 dans l'aperçu d'un document (texte extrait, 3 min 30 au plus).
 - v1.334.1 — « La carte graphique est occupée » : dit en 90 s pour la correction d'une note, en clair pour les autres tâches IA.
+- v1.398.0 — Congés de naissance au prénom du parent (compte Matothèque ou saisie) et sur toute leur durée dans l'agenda Synology (`jalons.date_fin`, `.ics` et publication CalDAV) (25/12/2026).
 - Carte des intervenants et abonnement au calendrier : refusés (voir 10).
 
 #### Épic « Nounou » (livré, détail)
@@ -405,9 +406,7 @@ Détail et refus assumés : voir le plan et la session du 09/09.
 
 ### Idées
 
-- [ ] **Congés de naissance dans l'agenda Synology, au nom du parent** *(note de Thomas, 25/12/2026 — **pour plus tard, PAS codé**, à cadrer avant tout code)*. Demande : voir le planning des congés de « Devenir parent » dans l'agenda Synology, et savoir si un congé est celui de Marie-Laure (la mère) ou de Thomas (le co-parent).
-      **Ce qui existe déjà** : « Poser dans l'agenda » crée un jalon par congé dans le planning du dossier (titre « Mère — … » / « Co-parent — … », à la date de **début**, la période du … au … seulement dans le détail — `routers/conges.py`) ; les jalons à date précise d'un dossier coché dans Paramètres › Agendas partent déjà dans l'agenda Matothèque CalDAV (Synology) de l'utilisateur (`services/agenda/jalons.py`, D5b du plan mails/agenda). Le badge « agenda non synchronisé » de la capture du 25/12 veut dire que les congés n'étaient pas encore posés.
-      **Ce qui manque** : (a) des **périodes** (DTSTART → DTEND) plutôt qu'un point au premier jour ; (b) le **prénom** à la place du rôle (d'où le tirer : comptes Matothèque de Marie-Laure et Thomas, ou un réglage du dossier « la mère = …, le co-parent = … ») ; (c) **quel agenda** : celui de chaque parent, ou l'agenda de la maison, avec une couleur ou une catégorie par personne. Reste dans les règles : rien ne part sans le dossier coché par la personne, et l'abonnement sortant reste refusé (voir 10).
+- [x] **Congés de naissance dans l'agenda Synology, au nom du parent** *(demande de Thomas, 25/12/2026 ; trois recommandations validées le soir même : période entière, prénom depuis les comptes Matothèque, planning complet dans l'agenda de chaque parent ; **livré en v1.398.0**)* : « qui est la mère, qui est le co-parent » dans le panneau Congés (compte et/ou prénom), titres des jalons au prénom, `concerne` rempli pour le briefing, `jalons.date_fin` posé par la validation → `.ics` et publication CalDAV sur toute la durée du congé. Reste à Thomas : choisir les comptes puis revalider les congés, et cocher le dossier dans Paramètres › Agendas sur chaque agenda.
 - Les pistes « trouver des flux » et « abonnement calendrier » sont closes (voir 10).
 
 ---

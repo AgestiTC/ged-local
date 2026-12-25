@@ -116,6 +116,7 @@ def serialiser_jalon(j: Jalon, ancre: date | None = None) -> dict:
         "id": str(j.id), "dossier_id": str(j.dossier_id),
         "mois": j.mois, "sa": j.sa, "titre": j.titre, "detail": j.detail,
         "date_reelle": j.date_reelle.isoformat() if j.date_reelle else None,
+        "date_fin": j.date_fin.isoformat() if j.date_fin else None,
         "heure_debut": j.heure_debut, "heure_fin": j.heure_fin,
         "categorie": j.categorie, "echeance": j.echeance, "url": j.url,
         "obligatoire": j.obligatoire, "position": j.position, "origine": j.origine,

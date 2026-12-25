@@ -19,7 +19,9 @@ Ce qui est réellement fragile ici, et donc testé :
   coché fait.
 """
 
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
+
+import uuid
 
 import pytest
 import pytest_asyncio
@@ -659,3 +661,76 @@ async def test_employeur_prevenu_suit_le_jalon_du_preavis(client, dossier):
 
 def _echeance_api(reponse: dict, parent: str, cle: str) -> dict:
     return next(e for e in reponse["plan"][parent]["echeances"] if e["cle"] == cle)
+
+
+# ─── Le prénom du parent et la durée du congé dans l'agenda (25/12/2026) ────────────────
+#
+# Décisions de Thomas : les congés partent dans l'agenda Synology sur TOUTE leur durée, au PRÉNOM du
+# parent (tiré d'un compte Matothèque, ou saisi), dans l'agenda de chaque parent qui a coché le dossier.
+
+@pytest.mark.asyncio
+async def test_le_prenom_remplace_le_role_dans_les_titres_et_le_champ_concerne(client, dossier):
+    async with client as c:
+        r = (await c.put(f"/api/dossiers/{dossier}/conges", json={"mere": {"prenom": "  Marie-Laure "}})).json()
+        assert r["parametres"]["mere"]["prenom"] == "Marie-Laure"
+        await c.post(f"/api/dossiers/{dossier}/conges/agenda")
+        planning = (await c.get(f"/api/dossiers/{dossier}/planning")).json()
+    jalons = [j for m in planning["mois"] for j in m["jalons"] if j["origine"].startswith("conges:")]
+    mere = [j for j in jalons if j["origine"].startswith("conges:mere:")]
+    assert mere
+    assert all(j["titre"].startswith("Marie-Laure — ") and j["concerne"] == "Marie-Laure" for j in mere)
+    # Le co-parent, sans prénom, garde son rôle — et `concerne` n'est pas écrit à sa place.
+    coparent = [j for j in jalons if j["origine"].startswith("conges:coparent:")]
+    assert coparent and all(j["titre"].startswith("Co-parent — ") and j["concerne"] is None for j in coparent)
+
+
+@pytest.mark.asyncio
+async def test_un_compte_choisi_donne_son_prenom_et_un_prenom_saisi_l_emporte(client, dossier, db_session):
+    from models.auth import Utilisateur
+    u = Utilisateur(emetteur="test", sub="mlb", identifiant="mlb", nom="Marie-Laure Dupont", role="utilisateur")
+    enfant = Utilisateur(emetteur="test", sub="tom", identifiant="tom", nom="Tom Dupont", role="enfant")
+    db_session.add_all([u, enfant])
+    await db_session.commit()
+    async with client as c:
+        r = (await c.get(f"/api/dossiers/{dossier}/conges")).json()
+        noms = [p["nom"] for p in r["personnes"]]
+        assert "Marie-Laure Dupont" in noms and "Tom Dupont" not in noms      # pas les enfants
+        assert all(set(p) == {"id", "nom"} for p in r["personnes"])          # ni adresse ni rôle
+        r = (await c.put(f"/api/dossiers/{dossier}/conges", json={"mere": {"utilisateur_id": str(u.id)}})).json()
+        assert r["parametres"]["mere"]["prenom"] == "Marie-Laure"            # premier mot du nom du compte
+        r = (await c.put(f"/api/dossiers/{dossier}/conges", json={"mere": {"prenom": "Mlb"}})).json()
+        assert r["parametres"]["mere"]["prenom"] == "Mlb"                    # la saisie l'emporte
+        r = (await c.put(f"/api/dossiers/{dossier}/conges", json={"mere": {"utilisateur_id": None}})).json()
+        assert r["parametres"]["mere"]["prenom"] is None                     # plus de compte : retour au rôle
+        r = (await c.put(f"/api/dossiers/{dossier}/conges", json={"mere": {"utilisateur_id": "pas-un-uuid"}})).json()
+        assert r["parametres"]["mere"]["prenom"] is None
+
+
+@pytest.mark.asyncio
+async def test_un_conge_pose_porte_son_dernier_jour_et_l_ics_toute_sa_duree(client, dossier):
+    async with client as c:
+        await c.post(f"/api/dossiers/{dossier}/conges/agenda")
+        planning = (await c.get(f"/api/dossiers/{dossier}/planning")).json()
+        ics = (await c.get(f"/api/dossiers/{dossier}/planning.ics")).text
+    jalons = {j["origine"]: j for m in planning["mois"] for j in m["jalons"]}
+    naissance = jalons["conges:coparent:naissance"]                          # 3 jours ouvrables
+    assert naissance["date_fin"] and naissance["date_fin"] > naissance["date_reelle"]
+    debut = naissance["date_reelle"].replace("-", "")
+    lendemain = (date.fromisoformat(naissance["date_fin"]) + timedelta(days=1)).strftime("%Y%m%d")
+    assert f"DTSTART;VALUE=DATE:{debut}" in ics
+    assert f"DTEND;VALUE=DATE:{lendemain}" in ics
+    # La reprise du travail reste un jalon d'un seul jour.
+    assert jalons["conges:mere:reprise"]["date_fin"] is None
+
+
+def test_un_jalon_d_un_jour_garde_une_fin_au_lendemain():
+    """`date_fin` antérieure au début (saisie incohérente) ou absente : journée entière, jamais un événement
+    à durée négative, que plusieurs agendas refusent."""
+    from models.jalon import Jalon
+    from services.agenda.vevent import vevent
+    j = Jalon(id=uuid.uuid4(), dossier_id=uuid.uuid4(), mois=0, titre="Essai", categorie="conges",
+              date_reelle=date(2027, 2, 10), date_fin=date(2027, 2, 1), origine="manuel")
+    lignes = vevent(j, None, "20270101T000000Z")
+    assert "DTEND;VALUE=DATE:20270211" in lignes
+    j.date_fin = date(2027, 2, 12)
+    assert "DTEND;VALUE=DATE:20270213" in vevent(j, None, "20270101T000000Z")
