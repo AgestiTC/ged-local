@@ -62,7 +62,19 @@ export default function BoitesMail() {
     const p = new URLSearchParams(window.location.search)
     if (p.get('mail') === 'ok') toast.success('Boîte Microsoft connectée')
     if (p.get('mail_erreur')) toast.error(p.get('mail_erreur') as string)
-    if (p.has('mail') || p.has('mail_erreur')) window.history.replaceState(null, '', window.location.pathname + window.location.hash)
+    // Boîte commune : l'adresse choisie chez Microsoft est déjà connectée par quelqu'un d'autre → rien n'a été
+    // enregistré ; proposer le partage, ou relancer la connexion avec l'accord explicite.
+    const deja = p.get('mail_deja')
+    if (deja) {
+      void confirmerTexte(`${DEJA_CONNECTEE} par ${deja}. Demandez-lui de la partager avec vous (Mes boîtes › « Partager cette boîte ») : `
+        + 'connectée deux fois, elle serait relevée et triée deux fois.\n\nConnecter quand même cette boîte une deuxième fois ? '
+        + 'Vous repasserez par la page de connexion Microsoft.', 'Connecter quand même')
+        .then(async oui => {
+          if (!oui) return
+          try { window.location.href = await mailApi.demarrerMicrosoft(true) } catch (e) { toast.error(extractApiError(e)) }
+        })
+    }
+    if (p.has('mail') || p.has('mail_erreur') || p.has('mail_deja')) window.history.replaceState(null, '', window.location.pathname + window.location.hash)
   }, [charger, toast])
 
   const connecterMicrosoft = async () => {

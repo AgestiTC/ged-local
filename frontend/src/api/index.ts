@@ -3703,7 +3703,9 @@ export const mailApi = {
   relever: (id: string) => apiClient.post<{ en_file: boolean; deja?: boolean }>(`/mail/comptes/${id}/relever`).then(r => r.data),
   /** Bouton 🔄 de l'en-tête : relève toutes les boîtes de l'utilisateur. */
   releverTout: () => apiClient.post<{ boites: number; lancees: number }>('/mail/relever-tout').then(r => r.data),
-  demarrerMicrosoft: () => apiClient.get<{ url: string }>('/mail/oauth/microsoft/demarrer').then(r => r.data.url),
+  /** `malgreDoublon` : après l'alerte « déjà connectée par X », la personne veut quand même sa propre connexion. */
+  demarrerMicrosoft: (malgreDoublon = false) => apiClient.get<{ url: string }>('/mail/oauth/microsoft/demarrer',
+    { params: malgreDoublon ? { malgre_doublon: true } : undefined }).then(r => r.data.url),
   /** Mailjet (mailing, offre gratuite) — SORTIE INTERNET, à confirmer avant l'appel. */
   testerMailjet: () =>
     apiClient.post<{ ok: boolean; erreur?: string; expediteurs?: { adresse: string; etat: string }[] }>('/system/mailjet/tester')

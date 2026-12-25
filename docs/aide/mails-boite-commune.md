@@ -1,7 +1,7 @@
 # Comment partager une boîte mail avec quelqu’un du foyer
 
 > **À publier dans le wiki** : livre *Matothèque › Utilisation*, sous ce titre exact (le volet « Partager cette
-> boîte » de Mes boîtes retrouve l'aide par son titre). Texte rédigé le 25/12/2026 pour la v1.402.0 — plan
+> boîte » de Mes boîtes retrouve l'aide par son titre). Texte rédigé le 25/12/2026 pour la v1.402.0, complété en v1.403.0 (alerte pour Microsoft) — plan
 > « Boîte mail commune », étapes 1 à 4.
 
 Une boîte mail connectée à Matothèque appartient à **une personne** : celle qui l'a connectée. Elle peut
@@ -53,8 +53,9 @@ propose de **lui demander le partage** : c'est presque toujours le bon choix. Co
 donne deux connexions indépendantes : deux tris, deux jeux de statuts, et des actions automatiques qui peuvent
 se contredire. Vous pouvez tout de même confirmer « Connecter quand même ».
 
-*(Cette alerte existe pour les boîtes connectées par adresse et mot de passe. La connexion Microsoft, qui passe
-par la page de Microsoft, ne la montre pas encore.)*
+Pour une boîte **Microsoft**, l'adresse n'est connue qu'au retour de la page de connexion Microsoft : c'est à ce
+moment que l'alerte s'affiche. Rien n'est enregistré tant que vous n'avez pas répondu ; « Connecter quand même »
+vous fait repasser par la page de Microsoft.
 
 ## Bon à savoir
 
