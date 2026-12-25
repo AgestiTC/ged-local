@@ -110,3 +110,23 @@ l'administrateur chez GECO, une IA externe, par Internet.
   est suspendue ou éteinte, rien ne part chez GECO et le bouton ne peut pas être activé.
 - Limites de GECO : texte seulement (pas d'image), 32 Mio par demande. Si GECO ne répond pas, le
   message d'erreur le dit ; rien n'est renvoyé en local à ta place.
+
+## 8. Une autre appli interroge la GED (NetSight MATO) — `/api/rag/*`
+
+Depuis le 25/12/2026, une appli locale munie d'un **jeton d'automate** (portée lecture) peut poser
+une question à la GED et recevoir les passages pertinents, ou une réponse courte rédigée par l'IA
+locale qui cite ses sources. Elle ne voit que le **périmètre** coché pour son jeton ; sans
+périmètre, elle ne voit rien. GECO n'est jamais sollicitée par ces routes.
+
+**Mise en service, une fois (administrateur) :**
+
+- [ ] *Paramètres › Utilisateurs › Jetons d'automates* : créer le jeton `NetSight MATO`, portée
+      lecture ; copier le `mato_…` (montré une seule fois) dans la configuration de l'appli.
+- [ ] Sur la ligne du jeton, **Périmètre GED** : cocher les lieux (sources, partages) et, au besoin,
+      les catégories ; enregistrer. Le volet dit combien de documents sont visibles.
+- [ ] Facultatif : *Paramètres › Services & modèles IA › Modèle par usage* › « Questions des autres
+      applis (RAG, local seulement) ».
+
+Chaque question laisse une ligne dans *Journaux › Questions posées à l'IA* (origine « Autres
+applis », auteur `jeton:<nom>`). Contrat complet, exemples et codes de refus :
+[docs/api-rag-applis.md](docs/api-rag-applis.md).
