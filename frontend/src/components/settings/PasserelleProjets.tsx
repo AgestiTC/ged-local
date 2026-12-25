@@ -6,12 +6,13 @@
  * S'appuie sur `passerelleApi` (endpoints admin, confiance réseau — pas d'auth entrante).
  */
 import { useEffect, useState } from 'react'
-import { KeyRound, Copy, Check, Plus, RefreshCw, Power, Trash2, ShieldCheck, ChevronRight, ChevronDown } from 'lucide-react'
-import { passerelleApi, type PasserelleProjet, type PasserelleJeton } from '../../api'
+import { KeyRound, Copy, Check, Plus, RefreshCw, Power, Trash2, ShieldCheck, ChevronRight, ChevronDown, Pencil } from 'lucide-react'
+import { passerelleApi, wikiApi, type PasserelleProjet, type PasserelleJeton } from '../../api'
 import { useToast } from '../common/Toast'
 import LoadingSpinner from '../common/LoadingSpinner'
 import { copierTexte } from '../../utils/clipboard'
-import { confirmerTexte, saisirTexte } from '../common/Confirmation'
+import { confirmerTexte } from '../common/Confirmation'
+import ChoixLivres from './ChoixLivres'
 
 function extractApiError(e: unknown): string {
   if (e && typeof e === 'object') {
@@ -20,11 +21,6 @@ function extractApiError(e: unknown): string {
     if (ax.message) return ax.message
   }
   return 'Erreur inconnue'
-}
-
-/** Découpe une saisie « a, b ; c » en liste de livres nettoyée. */
-function parseLivres(s: string): string[] {
-  return s.split(/[,;\n]/).map(x => x.trim()).filter(Boolean)
 }
 
 /**
@@ -76,7 +72,10 @@ export default function PasserelleProjets() {
   const [loading, setLoading] = useState(true)
   const [indispo, setIndispo] = useState(false)          // passerelle non déployée (404)
   const [nom, setNom] = useState('')
-  const [livres, setLivres] = useState('')
+  const [livres, setLivres] = useState<string[]>([])
+  // Livres réellement présents dans BookStack (null = wiki illisible → saisie libre seule).
+  const [livresWiki, setLivresWiki] = useState<string[] | null>(null)
+  const [edition, setEdition] = useState<{ nom: string; livres: string[] } | null>(null)   // ligne en cours de modification
   const [busy, setBusy] = useState(false)
   const [jeton, setJeton] = useState<PasserelleJeton | null>(null)   // jeton montré 1×
   const [copie, setCopie] = useState(false)
@@ -106,11 +105,20 @@ export default function PasserelleProjets() {
   }
   useEffect(charger, [])   // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Les livres du wiki, lus par Matothèque : on choisit dans ce qui existe au lieu de retaper un nom.
+  useEffect(() => {
+    let actif = true
+    wikiApi.books()
+      .then(r => { if (actif) setLivresWiki(r.configured ? r.books.map(b => b.name).sort((a, b) => a.localeCompare(b, 'fr')) : null) })
+      .catch(() => { if (actif) setLivresWiki(null) })
+    return () => { actif = false }
+  }, [])
+
   const creer = async () => {
     if (!nom.trim()) { toast.error('Indiquez un nom de projet.'); return }
     setBusy(true)
     try {
-      const livresParsed = parseLivres(livres)
+      const livresParsed = livres
       const res = await passerelleApi.creer(nom.trim(), livresParsed)
       // Ajout OPTIMISTE à la liste : le projet apparaît tout de suite (le refetch peut être
       // en retard/caché, et un ancien bug de toast interrompait le charger()).
@@ -119,7 +127,7 @@ export default function PasserelleProjets() {
              actif: res.actif ?? true, created_at: res.created_at ?? null,
              last_used_at: res.last_used_at ?? null }, ...ps])
       poserJeton(res)
-      setNom(''); setLivres('')
+      setNom(''); setLivres([])
       toast.success(`Projet « ${res.nom} » créé`)
       charger()
     } catch (e) { toast.error(extractApiError(e)) } finally { setBusy(false) }
@@ -142,15 +150,18 @@ export default function PasserelleProjets() {
     } catch (e) { toast.error(extractApiError(e)) }
   }
 
-  const editerLivres = async (p: PasserelleProjet) => {
-    const saisie = await saisirTexte(`Livres autorisés pour « ${p.nom} » (séparés par des virgules) :`,
-      p.livres_autorises.join(', '))
-    if (saisie === null) return
+  const editerLivres = (p: PasserelleProjet) =>
+    setEdition(e => e?.nom === p.nom ? null : { nom: p.nom, livres: [...p.livres_autorises] })
+
+  const enregistrerLivres = async () => {
+    if (!edition) return
+    setBusy(true)
     try {
-      const maj = await passerelleApi.modifier(p.nom, { livres_autorises: parseLivres(saisie) })
-      setProjets(ps => ps.map(x => x.nom === p.nom ? maj : x))
-      toast.success('Liste blanche mise à jour')
-    } catch (e) { toast.error(extractApiError(e)) }
+      const maj = await passerelleApi.modifier(edition.nom, { livres_autorises: edition.livres })
+      setProjets(ps => ps.map(x => x.nom === edition.nom ? maj : x))
+      setEdition(null)
+      toast.success(`Livres autorisés de « ${edition.nom} » mis à jour`)
+    } catch (e) { toast.error(extractApiError(e)) } finally { setBusy(false) }
   }
 
   const copier = async () => {
@@ -251,10 +262,10 @@ export default function PasserelleProjets() {
               <span className="text-[11px] text-gray-500">Nom du projet</span>
               <input value={nom} onChange={e => setNom(e.target.value)} placeholder="sapyn" className={inputCls + ' w-40'} />
             </label>
-            <label className="flex flex-col gap-1 flex-1 min-w-[200px]">
-              <span className="text-[11px] text-gray-500">Livres autorisés (séparés par des virgules)</span>
-              <input value={livres} onChange={e => setLivres(e.target.value)} placeholder="Sapyn" className={inputCls + ' w-full'} />
-            </label>
+            <div className="flex flex-col gap-1 flex-1 min-w-[200px]">
+              <span className="text-[11px] text-gray-500">Livres autorisés (choisis parmi ceux du wiki)</span>
+              <ChoixLivres valeur={livres} onChange={setLivres} livresWiki={livresWiki} />
+            </div>
             <button type="button" onClick={creer} disabled={busy}
               className="flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-md bg-purple-600 text-white hover:bg-purple-700 disabled:opacity-50">
               {busy ? <LoadingSpinner size={14} /> : <Plus size={15} />} Créer
@@ -269,14 +280,18 @@ export default function PasserelleProjets() {
           ) : (
             <ul className="divide-y divide-gray-100 border border-gray-100 rounded-lg">
               {projets.map(p => (
-                <li key={p.nom} className="flex items-center gap-3 px-3 py-2 text-sm">
+                <li key={p.nom} className="px-3 py-2 text-sm">
+                 <div className="flex items-center gap-3">
                   <span className={`w-2 h-2 rounded-full shrink-0 ${p.actif ? 'bg-green-500' : 'bg-gray-300'}`}
                     title={p.actif ? 'Actif' : 'Révoqué'} />
                   <span className="font-medium text-gray-800 w-32 truncate">{p.nom}</span>
                   <button type="button" onClick={() => editerLivres(p)}
-                    className="flex-1 text-left text-xs text-gray-500 hover:text-gray-800 truncate"
-                    title="Modifier la liste blanche des livres">
-                    {p.livres_autorises.length ? `📘 ${p.livres_autorises.join(', ')}` : '📘 (aucun livre autorisé)'}
+                    className="flex-1 flex items-center gap-1.5 text-left text-xs text-gray-500 hover:text-purple-700 min-w-0"
+                    title="Changer les livres autorisés" aria-expanded={edition?.nom === p.nom}>
+                    <span className="truncate">
+                      {p.livres_autorises.length ? `📘 ${p.livres_autorises.join(', ')}` : '📘 (aucun livre autorisé)'}
+                    </span>
+                    <Pencil size={12} className="shrink-0" />
                   </button>
                   {p.last_used_at && (
                     <span className="text-[11px] text-gray-400 shrink-0 hidden sm:block">
@@ -292,6 +307,26 @@ export default function PasserelleProjets() {
                     className={`p-1.5 rounded-md hover:bg-gray-50 shrink-0 ${p.actif ? 'text-gray-400 hover:text-red-600' : 'text-gray-300 hover:text-green-600'}`}>
                     {p.actif ? <Power size={14} /> : <Trash2 size={14} className="rotate-180" />}
                   </button>
+                 </div>
+                 {edition?.nom === p.nom && (
+                   <div className="mt-2 ml-5 p-3 bg-gray-50 border border-gray-100 rounded-lg space-y-2">
+                     <p className="text-[11px] text-gray-500">
+                       Livres où « {p.nom} » peut publier. Le jeton ne change pas.
+                     </p>
+                     <ChoixLivres valeur={edition.livres} livresWiki={livresWiki}
+                       onChange={l => setEdition({ nom: p.nom, livres: l })} />
+                     <div className="flex items-center gap-2 pt-1">
+                       <button type="button" onClick={enregistrerLivres} disabled={busy}
+                         className="text-xs px-3 py-1.5 rounded-md bg-purple-600 text-white hover:bg-purple-700 disabled:opacity-50">
+                         Enregistrer
+                       </button>
+                       <button type="button" onClick={() => setEdition(null)}
+                         className="text-xs px-3 py-1.5 rounded-md text-gray-500 hover:bg-gray-100">
+                         Annuler
+                       </button>
+                     </div>
+                   </div>
+                 )}
                 </li>
               ))}
             </ul>
