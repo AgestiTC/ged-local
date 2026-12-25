@@ -6,6 +6,10 @@
  * Sidebar.tsx n'a plus qu'à la dessiner.
  *
  * Un seul nom par page : `/doc-applications` s'appelle « Réception des docs » partout, sous Intégrations › Wiki.
+ *
+ * Chaque entrée SANS `admin: true` est un MODULE qu'on peut fermer à une personne (plan menus par personne) :
+ * son `id` doit figurer dans `backend/services/modules_acces.py` avec ses routes d'API — un test backend
+ * (`tests/test_modules_acces.py`) compare les deux listes. Garder `{ id: '…', to: '…', … }` sur une ligne.
  */
 import {
   BookOpen, BookText, BookUser, Boxes, CalendarDays, CheckSquare, Copy, Download, FolderOpen, HardDrive, Layers,

@@ -48,7 +48,7 @@ from logger import get_logger
 from models.config import Config
 from database import get_db
 from models.auth import Utilisateur
-from services import jetons_api, oidc_service, runtime_config, session_auth
+from services import jetons_api, modules_acces, oidc_service, runtime_config, session_auth
 from services.erreurs_metier import Conflit, Interdit, NonAuthentifie
 
 log = get_logger(__name__)
@@ -335,24 +335,15 @@ REGLES: list[tuple[str, str, str]] = [
 # domicile, maison, congés, mails, agenda, contacts, tâches, rappels, comptes DAV, Dossiers du foyer,
 # corbeille (elle retire un document pour TOUT le monde), page Administration (aide à la déclaration).
 # Tout le reste suit la règle « utilisateur » ; ce qu'un enfant VOIT des documents est réglé par la base.
-FERME_AUX_ENFANTS: tuple[str, ...] = (
-    "/api/fiscalite/*", "/api/emploi-domicile/*", "/api/maison/*", "/api/conges/*", "/api/mail/*",
-    "/api/agenda/*", "/api/contacts", "/api/contacts/*", "/api/taches", "/api/taches/*", "/api/rappels/*",
-    "/api/dav/*", "/api/dossiers", "/api/dossiers/*",
-    "/api/assistant/briefing", "/api/assistant/briefing/*",     # briefing : agenda, mails, tâches du jour
-    "/api/corbeille", "/api/corbeille/*",
-)
+# DÉDUIT du catalogue des modules (plan menus par personne, étape 1) : modules `adulte` + FOYER.
+FERME_AUX_ENFANTS: tuple[str, ...] = modules_acces.ferme_aux_enfants()
 
 
 def ferme_aux_enfants(modele: str) -> bool:
     return any(_correspond(m, modele) for m in FERME_AUX_ENFANTS)
 
 
-def _correspond(motif: str, chemin: str) -> bool:
-    if motif.endswith("/*"):
-        base = motif[:-2]
-        return chemin == base or chemin.startswith(base + "/")
-    return motif == chemin
+_correspond = modules_acces.correspond
 
 
 def classer(methode: str, modele: str) -> str | None:
