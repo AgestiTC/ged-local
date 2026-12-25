@@ -88,25 +88,25 @@ accélère sur gros fichiers réseau (NAS). → à ajouter à la Phase 2 (doublo
       **Aucun fichier déplacé, aucune écriture DB.**
 
 ### Phase 2 — Plan éditable + application VIRTUELLE (vue logique) — *à coder*
-- [ ] **Persister le plan** proposé (table `reorganisations` : document, dossier_cible, critère),
+- [-] **Persister le plan** proposé (table `reorganisations` : document, dossier_cible, critère),
       régénérable ; l'utilisateur peut **repartir** de la dernière proposition.
-- [ ] **Édition drag & drop** de l'arbre (déplacer un doc/dossier, renommer, fusionner, exclure).
-- [ ] `POST /api/organize/apply?mode=virtuel` → applique en **vue logique** (arborescence
+- [-] **Édition drag & drop** de l'arbre (déplacer un doc/dossier, renommer, fusionner, exclure).
+- [-] `POST /api/organize/apply?mode=virtuel` → applique en **vue logique** (arborescence
       virtuelle / tag de rangement), **sans toucher les fichiers** → 100% réversible.
-- [ ] Naviguer la GED selon cette **arborescence virtuelle** (à côté de catégories/tags).
+- [-] Naviguer la GED selon cette **arborescence virtuelle** (à côté de catégories/tags).
 
 ### Phase 3 — Application PHYSIQUE (NAS/SMB) + undo — *à coder*
-- [ ] `POST /api/organize/apply?mode=physique` : **déplace réellement** les fichiers vers
+- [-] `POST /api/organize/apply?mode=physique` : **déplace réellement** les fichiers vers
       `destination/{dossier}/…` (SMB), **confirmation obligatoire** (règle ant-tool).
-- [ ] Garde-fous ant-tool : **jamais de suppression sèche** (corbeille réversible
+- [-] Garde-fous ant-tool : **jamais de suppression sèche** (corbeille réversible
       `DOUBLON-MATOTEQUE`), collisions `_(n)`, option **move vs copy**.
-- [ ] `POST /api/organize/undo` : **rollback** via journal origine→destination
+- [-] `POST /api/organize/undo` : **rollback** via journal origine→destination
       (table `reorg_moves`).
-- [ ] **Mise à jour des `chemin`** en base après déplacement (les docs restent indexés).
+- [-] **Mise à jour des `chemin`** en base après déplacement (les docs restent indexés).
 
 ### Phase 4 — Polish — *à coder*
-- [ ] **Dry-run** + rapport (n fichiers, conflits, volume) avant toute application physique.
-- [ ] **Tâche durable** (job) pour les gros lots : progression, pause/annulation, reprise sur
+- [-] **Dry-run** + rapport (n fichiers, conflits, volume) avant toute application physique.
+- [-] **Tâche durable** (job) pour les gros lots : progression, pause/annulation, reprise sur
       erreur (déplacement partiel), visible dans « Tâches » + page **Logs**.
 
 > Ordre recommandé : **Phase 2 d'abord** (éditable + virtuel = valeur sans risque), puis Phase 3
