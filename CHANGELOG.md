@@ -6,6 +6,32 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.406.0] — 2026-12-26 — Menus par personne, étape 1 : le catalogue des modules
+
+### Ajouté
+- **Catalogue des modules** (`services/modules_acces.py`) : les 12 entrées du menu ouvertes aux
+  non-administrateurs (Créer, GED, Scans, Regroupements, Liens, Mails, Agenda, Tâches, Contacts, Dossiers, Wiki,
+  page Administration) avec les routes d'API qui leur sont propres. S'y ajoutent les routes réservées aux adultes
+  sans menu propre (lecture à voix haute, comptes DAV, briefing, corbeille) et les routes **communes**
+  (documents, recherche, envoi, export, notifications…). Base des étapes suivantes : fermer un module à une
+  personne précise ([plan](docs/plan-menus-par-personne.md), décisions D1 à D7 validées le 26/12).
+- **Garde-fou** (`tests/test_modules_acces.py`) : toute route ouverte au rôle utilisateur doit être rangée dans une
+  seule case ; une route nouvelle oubliée fait échouer la vérification.
+
+### Modifié
+- La liste des modules fermés au rôle **enfant** est désormais **déduite** du catalogue — identique à avant
+  (vérifié par un test).
+
+### Règles assumées
+- **Rien de visible** dans cette version : aucun réglage, aucun refus nouveau.
+- Les routes communes ne se fermeront jamais avec un module : fermer la GED cachera la page, pas les documents
+  (ceux-ci restent réglés par « Ce qu'elle voit »).
+
+### Étapes applicatives
+- Aucune.
+
+---
+
 ## [v1.405.0] — 2026-12-25 — Wiki : republier un document met à jour sa page
 
 ### Ajouté
