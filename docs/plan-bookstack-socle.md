@@ -180,7 +180,7 @@ Impossible de choisir/créer une étagère ni d'y rattacher le livre publié.
 - [x] *(constaté le 25/12/2026)* Backend : exposer les étagères dans `/targets` (`shelves`) et accepter `shelf_id` /
       `new_shelf` dans `/publish`.
 - [x] *(constaté le 25/12/2026 : sélecteur « Étagère (optionnel) » de la fenêtre de publication)* Frontend : ajouter un 3ᵉ niveau **« Étagère »** (existante / + nouvelle) au-dessus du livre.
-- [ ] Tests : création + rattachement + idempotence.
+- [x] *(v1.405.0 : `tests/test_bookstack_republier.py`, étagère idempotente)* Tests : création + rattachement + idempotence.
 
 ---
 
@@ -188,14 +188,14 @@ Impossible de choisir/créer une étagère ni d'y rattacher le livre publié.
 
 - [x] *(v1.404.0 : bouton « Wiki » de la fiche, texte extrait publié)* Bouton **« Publier sur le wiki »** aussi depuis la **fiche document** (GED),
       pas seulement depuis les rapports.
-- [ ] Table **`publications`** (document_id, service, external_id, external_url,
+- [x] *(v1.405.0 : table `publications_wiki` — une ligne par document ; la table `publications` de la passerelle n'est pas réutilisée, elle dit d'où vient une page)* Table **`publications`** (document_id, service, external_id, external_url,
       published_at) pour **tracer** et permettre la **republication / mise à jour**
       (`update_page`) au lieu de recréer.
 - [ ] **Pré-formatage** du contenu publié selon le gabarit « Modèle de tuto » du wiki
       (titre, bloc Prérequis, sections numérotées) — voir conventions de style.
-- [ ] **Tests** pytest pour `bookstack_service` (health/configured/page_url) + test
+- [x] *(v1.405.0)* **Tests** pytest pour `bookstack_service` (health/configured/page_url) + test
       d'intégration du router (httpx mické).
-- [ ] Choix d'un **livre par défaut** mémorisé dans la config (cible récurrente).
+- [x] *(v1.405.0 : le dernier emplacement utilisé, retenu par navigateur plutôt que dans la config)* Choix d'un **livre par défaut** mémorisé dans la config (cible récurrente).
 - [x] *(v1.404.0 : `GET /api/bookstack/titre-existe`, alerte et « Publier quand même » dans la fenêtre)* Gestion des **doublons de titre** (avertir si une page du même nom existe déjà).
 
 ---

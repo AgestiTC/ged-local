@@ -9,7 +9,7 @@ import {
   RefreshCw, ExternalLink, CalendarDays, MapPin, PartyPopper, Globe, Shield, AlignLeft, Copy, Check, Bot, Loader2, Link2, Mail, Share2,
   BookOpen,
 } from 'lucide-react'
-import { documentsApi, dossiersApi, extractApiError, suivreJob } from '../../api'
+import { bookstackApi, documentsApi, dossiersApi, extractApiError, suivreJob } from '../../api'
 import type { Document, MetadonneeIA } from '../../types'
 import { copierTexte as copyToClipboard } from '../../utils/clipboard'
 import { chaineSansContenu, enrichissementTermine, statutDocument, suivreChaine } from '../../utils/chaineJobs'
@@ -117,6 +117,15 @@ export default function FicheDocument({ documentId, onClose, onUseInReport, onOp
   // Publier le texte extrait dans le wiki (ouvert à tous sauf aux enfants, comme /api/bookstack côté serveur).
   const enfant = useAuthStore(estEnfant)
   const [publier, setPublier] = useState(false)
+  // La page du wiki déjà publiée pour ce document (lien « publié dans le wiki »).
+  const [pageWiki, setPageWiki] = useState<string | null>(null)
+  useEffect(() => {
+    setPageWiki(null)
+    if (!doc?.id || enfant) return
+    let actuel = true
+    bookstackApi.publication(doc.id).then(p => { if (actuel) setPageWiki(p?.page_url ?? null) }).catch(() => {})
+    return () => { actuel = false }
+  }, [doc?.id, enfant])
   const [partage, setPartage] = useState(false)
   const toast = useToast()
   const { relaunchExtraction, selectDocument } = useDocumentStore()
@@ -291,7 +300,8 @@ export default function FicheDocument({ documentId, onClose, onUseInReport, onOp
   return (
     <div className="flex flex-col h-full bg-white border-l border-gray-200">
       {doc && <PublishBookStackModal isOpen={publier} onClose={() => setPublier(false)}
-        defaultTitle={nomSansExtension(doc.nom)} documentId={doc.id} />}
+        defaultTitle={nomSansExtension(doc.nom)} documentId={doc.id}
+        onPublished={url => setPageWiki(url)} />}
       {partage && doc && <PartagerAvec documentId={doc.id} nom={doc.nom} onFermer={() => setPartage(false)} />}
       {/* En-tête */}
       <div className="flex items-start gap-3 p-4 border-b border-gray-200 shrink-0">
@@ -317,6 +327,12 @@ export default function FicheDocument({ documentId, onClose, onUseInReport, onOp
             {enriching ? <Loader2 size={13} className="animate-spin" /> : <Bot size={13} />}
             {enriching ? 'IA…' : isMedia ? 'Forcer l\'analyse' : 'Relancer l\'IA'}
           </button>
+        )}
+        {doc && !enfant && pageWiki && (
+          <a href={pageWiki} target="_blank" rel="noreferrer" title="Ce document est publié dans le wiki : ouvrir sa page"
+            className="flex items-center gap-1 text-xs px-1.5 py-1 rounded-md text-purple-700 hover:bg-purple-50 shrink-0">
+            <ExternalLink size={12} /> Publié
+          </a>
         )}
         {doc && !enfant && peutPublierAuWiki(doc.statut) && (
           <button type="button" onClick={() => setPublier(true)}

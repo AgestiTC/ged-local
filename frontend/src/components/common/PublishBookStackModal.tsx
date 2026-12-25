@@ -9,11 +9,11 @@
  */
 import { useEffect, useMemo, useState } from 'react'
 import { AlertTriangle, BookOpen, ExternalLink, Send, Sparkles } from 'lucide-react'
-import { bookstackApi, type BookStackTargets } from '../../api'
+import { bookstackApi, type BookStackTargets, type PublicationWiki } from '../../api'
 import { useToast } from './Toast'
 import LoadingSpinner from './LoadingSpinner'
 import Modale from './Modale'
-import { alerteTitre, type VerificationTitre } from '../../utils/wikiTitre'
+import { alerteTitre, CLE_DERNIERE_CIBLE, cibleParDefaut, sansSaPage, type VerificationTitre } from '../../utils/wikiTitre'
 
 interface PublishBookStackModalProps {
   isOpen: boolean
@@ -58,6 +58,10 @@ export default function PublishBookStackModal({
   const [resultUrl, setResultUrl] = useState<string | null>(null)
   // Doublon de titre : vérifié 0,6 s après la dernière frappe ; une réponse tardive d'un ancien titre est ignorée.
   const [verif, setVerif] = useState<VerificationTitre | null>(null)
+  // Document déjà publié : sa page, et le choix « mettre à jour » (par défaut) ou « nouvelle page ».
+  const [publication, setPublication] = useState<PublicationWiki | null>(null)
+  const [nouvellePage, setNouvellePage] = useState(false)
+  const [miseAJour, setMiseAJour] = useState(false)
 
   useEffect(() => { setTitre(defaultTitle) }, [defaultTitle])
 
@@ -65,11 +69,14 @@ export default function PublishBookStackModal({
     if (!isOpen) return
     setResultUrl(null)
     setLoadingTargets(true)
+    setPublication(null)
+    setNouvellePage(false)
+    if (documentId && !markdown) bookstackApi.publication(documentId).then(setPublication).catch(() => {})
     bookstackApi.targets()
       .then(t => setTargets(t))
       .catch(e => toast.error(extractApiError(e)))
       .finally(() => setLoadingTargets(false))
-  }, [isOpen, toast])
+  }, [isOpen, toast, documentId, markdown])
 
   useEffect(() => {
     setVerif(null)
@@ -81,7 +88,8 @@ export default function PublishBookStackModal({
     }, 600)
     return () => { actuel = false; window.clearTimeout(minuteur) }
   }, [titre, isOpen])
-  const alerte = alerteTitre(verif)
+  const majPrevue = Boolean(publication) && !nouvellePage
+  const alerte = alerteTitre(majPrevue ? sansSaPage(verif, publication?.page_id) : verif)
 
   // Options existantes : chapitres rattachés à leur livre.
   const options = useMemo(() => {
@@ -95,6 +103,13 @@ export default function PublishBookStackModal({
     }
     return opts
   }, [targets])
+
+  // Livre par défaut : le dernier emplacement utilisé dans ce navigateur, s'il existe encore.
+  useEffect(() => {
+    if (!isOpen || cible || options.length === 0) return
+    const d = cibleParDefaut(window.localStorage.getItem(CLE_DERNIERE_CIBLE), options)
+    if (d) setCible(d)
+  }, [isOpen, options, cible])
 
   if (!isOpen) return null
 
@@ -149,7 +164,7 @@ export default function PublishBookStackModal({
 
   const handlePublish = async () => {
     if (!titre.trim()) { toast.error('Indiquez un titre.'); return }
-    const target = buildTarget()
+    const target = majPrevue ? {} : buildTarget()
     if (!target) { toast.error('Précisez un emplacement valide (livre/chapitre).'); return }
     // Étagère (optionnelle) : shelf_id existant, ou new_shelf à créer.
     const shelf: Partial<{ shelf_id: number; new_shelf: string }> = {}
@@ -162,10 +177,13 @@ export default function PublishBookStackModal({
         markdown,
         document_id: markdown ? undefined : documentId,
         ...target,
-        ...shelf,
+        ...(majPrevue ? {} : shelf),
+        ...(publication && nouvellePage ? { nouvelle_page: true } : {}),
       })
+      if (cible.startsWith('book:') || cible.startsWith('chapter:')) window.localStorage.setItem(CLE_DERNIERE_CIBLE, cible)
+      setMiseAJour(res.mode === 'mise_a_jour')
       setResultUrl(res.page_url)
-      toast.success('Tuto publié sur le wiki')
+      toast.success(res.mode === 'mise_a_jour' ? 'Page du wiki mise à jour' : 'Tuto publié sur le wiki')
       onPublished?.(res.page_url)
     } catch (e) {
       toast.error(extractApiError(e))
@@ -182,7 +200,7 @@ export default function PublishBookStackModal({
       icone={<BookOpen size={18} className="text-purple-600" />}>
         {resultUrl ? (
           <div className="space-y-4">
-            <p className="text-sm text-gray-600">La page a été créée dans le wiki.</p>
+            <p className="text-sm text-gray-600">{miseAJour ? 'La page a été mise à jour dans le wiki (une révision est gardée).' : 'La page a été créée dans le wiki.'}</p>
             <a
               href={resultUrl} target="_blank" rel="noreferrer"
               className="flex items-center gap-2 text-sm text-purple-700 hover:underline break-all"
@@ -195,6 +213,25 @@ export default function PublishBookStackModal({
           </div>
         ) : (
           <div className="space-y-4">
+            {publication && (
+              <div className="text-xs text-purple-900 bg-purple-50 border border-purple-100 rounded-md px-2 py-1.5 space-y-1" role="note">
+                <p>
+                  Déjà publié dans le wiki :{' '}
+                  <a href={publication.page_url} target="_blank" rel="noreferrer" className="underline underline-offset-2 hover:text-purple-950">
+                    {publication.titre}
+                  </a>
+                  {publication.publie_le ? ` (le ${new Date(publication.publie_le).toLocaleDateString('fr-FR')})` : ''}.
+                </p>
+                <label className="flex items-center gap-1.5">
+                  <input type="radio" name="republier" checked={!nouvellePage} onChange={() => setNouvellePage(false)} />
+                  Mettre à jour cette page (elle reste où elle est)
+                </label>
+                <label className="flex items-center gap-1.5">
+                  <input type="radio" name="republier" checked={nouvellePage} onChange={() => setNouvellePage(true)} />
+                  Créer une nouvelle page
+                </label>
+              </div>
+            )}
             <div>
               <div className="flex items-center justify-between mb-1">
                 <label className="block text-xs text-gray-500">Titre de la page *</label>
@@ -231,6 +268,7 @@ export default function PublishBookStackModal({
               {alerte?.niveau === 'inconnu' && <p className="mt-1 text-[11px] text-gray-400">{alerte.texte}</p>}
             </div>
 
+            {!majPrevue && (<>
             <div>
               <label className="block text-xs text-gray-500 mb-1">Emplacement (livre ou chapitre) *</label>
               {loadingTargets ? (
@@ -308,6 +346,8 @@ export default function PublishBookStackModal({
               </div>
             )}
 
+            </>)}
+
             <p className="text-xs text-gray-400">
               {markdown
                 ? 'Le contenu généré sera publié tel quel (Markdown).'
@@ -323,7 +363,7 @@ export default function PublishBookStackModal({
                 className="flex items-center gap-1.5 px-4 py-2 text-sm bg-purple-600 text-white rounded-lg hover:bg-purple-700 disabled:opacity-50"
               >
                 {publishing ? <LoadingSpinner size={14} /> : <Send size={14} />}
-                {publishing ? 'Publication…' : alerte?.niveau === 'doublon' ? 'Publier quand même' : 'Publier'}
+                {publishing ? 'Publication…' : majPrevue ? 'Mettre à jour' : alerte?.niveau === 'doublon' ? 'Publier quand même' : 'Publier'}
               </button>
             </div>
           </div>

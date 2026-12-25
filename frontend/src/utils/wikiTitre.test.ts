@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { alerteTitre, nomSansExtension, peutPublierAuWiki } from './wikiTitre'
+import { alerteTitre, cibleParDefaut, nomSansExtension, peutPublierAuWiki, sansSaPage } from './wikiTitre'
 
 const page = { id: 7, titre: 'Mon tuto', livre: 'Atelier', url: 'https://wiki.exemple.test/link/7' }
 
@@ -34,5 +34,20 @@ describe('publier depuis une fiche', () => {
     expect(nomSansExtension('Notice four.pdf')).toBe('Notice four')
     expect(nomSansExtension('Archive.tar')).toBe('Archive')
     expect(nomSansExtension('Sans extension')).toBe('Sans extension')
+  })
+})
+
+describe('republier et livre par défaut', () => {
+  it('la page du document n\'est pas son propre doublon', () => {
+    const v = { verifie: true, motif: null, existe: true, pages: [page] }
+    expect(sansSaPage(v, 7)).toEqual({ verifie: true, motif: null, existe: false, pages: [] })
+    expect(sansSaPage(v, 99)?.existe).toBe(true)
+    expect(sansSaPage(v, null)).toBe(v)
+  })
+  it('le dernier emplacement, seulement s\'il existe encore', () => {
+    const options = [{ value: 'book:3' }, { value: 'chapter:9' }]
+    expect(cibleParDefaut('chapter:9', options)).toBe('chapter:9')
+    expect(cibleParDefaut('book:404', options)).toBe('')
+    expect(cibleParDefaut(null, options)).toBe('')
   })
 })

@@ -9,13 +9,17 @@ Publication de tutos sur le wiki BookStack externe.
                               cible existante OU créée à la volée (new_book/new_chapter)
   POST /bookstack/suggest   → propose titre + emplacement (LLM)
   GET  /bookstack/titre-existe?titre=… → pages qui portent déjà ce titre (avertir, jamais bloquer)
+  GET  /bookstack/publication?document_id=… → la page déjà publiée pour ce document (ou null)
+
+Republier un document met à jour SA page (table `publications_wiki`) au lieu d'en créer une seconde,
+sauf `nouvelle_page` ; une page supprimée dans le wiki depuis est recréée.
 
 Pré-requis : BookStack configuré (URL + jeton) via /api/system/config.
 """
 
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -47,13 +51,15 @@ class PublishRequest(BaseModel):
     new_chapter: str | None = Field(default=None, max_length=255, description="Nom d'un chapitre à créer")
     shelf_id: int | None = Field(default=None, description="Étagère existante où ranger le livre (optionnel)")
     new_shelf: str | None = Field(default=None, max_length=255, description="Nom d'une étagère à créer (optionnel)")
+    nouvelle_page: bool = Field(default=False, description="Document déjà publié : créer une seconde page plutôt que mettre à jour la sienne")
 
     @model_validator(mode="after")
     def _check(self) -> "PublishRequest":
         if not self.markdown and not self.document_id:
             raise ValueError("Fournir 'markdown' ou 'document_id'.")
         has_target = any([self.book_id, self.chapter_id, self.new_book, self.new_chapter])
-        if not has_target:
+        # Un document déjà publié peut se republier sans cible (sa page reste où elle est) : vérifié dans la route.
+        if not has_target and not self.document_id:
             raise ValueError("Fournir une cible : 'book_id', 'chapter_id', 'new_book' ou 'new_chapter'.")
         # Un nouveau chapitre exige un livre parent (existant ou à créer).
         if self.new_chapter and not (self.book_id or self.new_book):
@@ -129,18 +135,73 @@ async def _resolve_markdown(markdown: str | None, document_id: str | None, db: A
     return doc.texte_extrait
 
 
+async def _publication(db: AsyncSession, document_id: str | None):
+    """La publication déjà enregistrée pour ce document, ou None (document_id absent ou illisible)."""
+    from models.publication_wiki import PublicationWiki
+    try:
+        doc_id = uuid.UUID(document_id) if document_id else None
+    except ValueError:
+        return None
+    if doc_id is None:
+        return None
+    return (await db.execute(select(PublicationWiki).where(PublicationWiki.document_id == doc_id))).scalar_one_or_none()
+
+
+async def _retenir(db: AsyncSession, request: Request, document_id: str, page: dict, url: str, titre: str, deja) -> None:
+    """Garde la page publiée pour ce document (une ligne par document : la plus récente)."""
+    from models.publication_wiki import PublicationWiki
+    qui = getattr(getattr(request.state, "utilisateur", None), "identifiant", None)
+    ligne = deja or PublicationWiki(document_id=uuid.UUID(document_id))
+    ligne.page_id, ligne.page_url, ligne.titre, ligne.publie_par = page["id"], url, titre, qui
+    if deja is None:
+        db.add(ligne)
+    await db.commit()
+
+
+@router.get("/bookstack/publication", tags=["BookStack"])
+async def publication_du_document(document_id: str = Query(...), db: AsyncSession = Depends(get_db)) -> dict:
+    """La page du wiki déjà publiée pour ce document, ou `null` : la fenêtre propose alors de la mettre à jour."""
+    p = await _publication(db, document_id)
+    if p is None:
+        return {"publication": None}
+    return {"publication": {"page_id": p.page_id, "page_url": p.page_url, "titre": p.titre,
+                            "publie_le": p.updated_at.isoformat() if p.updated_at else None,
+                            "publie_par": p.publie_par}}
+
+
 @router.post("/bookstack/publish", tags=["BookStack"])
-async def publish(body: PublishRequest, db: AsyncSession = Depends(get_db)) -> dict:
+async def publish(body: PublishRequest, request: Request, db: AsyncSession = Depends(get_db)) -> dict:
     """
-    Crée une page (tuto) dans le wiki BookStack.
+    Crée une page (tuto) dans le wiki BookStack — ou, pour un document déjà publié, MET À JOUR sa page
+    (révision côté BookStack, la page reste où elle est), sauf `nouvelle_page`.
     Résout la cible (création à la volée d'un livre/chapitre si demandé, idempotente),
-    puis renvoie l'identifiant et l'URL de la page créée.
+    puis renvoie l'identifiant et l'URL de la page.
     """
     service = BookStackService()
     if not service.configured:
         raise HTTPException(status_code=400, detail="BookStack non configuré (URL ou jeton manquant).")
 
     markdown = await _resolve_markdown(body.markdown, body.document_id, db)
+
+    deja = None if body.markdown else await _publication(db, body.document_id)
+    if deja is not None and not body.nouvelle_page:
+        try:
+            encore = await service.page_existe(deja.page_id)
+        except Exception as exc:  # noqa: BLE001
+            raise HTTPException(status_code=502, detail=f"BookStack injoignable : {motif(exc)}")
+        if encore:
+            try:
+                page = await service.update_page(deja.page_id, markdown or "", name=body.titre)
+            except Exception as exc:  # noqa: BLE001
+                log.error("Échec mise à jour BookStack", erreur=str(exc))
+                raise HTTPException(status_code=502, detail=f"Erreur BookStack : {exc}")
+            url = service.page_url(page)
+            await _retenir(db, request, body.document_id, page, url, body.titre, deja)
+            return {"success": True, "page_id": page.get("id"), "page_url": url, "titre": body.titre,
+                    "shelf_id": None, "mode": "mise_a_jour"}
+        log.info("Page du wiki supprimée depuis la publication : nouvelle page", page_id=deja.page_id)
+    if not any([body.book_id, body.chapter_id, body.new_book, body.new_chapter]):
+        raise HTTPException(status_code=422, detail="Précisez un emplacement : livre ou chapitre.")
 
     # Résolution de la cible : création à la volée (idempotente) puis page.
     try:
@@ -179,12 +240,15 @@ async def publish(body: PublishRequest, db: AsyncSession = Depends(get_db)) -> d
     except Exception as exc:  # noqa: BLE001
         log.warning("Rattachement à l'étagère échoué (page publiée quand même)", erreur=str(exc))
 
+    if body.document_id and not body.markdown:
+        await _retenir(db, request, body.document_id, page, service.page_url(page), body.titre, deja)
     return {
         "success": True,
         "page_id": page.get("id"),
         "page_url": service.page_url(page),
         "titre": body.titre,
         "shelf_id": etagere_url,
+        "mode": "creee",
     }
 
 
