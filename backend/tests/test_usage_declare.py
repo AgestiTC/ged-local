@@ -24,6 +24,7 @@ ATTENDUS = [
     ("services.dossier_import", "parser_ressources", "analyse", True),
     ("services.dossier_resume", "resumer_ressource", "resume", True),
     ("services.fiches_candidats", "rediger_fiche", "analyse", True),
+    ("services.rag_reponse", "repondre", "rag_applis", True),
     ("services.grille_analyse", "evaluer_critere", "analyse", True),
     ("services.grille_apprise", "apprendre", "analyse", True),
     ("services.idees_evolution", "generer_bilan", "rapport", True),

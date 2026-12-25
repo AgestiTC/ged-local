@@ -4,6 +4,7 @@
 > ([plan-prompts-et-rag-apprenant.md](plan-prompts-et-rag-apprenant.md) §7.4). Format prêt pour
 > **Étape 1 FAITE le 25/12/2026 (v1.394.0)** : table `jetons_perimetre`, `services/rag_perimetre.py`, `services/rag_extraits.py`, `routers/rag.py`, routes admin du périmètre, règle `LECTURE_PAR_POST`.
 > **Étape 2 FAITE le 25/12/2026 (v1.395.0)** : volet « Périmètre GED » dans Paramètres › Utilisateurs › Jetons (`PerimetreJeton.tsx`), `GET /api/rag/perimetre`, `GET /api/auth/perimetre-ged/choix`, compte de documents visibles.
+> **Étape 3 FAITE le 25/12/2026 (v1.396.0)** : `POST /api/rag/question` (réponse ancrée, IA locale, usage `rag_applis`, prompt `rag.applis.reponse`, jamais GECO), `services/rag_reponse.py`, journal origine `rag_applis` route `question`.
 > `/ecc:plan-orchestrate`. **Un déploiement par étape.** Le client côté NetSight MATO est l'affaire de la
 > session netsight-mato (dépôt `AgestiTC/NetSight`) ; NetSight-GECO est exclu.
 
@@ -153,5 +154,5 @@ façon de s'y brancher est écrite une fois.
 
 - [x] Étape 1 — socle + `/rag/passages` *(25/12/2026, v1.394.0)*
 - [x] Étape 2 — écran Paramètres + `/rag/perimetre` *(25/12/2026, v1.395.0)*
-- [ ] Étape 3 — `/rag/question`
+- [x] Étape 3 — `/rag/question` *(25/12/2026, v1.396.0)*
 - [ ] Étape 4 — journaux, aide, banc, contrat remis à NetSight MATO

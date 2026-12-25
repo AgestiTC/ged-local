@@ -268,6 +268,7 @@ export default function ServicesModelesIA({ ctx, nav }: { ctx: ParametresCtx; na
             { key: 'embeddings', label: 'Recherche sémantique (embeddings)', reco: r.embeddings?.name },
             { key: 'vision', label: 'Vision / OCR de secours', reco: r.vision?.name },
             { key: 'resume_modele', label: 'Résumé de modèle (catalogue HF)', reco: r.rapide?.name },
+            { key: 'rag_applis', label: 'Questions des autres applis (RAG, local seulement)', reco: r.rapide?.name },
           ]
           return (
             <div className="border-t border-gray-100 pt-3 mt-1">
