@@ -1637,10 +1637,13 @@ export const chatApi = {
 
 // ─── Présentations (diaporama IA) ─────────────────────────────────────────────
 
-export interface Slide { titre: string; points: string[] }
+export interface Slide { titre: string; points: string[]; document_id?: string | null }
+// Document source d'une présentation ; « illustrable » = PDF (1re page) ou photo
+export interface DocumentPresentation { id: string; nom: string; extension: string; illustrable: boolean }
 export interface Presentation {
   id: string; titre: string; theme?: string | null
   slides: Slide[]; modele_utilise?: string | null; created_at?: string
+  documents?: DocumentPresentation[]
 }
 
 export const presentationsApi = {
@@ -1658,6 +1661,12 @@ export const presentationsApi = {
   pptxUrl: (id: string) => {
     const base = import.meta.env.VITE_API_URL ?? ''
     return `${base}/api/presentations/${id}/pptx`
+  },
+
+  // PNG d'un document source (rendu côté serveur, mis en cache) : visionneuse et éditeur
+  illustrationUrl: (id: string, documentId: string) => {
+    const base = import.meta.env.VITE_API_URL ?? ''
+    return `${base}/api/presentations/${id}/illustrations/${documentId}`
   },
 }
 

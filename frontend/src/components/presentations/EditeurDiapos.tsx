@@ -1,10 +1,11 @@
 /**
  * EditeurDiapos — panneau d'édition d'une présentation, dans la visionneuse
  * =========================================================================
- * Titre, thème, puis chaque diapo : titre, points (une ligne par puce), monter / descendre /
- * supprimer, ajouter. « Enregistrer » envoie la liste complète au serveur (PUT), qui nettoie les
- * textes comme ceux de l'IA ; le PPTX téléchargé ensuite reflète cet état. Fermer avec des
- * changements non enregistrés demande confirmation (jamais `window.confirm`).
+ * Titre, thème, puis chaque diapo : titre, points (une ligne par puce), illustration (un des
+ * documents sources : 1re page d'un PDF ou photo), monter / descendre / supprimer, ajouter.
+ * « Enregistrer » envoie la liste complète au serveur (PUT), qui nettoie les textes comme ceux de
+ * l'IA ; le PPTX téléchargé ensuite reflète cet état. Fermer avec des changements non enregistrés
+ * demande confirmation (jamais `window.confirm`).
  */
 import { useState } from 'react'
 import { ArrowDown, ArrowUp, Loader2, Plus, Save, Trash2, X } from 'lucide-react'
@@ -28,9 +29,10 @@ export default function EditeurDiapos({ presentation, onEnregistre, onFermer }: 
   const [diapos, setDiapos] = useState<DiapoBrouillon[]>(() => brouillonDepuis(presentation.slides))
   const [modifie, setModifie] = useState(false)
   const [enCours, setEnCours] = useState(false)
+  const illustrables = (presentation.documents ?? []).filter(d => d.illustrable)
 
   const maj = (suivantes: DiapoBrouillon[]) => { setDiapos(suivantes); setModifie(true) }
-  const retoucher = (i: number, champ: keyof DiapoBrouillon, valeur: string) =>
+  const retoucher = <K extends keyof DiapoBrouillon>(i: number, champ: K, valeur: DiapoBrouillon[K]) =>
     maj(diapos.map((d, j) => (j === i ? { ...d, [champ]: valeur } : d)))
 
   const fermer = async () => {
@@ -98,6 +100,20 @@ export default function EditeurDiapos({ presentation, onEnregistre, onFermer }: 
               </div>
               <textarea className={`${champ} min-h-[5rem]`} value={d.texte} aria-label={`Points de la diapo ${i + 1}`}
                 placeholder="Un point par ligne" onChange={e => retoucher(i, 'texte', e.target.value)} />
+              {illustrables.length > 0 && (
+                <div className="flex items-center gap-2">
+                  <select className={`${champ} flex-1`} value={d.document_id ?? ''}
+                    aria-label={`Illustration de la diapo ${i + 1}`}
+                    onChange={e => retoucher(i, 'document_id', e.target.value || null)}>
+                    <option value="">Sans image</option>
+                    {illustrables.map(doc => <option key={doc.id} value={doc.id}>{doc.nom}</option>)}
+                  </select>
+                  {d.document_id && (
+                    <img src={presentationsApi.illustrationUrl(presentation.id, d.document_id)} alt=""
+                      className="h-14 w-20 object-contain rounded border border-gray-200 bg-gray-50" />
+                  )}
+                </div>
+              )}
             </li>
           ))}
         </ol>

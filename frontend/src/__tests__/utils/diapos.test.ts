@@ -11,10 +11,11 @@ describe('points ↔ texte', () => {
     expect(pointsDepuisTexte(' - Un \n\n• Deux\r\n*  Trois\n   ')).toEqual(['Un', 'Deux', 'Trois'])
   })
   it('aller-retour API → brouillon → API', () => {
-    const slides = [{ titre: 'A', points: ['x', 'y'] }, { titre: 'B', points: [] }]
+    const slides = [{ titre: 'A', points: ['x', 'y'], document_id: 'doc-1' }, { titre: 'B', points: [], document_id: null }]
     const brouillon = brouillonDepuis(slides)
-    expect(brouillon).toEqual([{ titre: 'A', texte: 'x\ny' }, { titre: 'B', texte: '' }])
+    expect(brouillon).toEqual([{ titre: 'A', texte: 'x\ny', document_id: 'doc-1' }, { titre: 'B', texte: '', document_id: null }])
     expect(diaposDepuisBrouillon(brouillon)).toEqual(slides)
+    expect(brouillonDepuis([{ titre: 'C', points: [] }])[0].document_id).toBeNull()   // diapo d'avant les images
   })
 })
 
