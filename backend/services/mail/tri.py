@@ -293,10 +293,13 @@ async def exemples_de(db, utilisateur_id) -> list:
                                   .order_by(MailTriExemple.created_at.desc()).limit(EXEMPLES_MAX))).scalars().all())
 
 
-async def corriger(db, utilisateur_id, m, *, categorie: str | None, statut: str | None) -> None:
+async def corriger(db, utilisateur_id, m, *, categorie: str | None, statut: str | None,
+                   exemple: bool = True) -> None:
     """
     La personne corrige le tri de `m` (catégorie et/ou statut). Le tri est FIGÉ (`categorie_par =
     "utilisateur"`) et la correction est gardée en exemple (bornée à EXEMPLES_GARDES par personne).
+    `exemple=False` : le MEMBRE d'une boîte commune corrige le message sans nourrir d'exemples — l'IA de
+    la boîte n'apprend que de son propriétaire (plan-boite-commune, conséquence 2).
     """
     from sqlalchemy import delete, select
 
@@ -306,6 +309,8 @@ async def corriger(db, utilisateur_id, m, *, categorie: str | None, statut: str 
         m.categorie = categorie
     m.categorie_par, m.tri_raison = "utilisateur", "choisi par vous"
     m.statut_propose = None
+    if not exemple:
+        return
     db.add(MailTriExemple(utilisateur_id=utilisateur_id, expediteur=m.expediteur, objet=(m.objet or "")[:300],
                           propose=propose, choisi={"categorie": m.categorie, "statut": statut}))
     await db.flush()

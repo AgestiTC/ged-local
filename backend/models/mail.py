@@ -65,6 +65,25 @@ class MailCompte(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class MailCompteAcces(Base):
+    """Boîte COMMUNE (plan-boite-commune, C-1) : une personne à qui le propriétaire a ouvert sa boîte, et
+    jusqu'où — `lecture` < `traitement` < `envoi`, chaque droit contenant le précédent. Le propriétaire n'a
+    pas de ligne ici : il a tous les droits, et lui seul règle la boîte et ses membres."""
+
+    __tablename__ = "mail_compte_acces"
+    __table_args__ = (UniqueConstraint("compte_id", "utilisateur_id", name="uq_mail_compte_acces"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    compte_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("mail_comptes.id", ondelete="CASCADE"), nullable=False, index=True)
+    utilisateur_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("utilisateurs.id", ondelete="CASCADE"), nullable=False, index=True)
+    droit: Mapped[str] = mapped_column(Text, nullable=False, default="lecture")   # lecture | traitement | envoi
+    ajoute_par: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("utilisateurs.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 class MailMessage(Base):
     """En-tête d'un mail relevé (étape 14) : ce qu'il faut pour lister, compter et trier — PAS le corps
     (chargé à la demande, étape 15). Un mail sorti de la fenêtre de relève est retiré du cache."""

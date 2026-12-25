@@ -261,8 +261,9 @@ async def liens_par_uid(db, utilisateur_id, quoi: str, uids) -> dict[str, dict]:
     return {r.uid: lien_dict(r) for r in rows}
 
 
-async def liens_par_mail(db, mail_ids) -> dict[str, list[str]]:
-    """{mail_id: ["rdv", "tache"]} pour les mails de la liste : la puce « 📅 / ✓ » dans Mes mails."""
+async def liens_par_mail(db, mail_ids, utilisateur_id=None) -> dict[str, list[str]]:
+    """{mail_id: ["rdv", "tache"]} pour les mails de la liste : la puce « 📅 / ✓ » dans Mes mails. Avec
+    `utilisateur_id`, seulement SES liens : dans une boîte commune, chacun ne voit que ses RDV et ses tâches."""
     from sqlalchemy import select
 
     from models.mail import MailLien
@@ -270,7 +271,10 @@ async def liens_par_mail(db, mail_ids) -> dict[str, list[str]]:
     if not ids:
         return {}
     out: dict[str, list[str]] = {}
-    for mid, quoi in (await db.execute(select(MailLien.mail_id, MailLien.quoi).where(MailLien.mail_id.in_(ids)))).all():
+    req = select(MailLien.mail_id, MailLien.quoi).where(MailLien.mail_id.in_(ids))
+    if utilisateur_id is not None:
+        req = req.where(MailLien.utilisateur_id == utilisateur_id)
+    for mid, quoi in (await db.execute(req)).all():
         liste = out.setdefault(str(mid), [])
         if quoi not in liste:
             liste.append(quoi)

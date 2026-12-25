@@ -16,6 +16,7 @@ import { useToast } from '../common/Toast'
 import { useAuthStore } from '../../stores/authStore'
 import { estAdmin } from '../../utils/acces'
 import { confirmerTexte } from '../common/Confirmation'
+import PartageBoite from './PartageBoite'
 
 type Form = {
   fournisseur: string; libelle: string; adresse: string
@@ -109,8 +110,8 @@ export default function BoitesMail() {
     <div className="flex flex-col gap-3 text-sm">
       <p className="text-xs text-gray-500 leading-relaxed">
         Matothèque lit les nouveaux mails (extrait, 7 jours), les trie par l'IA et pose la catégorie.
-        Les mails restent dans votre boîte ; rien n'est envoyé sans votre action. Vos boîtes ne sont
-        visibles que par vous.
+        Les mails restent dans votre boîte ; rien n'est envoyé sans votre action. Une boîte n'est
+        visible que par vous, sauf si vous la partagez (« Partager cette boîte »).
       </p>
 
       {comptes.map(c => (
@@ -158,6 +159,7 @@ export default function BoitesMail() {
               </p>}
           <SignatureBoite compte={c} onEnregistre={charger} />
           <TraitementAutoBoite compte={c} onEnregistre={charger} />
+          <PartageBoite compteId={c.id} libelle={c.libelle} />
         </div>
       ))}
 

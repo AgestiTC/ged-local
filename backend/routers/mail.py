@@ -311,14 +311,15 @@ async def lister_messages(compte_id: str | None = None, statut: str | None = Non
     if categorie and categorie != "sans" and categorie not in _tri.CATEGORIES:
         raise HTTPException(422, "Catégorie inconnue")
     limite = max(1, min(limite, 500))
-    mes = select(MailCompte.id).where(MailCompte.utilisateur_id == qui.id)
+    from services.mail import proprietaire as _proprietaire
+    mes = _proprietaire.boites_accessibles(qui.id)   # mes boîtes et les boîtes communes ouvertes à moi
     req = select(MailMessage).where(MailMessage.compte_id.in_(mes))
     if compte_id:
-        req = req.where(MailMessage.compte_id == (await _la_mienne(db, compte_id, qui)).id)
+        req = req.where(MailMessage.compte_id == (await _la_mienne(db, compte_id, qui, droit="lecture")).id)
     par_dossier = None
     if dossier:
         from services.mail import dossiers as _dossiers
-        d = await _dossiers.dossier_a_moi(db, dossier, qui.id)
+        d = await _dossiers.dossier_a_moi(db, dossier, qui.id, droit="lecture")
         if d is None:
             raise HTTPException(404, "Dossier introuvable")
         req = req.where(MailMessage.compte_id == d.compte_id, MailMessage.dossier == _dossiers.nom_cache(d))
@@ -331,7 +332,7 @@ async def lister_messages(compte_id: str | None = None, statut: str | None = Non
     noms = await _noms(db, {m.statut_par for m in rows})
     # D5c / D6c : les RDV et tâches déjà créés depuis ces mails (puce dans la liste).
     from services.mail import depuis_mail
-    liens = await depuis_mail.liens_par_mail(db, [m.id for m in rows])
+    liens = await depuis_mail.liens_par_mail(db, [m.id for m in rows], qui.id)
     # Traitement automatique (étape 1) : la suite prévue de chaque mail, montrée avec sa raison.
     from services.mail import traitement as _traitement
     suites = await _traitement.suites_par_mail(db, [m.id for m in rows])
@@ -349,11 +350,14 @@ async def tableau(compte_id: str | None = None, sans_lettres: bool = False, db: 
     """En-tête de « Mes mails » : les boîtes (état de la relève) et les compteurs des tuiles."""
     from sqlalchemy import case, func as _func
     from models.mail import MailMessage
-    boites = (await db.execute(select(MailCompte).where(MailCompte.utilisateur_id == qui.id)
+    from services.mail import membres as _membres, proprietaire as _proprietaire
+    boites = (await db.execute(select(MailCompte).where(MailCompte.id.in_(_proprietaire.boites_accessibles(qui.id)))
                                .order_by(MailCompte.created_at))).scalars().all()
+    droits = await _proprietaire.droits_par_boite(db, qui, list(boites))
+    proprietaires = await _membres.noms_proprietaires(db, [c for c in boites if c.utilisateur_id != qui.id])
     ids = [c.id for c in boites]
     if compte_id:
-        ids = [(await _la_mienne(db, compte_id, qui)).id]
+        ids = [(await _la_mienne(db, compte_id, qui, droit="lecture")).id]
     # « À traiter » / « À répondre » comptent le statut affiché (posé, sinon proposé — M4) ; « Proposés »
     # = proposés et pas encore confirmés ; « a_trier » = mails que l'IA locale n'a pas encore vus.
     # M6 : les tuiles suivent la vue affichée (lettres d'info masquées ou non) ; les puces de catégories
@@ -408,7 +412,9 @@ async def tableau(compte_id: str | None = None, sans_lettres: bool = False, db: 
     return {
         "boites": [{"id": str(c.id), "libelle": c.libelle, "adresse": c.adresse, "fournisseur": c.fournisseur,
                     "fenetre_jours": c.fenetre_jours, "erreur": c.erreur,
-                    "derniere_releve": c.derniere_releve.isoformat() if c.derniere_releve else None}
+                    "derniere_releve": c.derniere_releve.isoformat() if c.derniere_releve else None,
+                    # Boîte commune : mon droit (`proprietaire` | lecture | traitement | envoi) et à qui elle est.
+                    "droit": droits.get(c.id), "proprietaire": proprietaires.get(c.id)}
                    for c in boites],
         "compteurs": compteurs,
         "categories": categories,
@@ -435,7 +441,7 @@ async def marquer_lus(body: LotIn, db: AsyncSession = Depends(get_db), qui=Depen
     from services.mail import oauth_microsoft as msoauth
     par_boite: dict = {}
     for mid in body.ids[:500]:
-        m, c = await _message_a_moi(db, mid, qui)
+        m, c = await _message_a_moi(db, mid, qui, droit="traitement")
         par_boite.setdefault(c.id, (c, []))[1].append(m)
     marques, erreurs = 0, []
     for c, messages in par_boite.values():
@@ -456,7 +462,7 @@ async def statut_lot(body: LotIn, db: AsyncSession = Depends(get_db), qui=Depend
     maintenant = datetime.now(timezone.utc)
     n = 0
     for mid in body.ids[:500]:
-        m, _c = await _message_a_moi(db, mid, qui)
+        m, _c = await _message_a_moi(db, mid, qui, droit="traitement")
         m.statut = body.statut
         m.statut_par = qui.id if body.statut else None
         m.statut_le = maintenant if body.statut else None
@@ -470,7 +476,7 @@ async def lire_message(mid: str, db: AsyncSession = Depends(get_db), qui=Depends
     """Lecture sécurisée (étape 15) : corps relu sur la boîte, HTML isolé, pièces jointes listées."""
     from services.mail import lecture
     from services.mail import oauth_microsoft as msoauth
-    m, c = await _message_a_moi(db, mid, qui)
+    m, c = await _message_a_moi(db, mid, qui, droit="lecture")
     try:
         contenu = await lecture.lire(db, c, m)
     except (lecture.ErreurLecture, connexion.ErreurConnexion, msoauth.ErreurOAuth) as e:
@@ -494,9 +500,9 @@ async def poser_statut(mid: str, body: StatutIn, db: AsyncSession = Depends(get_
     from services.mail import tri
     if body.statut is not None and body.statut not in STATUTS:
         raise HTTPException(422, "Statut inconnu")
-    m, _c = await _message_a_moi(db, mid, qui)
+    m, c = await _message_a_moi(db, mid, qui, droit="traitement")
     if tri.est_correction_statut(m, body.statut):
-        await tri.corriger(db, qui.id, m, categorie=None, statut=body.statut)
+        await tri.corriger(db, qui.id, m, categorie=None, statut=body.statut, exemple=c.utilisateur_id == qui.id)
     m.statut = body.statut
     m.statut_par = qui.id if body.statut else None
     m.statut_le = datetime.now(timezone.utc) if body.statut else None
@@ -516,8 +522,8 @@ async def poser_categorie(mid: str, body: CategorieIn, db: AsyncSession = Depend
     from services.mail import tri
     if body.categorie not in tri.CATEGORIES:
         raise HTTPException(422, "Catégorie inconnue")
-    m, _c = await _message_a_moi(db, mid, qui)
-    await tri.corriger(db, qui.id, m, categorie=body.categorie, statut=m.statut)
+    m, c = await _message_a_moi(db, mid, qui, droit="traitement")
+    await tri.corriger(db, qui.id, m, categorie=body.categorie, statut=m.statut, exemple=c.utilisateur_id == qui.id)
     await db.commit()
     return _message_dict(m, await _noms(db, {m.statut_par}))
 
@@ -665,11 +671,19 @@ async def juger_indesirable(mid: str, body: IndesirableIn, db: AsyncSession = De
     from models.mail import MailListeExpediteur, MailMessage
     from services.mail import indesirables
     from services.mail.releve import listes_de
-    m, _c = await _message_a_moi(db, mid, qui)
+    m, c = await _message_a_moi(db, mid, qui, droit="traitement")
     motif = indesirables.normaliser_motif(m.expediteur)
     if motif is None:
         raise HTTPException(422, "Ce mail n'a pas d'adresse d'expéditeur lisible.")
     liste = indesirables.NOIRE if body.indesirable else indesirables.BLANCHE
+    if c.utilisateur_id != qui.id:
+        # Membre d'une boîte commune : le verdict est posé sur CE mail ; les listes d'expéditeurs, que la
+        # relève applique, restent celles du propriétaire (plan-boite-commune, conséquence 2).
+        m.indesirable, m.indesirable_par = body.indesirable, "utilisateur"
+        m.indesirable_raison = ("marqué « indésirable » par un membre de la boîte" if body.indesirable
+                                else "marqué « pas indésirable » par un membre de la boîte")
+        await db.commit()
+        return {"liste": None, "motif": motif, "rejuges": 0}
     existant = (await db.execute(select(MailListeExpediteur).where(
         MailListeExpediteur.utilisateur_id == qui.id, MailListeExpediteur.motif == motif))).scalar_one_or_none()
     if existant:

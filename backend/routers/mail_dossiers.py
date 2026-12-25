@@ -51,7 +51,8 @@ class DeplacerIn(BaseModel):
 
 
 async def _mes_boites(db: AsyncSession, qui, compte_id: str | None) -> list:
-    req = select(MailCompte).where(MailCompte.utilisateur_id == qui.id).order_by(MailCompte.created_at)
+    from services.mail import proprietaire   # mes boîtes et les boîtes communes ouvertes à moi (lecture)
+    req = select(MailCompte).where(MailCompte.id.in_(proprietaire.boites_accessibles(qui.id))).order_by(MailCompte.created_at)
     if compte_id:
         req = req.where(MailCompte.id == compte_id)
     boites = (await db.execute(req)).scalars().all()
@@ -140,7 +141,7 @@ async def deplacer_messages(body: DeplacerIn, db: AsyncSession = Depends(get_db)
                             qui=Depends(exiger_utilisateur)) -> dict:
     """Déplace les mails `ids` (d'UNE de mes boîtes) vers le dossier `dossier_id`, sur le serveur. Journalisé et
     annulable (`POST /api/mail/actions/{id}/annuler`). Le dossier cible devient suivi."""
-    cible = await dossiers.dossier_a_moi(db, body.dossier_id, qui.id)
+    cible = await dossiers.dossier_a_moi(db, body.dossier_id, qui.id, droit="traitement")
     if cible is None:
         raise HTTPException(404, "Dossier introuvable")
     compte = await db.get(MailCompte, cible.compte_id)

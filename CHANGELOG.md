@@ -6,6 +6,32 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.401.0] — 2026-12-25 — Boîte mail commune : ouvrir sa boîte à une autre personne du foyer
+
+### Ajouté
+- **Partager une boîte** (*Mes boîtes* ou *Paramètres*, carte de la boîte › « Partager cette boîte ») : le
+  propriétaire ajoute un adulte du foyer avec un droit — **lecture**, **traitement** ou **envoi**, chaque droit
+  contenant le précédent — le change ou retire l'accès (table `mail_compte_acces`).
+- **Chez le membre**, la boîte apparaît dans « Mes mails » avec les siennes, marquée « boîte de … » et son droit ;
+  elle compte dans le ✉ de l'en-tête. Lecture : liste, dossiers, lecture d'un mail. Traitement : lu, statut,
+  catégorie, indésirable, déplacement, corbeille et restauration. Envoi : répondre, transférer, nouveau mail.
+- **« Traité · par qui »** : le statut posé par l'un est vu par l'autre, avec son nom.
+
+### Règles assumées
+- Seul le propriétaire règle la boîte, gère ses membres, range les pièces jointes et archive dans la GED (elles
+  vont dans SON périmètre de documents), efface définitivement et se désinscrit d'une lettre.
+- Le tri automatique tourne une fois par boîte, avec les réglages du propriétaire. Un membre qui corrige une
+  catégorie ou signale un indésirable change le message, pas les listes ni les exemples du propriétaire.
+- « Lu » est commun (il est écrit sur le serveur de messagerie). Les puces « rendez-vous » et « tâche » d'un mail
+  restent personnelles. Une réponse part au nom de la personne connectée, avec la signature de la boîte.
+- Une action hors de son droit est refusée avec le motif (403) ; les boutons ne sont pas encore masqués.
+
+### Étapes applicatives
+- Le propriétaire ouvre sa boîte : *Mes boîtes* › « Partager cette boîte » › choisir la personne et le droit.
+- Ne pas reconnecter la même boîte dans le compte de l'autre personne : elle serait relevée et triée deux fois.
+
+Plan : [docs/plan-boite-commune.md](docs/plan-boite-commune.md).
+
 ## [v1.400.0] — 2026-12-25 — Agenda : choisir dans quel agenda poser un rendez-vous
 
 ### Ajouté

@@ -65,7 +65,7 @@ def _boite(c, personne: str) -> dict:
 @router.get("/mail/messages/{mid}/reponse", tags=["Mails"])
 async def preparer(mid: str, mode: str = Query("repondre", pattern=_MODE_REPONSE), db: AsyncSession = Depends(get_db),
                    qui=Depends(exiger_utilisateur)) -> dict:
-    m, c = await _message_a_moi(db, mid, qui)
+    m, c = await _message_a_moi(db, mid, qui, droit="envoi")
     brut = await _brut(db, c, m)
     entetes = reponse.lire_entetes(brut)
     personne = await _personne(db, qui)
@@ -90,7 +90,7 @@ class RedigerIn(BaseModel):
 async def rediger(mid: str, body: RedigerIn | None = None, db: AsyncSession = Depends(get_db),
                   qui=Depends(exiger_utilisateur)) -> dict:
     """« ✨ Rédiger » : l'IA LOCALE propose le texte. Rien n'est écrit dans la boîte, rien n'est envoyé."""
-    m, c = await _message_a_moi(db, mid, qui)
+    m, c = await _message_a_moi(db, mid, qui, droit="envoi")
     entetes = await _original(db, c, m)
     personne = await _personne(db, qui)
     try:
@@ -135,7 +135,7 @@ async def _du_message(db, qui, mid: str, mode: str, a: str, cc: str, objet: str,
                       fichiers: list[UploadFile] | None):
     if mode not in ("repondre", "tous", "transferer"):
         raise HTTPException(422, "Mode inconnu")
-    m, c = await _message_a_moi(db, mid, qui)
+    m, c = await _message_a_moi(db, mid, qui, droit="envoi")
     ajoutees = await _fichiers(fichiers)
     brut = await _brut(db, c, m)
     entetes = reponse.lire_entetes(brut)
@@ -212,13 +212,13 @@ async def envoyer(mid: str, a: str = Form(..., min_length=3, max_length=2000), c
 
 @router.get("/mail/comptes/{cid}/nouveau", tags=["Mails"])
 async def preparer_nouveau(cid: str, db: AsyncSession = Depends(get_db), qui=Depends(exiger_utilisateur)) -> dict:
-    c = await _la_mienne(db, cid, qui)
+    c = await _la_mienne(db, cid, qui, droit="envoi")
     return {"mode": "nouveau", "a": "", "cc": "", "objet": "", "pieces_origine": [],
             **_boite(c, await _personne(db, qui))}
 
 
 async def _nouveau(db, qui, cid: str, a: str, cc: str, objet: str, texte: str, fichiers):
-    c = await _la_mienne(db, cid, qui)
+    c = await _la_mienne(db, cid, qui, droit="envoi")
     pieces = await _fichiers(fichiers)
     msg, tous = await _composer(db, qui, c, mode="nouveau", a=a, cc=cc, objet=objet, texte=texte, pieces=pieces,
                                 entetes={})

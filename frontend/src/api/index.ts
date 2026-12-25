@@ -3637,7 +3637,21 @@ export interface MailCompteInput {
   fenetre_jours?: number; etiquette_imap?: boolean
 }
 
+/** Droit d'un membre sur une boîte commune : chaque droit contient le précédent. */
+export type DroitBoite = 'lecture' | 'traitement' | 'envoi'
+export interface MembresBoite {
+  membres: { utilisateur_id: string; nom: string; droit: DroitBoite }[]
+  /** Adultes du foyer à qui la boîte peut encore être ouverte. */
+  candidats: { id: string; nom: string }[]
+}
+
 export const mailApi = {
+  /** Boîte commune (propriétaire seul) : qui a accès à ma boîte, et qui je peux ajouter. */
+  membres: (id: string) => apiClient.get<MembresBoite>(`/mail/comptes/${id}/membres`).then(r => r.data),
+  definirMembre: (id: string, utilisateurId: string, droit: DroitBoite) =>
+    apiClient.put<MembresBoite>(`/mail/comptes/${id}/membres/${utilisateurId}`, { droit }).then(r => r.data),
+  retirerMembre: (id: string, utilisateurId: string) =>
+    apiClient.delete<MembresBoite>(`/mail/comptes/${id}/membres/${utilisateurId}`).then(r => r.data),
   fournisseurs: () => apiClient.get<{ fournisseurs: FournisseurMail[] }>('/mail/fournisseurs').then(r => r.data.fournisseurs),
   comptes: () => apiClient.get<{ comptes: MailCompte[] }>('/mail/comptes').then(r => r.data.comptes),
   /** Teste IMAP (+ SMTP) puis enregistre ; un échec n'enregistre rien (422 avec le motif). */
@@ -4083,7 +4097,9 @@ export interface MailDossier {
 
 export interface MailTableau {
   boites: { id: string; libelle: string; adresse: string; fournisseur: string; fenetre_jours: number;
-            erreur: string | null; derniere_releve: string | null }[]
+            erreur: string | null; derniere_releve: string | null
+            /** Boîte commune : mon droit sur cette boîte, et le nom de son propriétaire si ce n'est pas moi. */
+            droit?: DroitBoite | 'proprietaire' | null; proprietaire?: string | null }[]
   compteurs: { total: number; non_lus: number; a_traiter: number; a_repondre: number; traites: number
     /** Dossier Spam du fournisseur (M1b) et lettres d'info de la réception (M3). */
     spam?: number; lettres_info?: number
