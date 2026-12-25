@@ -359,7 +359,7 @@ graphique.
   `ollama_service.py` sont touchés par d'autres chantiers (lots IA) — une branche par étape et
   prévenir avant.
 
-## 7. Piste C — Ouvrir le RAG de la GED locale aux autres applis locales *(demandé le 25/11/2026 ; en cours : étape 1 livrée en v1.394.0, suite dans plan-rag-applis.md)*
+## 7. Piste C — Ouvrir le RAG de la GED locale aux autres applis locales *(demandé le 25/11/2026 ; **TERMINÉ côté code le 25/12/2026**, 4 étapes en v1.394.0 → v1.397.0, détail dans [plan-rag-applis.md](plan-rag-applis.md) ; reste à Thomas le jeton « NetSight MATO » et son périmètre)*
 
 > Demande de Thomas : « connecter le RAG à la GED locale via, entre autres, NetSight-MATO ».
 > Lecture retenue, **à confirmer** : d'autres applis du LAN (NetSight MATO en premier) posent une

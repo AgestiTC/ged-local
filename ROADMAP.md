@@ -185,10 +185,11 @@ Routage, modèles, lots, prompts et RAG, HuggingFace, Q&R.
 - v1.371.0 — Le plan de classement (Rangement, scans) peut lui aussi être confié à l'AIGUILLEUR (intention « plan ») (23/12/2026).
 - v1.372.0 — Paramètres : lycostorrent et SeedMover réunis dans une seule section « Téléchargements » (23/12/2026).
 - v1.373.0 — Onglet « Téléchargements » dans la barre du haut : « Chercher un média — lycostorrent » et « Transferts — SeedMover » (23/12/2026) ; **remis sous Intégrations en v1.380.1** (24/12, demande de Thomas), mêmes adresses.
+- v1.394.0 → v1.397.0 — RAG de la GED ouvert aux autres applis locales (piste C, 25/12/2026) : jeton `mato_…` avec un périmètre de documents (sources, partages, catégories ; refus par défaut), `POST /api/rag/passages` et `POST /api/rag/question` (réponse ancrée par l'IA locale, jamais GECO), écran « Périmètre GED » dans Paramètres › Utilisateurs › Jetons, Journaux (origine « Autres applis »), contrat [docs/api-rag-applis.md](docs/api-rag-applis.md), banc `scripts/banc-rag-applis`. Plan : [docs/plan-rag-applis.md](docs/plan-rag-applis.md). Reste à Thomas : créer le jeton « NetSight MATO », cocher son périmètre, transmettre le contrat à la session NetSight.
 
 ### En cours
 
-- Prompts et RAG : la piste B est finie ; B8 reste conditionnel à une preuve ([docs/plan-prompts-et-rag-apprenant.md](docs/plan-prompts-et-rag-apprenant.md)). Responsable : code.
+- Prompts et RAG : les pistes A, B et C sont finies (C = RAG ouvert aux applis, v1.394.0 → v1.397.0, 25/12/2026) ; B8 reste conditionnel à une preuve ([docs/plan-prompts-et-rag-apprenant.md](docs/plan-prompts-et-rag-apprenant.md)). Responsable : code pour B8 ; **Thomas** pour le jeton « NetSight MATO » et son périmètre.
 
 ### À faire
 
