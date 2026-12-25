@@ -186,3 +186,46 @@ class TestPerimetreAdmin:
         assert r.status_code == 403            # /api/auth/* est hors de portée de tout jeton
         cookie = await session(db_session, "utilisateur")
         assert (await client.get(f"/api/auth/jetons/{j.id}/perimetre", headers=ck(cookie))).status_code == 403
+
+
+class TestPerimetreLecture:
+    """`GET /api/rag/perimetre` (ce que l'appelant voit) et `GET /api/auth/perimetre-ged/choix` (l'écran)."""
+
+    @pytest.mark.asyncio
+    async def test_jeton_lit_son_perimetre_meme_vide(self, client, auth_on, db_session):
+        clair, j = await jeton_direct(db_session)
+        r = await client.get("/api/rag/perimetre", headers=bearer(clair))
+        assert r.status_code == 200, r.text
+        assert r.json()["mode"] == "jeton" and r.json()["vide"] is True and r.json()["nb_documents"] == 0
+        s = await source_ged(db_session)
+        from models.auth import JetonPerimetre
+        db_session.add(JetonPerimetre(jeton_id=j.id, type="partage", valeur=f"{s.id}:docker"))
+        await db_session.commit()
+        r = await client.get("/api/rag/perimetre", headers=bearer(clair))
+        assert r.json()["vide"] is False and r.json()["resume"]["partage"] == 1 and r.json()["jeton"] == j.nom
+
+    @pytest.mark.asyncio
+    async def test_session_voit_mode_session(self, client, auth_on, db_session):
+        cookie = await session(db_session, "utilisateur")
+        r = await client.get("/api/rag/perimetre", headers=ck(cookie))
+        assert r.status_code == 200 and r.json()["mode"] == "session"
+
+    @pytest.mark.asyncio
+    async def test_choix_admin_seulement(self, client, auth_on, db_session):
+        s = await source_ged(db_session)
+        from models.source import USAGE_RANGEMENT, SourcePartage
+        rangement = Source(id=uuid.uuid4(), libelle="NAS rangement", type="smb", hote="nas", usage=USAGE_RANGEMENT)
+        db_session.add_all([rangement, SourcePartage(source_id=s.id, partage="docker", suivi=True),
+                            SourcePartage(source_id=s.id, partage="homes", suivi=True)])
+        await db_session.commit()
+        admin = await session(db_session, "admin")
+        r = await client.get("/api/auth/perimetre-ged/choix", headers=ck(admin))
+        assert r.status_code == 200, r.text
+        corps = r.json()
+        assert [x["libelle"] for x in corps["sources"]] == ["NAS"]          # la source du Rangement n'est pas proposée
+        assert {p["partage"]: p["personnel"] for p in corps["partages"]} == {"docker": False, "homes": True}
+        assert any(c["categorie"] for c in corps["categories"])            # au moins la liste fermée
+        utilisateur = await session(db_session, "utilisateur")
+        assert (await client.get("/api/auth/perimetre-ged/choix", headers=ck(utilisateur))).status_code == 403
+        clair, _ = await jeton_direct(db_session)
+        assert (await client.get("/api/auth/perimetre-ged/choix", headers=bearer(clair))).status_code == 403

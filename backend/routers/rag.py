@@ -65,3 +65,14 @@ async def passages(body: PassagesIn, request: Request, db: AsyncSession = Depend
              nb_extraits=len(trouves), duree_ms=duree)
     return {"question": body.question, "passages": [_passage(e) for e in trouves],
             "perimetre": perimetre.fiche() if perimetre is not None else None, "journal_id": qid}
+
+
+@router.get("/rag/perimetre")
+async def perimetre(request: Request, db: AsyncSession = Depends(get_db)) -> dict:
+    """Ce que l'appelant peut lire : le périmètre de son jeton (même vide, pour qu'il l'affiche), ou « session »."""
+    jeton = getattr(request.state, "jeton", None)
+    if jeton is None:
+        return {"mode": "session", **rag_perimetre.Perimetre().fiche(), "vide": False, "nb_documents": None,
+                "note": "Personne connectée : ce que le filtre d'accès par dossier vous ouvre."}
+    p = await rag_perimetre.charger(db, jeton.id)
+    return {"mode": "jeton", "jeton": jeton.nom, **p.fiche(), "nb_documents": await rag_perimetre.compter(db, p)}

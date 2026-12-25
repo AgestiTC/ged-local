@@ -205,6 +205,7 @@ REGLES: list[tuple[str, str, str]] = [
     ("*", "/api/huggingface/*", ADMIN),                                    # catalogue de modèles (sortie internet)
     ("*", "/api/auth/utilisateurs", ADMIN), ("*", "/api/auth/utilisateurs/*", ADMIN),   # personnes : voir, déconnecter, bloquer
     ("*", "/api/auth/jetons", ADMIN), ("*", "/api/auth/jetons/*", ADMIN),               # jetons d'automates (scripts)
+    ("*", "/api/auth/perimetre-ged/*", ADMIN),   # ce que l'écran « Périmètre GED » peut cocher (plan RAG ouvert aux applis)
 
     # Connexion par un lien reçu par mail : l'option = admin ; l'adresse = chacun la SIENNE.
     ("*", "/api/auth/mail/reglages", ADMIN), ("*", "/api/auth/mail/reglages/*", ADMIN),

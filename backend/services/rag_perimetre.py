@@ -202,3 +202,48 @@ async def effectif(request, db) -> Perimetre | None:
         log.warning("Jeton refusé sur /api/rag : aucun périmètre GED coché", jeton=jeton.nom)
         raise Interdit("perimetre_vide : aucun lieu de la GED n'est ouvert à ce jeton (Paramètres › Utilisateurs › jetons).")
     return p
+
+
+# ── Écran Paramètres (étape 2) ──────────────────────────────────────
+
+async def compter(db, perimetre: Perimetre) -> int | None:
+    """Documents visibles par le périmètre (PostgreSQL seulement ; None = compte indisponible, 0 si vide)."""
+    from sqlalchemy import text
+
+    from services.search_service import sur_postgres
+
+    if perimetre.vide:
+        return 0
+    if not sur_postgres(db):
+        return None
+    conds, params = perimetre.conditions_sql("d.chemin", "m.categorie")
+    jointure = " JOIN metadonnees_ia m ON m.document_id = d.id" if perimetre.categories else ""
+    try:
+        n = (await db.execute(text(
+            f"SELECT count(*) FROM documents d{jointure} WHERE d.doublon_de IS NULL AND d.statut <> 'absent'"
+            f" AND {' AND '.join(conds)}"), params)).scalar()
+        return int(n or 0)
+    except Exception as e:  # noqa: BLE001 — le compte est une aide, pas une condition
+        log.warning("Compte du périmètre indisponible", erreur=str(e) or type(e).__name__)
+        return None
+
+
+async def choix(db) -> dict:
+    """Ce que l'écran peut cocher : sources de la GED, leurs partages (les personnels signalés), catégories."""
+    from models.source import SourcePartage
+    from services.search_listes import lister_categories
+
+    sources = (await db.execute(select(Source).where(Source.usage == USAGE_GED).order_by(Source.libelle))).scalars().all()
+    ids = [s.id for s in sources]
+    partages = (await db.execute(select(SourcePartage).where(SourcePartage.source_id.in_(ids))
+                                 .order_by(SourcePartage.partage))).scalars().all() if ids else []
+    cats = await lister_categories(db)
+    comptes = {c["categorie"]: c["nb_documents"] for c in cats["categories"]}
+    noms = list(dict.fromkeys([*(c["categorie"] for c in cats["categories"]), *cats.get("liste", [])]))
+    return {
+        "sources": [{"id": str(s.id), "libelle": s.libelle, "type": s.type, "hote": s.hote,
+                     "chemin_base": s.chemin_base, "actif": bool(s.actif)} for s in sources],
+        "partages": [{"source_id": str(p.source_id), "partage": p.partage, "suivi": bool(p.suivi),
+                      "personnel": personnel(p.partage)} for p in partages],
+        "categories": [{"categorie": n, "nb_documents": comptes.get(n, 0)} for n in noms],
+    }

@@ -5,14 +5,15 @@
  * Le jeton en clair n'est montré QU'UNE fois, juste après la création (seule son empreinte est
  * gardée). « Révoquer » est définitif. Rôle = quelles routes ; portée = lecture seule ou écriture.
  */
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { Copy, KeyRound, Plus, RefreshCw, XCircle } from 'lucide-react'
+import { Fragment, useCallback, useEffect, useState, type FormEvent } from 'react'
+import { Copy, KeyRound, Plus, RefreshCw, ShieldCheck, XCircle } from 'lucide-react'
 import { authApi, type JetonAutomate, type NouveauJeton } from '../../api'
 import { useAuthStore } from '../../stores/authStore'
 import { suspensionActive } from '../../utils/acces'
 import { copierTexte } from '../../utils/clipboard'
 import { useToast } from '../common/Toast'
 import LoadingSpinner from '../common/LoadingSpinner'
+import PerimetreJeton from './PerimetreJeton'
 
 function date(iso: string | null): string {
   if (!iso) return '—'
@@ -38,6 +39,7 @@ export default function JetonsAdmin() {
   const [enCours, setEnCours] = useState(false)
   const [nouveau, setNouveau] = useState<{ nom: string; jeton: string } | null>(null)
   const [aRevoquer, setARevoquer] = useState<string | null>(null)
+  const [perimetreOuvert, setPerimetreOuvert] = useState<string | null>(null)
 
   const charger = useCallback(async () => {
     try {
@@ -178,7 +180,8 @@ export default function JetonsAdmin() {
             </thead>
             <tbody>
               {jetons.map(j => (
-                <tr key={j.id} className={`border-b border-gray-100 align-top ${j.actif ? '' : 'text-gray-400'}`}>
+                <Fragment key={j.id}>
+                <tr className={`border-b border-gray-100 align-top ${j.actif ? '' : 'text-gray-400'}`}>
                   <td className="py-2 pr-3">
                     <div className="font-medium">{j.nom}</div>
                     {j.createur && <div className="text-xs text-gray-400">par {j.createur}</div>}
@@ -199,6 +202,13 @@ export default function JetonsAdmin() {
                         : <span className="text-xs px-2 py-0.5 rounded-full bg-gray-100 text-gray-600">Expiré</span>}
                   </td>
                   <td className="text-right whitespace-nowrap space-x-1.5">
+                    {j.actif && j.portee !== 'agent' && (
+                      <button type="button" aria-expanded={perimetreOuvert === j.id}
+                        onClick={() => setPerimetreOuvert(perimetreOuvert === j.id ? null : j.id)}
+                        className="inline-flex items-center gap-1 px-2 py-1 text-xs border border-indigo-300 text-indigo-700 rounded-lg hover:bg-indigo-50">
+                        <ShieldCheck size={12} /> Périmètre GED
+                      </button>
+                    )}
                     {!j.revoque && (aRevoquer === j.id ? (
                       <>
                         <button type="button" disabled={enCours} onClick={() => void revoquer(j)}
@@ -216,6 +226,10 @@ export default function JetonsAdmin() {
                     ))}
                   </td>
                 </tr>
+                {perimetreOuvert === j.id && (
+                  <tr className="border-b border-gray-100"><td colSpan={7} className="py-2 pr-3"><PerimetreJeton jetonId={j.id} nom={j.nom} /></td></tr>
+                )}
+                </Fragment>
               ))}
             </tbody>
           </table>
