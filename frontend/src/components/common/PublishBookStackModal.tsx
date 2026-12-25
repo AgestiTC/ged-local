@@ -8,11 +8,12 @@
  * (+ bouton « Proposer » qui pré-remplit titre et emplacement via le LLM).
  */
 import { useEffect, useMemo, useState } from 'react'
-import { BookOpen, ExternalLink, Send, Sparkles } from 'lucide-react'
+import { AlertTriangle, BookOpen, ExternalLink, Send, Sparkles } from 'lucide-react'
 import { bookstackApi, type BookStackTargets } from '../../api'
 import { useToast } from './Toast'
 import LoadingSpinner from './LoadingSpinner'
 import Modale from './Modale'
+import { alerteTitre, type VerificationTitre } from '../../utils/wikiTitre'
 
 interface PublishBookStackModalProps {
   isOpen: boolean
@@ -55,6 +56,8 @@ export default function PublishBookStackModal({
   const [publishing, setPublishing] = useState(false)
   const [suggesting, setSuggesting] = useState(false)
   const [resultUrl, setResultUrl] = useState<string | null>(null)
+  // Doublon de titre : vérifié 0,6 s après la dernière frappe ; une réponse tardive d'un ancien titre est ignorée.
+  const [verif, setVerif] = useState<VerificationTitre | null>(null)
 
   useEffect(() => { setTitre(defaultTitle) }, [defaultTitle])
 
@@ -67,6 +70,18 @@ export default function PublishBookStackModal({
       .catch(e => toast.error(extractApiError(e)))
       .finally(() => setLoadingTargets(false))
   }, [isOpen, toast])
+
+  useEffect(() => {
+    setVerif(null)
+    const t = titre.trim()
+    if (!isOpen || !t) return
+    let actuel = true
+    const minuteur = window.setTimeout(() => {
+      bookstackApi.titreExiste(t).then(v => { if (actuel) setVerif(v) }).catch(() => {})
+    }, 600)
+    return () => { actuel = false; window.clearTimeout(minuteur) }
+  }, [titre, isOpen])
+  const alerte = alerteTitre(verif)
 
   // Options existantes : chapitres rattachés à leur livre.
   const options = useMemo(() => {
@@ -198,6 +213,22 @@ export default function PublishBookStackModal({
                 placeholder="Ex : Installation de Vaultwarden"
                 className={inputCls}
               />
+              {alerte?.niveau === 'doublon' && verif && (
+                <div className="mt-1.5 text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-md px-2 py-1.5" role="alert">
+                  <p className="flex items-center gap-1"><AlertTriangle size={12} className="shrink-0" /> {alerte.texte}</p>
+                  <ul className="mt-1 space-y-0.5">
+                    {verif.pages.map(p => (
+                      <li key={p.id}>
+                        <a href={p.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 underline underline-offset-2 hover:text-amber-950">
+                          <ExternalLink size={11} /> {p.titre}{p.livre ? ` — ${p.livre}` : ''}
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="mt-1 text-amber-800">Changez le titre, ou publiez quand même : une seconde page sera créée.</p>
+                </div>
+              )}
+              {alerte?.niveau === 'inconnu' && <p className="mt-1 text-[11px] text-gray-400">{alerte.texte}</p>}
             </div>
 
             <div>
@@ -292,7 +323,7 @@ export default function PublishBookStackModal({
                 className="flex items-center gap-1.5 px-4 py-2 text-sm bg-purple-600 text-white rounded-lg hover:bg-purple-700 disabled:opacity-50"
               >
                 {publishing ? <LoadingSpinner size={14} /> : <Send size={14} />}
-                {publishing ? 'Publication…' : 'Publier'}
+                {publishing ? 'Publication…' : alerte?.niveau === 'doublon' ? 'Publier quand même' : 'Publier'}
               </button>
             </div>
           </div>

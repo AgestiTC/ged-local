@@ -360,7 +360,7 @@ Dossiers, Nounou, congés, fiscalité, podcasts, briefing du foyer.
 - v1.62.0 à v1.64.0 — Dossiers thématiques, hiérarchiques, « Mon bébé » par tranche d'âge.
 - v1.66.0 — Veille RSS (flux → nouveautés → ressource) ; v1.68.0 — assistant IA internet (boucle prompt, IA web, import, 100 % local).
 - v1.84.0 → v1.85.0 — Podcasts : écouter sur une enceinte de la maison, retrouver le flux d'un podcast ([docs/plan-podcast-diffusion.md](docs/plan-podcast-diffusion.md)).
-- v1.91.0 — Aide à la déclaration d'impôts : case par case ; v1.101.0 → v1.102.0 — le journal mensuel alimente la déclaration ([docs/plan-aide-declaration-impots.md](docs/plan-aide-declaration-impots.md)).
+- v1.91.0 — Aide à la déclaration d'impôts : case par case ; v1.101.0 → v1.102.0 — le journal mensuel alimente la déclaration ([docs/plan-aide-declaration-impots.md](docs/plan-aide-declaration-impots.md)). Récapitulatif PDF/DOCX et bandeau de saison déjà livrés (commit 98cf7dee) ; v1.404.0 — rappel de la déclaration dans la cloche, une fois par an au printemps ([docs/plan-impots-pdf-wiki-fiche.md](docs/plan-impots-pdf-wiki-fiche.md)).
 - v1.109.0 — Congés de naissance, simulés puis posés dans l'agenda ; v1.112.0 — congés pathologiques et frise ; v1.113.0 — règles vérifiées seules ; v1.224.0 — « Employeur prévenu » ; v1.225.1 — sept règles de plus.
 - v1.229.0 et v1.230.0 — Fiche nounou : place, vacances, grille d'horaires ; le contrat reprend les heures de la grille.
 - v1.242.0 — Dossiers : sous-dossiers thématiques, sections déplaçables ; v1.245.0 — le nom s'enregistre seul.
@@ -423,6 +423,7 @@ Wiki BookStack, doc des applis, reMarkable, connecteurs cloud, AIGUILLEUR, publi
 - v1.57.0 → v1.57.3 — Passerelle wiki : étagères, « Wiki › Publier » (publication, publieur). Le design est dans [docs/plan-passerelle-wiki-multiprojets.md](docs/plan-passerelle-wiki-multiprojets.md).
 - v1.58.0 et v1.59.0 — Administration de la passerelle (projets et jetons) ; gérer le wiki depuis Matothèque (déplacer, renommer).
 - v1.399.0 — Passerelle wiki : les livres autorisés d'un projet se cochent parmi ceux que BookStack contient, à la création comme à la modification (25/12/2026).
+- v1.404.0 — « Wiki » depuis la fiche d'un document (publie son texte extrait) ; la fenêtre de publication avertit quand une page porte déjà ce titre ([docs/plan-impots-pdf-wiki-fiche.md](docs/plan-impots-pdf-wiki-fiche.md)).
 - v1.64.0 — AIGUILLEUR : Matothèque déclare son intention ; v1.142.1 — la passerelle est nommée dans Paramètres ([docs/passerelle-ia-locale.md](docs/passerelle-ia-locale.md)).
 - v1.192.0 — La doc du cockpit publiée dans BookStack ; v1.193.0 → v1.195.0 — proposer une modification d'une page du wiki.
 - v1.276.0 — Wiki réindexé chaque nuit.
