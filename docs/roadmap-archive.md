@@ -389,7 +389,7 @@ fiches absentes à regarder avant toute purge. Compte NAS dédié **`SVR-GED`** 
   tranché sur les chiffres le 04/12, les 191 de `[MaTo]/Dossier mariage` sont des doublons périmés (les
   photos ont été déplacées dans `Photos-Mathilde/qualité Google/` et y sont déjà indexées, rien n'est
   perdu) ; 2 de `[MaTo]/MLB` introuvables depuis le 12/10.
-- [ ] **Pour le Rangement** *(étape 8 de son plan)* : renommer fichiers et dossiers de musique
+- [x] *(livré en v1.309.0, 06/12/2026 : Rangement › Plan › Musique, `Artiste/Album (année)` d'après les étiquettes, IA la nuit sans étiquettes ; case cochée le 25/12 à l'audit du plan.)* **Pour le Rangement** *(étape 8 de son plan)* : renommer fichiers et dossiers de musique
   d'après les albums, l'IA proposant l'album quand les étiquettes manquent — demande de Thomas du
   13/11 (P4).
 
