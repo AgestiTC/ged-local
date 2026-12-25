@@ -159,3 +159,29 @@ class TestRoutes:
             r = await c.get("/api/mail/oauth/microsoft/callback",
                             params={"error": "access_denied", "error_description": "L'utilisateur a refusé."})
         assert r.status_code == 302 and "mail_erreur=" in r.headers["location"]
+
+    @pytest.mark.asyncio
+    async def test_retour_boite_deja_connectee_par_un_autre(self, client, db_session):
+        """Boîte commune : l'adresse choisie chez Microsoft est déjà connectée par quelqu'un d'autre → rien
+        n'est enregistré sans accord ; le `state` « malgré le doublon » enregistre."""
+        import uuid
+        db_session.add(MailCompte(utilisateur_id=uuid.uuid4(), fournisseur="autre", libelle="Famille",
+                                  adresse="Famille@Exemple.test", imap_hote="imap.exemple.test", imap_port=993,
+                                  imap_chiffrement="ssl", identifiant="famille@exemple.test"))
+        await db_session.flush()
+        app, c = client
+        _en_tant_que(app, CAMILLE)
+        jetons = {"access_token": "A", "refresh_token": "R", "adresse": "famille@exemple.test"}
+        with patch.object(ms, "reglages", return_value=REGLAGES), \
+             patch.object(ms, "echanger_code", AsyncMock(return_value=jetons)), \
+             patch.object(connexion, "tester", AsyncMock(return_value={"dossiers": 1, "inbox": 0, "smtp": True})):
+            async with c:
+                refus = await c.get("/api/mail/oauth/microsoft/callback",
+                                    params={"code": "c", "state": ms.state_emettre(str(CAMILLE.id))})
+                avant = len((await db_session.execute(select(MailCompte))).scalars().all())
+                force = await c.get("/api/mail/oauth/microsoft/callback",
+                                    params={"code": "c", "state": ms.state_emettre(str(CAMILLE.id), malgre_doublon=True)})
+        assert refus.status_code == 302 and refus.headers["location"].startswith("/mails/boites?mail_deja=")
+        assert avant == 1
+        assert force.headers["location"].startswith("/mails/boites?mail=ok")
+        assert len((await db_session.execute(select(MailCompte))).scalars().all()) == 2

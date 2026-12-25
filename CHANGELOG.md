@@ -6,6 +6,19 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.403.0] — 2026-12-25 — Boîte commune : l'alerte « déjà connectée » aussi pour Microsoft
+
+### Ajouté
+- **Connexion Microsoft** : si l'adresse choisie sur la page de Microsoft est déjà connectée par une autre
+  personne, rien n'est enregistré et Matothèque propose de lui demander le partage. « Connecter quand même »
+  relance la connexion Microsoft, cette fois avec votre accord (porté par le `state` signé de la connexion).
+  L'adresse n'étant connue qu'au retour de Microsoft, l'alerte arrive après la page de connexion, pas avant.
+
+### Étapes applicatives
+- Aucune. La page d'aide du wiki (305) est mise à jour avec ce paragraphe.
+
+---
+
 ## [v1.402.0] — 2026-12-25 — Boîte mail commune : finitions
 
 ### Modifié

@@ -50,12 +50,16 @@ def configure(r: dict) -> bool:
     return bool(r["client_id"] and r["secret"] and r["redirect"].startswith("https://"))
 
 
-def state_emettre(utilisateur_id: str, maintenant: float | None = None) -> str:
+def state_emettre(utilisateur_id: str, maintenant: float | None = None, malgre_doublon: bool = False) -> str:
+    """`malgre_doublon` : la personne a confirmé vouloir connecter une boîte qu'une autre a déjà connectée."""
     charge = {"u": utilisateur_id, "exp": int((maintenant or time.time()) + STATE_DUREE_S)}
+    if malgre_doublon:
+        charge["d"] = 1
     return crypto.encrypt(json.dumps(charge))
 
 
-def state_verifier(state: str, utilisateur_id: str, maintenant: float | None = None) -> None:
+def state_verifier(state: str, utilisateur_id: str, maintenant: float | None = None) -> bool:
+    """Lève si le `state` n'est pas celui de cette session ; rend le drapeau « malgré le doublon »."""
     try:
         charge = json.loads(crypto.decrypt(state) or "{}")
     except (ValueError, crypto.CleChangee):   # state altéré ou émis avec une autre clé : illisible
@@ -66,6 +70,7 @@ def state_verifier(state: str, utilisateur_id: str, maintenant: float | None = N
         raise ErreurOAuth("Ce retour de Microsoft ne correspond pas à votre session : recommencez la connexion.")
     if int(charge.get("exp", 0)) < (maintenant or time.time()):
         raise ErreurOAuth("Connexion Microsoft expirée (plus de 10 minutes) : recommencez.")
+    return bool(charge.get("d"))
 
 
 def url_autorisation(r: dict, state: str) -> str:

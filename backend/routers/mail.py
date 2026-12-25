@@ -189,21 +189,24 @@ async def supprimer(cid: str, db: AsyncSession = Depends(get_db), qui=Depends(ex
 # ─── OAuth Microsoft (étape 13 bis) : chaque utilisateur connecte SA boîte ────────────────────
 
 @router.get("/mail/oauth/microsoft/demarrer", tags=["Mails"])
-async def microsoft_demarrer(qui=Depends(exiger_utilisateur)) -> dict:
-    """L'adresse de connexion Microsoft, liée à la session par un `state` signé (10 min)."""
+async def microsoft_demarrer(malgre_doublon: bool = False, qui=Depends(exiger_utilisateur)) -> dict:
+    """L'adresse de connexion Microsoft, liée à la session par un `state` signé (10 min). `malgre_doublon` :
+    la personne a confirmé, après l'alerte « déjà connectée par X », vouloir sa propre connexion."""
     r = msoauth.reglages()
     if not msoauth.configure(r):
         raise HTTPException(status_code=409, detail=(
             "L'application Microsoft n'est pas encore déclarée : l'administrateur doit renseigner l'ID client, "
             "l'annuaire et le secret (Paramètres › Boîtes mail › Application Microsoft), avec une adresse HTTPS."))
-    return {"url": msoauth.url_autorisation(r, msoauth.state_emettre(str(qui.id)))}
+    return {"url": msoauth.url_autorisation(r, msoauth.state_emettre(str(qui.id), malgre_doublon=malgre_doublon))}
 
 
-def _retour(erreur: str | None = None) -> RedirectResponse:
+def _retour(erreur: str | None = None, deja: str | None = None) -> RedirectResponse:
     """Retour de Microsoft sur « Mes boîtes » (`/mails/boites`), ouvert à tous — pas sur Paramètres, réservé aux
     administrateurs : la boîte est celle de la personne qui se connecte (29/11/2026)."""
     from urllib.parse import quote
     cible = "/mails/boites?mail=ok" if erreur is None else f"/mails/boites?mail_erreur={quote(erreur[:300])}"
+    if deja:   # boîte commune : l'adresse est déjà connectée par `deja` → l'écran propose le partage
+        cible = f"/mails/boites?mail_deja={quote(deja[:100])}"
     return RedirectResponse(cible, status_code=302)
 
 
@@ -225,7 +228,7 @@ async def microsoft_retour(code: str | None = None, state: str | None = None,
         return _retour(f"Connexion Microsoft annulée ou refusée : {(error_description or 'aucun code reçu').splitlines()[0]}")
     r = msoauth.reglages()
     try:
-        msoauth.state_verifier(state, str(qui.id))
+        malgre_doublon = msoauth.state_verifier(state, str(qui.id))
         jetons = await msoauth.echanger_code(r, code)
         resume = await connexion.tester(imap=msoauth.IMAP, smtp=msoauth.SMTP, verifier=True,
                                         identifiant=jetons["adresse"], secret="oauth:" + jetons["access_token"])
@@ -235,6 +238,12 @@ async def microsoft_retour(code: str | None = None, state: str | None = None,
     existante = (await db.execute(select(MailCompte).where(
         MailCompte.utilisateur_id == qui.id, MailCompte.adresse == jetons["adresse"],
         MailCompte.auth == "oauth_microsoft"))).scalar_one_or_none()
+    if existante is None and not malgre_doublon:
+        # L'adresse n'est connue qu'ici, au retour de Microsoft : rien n'est enregistré, l'écran pose la question.
+        from services.mail import membres as _membres
+        deja = await _membres.deja_connectee_par(db, jetons["adresse"], qui)
+        if deja:
+            return _retour(deja=deja)
     c = existante or MailCompte(utilisateur_id=qui.id, fournisseur="microsoft365", libelle=jetons["adresse"],
                                 adresse=jetons["adresse"], imap_hote=msoauth.IMAP[0], imap_port=msoauth.IMAP[1],
                                 imap_chiffrement=msoauth.IMAP[2], identifiant=jetons["adresse"],
