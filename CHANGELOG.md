@@ -6,6 +6,39 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.394.0] — 2026-12-25 — RAG ouvert aux applis (étape 1) : périmètre par jeton et `POST /api/rag/passages`
+
+### Ajouté
+- **Une autre appli locale peut interroger la GED** (plan [docs/plan-rag-applis.md](docs/plan-rag-applis.md),
+  D1 à D4 validées par Thomas le 25/12 ; NetSight MATO en premier) : `POST /api/rag/passages` rend, pour une
+  question, les passages pertinents des documents (texte entier, passage indexé le plus proche pour un
+  document long, résumé pour une image sans OCR), avec nom, chemin, catégorie, score et pertinence. **Aucune
+  génération** : l'appli écrit elle-même sa réponse. Jamais de flux : du JSON. Chaque question est inscrite
+  au journal des questions (origine `rag_applis`, auteur `jeton:<nom>`).
+- **Périmètre par jeton** : un jeton d'automate ne voit de la GED que ce que l'administrateur a coché pour
+  lui — des **lieux** (une source entière, ou un partage d'une source SMB) et, facultatives, des
+  **catégories** qui restreignent encore ces lieux (une catégorie seule n'ouvre jamais un lieu). **Refus par
+  défaut** : sans lieu coché, `403 perimetre_vide`. Le filtre s'applique dans la recherche (avant la limite,
+  par l'index des chemins) puis une seconde fois avant tout envoi ; une source retirée, ou passée au
+  Rangement, referme le périmètre d'elle-même. Routes administrateur `GET/PUT /api/auth/jetons/{id}/perimetre`
+  (sous `/api/auth`, donc hors de portée de tout jeton : un automate ne peut pas s'élargir). L'écran dans
+  Paramètres arrive à l'étape 2 ; d'ici là, le périmètre se règle par ces routes.
+- Un jeton **lecture** est admis sur les `POST /api/rag/*` (ils ne font que lire) ; un jeton de poste reste
+  confiné à `/api/agent`. Une personne connectée peut appeler la même route : son périmètre est le filtre
+  d'accès par dossier, rien de plus.
+
+### Modifié
+- Les extraits de la GED du chat (mots-clés de la question, recherche pertinente, passages proches) sont
+  sortis de `routers/generate.py` vers `services/rag_extraits.py`, partagés par le chat et `/api/rag` ; le
+  comportement du chat ne change pas. Les listes de tags et de catégories passent dans
+  `services/search_listes.py` (plafond de 800 lignes), réexportées.
+
+### Étapes applicatives
+- Pour brancher une appli dès maintenant : créer un jeton (Paramètres › Utilisateurs › jetons, portée
+  lecture), puis poser son périmètre par `PUT /api/auth/jetons/{id}/perimetre` avec
+  `{"entrees": [{"type": "partage", "valeur": "<id de la source SMB>:<partage>"}]}` (ou `"source"` /
+  `"categorie"`). L'écran arrive à l'étape 2 (v1.395.0).
+
 ## [v1.393.0] — 2026-12-25 — Téléchargements : bouton « Ouvrir lycostorrent »
 
 ### Ajouté

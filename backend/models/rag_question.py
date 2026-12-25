@@ -20,7 +20,7 @@ from sqlalchemy.sql import func
 from models.document import Base
 from services.acces_base import personne_courante
 
-ORIGINES = ("chat", "question")
+ORIGINES = ("chat", "question", "rag_applis")   # rag_applis = une autre appli, par jeton (/api/rag/*)
 STATUTS = ("en_cours", "ok", "erreur", "interrompue")
 
 
@@ -32,7 +32,7 @@ class RagQuestion(Base):
     proprietaire_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), default=personne_courante, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), index=True)
-    origine: Mapped[str] = mapped_column(Text, nullable=False, comment="chat | question")
+    origine: Mapped[str] = mapped_column(Text, nullable=False, comment="chat | question | rag_applis")
     auteur: Mapped[str | None] = mapped_column(Text, index=True,
                                                comment="identifiant de la session (SSO), jeton:<nom>, ou « api » sans authentification")
     question: Mapped[str] = mapped_column(Text, nullable=False)

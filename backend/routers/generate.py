@@ -32,7 +32,7 @@ from database import get_db
 from logger import get_logger
 from models.document import Document
 from models.job import Job
-from services import audit, journal_questions, modeles_externes, prompts, runtime_config
+from services import audit, journal_questions, modeles_externes, prompts, rag_extraits, runtime_config
 from services.generation_contexte import message_extraits_ged as _message_extraits_ged
 from services.ollama_service import ErreurGeco, OllamaService
 
@@ -183,62 +183,14 @@ def _entetes_ged(ctx: ContexteGed) -> dict[str, str]:
     return {"X-Ged-Utilise": "1" if ctx.contexte else "0", "X-Ged-Sources": valeur}
 
 
-# Mots d'une QUESTION (interrogation, politesse, verbes de demande) à retirer pour en faire une
-# requête de recherche, en plus des mots vides de `pertinence`. « Quel est la licence d'athlétisme
-# de Thomas ? » → « licence athlétisme thomas », la requête qui trouve l'attestation dans la GED.
-_MOTS_QUESTION = frozenset("""
-    quel quelle quels quelles quoi comment combien où quand pourquoi qu ce cela ça
-    peux peut pouvez pourrais pourriez donne donner donnez dis dire dites trouve trouver trouvez
-    cherche chercher montre montrer montrez connais connaître sais savoir rappelle rappeler
-    svp stp merci bonjour il ils elles y
-""".split())
-_REQUETE_MAX = 200
-
-
-def _requete_mots_cles(question: str) -> str:
-    """Question → requête de mots-clés (ordre conservé, sans doublon, bornée). Fonction pure."""
-    from services.pertinence import _MOTS_VIDES
-
-    mots = re.findall(r"\w+", (question or "").lower())
-    utiles = [m for m in mots if len(m) > 1 and m not in _MOTS_VIDES and m not in _MOTS_QUESTION]
-    return " ".join(dict.fromkeys(utiles))[:_REQUETE_MAX].strip()
+# Mots-clés et recherche pertinente : partagés avec /api/rag (services/rag_extraits.py) depuis le 25/12/2026.
+# Les deux noms restent ici : les tests les simulent sur ce module.
+_requete_mots_cles = rag_extraits.requete_mots_cles
 
 
 async def _recherche_mots_cles(question: str, nb: int) -> list[dict]:
-    """
-    La recherche de la page GED, lancée avec les mots-clés de la question : ne garde que les
-    documents que le gate juge PERTINENTS (même règle qu'à l'écran). Renvoie des dicts au format
-    des candidats de `qa_service` ({id, nom, texte, meta_texte}). Un échec → [] : le repli sur
-    les signaux de `qa_service` prend le relais.
-    """
-    from database import AsyncSessionLocal
-    from services import search_service
-
-    requete = _requete_mots_cles(question)
-    if not requete:
-        return []
-    try:
-        async with AsyncSessionLocal() as db:
-            rep = await search_service.rechercher(
-                q=requete, type="hybrid", limit=nb, offset=0, categorie=None, extension=None,
-                inclure_non_pertinents=False, question=question, sans_docs_wiki=True, db=db)
-            pertinents = [r for r in rep.get("resultats", []) if r.get("pertinent")][:nb]
-            if not pertinents:
-                return []
-            ids = [uuid.UUID(r["id"]) for r in pertinents]
-            textes = {str(d.id): d.texte_extrait or "" for d in
-                      (await db.execute(select(Document).where(Document.id.in_(ids)))).scalars()}
-    except Exception as e:  # noqa: BLE001 — un échec de recherche ne doit pas casser le chat
-        log.warning("Chat GED — recherche par mots-clés indisponible", erreur=str(e))
-        return []
-
-    candidats = []
-    for r in pertinents:
-        meta = r.get("metadonnees_ia") or {}
-        meta_texte = " ".join(filter(None, [meta.get("resume"), " ".join(meta.get("tags") or [])]))
-        candidats.append({"id": r["id"], "nom": r["nom"], "texte": textes.get(r["id"], ""),
-                          "meta_texte": meta_texte})
-    return candidats
+    """La recherche de la page GED sur les mots-clés de la question (pertinents seulement) ; [] en cas d'échec."""
+    return await rag_extraits.rechercher_pertinents(question, nb)
 
 
 async def _contexte_ged(question: str, nb: int = 5, taille: int = 1500, auto: bool = False) -> ContexteGed:
@@ -273,23 +225,12 @@ async def _contexte_ged(question: str, nb: int = 5, taille: int = 1500, auto: bo
         log.warning("Contexte GED indisponible", erreur=str(e))
         return _AUCUN_CONTEXTE
 
-    # Document long : le passage indexé le plus proche de la question plutôt que son début (plan
-    # RAG, B1). Sans vecteurs ni Ollama, `meilleurs_passages` rend {} → le début, comme avant.
-    from services import passages as passages_proches
-    longs = [c.get("id") for c in candidats[:nb] if len((c.get("texte") or "").strip()) > taille and c.get("id")]
-    proches = await passages_proches.meilleurs_passages(question[:_QUESTION_MAX], longs) if longs else {}
-
-    blocs, sources = [], []
-    for c in candidats[:nb]:
-        # Texte extrait, ou à défaut le résumé/tags/entités (utile pour une image sans OCR).
-        brut = (c.get("texte") or "").strip() or (c.get("meta_texte") or "").strip()
-        extrait = passages_proches.extrait_pour(brut, proches.get(str(c.get("id"))), taille)
-        if extrait:
-            blocs.append(f"--- Document : {c['nom']} ---\n{extrait}")
-            # `passages` : morceaux indexés réellement envoyés (journal des questions, B2) ; [] = début
-            # du texte ou texte entier. Les en-têtes de réponse n'en lisent que id et nom.
-            envoyes = [i for i, _ in sorted(proches.get(str(c.get("id"))) or [])] if extrait.startswith("[…]") else []
-            sources.append({"id": c.get("id"), "nom": c["nom"], "passages": envoyes})
+    # Extraits : texte entier, passages proches (document long, B1) ou résumé (image sans OCR) — services/rag_extraits.
+    trouves = await rag_extraits.extraits(question, candidats, nb, taille)
+    blocs = [f"--- Document : {e['nom']} ---\n{e['extrait']}" for e in trouves]
+    # `passages` : morceaux indexés réellement envoyés (journal des questions, B2) ; [] = début du texte ou
+    # texte entier. Les en-têtes de réponse n'en lisent que id et nom.
+    sources = [{"id": e.get("id"), "nom": e["nom"], "passages": e["passages"]} for e in trouves]
     contexte = "\n\n".join(blocs)
     # Journal sans la question ni les noms de documents (confidentialité) : compteurs seulement.
     log.info("Chat GED — contexte construit", intent=intent.get("intent"),

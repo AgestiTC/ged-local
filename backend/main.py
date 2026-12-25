@@ -75,6 +75,7 @@ from routers import (
     projets,
     prompts,
     prompts_systeme,
+    rag,
     rapports,
     regles_classement,
     regroupements,
@@ -429,6 +430,7 @@ app.include_router(links.router,      prefix=API_PREFIX, tags=["Liens"])
 app.include_router(corbeille.router,  prefix=API_PREFIX, tags=["Corbeille"])
 app.include_router(presentations.router, prefix=API_PREFIX, tags=["Présentations"])
 app.include_router(assistant.router,  prefix=API_PREFIX, tags=["Assistant"])
+app.include_router(rag.router,        prefix=API_PREFIX, tags=["RAG applis"])
 app.include_router(briefing.router,   prefix=API_PREFIX, tags=["Briefing"])   # tasse de café (D8)
 app.include_router(inventaire.router, prefix=API_PREFIX, tags=["Inventaire"])
 app.include_router(inventaire_plan.router, prefix=API_PREFIX, tags=["Inventaire"])

@@ -175,3 +175,23 @@ class OidcTentative(Base):
 
     __table_args__ = (Index("idx_oidc_tentatives_creee", "creee"),
                       Index("idx_oidc_tentatives_ip_creee", "ip", "creee"))
+
+
+class JetonPerimetre(Base):
+    """
+    Ce qu'un jeton d'automate peut LIRE de la GED par `/api/rag/*` (plan RAG ouvert aux applis, étape 1, D2).
+    Une ligne par élément coché dans Paramètres : une source (`valeur` = id de la source), un partage d'une
+    source SMB (`valeur` = « <id source>:<partage> ») ou une catégorie GED (`valeur` = son nom). Sans ligne,
+    le jeton ne voit RIEN (refus par défaut). Les lignes partent avec le jeton.
+    """
+    __tablename__ = "jetons_perimetre"
+    __table_args__ = (UniqueConstraint("jeton_id", "type", "valeur", name="uq_jeton_perimetre"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    jeton_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("jetons_api.id", ondelete="CASCADE"), nullable=False, index=True)
+    type: Mapped[str] = mapped_column(Text, nullable=False, comment="source | partage | categorie")
+    valeur: Mapped[str] = mapped_column(Text, nullable=False,
+                                        comment="id de source, « <id source>:<partage> » ou nom de catégorie")
+    cree_par: Mapped[str | None] = mapped_column(Text, comment="identifiant de l'administrateur")
+    cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_maintenant)

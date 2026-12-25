@@ -23,7 +23,7 @@ uvicorn a les siens sans que le résultat change.
 from collections import OrderedDict
 from dataclasses import dataclass, field
 
-from sqlalchemy import func, select, text
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from config import get_settings
@@ -33,6 +33,7 @@ from models.metadata import MetadonneeIA
 from services import fusion_recherche, infos_ged, pertinence
 from services.infos_ged import FiltreInfos
 from services.ollama_service import OllamaService
+from services.search_listes import lister_categories, lister_tags  # noqa: F401 — réexport (routers/search.py)
 from utils.vectors import matryoshka_prefix
 
 log = get_logger(__name__)
@@ -100,7 +101,7 @@ def _doc_resultat(doc: Document, meta: MetadonneeIA | None, score: float) -> dic
 
 
 def _filtre_sql(colonne: str, categorie: str | None, extension: str | None,
-                infos: FiltreInfos | None = None) -> tuple[str, dict]:
+                infos: FiltreInfos | None = None, perimetre=None) -> tuple[str, dict]:
     """
     Restriction « catégorie / extension / année / lieu » à glisser dans le WHERE d'une recherche, AVANT sa
     limite — `AND <colonne> IN (documents qui passent le filtre)`, ou rien sans filtre.
@@ -122,6 +123,13 @@ def _filtre_sql(colonne: str, categorie: str | None, extension: str | None,
         condition, valeurs = infos.sql("fd.id")
         conditions.append(condition)
         params |= valeurs
+    if perimetre is not None:
+        # Jeton d'automate (plan RAG ouvert aux applis, D2) : lieux cochés, catégories admises — services/rag_perimetre.
+        conds, pparams = perimetre.conditions_sql("fd.chemin", "fm.categorie")
+        if perimetre.categories and not jointure:
+            jointure = " JOIN metadonnees_ia fm ON fm.document_id = fd.id"
+        conditions += conds
+        params |= pparams
     if not conditions:
         return "", {}
     return (f" AND {colonne} IN (SELECT fd.id FROM documents fd{jointure}"
@@ -143,15 +151,16 @@ async def _recherche_fulltext(q: str, db: AsyncSession, limit: int = 20, *,
                               categorie: str | None = None,
                               extension: str | None = None,
                               infos: FiltreInfos | None = None,
-                              charger_texte: bool = True) -> list[tuple]:
+                              charger_texte: bool = True,
+                              perimetre=None) -> list[tuple]:
     """
     Recherche full-text PostgreSQL via ts_vector.
     Retourne une liste de (Document, MetadonneeIA|None, score).
 
     `categorie` / `extension` restreignent la recherche AVANT la limite (cf. `_filtre_sql`).
     """
-    filtre_u, fparams = _filtre_sql("u.id", categorie, extension, infos)
-    filtre_d, _ = _filtre_sql("d.id", categorie, extension, infos)
+    filtre_u, fparams = _filtre_sql("u.id", categorie, extension, infos, perimetre)
+    filtre_d, _ = _filtre_sql("d.id", categorie, extension, infos, perimetre)
     # Full-text sur DEUX tsvector : `d.tsv` (texte extrait + nom) et `m.tsv` (métadonnées IA :
     # résumé, tags, mots-clés, catégorie, entités) → un document sans texte (image cataloguée) reste
     # trouvable par son résumé/tags/entités.
@@ -315,7 +324,8 @@ SEUIL_NOM = 0.5
 async def _recherche_nom(q: str, db: AsyncSession, limit: int = 20, *,
                          categorie: str | None = None, extension: str | None = None,
                          infos: FiltreInfos | None = None,
-                         charger_texte: bool = True) -> list[tuple]:
+                         charger_texte: bool = True,
+                              perimetre=None) -> list[tuple]:
     """
     Nom de fichier proche de la requête (trigrammes, index `idx_documents_nom_trgm`). Rattrape ce
     que le plein texte manque : un accent différent, un mot de la requête absent du document, un
@@ -323,7 +333,7 @@ async def _recherche_nom(q: str, db: AsyncSession, limit: int = 20, *,
     """
     if not sur_postgres(db) or not q.strip():
         return []
-    filtre_d, fparams = _filtre_sql("d.id", categorie, extension, infos)
+    filtre_d, fparams = _filtre_sql("d.id", categorie, extension, infos, perimetre)
     await db.execute(text(f"SET LOCAL pg_trgm.word_similarity_threshold = {SEUIL_NOM}"))
     rows = (await db.execute(text(f"""
         SELECT d.id, word_similarity(:q, d.nom) AS score
@@ -338,7 +348,8 @@ async def _recherche_nom(q: str, db: AsyncSession, limit: int = 20, *,
 async def _recherche_meta_ou(q: str, db: AsyncSession, limit: int = 20, *,
                              categorie: str | None = None, extension: str | None = None,
                              infos: FiltreInfos | None = None,
-                             charger_texte: bool = True) -> list[tuple]:
+                             charger_texte: bool = True,
+                              perimetre=None) -> list[tuple]:
     """
     Métadonnées IA (résumé, étiquettes, mots-clés, catégorie, entités) contenant AU MOINS UN mot
     de la requête — le plein texte, lui, les exige tous (« automatiser des transferts avec
@@ -347,7 +358,7 @@ async def _recherche_meta_ou(q: str, db: AsyncSession, limit: int = 20, *,
     """
     if not sur_postgres(db) or not q.strip():
         return []
-    filtre_d, fparams = _filtre_sql("d.id", categorie, extension, infos)
+    filtre_d, fparams = _filtre_sql("d.id", categorie, extension, infos, perimetre)
     rows = (await db.execute(text(f"""
         SELECT m.document_id, ts_rank(m.tsv, qo.t) AS score
         FROM metadonnees_ia m
@@ -441,7 +452,8 @@ async def _recherche_semantique(q: str, db: AsyncSession, limit: int = 20, *,
                                 categorie: str | None = None,
                                 extension: str | None = None,
                                 infos: FiltreInfos | None = None,
-                                charger_texte: bool = True) -> list[tuple]:
+                                charger_texte: bool = True,
+                              perimetre=None) -> list[tuple]:
     """
     Recherche sémantique via cosine similarity sur les embeddings pgvector.
     Retourne une liste de (Document, MetadonneeIA|None, score).
@@ -455,7 +467,7 @@ async def _recherche_semantique(q: str, db: AsyncSession, limit: int = 20, *,
     if not query_embedding:
         return []
 
-    filtre_e, fparams = _filtre_sql("e.document_id", categorie, extension, infos)
+    filtre_e, fparams = _filtre_sql("e.document_id", categorie, extension, infos, perimetre)
     qsmall = matryoshka_prefix(query_embedding)
     scores: dict = {}
 
@@ -557,7 +569,8 @@ async def recherche_hybride(q: str, db: AsyncSession, *, type: str = "hybrid", l
                             categorie: str | None = None, extension: str | None = None,
                             infos: FiltreInfos | None = None, par_infos: bool = False,
                             charger_texte: bool = True, fusion: str | None = None,
-                            mesurer_cosinus: bool = True, exclure: set | None = None) -> Hybride:
+                            mesurer_cosinus: bool = True, exclure: set | None = None,
+                            perimetre=None) -> Hybride:
     """
     LA recherche de Matothèque (plan RAG, B1) — la GED, l'assistant et le mode Question passent
     tous par ici, au lieu de trois copies de la même fusion.
@@ -571,7 +584,8 @@ async def recherche_hybride(q: str, db: AsyncSession, *, type: str = "hybrid", l
     `par_infos` cherche aussi dans le lieu et l'évènement : page GED seulement (une photo n'aide pas à répondre).
     """
     fusion = fusion or FUSION_DEFAUT
-    filtres = {"categorie": categorie, "extension": extension, "infos": infos, "charger_texte": charger_texte}
+    filtres = {"categorie": categorie, "extension": extension, "infos": infos, "charger_texte": charger_texte,
+               "perimetre": perimetre}
     texte: list[tuple] = []
     sens: list[tuple] = []
     nom: list[tuple] = []
@@ -640,7 +654,7 @@ async def rechercher(q: str, *, type: str = "hybrid", limit: int = 20, offset: i
                      categorie: str | None = None, extension: str | None = None,
                      infos: FiltreInfos | None = None,
                      inclure_non_pertinents: bool = False, question: str | None = None,
-                     sans_docs_wiki: bool = False, db: AsyncSession) -> dict:
+                     sans_docs_wiki: bool = False, perimetre=None, db: AsyncSession) -> dict:
     """
     Recherche hybride full-text + sémantique dans les documents indexés (corps de `GET /api/search`).
     Le type (`hybrid` | `text` | `semantic`) est validé par l'appelant.
@@ -651,7 +665,7 @@ async def rechercher(q: str, *, type: str = "hybrid", limit: int = 20, offset: i
         exclure = await ids_publies_dans_wiki(db)
     h = await recherche_hybride(q, db, type=type, limit=min(limit + offset + 50, 200),
                                 categorie=categorie, extension=extension, infos=infos, par_infos=not sans_docs_wiki,
-                                charger_texte=False, exclure=exclure)
+                                charger_texte=False, exclure=exclure, perimetre=perimetre)
     resultats_candidats, cos_abs, ids_texte = h.candidats, h.cos_abs, h.ids_texte
     moteur_semantique, repli_texte = h.moteur_semantique, h.repli_texte
 
@@ -758,42 +772,3 @@ async def rechercher(q: str, *, type: str = "hybrid", limit: int = 20, offset: i
         ],
     }
 
-
-async def lister_tags(db: AsyncSession) -> dict:
-    """Retourne tous les tags existants avec leur fréquence."""
-    stmt = text("""
-        SELECT unnest(tags) AS tag, count(*) AS nb
-        FROM metadonnees_ia
-        WHERE tags IS NOT NULL AND array_length(tags, 1) > 0
-        GROUP BY tag
-        ORDER BY nb DESC, tag
-        LIMIT 2000
-    """)
-    result = await db.execute(stmt)
-    rows = result.fetchall()
-
-    return {
-        "total": len(rows),
-        "tags": [{"tag": row[0], "nb_documents": row[1]} for row in rows],
-    }
-
-
-async def lister_categories(db: AsyncSession) -> dict:
-    """Retourne toutes les catégories existantes avec leur fréquence."""
-    stmt = (
-        select(MetadonneeIA.categorie, func.count().label("nb"))
-        .where(MetadonneeIA.categorie.isnot(None))
-        .group_by(MetadonneeIA.categorie)
-        .order_by(func.count().desc())
-    )
-    result = await db.execute(stmt)
-    rows = result.all()
-
-    from services import categories as liste_fermee
-    return {
-        "total": len(rows),
-        "categories": [{"categorie": row[0], "nb_documents": row[1]} for row in rows],
-        # Liste fermée (A3) + catégories imposées par les règles : ce que propose la correction (B7).
-        "liste": [*liste_fermee.LISTE[:-1], *sorted(await liste_fermee.valides_en_plus(db) - set(liste_fermee.LISTE)),
-                  liste_fermee.AUTRE],
-    }
