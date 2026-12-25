@@ -28,6 +28,7 @@ DELETE /api/scan/{scan_id}
 GET /api/agenda/evenements
 GET /api/agenda/sources
 GET /api/apparence
+GET /api/bookstack/publication
 GET /api/bookstack/targets
 GET /api/bookstack/titre-existe
 GET /api/conges/regles/verification

@@ -6,6 +6,32 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.405.0] — 2026-12-25 — Wiki : republier un document met à jour sa page
+
+### Ajouté
+- **Republier au lieu de dupliquer** : un document de la GED déjà publié garde sa page (table `publications_wiki`).
+  « Wiki » à nouveau propose de **mettre à jour cette page** (par défaut : même place, même adresse, révision gardée
+  par le wiki) ou de **créer une nouvelle page**. Une page supprimée dans le wiki depuis est recréée, après choix
+  d'un emplacement. L'alerte de titre existant ne compte pas la page du document comme son propre doublon.
+- **« Publié »** en haut de la fiche d'un document publié : lien vers sa page du wiki.
+- **Emplacement retenu** : la fenêtre de publication pré-sélectionne le dernier livre ou chapitre utilisé dans ce
+  navigateur, s'il existe encore.
+- Tests du client BookStack laissés au backlog : configuré, adresse d'une page, santé, existence d'une page, étagère
+  idempotente.
+
+### Règles assumées
+- Seuls les **documents** sont suivis : un rapport n'a pas d'identifiant stable au moment de la publication,
+  le republier crée toujours une page.
+- La table `publications` de la passerelle n'est pas réutilisée : elle dit d'où vient une page (les propositions de
+  modification s'en servent), et une page publiée depuis une fiche y passerait pour celle d'un projet externe.
+- L'emplacement est retenu par navigateur, pas pour tout le foyer.
+
+### Étapes applicatives
+- Aucune : la table se crée au démarrage. Les documents publiés en v1.404.0 ne sont pas connus (la table n'existait
+  pas) : leur prochaine publication crée une page, les suivantes la mettent à jour. La page d'aide 306 est mise à jour.
+
+---
+
 ## [v1.404.0] — 2026-12-25 — Impôts : rappel au printemps · Wiki : publier depuis une fiche, alerte de titre existant
 
 ### Ajouté

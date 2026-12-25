@@ -33,3 +33,18 @@ export function peutPublierAuWiki(statut: string | null | undefined): boolean {
 export function nomSansExtension(nom: string | null | undefined): string {
   return (nom ?? '').replace(/\.[A-Za-z0-9]{1,5}$/, '').trim()
 }
+
+/** Une page du wiki n'est pas son propre doublon : en mise à jour, la page du document est écartée. */
+export function sansSaPage(v: VerificationTitre | null, pageId: number | null | undefined): VerificationTitre | null {
+  if (!v || pageId == null) return v
+  const pages = v.pages.filter(p => p.id !== pageId)
+  return { ...v, pages, existe: pages.length > 0 }
+}
+
+/** Dernier emplacement de publication, retenu par navigateur (« livre par défaut »). */
+export const CLE_DERNIERE_CIBLE = 'wiki:derniere-cible'
+
+/** L'emplacement à pré-sélectionner : le dernier utilisé s'il existe encore parmi les options. */
+export function cibleParDefaut(derniere: string | null, options: { value: string }[]): string {
+  return derniere && options.some(o => o.value === derniere) ? derniere : ''
+}

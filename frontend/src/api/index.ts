@@ -1696,7 +1696,12 @@ export interface BookStackBook { id: number; name: string; slug?: string }
 export interface BookStackChapter { id: number; name: string; book_id?: number }
 export interface BookStackShelf { id: number; name: string; slug?: string }
 export interface BookStackTargets { books: BookStackBook[]; chapters: BookStackChapter[]; shelves: BookStackShelf[] }
-export interface PublishResult { success: boolean; page_id: number; page_url: string; titre: string; shelf_id?: number | null }
+export interface PublishResult { success: boolean; page_id: number; page_url: string; titre: string; shelf_id?: number | null
+  /** Document déjà publié : sa page a été mise à jour (`mise_a_jour`) ou une page créée (`creee`). */
+  mode?: 'creee' | 'mise_a_jour' }
+
+/** La page du wiki déjà publiée pour un document de la GED. */
+export interface PublicationWiki { page_id: number; page_url: string; titre: string; publie_le: string | null; publie_par: string | null }
 
 export interface PublishInput {
   titre: string
@@ -1712,6 +1717,8 @@ export interface PublishInput {
   shelf_id?: number
   /** Nom d'une étagère à créer (optionnel) */
   new_shelf?: string
+  /** Document déjà publié : créer une seconde page au lieu de mettre à jour la sienne. */
+  nouvelle_page?: boolean
 }
 
 export interface SuggestInput {
@@ -1742,6 +1749,11 @@ export const bookstackApi = {
     apiClientLong.post<BookStackSuggestion>('/bookstack/suggest', input).then(r => r.data),
 
   /** Les pages qui portent déjà ce titre (casse et espaces ignorés) : on avertit, on ne bloque pas. */
+  /** La page déjà publiée pour ce document, ou null : la fenêtre propose alors de la mettre à jour. */
+  publication: (documentId: string) =>
+    apiClient.get<{ publication: PublicationWiki | null }>('/bookstack/publication', { params: { document_id: documentId } })
+      .then(r => r.data.publication),
+
   titreExiste: (titre: string) =>
     apiClient.get<VerificationTitre>('/bookstack/titre-existe', { params: { titre } }).then(r => r.data),
 }

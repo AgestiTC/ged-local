@@ -349,6 +349,16 @@ class BookStackService:
         except Exception:  # noqa: BLE001
             return None
 
+    async def page_existe(self, page_id: int) -> bool:
+        """La page est-elle encore dans le wiki ? 404 → False ; autre erreur → levée. Pas de nouvel essai :
+        une page supprimée ne reviendra pas en réessayant."""
+        async with self._get_client() as client:
+            r = await client.get(f"/api/pages/{page_id}")
+        if r.status_code == 404:
+            return False
+        r.raise_for_status()
+        return True
+
     async def pages_de_titre(self, titre: str) -> list[dict]:
         """Les pages dont le titre est LE MÊME que `titre`, casse et espaces ignorés (`meme_titre`).
         BookStack filtre grossièrement (`like`), la comparaison exacte est faite ici. Chaque page :
