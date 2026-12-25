@@ -88,14 +88,14 @@ rendu), branché sur `documentStore` :
 
 ## 4. Phasage
 
-- [ ] **Phase 1 — Backend** : `GET /documents/tree` (dossiers 1er niveau + contenu d'un dossier :
+- [x] **Phase 1 — Backend** : `GET /documents/tree` (dossiers 1er niveau + contenu d'un dossier :
       sous-dossiers + fichiers-feuilles avec `id`), filtre `texte=true`, `q` → liste plate.
       Réutilise `_prefixe_source` + logique de `indexed_tree`. Tests (dossier racine, contenu d'un
       dossier, `q` transverse, source vide).
-- [ ] **Phase 2 — Frontend** : `IndexedDocsTree` (lazy-fetch au dépliage, feuilles cochables →
+- [x] **Phase 2 — Frontend** : `IndexedDocsTree` (lazy-fetch au dépliage, feuilles cochables →
       `documentStore`, shift-clic, tout cocher dossier, filtre ↔ liste). Remplace `<FileExplorer />`
       dans `renderDocsStep`.
-- [ ] **Phase 3 — Finitions** : « cocher tout un dossier » (récursif, avec compteur), mémorisation
+- [x] **Phase 3 — Finitions** : « cocher tout un dossier » (récursif, avec compteur), mémorisation
       des nœuds dépliés, éventuel toggle Liste ⇄ Arbre, vérif perf sur le vrai NAS (56 k docs).
 
 ---

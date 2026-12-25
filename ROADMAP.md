@@ -519,11 +519,11 @@ Authentification, rôles, jetons, journaux, sorties Internet confirmées.
 
 - [x] **Partage & permissions** ([docs/plan-acces-par-dossier.md](docs/plan-acces-par-dossier.md)) : code livré en v1.321.0 (filtre dans la base, rôle enfant, ouvertures par personne, partage d'un document) ; recette avec le compte de Marie-Laure puis d'un enfant **validée par Thomas le 23/12/2026**.
 
-- Lot A de l'épic « Cohérence » (contenus non fiables, sorties réseau sous garde, en-têtes web) : détail en 9. Responsable : code.
+- Lot A de l'épic « Cohérence » (contenus non fiables, sorties réseau sous garde, en-têtes web) : **livré** (v1.294.0 → v1.308.0), détail en 9.
 
 ### À faire
 
-- Voir l'épic « Cohérence » en 9 (Lot A : trois cases).
+- Aucun item ouvert (Lot A de l'épic « Cohérence » livré, voir 9).
 
 ### Idées
 

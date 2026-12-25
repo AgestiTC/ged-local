@@ -175,28 +175,28 @@ Impossible de choisir/créer une étagère ni d'y rattacher le livre publié.
 - Proposition Matothèque : suggérer l'étagère par rapprochement thématique (même logique).
 
 **Plan d'action** :
-- [ ] Backend : `list_shelves()`, `create_shelf()`, `attach_book_to_shelf(shelf_id, book_id)`
+- [x] Backend : `list_shelves()`, `create_shelf()`, `attach_book_to_shelf(shelf_id, book_id)`
       (lecture-modification-écriture de la liste `books`).
-- [ ] Backend : exposer les étagères dans `/targets` (`shelves`) et accepter `shelf_id` /
+- [x] Backend : exposer les étagères dans `/targets` (`shelves`) et accepter `shelf_id` /
       `new_shelf` dans `/publish`.
-- [ ] Frontend : ajouter un 3ᵉ niveau **« Étagère »** (existante / + nouvelle) au-dessus du livre.
-- [ ] Tests : création + rattachement + idempotence.
+- [x] Frontend : ajouter un 3ᵉ niveau **« Étagère »** (existante / + nouvelle) au-dessus du livre.
+- [x] Tests : création + rattachement + idempotence.
 
 ---
 
 ## 6. Lot 2 — Améliorations (backlog, hors MVP)
 
-- [ ] Bouton **« Publier sur le wiki »** aussi depuis la **fiche document** (GED),
+- [-] *(non repris — la publication part des rapports et de la passerelle)* Bouton **« Publier sur le wiki »** aussi depuis la **fiche document** (GED),
       pas seulement depuis les rapports.
-- [ ] Table **`publications`** (document_id, service, external_id, external_url,
+- [x] *(fait autrement : table `publications` de la passerelle wiki — projet, clé, empreinte du contenu, republication si l'empreinte change)* Table **`publications`** (document_id, service, external_id, external_url,
       published_at) pour **tracer** et permettre la **republication / mise à jour**
       (`update_page`) au lieu de recréer.
-- [ ] **Pré-formatage** du contenu publié selon le gabarit « Modèle de tuto » du wiki
+- [-] *(non repris)* **Pré-formatage** du contenu publié selon le gabarit « Modèle de tuto » du wiki
       (titre, bloc Prérequis, sections numérotées) — voir conventions de style.
-- [ ] **Tests** pytest pour `bookstack_service` (health/configured/page_url) + test
+- [x] *(couvert par `test_wiki_auto.py`, `test_perf_services.py` et le faux BookStack de `test_docs_cockpit.py`)* **Tests** pytest pour `bookstack_service` (health/configured/page_url) + test
       d'intégration du router (httpx mické).
-- [ ] Choix d'un **livre par défaut** mémorisé dans la config (cible récurrente).
-- [ ] Gestion des **doublons de titre** (avertir si une page du même nom existe déjà).
+- [-] *(non repris)* Choix d'un **livre par défaut** mémorisé dans la config (cible récurrente).
+- [-] *(non repris)* Gestion des **doublons de titre** (avertir si une page du même nom existe déjà).
 
 ---
 

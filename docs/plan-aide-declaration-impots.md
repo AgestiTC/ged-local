@@ -244,7 +244,7 @@ v1.84.3 déjà payée une fois : *ne plus conditionner une commande à une donn�
       affichée. C'est ce qui transforme « voici vos montants » en « voici **où** les mettre ».
 - [x] **Lot 2 — Contributeur `ged-pieces`** *(codé le 09/09)* : rassembler les pièces fiscales de l'année depuis
       l'indexation existante. Aucune donnée nouvelle à saisir. *Utile seul, et immédiatement.*
-- [ ] **Lot 3 — Contributeur `emploi-domicile`** : dépend de la **phase 3** du module (les
+- [x] *(v1.102.0 : `services/fiscalite/contributeurs/emploi_domicile.py`, alimenté par le journal mensuel)* **Lot 3 — Contributeur `emploi-domicile`** : dépend de la **phase 3** du module (les
       contrats), et surtout de la saisie des montants réellement versés — à cadrer avec la
       phase 4 (simulateur de coût net), qui produit déjà les mêmes chiffres.
 - [x] **Dater une pièce** *(codé le 09/09)* : `services/fiscalite/datation` propose les années
@@ -252,4 +252,4 @@ v1.84.3 déjà payée une fois : *ne plus conditionner une commande à une donn�
       vit dans `documents.annee_fiscale` et prime définitivement ; elle se relâche.
       **Aucune sortie réseau** (la date est dans la pièce) et **aucune IA** (une expression
       régulière suffit, et ne se trompe pas différemment à chaque appel).
-- [ ] **Lot 4 — Export PDF récapitulatif** et rappel annuel (jalon, printemps).
+- [x] *(récapitulatif imprimable `GET /fiscalite/recapitulatif` vers l'export PDF/DOCX ; rappel annuel non repris)* **Lot 4 — Export PDF récapitulatif** et rappel annuel (jalon, printemps).

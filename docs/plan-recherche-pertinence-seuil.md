@@ -175,7 +175,7 @@ Sonde read-only (embed requête + cosinus brut par doc + comptage full-text). R�
 > Calibration **déjà faite** (§3.3) → les seuils `0.72 / 0.60` sont connus ; plus de phase de
 > calibration bloquante. Périmètre **GED + Assistant** dès le cœur (décision §5.6).
 
-- [ ] **Phase 1 — Backend : gate à deux niveaux + réponse enrichie** (`search.py` **et**
+- [x] **Phase 1 — Backend : gate à deux niveaux + réponse enrichie** (`search.py` **et**
       `search_service.py`)
   - exposer la `pertinence` (cosinus brut) + le flag `a_match_texte` par doc (déjà calculés, il suffit
     de ne pas les perdre à la normalisation) ;
@@ -186,13 +186,13 @@ Sonde read-only (embed requête + cosinus brut par doc + comptage full-text). R�
   - **appliquer le même gate à l'Assistant** (`SearchService` → pièces non pertinentes écartées) ;
   - tests `backend/tests/test_search_service.py` : « mariage » → `nb_pertinents=0` ; « location »/
     « facture » → `nb_pertinents>0` ; `inclure_non_pertinents=true` = comportement actuel.
-- [ ] **Phase 2 — Frontend : état vide + « Afficher quand même » + étiquette**
+- [x] **Phase 2 — Frontend : état vide + « Afficher quand même » + étiquette**
   - filtre `pertinent`, **état vide dédié** (« Aucun document pertinent »), bouton, bandeau
     d'avertissement, atténuation des cartes masquées ;
   - **remplacer le % relatif par l'étiquette** Élevée/Moyenne/Faible sur les cartes ;
   - types (`SearchResponse`) + store (`gedStore`) : `nb_masques`, `etiquette`, flag `afficherProposes` ;
   - côté Assistant : message « aucune pièce pertinente trouvée » quand le gate vide la proposition.
-- [ ] **Phase 3 — Réglage UI (option)** : curseur « Exigence : souple ↔ stricte » (Paramètres) mappant
+- [x] **Phase 3 — Réglage UI (option)** : curseur « Exigence : souple ↔ stricte » (Paramètres) mappant
       sur `search_cos_haut/bas` ; re-validation des seuils sur le **corpus NAS** (sonde réutilisable).
 
 ---
