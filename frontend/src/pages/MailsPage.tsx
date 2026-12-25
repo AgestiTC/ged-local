@@ -47,7 +47,7 @@ import { useToast } from '../components/common/Toast'
 import SeparateurVolets, { useLargeurVolet } from '../components/common/SeparateurVolets'
 import {
   STATUTS_MAIL, dateCourte, lettresMasquees, libelleCategorie, libelleStatut, masquerLettres,
-  origineTri, statutAffiche,
+  origineTri, pouvoirsBoite, statutAffiche, type PouvoirsBoite,
 } from '../utils/mails'
 import type { BornesVolet } from '../utils/volets'
 import { lienAideWiki } from '../utils/aideWiki'
@@ -216,6 +216,11 @@ export default function MailsPage() {
   const enCorbeille = estDansLaCorbeille(dossierChoisi)
   const libelleBoite = useMemo(() => Object.fromEntries(boites.map(b => [b.id, b.libelle])), [boites])
   // Écrire un nouveau mail : depuis mes boîtes, et depuis les boîtes communes où j'ai le droit d'envoi.
+  // Boîte commune, étape 4 : ce que mon droit permet, boîte par boîte (les boutons hors droit sont masqués).
+  const pouvoirs = useMemo(() => Object.fromEntries(boites.map(b => [b.id, pouvoirsBoite(b)])), [boites])
+  const selectionTraitable = selectionnes.every(m => pouvoirs[m.compte_id]?.traiter)
+  // « Marquer la liste… » n'agit que sur les mails des boîtes où j'ai au moins le traitement.
+  const listeTraitable = messages.length === 0 || messages.some(m => pouvoirs[m.compte_id]?.traiter)
   const boitesEnvoi = useMemo(() => boites.filter(b => !b.proprietaire || b.droit === 'envoi'), [boites])
 
   const ouvrir = async (m: MailResume) => {
@@ -311,7 +316,7 @@ export default function MailsPage() {
   }
 
   const marquerListeLue = async () => {
-    const ids = messages.filter(m => !m.lu).map(m => m.id)
+    const ids = messages.filter(m => !m.lu && pouvoirs[m.compte_id]?.traiter).map(m => m.id)
     if (!ids.length) return
     try {
       const r = await mailApi.marquerLus(ids)
@@ -324,7 +329,7 @@ export default function MailsPage() {
   }
 
   const marquerListeTraitee = async () => {
-    const ids = messages.filter(m => m.statut !== 'traite').map(m => m.id)
+    const ids = messages.filter(m => m.statut !== 'traite' && pouvoirs[m.compte_id]?.traiter).map(m => m.id)
     if (!ids.length) return
     try {
       await mailApi.statutLot(ids, 'traite')
@@ -496,13 +501,19 @@ export default function MailsPage() {
             {selectionnes.length > 0 && (
               <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 text-amber-900 px-2 py-0.5" role="status">
                 {selectionnes.length} sélectionné{selectionnes.length > 1 ? 's' : ''}
-                <button type="button" onClick={() => setDeplacerSelection(true)} className="inline-flex items-center gap-1 underline underline-offset-2 hover:text-amber-950"
-                  title="Déplacer les mails cochés dans un dossier du serveur">
-                  <FolderInput size={11} /> Déplacer vers…
-                </button>
-                {enCorbeille
-                  ? <BoutonsCorbeille mails={selectionnes} variante="lien" onFait={() => apresDeplacement(selectionnes.map(m => m.id))} />
-                  : <BoutonSupprimer mails={selectionnes} variante="lien" onFait={() => apresDeplacement(selectionnes.map(m => m.id))} />}
+                {selectionTraitable ? (
+                  <>
+                    <button type="button" onClick={() => setDeplacerSelection(true)} className="inline-flex items-center gap-1 underline underline-offset-2 hover:text-amber-950"
+                      title="Déplacer les mails cochés dans un dossier du serveur">
+                      <FolderInput size={11} /> Déplacer vers…
+                    </button>
+                    {enCorbeille
+                      ? <BoutonsCorbeille mails={selectionnes} variante="lien" definitif={selectionnes.every(m => pouvoirs[m.compte_id]?.aMoi)} onFait={() => apresDeplacement(selectionnes.map(m => m.id))} />
+                      : <BoutonSupprimer mails={selectionnes} variante="lien" onFait={() => apresDeplacement(selectionnes.map(m => m.id))} />}
+                  </>
+                ) : (
+                  <span title="Au moins un mail coché est dans une boîte partagée en lecture seule">lecture seule</span>
+                )}
                 <button type="button" onClick={() => setSelection(new Set())} aria-label="Vider la sélection" className="hover:text-amber-950">×</button>
               </span>
             )}
@@ -511,13 +522,15 @@ export default function MailsPage() {
                 · {tableau?.compteurs.a_trier} en attente du tri
               </span>
             )}
-            {enCorbeille && dossierChoisi && <ViderCorbeille dossier={dossierChoisi} onFait={() => apresDeplacement(messages.map(m => m.id))} />}
-            <button type="button" onClick={marquerListeLue} className="ml-auto flex items-center gap-1 hover:text-blue-700">
-              <MailOpen size={12} /> Marquer la liste lue
-            </button>
-            <button type="button" onClick={marquerListeTraitee} className="flex items-center gap-1 hover:text-emerald-700">
-              <CheckCheck size={12} /> Marquer la liste traitée
-            </button>
+            {enCorbeille && dossierChoisi && pouvoirs[dossierChoisi.compte_id]?.aMoi && <ViderCorbeille dossier={dossierChoisi} onFait={() => apresDeplacement(messages.map(m => m.id))} />}
+            {listeTraitable && (<>
+              <button type="button" onClick={marquerListeLue} className="ml-auto flex items-center gap-1 hover:text-blue-700">
+                <MailOpen size={12} /> Marquer la liste lue
+              </button>
+              <button type="button" onClick={marquerListeTraitee} className="flex items-center gap-1 hover:text-emerald-700">
+                <CheckCheck size={12} /> Marquer la liste traitée
+              </button>
+            </>)}
           </div>
           <ul className="lg:flex-1 lg:overflow-y-auto divide-y divide-gray-100">
             {chargement && <li className="p-4 text-sm text-gray-400 flex items-center gap-2"><Loader2 size={14} className="animate-spin" /> Chargement…</li>}
@@ -609,7 +622,7 @@ export default function MailsPage() {
           )}
           {courant && (
             <VoletLecture m={courant} l={lecture && lecture.id === ouvert ? lecture : null}
-              boite={libelleBoite[courant.compte_id] ?? ''} enCours={lectureEnCours} erreur={lectureErreur}
+              boite={libelleBoite[courant.compte_id] ?? ''} pouvoirs={pouvoirsBoite(boites.find(b => b.id === courant.compte_id))} enCours={lectureEnCours} erreur={lectureErreur}
               onStatut={poserStatut} onJugement={tout} onTri={surTri} modeAuto={tableau?.traitement_auto?.mode}
               onAnnulerSuite={annulerSuite} onFaireSuite={faireSuite} onDeplace={() => apresDeplacement([courant.id])} enCorbeille={enCorbeille}
               onOuvrirAbonnements={() => { setPiecesOuvert(false); setAbonnementsOuvert(true) }} />
@@ -626,9 +639,11 @@ export default function MailsPage() {
 
 /** Volet de lecture : l'en-tête et le statut viennent de la LISTE (toujours là, même si la boîte est
  *  injoignable) ; seul le corps dépend de la lecture sur la boîte. */
-function VoletLecture({ m, l, boite, enCours, erreur, onStatut, onJugement, onTri, modeAuto, onAnnulerSuite, onFaireSuite, onDeplace, enCorbeille,
+function VoletLecture({ m, l, boite, pouvoirs, enCours, erreur, onStatut, onJugement, onTri, modeAuto, onAnnulerSuite, onFaireSuite, onDeplace, enCorbeille,
   onOuvrirAbonnements }: {
   m: MailResume; l: MailLecture | null; boite: string; enCours: boolean; erreur: string | null
+  /** Boîte commune, étape 4 : ce que mon droit permet sur la boîte de ce mail. */
+  pouvoirs: PouvoirsBoite
   /** Écrire-boîte, étape 6 : ouvrir « Mes abonnements » depuis une suite « se désinscrire » (sortie Internet, à confirmer là). */
   onOuvrirAbonnements?: () => void
   /** Écrire-boîte, étapes 3 et 4 : le mail vient d'être déplacé, mis à la corbeille, restauré ou supprimé (il a quitté la vue). */
@@ -679,20 +694,28 @@ function VoletLecture({ m, l, boite, enCours, erreur, onStatut, onJugement, onTr
         <div className="text-xs text-gray-400">
           {c?.date || (m.date ? new Date(m.date).toLocaleString('fr-FR') : '')}{boite ? ` · ${boite}` : ''}
         </div>
+        {!pouvoirs.aMoi && pouvoirs.proprietaire && (
+          <div className="text-[11px] text-amber-800 bg-amber-50 border border-amber-100 rounded px-2 py-1 self-start" role="note">
+            Boîte de {pouvoirs.proprietaire}, partagée avec vous en {libelleDroit(pouvoirs.droit) || 'lecture'}
+            {!pouvoirs.traiter ? ' : vous pouvez lire, pas modifier.' : !pouvoirs.envoyer ? ' : vous pouvez traiter et classer, pas répondre.' : '.'}
+          </div>
+        )}
         <div className="flex flex-wrap items-center gap-1.5 mt-1">
           {(Object.keys(STATUTS_MAIL) as MailStatut[]).map(s => (
-            <button key={s} type="button" onClick={() => onStatut(m.id, m.statut === s ? null : s)}
+            <button key={s} type="button" disabled={!pouvoirs.traiter} onClick={() => onStatut(m.id, m.statut === s ? null : s)}
               aria-pressed={m.statut === s}
               title={!m.statut && m.statut_propose === s ? 'Proposé — cliquer pour confirmer' : undefined}
               className={clsx('text-xs px-2 py-1 rounded-md border',
                 m.statut === s ? `${STATUTS_MAIL[s].cls} border-transparent`
                   : !m.statut && m.statut_propose === s ? 'border-dashed border-sky-400 text-sky-800 bg-sky-50'
-                    : 'border-gray-200 text-gray-600 hover:bg-gray-50')}>
+                    : 'border-gray-200 text-gray-600 hover:bg-gray-50',
+                !pouvoirs.traiter && 'opacity-60 cursor-not-allowed')}>
               {STATUTS_MAIL[s].label}
             </button>
           ))}
           {m.statut && m.statut_par && <span className="text-[11px] text-gray-400">par {m.statut_par}</span>}
           <span className="ml-auto" />
+          {pouvoirs.envoyer && (<>
           <button type="button" onClick={() => setRediger('repondre')}
             className="flex items-center gap-1 text-xs px-2 py-1 rounded-md border border-gray-200 text-gray-700 hover:bg-gray-50">
             <Reply size={12} /> Répondre
@@ -706,6 +729,7 @@ function VoletLecture({ m, l, boite, enCours, erreur, onStatut, onJugement, onTr
             className="flex items-center gap-1 text-xs px-2 py-1 rounded-md border border-gray-200 text-gray-700 hover:bg-gray-50">
             <Forward size={12} /> Transférer
           </button>
+          </>)}
           <button type="button" onClick={() => setDepuis('rdv')}
             title="Ajouter à l'agenda le rendez-vous dont parle ce mail (proposé par l'IA locale, à relire)"
             className="flex items-center gap-1 text-xs px-2 py-1 rounded-md border border-gray-200 text-gray-700 hover:bg-gray-50">
@@ -716,19 +740,23 @@ function VoletLecture({ m, l, boite, enCours, erreur, onStatut, onJugement, onTr
             className="flex items-center gap-1 text-xs px-2 py-1 rounded-md border border-gray-200 text-gray-700 hover:bg-gray-50">
             <ListPlus size={12} /> Tâche
           </button>
+          {pouvoirs.aMoi && (
           <button type="button" onClick={() => setArchiver(true)}
             title="Garder ce mail dans la GED : le fichier d'origine (.eml) est écrit sur le NAS et indexé, la boîte n'est pas modifiée"
             className="flex items-center gap-1 text-xs px-2 py-1 rounded-md border border-gray-200 text-gray-700 hover:bg-gray-50">
             <Archive size={12} /> Archiver dans la GED
           </button>
+          )}
+          {pouvoirs.traiter && (<>
           <button type="button" onClick={() => setDeplacer(true)}
             title="Déplacer ce mail dans un dossier du serveur (annulable depuis sa suite)"
             className="flex items-center gap-1 text-xs px-2 py-1 rounded-md border border-gray-200 text-gray-700 hover:bg-gray-50">
             <FolderInput size={12} /> Déplacer vers…
           </button>
           {enCorbeille
-            ? <BoutonsCorbeille mails={[m]} variante="bouton" onFait={onDeplace} />
+            ? <BoutonsCorbeille mails={[m]} variante="bouton" definitif={pouvoirs.aMoi} onFait={onDeplace} />
             : <BoutonSupprimer mails={[m]} variante="bouton" onFait={onDeplace} />}
+          </>)}
         </div>
       </div>
       {rediger && (
@@ -738,12 +766,14 @@ function VoletLecture({ m, l, boite, enCours, erreur, onStatut, onJugement, onTr
       {depuis && <DepuisMail quoi={depuis} mail={m} onFermer={() => setDepuis(null)} onCree={onJugement} />}
       {archiver && <ArchiverMail mail={m} onFermer={() => setArchiver(false)} onDemande={onJugement} />}
       {deplacer && <DeplacerMail mails={[m]} onFermer={() => setDeplacer(false)} onDeplace={onDeplace} />}
-      <BandeauIndesirable m={m} onChange={onJugement} />
-      <TriMail m={m} onStatut={onStatut} onChange={onTri} />
-      <SuitePrevue m={m} mode={modeAuto} onAnnuler={onAnnulerSuite} onOuvrirBrouillon={ouvrirBrouillon} onFaire={onFaireSuite}
-        onOuvrirAbonnements={onOuvrirAbonnements} />
-      <ArchiveDuMail archive={m.archive} onChange={onJugement} />
-      {(m.nb_pj ?? (m.a_pj ? 1 : 0)) > 0 && <PiecesDuMail key={m.id} mailId={m.id} onChange={onJugement} />}
+      {pouvoirs.traiter && <BandeauIndesirable m={m} onChange={onJugement} />}
+      {pouvoirs.traiter && <TriMail m={m} onStatut={onStatut} onChange={onTri} />}
+      {/* Les suites automatiques, l'archive et le rangement des pièces sont des réglages du propriétaire. */}
+      <SuitePrevue m={m} mode={modeAuto} onAnnuler={pouvoirs.aMoi ? onAnnulerSuite : undefined}
+        onOuvrirBrouillon={pouvoirs.aMoi ? ouvrirBrouillon : undefined} onFaire={pouvoirs.aMoi ? onFaireSuite : undefined}
+        onOuvrirAbonnements={pouvoirs.aMoi ? onOuvrirAbonnements : undefined} />
+      {pouvoirs.aMoi && <ArchiveDuMail archive={m.archive} onChange={onJugement} />}
+      {pouvoirs.aMoi && (m.nb_pj ?? (m.a_pj ? 1 : 0)) > 0 && <PiecesDuMail key={m.id} mailId={m.id} onChange={onJugement} />}
       {enCours && (
         <div className="flex-1 flex items-center justify-center text-sm text-gray-400 gap-2">
           <Loader2 size={16} className="animate-spin" /> Lecture sur la boîte…

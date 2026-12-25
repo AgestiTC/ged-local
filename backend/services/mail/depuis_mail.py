@@ -208,22 +208,25 @@ async def proposer(entetes: dict, quoi: str, *, objet: str | None, aujourd_hui: 
 # ─── Le lien mail → RDV / tâche ─────────────────────────────────────────────────────────
 
 async def mail_a_moi(db, mail_id: str | None, utilisateur_id):
-    """Le mail `mail_id` s'il est dans une de MES boîtes ; None si `mail_id` est vide. 404 sinon —
-    vérifié AVANT d'écrire sur le serveur DAV, pour ne rien créer à moitié."""
+    """Le mail `mail_id` s'il est dans une boîte que je peux LIRE (la mienne, ou une boîte commune ouverte à
+    moi) ; None si `mail_id` est vide. 404 sinon — vérifié AVANT d'écrire sur le serveur DAV, pour ne rien
+    créer à moitié."""
     import uuid as _uuid
 
     from sqlalchemy import select
 
-    from models.mail import MailCompte, MailMessage
+    from models.mail import MailMessage
     from services.erreurs_metier import Introuvable
+    from services.mail import proprietaire
     if not mail_id:
         return None
     try:
         mid = _uuid.UUID(str(mail_id))
     except ValueError:
         raise Introuvable("Mail introuvable") from None
-    m = (await db.execute(select(MailMessage).join(MailCompte, MailCompte.id == MailMessage.compte_id).where(
-        MailMessage.id == mid, MailCompte.utilisateur_id == utilisateur_id))).scalar_one_or_none()
+    m = (await db.execute(select(MailMessage).where(
+        MailMessage.id == mid,
+        MailMessage.compte_id.in_(proprietaire.boites_accessibles(utilisateur_id))))).scalar_one_or_none()
     if m is None:
         raise Introuvable("Mail introuvable")
     return m

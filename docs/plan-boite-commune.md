@@ -1,6 +1,6 @@
 # Plan — Boîte mail commune
 
-> **État :** étapes 1 à 3 livrées en v1.401.0 (25/12/2026) ; reste l'étape 4 (finitions). Demande de Thomas du 25/12/2026 : pouvoir autoriser une autre
+> **État :** étapes 1 à 3 livrées en v1.401.0, étape 4 en v1.402.0 (25/12/2026) ; reste à Thomas : publier la page d'aide et faire l'essai réel à deux comptes. Demande de Thomas du 25/12/2026 : pouvoir autoriser une autre
 > personne du foyer sur une boîte mail. Réalise la décision D-7 et la partie « boîte commune » de
 > l'étape D2 de [plan-mails-agenda-contacts-taches.md](plan-mails-agenda-contacts-taches.md).
 > Pour les agendas, rien à faire ici : le partage se fait dans Synology Calendar, et depuis la
@@ -38,4 +38,4 @@
 - [x] *(v1.401.0)* **Étape 1 — Membres et lecture.** Table `mail_compte_acces` (boîte, personne, droit) ; point de passage unique dans `services/mail/proprietaire.py` (boîtes accessibles, boîte accessible, message accessible, chacun avec le droit demandé) ; routes des membres (propriétaire seul) ; un membre voit la boîte, sa liste, ses dossiers, lit un message et ses pièces jointes ; l'écran des boîtes gagne « Partager » et dit à qui appartient une boîte partagée.
 - [x] *(v1.401.0)* **Étape 2 — Traitement.** Statut, lu, catégorie, indésirable, déplacement, corbeille et restauration : ouverts au droit « traitement », refusés (403) au droit « lecture ». La suppression définitive reste au propriétaire.
 - [x] *(v1.401.0)* **Étape 3 — Envoi.** Répondre, transférer, nouveau mail, brouillon : ouverts au droit « envoi ».
-- [ ] **Étape 4 — Finitions.** Masquer dans « Mes mails » les boutons que le droit du membre ne permet pas (aujourd'hui : refus 403 avec le motif) ; alerte « boîte déjà connectée par X » ; message du garde d'accès ; page d'aide du wiki ; essai réel à deux comptes.
+- [x] **Étape 4 — Finitions (v1.402.0).** Boutons hors droit masqués dans « Mes mails » (bandeau « Boîte de X, partagée en … ») ; alerte « boîte déjà connectée par X » à la connexion par mot de passe (pas encore pour Microsoft) ; message du garde d'accès ; page d'aide [docs/aide/mails-boite-commune.md](aide/mails-boite-commune.md). **Reste à Thomas** : publier la page dans le wiki, et l'essai réel à deux comptes.
