@@ -39,7 +39,7 @@ Rapports, comparatif, présentations, projets, musique, vidéo.
 
 ### À faire
 
-- Présentations, options restantes (archive, épic « Sélection multiple GED + Présentations », Inc. 1 et 2) : **réordonner, retoucher et supprimer les diapos : fait le 24/12/2026 (v1.390.0)** ; **images dans les diapos : fait le 25/12/2026 (v1.391.0)** ; reste l'entrée « depuis une liste » dans l'assistant. Code, sur demande.
+- Présentations, options restantes (archive, épic « Sélection multiple GED + Présentations », Inc. 1 et 2) : **réordonner, retoucher et supprimer les diapos : fait le 24/12/2026 (v1.390.0)** ; **images dans les diapos : fait le 25/12/2026 (v1.391.0)** ; **entrée « depuis une liste » dans l'assistant : fait le 25/12/2026 (v1.392.0)**. Épic clos ; restent dans l'archive « Surprends-moi » et des extraits de texte dans les diapos, sur demande.
 
 ### Idées
 

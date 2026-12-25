@@ -3006,7 +3006,7 @@ fichiers (doublons) + sources local/SMB.
   - [x] **Toute la config Rapports en sections pliables** (Assistant · Mode · Modèle · Template ·
         Instructions/Candidats), état mémorisé ; section **IMPORTER retirée** de Rapports (upload
         via Paramètres → Import direct ; indexation via Sources).
-  - [ ] Reste optionnel : entrée « depuis une **liste** » explicite dans l'assistant.
+  - [x] *(25/12/2026, v1.392.0 : onglet « Depuis une liste », une pièce par ligne, recherche hybride sans IA, `POST /assistant/liste`.)* Entrée « depuis une **liste** » explicite dans l'assistant.
 
 **Inc. 2 — Génération de présentation (diaporama) par IA locale** — ✅ livré
 

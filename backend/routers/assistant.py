@@ -124,6 +124,47 @@ async def proposer_pieces(body: BesoinIn) -> dict:
     return {"besoin": body.besoin, "pieces": pieces}
 
 
+MAX_PIECES_LISTE = 20
+
+
+class ListeIn(BaseModel):
+    """Une liste de pièces déjà connue de l'utilisateur (une par ligne), sans déduction par l'IA."""
+    pieces: list[str] = Field(min_length=1, max_length=200)
+
+
+def lignes_liste(brut: list[str]) -> list[str]:
+    """
+    Nettoie une liste collée : puces (« - • * ») et numéros (« 1. », « 2) ») retirés, blancs
+    réduits, lignes vides et doublons (sans tenir compte de la casse) écartés, 20 pièces au plus.
+    """
+    import re
+    vues: set[str] = set()
+    pieces: list[str] = []
+    for ligne in brut:
+        texte = re.sub(r"^\s*(?:[-•*·]|\d{1,2}[.)])\s*", "", str(ligne))
+        texte = " ".join(texte.split())
+        if not texte or texte.lower() in vues:
+            continue
+        vues.add(texte.lower())
+        pieces.append(texte)
+        if len(pieces) >= MAX_PIECES_LISTE:
+            break
+    return pieces
+
+
+@router.post("/assistant/liste", tags=["Assistant"])
+async def chercher_liste(body: ListeIn) -> dict:
+    """
+    Entrée « depuis une liste » : les pièces sont données telles quelles (une par ligne), aucune
+    IA n'intervient ; chaque pièce passe par la même recherche hybride que l'assistant.
+    """
+    pieces_libelles = lignes_liste(body.pieces)
+    if not pieces_libelles:
+        raise HTTPException(status_code=422, detail="Aucune pièce lisible dans la liste")
+    pieces = list(await asyncio.gather(*(_piece_isolee(lib) for lib in pieces_libelles)))
+    log.info("Assistant liste", nb_pieces=len(pieces))
+    return {"besoin": f"liste de {len(pieces)} pièce{'s' if len(pieces) > 1 else ''}", "pieces": pieces}
+
 @router.post("/assistant/question", tags=["Assistant"])
 async def poser_question(body: QuestionIn, request: Request) -> dict:
     """

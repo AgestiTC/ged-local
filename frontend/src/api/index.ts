@@ -1524,6 +1524,9 @@ export const assistantApi = {
     apiClientLong.post<{ besoin: string; pieces: PieceProposee[] }>(
       '/assistant/pieces', { besoin, model }
     ).then(r => r.data),
+  // Entrée « depuis une liste » : les pièces sont données (une par ligne), aucune IA ; une recherche par pièce
+  liste: (pieces: string[]) =>
+    apiClientLong.post<{ besoin: string; pieces: PieceProposee[] }>('/assistant/liste', { pieces }).then(r => r.data),
   // Répond à une question NL par une réponse ancrée + documents (plusieurs appels LLM → lent)
   question: (question: string, model?: string) =>
     apiClientLong.post<QAReponse>('/assistant/question', { question, model }).then(r => r.data),
