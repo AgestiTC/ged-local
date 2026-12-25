@@ -1,9 +1,10 @@
 # Plan — Menus et outils par personne
 
 > **État :** plan écrit le 25/12/2026, à la demande de Thomas (« comment gérer les menus et outils
-> auxquels les utilisateurs ont accès ? »). **Rien n'est codé.** Les décisions D1 à D7 ci-dessous
-> portent chacune une **recommandation** : à trancher par Thomas avant l'étape 1. Format prêt pour
-> `/ecc:plan-orchestrate`. **Un déploiement par étape.**
+> auxquels les utilisateurs ont accès ? »). **D1 à D7 validées par Thomas le 26/12/2026, telles que
+> recommandées.** Format prêt pour `/ecc:plan-orchestrate`. **Un déploiement par étape.**
+> **Étape 1 FAITE le 26/12/2026** : `services/modules_acces.py` (12 modules + `FOYER` + `COMMUNES`),
+> `FERME_AUX_ENFANTS` déduit du catalogue (inchangé), `tests/test_modules_acces.py`. Rien de visible.
 
 ## 0. Le besoin, en une phrase
 
@@ -76,19 +77,25 @@ Soit **12 cases** au plus pour un utilisateur, **6** pour un enfant.
 
 ## 3. Étapes
 
-### Étape 1 — Catalogue des modules (aucun changement visible)
+### Étape 1 — Catalogue des modules (aucun changement visible) — ✅ FAITE le 26/12/2026
 
-- `backend/services/modules_acces.py` : `MODULES` = `id`, libellé, thème, préfixes d'API, rôle minimal
-  (`utilisateur` ou `adulte`). `FERME_AUX_ENFANTS` est **dérivé** du catalogue (les modules `adulte`
-  plus les extras actuels : rappels, DAV, corbeille, briefing), pour qu'il n'y ait qu'une liste.
-- `COMMUNES` : préfixes partagés, déclarés une fois avec leur raison.
-- `frontend` : `menuDefinition.ts` pose `module` sur chaque entrée non-admin ; `utils/acces.ts` exporte
-  `CHEMINS_PAR_MODULE`.
-- Tests : (a) chaque ligne de `tests/data/routes_utilisateur.txt` appartient à **un** module ou à
-  `COMMUNES` (une nouvelle route oubliée fait échouer la CI, comme `test_auth_protection.py`) ;
-  (b) chaque module du serveur a son entrée de menu et inversement ; (c) `FERME_AUX_ENFANTS` dérivé =
-  liste actuelle (aucune régression pour les enfants).
-- Livraison : version mineure, rien ne change pour personne.
+- `backend/services/modules_acces.py` : `MODULES` = `id` (celui de l'entrée du menu), libellé, thème,
+  `adulte`, préfixes d'API propres. `FOYER` = routes réservées aux adultes sans menu propre (lecture à
+  voix haute, DAV, briefing, corbeille). `COMMUNES` = documents, recherche, envoi, extraction, export,
+  tâches de fond, notifications, apparence, ses clés, état de l'IA, RAG des applis, questions à l'IA.
+- `services/acces.py` : `FERME_AUX_ENFANTS` **déduit** (modules `adulte` + `FOYER`) ; `_correspond`
+  vient du catalogue.
+- `menuDefinition.ts` : commentaire seulement (le lien avec le catalogue). La correspondance chemin →
+  module côté écran est reportée à l'étape 3, où elle sert.
+- `tests/test_modules_acces.py` : (a) chaque route de `tests/data/routes_utilisateur.txt` est dans
+  **une seule** case ; (b) aucun motif mort ; (c) `FERME_AUX_ENFANTS` = liste de la v1.404.0 ;
+  (d) modules = entrées non-admin de `menuDefinition.ts`.
+
+**Usages croisés relevés (à traiter à l'étape 3)** — un module fermé ne doit pas laisser une erreur dans
+une page ouverte : la GED appelle Liens (`DocumentLinks`), Regroupements, Scans (`ScanModal`) et
+Présentations ; les Mails appellent Contacts (`ExpediteurContact`), Agenda et Tâches (`DepuisMail`) ;
+Dossiers appelle Contacts (`ContactIntervenant`) ; la barre latérale lit `/api/dossiers` pour tout le
+monde. Ces blocs se masquent quand leur module est fermé.
 
 ### Étape 2 — Stockage et barrière serveur
 
