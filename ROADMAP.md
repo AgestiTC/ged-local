@@ -528,6 +528,7 @@ Authentification, rôles, jetons, journaux, sorties Internet confirmées.
 ### À faire
 
 - Voir l'épic « Cohérence » en 9 (Lot A : trois cases).
+- [ ] **Menus et outils par personne** ([docs/plan-menus-par-personne.md](docs/plan-menus-par-personne.md)) : fermer des modules (Mails, GED, Scans…) à une personne précise, sans toucher aux groupes du NAS ; barrière côté serveur, réglage dans la fenêtre « Ce qu'elle voit ». Plan écrit le 25/12/2026 ; **D1 à D7 à trancher par Thomas** avant l'étape 1.
 
 ### Idées
 

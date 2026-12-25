@@ -1,0 +1,131 @@
+# Plan — Menus et outils par personne
+
+> **État :** plan écrit le 25/12/2026, à la demande de Thomas (« comment gérer les menus et outils
+> auxquels les utilisateurs ont accès ? »). **Rien n'est codé.** Les décisions D1 à D7 ci-dessous
+> portent chacune une **recommandation** : à trancher par Thomas avant l'étape 1. Format prêt pour
+> `/ecc:plan-orchestrate`. **Un déploiement par étape.**
+
+## 0. Le besoin, en une phrase
+
+Aujourd'hui, ce qu'une personne peut **ouvrir** dépend seulement de son **rôle**, lu du NAS (admin,
+utilisateur, enfant). Ce qu'elle **voit des documents** se règle déjà personne par personne
+(« Ce qu'elle voit »). Il manque le réglage du milieu : **« MLB : Mails oui, Scans non »**, sans toucher
+aux groupes du NAS.
+
+## 1. Ce qui existe (code au 25/12/2026, v1.404.0)
+
+| Brique | Fichier | Réemploi |
+|---|---|---|
+| Menu = **donnée pure** : groupes (thèmes) → entrées (`id`, `to`, `admin`, `adulte`, `condition`) ; `entreesVisibles(groupe, ctx)` filtre | `frontend/src/components/layout/menuDefinition.ts` | ajouter `ctx.modulesFermes` au filtre ; l'`id` d'entrée sert d'identifiant de module |
+| Barre latérale (tiroir) et barre du haut dessinent `MENU` ; un groupe vide disparaît | `Sidebar.tsx`, `BarreNavigation.tsx`, `hooks/useContexteMenu.ts` | rien à changer hors du contexte |
+| Garde des pages : `cheminReserveAdmin`, `cheminFermeEnfant` → page « réservée » | `frontend/src/utils/acces.ts`, `components/layout/MainLayout.tsx` l.31-33 | 3ᵉ garde : `cheminFerme(pathname, modulesFermes)` |
+| Boutons de la barre du haut déjà masqués pour l'enfant : relevé des mails, briefing, mails | `components/layout/Header.tsx` l.168-173 | même condition, étendue aux modules fermés |
+| **Barrière serveur par rôle** : `REGLES` (route → rôle), puis `FERME_AUX_ENFANTS` (préfixes d'API refusés au rôle enfant, 403 « Réservé aux adultes du foyer ») | `backend/services/acces.py` l.113-331, l.334-348, l.709 | **le patron exact** : une liste de préfixes par module, refusée à la personne qui l'a fermé |
+| Ouvertures de documents par personne : table `acces_ouvertures`, routes `GET/POST/DELETE /api/auth/utilisateurs/{id}/acces` | `models/acces.py`, `routers/acces_ouvertures.py` | même emplacement d'API, même journal de qui a changé quoi |
+| Fenêtre « Ce qu'elle voit » (dossiers + catégories) | `components/settings/CeQuElleVoit.tsx`, `UtilisateursAdmin.tsx` | y ajouter un onglet « Menus et outils » |
+| `/api/auth/me` : identité et rôle lus par l'écran | `routers/auth.py` l.152 | y ajouter `modules_fermes` |
+| Tests figés : routes ouvertes au rôle utilisateur, alignement menu ↔ `CHEMINS_ADMIN`, menu ↔ routes de `App.tsx` | `tests/data/routes_utilisateur.txt`, `tests/test_auth_protection.py`, tests de `menuDefinition` | nouveau test : **chaque route ouverte au rôle utilisateur appartient à un module ou est déclarée commune** |
+
+### Les modules concernés
+
+Ceux qu'un non-administrateur peut ouvrir aujourd'hui. Les entrées `admin` (REMARKABLE, PLAUD, Doublons,
+Rangement, HuggingFace, lycostorrent, SeedMover, Journaux, Paramètres) restent hors sujet : elles sont
+déjà fermées à tout non-administrateur.
+
+| Thème | Module (`id` du menu) | Fermé à l'enfant aujourd'hui |
+|---|---|---|
+| Créer | `creer` (Créer, discussion IA, rapports) | non |
+| Documents | `ged`, `scans`, `regroupements`, `liens` | non |
+| Communication | `mails`, `agenda`, `taches`, `contacts` | oui |
+| Personnel & foyer | `dossiers` | oui |
+| Intégrations | `wiki` (livres, Publier, Réception des docs) | non |
+| Administration | `admin` (aide à la déclaration) | oui |
+
+Soit **12 cases** au plus pour un utilisateur, **6** pour un enfant.
+
+## 2. À trancher (recommandations)
+
+- **D1 Granularité.** Une case **par entrée du menu** (les 12 ci-dessus). Pas par groupe (trop grossier :
+  Documents mêle GED et Liens), pas par bouton dans une page (trop fin, ingérable).
+  *Recommandé : par entrée.*
+- **D2 Défaut.** On enregistre ce qui est **fermé**, pas ce qui est ouvert : une personne sans réglage
+  garde exactement ce qu'elle a aujourd'hui, et une nouvelle personne arrive avec tout ce que son rôle
+  permet. *Recommandé : tout ouvert par défaut, on décoche.* (L'inverse, « rien par défaut », bloquerait
+  toute nouvelle personne jusqu'à ce qu'on pense à elle.)
+- **D3 Plafond = le rôle.** Les cases **ferment** seulement. On ne peut jamais ouvrir à un utilisateur une
+  page d'administration, ni à un enfant un module du foyer : pour donner plus, on change le groupe sur le
+  NAS. Les **administrateurs** n'ont pas de cases (aucun risque de s'enfermer dehors).
+  *Recommandé : oui.*
+- **D4 Barrière serveur, pas seulement un menu masqué.** Chaque module déclare ses préfixes d'API (comme
+  `FERME_AUX_ENFANTS`) ; une route d'un module fermé répond **403 « Ce module n'est pas ouvert pour
+  vous »**. Les API **communes** (documents, recherche, notifications, apparence…) restent ouvertes, car
+  plusieurs modules s'en servent : ce qu'elles montrent reste filtré par « Ce qu'elle voit ».
+  ⚠️ Conséquence à accepter : **fermer la GED ne cache aucun document** (Créer peut toujours en citer).
+  Pour cacher des documents, c'est l'onglet Documents. *Recommandé : oui, avec ce message dans l'écran.*
+- **D5 Outils de la barre du haut.** Ils suivent leur module : relevé des mails et compteur → `mails` ;
+  `Tâches` → `taches` ; **briefing** → visible seulement si `mails`, `agenda` **et** `taches` sont
+  ouverts (il les résume tous les trois : plus simple et sûr qu'un briefing à trous). Cloche, tâches de
+  fond, IA LOCAL/GECO : inchangés. *Recommandé : oui.*
+- **D6 Où le régler.** La fenêtre « Ce qu'elle voit » gagne deux onglets : **Documents** (l'actuel) et
+  **Menus et outils** (cases groupées par thème ; les modules hors rôle sont grisés avec leur raison). La
+  liste des personnes montre « 3 modules fermés » sous l'état. *Recommandé : oui.*
+- **D7 Prise d'effet.** Serveur : **immédiate** (relu à chaque requête). Écran de la personne : au
+  prochain chargement de page ; « Déconnecter partout » reste disponible pour forcer. Pas de profils
+  réutilisables (« Enfant 10 ans ») dans cette version : à reprendre si plus de trois personnes ont des
+  réglages proches. *Recommandé : oui.*
+
+## 3. Étapes
+
+### Étape 1 — Catalogue des modules (aucun changement visible)
+
+- `backend/services/modules_acces.py` : `MODULES` = `id`, libellé, thème, préfixes d'API, rôle minimal
+  (`utilisateur` ou `adulte`). `FERME_AUX_ENFANTS` est **dérivé** du catalogue (les modules `adulte`
+  plus les extras actuels : rappels, DAV, corbeille, briefing), pour qu'il n'y ait qu'une liste.
+- `COMMUNES` : préfixes partagés, déclarés une fois avec leur raison.
+- `frontend` : `menuDefinition.ts` pose `module` sur chaque entrée non-admin ; `utils/acces.ts` exporte
+  `CHEMINS_PAR_MODULE`.
+- Tests : (a) chaque ligne de `tests/data/routes_utilisateur.txt` appartient à **un** module ou à
+  `COMMUNES` (une nouvelle route oubliée fait échouer la CI, comme `test_auth_protection.py`) ;
+  (b) chaque module du serveur a son entrée de menu et inversement ; (c) `FERME_AUX_ENFANTS` dérivé =
+  liste actuelle (aucune régression pour les enfants).
+- Livraison : version mineure, rien ne change pour personne.
+
+### Étape 2 — Stockage et barrière serveur
+
+- Table `acces_modules_fermes` (`utilisateur_id` → `utilisateurs` en cascade, `module`, `cree_par`,
+  `cree_le`, unique sur le couple), créée seule au démarrage.
+- `acces.py` : après le contrôle du rôle, refus 403 `module_ferme` si la route appartient à un module
+  fermé pour la personne. Lecture des fermetures avec l'utilisateur de la session (pas de requête de
+  plus), jamais pour les admins ni pour les jetons d'automates.
+- Routes admin : `GET /api/auth/utilisateurs/{id}/modules` (catalogue + état + raison des grisés),
+  `PUT` (liste des fermés ; refuse un module hors rôle et un admin). Chaque changement au journal, avec
+  l'auteur.
+- `/api/auth/me` rend `modules_fermes`.
+- **À vérifier pendant l'étape** : les notifications et rappels issus d'un module fermé (ex. tâches)
+  doivent cesser pour cette personne ; le briefing (D5) refusé si l'un de ses trois modules est fermé.
+- Tests : refus 403 par module, commune toujours ouverte, admin jamais touché, enfant inchangé, journal.
+
+### Étape 3 — Écran
+
+- Onglet « Menus et outils » dans la fenêtre de la personne (D6), enregistrement immédiat, message D4
+  (« fermer un module ne cache pas de documents »).
+- `menuDefinition.entreesVisibles` et `MainLayout` lisent `modulesFermes` : entrée absente, page fermée
+  avec un message clair (« Ce module n'est pas ouvert pour vous. Demandez à un administrateur. »).
+- `Header.tsx` : boutons selon D5.
+- Compteur « N modules fermés » dans la liste des personnes.
+- Tests vitest : menu filtré, garde de page, boutons du haut ; contrôle par la route **HTTP**
+  (`http://192.168.42.83:3003`) avec le compte de MLB.
+
+### Étape 4 — Aide, banc, recette
+
+- Aide : section ajoutée à la page wiki des utilisateurs (BookStack) — **emplacement à confirmer avec
+  Thomas** ; lien depuis l'onglet.
+- Banc : un compte de test avec `mails` et `ged` fermés → menu, page, 403 serveur, briefing masqué ;
+  réouverture → tout revient sans reconnexion côté serveur.
+- Recette par Thomas avec le compte de MLB.
+
+## 4. Ce que le plan ne fait pas
+
+- Ne remplace pas les groupes du NAS : le rôle reste la source des droits, les cases ne font que fermer.
+- Ne règle pas les boutons **à l'intérieur** d'une page (ex. « Exporter » dans la GED).
+- Ne concerne pas les jetons d'automates (ils ont leur propre périmètre).
