@@ -342,7 +342,7 @@ Thomas relayée par l'AIGUILLEUR ; décisions Q1 à Q7 tranchées le 13/11.
   question proche (cosinus ≥ 0,90), retirée d'elle-même quand une source change (empreintes) — chat et
   mode Question ; case dans Journaux.
 - [ ] B8 sur preuve (seulement si B0 montre que B1 à B4 ne suffisent pas)
-- [ ] **Piste C — RAG de la GED locale ouvert aux autres applis locales, entre autres NetSight MATO**
+- [~] *(cadré le 25/12/2026 : D1 à D4 validées par Thomas, §7.4 du plan ; étapes dans docs/plan-rag-applis.md.)* **Piste C — RAG de la GED locale ouvert aux autres applis locales, entre autres NetSight MATO**
   *(demandé le 25/11, cadrage seul : `docs/plan-prompts-et-rag-apprenant.md` §7)* — route stable
   `POST /api/rag/question` (réponse + sources, ou passages seuls), un jeton `mato_…` en lecture par appli,
   périmètre de documents par jeton (refus par défaut des papiers personnels), génération 100 % locale via

@@ -394,3 +394,15 @@ graphique.
 - Quels documents NetSight MATO a le droit de voir (procédures réseau, docs d'équipements… seulement ?).
 - Quelles autres applis « entre autres » (Foulée, cockpit, Sapyn, JARVIS) ?
 - Réponse générée par Matothèque, ou passages seuls et l'appli génère elle-même ?
+
+### 7.4 Décisions du 25/12/2026 (Thomas, les quatre recommandations)
+
+- **D1 Sens** : NetSight MATO interroge la GED (l'indexation de NetSight par la GED n'est pas retenue pour l'instant).
+- **D2 Périmètre** : un périmètre PAR JETON (sources, partages, catégories GED autorisés), réglé dans Paramètres ;
+  refus par défaut — rien n'est visible tant que rien n'est coché ; les papiers personnels restent hors de portée.
+- **D3 Applis** : NetSight MATO seul dans cette version ; le mécanisme est générique, les autres applis
+  s'ajouteront en créant un jeton, sans code. NetSight-GECO exclu.
+- **D4 Réponse** : deux variantes — `POST /api/rag/question` (réponse ancrée + sources, génération par
+  l'AIGUILLEUR, usage dédié, 100 % local) et `POST /api/rag/passages` (passages seuls, l'appli génère).
+
+Étapes d'exécution : à écrire dans [plan-rag-applis.md](plan-rag-applis.md) (format `/ecc:plan-orchestrate`).
