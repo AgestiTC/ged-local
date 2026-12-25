@@ -1,7 +1,7 @@
 /**
  * Veille — les veilles de lycostorrent et leurs propositions (plan lycostorrent + SeedMover, étape 7b, D4).
  * Matothèque AFFICHE et agit à la main : vérifier maintenant, pause/reprise, envoyer UNE proposition. Aucun envoi
- * automatique. Créer ou modifier une veille se fait dans lycostorrent (bouton « Ouvrir lycostorrent »).
+ * automatique. Créer ou modifier une veille se fait dans lycostorrent (bouton « Ouvrir lycostorrent » de l'en-tête de la page).
  * Sortent sur Internet, donc confirmés à l'écran (D3) : « Vérifier maintenant » et l'envoi d'une proposition.
  */
 import { useState } from 'react'
@@ -12,23 +12,16 @@ import { mediasApi, type PropositionVeille, type Veille } from '../../api/medias
 import { formatOctets } from '../../utils/format'
 import { ConfirmationSortieInternet } from '../common/ConfirmationSortieInternet'
 import { BadgePlex, BoiteErreur, EnvoiClient, MentionEnvoye, NotePlex, URL_WEB, statutHttp, useChargement, useEnvois, type Envois, type ResultatEnvoi } from './EnvoiClient'
+import { lienLyco } from './BoutonOuvrirLyco'
 
 const REGLAGE = '/settings?section=set-telechargements'
 const STATUTS: Record<string, string> = { active: 'Active', paused: 'En pause', matched: 'Trouvée' }
 
-/** Adresse de la page Veille de lycostorrent : seulement si l'adresse réglée n'a ni identifiants, ni query, ni fragment. */
-export function lienVeille(url: string | undefined): string | null {
-  if (!url) return null
-  try {
-    const u = new URL(url)
-    if (!URL_WEB.test(u.href) || u.username || u.password || u.search || u.hash) return null
-    return new URL('/veille/', u).href
-  } catch { return null }
-}
+/** Adresse de la page Veille de lycostorrent (le bouton « Ouvrir lycostorrent » de l'en-tête de la page s'en sert). */
+export const lienVeille = (url: string | undefined): string | null => lienLyco(url, '/veille/')
 
 export default function VeilleMedias({ envois }: { envois?: Envois } = {}) {
   const veilles = useChargement(() => mediasApi.veilles(), [])
-  const reglage = useChargement(() => mediasApi.reglages(), [])
   const [aVerifier, setAVerifier] = useState<Veille | null>(null)
   const [aEnvoyer, setAEnvoyer] = useState<{ veille: Veille; proposition: PropositionVeille } | null>(null)
   const [occupee, setOccupee] = useState<number | null>(null)       // veille en cours d'action : une seule à la fois
@@ -43,7 +36,6 @@ export default function VeilleMedias({ envois }: { envois?: Envois } = {}) {
       </div>
     )
   }
-  const lien = lienVeille(reglage.donnees?.reglages?.url)
 
   const agir = async (v: Veille, action: () => Promise<string>) => {
     if (occupee !== null) return
@@ -81,13 +73,7 @@ export default function VeilleMedias({ envois }: { envois?: Envois } = {}) {
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <p className="text-sm text-gray-500 flex-1 basis-64">Les veilles surveillent les sorties chez lycostorrent. Ici, tu les vérifies, les mets en pause et envoies une proposition au client torrent ; rien ne part tout seul.</p>
-        {lien
-          ? <a href={lien} target="_blank" rel="noopener noreferrer"
-              className="flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-lg border border-gray-300 hover:bg-gray-50"><ExternalLink size={14} /> Ouvrir lycostorrent</a>
-          : <span className="text-xs text-gray-400">Adresse de lycostorrent inconnue</span>}
-      </div>
+      <p className="text-sm text-gray-500">Les veilles surveillent les sorties chez lycostorrent. Ici, tu les vérifies, les mets en pause et envoies une proposition au client torrent ; rien ne part tout seul.</p>
       {veilles.erreur && <BoiteErreur message={veilles.erreur} onReessayer={veilles.recharger} />}
       {message && <div role={message.ton === 'erreur' ? 'alert' : 'status'}
         className={message.ton === 'erreur' ? 'text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg p-3 break-words' : 'text-sm text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg p-3 break-words'}>{message.texte}</div>}

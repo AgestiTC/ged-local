@@ -293,8 +293,8 @@ describe('Veille', () => {
     expect(hote.querySelector('a[href="/settings?section=set-telechargements"]')).not.toBeNull()
   })
 
-  it('liste les veilles et propositions ; « Déjà envoyée » ; lien Ouvrir lycostorrent vers /veille/', async () => {
-    await rendre(<VeilleMedias />)
+  it('liste les veilles et propositions ; « Déjà envoyée » ; lien Ouvrir lycostorrent (en-tête de la page) vers /veille/', async () => {
+    await rendre(<TelechargementsPage />, '/medias?onglet=veille')
     expect(hote.textContent).toContain('Dune (2021)')
     expect(hote.textContent).toContain('Dune.2021.2160p.UHD')
     expect(hote.textContent).toContain('Déjà envoyée')
@@ -377,15 +377,32 @@ describe('Veille', () => {
 
   it('aucune veille : renvoie vers lycostorrent pour en créer', async () => {
     api.veilles.mockResolvedValue({ veilles: [], plex: 'ok' })
-    await rendre(<VeilleMedias />)
+    await rendre(<TelechargementsPage />, '/medias?onglet=veille')
     expect(hote.textContent).toContain('Aucune veille')
     expect(hote.textContent).toContain('Ouvrir lycostorrent')
   })
 
   it('adresse de lycostorrent illisible : pas de lien cliquable', async () => {
     api.reglages.mockResolvedValue({ reglages: { url: 'javascript:alert(1)', cle_definie: true } })
-    await rendre(<VeilleMedias />)
+    await rendre(<TelechargementsPage />, '/medias?onglet=veille')
     expect(Array.from(hote.querySelectorAll('a')).some(x => x.textContent?.includes('Ouvrir lycostorrent'))).toBe(false)
+    expect(hote.textContent).toContain('Adresse de lycostorrent inconnue')
+  })
+
+  it("« Ouvrir lycostorrent » dans l'en-tête des autres onglets aussi, vers la racine ; absent sur Transferts et quand rien n'est réglé", async () => {
+    api.trackers.mockResolvedValue({ trackers: [] })
+    await rendre(<TelechargementsPage />, '/medias')
+    const a = Array.from(hote.querySelectorAll('a')).find(x => x.textContent?.includes('Ouvrir lycostorrent'))!
+    expect(a.getAttribute('href')).toBe('http://192.168.0.10:5002/')
+    expect(a.getAttribute('target')).toBe('_blank')
+    act(() => racine.unmount()); racine = createRoot(hote)
+    await rendre(<TelechargementsPage />, '/telechargements')
+    expect(hote.textContent).not.toContain('Ouvrir lycostorrent')
+    act(() => racine.unmount()); racine = createRoot(hote)
+    api.reglages.mockResolvedValue({ reglages: null })
+    await rendre(<TelechargementsPage />, '/medias')
+    expect(hote.textContent).not.toContain('Ouvrir lycostorrent')
+    expect(hote.textContent).not.toContain('Adresse de lycostorrent inconnue')
   })
 })
 

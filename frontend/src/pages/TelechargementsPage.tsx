@@ -23,6 +23,7 @@ import RechercheMedias from '../components/telechargements/RechercheMedias'
 import Nouveautes from '../components/telechargements/Nouveautes'
 import DecouvrirMedias from '../components/telechargements/DecouvrirMedias'
 import VeilleMedias from '../components/telechargements/VeilleMedias'
+import BoutonOuvrirLyco from '../components/telechargements/BoutonOuvrirLyco'
 
 const REGLAGE = '/settings?section=set-telechargements'
 
@@ -308,8 +309,14 @@ export default function TelechargementsPage() {
       </div>
       {courant !== 'transferts'
         ? <div className="p-3 sm:p-6 max-w-7xl mx-auto">
-            <h1 className="text-xl font-bold flex items-center gap-2">{(() => { const Icone = TITRES[courant].icone; return <Icone size={20} className="text-indigo-600" aria-hidden /> })()} {TITRES[courant].titre}</h1>
-            <p className="text-sm text-gray-500 mb-4">{TITRES[courant].aide}</p>
+            {/* En-tête : titre à gauche, « Ouvrir lycostorrent » à droite — comme « Ouvrir SeedMover » sur les transferts */}
+            <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+              <div className="min-w-0">
+                <h1 className="text-xl font-bold flex items-center gap-2">{(() => { const Icone = TITRES[courant].icone; return <Icone size={20} className="text-indigo-600" aria-hidden /> })()} {TITRES[courant].titre}</h1>
+                <p className="text-sm text-gray-500">{TITRES[courant].aide}</p>
+              </div>
+              <BoutonOuvrirLyco chemin={courant === 'veille' ? '/veille/' : '/'} />
+            </div>
             {courant === 'recherche' && <RechercheMedias envois={envois} />}
             {courant === 'nouveautes' && <Nouveautes envois={envois} />}
             {courant === 'decouvrir' && <DecouvrirMedias envois={envois} suivi={suiviDecouvrir} />}

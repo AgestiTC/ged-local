@@ -6,6 +6,19 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.393.0] — 2026-12-25 — Téléchargements : bouton « Ouvrir lycostorrent »
+
+### Ajouté
+- **« Ouvrir lycostorrent »** dans l'en-tête des onglets Recherche, Nouveautés, Découvrir et Veille de la
+  page Téléchargements, à droite du titre, comme « Ouvrir SeedMover » sur les transferts (demande de
+  Thomas du 25/12). Il ouvre l'adresse réglée dans Paramètres dans un nouvel onglet ; sur Veille, directement
+  la page des veilles. Le bouton qui vivait dans l'onglet Veille seul est remplacé par celui-ci.
+  Rien n'est montré tant que lycostorrent n'est pas réglé ; une adresse qui n'est pas une URL web nue
+  (identifiants, paramètres, fragment) ne donne aucun lien cliquable.
+
+### Étapes applicatives
+- Aucune.
+
 ## [v1.392.0] — 2026-12-25 — Assistant Rapports : chercher les pièces « depuis une liste », sans IA
 
 ### Ajouté
