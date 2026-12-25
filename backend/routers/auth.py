@@ -22,7 +22,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from database import get_db
 from logger import get_logger
 from models.auth import JetonApi, SessionAuth, Utilisateur
-from services import acces, audit, auth_flux, cles_acces, connexion_mail, jetons_api, oidc_service, runtime_config
+from services import (acces, audit, auth_flux, cles_acces, connexion_mail, jetons_api, oidc_service, rag_perimetre,
+                      runtime_config)
 from services.acces import admin_identifie
 from services.auth_flux import COOKIE_NAVIGATEUR, TENTATIVE_TTL, ErreurConnexion, nom_cookie_navigateur
 from services.auth_requete import corps_borne, https, ip_source, no_store, nom_affiche, poser_session, session_personnelle
@@ -467,3 +468,47 @@ async def revoquer_jeton(jeton_id: UUID, response: Response, acteur: Utilisateur
         await audit.emit("auth_jeton_revoque", "info", acteur=nom_affiche(acteur), cible=f"jeton:{j.nom}",
                          message=f"Jeton d'automate « {j.nom} » révoqué")
     return _fiche_jeton(j)
+
+
+# ─── Périmètre GED d'un jeton (plan RAG ouvert aux applis, étape 1, D2) ─────────────────────────────
+# Sous /api/auth/* : hors de portée de TOUT jeton — un automate ne peut pas élargir ce qu'il voit.
+
+class PerimetreEntree(BaseModel):
+    type: Literal["source", "partage", "categorie"]
+    valeur: str = Field(min_length=1, max_length=500)
+
+
+class PerimetreIn(BaseModel):
+    entrees: list[PerimetreEntree] = Field(default_factory=list, max_length=rag_perimetre.MAX_ENTREES)
+
+
+async def _jeton_ou_404(db: AsyncSession, jeton_id: UUID) -> JetonApi:
+    j = (await db.execute(select(JetonApi).where(JetonApi.id == jeton_id))).scalar_one_or_none()
+    if j is None:
+        raise HTTPException(404, "Jeton introuvable")
+    return j
+
+
+@router.get("/auth/jetons/{jeton_id}/perimetre")
+async def lire_perimetre_jeton(jeton_id: UUID, response: Response, _: Utilisateur = Depends(admin_identifie),
+                               db: AsyncSession = Depends(get_db)) -> dict:
+    """Ce que ce jeton peut lire de la GED par /api/rag : éléments cochés, et s'il voit quelque chose."""
+    no_store(response)
+    j = await _jeton_ou_404(db, jeton_id)
+    return {"jeton_id": str(j.id), "nom": j.nom, **(await rag_perimetre.charger(db, j.id)).fiche()}
+
+
+@router.put("/auth/jetons/{jeton_id}/perimetre")
+async def remplacer_perimetre_jeton(jeton_id: UUID, corps: PerimetreIn, response: Response,
+                                    acteur: Utilisateur = Depends(admin_identifie),
+                                    db: AsyncSession = Depends(get_db)) -> dict:
+    """Remplace tout le périmètre (la liste envoyée fait foi ; vide = le jeton ne voit plus rien)."""
+    no_store(response)
+    j = await _jeton_ou_404(db, jeton_id)
+    p = await rag_perimetre.remplacer(db, j, [e.model_dump() for e in corps.entrees], nom_affiche(acteur))
+    log.warning("Périmètre GED d'un jeton modifié", acteur=nom_affiche(acteur), jeton=j.nom, nb=len(p.entrees))
+    await audit.emit("auth_jeton_perimetre", "info", acteur=nom_affiche(acteur), cible=f"jeton:{j.nom}",
+                     message=f"Périmètre GED du jeton « {j.nom} » : {len(p.entrees)} élément(s)"
+                             + (" — rien d'ouvert" if p.vide else ""),
+                     detail=p.fiche()["resume"])
+    return {"jeton_id": str(j.id), "nom": j.nom, **p.fiche()}

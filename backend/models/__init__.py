@@ -35,7 +35,7 @@ from models.jalon import Jalon
 from models.emploi_domicile import Contrat, Entretien, Intervenant, MoisTravaille
 from models.scan import Scan, Scanner, ScanProfil
 from models.regle_classement import RegleClassement
-from models.auth import CleAcces, DefiWebauthn, JetonApi, LienConnexion, OidcTentative, SessionAuth, Utilisateur
+from models.auth import CleAcces, DefiWebauthn, JetonApi, JetonPerimetre, LienConnexion, OidcTentative, SessionAuth, Utilisateur
 from models.acces import AccesOuverture  # noqa: E402 — ouvertures par personne (plan accès par dossier, étape 2)
 from models.dav import DavCompte  # noqa: E402 — comptes CalDAV/CardDAV (plan mails/agenda, D1)
 from models.contacts import ContactCache  # noqa: E402 — copie locale des carnets (plan mails/agenda, D4)
@@ -68,7 +68,7 @@ __all__ = [
     "CleAcces", "DefiWebauthn", "LienConnexion", "SessionAuth",
     "AccesOuverture",
     "OidcTentative",
-    "JetonApi",
+    "JetonApi", "JetonPerimetre",
     "Base",
     "Intervenant",
     "Entretien",

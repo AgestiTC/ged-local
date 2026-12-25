@@ -240,6 +240,7 @@ POST /api/projets/{projet_id}/dupliquer
 POST /api/projets/{projet_id}/restaurer
 POST /api/projets/{projet_id}/resultats
 POST /api/prompts/relire
+POST /api/rag/passages
 POST /api/regroupements
 POST /api/regroupements/{rid}/analyser
 POST /api/scan/jobs

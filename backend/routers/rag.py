@@ -1,0 +1,67 @@
+"""
+Router RAG pour les applis — /api/rag (plan docs/plan-rag-applis.md, D1 à D4)
+=============================================================================
+Une autre appli locale (NetSight MATO en premier) interroge la GED avec un jeton `mato_…` en lecture :
+
+  POST /rag/passages   → {question, nb, taille} → les passages pertinents de SON périmètre (aucune génération)
+
+Le périmètre (sources, partages, catégories cochés pour le jeton dans Paramètres) est appliqué dans la
+recherche puis revérifié ici avant tout envoi ; un jeton sans périmètre est refusé (403 `perimetre_vide`).
+Une personne connectée peut appeler les mêmes routes : son périmètre est le filtre d'accès par dossier.
+Chaque question est journalisée (origine `rag_applis`, auteur `jeton:<nom>`), jamais de flux : du JSON.
+"""
+from __future__ import annotations
+
+import time
+
+from fastapi import APIRouter, Depends, Request
+from pydantic import BaseModel, Field
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from database import get_db
+from logger import get_logger
+from services import journal_questions, rag_extraits, rag_perimetre
+
+log = get_logger(__name__)
+router = APIRouter()
+
+NB_MAX = 10
+TAILLE_MAX = 3000
+
+
+class PassagesIn(BaseModel):
+    question: str = Field(min_length=3, max_length=rag_extraits.QUESTION_MAX)
+    nb: int = Field(default=5, ge=1, le=NB_MAX, description="documents au plus")
+    taille: int = Field(default=1500, ge=200, le=TAILLE_MAX, description="caractères par extrait, au plus")
+
+
+def _passage(e: dict) -> dict:
+    from services.file_access import chemin_affichage
+
+    return {"document_id": e.get("id"), "nom": e.get("nom"), "extension": e.get("extension"),
+            "chemin": chemin_affichage(e.get("chemin") or ""), "categorie": e.get("categorie"),
+            "extrait": e["extrait"], "score": e.get("score"), "pertinence": e.get("pertinence"),
+            "chunks": e.get("passages") or []}
+
+
+@router.post("/rag/passages")
+async def passages(body: PassagesIn, request: Request, db: AsyncSession = Depends(get_db)) -> dict:
+    """Les passages de la GED qui répondent à la question, dans le périmètre de l'appelant. L'appli génère."""
+    perimetre = await rag_perimetre.effectif(request, db)
+    t0 = time.monotonic()
+    candidats = await rag_extraits.rechercher_pertinents(body.question, body.nb, perimetre=perimetre)
+    if perimetre is not None:
+        # Seconde barrière : rien ne sort d'un lieu ou d'une catégorie non cochés, quoi qu'ait rendu la recherche.
+        candidats = [c for c in candidats if perimetre.admet(c.get("chemin"), c.get("categorie"))]
+    trouves = await rag_extraits.extraits(body.question, candidats, body.nb, body.taille)
+    duree = int((time.monotonic() - t0) * 1000)
+    qid = await journal_questions.ouvrir(
+        origine="rag_applis", auteur=journal_questions.auteur_de(request), question=body.question,
+        reglages={"route": "passages", "nb": body.nb, "taille": body.taille,
+                  "perimetre": perimetre.fiche()["resume"] if perimetre is not None else None},
+        sources=[{"id": e.get("id"), "nom": e.get("nom"), "passages": e.get("passages") or []} for e in trouves],
+        reponse="", statut="ok", duree_ms=duree)
+    log.info("RAG applis — passages", auteur=journal_questions.auteur_de(request), nb_candidats=len(candidats),
+             nb_extraits=len(trouves), duree_ms=duree)
+    return {"question": body.question, "passages": [_passage(e) for e in trouves],
+            "perimetre": perimetre.fiche() if perimetre is not None else None, "journal_id": qid}

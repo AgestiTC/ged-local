@@ -85,6 +85,7 @@ SANS_CSRF = frozenset({"/api/passerelle/publish", "/api/securite/csp-rapport"})
 # tests de connexion. `/api/auth/*` et les actions sur les tâches journalisent déjà elles-mêmes.
 NON_TRACEES = frozenset({
     ("POST", "/api/assistant/pieces"), ("POST", "/api/assistant/question"),
+    ("POST", "/api/rag/passages"), ("POST", "/api/rag/question"),   # questions des applis (plan RAG ouvert aux applis)
     ("POST", "/api/bookstack/suggest"), ("POST", "/api/generate/chat"),
     ("POST", "/api/prompts/relire"),
     ("POST", "/api/scan/{scan_id}/proposer"), ("POST", "/api/sources/test"),
@@ -119,6 +120,9 @@ def a_tracer(methode: str, modele: str | None) -> bool:
 #    journaux, les sources ni la passerelle (qui fabrique d'autres jetons) ;
 #  - aucun jeton n'atteint l'authentification ni les données personnelles du foyer.
 ADMIN_POUR_JETON = ("/api/folders", "/api/folders/*")
+# POST qui ne font que LIRE (une question à la GED) : ouverts aux jetons `lecture` — plan RAG ouvert aux
+# applis (docs/plan-rag-applis.md, D4). Le périmètre de ce que le jeton voit est vérifié par la route.
+LECTURE_PAR_POST = ("/api/rag/*",)
 INTERDIT_AUX_JETONS = ("/api/auth/*", "/api/fiscalite/*", "/api/emploi-domicile/*", "/api/conges/*", "/api/maison/*",
                        # Mails (boîtes personnelles) et rangement (déplace des fichiers) : jamais par un
                        # automate — plan rangement + mails, décision d'architecture n° 1 (10/11/2026).
@@ -318,6 +322,8 @@ REGLES: list[tuple[str, str, str]] = [
     ("*", "/api/musique", UTILISATEUR), ("*", "/api/musique/*", UTILISATEUR),
     ("*", "/api/video", UTILISATEUR), ("*", "/api/video/*", UTILISATEUR),
     ("*", "/api/assistant/*", UTILISATEUR),
+    # Questions des autres applis locales (jeton par appli, périmètre vérifié par la route) — plan RAG ouvert aux applis.
+    ("*", "/api/rag/*", UTILISATEUR),
     # Apparence (thèmes des saisons) : chacun la sienne ; le défaut de la maison est vérifié par la route
     # elle-même (admin, ou poste local quand l'authentification est éteinte).
     ("*", "/api/apparence", UTILISATEUR), ("*", "/api/apparence/*", UTILISATEUR),
@@ -676,7 +682,8 @@ async def controle_acces(request: Request, call_next):
         if any(_correspond(m, chemin) for m in INTERDIT_AUX_JETONS):
             log.warning("Jeton refusé : route hors de portée des automates", chemin=chemin, jeton=jeton.nom)
             return _refus(403, "Route hors de portée des jetons d'automates")
-        if jeton.portee != "ecriture" and methode in METHODES_ECRITURE:
+        if jeton.portee != "ecriture" and methode in METHODES_ECRITURE \
+                and not (methode == "POST" and any(_correspond(m, chemin) for m in LECTURE_PAR_POST)):
             log.warning("Écriture refusée : jeton en lecture seule", chemin=chemin, methode=methode, jeton=jeton.nom)
             return _refus(403, "Jeton en lecture seule")
         role_appelant, qui = jeton.role, f"jeton:{jeton.nom}"
