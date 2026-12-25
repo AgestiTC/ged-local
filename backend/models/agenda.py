@@ -32,6 +32,9 @@ class AgendaSource(Base):
     actif: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     # L'« agenda Matothèque » de l'utilisateur : là où s'écrivent les RDV créés ici (une seule par personne).
     ecriture: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    # On peut AUSSI y poser des RDV depuis Matothèque, en le choisissant à la création (25/12/2026) : agenda
+    # partagé du foyer, par exemple. Éteint par défaut : un agenda reste en lecture seule tant qu'on ne l'ouvre pas.
+    inscriptible: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
     dav_compte_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("dav_comptes.id", ondelete="CASCADE"))
     url: Mapped[str | None] = mapped_column(Text)                           # collection CalDAV (en clair)

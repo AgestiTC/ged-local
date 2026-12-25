@@ -11,8 +11,9 @@ import { Link } from 'react-router-dom'
 import { Loader2, Sparkles } from 'lucide-react'
 import Fenetre from '../common/Fenetre'
 import { useToast } from '../common/Toast'
-import { agendaApi, extractApiError, mailApi, tachesApi, type MailResume } from '../../api'
-import { changerJour, cleJour, envoiRdv, valeursDepuisMail, type ValeursRdv } from '../../utils/agenda'
+import { agendaApi, extractApiError, mailApi, tachesApi, type AgendaSource, type MailResume } from '../../api'
+import { agendasOuverts, changerJour, cleJour, envoiRdv, valeursDepuisMail, type ValeursRdv } from '../../utils/agenda'
+import ChoixAgenda from '../agenda/ChoixAgenda'
 
 export type QuoiDepuisMail = 'rdv' | 'tache'
 
@@ -32,6 +33,18 @@ export default function DepuisMail({ quoi, mail, onFermer, onCree }: {
   const [motif, setMotif] = useState<string | null>(null)
   const [erreur, setErreur] = useState<string | null>(null)
   const [envoi, setEnvoi] = useState(false)
+  // Agendas où poser le RDV ; liste illisible = l'agenda Matothèque, comme avant.
+  const [agendas, setAgendas] = useState<AgendaSource[]>([])
+  const [sourceId, setSourceId] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (quoi !== 'rdv') return
+    let actif = true
+    Promise.resolve().then(() => agendaApi.sources())
+      .then(r => { if (actif) setAgendas(agendasOuverts(r.sources)) })
+      .catch(() => { /* le choix par défaut reste l'agenda Matothèque */ })
+    return () => { actif = false }
+  }, [quoi])
 
   useEffect(() => {
     let actif = true
@@ -51,7 +64,8 @@ export default function DepuisMail({ quoi, mail, onFermer, onCree }: {
     setEnvoi(true)
     try {
       if (rdv) {
-        await agendaApi.creer({ ...envoiRdv(rdv), mail_id: mail.id })
+        const ou = agendas.length > 1 ? (sourceId ?? agendas[0].id) : null
+        await agendaApi.creer(ou ? { ...envoiRdv(rdv), mail_id: mail.id, source_id: ou } : { ...envoiRdv(rdv), mail_id: mail.id })
         toast.success('Rendez-vous ajouté à votre agenda')
       } else if (tache) {
         await tachesApi.creer({ titre: tache.titre.trim(), echeance: tache.echeance || null, priorite: tache.priorite,
@@ -92,9 +106,11 @@ export default function DepuisMail({ quoi, mail, onFermer, onCree }: {
             {motif ?? <><Sparkles size={12} /> Proposé par l’IA locale : relisez avant d’enregistrer.</>}
           </p>
           {rdv && <ChampsRdv v={rdv} setV={setRdv} />}
+          {rdv && <ChoixAgenda agendas={agendas} valeur={sourceId} onChange={setSourceId} />}
           {tache && <ChampsTache v={tache} setV={setTache} />}
           <p className="text-[11px] text-gray-400">
-            {rdv ? 'Enregistré dans votre agenda Matothèque : il apparaîtra aussi sur votre téléphone. '
+            {rdv ? (agendas.length > 1 ? 'Enregistré dans l’agenda choisi : il apparaîtra aussi sur votre téléphone. '
+              : 'Enregistré dans votre agenda Matothèque : il apparaîtra aussi sur votre téléphone. ')
               : 'Ajoutée à votre liste de tâches par défaut (téléphone, Home Assistant). '}
             Le lien vers ce mail est gardé.
           </p>

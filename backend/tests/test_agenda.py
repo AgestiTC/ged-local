@@ -716,3 +716,48 @@ def test_analyser_liste_ignore_l_agenda_et_les_collections():
              ' component=vevent</d:getcontenttype></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>'
              '</d:multistatus>').encode()
     assert synchro.analyser_liste(corps, "https://dav.exemple.test/cal") == ["/cal/a.ics", "/cal/b-sans-extension"]
+
+
+# ─── Choisir l'agenda où poser un RDV (25/12/2026) ───────────────────────────────────────
+
+AGENDA_FOYER = "https://dav.exemple.test/caldav/camille/foyer/"
+
+
+@pytest.mark.asyncio
+async def test_rdv_dans_un_autre_agenda_seulement_s_il_est_ouvert(client, db_session, faux, monkeypatch):
+    monkeypatch.setattr(synchro, "fenetre", lambda maintenant=None: NOV)
+    app, c = client
+    camille, dominique = await _personne(db_session, "Camille"), await _personne(db_session, "Dominique")
+    compte = await _compte(db_session, camille)
+    perso = AgendaSource(utilisateur_id=camille.id, type="caldav", libelle="Perso", dav_compte_id=compte.id,
+                         url=AGENDA, ecriture=True)
+    foyer = AgendaSource(utilisateur_id=camille.id, type="caldav", libelle="Foyer", dav_compte_id=compte.id,
+                         url=AGENDA_FOYER)
+    ics = AgendaSource(utilisateur_id=camille.id, type="ics", libelle="Gmail")
+    autre = AgendaSource(utilisateur_id=dominique.id, type="caldav", libelle="Dominique",
+                         dav_compte_id=(await _compte(db_session, dominique)).id, url=AGENDA_FOYER, ecriture=True)
+    db_session.add_all([perso, foyer, ics, autre])
+    await db_session.flush()
+    rdv = {"titre": "Pédiatre", "debut": "2026-12-03T14:00:00+01:00", "fin": "2026-12-03T15:00:00+01:00"}
+    _en_tant_que(app, camille)
+    async with c:
+        ferme = await c.post("/api/agenda/evenements", json={**rdv, "source_id": str(foyer.id)})
+        pas_a_moi = await c.post("/api/agenda/evenements", json={**rdv, "source_id": str(autre.id)})
+        ical = await c.patch(f"/api/agenda/sources/{ics.id}", json={"inscriptible": True})
+        ouvre = await c.patch(f"/api/agenda/sources/{foyer.id}", json={"inscriptible": True})
+        cree = await c.post("/api/agenda/evenements", json={**rdv, "source_id": str(foyer.id)})
+        defaut = await c.post("/api/agenda/evenements", json={**rdv, "titre": "Notaire"})
+        modif = await c.put(f"/api/agenda/evenements/{cree.json()['id']}", json={**rdv, "titre": "Pédiatre (reporté)"})
+        sup = await c.delete(f"/api/agenda/evenements/{cree.json()['id']}")
+    assert ferme.status_code == 409 and "lecture seule" in ferme.json()["detail"]
+    assert pas_a_moi.status_code == 404
+    assert ical.status_code == 422
+    assert ouvre.status_code == 200 and ouvre.json()["inscriptible"] is True and ouvre.json()["ecriture"] is False
+    assert cree.status_code == 201, cree.text
+    assert cree.json()["source_id"] == str(foyer.id) and cree.json()["modifiable"] is True
+    assert defaut.json()["source_id"] == str(perso.id), "sans choix : l'agenda Matothèque"
+    assert modif.status_code == 200, modif.text
+    assert sup.status_code == 200
+    ecrits = {u.rsplit("/", 2)[1] for m, u in faux.requetes if m == "PUT"}
+    assert ecrits == {"foyer", "perso"}
+    assert not any("Pédiatre" in v for _e, v in faux.dav.values()), "supprimé sur le serveur aussi"

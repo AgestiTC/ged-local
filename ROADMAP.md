@@ -303,6 +303,7 @@ Mails, agenda, contacts, tâches, notifications.
 - v1.244.0 — Contacts : carnets CardDAV, copie locale, création et modification écrites sur le serveur ([docs/plan-mails-agenda-contacts-taches.md](docs/plan-mails-agenda-contacts-taches.md)).
 - v1.249.0 — Agenda : jalons des dossiers et anniversaires ; v1.270.0 — interrupteur par agenda ; v1.274.0 — renommer un agenda.
 - v1.273.1 — L'agenda CalDAV lent passe seul en lecture « par liste ».
+- v1.400.0 — Agenda : un agenda CalDAV peut être ouvert aux rendez-vous (« Rendez-vous possibles »), et le formulaire propose alors dans quel agenda poser le rendez-vous (25/12/2026).
 - v1.253.0 — Tri des mails ; v1.260.0 — pièces jointes rangées dans la GED ([docs/plan-mails-tri-pj.md](docs/plan-mails-tri-pj.md)).
 - v1.258.0 — Rappels vocaux ; v1.259.0 — briefing « tasse de café » ; v1.267.0 — chaque élément du briefing dit à qui il se rapporte.
 - v1.262.0 — Réponse, brouillon IA et envoi SMTP journalisé, sans envoi sans clic. Les neuf cases SMTP de la séance du 13/09 sont à jour (requalifiées le 05/12).

@@ -22,10 +22,11 @@ import { useToast } from '../components/common/Toast'
 import { confirmerTexte } from '../components/common/Confirmation'
 import RappelsVocaux from '../components/agenda/RappelsVocaux'
 import VueJour from '../components/agenda/VueJour'
+import ChoixAgenda from '../components/agenda/ChoixAgenda'
 import Fenetre from '../components/common/Fenetre'
 import LienVersMail from '../components/mails/LienVersMail'
 import {
-  changerJour, cleJour, decaler, duJour, envoiRdv, etatParticipant, grilleMois, jourDepuisUrl, joursSemaine,
+  agendasOuverts, changerJour, cleJour, decaler, duJour, envoiRdv, etatParticipant, grilleMois, jourDepuisUrl, joursSemaine,
   libellePeriode, lienParticipant, nomParticipant, periode, plage, trierParticipants, valeursRdv, type ValeursRdv,
   type Vue,
 } from '../utils/agenda'
@@ -77,7 +78,9 @@ export default function AgendaPage() {
 
   const visibles = useMemo(() => evenements.filter(e => !masques.has(e.source_id)), [evenements, masques])
   const actives = (sources ?? []).filter(s => s.actif)
-  const ecriture = actives.find(s => s.ecriture && s.type === 'caldav') ?? null
+  // Agendas où poser un RDV : l'agenda Matothèque d'abord (choix par défaut), puis ceux ouverts dans Paramètres.
+  const ouverts = agendasOuverts(actives)
+  const ecriture = ouverts[0] ?? null
   const aujourdhui = cleJour(new Date())
 
   const basculer = (id: string) => setMasques(m => {
@@ -168,7 +171,8 @@ export default function AgendaPage() {
             <Settings size={13} /> <span className="max-sm:sr-only">Mes agendas</span>
           </Link>
           <button type="button" onClick={() => setNouveau({ jour: cleJour(vue === 'jour' ? ref : new Date()) })} disabled={!ecriture}
-            title={ecriture ? `Dans « ${ecriture.libelle} »` : "Choisissez d'abord l'agenda Matothèque dans Paramètres"}
+            title={ecriture ? (ouverts.length > 1 ? 'Dans l’agenda de votre choix' : `Dans « ${ecriture.libelle} »`)
+              : "Choisissez d'abord l'agenda Matothèque dans Paramètres"}
             className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-md bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50">
             <Plus size={13} /> Nouveau rendez-vous
           </button>
@@ -187,6 +191,7 @@ export default function AgendaPage() {
             <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: masques.has(s.id) ? '#d1d5db' : s.couleur }} />
             {s.libelle}
             {s.ecriture && <span className="text-[10px] text-blue-600">· Matothèque</span>}
+            {!s.ecriture && s.inscriptible && s.type === 'caldav' && <span className="text-[10px] text-blue-600">· RDV possibles</span>}
             {s.erreur && <AlertTriangle size={11} className="text-red-500" />}
           </button>
         ))}
@@ -279,7 +284,8 @@ export default function AgendaPage() {
       {detail && <DetailEvenement e={detail} onFermer={() => setDetail(null)} onSupprimer={() => supprimer(detail)}
         onModifier={() => { setEnModif(detail); setDetail(null) }} />}
       {nouveau && ecriture && (
-        <FormulaireRendezVous jour={nouveau.jour} heure={nouveau.heure} agenda={ecriture.libelle} onFermer={() => setNouveau(null)}
+        <FormulaireRendezVous jour={nouveau.jour} heure={nouveau.heure} agenda={ecriture.libelle} agendas={ouverts}
+          onFermer={() => setNouveau(null)}
           onFini={async () => { setNouveau(null); await chargerEvenements() }} />
       )}
       {enModif && (
@@ -362,10 +368,14 @@ function Participants({ e }: { e: AgendaEvenement }) {
   )
 }
 
-function FormulaireRendezVous({ jour, heure, existant, agenda, onFermer, onFini }: {
-  jour: string; heure?: string; existant?: AgendaEvenement; agenda: string; onFermer: () => void; onFini: () => void
+function FormulaireRendezVous({ jour, heure, existant, agenda, agendas = [], onFermer, onFini }: {
+  jour: string; heure?: string; existant?: AgendaEvenement; agenda: string; agendas?: AgendaSource[]
+  onFermer: () => void; onFini: () => void
 }) {
   const toast = useToast()
+  // Création seulement : un RDV existant reste dans son agenda.
+  const [sourceId, setSourceId] = useState<string | null>(agendas[0]?.id ?? null)
+  const choisi = agendas.find(a => a.id === sourceId)?.libelle ?? agenda
   const [v, setV] = useState<ValeursRdv>(() => valeursRdv(jour, existant, heure))
   const [envoi, setEnvoi] = useState(false)
   const maj = (cle: keyof ValeursRdv) => (e: { target: { value: string } }) => setV(x => ({ ...x, [cle]: e.target.value }))
@@ -379,7 +389,7 @@ function FormulaireRendezVous({ jour, heure, existant, agenda, onFermer, onFini 
         await agendaApi.modifierEvenement(existant.id, envoiRdv(v))
         toast.success('Rendez-vous modifié')
       } else {
-        await agendaApi.creer(envoiRdv(v))
+        await agendaApi.creer(sourceId ? { ...envoiRdv(v), source_id: sourceId } : envoiRdv(v))
         toast.success('Rendez-vous créé')
       }
       onFini()
@@ -396,6 +406,7 @@ function FormulaireRendezVous({ jour, heure, existant, agenda, onFermer, onFini 
       <form className="flex flex-col gap-3" onSubmit={e => { e.preventDefault(); if (v.titre.trim()) enregistrer() }}>
         <label className="text-xs text-gray-500 flex flex-col gap-0.5">Titre
           <input autoFocus value={v.titre} onChange={maj('titre')} className={cls} required /></label>
+        {!existant && <ChoixAgenda agendas={agendas} valeur={sourceId} onChange={setSourceId} className={cls + ' bg-white'} />}
         <label className="flex items-center gap-2 text-xs text-gray-600">
           <input type="checkbox" checked={v.journee} onChange={e => setV(x => ({ ...x, journee: e.target.checked }))} /> Journée entière
         </label>
@@ -421,7 +432,7 @@ function FormulaireRendezVous({ jour, heure, existant, agenda, onFermer, onFini 
         <p className="text-[11px] text-gray-400">
           {existant ? `Modifié dans « ${agenda} » : le téléphone le verra à sa prochaine synchronisation. `
             + 'Les rappels et participants réglés ailleurs sont gardés.'
-            : `Enregistré dans « ${agenda} » : il apparaîtra aussi sur votre téléphone.`}
+            : `Enregistré dans « ${choisi} » : il apparaîtra aussi sur votre téléphone.`}
         </p>
         <div className="flex gap-2">
           <button type="submit" disabled={envoi || !v.titre.trim()}
