@@ -6,6 +6,35 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.396.0] — 2026-12-25 — RAG ouvert aux applis (étape 3) : `POST /api/rag/question`, réponse ancrée par l'IA locale
+
+### Ajouté
+- **`POST /api/rag/question`** : une autre appli locale (NetSight MATO) pose une question ; Matothèque retrouve
+  les extraits de la GED **dans le périmètre de son jeton** (mêmes règles que `/rag/passages`, seconde barrière
+  comprise), puis l'**IA locale** rédige une réponse courte qui cite le nom des documents, ou dit « Les documents
+  retrouvés ne le disent pas ». La réponse rend `reponse`, `ancree`, `sources` (document, extension, chemin
+  affiché, passages), `modele`, `perimetre`, `journal_id`. Sans extrait dans le périmètre, aucun appel à l'IA.
+- **Usage IA `rag_applis`** (Paramètres › Services & modèles IA › Modèle par usage : « Questions des autres
+  applis (RAG, local seulement) ») : un nom de modèle ou `usage:rag_applis` confié à l'AIGUILLEUR ; sinon le
+  modèle par défaut. Prompt dédié `rag.applis.reponse` dans le registre (consigne : répondre à partir des seuls
+  extraits, citer, ne rien inventer), question et extraits encadrés comme contenu externe.
+- Journal des questions : origine `rag_applis`, route `question`, modèle qui a vraiment répondu, statut `ok`
+  ou `erreur` (l'échec de l'IA est journalisé puis rendu en **502** à l'appli, qui garde `/rag/passages`).
+
+### Refusé
+- **Jamais GECO** pour ces questions, quel que soit l'état du bouton « IA GECO » : un modèle GECO réglé par
+  erreur sur l'usage `rag_applis` est refusé (**409**) avant tout envoi. Le contenu de la GED d'un périmètre
+  ne quitte pas la maison.
+- `nb` plafonné à 8 documents (contexte du modèle borné) ; question limitée à 500 caractères.
+
+### Corrigé
+- Texte figé du test `test_prompts_a3c` pour `presentation.slides` (rouge depuis la v1.391.0 : documents
+  numérotés et champ `source` ajoutés au prompt sans recapture) : la suite backend est de nouveau verte.
+
+### Étapes applicatives
+- Rien d'obligatoire : l'usage `rag_applis` suit le modèle par défaut tant qu'il n'est pas réglé. Pour le
+  confier à l'AIGUILLEUR : cocher « Choisi par l'AIGUILLEUR » sur la ligne de l'usage.
+
 ## [v1.395.0] — 2026-12-25 — RAG ouvert aux applis (étape 2) : écran « Périmètre GED » du jeton
 
 ### Ajouté

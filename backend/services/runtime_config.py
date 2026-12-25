@@ -605,6 +605,7 @@ _USAGE_FAMILLE = {
     "resume_modele": "texte",
     "classement_plan": "texte",   # plan de classement du Rangement (étape 9)
     "theme_saison": "texte",      # thème du lendemain (plan thèmes des saisons, étape 7)
+    "rag_applis": "texte",        # questions des autres applis locales (/api/rag/question), local seulement
 }
 
 

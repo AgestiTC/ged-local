@@ -43,7 +43,8 @@ class Prompt:
 
 # Familles d'usage convenues avec l'AIGUILLEUR (13/11/2026). « autre » reste la valeur par défaut
 # de `ollama_service` pour ce qui n'est pas encore migré.
-USAGES = frozenset({"chat", "enrichissement", "vision", "embeddings", "rapport", "resume", "analyse"})
+USAGES = frozenset({"chat", "enrichissement", "vision", "embeddings", "rapport", "resume", "analyse",
+                    "rag_applis"})   # rag_applis : questions des autres applis locales (/api/rag, jamais GECO)
 
 _REGISTRE: dict[str, Prompt] = {}
 
@@ -141,6 +142,7 @@ CLES_CONTENU_EXTERNE = frozenset({
     "dossier.import_ressources", "dossier.resume_condense", "dossier.resume_decrit",
     "rangement.nom_document", "remarkable.correction", "plaud.notes", "plaud.synthese",
     "modeles.resume_hf",   # fiche de modèle lue sur Internet
+    "rag.applis.reponse",  # question d'une autre appli + extraits de la GED
 })
 
 
@@ -1654,4 +1656,22 @@ _enregistrer(Prompt(
         "- Si deux personnes se contredisent, dis-le au lieu de trancher.\n"
         "- La transcription est automatique : ignore ce qui est incompréhensible."
     ),
+))
+
+_enregistrer(Prompt(
+    cle="rag.applis.reponse",
+    usage="rag_applis",
+    sortie="texte",
+    description="Réponse ancrée pour une autre appli locale (POST /api/rag/question) : la question et les extraits "
+    "de la GED de son périmètre ; IA locale seulement (plan RAG ouvert aux applis, étape 3).",
+    texte="""Tu réponds à une question posée par une autre application de la maison, à partir d'extraits de documents de la GED de l'utilisateur.
+Réponds en français, brièvement et précisément, en t'appuyant UNIQUEMENT sur les extraits fournis. Cite le nom du document pour chaque information utilisée (« selon compose.yml, … »).
+Si les extraits ne contiennent pas la réponse, dis-le clairement (« Les documents retrouvés ne le disent pas ») sans rien inventer ni compléter de tes connaissances générales. Pas de préambule, pas de rappel de la question.
+
+Question :
+{question}
+
+Extraits :
+{extraits}""",
+    variables=("question", "extraits"),
 ))
