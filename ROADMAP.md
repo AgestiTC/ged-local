@@ -405,7 +405,10 @@ Détail et refus assumés : voir le plan et la session du 09/09.
 
 ### Idées
 
-- Aucune idée ouverte à ce jour. Les pistes « trouver des flux » et « abonnement calendrier » sont closes (voir 10).
+- [ ] **Congés de naissance dans l'agenda Synology, au nom du parent** *(note de Thomas, 25/12/2026 — **pour plus tard, PAS codé**, à cadrer avant tout code)*. Demande : voir le planning des congés de « Devenir parent » dans l'agenda Synology, et savoir si un congé est celui de Marie-Laure (la mère) ou de Thomas (le co-parent).
+      **Ce qui existe déjà** : « Poser dans l'agenda » crée un jalon par congé dans le planning du dossier (titre « Mère — … » / « Co-parent — … », à la date de **début**, la période du … au … seulement dans le détail — `routers/conges.py`) ; les jalons à date précise d'un dossier coché dans Paramètres › Agendas partent déjà dans l'agenda Matothèque CalDAV (Synology) de l'utilisateur (`services/agenda/jalons.py`, D5b du plan mails/agenda). Le badge « agenda non synchronisé » de la capture du 25/12 veut dire que les congés n'étaient pas encore posés.
+      **Ce qui manque** : (a) des **périodes** (DTSTART → DTEND) plutôt qu'un point au premier jour ; (b) le **prénom** à la place du rôle (d'où le tirer : comptes Matothèque de Marie-Laure et Thomas, ou un réglage du dossier « la mère = …, le co-parent = … ») ; (c) **quel agenda** : celui de chaque parent, ou l'agenda de la maison, avec une couleur ou une catégorie par personne. Reste dans les règles : rien ne part sans le dossier coché par la personne, et l'abonnement sortant reste refusé (voir 10).
+- Les pistes « trouver des flux » et « abonnement calendrier » sont closes (voir 10).
 
 ---
 
