@@ -1467,7 +1467,7 @@ export interface FicheIndice { question_id: string; date: string | null; corrige
 
 // ─── Journal des questions posées à l'IA (plan RAG, B2) ─────────────────────────
 // Chacun voit et efface les siennes ; l'administrateur, avec `tous`, celles de tout le monde.
-export type OrigineQuestion = 'chat' | 'question'
+export type OrigineQuestion = 'chat' | 'question' | 'rag_applis'
 export interface QuestionJournal {
   id: string; created_at: string | null; origine: OrigineQuestion; auteur: string | null
   question: string; statut: 'en_cours' | 'ok' | 'erreur' | 'interrompue'

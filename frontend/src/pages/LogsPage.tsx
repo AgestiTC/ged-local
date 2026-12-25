@@ -135,7 +135,7 @@ export default function LogsPage() {
 
       {/* Questions posées à l'IA sur les documents (plan RAG, B2) : celles de tous les utilisateurs */}
       <CollapsibleSection id="logs-questions-ia" defaultOpen={false} demonterSiReplie icon={<History size={16} className="text-violet-600" />}
-        title="Questions posées à l'IA — chat et mode Question">
+        title="Questions posées à l'IA — chat, mode Question et autres applis">
         <JournalQuestions tous />
       </CollapsibleSection>
 

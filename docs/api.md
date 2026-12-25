@@ -469,6 +469,22 @@ est chiffrée en base et n'est jamais rendue.
 
 ---
 
+## RAG pour les applis (`/rag/*`)
+
+Une autre appli locale interroge la GED avec un jeton d'automate de portée lecture, dans le périmètre coché pour ce jeton
+(sources, partages, catégories) ; refus par défaut. JSON complet, jamais de flux ; GECO jamais sollicitée. Contrat, exemples et
+refus : **[api-rag-applis.md](api-rag-applis.md)**.
+
+| Route | Rôle |
+|-------|------|
+| `GET /rag/perimetre` | Ce que le jeton peut lire (rendu même vide) ; `{"mode": "session"}` pour une personne connectée |
+| `POST /rag/passages` | `{question, nb ≤ 10, taille ≤ 3000}` → les extraits pertinents du périmètre, sans génération |
+| `POST /rag/question` | `{question, nb ≤ 8, taille}` → réponse ancrée rédigée par l'IA locale (usage `rag_applis`), `ancree`, `sources`, `modele` ; `502` si l'IA ne répond pas, `409` si l'usage vise GECO |
+| `GET` et `PUT /auth/jetons/{id}/perimetre` | Administrateur : lire ou remplacer le périmètre d'un jeton (`{entrees: [{type, valeur}]}`), avec le compte de documents visibles |
+| `GET /auth/perimetre-ged/choix` | Administrateur : sources, partages (mention `personnel`) et catégories proposés à l'écran |
+
+---
+
 ## Rangement › Partages & droits — la cible
 
 La cible du NAS (plan du 13/11, étape 3 du plan *Partages & droits*) : partages cibles et leurs dossiers de premier niveau,

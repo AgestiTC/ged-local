@@ -6,6 +6,27 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.397.0] — 2026-12-25 — RAG ouvert aux applis (étape 4) : Journaux, contrat écrit, banc — plan terminé
+
+### Ajouté
+- **Journaux › Questions posées à l'IA** : les questions des autres applis apparaissent avec leur propre icône
+  (prise) et un filtre d'origine **« Autres applis (RAG, par jeton) »** ; le filtre par défaut devient
+  « Toutes les origines ». L'auteur affiché est `jeton:<nom>`. L'administrateur juge et corrige ces réponses
+  comme les autres.
+- **`docs/api-rag-applis.md`** : le contrat remis à NetSight MATO — mise en service dans Paramètres (jeton,
+  périmètre, usage IA), authentification par `Bearer`, les trois routes avec exemples JSON et `curl`, les codes
+  de refus (401, 403 `perimetre_vide`, 409 GECO, 422, 502), ce qui est journalisé, les refus assumés. Renvois
+  depuis `docs/api.md` (section « RAG pour les applis ») et `README-UTILISATEUR.md` (§8).
+- **Banc `scripts/banc-rag-applis/lancer.sh`** : pile jetable (PostgreSQL éphémère, backend du code de la
+  branche en deux processus, authentification active), trois jetons préparés sans SSO ; vérifie 401, 403
+  `perimetre_vide`, l'étanchéité des périmètres sur les deux routes, `GET /rag/perimetre`, les 422, le 502
+  sans IA (ou une réponse ancrée avec `OLLAMA_URL`), et le journal signé `jeton:<nom>`.
+
+### Étapes applicatives
+- Créer le jeton « NetSight MATO » (portée lecture) et cocher son périmètre dans *Paramètres › Utilisateurs ›
+  Jetons d'automates › Périmètre GED*. Transmettre `docs/api-rag-applis.md` à la session NetSight (le client
+  est leur code). Rien d'autre : le plan RAG ouvert aux applis est terminé côté Matothèque.
+
 ## [v1.396.0] — 2026-12-25 — RAG ouvert aux applis (étape 3) : `POST /api/rag/question`, réponse ancrée par l'IA locale
 
 ### Ajouté

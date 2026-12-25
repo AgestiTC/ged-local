@@ -9,7 +9,7 @@
  * B3 : 👍/👎 et correction de chacun sur SES réponses (détail), bilan et filtre des retours (liste).
  */
 import { useCallback, useEffect, useState } from 'react'
-import { RefreshCw, Trash2, MessageSquare, Search, ChevronRight, ChevronDown, Loader2, History, ThumbsUp, ThumbsDown, PencilLine } from 'lucide-react'
+import { RefreshCw, Trash2, MessageSquare, Search, Plug, ChevronRight, ChevronDown, Loader2, History, ThumbsUp, ThumbsDown, PencilLine } from 'lucide-react'
 import { clsx } from 'clsx'
 import {
   journalQuestionsApi, systemApi,
@@ -207,9 +207,10 @@ export default function JournalQuestions({ tous = false }: { tous?: boolean }) {
         <select value={origine} onChange={e => setOrigine(e.target.value as OrigineQuestion | '')}
           aria-label="Origine des questions"
           className="border border-gray-200 rounded px-2 py-1 bg-white text-gray-700">
-          <option value="">Chat et mode Question</option>
+          <option value="">Toutes les origines</option>
           <option value="chat">Chat</option>
           <option value="question">Mode Question (GED)</option>
+          <option value="rag_applis">Autres applis (RAG, par jeton)</option>
         </select>
         <select value={avis} onChange={e => setAvis(e.target.value as FiltreAvis | '')}
           aria-label="Filtrer par retour"
@@ -289,7 +290,9 @@ export default function JournalQuestions({ tous = false }: { tous?: boolean }) {
                     {deplie ? <ChevronDown size={13} className="text-gray-400 shrink-0" /> : <ChevronRight size={13} className="text-gray-400 shrink-0" />}
                     {q.origine === 'chat'
                       ? <MessageSquare size={13} className="text-violet-500 shrink-0" aria-label="Chat" />
-                      : <Search size={13} className="text-blue-500 shrink-0" aria-label="Mode Question" />}
+                      : q.origine === 'rag_applis'
+                        ? <Plug size={13} className="text-emerald-600 shrink-0" aria-label="Autre appli (RAG)" />
+                        : <Search size={13} className="text-blue-500 shrink-0" aria-label="Mode Question" />}
                     {tous && q.auteur && <span className="text-blue-700 w-24 shrink-0 truncate" title={q.auteur}>{q.auteur}</span>}
                     <span className="flex-1 truncate text-gray-700">{q.question}</span>
                     <span className="shrink-0 w-10 flex items-center gap-0.5" aria-label={q.avis ? (q.avis === 'utile' ? 'jugée utile' : 'jugée pas utile') : undefined}>
