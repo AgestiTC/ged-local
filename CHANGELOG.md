@@ -6,6 +6,28 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.400.0] — 2026-12-25 — Agenda : choisir dans quel agenda poser un rendez-vous
+
+### Ajouté
+- **Ouvrir un agenda aux rendez-vous** (*Paramètres › Agendas*) : chaque agenda CalDAV (Synology) autre que
+  l'agenda Matothèque porte une case « Rendez-vous possibles ». Éteinte par défaut : un agenda reste en lecture
+  seule tant qu'on ne l'ouvre pas (`agenda_sources.inscriptible`, migration 0031).
+- **Choisir l'agenda à la création** : dès qu'au moins deux agendas sont ouverts, le formulaire « Nouveau
+  rendez-vous » (page Agenda) et « Rendez-vous depuis ce mail » proposent une liste « Agenda ». L'agenda
+  Matothèque reste le choix par défaut ; avec lui seul, les formulaires sont inchangés.
+- Les rendez-vous d'un agenda ouvert se **modifient et se suppriment** depuis Matothèque, comme ceux de l'agenda
+  Matothèque (mêmes garde-fous : pas les rendez-vous répétés, refus si modifié ailleurs entre-temps).
+
+### Inchangé, à savoir
+- Les agendas par lien iCal (Google, Outlook) restent en lecture seule : on ne peut pas y écrire par ce moyen.
+- Les jalons des dossiers et les rendez-vous créés par le traitement automatique des mails continuent d'aller
+  dans l'agenda Matothèque. Un rendez-vous ne change pas d'agenda après coup.
+- Si le serveur refuse l'écriture (agenda partagé en lecture seule côté Synology), Matothèque affiche son refus.
+
+### Étapes applicatives
+- Pour un agenda commun à deux personnes : le partager en écriture dans Synology Calendar, puis chacun l'ajoute
+  dans *Paramètres › Agendas* de son compte Matothèque et coche « Rendez-vous possibles ».
+
 ## [v1.399.0] — 2026-12-25 — Passerelle wiki : choisir les livres d'un projet parmi ceux de BookStack
 
 ### Modifié

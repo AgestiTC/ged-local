@@ -4200,6 +4200,8 @@ export interface AgendaSource {
   actif: boolean
   /** L'« agenda Matothèque » : là où s'écrivent les rendez-vous créés ici. */
   ecriture: boolean
+  /** Agenda CalDAV ouvert, en plus, aux rendez-vous créés ici (on le choisit à la création). */
+  inscriptible?: boolean
   dav_compte_id: string | null
   url: string | null
   intervalle_minutes: number
@@ -4260,6 +4262,8 @@ export interface AgendaEvenementIn {
   description?: string | null
   /** D5c : RDV créé depuis ce mail (le lien est gardé). */
   mail_id?: string | null
+  /** Agenda où poser le RDV (ouvert à l'écriture) ; absent = l'agenda Matothèque. Ignoré à la modification. */
+  source_id?: string | null
 }
 
 export const agendaApi = {
@@ -4272,7 +4276,7 @@ export const agendaApi = {
   ajouterCaldav: (dav_compte_id: string, url: string, libelle?: string) =>
     apiClientLong.post<AgendaSource>('/agenda/sources/caldav', { dav_compte_id, url, libelle }).then(r => r.data),
   modifier: (id: string, champs: Partial<Pick<AgendaSource,
-    'libelle' | 'couleur' | 'actif' | 'ecriture' | 'intervalle_minutes' | 'jalons_dossiers'>>) =>
+    'libelle' | 'couleur' | 'actif' | 'ecriture' | 'inscriptible' | 'intervalle_minutes' | 'jalons_dossiers'>>) =>
     apiClient.patch<AgendaSource>(`/agenda/sources/${id}`, champs).then(r => r.data),
   retirer: (id: string) => apiClient.delete(`/agenda/sources/${id}`).then(r => r.data),
   /** Relire un agenda CalDAV par son lien iCal ('' = revenir à la relecture CalDAV). SORTIE INTERNET : à confirmer. */

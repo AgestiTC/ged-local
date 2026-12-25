@@ -139,6 +139,15 @@ export default function AgendasSources({ version = 0, apresChangement }: {
                 Agenda Matothèque
               </label>
             )}
+            {s.type === 'caldav' && !s.ecriture && (
+              <label className="flex items-center gap-1 text-xs text-gray-600"
+                title="On peut aussi y poser des rendez-vous depuis Matothèque, en le choisissant à la création. Ses rendez-vous deviennent modifiables ici.">
+                <input type="checkbox" checked={!!s.inscriptible} disabled={occupe === s.id}
+                  onChange={e => agir(s.id, () => agendaApi.modifier(s.id, { inscriptible: e.target.checked }),
+                    e.target.checked ? `On peut poser des rendez-vous dans « ${s.libelle} »` : `« ${s.libelle} » repasse en lecture seule`)} />
+                Rendez-vous possibles
+              </label>
+            )}
             <span className="flex items-center gap-1.5 text-xs text-gray-600">
               <Interrupteur actif={s.actif} occupe={occupe === `actif-${s.id}`}
                 libelle={`${s.actif ? 'Masquer' : 'Afficher'} « ${s.libelle} » dans Agenda`}

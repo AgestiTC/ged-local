@@ -57,6 +57,8 @@ class SourcePatch(BaseModel):
     couleur: str | None = Field(default=None, pattern=MOTIF_COULEUR)
     actif: bool | None = None
     ecriture: bool | None = None
+    # Ouvrir cet agenda CalDAV aux RDV créés ici (en plus de l'agenda Matothèque, qui l'est toujours).
+    inscriptible: bool | None = None
     intervalle_minutes: int | None = Field(default=None, ge=15, le=1440)
     # Dossiers dont les jalons datés partent dans l'agenda Matothèque (D5b) ; [] = aucun.
     jalons_dossiers: list[str] | None = Field(default=None, max_length=100)
@@ -72,11 +74,20 @@ class EvenementIn(BaseModel):
     description: str | None = Field(default=None, max_length=5000)
     # D5c : RDV créé DEPUIS un mail (un de mes mails) — le lien est gardé ; ignoré à la modification.
     mail_id: str | None = None
+    # Agenda où poser le RDV (un des miens, ouvert à l'écriture) ; absent = l'agenda Matothèque. Ignoré à la
+    # modification : un RDV ne change pas d'agenda ici.
+    source_id: str | None = None
+
+
+def _ouvert(s: AgendaSource) -> bool:
+    """Matothèque peut-elle écrire dans cet agenda ? L'agenda Matothèque toujours ; un autre agenda CalDAV
+    seulement si son propriétaire l'a ouvert (`inscriptible`). Un abonnement iCal, jamais."""
+    return s.type == "caldav" and bool(s.ecriture or s.inscriptible)
 
 
 def _source_dict(s: AgendaSource) -> dict:
     return {"id": str(s.id), "type": s.type, "libelle": s.libelle, "couleur": s.couleur, "actif": s.actif,
-            "ecriture": s.ecriture, "dav_compte_id": str(s.dav_compte_id) if s.dav_compte_id else None,
+            "ecriture": s.ecriture, "inscriptible": bool(s.inscriptible), "dav_compte_id": str(s.dav_compte_id) if s.dav_compte_id else None,
             "url": s.url if s.type == "caldav" else None,   # l'adresse iCal secrète n'est jamais rendue
             "intervalle_minutes": s.intervalle_minutes, "erreur": s.erreur,
             "jalons_dossiers": list(s.jalons_dossiers or []),
@@ -127,7 +138,7 @@ async def _annuaire(db: AsyncSession, qui) -> Annuaire:
 def _evenement_dict(e: AgendaEvenement, s: AgendaSource, annuaire: Annuaire | None = None,
                     mail: dict | None = None) -> dict:
     jalon = _est_jalon(e)
-    editable = bool(s.ecriture and s.type == "caldav" and e.href and not e.recurrent and not jalon)
+    editable = bool(_ouvert(s) and e.href and not e.recurrent and not jalon)
     return {"id": str(e.id), "source_id": str(e.source_id), "source": s.libelle, "couleur": s.couleur,
             "titre": e.titre, "debut": e.debut.isoformat(), "fin": e.fin.isoformat(), "journee": e.journee,
             "recurrent": e.recurrent, "lieu": e.lieu, "description": e.description, "jalon": jalon,
@@ -253,7 +264,7 @@ async def ajouter_caldav(body: SourceCaldavIn, db: AsyncSession = Depends(get_db
 async def modifier_source(sid: str, body: SourcePatch, db: AsyncSession = Depends(get_db),
                           qui=Depends(exiger_utilisateur)) -> dict:
     s = await _la_mienne(db, sid, qui)
-    if body.ecriture and s.type != "caldav":
+    if (body.ecriture or body.inscriptible) and s.type != "caldav":
         raise HTTPException(422, "Seul un agenda CalDAV (Synology) peut recevoir les rendez-vous créés ici.")
     if body.ecriture and not s.ecriture:
         # Le choix des dossiers publiés suit l'agenda Matothèque quand on en change ; l'ancien fera le
@@ -276,7 +287,7 @@ async def modifier_source(sid: str, body: SourcePatch, db: AsyncSession = Depend
             if set(voulus) - connus:
                 raise HTTPException(422, "Dossier introuvable")
         s.jalons_dossiers = voulus
-    for champ in ("libelle", "couleur", "actif", "ecriture", "intervalle_minutes"):
+    for champ in ("libelle", "couleur", "actif", "ecriture", "inscriptible", "intervalle_minutes"):
         v = getattr(body, champ)
         if v is not None:
             setattr(s, champ, v.strip() if isinstance(v, str) else v)
@@ -460,7 +471,7 @@ async def _rdv_editable(db: AsyncSession, eid: str, qui, verbe: str) -> tuple[Ag
     s = await db.get(AgendaSource, e.source_id) if e else None
     if e is None or s is None or s.utilisateur_id != qui.id:
         raise HTTPException(404, "Rendez-vous introuvable")
-    if not (s.ecriture and s.type == "caldav" and e.href):
+    if not (_ouvert(s) and e.href):
         raise HTTPException(409, f"Cet agenda est en lecture seule dans Matothèque : {verbe} chez son fournisseur.")
     if _est_jalon(e):
         raise HTTPException(409, "Jalon d'un dossier : modifiez-le dans le planning du dossier "
@@ -475,15 +486,25 @@ async def _rdv_editable(db: AsyncSession, eid: str, qui, verbe: str) -> tuple[Ag
 
 @router.post("/agenda/evenements", status_code=201, tags=["Agenda"])
 async def creer_evenement(body: EvenementIn, db: AsyncSession = Depends(get_db), qui=Depends(exiger_utilisateur)) -> dict:
-    """Crée le RDV dans l'agenda Matothèque (CalDAV) — donc sur le Synology et sur le téléphone."""
-    cible = next((s for s in await _mes_sources(db, qui) if s.ecriture and s.type == "caldav"), None)
+    """Crée le RDV dans l'agenda choisi (`source_id`), sinon dans l'agenda Matothèque — donc sur le Synology
+    et sur le téléphone."""
+    sources = await _mes_sources(db, qui)
+    if body.source_id:
+        cible = next((s for s in sources if str(s.id) == body.source_id), None)
+        if cible is None:
+            raise HTTPException(404, "Agenda introuvable")
+        if not _ouvert(cible):
+            raise HTTPException(409, f"« {cible.libelle} » est en lecture seule dans Matothèque : ouvrez-le aux "
+                                     "rendez-vous dans Paramètres › Agendas, ou choisissez un autre agenda.")
+    else:
+        cible = next((s for s in sources if s.ecriture and s.type == "caldav"), None)
     if cible is None:
         raise HTTPException(409, "Choisissez d'abord l'agenda où écrire (Paramètres › Agendas : « Agenda Matothèque »).")
     debut, fin = _bornes(body)
     mail = await depuis_mail.mail_a_moi(db, body.mail_id, qui.id)   # vérifié AVANT d'écrire sur le serveur
     compte = await db.get(DavCompte, cible.dav_compte_id)
     if compte is None:
-        raise HTTPException(409, "Le compte DAV de l'agenda Matothèque a été retiré.")
+        raise HTTPException(409, f"Le compte DAV de l'agenda « {cible.libelle} » a été retiré.")
     try:
         e = await creation.creer(db, cible, compte, titre=body.titre.strip(), debut=debut, fin=fin,
                                  lieu=_ou_rien(body.lieu), description=_ou_rien(body.description))

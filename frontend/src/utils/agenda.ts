@@ -244,3 +244,23 @@ export function jourDepuisUrl(v: string | null): Date | null {
   const d = new Date(`${v}T12:00:00`)
   return Number.isNaN(d.getTime()) || cleJour(d) !== v ? null : d
 }
+
+/** Ce qu'il faut d'un agenda pour savoir si Matothèque peut y poser un rendez-vous. */
+export interface AgendaOuvrable {
+  id: string
+  type: 'caldav' | 'ics'
+  libelle: string
+  actif: boolean
+  ecriture: boolean
+  inscriptible?: boolean
+}
+
+/**
+ * Les agendas où poser un rendez-vous : affichés, CalDAV, et soit l'agenda Matothèque, soit ouverts
+ * aux rendez-vous dans Paramètres. L'agenda Matothèque vient en premier : c'est le choix par défaut.
+ */
+export function agendasOuverts<T extends AgendaOuvrable>(sources: T[]): T[] {
+  return sources
+    .filter(s => s.actif && s.type === 'caldav' && (s.ecriture || !!s.inscriptible))
+    .sort((a, b) => Number(b.ecriture) - Number(a.ecriture))
+}
