@@ -167,6 +167,7 @@ PATCH /api/mail/messages/{mid}/categorie
 PATCH /api/projets/{projet_id}
 PATCH /api/wiki/books/{book_id}
 PATCH /api/wiki/shelves/{shelf_id}
+POST /api/assistant/liste
 POST /api/assistant/pieces
 POST /api/assistant/question
 POST /api/bookstack/publish

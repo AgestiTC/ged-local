@@ -6,6 +6,19 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.392.0] — 2026-12-25 — Assistant Rapports : chercher les pièces « depuis une liste », sans IA
+
+### Ajouté
+- **Entrée « Depuis une liste »** dans l'assistant « Trouver des documents » (page Rapports, étape ②) :
+  à côté de « Depuis une idée (IA) », un onglet où l'on **colle la liste des pièces, une par ligne**
+  (puces et numéros tolérés, doublons ignorés, 20 pièces au plus). Chaque pièce passe par la même
+  recherche hybride que l'assistant ; les fichiers proposés arrivent dans « Documents proposés »,
+  cochables comme avant. **Aucune IA n'intervient** : la liste ne quitte pas la GED, pas de garde
+  d'envoi. Route `POST /api/assistant/liste` (rôle utilisateur, comme l'assistant).
+
+### Étapes applicatives
+- Aucune.
+
 ## [v1.391.0] — 2026-12-25 — Présentations : une image par diapo, tirée des documents sources
 
 ### Ajouté

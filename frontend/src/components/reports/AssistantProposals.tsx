@@ -13,7 +13,7 @@ import DocumentPreview from '../ged/DocumentPreview'
 import type { Document } from '../../types'
 
 export default function AssistantProposals() {
-  const { pieces, loading, besoin } = useReportAssistantStore()
+  const { pieces, loading, legende } = useReportAssistantStore()
   const { selectDocument, deselectDocument, isSelected } = useDocumentStore()
   // Aperçu d'une pièce proposée (même modale que la GED) → pouvoir OUVRIR la carte
   // pour décider de l'inclure, sans quitter l'assistant.
@@ -48,7 +48,7 @@ export default function AssistantProposals() {
   return (
     <div className="space-y-3">
       <p className="text-xs text-gray-500">
-        Pour « <strong>{besoin}</strong> » — {total} fichier{total > 1 ? 's' : ''} proposé{total > 1 ? 's' : ''}.
+        Pour « <strong>{legende}</strong> » — {total} fichier{total > 1 ? 's' : ''} proposé{total > 1 ? 's' : ''}.
         Coche ceux à inclure, puis lance la génération à gauche.
       </p>
 
