@@ -495,7 +495,8 @@ async def lire_perimetre_jeton(jeton_id: UUID, response: Response, _: Utilisateu
     """Ce que ce jeton peut lire de la GED par /api/rag : éléments cochés, et s'il voit quelque chose."""
     no_store(response)
     j = await _jeton_ou_404(db, jeton_id)
-    return {"jeton_id": str(j.id), "nom": j.nom, **(await rag_perimetre.charger(db, j.id)).fiche()}
+    p = await rag_perimetre.charger(db, j.id)
+    return {"jeton_id": str(j.id), "nom": j.nom, **p.fiche(), "nb_documents": await rag_perimetre.compter(db, p)}
 
 
 @router.put("/auth/jetons/{jeton_id}/perimetre")
@@ -512,3 +513,11 @@ async def remplacer_perimetre_jeton(jeton_id: UUID, corps: PerimetreIn, response
                              + (" — rien d'ouvert" if p.vide else ""),
                      detail=p.fiche()["resume"])
     return {"jeton_id": str(j.id), "nom": j.nom, **p.fiche()}
+
+
+@router.get("/auth/perimetre-ged/choix")
+async def choix_perimetre_ged(response: Response, _: Utilisateur = Depends(admin_identifie),
+                              db: AsyncSession = Depends(get_db)) -> dict:
+    """Sources de la GED, leurs partages (les personnels signalés) et catégories : ce que l'écran peut cocher."""
+    no_store(response)
+    return await rag_perimetre.choix(db)

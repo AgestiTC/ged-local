@@ -6,6 +6,23 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.395.0] — 2026-12-25 — RAG ouvert aux applis (étape 2) : écran « Périmètre GED » du jeton
+
+### Ajouté
+- **Paramètres › Utilisateurs › Jetons d'automates : bouton « Périmètre GED »** sur chaque jeton actif (hors
+  jetons de poste). Le volet montre ce que ce jeton peut lire de la GED par `/api/rag` : les **lieux** à cocher
+  (sources de la GED entières, puis les partages de chaque source SMB, lus dans l'index sans interroger le
+  NAS), et les **catégories** facultatives qui restreignent ces lieux. Les partages personnels (`homes`) sont
+  marqués « personnel » et jamais cochés d'eux-mêmes. « Enregistrer » remplace tout le périmètre ; le volet dit
+  ensuite « Enregistré : 2 partages, 1 catégorie · 1 248 documents visibles », ou « Rien d'ouvert : ce jeton ne
+  voit rien de la GED ». Une catégorie cochée sans aucun lieu prévient que l'enregistrement fermera tout.
+- `GET /api/rag/perimetre` : l'appli lit son propre périmètre (même vide, pour l'afficher) ; une personne
+  connectée obtient « session ». `GET /api/auth/perimetre-ged/choix` (administrateur) alimente l'écran ; le
+  compte de documents visibles est rendu par `GET /api/auth/jetons/{id}/perimetre`.
+
+### Étapes applicatives
+- Pour NetSight MATO : créer le jeton (portée lecture) puis cocher son périmètre dans ce volet. Rien d'autre.
+
 ## [v1.394.0] — 2026-12-25 — RAG ouvert aux applis (étape 1) : périmètre par jeton et `POST /api/rag/passages`
 
 ### Ajouté

@@ -3434,6 +3434,29 @@ export interface NouveauJeton {
   expire_jours: number
 }
 
+/** Un élément coché du périmètre GED d'un jeton : source entière, partage « <id source>:<partage> » ou catégorie. */
+export interface PerimetreEntree {
+  type: 'source' | 'partage' | 'categorie'
+  valeur: string
+}
+
+export interface PerimetreJeton {
+  jeton_id: string
+  nom: string
+  entrees: PerimetreEntree[]
+  /** Aucun lieu coché : le jeton ne voit rien de la GED (refus par défaut). */
+  vide: boolean
+  resume: { source: number; partage: number; categorie: number }
+  /** Documents visibles ; null = compte indisponible. */
+  nb_documents: number | null
+}
+
+export interface ChoixPerimetre {
+  sources: Array<{ id: string; libelle: string; type: string; hote: string | null; chemin_base: string | null; actif: boolean }>
+  partages: Array<{ source_id: string; partage: string; suivi: boolean; personnel: boolean }>
+  categories: Array<{ categorie: string; nb_documents: number }>
+}
+
 export const authApi = {
   /** URL de base de l'API (« /api » ou celle du .env) : l'écran de connexion en tire l'adresse du lien OIDC. */
   urlBase: (): string => apiClient.defaults.baseURL ?? '/api',
@@ -3457,6 +3480,11 @@ export const authApi = {
   creerJeton: (corps: NouveauJeton) =>
     apiClient.post<JetonAutomate & { jeton: string }>('/auth/jetons', corps).then(r => r.data),
   revoquerJeton: (id: string) => apiClient.post<JetonAutomate>(`/auth/jetons/${id}/revoquer`).then(r => r.data),
+  // Périmètre GED d'un jeton (plan RAG ouvert aux applis, étape 2) : lieux cochés puis catégories, refus par défaut.
+  perimetreJeton: (id: string) => apiClient.get<PerimetreJeton>(`/auth/jetons/${id}/perimetre`).then(r => r.data),
+  remplacerPerimetreJeton: (id: string, entrees: PerimetreEntree[]) =>
+    apiClient.put<PerimetreJeton>(`/auth/jetons/${id}/perimetre`, { entrees }).then(r => r.data),
+  choixPerimetre: () => apiClient.get<ChoixPerimetre>('/auth/perimetre-ged/choix').then(r => r.data),
 }
 
 // ─── Agendas et contacts — comptes CalDAV / CardDAV (plan mails/agenda, D1, 25/11/2026) ──────────
