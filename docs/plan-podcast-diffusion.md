@@ -21,27 +21,27 @@ bonne pièce, depuis l'écran où l'on classe.**
 Sans elle, rien du reste n'existe. Et elle a de la valeur **indépendamment de la diffusion** :
 elle dit si l'émission publie encore, et elle alimente la veille.
 
-- [ ] **Champ `flux_url`** sur `ressources` (TEXT nullable). Une colonne, pas une intégration.
+- [x] *(constaté dans le code le 25/12/2026)* **Champ `flux_url`** sur `ressources` (TEXT nullable). Une colonne, pas une intégration.
   Migration `0006` + `ALTER … IF NOT EXISTS` au démarrage, comme `ressource.contenu`.
-- [ ] **Saisie** dans le formulaire de ressource, visible seulement pour `type = podcast`.
-- [ ] **Complétion assistée** : réutiliser le bouton « Compléter les liens manquants » (v1.81.0)
+- [x] *(constaté dans le code le 25/12/2026)* **Saisie** dans le formulaire de ressource, visible seulement pour `type = podcast`.
+- [x] *(constaté dans le code le 25/12/2026)* **Complétion assistée** : réutiliser le bouton « Compléter les liens manquants » (v1.81.0)
   avec une variante de prompt qui réclame l'**URL du flux RSS**, pas celle du site. L'import sait
   déjà compléter un champ vide sans écraser — il suffit d'étendre `RessourceIn`/`_nettoyer` à
   `flux_url`.
-- [ ] ⚠️ **Ne pas confondre avec la veille.** `FluxRss` abonne un DOSSIER à un flux ; ici le flux
+- [x] *(constaté dans le code le 25/12/2026)* ⚠️ **Ne pas confondre avec la veille.** `FluxRss` abonne un DOSSIER à un flux ; ici le flux
   décrit UNE ressource. Deux besoins distincts : ne pas réutiliser la table `flux_rss`, sinon
   chaque podcast catalogué déverserait ses épisodes dans la veille du dossier.
 
 ## Lot 2 — Lister les épisodes (sortie réseau confirmée)
 
-- [ ] `GET /api/dossiers/ressources/{id}/episodes` — lit le flux, rend les 20 derniers :
+- [x] *(constaté dans le code le 25/12/2026)* `GET /api/dossiers/ressources/{id}/episodes` — lit le flux, rend les 20 derniers :
   titre, date, durée, **URL de l'`<enclosure>`**, taille.
-- [ ] **Confirmation avant appel**, exactement comme « Rafraîchir la veille » : encart disant ce
+- [x] *(constaté dans le code le 25/12/2026)* **Confirmation avant appel**, exactement comme « Rafraîchir la veille » : encart disant ce
   qui sort (l'URL du flux) et ce qui ne sort pas (aucun document, aucun tag, aucun nom).
   Recensé dans Paramètres › « Demandes Mise à jour internet ».
-- [ ] **Pas de cache persistant** dans un premier temps : on relit à la demande. Un cache
+- [x] *(constaté dans le code le 25/12/2026)* **Pas de cache persistant** dans un premier temps : on relit à la demande. Un cache
   supposerait de décider quand il périme, et personne n'a ce besoin aujourd'hui.
-- [ ] `rss_service` sait déjà parser un flux : vérifier qu'il expose bien `<enclosure>`
+- [x] *(constaté dans le code le 25/12/2026)* `rss_service` sait déjà parser un flux : vérifier qu'il expose bien `<enclosure>`
   (url/type/length) — la veille ne s'en sert pas, il est possible qu'il les jette.
 
 ## Lot 3 — Diffuser sur une enceinte (Home Assistant)
@@ -49,16 +49,16 @@ elle dit si l'émission publie encore, et elle alimente la veille.
 **HA est joignable** : `http://homeassistant.local:8123` répond 200 (vérifié 06/09). Il est sur
 le LAN, comme Ollama — on ne sort pas du périmètre local.
 
-- [ ] **Réglages** (Paramètres › une nouvelle section « Maison / diffusion ») : URL de HA +
+- [x] *(constaté dans le code le 25/12/2026)* **Réglages** (Paramètres › une nouvelle section « Maison / diffusion ») : URL de HA +
   **jeton de longue durée**, chiffré en base via `services/crypto` (comme BookStack et HF).
-- [ ] `GET /api/maison/enceintes` → liste les entités `media_player` de HA (nom, état,
+- [x] *(constaté dans le code le 25/12/2026)* `GET /api/maison/enceintes` → liste les entités `media_player` de HA (nom, état,
   disponibilité). Sert à peupler le sélecteur, et à ne proposer que ce qui existe vraiment.
-- [ ] `POST /api/maison/diffuser` → appelle `media_player.play_media` avec l'URL de l'enclosure,
+- [x] *(constaté dans le code le 25/12/2026)* `POST /api/maison/diffuser` → appelle `media_player.play_media` avec l'URL de l'enclosure,
   `media_content_type: music`. **Un acte explicite, jamais automatique.**
-- [ ] **Trois états dans l'UI**, pas deux (leçon du contrat `/status` d'AIGUILLEUR) : enceinte
+- [x] *(constaté dans le code le 25/12/2026)* **Trois états dans l'UI**, pas deux (leçon du contrat `/status` d'AIGUILLEUR) : enceinte
   disponible / indisponible / **HA injoignable**. Le troisième n'est pas une panne d'enceinte —
   afficher « indisponible » enverrait chercher au mauvais endroit.
-- [ ] **Icône `Cast`** (le carré aux ondes) — demandée explicitement.
+- [x] *(constaté dans le code le 25/12/2026)* **Icône `Cast`** (le carré aux ondes) — demandée explicitement.
 
 ## Ce qui reste hors périmètre, et pourquoi
 

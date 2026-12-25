@@ -244,7 +244,7 @@ v1.84.3 déjà payée une fois : *ne plus conditionner une commande à une donn�
       affichée. C'est ce qui transforme « voici vos montants » en « voici **où** les mettre ».
 - [x] **Lot 2 — Contributeur `ged-pieces`** *(codé le 09/09)* : rassembler les pièces fiscales de l'année depuis
       l'indexation existante. Aucune donnée nouvelle à saisir. *Utile seul, et immédiatement.*
-- [ ] **Lot 3 — Contributeur `emploi-domicile`** : dépend de la **phase 3** du module (les
+- [x] *(constaté le 25/12/2026 : `services/fiscalite/contributeurs/emploi_domicile.py`, commit 7fda64a0 « le journal alimente la déclaration », v1.102.0)* **Lot 3 — Contributeur `emploi-domicile`** : dépend de la **phase 3** du module (les
       contrats), et surtout de la saisie des montants réellement versés — à cadrer avec la
       phase 4 (simulateur de coût net), qui produit déjà les mêmes chiffres.
 - [x] **Dater une pièce** *(codé le 09/09)* : `services/fiscalite/datation` propose les années
