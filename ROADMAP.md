@@ -420,6 +420,7 @@ Wiki BookStack, doc des applis, reMarkable, connecteurs cloud, AIGUILLEUR, publi
 - v1.31.0 — Connecteur Google Drive (OAuth, lecture) ; v1.34.0 — WebDAV générique ; v1.39.0 — connecteur reMarkable (lecture). Ces connecteurs cloud sont dormants depuis juillet.
 - v1.57.0 → v1.57.3 — Passerelle wiki : étagères, « Wiki › Publier » (publication, publieur). Le design est dans [docs/plan-passerelle-wiki-multiprojets.md](docs/plan-passerelle-wiki-multiprojets.md).
 - v1.58.0 et v1.59.0 — Administration de la passerelle (projets et jetons) ; gérer le wiki depuis Matothèque (déplacer, renommer).
+- v1.399.0 — Passerelle wiki : les livres autorisés d'un projet se cochent parmi ceux que BookStack contient, à la création comme à la modification (25/12/2026).
 - v1.64.0 — AIGUILLEUR : Matothèque déclare son intention ; v1.142.1 — la passerelle est nommée dans Paramètres ([docs/passerelle-ia-locale.md](docs/passerelle-ia-locale.md)).
 - v1.192.0 — La doc du cockpit publiée dans BookStack ; v1.193.0 → v1.195.0 — proposer une modification d'une page du wiki.
 - v1.276.0 — Wiki réindexé chaque nuit.

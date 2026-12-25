@@ -6,6 +6,17 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.399.0] — 2026-12-25 — Passerelle wiki : choisir les livres d'un projet parmi ceux de BookStack
+
+### Modifié
+- **Livres autorisés d'un projet publieur** (*Paramètres › Passerelle de publication*) : on les **coche parmi
+  les livres que le wiki contient réellement**, lus par Matothèque, au lieu de retaper un nom. Vaut à la
+  création d'un projet comme pour un projet existant : un clic sur ses livres (crayon) ouvre le choix sous la
+  ligne, avec « Enregistrer » / « Annuler ». Le jeton du projet ne change pas.
+- Un livre absent du wiki reste possible (« Autre livre ») : il est signalé « sera créé », la passerelle le
+  créant à la première publication. Une saisie qui correspond à un livre existant reprend son nom exact.
+- Si le wiki est illisible (BookStack non configuré ou injoignable), l'écran le dit et garde la saisie à la main.
+
 ## [v1.398.0] — 2026-12-25 — Congés de naissance : au prénom du parent et sur toute leur durée dans l'agenda Synology
 
 ### Ajouté
