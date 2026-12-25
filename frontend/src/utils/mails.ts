@@ -183,3 +183,17 @@ export function remplirModele(texte: string, v: ValeursModele): string {
     return valeurs[cle] ? espace + valeurs[cle] : ''
   })
 }
+
+/** Boîte commune (plan-boite-commune, étape 4) : ce que le droit de la personne permet sur une boîte.
+ *  Une boîte sans « proprietaire » est la mienne. Une boîte inconnue (tableau pas encore lu) ne permet
+ *  rien d'autre que lire : le serveur refuserait de toute façon. */
+export interface PouvoirsBoite { aMoi: boolean; traiter: boolean; envoyer: boolean; proprietaire: string | null; droit: string | null }
+
+export function pouvoirsBoite(b: { droit?: string | null; proprietaire?: string | null } | null | undefined): PouvoirsBoite {
+  if (!b) return { aMoi: false, traiter: false, envoyer: false, proprietaire: null, droit: null }
+  if (!b.proprietaire) return { aMoi: true, traiter: true, envoyer: true, proprietaire: null, droit: 'proprietaire' }
+  return {
+    aMoi: false, traiter: b.droit === 'traitement' || b.droit === 'envoi', envoyer: b.droit === 'envoi',
+    proprietaire: b.proprietaire, droit: b.droit ?? null,
+  }
+}

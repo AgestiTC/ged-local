@@ -85,3 +85,15 @@ async def retirer(db: AsyncSession, compte: MailCompte, utilisateur_id: str) -> 
         return False
     await db.delete(a)
     return True
+
+
+async def deja_connectee_par(db: AsyncSession, adresse: str, qui) -> str | None:
+    """Le nom de la personne qui a DÉJÀ connecté cette adresse (une autre que `qui`), sinon None. Sert à
+    proposer le partage plutôt qu'une seconde connexion, qui ferait relever et trier la boîte deux fois."""
+    from sqlalchemy import func
+    c = (await db.execute(select(MailCompte).where(
+        func.lower(MailCompte.adresse) == adresse.strip().lower(), MailCompte.utilisateur_id != qui.id)
+        .order_by(MailCompte.created_at))).scalars().first()
+    if c is None:
+        return None
+    return (await noms_proprietaires(db, [c])).get(c.id) or "une autre personne"

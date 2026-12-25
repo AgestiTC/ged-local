@@ -751,11 +751,12 @@ def exiger_utilisateur(request: Request):
 
 
 def exiger_utilisateur_mail(request: Request):
-    """La personne connectée, ou 409 : une boîte mail est personnelle."""
+    """La personne connectée, ou 409 : une boîte mail appartient à une personne, qui peut l'ouvrir à d'autres."""
     qui = getattr(request.state, "utilisateur", None)
     if qui is None:
         raise Conflit((
-            "Connectez-vous : les boîtes mail sont personnelles (authentification requise)."))
+            "Connectez-vous : une boîte mail appartient à une personne, qui choisit avec qui la partager "
+            "(authentification requise)."))
     return qui
 
 

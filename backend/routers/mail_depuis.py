@@ -33,7 +33,8 @@ class ProposerIn(BaseModel):
 async def proposer(mid: str, body: ProposerIn, db: AsyncSession = Depends(get_db),
                    qui=Depends(exiger_utilisateur)) -> dict:
     """Le RDV ou la tâche que ce mail annonce, proposé par l'IA locale — rien n'est créé ici."""
-    m, c = await _message_a_moi(db, mid, qui)
+    # Boîte commune : lire suffit — le RDV ou la tâche ira dans l'agenda ou la liste de la personne connectée.
+    m, c = await _message_a_moi(db, mid, qui, droit="lecture")
     entetes = reponse.lire_entetes(await _brut(db, c, m))
     r = await depuis_mail.proposer(entetes, body.quoi, objet=entetes.get("objet") or m.objet)
     source = depuis_mail.ligne_source(m.objet, m.expediteur_nom, m.expediteur, m.date)

@@ -18,6 +18,9 @@ import { estAdmin } from '../../utils/acces'
 import { confirmerTexte } from '../common/Confirmation'
 import PartageBoite from './PartageBoite'
 
+/** Début du refus 409 du serveur quand l'adresse est déjà connectée par un autre compte (routers/mail.py). */
+const DEJA_CONNECTEE = 'Cette boîte est déjà connectée'
+
 type Form = {
   fournisseur: string; libelle: string; adresse: string
   imap_hote: string; imap_port: string; imap_chiffrement: 'ssl' | 'starttls'; imap_verifier_tls: boolean
@@ -77,8 +80,7 @@ export default function BoitesMail() {
       `Matothèque va se connecter à ${form.imap_hote} par Internet pour lire cette boîte (et ${form.smtp_hote || 'aucun SMTP'} pour l'envoi).`
       + " Les mails restent dans la boîte ; rien n'est envoyé sans votre action. Continuer ?")) return
     setEnCours('nouveau')
-    try {
-      await mailApi.connecter({
+    const corps = {
         fournisseur: form.fournisseur, libelle: form.libelle.trim() || form.adresse.trim(), adresse: form.adresse.trim(),
         imap_hote: form.imap_hote.trim(), imap_port: Number(form.imap_port), imap_chiffrement: form.imap_chiffrement,
         imap_verifier_tls: form.imap_verifier_tls, identifiant: form.identifiant.trim() || form.adresse.trim(),
@@ -86,7 +88,18 @@ export default function BoitesMail() {
         smtp_hote: form.smtp_hote.trim() || null, smtp_port: form.smtp_hote.trim() ? Number(form.smtp_port) : null,
         smtp_chiffrement: form.smtp_hote.trim() ? form.smtp_chiffrement : null,
         fenetre_jours: Number(form.fenetre_jours) || 7,
-      })
+    }
+    try {
+      try {
+        await mailApi.connecter(corps)
+      } catch (e) {
+        // Boîte commune, étape 4 : l'adresse est déjà connectée par quelqu'un d'autre → proposer le partage d'abord.
+        const detail = extractApiError(e)
+        if (!detail.startsWith(DEJA_CONNECTEE)) throw e
+        if (!await confirmerTexte(`${detail}\n\nConnecter quand même cette boîte une deuxième fois ? Les deux connexions resteront indépendantes (tri, statuts et réglages séparés).`,
+          'Connecter quand même')) return
+        await mailApi.connecter({ ...corps, malgre_doublon: true })
+      }
       toast.success('Boîte connectée')
       setForm(null)
       charger()

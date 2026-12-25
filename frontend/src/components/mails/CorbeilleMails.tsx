@@ -68,7 +68,11 @@ export function BoutonSupprimer({ mails, variante, onFait }: { mails: { id: stri
 }
 
 /** Dans la corbeille : « Restaurer » et « Supprimer définitivement » (confirmation simple à 1, texte dès 2). */
-export function BoutonsCorbeille({ mails, variante, onFait }: { mails: { id: string; objet?: string | null }[]; variante: Variante; onFait: () => void }) {
+export function BoutonsCorbeille({ mails, variante, onFait, definitif: avecDefinitif = true }: {
+  mails: { id: string; objet?: string | null }[]; variante: Variante; onFait: () => void
+  /** Boîte commune : la suppression définitive est réservée au propriétaire de la boîte. */
+  definitif?: boolean
+}) {
   const toast = useToast()
   const [envoi, setEnvoi] = useState<'restaurer' | 'definitif' | null>(null)
   const ids = mails.map(m => m.id)
@@ -114,10 +118,10 @@ export function BoutonsCorbeille({ mails, variante, onFait }: { mails: { id: str
         title="Sort le mail de la corbeille du serveur : retour dans son dossier d'origine, sinon dans la réception">
         {envoi === 'restaurer' ? <Loader2 size={ICONE[variante]} className="animate-spin" /> : <RotateCcw size={ICONE[variante]} />} Restaurer
       </button>
-      <button type="button" onClick={() => void definitif()} disabled={envoi !== null || ids.length === 0} className={CLASSES_DANGER[variante]}
+      {avecDefinitif && <button type="button" onClick={() => void definitif()} disabled={envoi !== null || ids.length === 0} className={CLASSES_DANGER[variante]}
         title="Irréversible : le mail n'existera plus sur le serveur. Refusé si une pièce jointe n'est pas rangée et que le mail n'est pas archivé dans la GED">
         {envoi === 'definitif' ? <Loader2 size={ICONE[variante]} className="animate-spin" /> : <Eraser size={ICONE[variante]} />} Supprimer définitivement
-      </button>
+      </button>}
     </>
   )
 }

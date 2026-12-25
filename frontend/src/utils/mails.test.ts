@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { citer, dateCourte, libelleStatut, lienRepondre, lienTransferer, nomAffiche, prefixer, remplirModele } from './mails'
+import { citer, dateCourte, libelleStatut, lienRepondre, lienTransferer, nomAffiche, pouvoirsBoite, prefixer, remplirModele } from './mails'
 
 describe('écran Mes mails', () => {
   it('dit qui a posé le statut', () => {
@@ -54,5 +54,21 @@ describe('remplirModele (étape 16)', () => {
   it('adresse seule : prise telle quelle', () => {
     expect(nomAffiche('dominique@exemple.test')).toBe('dominique@exemple.test')
     expect(nomAffiche('"Martin, Dominique" <d@exemple.test>')).toBe('Martin, Dominique')
+  })
+})
+
+describe('pouvoirsBoite — ce que le droit permet sur une boîte commune', () => {
+  it('ma boîte : tout est permis', () => {
+    expect(pouvoirsBoite({ droit: 'proprietaire', proprietaire: null })).toMatchObject({ aMoi: true, traiter: true, envoyer: true })
+  })
+  it('membre en lecture : ni traiter ni envoyer', () => {
+    expect(pouvoirsBoite({ droit: 'lecture', proprietaire: 'Camille' })).toMatchObject({ aMoi: false, traiter: false, envoyer: false, proprietaire: 'Camille' })
+  })
+  it('traitement contient la lecture, envoi contient le traitement', () => {
+    expect(pouvoirsBoite({ droit: 'traitement', proprietaire: 'Camille' })).toMatchObject({ traiter: true, envoyer: false })
+    expect(pouvoirsBoite({ droit: 'envoi', proprietaire: 'Camille' })).toMatchObject({ traiter: true, envoyer: true, aMoi: false })
+  })
+  it('boîte inconnue : rien que lire', () => {
+    expect(pouvoirsBoite(undefined)).toMatchObject({ aMoi: false, traiter: false, envoyer: false })
   })
 })

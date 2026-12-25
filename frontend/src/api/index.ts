@@ -3635,6 +3635,8 @@ export interface MailCompteInput {
   identifiant: string; secret: string
   smtp_hote?: string | null; smtp_port?: number | null; smtp_chiffrement?: 'ssl' | 'starttls' | null
   fenetre_jours?: number; etiquette_imap?: boolean
+  /** Boîte commune : connecter quand même une adresse déjà connectée par quelqu'un d'autre (après confirmation). */
+  malgre_doublon?: boolean
 }
 
 /** Droit d'un membre sur une boîte commune : chaque droit contient le précédent. */

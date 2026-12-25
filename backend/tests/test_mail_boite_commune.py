@@ -162,10 +162,39 @@ async def test_traitement_puis_envoi_selon_le_droit(client, db_session):
     assert lot.status_code == 200
     assert categorie.status_code == 200 and categorie.json()["categorie"] == "famille"
     assert indesirable.status_code == 200 and indesirable.json()["liste"] is None
-    assert definitif.status_code == 404, "effacer pour de bon reste au propriétaire"
+    assert definitif.status_code == 403, "effacer pour de bon reste au propriétaire, et on le dit"
     assert nouveau_refuse.status_code == reponse_refusee.status_code == 403
     assert nouveau.status_code == 200 and nouveau.json()["mode"] == "nouveau"
     # Le propriétaire voit qui a traité ; ni ses listes ni ses exemples n'ont été touchés par le membre.
     assert {m["statut_par"] for m in vu_par_lui} == {"Camille"}
     assert (await db_session.execute(select(MailListeExpediteur))).scalars().all() == []
     assert (await db_session.execute(select(MailTriExemple))).scalars().all() == []
+
+
+@pytest.mark.asyncio
+async def test_boite_deja_connectee_par_un_autre_propose_le_partage(client, db_session, monkeypatch):
+    from services.mail import connexion, depuis_mail
+
+    async def tester(**_):
+        return {"inbox": 0, "dossiers": 1}
+    monkeypatch.setattr(connexion, "tester", tester)
+    app, c = client
+    dominique, camille = await _personne(db_session, "Dominique"), await _personne(db_session, "Camille")
+    boite, mails = await _boite(db_session, dominique)
+    corps = {"libelle": "Famille", "adresse": "Famille@Exemple.test", "imap_hote": "imap.exemple.test",
+             "identifiant": "famille@exemple.test", "secret": "x"}
+    async with c:
+        _en_tant_que(app, camille)
+        refus = await c.post("/api/mail/comptes", json=corps)
+        force = await c.post("/api/mail/comptes", json={**corps, "malgre_doublon": True})
+    assert refus.status_code == 409 and "déjà connectée par Dominique" in refus.json()["detail"]
+    assert force.status_code == 201, force.text
+    # Un RDV ou une tâche depuis un mail d'une boîte commune : lire suffit ; sans accès, introuvable.
+    sacha = await _personne(db_session, "Sacha")
+    db_session.add(MailCompteAcces(compte_id=boite.id, utilisateur_id=sacha.id, droit="lecture"))
+    await db_session.flush()
+    assert (await depuis_mail.mail_a_moi(db_session, str(mails[0].id), sacha.id)).id == mails[0].id
+    etranger = await _personne(db_session, "Alex")
+    with pytest.raises(Exception) as introuvable:
+        await depuis_mail.mail_a_moi(db_session, str(mails[0].id), etranger.id)
+    assert introuvable.value.status_code == 404

@@ -58,6 +58,10 @@ async def _mes_mails(db: AsyncSession, ids: list[str], qui, droit: str | None = 
     mails = (await db.execute(select(MailMessage).join(MailCompte, MailCompte.id == MailMessage.compte_id).where(
         MailMessage.id.in_(uids), a_moi))).scalars().all()
     if len(mails) != len(uids):
+        if droit is None and (await db.execute(select(MailMessage.id).where(
+                MailMessage.id.in_(uids), MailMessage.compte_id.in_(proprietaire.boites_accessibles(qui.id))))).first():
+            # Membre d'une boîte commune : il voit ce mail, mais ce geste n'est pas le sien — on le lui dit.
+            raise HTTPException(403, "Cette action est réservée au propriétaire de la boîte.")
         raise HTTPException(404, "Un de ces mails n'est plus dans Mes mails.")
     boites = {m.compte_id for m in mails}
     if len(boites) > 1:

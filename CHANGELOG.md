@@ -6,6 +6,35 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.402.0] — 2026-12-25 — Boîte mail commune : finitions
+
+### Modifié
+- **« Mes mails » n'affiche plus les boutons que votre droit ne permet pas** sur une boîte partagée : statuts,
+  catégorie, indésirable, « Déplacer vers… » et corbeille demandent le *traitement* ; Répondre, Répondre à tous
+  et Transférer demandent l'*envoi* ; archiver dans la GED, ranger les pièces, les suites automatiques,
+  « Supprimer définitivement » et « Vider la corbeille » restent au propriétaire. Un bandeau rappelle
+  « Boîte de X, partagée avec vous en … ». « Marquer la liste lue / traitée » n'agit que sur les boîtes où vous
+  avez le traitement.
+- **Rendez-vous et tâche d'après un mail** : possibles aussi sur une boîte partagée en lecture (ils vont dans
+  VOTRE agenda et VOS tâches).
+
+### Ajouté
+- **« Cette boîte est déjà connectée par X »** : à la connexion d'une adresse qu'une autre personne a déjà
+  connectée, Matothèque propose de lui demander le partage ; « Connecter quand même » reste possible.
+  Connexion par mot de passe seulement — la connexion Microsoft ne montre pas encore cette alerte.
+- Page d'aide `docs/aide/mails-boite-commune.md`, liée depuis « Partager cette boîte ».
+
+### Corrigé
+- Supprimer définitivement un mail d'une boîte partagée répond « réservé au propriétaire » (403) au lieu de
+  « introuvable ». Le message affiché sans connexion parle du partage plutôt que d'une boîte strictement personnelle.
+
+### Étapes applicatives
+- **Publier la page d'aide** dans le wiki (livre *Matothèque › Utilisation*, titre exact « Comment partager une
+  boîte mail avec quelqu’un du foyer ») : sans elle, le lien « Aide » du volet de partage ne trouve rien.
+- Essai réel à deux comptes (non fait : les contrôles sont couverts par les tests automatiques seulement).
+
+---
+
 ## [v1.401.0] — 2026-12-25 — Boîte mail commune : ouvrir sa boîte à une autre personne du foyer
 
 ### Ajouté

@@ -8,6 +8,11 @@ import { useState } from 'react'
 import { ChevronDown, ChevronRight, Loader2, UserPlus, Users, X } from 'lucide-react'
 import { extractApiError, mailApi, type DroitBoite, type MembresBoite } from '../../api'
 import { useToast } from '../common/Toast'
+import { useAuthStore } from '../../stores/authStore'
+import { lienAideWiki } from '../../utils/aideWiki'
+
+/** Titre exact de la page d'aide du wiki (docs/aide/mails-boite-commune.md). */
+export const PAGE_AIDE_BOITE_COMMUNE = 'Comment partager une boîte mail avec quelqu’un du foyer'
 
 export const DROITS_BOITE: { valeur: DroitBoite; libelle: string; aide: string }[] = [
   { valeur: 'lecture', libelle: 'Lecture', aide: 'voir la boîte et lire les mails' },
@@ -26,6 +31,7 @@ export default function PartageBoite({ compteId, libelle }: { compteId: string; 
   const [occupe, setOccupe] = useState(false)
   const [qui, setQui] = useState('')
   const [droit, setDroit] = useState<DroitBoite>('lecture')
+  const aide = lienAideWiki(useAuthStore(s => s.wikiUrl), PAGE_AIDE_BOITE_COMMUNE)
 
   const agir = async (action: () => Promise<MembresBoite>, message?: string) => {
     setOccupe(true)
@@ -62,6 +68,10 @@ export default function PartageBoite({ compteId, libelle }: { compteId: string; 
               <p className="text-[11px] text-gray-500 leading-relaxed">
                 Les personnes ci-dessous voient « {libelle} » dans leurs mails. Vous seul réglez la boîte et rangez
                 ses pièces jointes ; le tri automatique reste le vôtre.
+                {aide && (
+                  <> <a href={aide} target="_blank" rel="noopener noreferrer" className="text-teal-700 underline underline-offset-2 hover:text-teal-900"
+                    title="Ouvre l'aide du wiki : les trois droits, ce que voit un membre, ce qui reste au propriétaire">Aide</a></>
+                )}
               </p>
               {etat.membres.length === 0 && <p className="text-xs text-gray-400">Cette boîte n’est partagée avec personne.</p>}
               {etat.membres.map(m => (

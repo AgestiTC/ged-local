@@ -39,6 +39,8 @@ class CompteIn(BaseModel):
     fournisseur: str = Field(default="imap", max_length=40)
     libelle: str = Field(min_length=1, max_length=100)
     adresse: str = Field(min_length=3, max_length=320, pattern=r"^[^@\s]+@[^@\s]+$")
+    # Connecter quand même une boîte qu'une autre personne a déjà connectée (elle sera relevée deux fois).
+    malgre_doublon: bool = False
     imap_hote: str = Field(min_length=1, max_length=255, pattern=HOTE)
     imap_port: int = Field(default=993, ge=1, le=65535)
     imap_chiffrement: Chiffrement = "ssl"
@@ -102,6 +104,13 @@ async def tester_et_connecter(body: CompteIn, db: AsyncSession = Depends(get_db)
         raise HTTPException(status_code=409, detail=(
             "Microsoft (Exchange / Microsoft 365 / Outlook.com) impose une connexion OAuth, pas un mot de "
             "passe : utilisez le bouton « Connecter ma boîte Microsoft 365 »."))
+    if not body.malgre_doublon:
+        from services.mail import membres as _membres
+        deja = await _membres.deja_connectee_par(db, body.adresse, qui)
+        if deja:
+            raise HTTPException(status_code=409, detail=(
+                f"Cette boîte est déjà connectée par {deja}. Demandez-lui de la partager avec vous (Mes boîtes › "
+                "« Partager cette boîte ») : connectée deux fois, elle serait relevée et triée deux fois."))
     smtp = (body.smtp_hote, body.smtp_port or 587, body.smtp_chiffrement or "starttls") if body.smtp_hote else None
     try:
         resume = await connexion.tester(
