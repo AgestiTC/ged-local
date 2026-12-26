@@ -28,7 +28,11 @@
 >   nouveaux de CE relevé, texte = total à lire ; pas une alerte de plus toutes les 6 heures ;
 > - **le relevé manuel ne prévient pas** (la personne qui clique voit arriver les articles) ;
 > - le lien mène au **dossier** : « Ma veille » filtrée n'existera qu'à l'étape 4 (lien à reprendre alors).
-> Suivante : étape 4.
+>
+> **Étape 4 FAITE le 26/12/2026** (v1.415.0) : routes `GET /api/dossiers/veille/moi` et
+> `POST /api/dossiers/veille/moi/lu-tout` (filtre `veille=<slug>`), `components/dossiers/MaVeille.tsx`, onglets
+> « Dossiers » / « Ma veille » de la page Dossiers gardés dans l'adresse (`?onglet=ma-veille&veille=…`) ; la
+> notification de l'étape 3 y mène désormais. Ouvrir un article le marque lu pour moi. Suivante : étape 5.
 
 ## 0. Le besoin, en une phrase
 

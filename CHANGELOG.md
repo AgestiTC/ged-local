@@ -6,6 +6,24 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.415.0] — 2026-12-26 — Veille thématique, étape 4 : l'onglet « Ma veille »
+
+### Ajouté
+- **Page Dossiers › onglet « Ma veille »** : les articles de toutes les veilles que vous suivez, du plus récent
+  au plus ancien, avec le nom de la veille et du flux. Filtre par veille (avec le nombre à lire), « À lire
+  seulement », **Marquer lu** / **Remettre à lire**, **Tout marquer lu** (sur le filtre en cours), **Garder**
+  (l'article devient une ressource du dossier). Ouvrir un article le marque lu. Utilisable sur téléphone.
+- La notification d'une veille ouvre désormais **« Ma veille » filtrée sur cette veille**.
+
+### Règles assumées
+- Le « lu » reste propre à chacun ; « Garder » vaut pour tout le monde (comme dans la veille du dossier).
+- Sans veille suivie, l'onglet explique comment en suivre une.
+
+### Étapes applicatives
+- Aucune.
+
+---
+
 ## [v1.414.0] — 2026-12-26 — Veille thématique, étape 3 : les abonnés sont prévenus
 
 ### Ajouté
