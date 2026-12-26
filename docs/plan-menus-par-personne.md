@@ -11,7 +11,8 @@
 > **Étape 3 FAITE le 26/12/2026** : onglet « Menus et outils », menu, pages, boutons du haut et blocs croisés
 > suivent `modules_fermes` ; « N menus fermés » dans la liste.
 > **Étape 4 FAITE côté code le 26/12/2026** : aide (section de la page wiki 292), lien depuis l'onglet, banc
-> serveur. **Reste la recette par Thomas** (point 12 de [recette-en-attente.md](recette-en-attente.md)).
+> serveur. **Recette validée par Thomas le 26/12/2026** (point 12 de [recette-en-attente.md](recette-en-attente.md)) :
+> **PLAN TERMINÉ.**
 
 ## 0. Le besoin, en une phrase
 
@@ -168,7 +169,7 @@ monde. Ces blocs se masquent quand leur module est fermé.
 - **Pas fait ici** : le contrôle par la route HTTP avec le compte de MLB — il demande la version en prod, il
   passe au banc de l'étape 4.
 
-### Étape 4 — Aide, banc, recette — ✅ FAITE côté code le 26/12/2026 (recette par Thomas en attente)
+### Étape 4 — Aide, banc, recette — ✅ FAITE le 26/12/2026 (recette validée par Thomas le même jour)
 
 - Aide : section ajoutée à la page wiki des utilisateurs (BookStack) — **emplacement à confirmer avec
   Thomas** ; lien depuis l'onglet.

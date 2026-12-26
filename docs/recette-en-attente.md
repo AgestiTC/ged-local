@@ -2,6 +2,7 @@
 
 > **État au 23/12/2026 (v1.373.0 en prod).** Points 1 à 6 validés par Thomas le 23/12. Point 11 rouvert le
 > 23/12 (anomalies vues sur téléphone, à lister). Points 7 à 10 en attente.
+> **26/12/2026** : point 12 (menus par personne) validé par Thomas.
 >
 > Un point est validé quand toutes ses cases sont cochées. Thomas dit « point N validé » (ou ce qui cloche) ;
 > la session met alors à jour ce fichier **et** la ROADMAP.
@@ -113,17 +114,17 @@ corbeille, une facture dans la GED), écran 390 × 844 tactile, 27 routes plus u
 - après correction : aucune cible sous 24 px, aucun texte sous 11,5 px, aucun débordement, en-tête à 49 px partout ;
 - non couvert : agenda chargé et contacts (vides dans le banc). **Reste à Thomas** la liste de ses anomalies.
 
-## 12. Menus par personne (v1.411.0) — en attente
+## 12. Menus par personne (v1.411.0) — ✅ validé le 26/12/2026
 Par l'adresse **http://192.168.42.83:3003** (route HTTP, celle où un défaut se voit), avec le compte de
 Marie-Laure. Aide : page wiki 292 « Qui voit quoi : accès et partage », section « Fermer des menus ».
 
-- [ ] Paramètres › Utilisateurs › « Ce qu'elle voit » › **Menus et outils** : fermer **Scans** et **Liens**.
+- [x] Paramètres › Utilisateurs › « Ce qu'elle voit » › **Menus et outils** : fermer **Scans** et **Liens**.
       La liste affiche « 2 menus fermés ».
-- [ ] Marie-Laure recharge : Scans et Liens ont disparu de son menu ; `/scans` affiche « Ce menu n'est pas
+- [x] Marie-Laure recharge : Scans et Liens ont disparu de son menu ; `/scans` affiche « Ce menu n'est pas
       ouvert pour vous » ; la fiche d'un document n'a plus « Documents liés ».
-- [ ] Fermer **Tâches** : le ☕ briefing disparaît de sa barre du haut, et le bouton « Tâche » d'un mail aussi.
-- [ ] Tout rouvrir : après rechargement, tout revient, sans qu'elle se reconnecte.
-- [ ] Le journal d'activité montre chaque changement, avec votre nom.
+- [x] Fermer **Tâches** : le ☕ briefing disparaît de sa barre du haut, et le bouton « Tâche » d'un mail aussi.
+- [x] Tout rouvrir : après rechargement, tout revient, sans qu'elle se reconnecte.
+- [x] Le journal d'activité montre chaque changement, avec votre nom.
 
 ROADMAP : « Menus et outils par personne » ([plan](plan-menus-par-personne.md)) clos quand ce point est validé.
 
