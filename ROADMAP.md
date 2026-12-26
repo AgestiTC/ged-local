@@ -524,11 +524,11 @@ Authentification, rôles, jetons, journaux, sorties Internet confirmées.
 
 - [x] **Partage & permissions** ([docs/plan-acces-par-dossier.md](docs/plan-acces-par-dossier.md)) : code livré en v1.321.0 (filtre dans la base, rôle enfant, ouvertures par personne, partage d'un document) ; recette avec le compte de Marie-Laure puis d'un enfant **validée par Thomas le 23/12/2026**.
 
-- Lot A de l'épic « Cohérence » (contenus non fiables, sorties réseau sous garde, en-têtes web) : détail en 9. Responsable : code.
+- Lot A de l'épic « Cohérence » (contenus non fiables, sorties réseau sous garde, en-têtes web) : **livré** (v1.294.0 → v1.308.0), détail en 9.
 
 ### À faire
 
-- Voir l'épic « Cohérence » en 9 (Lot A : trois cases).
+- Aucun item ouvert (Lot A de l'épic « Cohérence » livré, voir 9).
 - [~] **Menus et outils par personne** ([docs/plan-menus-par-personne.md](docs/plan-menus-par-personne.md)) : fermer des modules (Mails, GED, Scans…) à une personne précise, sans toucher aux groupes du NAS ; barrière côté serveur, réglage dans la fenêtre « Ce qu'elle voit ». D1 à D7 validées le 26/12/2026. Étape 1 (catalogue des modules, rien de visible) faite le 26/12 ; suivante : étape 2 (stockage + refus serveur).
 
 ### Idées
