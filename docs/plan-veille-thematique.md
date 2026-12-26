@@ -20,7 +20,15 @@
 >   garde-fou de 50 Mo, pour ne pas couper les émissions longues ;
 > - le **journal** est une ligne « Veille relevée » (origine, dossier, état et nouveaux par flux) dans les
 >   Journaux, pour le manuel comme pour l'automatique.
-> Suivante : étape 3.
+>
+> **Étape 3 FAITE le 26/12/2026** (v1.414.0) : `services/veille_notifications.py`, appelé par
+> `veille_auto.passe` ; type `veille_nouveautes` (rattaché au menu « Dossiers » : masqué et non envoyé à qui
+> ce menu est fermé) ; `tests/test_veille_notification.py`. Écarts assumés :
+> - **une notification par veille, remplacée tant qu'elle n'est pas lue** (clé `veille:<dossier>`) : titre =
+>   nouveaux de CE relevé, texte = total à lire ; pas une alerte de plus toutes les 6 heures ;
+> - **le relevé manuel ne prévient pas** (la personne qui clique voit arriver les articles) ;
+> - le lien mène au **dossier** : « Ma veille » filtrée n'existera qu'à l'étape 4 (lien à reprendre alors).
+> Suivante : étape 4.
 
 ## 0. Le besoin, en une phrase
 
