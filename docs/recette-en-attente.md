@@ -113,6 +113,20 @@ corbeille, une facture dans la GED), écran 390 × 844 tactile, 27 routes plus u
 - après correction : aucune cible sous 24 px, aucun texte sous 11,5 px, aucun débordement, en-tête à 49 px partout ;
 - non couvert : agenda chargé et contacts (vides dans le banc). **Reste à Thomas** la liste de ses anomalies.
 
+## 12. Menus par personne (v1.411.0) — en attente
+Par l'adresse **http://192.168.42.83:3003** (route HTTP, celle où un défaut se voit), avec le compte de
+Marie-Laure. Aide : page wiki 292 « Qui voit quoi : accès et partage », section « Fermer des menus ».
+
+- [ ] Paramètres › Utilisateurs › « Ce qu'elle voit » › **Menus et outils** : fermer **Scans** et **Liens**.
+      La liste affiche « 2 menus fermés ».
+- [ ] Marie-Laure recharge : Scans et Liens ont disparu de son menu ; `/scans` affiche « Ce menu n'est pas
+      ouvert pour vous » ; la fiche d'un document n'a plus « Documents liés ».
+- [ ] Fermer **Tâches** : le ☕ briefing disparaît de sa barre du haut, et le bouton « Tâche » d'un mail aussi.
+- [ ] Tout rouvrir : après rechargement, tout revient, sans qu'elle se reconnecte.
+- [ ] Le journal d'activité montre chaque changement, avec votre nom.
+
+ROADMAP : « Menus et outils par personne » ([plan](plan-menus-par-personne.md)) clos quand ce point est validé.
+
 ## Rappel, hors de cette liste
 - Partages & droits : relancer « Proposer », décider volet par volet, ouvrir Sorties.
 - Paramètres › Services & modèles IA : « Choisi par l'AIGUILLEUR » sur **Enrichissement (indexation)** et

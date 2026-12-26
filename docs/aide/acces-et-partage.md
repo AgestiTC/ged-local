@@ -49,6 +49,38 @@ lien vers la fiche. Décochez pour retirer le partage.
 Rapports, questions à l'IA, projets, présentations, regroupements : chacun voit **les siens**, l'administrateur
 voit tout.
 
+## Fermer des menus à une personne
+
+Le rôle ouvre des menus ; on peut en **refermer** certains à une personne précise, sans toucher aux groupes du
+NAS. Exemple : Marie-Laure garde Mails et Agenda, mais pas Scans.
+
+1. **Paramètres › Utilisateurs**, puis **Ce qu'elle voit** sur la ligne de la personne.
+2. Onglet **Menus et outils** : une case par menu, rangée par thème. **Décochez** pour fermer, cochez pour
+   rouvrir. Chaque clic s'enregistre tout de suite et s'inscrit au journal d'activité.
+3. Dans la liste des personnes, **« N menus fermés »** s'affiche sous l'état ; un clic ramène à l'onglet.
+
+Une case grisée ne se règle pas ici : un administrateur a toujours tous les menus, et un enfant n'a déjà pas les
+menus du foyer. Pour donner **plus** qu'un rôle, il faut changer le groupe de la personne sur le NAS.
+
+Pour la personne, un menu fermé :
+
+- **disparaît de son menu**, et sa page affiche « Ce menu n'est pas ouvert pour vous » ;
+- **disparaît aussi des autres pages** : par exemple, Liens fermé retire « Documents liés » de la fiche d'un
+  document, Tâches fermé retire le bouton « Tâche » d'un mail ;
+- ne lui envoie plus d'**alertes** dans la cloche (elles reviennent si on rouvre) ;
+- est **refusé par le serveur**, pas seulement caché.
+
+Le **briefing du jour** résume les mails, l'agenda et les tâches : il disparaît dès que l'un des trois est fermé.
+
+> ⚠️ **Fermer un menu ne cache aucun document.** Fermer la GED cache la page, pas les documents : Créer peut
+> toujours en citer. Pour cacher des documents, utilisez l'onglet **Documents** (ci-dessus).
+
+> ℹ️ Les **rappels vocaux** des rendez-vous sont joués par une automatisation installée dans Home Assistant.
+> Fermer l'Agenda ne la retire pas : supprimez-la dans Home Assistant si la personne ne doit plus les entendre.
+
+Le changement compte tout de suite pour le serveur. L'écran de la personne se met à jour à son prochain
+chargement de page, ou à sa première demande refusée.
+
 ## Bon à savoir
 
 - Ces réglages ne changent que ce que **Matothèque** montre. Les droits sur les fichiers du NAS se règlent sur

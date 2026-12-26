@@ -12,6 +12,11 @@ import { clsx } from 'clsx'
 import { authApi, extractApiError, type ModulePersonne, type ModulesPersonne } from '../../api'
 import LoadingSpinner from '../common/LoadingSpinner'
 import { useToast } from '../common/Toast'
+import { useAuthStore } from '../../stores/authStore'
+import { lienAideWiki } from '../../utils/aideWiki'
+
+// Page d'aide du wiki, trouvée par son titre exact. Texte source : docs/aide/acces-et-partage.md.
+export const PAGE_AIDE = 'Qui voit quoi : accès et partage'
 
 /** Modules groupés par thème, dans l'ordre du catalogue du serveur (celui du menu). PURE. */
 export function parTheme(modules: readonly ModulePersonne[]): { theme: string; modules: ModulePersonne[] }[] {
@@ -42,6 +47,7 @@ export default function MenusEtOutils({ personneId, nom, onModifie }: {
   const [etat, setEtat] = useState<ModulesPersonne | null>(null)
   const [erreur, setErreur] = useState<string | null>(null)
   const [occupe, setOccupe] = useState(false)
+  const aide = lienAideWiki(useAuthStore(s => s.wikiUrl), PAGE_AIDE)
 
   const charger = useCallback(async () => {
     try {
@@ -110,6 +116,7 @@ export default function MenusEtOutils({ personneId, nom, onModifie }: {
         <strong> Fermer un menu ne cache aucun document</strong> (Créer peut toujours en citer) : pour cacher des
         documents, c'est l'onglet Documents. Le changement s'applique tout de suite ; son écran se met à jour à
         son prochain chargement de page.
+        {aide && <> <a href={aide} target="_blank" rel="noopener noreferrer" className="text-blue-600 underline">Aide : fermer des menus</a></>}
       </p>
     </div>
   )

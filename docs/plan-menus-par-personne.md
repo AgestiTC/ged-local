@@ -9,7 +9,9 @@
 > `GET/PUT /api/auth/utilisateurs/{id}/modules`, `modules_fermes` dans `/api/auth/me`, cloche et briefing
 > (Home Assistant compris) ; `tests/test_modules_fermes.py`. Pas encore d'écran : rien de visible.
 > **Étape 3 FAITE le 26/12/2026** : onglet « Menus et outils », menu, pages, boutons du haut et blocs croisés
-> suivent `modules_fermes` ; « N menus fermés » dans la liste. Reste l'étape 4 (aide, banc, recette).
+> suivent `modules_fermes` ; « N menus fermés » dans la liste.
+> **Étape 4 FAITE côté code le 26/12/2026** : aide (section de la page wiki 292), lien depuis l'onglet, banc
+> serveur. **Reste la recette par Thomas** (point 12 de [recette-en-attente.md](recette-en-attente.md)).
 
 ## 0. Le besoin, en une phrase
 
@@ -166,13 +168,25 @@ monde. Ces blocs se masquent quand leur module est fermé.
 - **Pas fait ici** : le contrôle par la route HTTP avec le compte de MLB — il demande la version en prod, il
   passe au banc de l'étape 4.
 
-### Étape 4 — Aide, banc, recette
+### Étape 4 — Aide, banc, recette — ✅ FAITE côté code le 26/12/2026 (recette par Thomas en attente)
 
 - Aide : section ajoutée à la page wiki des utilisateurs (BookStack) — **emplacement à confirmer avec
   Thomas** ; lien depuis l'onglet.
 - Banc : un compte de test avec `mails` et `ged` fermés → menu, page, 403 serveur, briefing masqué ;
   réouverture → tout revient sans reconnexion côté serveur.
 - Recette par Thomas avec le compte de MLB.
+
+**Ce qui a été fait :**
+- **Aide** (emplacement choisi par Thomas le 26/12 : « wiki + lien ») : section « Fermer des menus à une
+  personne » dans `docs/aide/acces-et-partage.md`, publiée dans la page wiki **292** « Qui voit quoi : accès et
+  partage » (livre Matothèque › Utilisation ; révision 2, la page était identique au dépôt avant). Elle dit
+  aussi que fermer l'Agenda ne retire pas les rappels vocaux installés dans Home Assistant. Lien « Aide :
+  fermer des menus » dans l'onglet (par titre, `lienAideWiki` ; un test vérifie le titre).
+- **Banc** : `TestEffets.test_banc_fermer_puis_rouvrir` — Mails et GED fermés → 403 `module_ferme` sur leurs
+  routes et sur le briefing, `/me` les liste, les documents restent servis ; réouverture → tout revient avec la
+  **même session**, journal à deux entrées. L'écran (menu, page, blocs) est couvert par les tests vitest de
+  l'étape 3. Pas de banc sur la prod : il faudrait un compte du NAS de test.
+- **Recette** : point 12 de `docs/recette-en-attente.md`, avec le compte de Marie-Laure, par la route HTTP.
 
 ## 4. Ce que le plan ne fait pas
 

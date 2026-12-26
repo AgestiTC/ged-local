@@ -6,6 +6,17 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.411.0] — 2026-12-26 — Menus par personne, étape 4 : l'aide
+
+### Ajouté
+- **Aide** : la page du wiki « Qui voit quoi : accès et partage » a une nouvelle section, **« Fermer des menus à
+  une personne »** : comment faire, ce qui disparaît pour la personne, pourquoi cela ne cache aucun document, et
+  les rappels vocaux de Home Assistant, qui continuent tant qu'on ne les retire pas là-bas.
+- Dans l'onglet **Menus et outils**, un lien **« Aide : fermer des menus »** ouvre cette page.
+
+### Étapes applicatives
+- Aucune : la page du wiki est déjà à jour.
+
 ## [v1.410.0] — 2026-12-26 — Menus par personne, étape 3 : l'écran
 
 ### Ajouté
