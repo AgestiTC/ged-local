@@ -19,6 +19,7 @@ plafond (`PLAFOND_VEILLE`) : un flux démesuré ou piégé ne remplit pas la mé
 import asyncio
 import html
 import re
+import uuid
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
@@ -292,6 +293,7 @@ async def rafraichir_dossier(db: AsyncSession, dossier_id, *, origine: str = "ma
     recap_flux: list[dict] = []
     total_nouveaux = 0
     en_pause = 0
+    ids_nouveaux: list[uuid.UUID] = []   # pour prévenir les abonnés (services/veille_notifications.py)
 
     for f in flux:
         if origine == "auto" and (f.erreurs_suivies or 0) >= PAUSE_APRES:
@@ -310,8 +312,11 @@ async def rafraichir_dossier(db: AsyncSession, dossier_id, *, origine: str = "ma
             for it in items:
                 if it["guid"] in connus:
                     continue
+                # Identifiant posé ICI : relire l'objet après le commit (async) n'est pas possible.
+                item_id = uuid.uuid4()
+                ids_nouveaux.append(item_id)
                 db.add(VeilleItem(
-                    flux_id=f.id, dossier_id=dossier_id, guid=it["guid"],
+                    id=item_id, flux_id=f.id, dossier_id=dossier_id, guid=it["guid"],
                     titre=it["titre"][:500], url=it["url"], auteur=it["auteur"],
                     resume=it["resume"], date_pub=it["date_pub"],
                 ))
@@ -341,4 +346,5 @@ async def rafraichir_dossier(db: AsyncSession, dossier_id, *, origine: str = "ma
     log.info("Veille relevée", origine=origine, dossier=str(dossier_id), flux=len(recap_flux),
              nouveaux=total_nouveaux, en_pause=en_pause,
              etats=[f"{r['url']} → {r['etat']} (+{r['nouveaux']})" for r in recap_flux])
-    return {"nouveaux": total_nouveaux, "flux": recap_flux, "en_pause": en_pause}
+    return {"nouveaux": total_nouveaux, "flux": recap_flux, "en_pause": en_pause,
+            "ids_nouveaux": [str(i) for i in ids_nouveaux]}

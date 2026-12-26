@@ -6,6 +6,27 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.414.0] — 2026-12-26 — Veille thématique, étape 3 : les abonnés sont prévenus
+
+### Ajouté
+- **Notification des nouveautés d'une veille** : après chaque relevé automatique qui apporte du nouveau, chaque
+  personne qui **suit** la veille reçoit **une** notification dans la cloche : « Veille « … » : 3 nouveaux
+  articles », avec son total à lire, et un lien vers le dossier.
+- Nouvelle case dans les préférences de notification de chacun : **« Nouveaux articles dans les veilles que
+  je suis »**, cochée par défaut.
+
+### Règles assumées
+- Une seule notification par veille : tant qu'elle n'est pas lue, elle est **mise à jour** au relevé suivant
+  au lieu d'en ajouter une autre.
+- Rien pour qui ne suit pas la veille, pour un relevé sans nouveauté, ni pour le « Rafraîchir » manuel.
+- Heures de silence respectées ; personne bloquée ou à qui le menu « Dossiers » est fermé : rien.
+- Le lien mène au dossier ; l'onglet « Ma veille » arrive à l'étape 4.
+
+### Étapes applicatives
+- Aucune. Pour recevoir quelque chose : suivre une veille, et que son relevé automatique soit allumé.
+
+---
+
 ## [v1.413.0] — 2026-12-26 — Écran « Nouveautés » : le journal des versions dans l'appli
 
 ### Ajouté

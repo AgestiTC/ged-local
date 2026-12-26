@@ -25,7 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from logger import get_logger
 from models.dossier import DossierThematique
 from models.flux_rss import FluxRss
-from services import runtime_config
+from services import runtime_config, veille_notifications
 from services.rss_service import PAUSE_APRES, rafraichir_dossier
 
 log = get_logger(__name__)
@@ -78,10 +78,11 @@ async def reserver(db: AsyncSession, dossier_id: uuid.UUID, maintenant: datetime
 
 
 async def passe(db: AsyncSession, maintenant: datetime | None = None,
-                _transport: httpx.AsyncBaseTransport | None = None) -> list[dict]:
+                _transport: httpx.AsyncBaseTransport | None = None,
+                maintenant_local: datetime | None = None) -> list[dict]:
     """
-    Un tour : relève chaque dossier dû et réservé. Rend un récapitulatif par dossier relevé.
-    Interrupteur éteint → rien, sans même regarder les dossiers.
+    Un tour : relève chaque dossier dû et réservé, puis prévient ses abonnés s'il y a du nouveau (étape 3).
+    Rend un récapitulatif par dossier relevé. Interrupteur éteint → rien, sans même regarder les dossiers.
     """
     if not active():
         return []
@@ -97,6 +98,15 @@ async def passe(db: AsyncSession, maintenant: datetime | None = None,
             log.warning("Veille : relevé automatique d'un dossier échoué", dossier=str(did),
                         erreur=str(e) or type(e).__name__)
             continue
+        recap["prevenus"] = 0
+        if recap.get("ids_nouveaux"):
+            try:   # le relevé est déjà enregistré : une notification en échec ne le défait pas
+                recap["prevenus"] = await veille_notifications.prevenir_abonnes(
+                    db, did, recap["ids_nouveaux"], maintenant_local=maintenant_local)
+                await db.commit()
+            except Exception as e:  # noqa: BLE001
+                await db.rollback()
+                log.warning("Veille : abonnés non prévenus", dossier=str(did), erreur=str(e) or type(e).__name__)
         releves.append({"dossier_id": str(did), **recap})
     return releves
 
