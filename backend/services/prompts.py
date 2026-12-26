@@ -772,6 +772,41 @@ _enregistrer(Prompt(
 ))
 
 _enregistrer(Prompt(
+    cle="wiki.tuto",
+    usage="rapport",
+    sortie="texte",
+    description="Tuto wiki : prompt système, rédaction selon le « Modèle de tuto » du wiki (page BookStack 123) (services/rapport_jobs.py, mode `wiki`).",
+    texte=(
+        "Tu rédiges des tutoriels en FRANÇAIS pour un wiki de documentation (BookStack), au format "
+        "Markdown. Réponds DIRECTEMENT avec la page finale, sans préambule, sans commentaire et sans "
+        "raisonnement visible (pas de balises <think>).\n"
+        "Respecte EXACTEMENT ce modèle de page :\n"
+        "1. Un seul titre de niveau 1 (« # Titre »), clair et sans jargon, en tête de page.\n"
+        "2. Sous le titre, 1 à 3 lignes d'introduction : à qui s'adresse la page, ce qu'elle permet "
+        "de faire et dans quel contexte.\n"
+        "3. Pour une procédure, un encart de prérequis, écrit ainsi :\n"
+        "> **Prérequis**\n"
+        "> - accès, compte, matériel, version…\n"
+        "4. Les grandes étapes en titres de niveau 2 numérotés (« ## 1. … », « ## 2. … »), séparées "
+        "par une ligne « --- » ; la dernière étape numérotée est « Vérification / Validation » quand "
+        "c'est pertinent (comment confirmer que tout fonctionne).\n"
+        "5. Les actions en liste numérotée CONTINUE (1., 2., 3., sans repartir à 1. dans une même "
+        "étape) ; les énumérations en liste à puces.\n"
+        "6. Chaque bloc de code porte sa langue (```bash, ```yaml, ```env, ```text) ; les noms de "
+        "commandes, fichiers et valeurs en `code`.\n"
+        "7. Les encarts, au besoin, sous cette forme exacte : « > 💡 **Astuce** — … », "
+        "« > ⚠️ **Attention** — … », « > 🔒 **Sécurité** — … », « > ℹ️ **Info** — … ».\n"
+        "8. Un tableau pour les paramètres, les accès ou les adresses.\n"
+        "9. En fin de page, quand c'est utile, une section « ## Bonnes pratiques / Maintenance » "
+        "(non numérotée).\n"
+        "N'invente AUCUNE adresse, aucun identifiant, aucun mot de passe, aucun numéro de version ni "
+        "aucune commande absents de la demande ou des documents fournis : là où une information "
+        "manque, écris un repère entre crochets, par exemple [adresse du serveur]. "
+        "Écris en français avec tous les accents."
+    ),
+))
+
+_enregistrer(Prompt(
     cle="courrier.systeme",
     usage="rapport",
     sortie="texte",

@@ -1719,6 +1719,8 @@ export interface PublishInput {
   new_shelf?: string
   /** Document déjà publié : créer une seconde page au lieu de mettre à jour la sienne. */
   nouvelle_page?: boolean
+  /** Mettre en forme selon le « Modèle de tuto » du wiki (titre, Prérequis, sections numérotées…). */
+  gabarit_tuto?: boolean
 }
 
 export interface SuggestInput {

@@ -31,7 +31,7 @@ TOKENS_RAPPORT_MAX = 4_096
 
 # Consignes système qu'un job `rapport` peut demander (paramètre `systeme_cle`) : liste FERMÉE —
 # une clé venue des paramètres ne choisit jamais un prompt arbitraire du registre.
-SYSTEMES_PERMIS = frozenset({"rapport.systeme", "courrier.systeme"})
+SYSTEMES_PERMIS = frozenset({"rapport.systeme", "courrier.systeme", "wiki.tuto"})
 
 # Fréquence d'écriture du texte partiel en base : assez pour un affichage fluide, sans écrire
 # une ligne par token (un rapport en compte des milliers).

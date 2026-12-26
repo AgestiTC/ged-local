@@ -528,6 +528,9 @@ async def generate_report(
                                        courrier.lire_profil())
         extras = {"systeme_cle": "courrier.systeme", "titre": courrier.titre(c.genre, c.objet, c.destinataire),
                   "courrier_genre": c.genre}
+    elif request.mode == "wiki":
+        # Tuto wiki : rédigé d'emblée selon le « Modèle de tuto » du wiki (consigne `wiki.tuto`).
+        extras = {"systeme_cle": "wiki.tuto"}
 
     # Sources = {id, nom} : nom listé en fin de rapport (traçabilité dans les exports) ET id archivé
     # dans l'historique (même si le document est supprimé plus tard). Le contexte est reconstruit
