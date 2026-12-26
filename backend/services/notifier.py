@@ -227,12 +227,19 @@ async def notifier_personne(db: AsyncSession, ev: Evenement, uid: uuid.UUID | No
 # --------------------------------------------------------------------------- #
 # Lecture                                                                      #
 # --------------------------------------------------------------------------- #
-def filtre_visibles(utilisateur: Utilisateur | None, auth_active: bool, maintenant: datetime | None = None):
-    """Ce que voit une personne dans la cloche. Authentification éteinte : tout (sauf le silence)."""
+def filtre_visibles(utilisateur: Utilisateur | None, auth_active: bool, maintenant: datetime | None = None,
+                    modules_fermes: frozenset[str] = frozenset()):
+    """
+    Ce que voit une personne dans la cloche. Authentification éteinte : tout (sauf le silence). Les alertes
+    d'un menu fermé à la personne (plan menus par personne) ne lui sont plus montrées.
+    """
     maintenant = maintenant or datetime.now(timezone.utc)
     pas_en_silence = or_(Notification.visible_le.is_(None), Notification.visible_le <= maintenant)
     if not auth_active:
         return pas_en_silence
+    from services.modules_acces import notifications_fermees
+    if types := notifications_fermees(modules_fermes):
+        pas_en_silence = and_(pas_en_silence, Notification.type.notin_(types))
     est_admin = utilisateur is not None and utilisateur.role == ADMIN
     pour_tous = and_(Notification.utilisateur_id.is_(None),
                      true() if est_admin else Notification.pour_role.is_(None))

@@ -167,6 +167,8 @@ async def me(request: Request, response: Response, db: AsyncSession = Depends(ge
         "utilisateur": None if user is None else {
             "id": str(user.id), "identifiant": user.identifiant, "nom": user.nom, "email": user.email,
             "role": user.role},
+        # Menus fermés à la personne (plan menus par personne) : l'interface les retire du menu.
+        "modules_fermes": [] if user is None else sorted(await _modules_fermes(db, user)),
     }
     if not etat["auth_active"]:
         # Pas une suspension (celle-ci garde `auth_active` vrai) : l'authentification est ÉTEINTE, l'API est
@@ -181,6 +183,16 @@ async def me(request: Request, response: Response, db: AsyncSession = Depends(ge
         if fin is not None:
             etat["suspension_jusqua"] = fin.isoformat()
     return etat
+
+
+async def _modules_fermes(db: AsyncSession, user: Utilisateur) -> frozenset[str]:
+    """`me` n'échoue jamais : une lecture impossible rend « rien de fermé » (le serveur, lui, refuse quand même)."""
+    from services import modules_fermes
+    try:
+        return await modules_fermes.lire(db, user.id, user.role)
+    except Exception as e:  # noqa: BLE001
+        log.warning("Menus fermés illisibles pour /auth/me", erreur=type(e).__name__)
+        return frozenset()
 
 
 # ─── Clés d'accès (passkeys) : connexion directe, et « Mes clés » de chacun ───

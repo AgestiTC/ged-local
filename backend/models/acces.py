@@ -42,3 +42,20 @@ class AccesOuverture(Base):
                                         comment="préfixe de chemin, nom de catégorie ou identifiant de document")
     cree_par: Mapped[str | None] = mapped_column(Text, comment="identifiant de l'administrateur qui a ouvert")
     cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_maintenant)
+
+
+class AccesModuleFerme(Base):
+    """
+    Un menu (module) fermé à une personne — plan docs/plan-menus-par-personne.md, étape 2 (26/12/2026).
+    Tout est ouvert par défaut (D2) : seules les fermetures sont gardées. Lues par le contrôle d'accès
+    (services/acces.py) avec la session ; jamais appliquées aux administrateurs ni aux jetons d'automates.
+    """
+    __tablename__ = "acces_modules_fermes"
+    __table_args__ = (UniqueConstraint("utilisateur_id", "module", name="uq_acces_module_ferme"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    utilisateur_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("utilisateurs.id", ondelete="CASCADE"), nullable=False)
+    module: Mapped[str] = mapped_column(Text, nullable=False, comment="identifiant de services/modules_acces.MODULES")
+    cree_par: Mapped[str | None] = mapped_column(Text, comment="identifiant de l'administrateur qui a fermé")
+    cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_maintenant)

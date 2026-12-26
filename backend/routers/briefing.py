@@ -113,6 +113,21 @@ async def personne_du_jeton(authorization: str | None = Header(default=None),
     return a
 
 
+async def _refuser_si_menu_ferme(db: AsyncSession, utilisateur_id) -> None:
+    """
+    Ce jeton passe à côté du contrôle d'accès : il applique donc lui-même la règle D5 du plan menus par
+    personne — pas de briefing lu si l'agenda, les mails ou les tâches sont fermés à la personne.
+    """
+    from models.auth import Utilisateur
+    from services import modules_acces, modules_fermes
+    u = await db.get(Utilisateur, utilisateur_id)
+    if u is None:
+        raise HTTPException(401, "Jeton du briefing absent ou invalide.")
+    fermes = await modules_fermes.lire(db, u.id, u.role)
+    if modules_acces.module_ferme(modules_acces.BRIEFING[0], fermes) is not None:
+        raise HTTPException(403, "Ce menu n'est pas ouvert à votre compte")
+
+
 @router.get("/briefing/voix", tags=["Briefing"])
 async def voix(a: BriefingAcces = Depends(personne_du_jeton), db: AsyncSession = Depends(get_db)) -> dict:
     """
@@ -120,6 +135,7 @@ async def voix(a: BriefingAcces = Depends(personne_du_jeton), db: AsyncSession =
     `elements` : ce sur quoi s'appuie le texte, avec À QUI chaque élément se rapporte (`concerne` =
     titulaire | autre | inconnue, `personne`, `date` AAAA-MM-JJ, `source`) — HA peut contrôler avant de lire.
     """
+    await _refuser_si_menu_ferme(db, a.utilisateur_id)
     b = await briefing.du_jour(db, a.utilisateur_id)
     a.utilise_le = datetime.now(timezone.utc)
     await db.commit()

@@ -15,6 +15,9 @@ Ordre des contrôles quand `auth_active` est vrai :
      inconnu/révoqué/expiré = 401, `lecture` qui écrit = 403, jamais sur /api/auth/*) ;
   4. rôle : les routes classées « admin » exigent le rôle admin (sinon 403), pour un jeton comme
      pour une personne.
+  5. menus fermés à la personne (plan menus par personne, étape 2) : une route d'un module fermé
+     répond 403 `module_ferme` ; lus avec la session (même cache de 5 s), jamais pour un
+     administrateur ni pour un jeton. Les routes COMMUNES (services/modules_acces.py) ne se ferment pas.
 ÉCHEC FERMÉ : toute erreur de lecture (base indisponible…) répond 503, jamais « ouvert ».
 
 Traçabilité (étape 5) : l'identité devient l'**auteur** de tout ce que la requête inscrit au journal
@@ -503,6 +506,8 @@ class SessionEnCache:
     role: str
     bloque: bool
     groupes: list[str] | None
+    #: Menus fermés à la personne (plan menus par personne) ; toujours vide pour un administrateur.
+    modules_fermes: frozenset[str] = frozenset()
 
 
 _cache_sessions: dict[str, tuple[float, object]] = {}   # empreinte → (échéance, utilisateur)
@@ -555,19 +560,23 @@ def invalider_utilisateur(utilisateur_id) -> None:
 
 
 async def _utilisateur_de_session(request: Request, db):
-    """L'utilisateur de la session du cookie (cache puis base), ou None."""
+    """`(utilisateur, menus fermés)` de la session du cookie (cache puis base), ou `(None, ∅)`."""
     jeton = request.cookies.get(session_auth.COOKIE)
     empreinte = oidc_service.hacher_jeton(jeton) if jeton else None
     if empreinte is not None and (user := _lire_session_cache(empreinte)) is not None:
-        return user
+        return user, user.modules_fermes
     courante = await session_auth.session_valide(request, db)   # par attribut : le test d'échec fermé patche ce nom
     user = courante[1] if courante else None
-    if user is not None and empreinte is not None:
+    if user is None:
+        return None, frozenset()
+    from services import modules_fermes
+    fermes = await modules_fermes.lire(db, user.id, user.role)   # rien n'est lu pour un administrateur
+    if empreinte is not None:
         # Copie détachée : l'objet SQLAlchemy appartient à la session de CETTE requête (qui se ferme).
         _memoriser_session(empreinte, SessionEnCache(
             id=user.id, identifiant=user.identifiant, nom=user.nom, email=user.email,
-            role=user.role, bloque=user.bloque, groupes=user.groupes))
-    return user
+            role=user.role, bloque=user.bloque, groupes=user.groupes, modules_fermes=fermes))
+    return user, fermes
 
 
 # ─── Le contrôle ──────────────────────────────────────────────────────────────
@@ -603,6 +612,7 @@ async def controle_acces(request: Request, call_next):
     """Middleware HTTP : voir l'en-tête du module."""
     request.state.utilisateur = None
     request.state.jeton = None
+    request.state.modules_fermes = frozenset()
     chemin = request.scope["path"]
 
     # 0. Démarrage à froid : si les réglages n'ont JAMAIS pu être lus en base, on ignore si
@@ -629,18 +639,20 @@ async def controle_acces(request: Request, call_next):
     #    automate (étape 4) : seul le jeton compte alors, le cookie éventuel est ignoré.
     bearer = jetons_api.lire_bearer(request)
     jeton = user = None
+    fermes: frozenset[str] = frozenset()
     try:
         async with _session_base(request) as db:
             fin_suspension = await suspension_jusqua(db)
             if bearer is not None:
                 jeton = await jetons_api.authentifier(db, bearer)
             else:
-                user = await _utilisateur_de_session(request, db)
+                user, fermes = await _utilisateur_de_session(request, db)
     except Exception as e:  # noqa: BLE001 — jamais « ouvert » sur une erreur
         log.error("Contrôle d'accès impossible — requête refusée", chemin=chemin, erreur=type(e).__name__)
         return _refus(503, "Authentification momentanément indisponible")
     request.state.utilisateur = user
     request.state.jeton = jeton
+    request.state.modules_fermes = fermes   # lu par la cloche (routers/notifications.py)
     request.state.suspension = fin_suspension   # lu par l'activation de l'IA GECO (routers/system.py)
     from services import audit
     # Avant `call_next` : la tâche qui exécute la route hérite de ce contexte (étape 5).
@@ -700,6 +712,13 @@ async def controle_acces(request: Request, call_next):
         if role_appelant == ENFANT and ferme_aux_enfants(modele):
             log.warning("Accès refusé : module fermé aux enfants", chemin=modele, methode=methode, identifiant=qui)
             return _refus(403, "Réservé aux adultes du foyer")
+        # Menus fermés à CETTE personne (plan menus par personne, étape 2). `fermes` est vide pour un
+        # administrateur et pour un jeton : rien ne change pour eux.
+        if (ferme := modules_acces.module_ferme(modele, fermes)) is not None:
+            log.warning("Accès refusé : menu fermé pour cette personne", chemin=modele, methode=methode,
+                        identifiant=qui, module=ferme)
+            return JSONResponse({"detail": "Ce menu n'est pas ouvert à votre compte", "code": "module_ferme",
+                                 "module": ferme}, status_code=403, headers={"Cache-Control": "no-store"})
 
     # 5. Périmètre (plan accès par dossier, étape 3) : une PERSONNE non administratrice ne voit des documents
     #    que ce qui lui est ouvert — filtré par PostgreSQL (services/acces_base.py). Fermé par défaut : sans

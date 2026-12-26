@@ -235,7 +235,7 @@ class TestParcours:
         r = await client.get("/api/auth/me")
         assert r.json() == {"auth_active": False, "adresse_connexion": "https://ged.tclement.fr", "wiki_url": "https://wiki.agesti.fr", "utilisateur": None,
                            "synology_photos_url": None,
-                           "connexion_mail": False,
+                           "connexion_mail": False, "modules_fermes": [],
                            "alerte": acces.ALERTE_AUTH_ETEINTE}
 
 

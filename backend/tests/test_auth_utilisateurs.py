@@ -348,7 +348,7 @@ class TestMeIdentiteEtWiki:
         _, jeton = await personne(db_session, "admin")
         r = await client.get("/api/auth/me", headers=ck(jeton))
         assert set(r.json()) == {"auth_active", "adresse_connexion", "connexion_mail", "wiki_url",
-                                 "synology_photos_url", "utilisateur"}
+                                 "synology_photos_url", "utilisateur", "modules_fermes"}
         assert set(r.json()["utilisateur"]) == {"id", "identifiant", "nom", "email", "role"}
         for v in ("secret-wiki-fictif", "id-wiki-fictif", "secret-oidc-fictif", "hf-fictif", "ha-fictif"):
             assert v not in r.text

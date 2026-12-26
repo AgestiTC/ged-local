@@ -28,6 +28,8 @@ class Module:
     adulte: bool
     #: Préfixes d'API propres au module (« /* » final = tout ce qui est dessous).
     prefixes: tuple[str, ...]
+    #: Types de notification qu'il produit : cachés de la cloche (et du mail d'alertes) quand il est fermé.
+    notifications: tuple[str, ...] = ()
 
 
 MODULES: tuple[Module, ...] = (
@@ -42,19 +44,20 @@ MODULES: tuple[Module, ...] = (
     Module("scans", "Scans", "Documents", False, ("/api/scan/*",)),
     Module("regroupements", "Regroupements", "Documents", False, ("/api/regroupements", "/api/regroupements/*")),
     Module("liens", "Liens", "Documents", False, ("/api/links", "/api/links/*")),
-    Module("mails", "Mails", "Communication", True, ("/api/mail/*",)),
+    Module("mails", "Mails", "Communication", True, ("/api/mail/*",), ("mail_traitement_resume",)),
     # Les rappels vocaux se règlent depuis l'agenda.
     Module("agenda", "Agenda", "Communication", True, ("/api/agenda/*", "/api/rappels/*")),
-    Module("taches", "Tâches", "Communication", True, ("/api/taches", "/api/taches/*")),
+    Module("taches", "Tâches", "Communication", True, ("/api/taches", "/api/taches/*"), ("taches_echeance",)),
     Module("contacts", "Contacts", "Communication", True, ("/api/contacts", "/api/contacts/*")),
     Module("dossiers", "Dossiers", "Personnel & foyer", True, (
         "/api/dossiers", "/api/dossiers/*", "/api/emploi-domicile/*", "/api/conges/*",
-    )),
+    ), ("jalons_echeance",)),
     Module("wiki", "Wiki", "Intégrations", False, (
         "/api/wiki/*", "/api/bookstack/*", "/api/doc-applications", "/api/doc-applications/*",
     )),
     # Page Administration ouverte au rôle utilisateur : elle porte l'aide à la déclaration (v1.147.0).
-    Module("admin", "Administration (aide à la déclaration)", "Administration", True, ("/api/fiscalite/*",)),
+    Module("admin", "Administration (aide à la déclaration)", "Administration", True, ("/api/fiscalite/*",),
+           ("fiscalite_campagne",)),
 )
 
 #: Réservé aux adultes, sans menu propre : lecture à voix haute et diffusion (GED, Dossiers), comptes DAV
@@ -79,6 +82,13 @@ COMMUNES: tuple[str, ...] = (
 
 MODULES_PAR_ID: dict[str, Module] = {m.id: m for m in MODULES}
 
+#: Le briefing lit l'agenda, les mails et les tâches : il est refusé dès que l'un des trois est fermé (D5).
+BRIEFING: tuple[str, ...] = ("/api/assistant/briefing", "/api/assistant/briefing/*")
+BRIEFING_EXIGE: tuple[str, ...] = ("mails", "agenda", "taches")
+
+#: Rôles (mêmes valeurs que services/acces.py, sans l'importer : ce module reste sans dépendance).
+_ADMIN, _ENFANT = "admin", "enfant"
+
 
 def correspond(motif: str, chemin: str) -> bool:
     """Le modèle de route `chemin` tombe-t-il sous `motif` ? (« /* » final = la base et tout ce qui est dessous)."""
@@ -96,3 +106,36 @@ def modules_de(chemin: str) -> list[str]:
 def ferme_aux_enfants() -> tuple[str, ...]:
     """Préfixes refusés au rôle enfant : ceux des modules `adulte`, puis ceux du FOYER."""
     return tuple(p for m in MODULES if m.adulte for p in m.prefixes) + FOYER
+
+
+# ─── Fermetures par personne (étape 2) ────────────────────────────────────────
+
+def raison_indisponible(module: Module, role: str) -> str | None:
+    """Pourquoi ce module ne se règle pas pour ce rôle (case grisée), ou None s'il se règle (D3 : plafond = le rôle)."""
+    if role == _ADMIN:
+        return "Un administrateur a toujours tous les menus."
+    if role == _ENFANT and module.adulte:
+        return "Déjà fermé par le rôle enfant."
+    return None
+
+
+def fermables(role: str) -> tuple[str, ...]:
+    """Identifiants des modules qu'on peut fermer à une personne de ce rôle."""
+    return tuple(m.id for m in MODULES if raison_indisponible(m, role) is None)
+
+
+def module_ferme(chemin: str, fermes: frozenset[str]) -> str | None:
+    """Le module fermé qui interdit `chemin` (modèle de route) à la personne, ou None. Les COMMUNES ne le sont jamais."""
+    if not fermes:
+        return None
+    for mid in modules_de(chemin):
+        if mid in fermes:
+            return mid
+    if any(correspond(m, chemin) for m in BRIEFING):
+        return next((mid for mid in BRIEFING_EXIGE if mid in fermes), None)
+    return None
+
+
+def notifications_fermees(fermes: frozenset[str]) -> tuple[str, ...]:
+    """Types de notification à ne plus montrer à la personne."""
+    return tuple(t for m in MODULES if m.id in fermes for t in m.notifications)
