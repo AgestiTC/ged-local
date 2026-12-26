@@ -60,6 +60,12 @@ class DossierThematique(Base):
     modules: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict,
                                           server_default=text("'{}'"))
 
+    # VEILLE, relevé automatique (plan-veille-thematique, D2) : cochée par un administrateur seulement,
+    # et sans effet tant que l'interrupteur général `veille_auto_active` est éteint.
+    releve_auto: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
+    # Dernier relevé AUTOMATIQUE (réservé avant de sortir : deux processus ne relèvent pas le même dossier).
+    veille_auto_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()

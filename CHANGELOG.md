@@ -6,6 +6,36 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.412.0] — 2026-12-26 — Veille thématique, étape 2 : le relevé automatique, autorisé et visible
+
+### Ajouté
+- **Relevé automatique de la veille** : les flux d'un dossier autorisé sont relevés **toutes les 6 heures**,
+  sans clic. Deux verrous, **coupés par défaut** :
+  - l'**interrupteur général** dans *Paramètres › Demandes Mise à jour internet › Veille RSS* (l'allumer
+    demande confirmation ; l'intervalle se règle à côté : 1, 3, 6, 12 ou 24 h) ;
+  - la case **« Relever automatiquement »** dans la veille d'un dossier, visible et modifiable par les
+    **administrateurs** seulement.
+  Interrupteur coupé = **aucune requête**, quels que soient les dossiers cochés.
+- **Ce qui sort, et vers où** : la rubrique Veille RSS liste chaque dossier autorisé, l'**adresse** de ses
+  flux, leur dernier relevé, leur état et leur éventuelle pause.
+- **Plafond de taille** : une réponse de flux est lue par morceaux et coupée au-delà de **5 Mo** (« flux trop
+  volumineux ») ; un flux démesuré ou piégé ne remplit plus la mémoire.
+- **Pause après 10 erreurs de suite** : le relevé automatique saute le flux (« en pause » dans la veille et
+  dans les Paramètres). « Rafraîchir la veille » le retente ; un succès le relance.
+- **Journal** : une ligne « Veille relevée » par relevé, manuel ou automatique (dossier, état et nouveaux par
+  flux), dans les Journaux.
+
+### Règles assumées
+- Deux processus ne relèvent jamais le même dossier : il est **réservé** en base avant de sortir.
+- La liste des épisodes d'un podcast garde un garde-fou de **50 Mo** (catalogues de plus de 1 000 épisodes).
+- Pas encore de notification aux abonnés : c'est l'étape 3.
+
+### Étapes applicatives
+- Aucune pour livrer (migration 0032 jouée au démarrage). Pour **activer** : cocher « Relever
+  automatiquement » sur un dossier, puis allumer l'interrupteur dans *Demandes Mise à jour internet*.
+
+---
+
 ## [v1.411.0] — 2026-12-26 — Menus par personne, étape 4 : l'aide
 
 ### Ajouté
@@ -16,6 +46,8 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ### Étapes applicatives
 - Aucune : la page du wiki est déjà à jour.
+
+---
 
 ## [v1.410.0] — 2026-12-26 — Menus par personne, étape 3 : l'écran
 

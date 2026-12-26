@@ -7,10 +7,12 @@ ressources choisies à la main, un dossier peut s'**abonner à des flux RSS/Atom
 dans une **liste d'items** que l'utilisateur lit, puis **promeut** en ressource
 permanente (`ressources`) si elles méritent d'être gardées, ou écarte.
 
-⚠️ **100 % local / sortie réseau confirmée** : le téléchargement des flux n'est
-JAMAIS automatique en tâche de fond. Il se déclenche sur action explicite de
-l'utilisateur (bouton « Rafraîchir la veille » → `POST /dossiers/{ref}/veille/refresh`),
-au même titre qu'un test de service ou un pull de modèle.
+⚠️ **100 % local / sortie réseau autorisée** : le téléchargement des flux se déclenche
+sur action explicite de l'utilisateur (bouton « Rafraîchir la veille » →
+`POST /dossiers/{ref}/veille/refresh`, avec confirmation), OU en tâche de fond pour un
+dossier qu'un administrateur a coché « Relever automatiquement » ET tant que
+l'interrupteur général `veille_auto_active` est allumé (plan-veille-thematique, D2 ;
+`services/veille_auto.py`). Les deux sont éteints par défaut.
 """
 
 import uuid
@@ -38,6 +40,9 @@ class FluxRss(Base):
     # Trace du dernier rafraîchissement (pour l'UI) : quand, et si ça s'est bien passé.
     dernier_fetch: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     dernier_etat: Mapped[str | None] = mapped_column(Text, comment="'ok' | 'erreur: …'")
+    # Relevés en erreur D'AFFILÉE (remis à 0 au premier succès). Au-delà de `rss_service.PAUSE_APRES`,
+    # le relevé AUTOMATIQUE saute ce flux ; un « Rafraîchir » manuel le retente et le relance s'il passe.
+    erreurs_suivies: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
 
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 

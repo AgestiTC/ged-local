@@ -2288,6 +2288,20 @@ export interface FluxRss {
   dernier_fetch: string | null
   dernier_etat: string | null   // 'ok' | 'erreur: …'
   non_lus: number
+  erreurs_suivies?: number      // relevés en erreur d'affilée
+  en_pause?: boolean            // sauté par le relevé automatique (10 erreurs de suite)
+}
+
+/** Relevé automatique de la veille (plan-veille-thematique, étape 2) : ce qui sort, et vers où. */
+export interface VeilleAutoEtat {
+  active: boolean
+  heures: number
+  dossiers: {
+    id: string; slug: string; titre: string; veille_auto_le: string | null
+    flux: (Pick<FluxRss, 'id' | 'url' | 'titre' | 'actif' | 'dernier_fetch' | 'dernier_etat'> & {
+      erreurs_suivies: number; en_pause: boolean
+    })[]
+  }[]
 }
 
 export interface VeilleItem {
@@ -2525,7 +2539,15 @@ export const dossiersApi = {
   // ── Veille RSS ──────────────────────────────────────────────────────────────
   /** `non_lus` et `abonne` sont ceux de la personne connectée ; `abonne` vaut null sans identité. */
   listFlux: (ref: string) =>
-    apiClient.get<{ flux: FluxRss[]; non_lus: number; abonne: boolean | null }>(`/dossiers/${ref}/flux`).then(r => r.data),
+    apiClient.get<{ flux: FluxRss[]; non_lus: number; abonne: boolean | null; releve_auto?: boolean }>(`/dossiers/${ref}/flux`).then(r => r.data),
+  /** Case « Relever automatiquement » du dossier (administrateurs). */
+  reglerReleveAuto: (ref: string, actif: boolean) =>
+    apiClient.put<{ releve_auto: boolean; interrupteur: boolean }>(`/dossiers/${ref}/veille/releve-auto`, { actif }).then(r => r.data),
+  /** Interrupteur général + liste des dossiers et flux relevés automatiquement (administrateurs). */
+  lireVeilleAuto: () =>
+    apiClient.get<VeilleAutoEtat>('/dossiers/veille/auto').then(r => r.data),
+  reglerVeilleAuto: (data: { active?: boolean; heures?: number }) =>
+    apiClient.put<VeilleAutoEtat>('/dossiers/veille/auto', data).then(r => r.data),
   suivreVeille: (ref: string) =>
     apiClient.post<{ abonne: boolean }>(`/dossiers/${ref}/veille/abonnement`).then(r => r.data),
   nePlusSuivreVeille: (ref: string) =>

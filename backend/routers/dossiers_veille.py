@@ -17,9 +17,9 @@ from logger import get_logger
 from models.dossier import Ressource
 from models.flux_rss import FluxRss, VeilleItem
 from services.dossier_seed import _cle_ressource
-from services.rss_service import rafraichir_dossier
+from services.rss_service import PAUSE_APRES, rafraichir_dossier
 from services.dossiers_thematiques import get_dossier as _get_dossier
-from services import veille_lectures as lectures
+from services import runtime_config, veille_auto, veille_lectures as lectures
 
 
 log = get_logger(__name__)
@@ -43,9 +43,9 @@ def _exiger(qui):
 
 
 # ─── Veille RSS ────────────────────────────────────────────────────────────────
-# Un dossier peut s'abonner à des flux RSS/Atom. Le téléchargement n'est JAMAIS
-# automatique : il se déclenche sur action explicite (POST …/veille/refresh) —
-# cohérent avec la règle « 100 % local, sortie réseau confirmée ».
+# Un dossier peut s'abonner à des flux RSS/Atom. Le téléchargement se déclenche sur
+# action explicite (POST …/veille/refresh, confirmée), ou automatiquement pour un
+# dossier coché par un administrateur, interrupteur général allumé (services/veille_auto).
 
 class FluxIn(BaseModel):
     url: str = Field(min_length=4, description="URL du flux RSS/Atom")
@@ -61,11 +61,23 @@ class PromouvoirIn(BaseModel):
     groupe: str | None = None
 
 
+class ReleveAutoIn(BaseModel):
+    actif: bool
+
+
+class VeilleAutoIn(BaseModel):
+    """Réglages du relevé automatique : un champ absent reste tel quel."""
+    active: bool | None = None
+    heures: int | None = Field(default=None, ge=veille_auto.HEURES_MIN, le=veille_auto.HEURES_MAX)
+
+
 def _serialiser_flux(f: FluxRss, non_lus: int = 0) -> dict:
+    erreurs = f.erreurs_suivies or 0
     return {
         "id": str(f.id), "url": f.url, "titre": f.titre, "actif": f.actif,
         "dernier_fetch": f.dernier_fetch.isoformat() if f.dernier_fetch else None,
         "dernier_etat": f.dernier_etat, "non_lus": non_lus,
+        "erreurs_suivies": erreurs, "en_pause": erreurs >= PAUSE_APRES,
     }
 
 
@@ -112,7 +124,7 @@ async def lister_flux(ref: str, db: AsyncSession = Depends(get_db), qui=Depends(
     total = sum(non_lus.values())
     abonne = None if uid is None else await lectures.est_abonne(db, uid, d.id)
     return {"flux": [_serialiser_flux(f, non_lus.get(f.id, 0)) for f in flux], "non_lus": total,
-            "abonne": abonne}
+            "abonne": abonne, "releve_auto": bool(d.releve_auto)}
 
 
 @router.post("/dossiers/{ref}/flux", status_code=201, tags=["Dossiers"])
@@ -153,6 +165,40 @@ async def rafraichir_veille(ref: str, db: AsyncSession = Depends(get_db)) -> dic
     """
     d = await _get_dossier(db, ref)
     return await rafraichir_dossier(db, d.id)
+
+
+# ─── Relevé automatique (plan-veille-thematique, étape 2) — ADMINISTRATEURS (services/acces.py) ──
+
+@router.get("/dossiers/veille/auto", tags=["Dossiers"])
+async def lire_veille_auto(db: AsyncSession = Depends(get_db)) -> dict:
+    """Interrupteur général, intervalle, et chaque dossier autorisé avec ses flux : ce qui sort, et vers où."""
+    await runtime_config.rafraichir_si_perime(db)
+    return await veille_auto.etat(db)
+
+
+@router.put("/dossiers/veille/auto", tags=["Dossiers"])
+async def regler_veille_auto(body: VeilleAutoIn, db: AsyncSession = Depends(get_db)) -> dict:
+    """Allume ou coupe TOUT relevé automatique, et règle l'intervalle (en heures)."""
+    data: dict[str, str] = {}
+    if body.active is not None:
+        data["veille_auto_active"] = "true" if body.active else "false"
+    if body.heures is not None:
+        data["veille_auto_heures"] = str(body.heures)
+    if data:
+        await runtime_config.set_many(db, data)
+        await db.commit()
+        log.info("Veille : réglages du relevé automatique", **data)
+    return await veille_auto.etat(db)
+
+
+@router.put("/dossiers/{ref}/veille/releve-auto", tags=["Dossiers"])
+async def regler_releve_auto(ref: str, body: ReleveAutoIn, db: AsyncSession = Depends(get_db)) -> dict:
+    """Coche ou décoche « Relever automatiquement » pour ce dossier (sans effet si l'interrupteur est éteint)."""
+    d = await _get_dossier(db, ref)
+    d.releve_auto = body.actif
+    await db.commit()
+    log.info("Veille : relevé automatique du dossier", dossier=d.slug, actif=body.actif)
+    return {"releve_auto": body.actif, "interrupteur": veille_auto.active()}
 
 
 @router.get("/dossiers/{ref}/veille", tags=["Dossiers"])

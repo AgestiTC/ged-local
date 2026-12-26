@@ -7,7 +7,20 @@
 > **Étape 1 FAITE le 26/12/2026** (v1.407.0) : `services/veille_lectures.py`, tables `veille_abonnements` et
 > `veille_lectures`, bouton « Suivre cette veille », `tests/test_veille_par_personne.py`. Écart assumé : pas
 > de recopie de l'ancien « lu » ; la colonne commune sert de valeur par défaut quand une personne n'a pas de
-> ligne (même effet, et une personne arrivée plus tard n'a pas d'anciens articles à lire). Suivante : étape 2.
+> ligne (même effet, et une personne arrivée plus tard n'a pas d'anciens articles à lire).
+>
+> **Étape 2 FAITE le 26/12/2026** (v1.412.0) : `services/veille_auto.py` (planificateur `veille_auto`, un tour
+> toutes les 15 min), migration 0032, routes administrateur `GET`/`PUT /api/dossiers/veille/auto` et
+> `PUT /api/dossiers/{ref}/veille/releve-auto`, `tests/test_veille_releve_auto.py`. Écarts assumés :
+> - **réservation atomique** du dossier (`veille_auto_le`) au lieu du verrou d'avis des autres boucles :
+>   `rafraichir_dossier` committe, ce qui aurait relâché un verrou transactionnel en cours de route ;
+> - la **pause** (10 erreurs de suite) ne vaut que pour le relevé automatique : « Rafraîchir la veille »
+>   retente le flux, et un succès le relance ; pas de bouton de réactivation à ajouter ;
+> - le **plafond de 5 Mo** vaut pour la veille ; un catalogue de podcast (liste des épisodes) garde un
+>   garde-fou de 50 Mo, pour ne pas couper les émissions longues ;
+> - le **journal** est une ligne « Veille relevée » (origine, dossier, état et nouveaux par flux) dans les
+>   Journaux, pour le manuel comme pour l'automatique.
+> Suivante : étape 3.
 
 ## 0. Le besoin, en une phrase
 
