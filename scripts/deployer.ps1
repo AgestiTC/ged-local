@@ -75,8 +75,15 @@ if ($LASTEXITCODE -ne 0) { throw "docker login a échoué." }
 # APP_VERSION est lue par config.py → /api/version → numéro affiché dans l'UI. Le fichier
 # VERSION n'est PAS dans le contexte ./backend : sans ce build-arg, l'image dit « dev ».
 Etape "Build backend $Version (+ latest)"
-docker build @cache --build-arg APP_VERSION=$Version -t "${backend}:$Version" -t "${backend}:latest" "$repo\backend"
-if ($LASTEXITCODE -ne 0) { throw "build backend a échoué." }
+# Le CHANGELOG (écran « Nouveautés ») est à la racine, hors du contexte ./backend : on le passe par un
+# contexte nommé qui ne contient QUE lui — la racine entière enverrait data/postgres et node_modules.
+$ctxChangelog = Join-Path ([IO.Path]::GetTempPath()) "matotheque-changelog-$PID"
+New-Item -ItemType Directory -Force $ctxChangelog | Out-Null
+Copy-Item "$repo\CHANGELOG.md" "$ctxChangelog\CHANGELOG.md" -Force
+docker build @cache --build-arg APP_VERSION=$Version --build-context "changelog=$ctxChangelog" -t "${backend}:$Version" -t "${backend}:latest" "$repo\backend"
+$codeBuild = $LASTEXITCODE
+Remove-Item -Recurse -Force $ctxChangelog
+if ($codeBuild -ne 0) { throw "build backend a échoué." }
 
 # Recette locale — l'équivalent du job `verify` de Foulée, avant publication et sans
 # base de données : on lit la version embarquée plutôt que de démarrer l'application.
@@ -87,6 +94,9 @@ if ($embarquee -ne $Version) {
     throw "L'image embarque APP_VERSION='$embarquee' au lieu de '$Version' — l'UI afficherait un faux numéro."
 }
 Ok "APP_VERSION=$embarquee embarquée dans l'image."
+docker run --rm --entrypoint sh "${backend}:$Version" -c "test -s /app/CHANGELOG.md"
+if ($LASTEXITCODE -ne 0) { throw "L'image n'embarque pas le CHANGELOG — l'écran « Nouveautés » serait vide." }
+Ok "CHANGELOG embarqué dans l'image."
 
 Etape "Push backend"
 docker push "${backend}:$Version"; if ($LASTEXITCODE -ne 0) { throw "push backend $Version a échoué." }

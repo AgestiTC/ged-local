@@ -3,8 +3,11 @@
  * (externe de confiance, traitée comme locale depuis le 11/12/2026 : bouclier, pas de mention internet). Les autres « 100 % local » de l'appli (transcription, notifications,
  * vidéo…) concernent d'autres fonctions et ne changent pas.
  */
+import { useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Globe, ShieldCheck } from 'lucide-react'
 import { badgeConfiance, mentionSidebar, type EtatIa } from '../../utils/iaDestination'
+import NouveautesModale from '../common/NouveautesModale'
 
 /** Badge de l'en-tête du chat. */
 export function BadgeIaChat({ destination }: { destination: EtatIa }) {
@@ -58,9 +61,19 @@ export function PhraseVideChat({ destination }: { destination: EtatIa }) {
 
 /** Sous le nom de l'appli, dans la barre latérale (fond sombre). */
 export function MentionSidebar({ version, destination }: { version: string; destination: EtatIa }) {
+  const [nouveautes, setNouveautes] = useState(false)
+  const classe = destination === 'geco' ? 'text-amber-300 font-medium' : undefined
+  // Sans version connue, rien à ouvrir : simple mention.
+  if (!version) return <span className={classe}>{mentionSidebar(version, destination)}</span>
   return (
-    <span className={destination === 'geco' ? 'text-amber-300 font-medium' : undefined}>
-      {mentionSidebar(version, destination)}
-    </span>
+    <>
+      <button type="button" onClick={() => setNouveautes(true)} title="Voir les nouveautés de chaque version"
+        className={`${classe ?? ''} hover:underline focus:outline-none focus-visible:underline cursor-pointer text-left`}>
+        {mentionSidebar(version, destination)}
+      </button>
+      {/* Portail : la mention vit dans un <p> de la barre latérale, la fenêtre doit en sortir. */}
+      {nouveautes && createPortal(
+        <NouveautesModale versionInstallee={version} onFermer={() => setNouveautes(false)} />, document.body)}
+    </>
   )
 }

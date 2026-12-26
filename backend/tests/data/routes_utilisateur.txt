@@ -147,6 +147,7 @@ GET /api/search/tags
 GET /api/system/ia/destination
 GET /api/system/ia/status
 GET /api/system/model-status
+GET /api/system/nouveautes
 GET /api/templates
 GET /api/templates/{template_id}
 GET /api/templates/{template_id}/apercu

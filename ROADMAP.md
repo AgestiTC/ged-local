@@ -550,6 +550,7 @@ Déploiement, sauvegardes, journaux, performance, paramètres, cohérence du cod
 - v1.27.0 — Journal de traçabilité ; v1.128.0 — une panne de 70 s ne fait plus tomber les process uvicorn.
 - v1.110.0 et v1.111.0 — L'état des tâches vit en base (plusieurs process uvicorn).
 - v1.134.0 — Tika principal sur PC-GAME, repli sur le LXC ([docs/ia-locale-pc-game.md](docs/ia-locale-pc-game.md)).
+- v1.413.0 — Écran « Nouveautés » : un clic sur le numéro de version ouvre le CHANGELOG, version par version (embarqué dans l'image backend).
 - v1.213.1, v1.213.2 et v1.214.0 — Secrets « défini » visibles, commandes non masquées, sections pliables retrouvées par Ctrl+F.
 - v1.218.0 — Notifications dans Windows (cloche).
 - v1.228.0 — Sauvegardes restaurables directement (client PostgreSQL 16) ; v1.262.1 — plus jamais de sauvegarde tronquée.

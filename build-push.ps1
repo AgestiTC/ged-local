@@ -40,8 +40,14 @@ docker login $Registry
 if ($LASTEXITCODE -ne 0) { throw "docker login a échoué" }
 
 Write-Host "== Build + push backend  ($backend, APP_VERSION=$AppVersion) ==" -ForegroundColor Cyan
-docker build --build-arg APP_VERSION=$AppVersion -t $backend "$Root\backend"
-if ($LASTEXITCODE -ne 0) { throw "build backend a échoué" }
+# CHANGELOG (écran « Nouveautés ») : contexte nommé ne contenant que lui (cf. backend/Dockerfile).
+$ctxChangelog = Join-Path ([IO.Path]::GetTempPath()) "matotheque-changelog-$PID"
+New-Item -ItemType Directory -Force $ctxChangelog | Out-Null
+Copy-Item "$Root\CHANGELOG.md" "$ctxChangelog\CHANGELOG.md" -Force
+docker build --build-arg APP_VERSION=$AppVersion --build-context "changelog=$ctxChangelog" -t $backend "$Root\backend"
+$codeBuild = $LASTEXITCODE
+Remove-Item -Recurse -Force $ctxChangelog
+if ($codeBuild -ne 0) { throw "build backend a échoué" }
 docker push $backend
 if ($LASTEXITCODE -ne 0) { throw "push backend a échoué" }
 

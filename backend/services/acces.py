@@ -190,6 +190,7 @@ REGLES: list[tuple[str, str, str]] = [
     ("GET", "/api/system/model-status", UTILISATEUR),   # modèle de rapport chargé ?
     ("GET", "/api/system/ia/destination", UTILISATEUR),  # bandeau « IA GECO » : destination de l'IA (lecture seule)
     ("POST", "/api/system/warm-model", UTILISATEUR),    # « Préparer le modèle » avant un rapport
+    ("GET", "/api/system/nouveautes", UTILISATEUR),     # écran « Nouveautés » (clic sur le n° de version)
     # Prompts système (Paramètres › Prompts, A4-A5) : ils pilotent TOUTES les analyses suivantes →
     # administrateur seul. Explicite ici, même si la règle « /api/system/* » ci-dessous les couvre.
     ("*", "/api/system/prompts", ADMIN), ("*", "/api/system/prompts/*", ADMIN),
