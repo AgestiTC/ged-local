@@ -205,6 +205,28 @@ class TestRoutesAdmin:
 
 class TestEffets:
     @pytest.mark.asyncio
+    async def test_banc_fermer_puis_rouvrir(self, client, auth_on, db_session, evenements):
+        """Banc de l'étape 4 : Mails et GED fermés → refus serveur, briefing refusé, `/me` les liste ;
+        réouverture → tout revient, SANS reconnexion (même cookie de session)."""
+        admin, _ = await _personne(db_session, "admin", "thomas-banc")
+        mlb, u = await _personne(db_session, "utilisateur", "mlb-banc")
+        url, h = f"/api/auth/utilisateurs/{u.id}/modules", {**cookie(admin), **SYNC}
+        fictif = "/api/presentations/00000000-0000-0000-0000-000000000000"
+        assert (await client.put(url, json={"fermes": ["ged", "mails"]}, headers=h)).status_code == 200
+        for chemin, module in (("/api/mail/comptes", "mails"), (fictif, "ged"), ("/api/assistant/briefing/acces", "mails")):
+            r = await client.get(chemin, headers=cookie(mlb))
+            assert r.status_code == 403 and r.json()["code"] == "module_ferme" and r.json()["module"] == module, chemin
+        assert (await client.get("/api/auth/me", headers=cookie(mlb))).json()["modules_fermes"] == ["ged", "mails"]
+        # Les routes communes restent ouvertes : la GED fermée ne cache pas les documents (D4).
+        assert (await client.get("/api/documents", headers=cookie(mlb))).status_code == 200
+        # Réouverture : même session, plus aucun refus.
+        assert (await client.put(url, json={"fermes": []}, headers=h)).json()["fermes"] == []
+        assert (await client.get("/api/mail/comptes", headers=cookie(mlb))).status_code == 200
+        assert (await client.get(fictif, headers=cookie(mlb))).status_code == 404
+        assert (await client.get("/api/auth/me", headers=cookie(mlb))).json()["modules_fermes"] == []
+        assert [kw["detail"]["fermes_en_tout"] for a, kw in evenements if a == "acces_modules"] == [["ged", "mails"], []]
+
+    @pytest.mark.asyncio
     async def test_cloche_sans_les_alertes_du_module_ferme(self, client, auth_on, db_session):
         jeton, u = await _personne(db_session, "utilisateur", "mlb-cloche")
         db_session.add(Notification(type="taches_echeance", titre="Tâche à faire", contenu="", utilisateur_id=u.id))
