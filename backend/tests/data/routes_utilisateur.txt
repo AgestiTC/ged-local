@@ -9,6 +9,7 @@ DELETE /api/dossiers/ressources/{rid}
 DELETE /api/dossiers/veille/{item_id}
 DELETE /api/dossiers/{ref}
 DELETE /api/dossiers/{ref}/conges/agenda
+DELETE /api/dossiers/{ref}/veille/abonnement
 DELETE /api/emploi-domicile/contrats/{cid}
 DELETE /api/emploi-domicile/contrats/{cid}/deposer
 DELETE /api/emploi-domicile/contrats/{cid}/journal/{annee}/{mois}
@@ -65,6 +66,7 @@ GET /api/documents/{document_id}/versions/{version_id}/contenu
 GET /api/dossiers
 GET /api/dossiers/jalons/{jid}.ics
 GET /api/dossiers/types
+GET /api/dossiers/veille/abonnements
 GET /api/dossiers/{ref}
 GET /api/dossiers/{ref}/cibles-deplacement
 GET /api/dossiers/{ref}/conges
@@ -197,6 +199,7 @@ POST /api/dossiers/{ref}/jalons
 POST /api/dossiers/{ref}/jalons/analyser
 POST /api/dossiers/{ref}/ressources
 POST /api/dossiers/{ref}/ressources/import
+POST /api/dossiers/{ref}/veille/abonnement
 POST /api/dossiers/{ref}/veille/lu-tout
 POST /api/dossiers/{ref}/veille/refresh
 POST /api/emploi-domicile/contrats/{cid}/deposer

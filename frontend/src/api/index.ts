@@ -2521,8 +2521,17 @@ export const dossiersApi = {
     }>(`/dossiers/seed/${cle}`).then(r => r.data),
 
   // ── Veille RSS ──────────────────────────────────────────────────────────────
+  /** `non_lus` et `abonne` sont ceux de la personne connectée ; `abonne` vaut null sans identité. */
   listFlux: (ref: string) =>
-    apiClient.get<{ flux: FluxRss[]; non_lus: number }>(`/dossiers/${ref}/flux`).then(r => r.data),
+    apiClient.get<{ flux: FluxRss[]; non_lus: number; abonne: boolean | null }>(`/dossiers/${ref}/flux`).then(r => r.data),
+  suivreVeille: (ref: string) =>
+    apiClient.post<{ abonne: boolean }>(`/dossiers/${ref}/veille/abonnement`).then(r => r.data),
+  nePlusSuivreVeille: (ref: string) =>
+    apiClient.delete<{ abonne: boolean }>(`/dossiers/${ref}/veille/abonnement`).then(r => r.data),
+  mesAbonnementsVeille: () =>
+    apiClient.get<{ abonnements: { dossier_id: string; slug: string; titre: string; non_lus: number }[] }>(
+      '/dossiers/veille/abonnements',
+    ).then(r => r.data),
   addFlux: (ref: string, url: string, titre?: string) =>
     apiClient.post<FluxRss>(`/dossiers/${ref}/flux`, { url, titre }).then(r => r.data),
   removeFlux: (id: string) =>
