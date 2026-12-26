@@ -52,6 +52,7 @@ class PublishRequest(BaseModel):
     shelf_id: int | None = Field(default=None, description="Étagère existante où ranger le livre (optionnel)")
     new_shelf: str | None = Field(default=None, max_length=255, description="Nom d'une étagère à créer (optionnel)")
     nouvelle_page: bool = Field(default=False, description="Document déjà publié : créer une seconde page plutôt que mettre à jour la sienne")
+    gabarit_tuto: bool = Field(default=False, description="Mettre en forme selon le « Modèle de tuto » du wiki (services/wiki_gabarit.py)")
 
     @model_validator(mode="after")
     def _check(self) -> "PublishRequest":
@@ -182,6 +183,9 @@ async def publish(body: PublishRequest, request: Request, db: AsyncSession = Dep
         raise HTTPException(status_code=400, detail="BookStack non configuré (URL ou jeton manquant).")
 
     markdown = await _resolve_markdown(body.markdown, body.document_id, db)
+    if body.gabarit_tuto:
+        from services.wiki_gabarit import mettre_en_forme
+        markdown = mettre_en_forme(markdown or "", body.titre)
 
     deja = None if body.markdown else await _publication(db, body.document_id)
     if deja is not None and not body.nouvelle_page:

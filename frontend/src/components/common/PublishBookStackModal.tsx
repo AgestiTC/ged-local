@@ -62,8 +62,12 @@ export default function PublishBookStackModal({
   const [publication, setPublication] = useState<PublicationWiki | null>(null)
   const [nouvellePage, setNouvellePage] = useState(false)
   const [miseAJour, setMiseAJour] = useState(false)
+  // « Modèle de tuto » du wiki : coché pour un contenu rédigé (rapport, tuto), pas pour le texte
+  // brut d'un document, qui n'est presque jamais une procédure.
+  const [gabaritTuto, setGabaritTuto] = useState(Boolean(markdown))
 
   useEffect(() => { setTitre(defaultTitle) }, [defaultTitle])
+  useEffect(() => { if (isOpen) setGabaritTuto(Boolean(markdown)) }, [isOpen, markdown])
 
   useEffect(() => {
     if (!isOpen) return
@@ -179,6 +183,7 @@ export default function PublishBookStackModal({
         ...target,
         ...(majPrevue ? {} : shelf),
         ...(publication && nouvellePage ? { nouvelle_page: true } : {}),
+        ...(gabaritTuto ? { gabarit_tuto: true } : {}),
       })
       if (cible.startsWith('book:') || cible.startsWith('chapter:')) window.localStorage.setItem(CLE_DERNIERE_CIBLE, cible)
       setMiseAJour(res.mode === 'mise_a_jour')
@@ -348,9 +353,20 @@ export default function PublishBookStackModal({
 
             </>)}
 
+            <label className="flex items-start gap-2 text-sm text-gray-700">
+              <input type="checkbox" className="mt-0.5" checked={gabaritTuto} onChange={e => setGabaritTuto(e.target.checked)} />
+              <span>
+                Mettre en forme selon le « Modèle de tuto » du wiki
+                <span className="block text-[11px] text-gray-400">
+                  Titre en tête, encart Prérequis, sections numérotées « 1. », « 2. » séparées par un trait,
+                  encarts 💡 ⚠️ 🔒 ℹ️, langue sur chaque bloc de code. Rien n&apos;est réécrit.
+                </span>
+              </span>
+            </label>
+
             <p className="text-xs text-gray-400">
               {markdown
-                ? 'Le contenu généré sera publié tel quel (Markdown).'
+                ? gabaritTuto ? 'Le contenu généré sera publié mis en forme.' : 'Le contenu généré sera publié tel quel (Markdown).'
                 : 'Le texte extrait du document sera publié comme contenu de la page.'}
             </p>
 

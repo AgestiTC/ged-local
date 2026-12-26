@@ -191,7 +191,7 @@ Impossible de choisir/créer une étagère ni d'y rattacher le livre publié.
 - [x] *(v1.405.0 : table `publications_wiki` — une ligne par document ; la table `publications` de la passerelle n'est pas réutilisée, elle dit d'où vient une page)* Table **`publications`** (document_id, service, external_id, external_url,
       published_at) pour **tracer** et permettre la **republication / mise à jour**
       (`update_page`) au lieu de recréer.
-- [ ] **Pré-formatage** du contenu publié selon le gabarit « Modèle de tuto » du wiki
+- [x] *(26/12/2026 : rédaction par la consigne `wiki.tuto` en mode « Tuto wiki » ; à la publication, case « Mettre en forme selon le Modèle de tuto » → `services/wiki_gabarit.py`, sans IA, idempotent)* **Pré-formatage** du contenu publié selon le gabarit « Modèle de tuto » du wiki
       (titre, bloc Prérequis, sections numérotées) — voir conventions de style.
 - [x] *(v1.405.0)* **Tests** pytest pour `bookstack_service` (health/configured/page_url) + test
       d'intégration du router (httpx mické).

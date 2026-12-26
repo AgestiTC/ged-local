@@ -6,6 +6,32 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.409.0] — 2026-12-26 — Wiki : les tutos publiés suivent le « Modèle de tuto »
+
+### Ajouté
+- **Rédaction au format du wiki** : en mode **Créer › Tuto wiki**, l'IA reçoit une consigne dédiée
+  (`wiki.tuto`, modifiable dans Paramètres › Prompts) qui reprend la page « Modèle de tuto » du wiki :
+  un titre, 1 à 3 lignes d'introduction, l'encart **Prérequis**, des étapes « ## 1. », « ## 2. » séparées
+  par un trait, des listes numérotées continues, une langue sur chaque bloc de code, les encarts
+  💡 Astuce · ⚠️ Attention · 🔒 Sécurité · ℹ️ Info et, au besoin, « Bonnes pratiques / Maintenance ».
+- **Mise en forme à la publication** : case **« Mettre en forme selon le Modèle de tuto »** dans la fenêtre
+  *Publier sur le wiki*. Elle remet le titre en tête, transforme une section « Prérequis » en encart, numérote
+  les sections, ajoute les séparateurs, met `text` sur un bloc de code sans langue et normalise les encarts
+  (« > Note : … » → « > ℹ️ **Info** — … »).
+
+### Règles assumées
+- La mise en forme **ne rédige rien** : sans IA ni réseau, elle n'invente ni prérequis ni bonnes pratiques —
+  c'est le rôle de la consigne de rédaction.
+- Elle ne touche jamais au contenu d'un bloc de code ni d'un commentaire HTML, et la repasser ne change rien :
+  une page republiée garde la même forme.
+- Case **cochée** pour un rapport ou un tuto, **décochée** pour le texte extrait d'un document, qui n'est
+  presque jamais une procédure ; elle se règle à chaque publication.
+
+### Étapes applicatives
+- Aucune (la consigne est dans le registre des prompts).
+
+---
+
 ## [v1.408.0] — 2026-12-26 — Menus par personne, étape 2 : la barrière du serveur
 
 ### Ajouté

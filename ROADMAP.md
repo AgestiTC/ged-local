@@ -425,6 +425,7 @@ Wiki BookStack, doc des applis, reMarkable, connecteurs cloud, AIGUILLEUR, publi
 - v1.399.0 — Passerelle wiki : les livres autorisés d'un projet se cochent parmi ceux que BookStack contient, à la création comme à la modification (25/12/2026).
 - v1.404.0 — « Wiki » depuis la fiche d'un document (publie son texte extrait) ; la fenêtre de publication avertit quand une page porte déjà ce titre ([docs/plan-impots-pdf-wiki-fiche.md](docs/plan-impots-pdf-wiki-fiche.md)).
 - v1.405.0 — Republier un document met à jour SA page du wiki (ou en crée une seconde sur demande) ; la fiche montre « Publié » ; la fenêtre reprend le dernier emplacement utilisé ([docs/plan-bookstack-socle.md](docs/plan-bookstack-socle.md), lot 2).
+- v1.409.0 — Tutos au format du « Modèle de tuto » du wiki : consigne de rédaction `wiki.tuto` et case « Mettre en forme » à la publication ([docs/plan-bookstack-socle.md](docs/plan-bookstack-socle.md), lot 2 terminé).
 - v1.64.0 — AIGUILLEUR : Matothèque déclare son intention ; v1.142.1 — la passerelle est nommée dans Paramètres ([docs/passerelle-ia-locale.md](docs/passerelle-ia-locale.md)).
 - v1.192.0 — La doc du cockpit publiée dans BookStack ; v1.193.0 → v1.195.0 — proposer une modification d'une page du wiki.
 - v1.276.0 — Wiki réindexé chaque nuit.
