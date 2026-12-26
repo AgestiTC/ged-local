@@ -341,12 +341,16 @@ async def lister_utilisateurs(response: Response, _: Utilisateur = Depends(admin
             SessionAuth.derniere_activite > now - timedelta(seconds=oidc_service.inactivite_s()))
         .group_by(SessionAuth.utilisateur_id))).all())
     fiches = (await db.execute(select(Utilisateur).order_by(Utilisateur.role, Utilisateur.identifiant))).scalars().all()
+    from services import modules_fermes
+    # Menus fermés (plan menus par personne, D6) : la liste montre « N modules fermés » sous l'état.
+    fermes = await modules_fermes.par_personne(db, {u.id: u.role for u in fiches})
     return {"utilisateurs": [{
         "id": str(u.id), "identifiant": u.identifiant, "nom": u.nom, "email": u.email, "role": u.role,
         "groupes": u.groupes or [], "bloque": bool(u.bloque),
         "premiere_connexion": u.premiere_connexion.isoformat() if u.premiere_connexion else None,
         "derniere_connexion": u.derniere_connexion.isoformat() if u.derniere_connexion else None,
         "sessions": ouvertes.get(u.id, 0),
+        "modules_fermes": len(fermes.get(u.id, ())),
     } for u in fiches]}
 
 

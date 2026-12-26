@@ -181,6 +181,19 @@ class TestRoutesAdmin:
         assert raisons["mails"] == "Déjà fermé par le rôle enfant." and raisons["creer"] is None
 
     @pytest.mark.asyncio
+    async def test_liste_des_personnes_compte_les_modules_fermes(self, client, auth_on, db_session):
+        """Étape 3 (D6) : « N modules fermés » sous l'état ; une ligne orpheline d'un admin ne compte pas."""
+        admin, a = await _personne(db_session, "admin", "thomas-liste")
+        _, u = await _personne(db_session, "utilisateur", "mlb-liste")
+        _, enfant = await _personne(db_session, "enfant", "enfant-liste")
+        await _fermer(db_session, u, "mails", "scans", "liens")
+        await _fermer(db_session, enfant, "mails", "ged")      # « mails » : déjà fermé par le rôle, ne compte pas
+        await _fermer(db_session, a, "creer")                   # jamais appliqué à un admin
+        r = await client.get("/api/auth/utilisateurs", headers=cookie(admin))
+        par_id = {p["identifiant"]: p["modules_fermes"] for p in r.json()["utilisateurs"]}
+        assert par_id["mlb-liste"] == 3 and par_id["enfant-liste"] == 1 and par_id["thomas-liste"] == 0
+
+    @pytest.mark.asyncio
     async def test_reserve_aux_admins(self, client, auth_on, db_session):
         jeton, u = await _personne(db_session, "utilisateur", "mlb-seule")
         r = await client.put(f"/api/auth/utilisateurs/{u.id}/modules", json={"fermes": []},
