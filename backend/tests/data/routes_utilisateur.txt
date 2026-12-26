@@ -67,6 +67,7 @@ GET /api/dossiers
 GET /api/dossiers/jalons/{jid}.ics
 GET /api/dossiers/types
 GET /api/dossiers/veille/abonnements
+GET /api/dossiers/veille/moi
 GET /api/dossiers/{ref}
 GET /api/dossiers/{ref}/cibles-deplacement
 GET /api/dossiers/{ref}/conges
@@ -191,6 +192,7 @@ POST /api/dossiers/ressources/{rid}/chercher-flux
 POST /api/dossiers/ressources/{rid}/deplacer
 POST /api/dossiers/ressources/{rid}/episodes
 POST /api/dossiers/ressources/{rid}/resume
+POST /api/dossiers/veille/moi/lu-tout
 POST /api/dossiers/veille/{item_id}/lu
 POST /api/dossiers/veille/{item_id}/promouvoir
 POST /api/dossiers/{ref}/conges/agenda

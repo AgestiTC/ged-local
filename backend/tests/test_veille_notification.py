@@ -83,7 +83,7 @@ async def test_seuls_les_abonnes_sont_prevenus(db_session):
         (n,) = await _notifs(db_session, u)
         assert n.titre == "Veille « Veille informatique » : 3 nouveaux articles"
         assert n.contenu == "3 articles à lire dans cette veille."
-        assert n.lien == f"/dossiers/{d.slug}" and n.pour_role is None
+        assert n.lien == f"/dossiers?onglet=ma-veille&veille={d.slug}" and n.pour_role is None
     assert await _notifs(db_session, autre) == []
 
 

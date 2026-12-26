@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from database import get_db
 from logger import get_logger
-from models.dossier import Ressource
+from models.dossier import DossierThematique, Ressource
 from models.flux_rss import FluxRss, VeilleItem
 from services.dossier_seed import _cle_ressource
 from services.rss_service import PAUSE_APRES, rafraichir_dossier
@@ -245,6 +245,57 @@ async def lister_mes_abonnements(db: AsyncSession = Depends(get_db), qui=Depends
     """Les veilles que suit la personne connectée, avec ses articles à lire."""
     qui = _exiger(qui)
     return {"abonnements": await lectures.mes_abonnements(db, qui.id)}
+
+
+# ─── « Ma veille » : les articles de toutes mes veilles suivies (plan-veille-thematique, étape 4) ──
+
+async def _mes_veilles(db: AsyncSession, uid: uuid.UUID, veille: str | None) -> tuple[list[dict], list[dict]]:
+    """(toutes mes veilles suivies, celles retenues par le filtre). Filtre sur une veille non suivie : 404."""
+    toutes = await lectures.mes_abonnements(db, uid)
+    if not veille:
+        return toutes, toutes
+    retenues = [a for a in toutes if a["slug"] == veille]
+    if not retenues:
+        raise HTTPException(status_code=404, detail="Vous ne suivez pas cette veille.")
+    return toutes, retenues
+
+
+@router.get("/dossiers/veille/moi", tags=["Dossiers"])
+async def ma_veille(veille: str | None = None, non_lus: bool = False, limit: int = 100,
+                    db: AsyncSession = Depends(get_db), qui=Depends(personne_veille)) -> dict:
+    """Articles des veilles que JE suis (une seule avec `veille=<slug>`), récents d'abord, avec le nom de la
+    veille et du flux. `veilles` : toutes mes veilles suivies et leurs articles à lire (pour le filtre)."""
+    qui = _exiger(qui)
+    toutes, retenues = await _mes_veilles(db, qui.id, veille)
+    ids = [uuid.UUID(a["dossier_id"]) for a in retenues]
+    items: list[dict] = []
+    if ids:
+        lu = lectures.lu_effectif(qui.id)
+        q = lectures.joindre(
+            select(VeilleItem, FluxRss.titre, DossierThematique.slug, DossierThematique.titre, lu)
+            .join(FluxRss, VeilleItem.flux_id == FluxRss.id)
+            .join(DossierThematique, VeilleItem.dossier_id == DossierThematique.id), qui.id,
+        ).where(VeilleItem.dossier_id.in_(ids), VeilleItem.promu.is_(False))
+        if non_lus:
+            q = q.where(lu.is_(False))
+        q = q.order_by(VeilleItem.date_pub.desc().nulls_last(), VeilleItem.created_at.desc()).limit(min(limit, 300))
+        items = [_serialiser_item(it, source, l) | {"veille_slug": slug, "veille_titre": titre}
+                 for it, source, slug, titre, l in (await db.execute(q)).all()]
+    return {"veilles": toutes, "items": items, "nb": len(items),
+            "non_lus": sum(a["non_lus"] for a in retenues)}
+
+
+@router.post("/dossiers/veille/moi/lu-tout", tags=["Dossiers"])
+async def ma_veille_tout_lu(veille: str | None = None, db: AsyncSession = Depends(get_db),
+                            qui=Depends(personne_veille)) -> dict:
+    """Marque lus, pour moi, les articles de mes veilles suivies (ou de la seule veille filtrée)."""
+    qui = _exiger(qui)
+    _, retenues = await _mes_veilles(db, qui.id, veille)
+    marques = 0
+    for a in retenues:
+        marques += await lectures.marquer_tout(db, qui.id, uuid.UUID(a["dossier_id"]))
+    await db.commit()
+    return {"marques": marques}
 
 
 @router.post("/dossiers/{ref}/veille/abonnement", tags=["Dossiers"])

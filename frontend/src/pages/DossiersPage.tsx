@@ -6,7 +6,8 @@
  */
 import { useEffect, useState } from 'react'
 import { signalerDossiersMaj } from '../utils/evenements'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
+import MaVeille from '../components/dossiers/MaVeille'
 import { Library, Plus, Trash2, RefreshCw, Download, ChevronRight, HelpCircle, Globe } from 'lucide-react'
 import { clsx } from 'clsx'
 import { dossiersApi, type DossierResume, type SeedDisponible } from '../api'
@@ -23,6 +24,14 @@ export default function DossiersPage() {
   const [titre, setTitre] = useState('')
   const [description, setDescription] = useState('')
   const [installe, setInstalle] = useState<string | null>(null)
+  // Onglet et filtre de « Ma veille » dans l'adresse : ?onglet=ma-veille&veille=<slug>
+  const [params, setParams] = useSearchParams()
+  const onglet = params.get('onglet') === 'ma-veille' ? 'ma-veille' : 'dossiers'
+  const veilleFiltre = params.get('veille') ?? ''
+  const changerOnglet = (id: 'dossiers' | 'ma-veille') =>
+    setParams(id === 'ma-veille' ? { onglet: id } : {}, { replace: true })
+  const changerVeille = (slug: string) =>
+    setParams(slug ? { onglet: 'ma-veille', veille: slug } : { onglet: 'ma-veille' }, { replace: true })
 
   const charger = () => {
     setLoading(true)
@@ -103,6 +112,22 @@ export default function DossiersPage() {
             </button>
           </div>
         </header>
+
+        {/* Onglets (plan-veille-thematique, D7) : gardés dans l'adresse, la notification d'une veille y mène. */}
+        <nav className="flex gap-1 border-b border-gray-200" role="tablist" aria-label="Dossiers">
+          {([['dossiers', 'Dossiers'], ['ma-veille', 'Ma veille']] as const).map(([id, libelle]) => (
+            <button key={id} type="button" role="tab" aria-selected={onglet === id}
+              onClick={() => changerOnglet(id)}
+              className={clsx('px-3 py-2 text-sm -mb-px border-b-2 transition-colors',
+                onglet === id ? 'border-blue-600 text-blue-700 font-medium' : 'border-transparent text-gray-500 hover:text-gray-700')}>
+              {libelle}
+            </button>
+          ))}
+        </nav>
+
+        {onglet === 'ma-veille' ? (
+          <MaVeille veille={veilleFiltre} onVeille={changerVeille} />
+        ) : (<>
 
         {/* Création */}
         <section className="bg-white border border-gray-200 rounded-lg">
@@ -204,6 +229,7 @@ export default function DossiersPage() {
             </ul>
           </section>
         )}
+        </>)}
       </div>
     </div>
   )
