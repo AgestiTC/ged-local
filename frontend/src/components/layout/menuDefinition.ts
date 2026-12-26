@@ -26,6 +26,8 @@ export interface ContexteMenu {
   bookstack: boolean       // BookStack configuré (lien du wiki connu)
   huggingface: boolean     // jeton HuggingFace présent
   pageAdmin: boolean       // liens d'administration ou aide à la déclaration disponibles
+  /** Menus fermés à la personne (plan menus par personne) : leurs entrées disparaissent. */
+  modulesFermes?: readonly string[]
 }
 
 interface SousEntree { to: string; label: string; Icon: LucideIcon; bookstack?: boolean; titre?: string }
@@ -106,7 +108,8 @@ export const MENU: readonly GroupeMenu[] = [
 /** Entrées d'un groupe visibles dans ce contexte (rôle, services). Un groupe vide n'est pas dessiné. */
 export function entreesVisibles(groupe: GroupeMenu, ctx: ContexteMenu): EntreeMenu[] {
   return groupe.entrees
-    .filter(e => (ctx.admin || !e.admin) && !(ctx.enfant && e.adulte) && (!e.condition || ctx[e.condition]))
+    .filter(e => (ctx.admin || !e.admin) && !(ctx.enfant && e.adulte) && (!e.condition || ctx[e.condition])
+      && !(ctx.modulesFermes ?? []).includes(e.id))
     .map(e => e.sousEntrees ? { ...e, sousEntrees: e.sousEntrees.filter(s => ctx.bookstack || !s.bookstack) } : e)
     .filter(e => !e.sousEntrees || e.sousEntrees.length > 0)
 }
@@ -125,4 +128,27 @@ export function cheminActif(pathname: string, to: string): boolean {
 export function entreeContient(e: EntreeMenu, pathname: string): boolean {
   if (e.sousEntrees) return e.sousEntrees.some(s => cheminActif(pathname, s.to)) || pathname.startsWith('/wiki')
   return cheminActif(pathname, e.to)
+}
+
+// ─── Menus par personne (plan docs/plan-menus-par-personne.md, étape 3) ─────────────────────────
+
+/** Modules qu'on peut fermer à une personne : les entrées sans `admin` (même liste que modules_acces.py). */
+export const MODULES: readonly EntreeMenu[] = MENU.flatMap(g => g.entrees.filter(e => !e.admin))
+
+/**
+ * Le module dont relève une page (« /mails/boites » → mails, « /wiki/livres/3 » → wiki), ou null pour une
+ * page commune (apparence, clés d'accès, page inconnue). « / » n'est Créer que pour lui-même. PURE.
+ */
+export function moduleDuChemin(pathname: string): string | null {
+  return MODULES.find(e => entreeContient(e, pathname))?.id ?? null
+}
+
+/**
+ * Ce module est-il ouvert à la personne ? Faux s'il lui est fermé, ou s'il est `adulte` et qu'elle est enfant.
+ * Sert à masquer, DANS une page, les blocs d'un autre module (liens de la fiche, « Tâche » depuis un mail…),
+ * qui répondraient 403. Confort seulement : le serveur refuse de toute façon. PURE.
+ */
+export function moduleOuvert(id: string, ctx: { enfant?: boolean; modulesFermes?: readonly string[] }): boolean {
+  if ((ctx.modulesFermes ?? []).includes(id)) return false
+  return !(ctx.enfant && MODULES.find(e => e.id === id)?.adulte)
 }

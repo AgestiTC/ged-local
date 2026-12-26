@@ -5,6 +5,8 @@
  * les dossiers de la GED) ou une CATÉGORIE ; un document est visible si l'un OU l'autre l'est. En haut, ce que
  * ces ouvertures donnent vraiment, en nombre de documents : une catégorie de l'IA ouvre parfois plus qu'on ne croit.
  * Chaque clic s'applique tout de suite et s'inscrit au journal d'activité.
+ *
+ * Deux onglets (plan menus par personne, D6) : « Documents » (ci-dessus) et « Menus et outils » (MenusEtOutils).
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Eye, FileText, Folder, Tag, X } from 'lucide-react'
@@ -17,6 +19,7 @@ import { useToast } from '../common/Toast'
 import ExplorateurDossiers from '../explorateur/ExplorateurDossiers'
 import type { Colonne, LigneDossier, SourceExplorateur } from '../explorateur/types'
 import { useNiveaux } from '../explorateur/useNiveaux'
+import MenusEtOutils from './MenusEtOutils'
 
 type Ligne = LigneDossier
 
@@ -52,8 +55,14 @@ export function libelleOuverture(o: Pick<OuvertureAcces, 'type' | 'valeur' | 'no
 
 const ICONES = { dossier: Folder, categorie: Tag, document: FileText }
 
-export default function CeQuElleVoit({ personneId, nom, onFermer }: { personneId: string; nom: string; onFermer: () => void }) {
+export default function CeQuElleVoit({ personneId, nom, onFermer, onModifie, vueInitiale = 'documents' }: {
+  personneId: string; nom: string; onFermer: () => void
+  /** Un menu a été ouvert ou fermé : la liste des personnes recompte. */
+  onModifie?: () => void
+  vueInitiale?: 'documents' | 'menus'
+}) {
   const toast = useToast()
+  const [vue, setVue] = useState<'documents' | 'menus'>(vueInitiale)
   const [acces, setAcces] = useState<AccesPersonne | null>(null)
   const [categories, setCategories] = useState<{ categorie: string; nb_documents: number }[] | null>(null)
   const [onglet, setOnglet] = useState<'dossiers' | 'categories'>('dossiers')
@@ -117,6 +126,14 @@ export default function CeQuElleVoit({ personneId, nom, onFermer }: { personneId
 
   return (
     <Modale titre={`Ce que voit ${nom}`} icone={<Eye size={16} className="text-blue-600" />} largeur="5xl" onFermer={onFermer}>
+      <div role="tablist" aria-label="Réglages de la personne" className="flex border-b border-gray-200 mb-4">
+        <button type="button" role="tab" aria-selected={vue === 'documents'} onClick={() => setVue('documents')}
+          className={classeOnglet(vue === 'documents')}>Documents</button>
+        <button type="button" role="tab" aria-selected={vue === 'menus'} onClick={() => setVue('menus')}
+          className={classeOnglet(vue === 'menus')}>Menus et outils</button>
+      </div>
+      {vue === 'menus' && <MenusEtOutils personneId={personneId} nom={nom} onModifie={onModifie} />}
+      {vue === 'documents' && <>
       {erreur && <p role="alert" className="text-sm text-red-700 mb-3">{erreur}</p>}
       {!acces && !erreur && <LoadingSpinner label="Chargement…" />}
       {acces?.voit_tout && <p className="text-sm text-gray-600">Administrateur : voit tous les documents.</p>}
@@ -178,6 +195,7 @@ export default function CeQuElleVoit({ personneId, nom, onFermer }: { personneId
           </p>
         </div>
       )}
+      </>}
     </Modale>
   )
 }

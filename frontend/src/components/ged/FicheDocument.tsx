@@ -32,6 +32,7 @@ import EnvoyerTablette from '../remarkable/EnvoyerTablette'
 import PropositionsDossiers from '../dossiers/PropositionsDossiers'
 import PublishBookStackModal from '../common/PublishBookStackModal'
 import { estEnfant } from '../../utils/acces'
+import { useModuleOuvert } from '../../hooks/useModuleOuvert'
 import { nomSansExtension, peutPublierAuWiki } from '../../utils/wikiTitre'
 
 interface Props {
@@ -115,17 +116,22 @@ export default function FicheDocument({ documentId, onClose, onUseInReport, onOp
   // Partager exige une session d'administrateur (le serveur inscrit qui ouvre quoi à qui).
   const peutPartager = useAuthStore(s => s.authActive && s.utilisateur?.role === 'admin')
   // Publier le texte extrait dans le wiki (ouvert à tous sauf aux enfants, comme /api/bookstack côté serveur).
-  const enfant = useAuthStore(estEnfant)
+  // Menus fermés à la personne (plan menus par personne) : les blocs du wiki, des dossiers et des liens disparaissent.
+  const wikiOuvert = useModuleOuvert('wiki')
+  const dossiersOuverts = useModuleOuvert('dossiers')
+  const liensOuverts = useModuleOuvert('liens')
+  // Pas de wiki pour l'enfant (comme /api/bookstack côté serveur), ni pour qui l'a fermé.
+  const sansWiki = useAuthStore(estEnfant) || !wikiOuvert
   const [publier, setPublier] = useState(false)
   // La page du wiki déjà publiée pour ce document (lien « publié dans le wiki »).
   const [pageWiki, setPageWiki] = useState<string | null>(null)
   useEffect(() => {
     setPageWiki(null)
-    if (!doc?.id || enfant) return
+    if (!doc?.id || sansWiki) return
     let actuel = true
     bookstackApi.publication(doc.id).then(p => { if (actuel) setPageWiki(p?.page_url ?? null) }).catch(() => {})
     return () => { actuel = false }
-  }, [doc?.id, enfant])
+  }, [doc?.id, sansWiki])
   const [partage, setPartage] = useState(false)
   const toast = useToast()
   const { relaunchExtraction, selectDocument } = useDocumentStore()
@@ -328,13 +334,13 @@ export default function FicheDocument({ documentId, onClose, onUseInReport, onOp
             {enriching ? 'IA…' : isMedia ? 'Forcer l\'analyse' : 'Relancer l\'IA'}
           </button>
         )}
-        {doc && !enfant && pageWiki && (
+        {doc && !sansWiki && pageWiki && (
           <a href={pageWiki} target="_blank" rel="noreferrer" title="Ce document est publié dans le wiki : ouvrir sa page"
             className="flex items-center gap-1 text-xs px-1.5 py-1 rounded-md text-purple-700 hover:bg-purple-50 shrink-0">
             <ExternalLink size={12} /> Publié
           </a>
         )}
-        {doc && !enfant && peutPublierAuWiki(doc.statut) && (
+        {doc && !sansWiki && peutPublierAuWiki(doc.statut) && (
           <button type="button" onClick={() => setPublier(true)}
             title="Publier le texte extrait de ce document comme page du wiki (BookStack)"
             className="flex items-center gap-1 text-xs px-2 py-1 rounded-md text-purple-600 hover:bg-purple-50 shrink-0">
@@ -675,19 +681,21 @@ export default function FicheDocument({ documentId, onClose, onUseInReport, onOp
 
                 {/* Plan GED-dossiers, lot 3 : ressources et épisodes des Dossiers sur le même sujet.
                     Sur clic seulement ; `key` repart de zéro quand on passe à un autre document. */}
+                {dossiersOuverts && (
                 <div>
                   <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">Sur le même sujet</h3>
                   <PropositionsDossiers key={doc.id} libelle="Proposer des ressources de mes dossiers"
                     charger={() => dossiersApi.propositionsDocument(doc.id)} />
                 </div>
+                )}
 
                 {/* Documents liés (BC ↔ facture…) */}
-                <div>
+                {liensOuverts && <div>
                   <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2 flex items-center gap-1.5">
                     <Link2 size={12} /> Documents liés
                   </h3>
                   <DocumentLinks documentId={doc.id} onOpen={onOpenDocument} />
-                </div>
+                </div>}
 
                 {/* Versions */}
                 <div>

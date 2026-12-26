@@ -11,19 +11,23 @@ import { Link } from 'react-router-dom'
 import { BookUser, UserPlus } from 'lucide-react'
 import { contactsApi } from '../../api'
 import { lienNouveauContact } from '../../utils/contacts'
+import { useModuleOuvert } from '../../hooks/useModuleOuvert'
 
 export default function ContactIntervenant({ nom, email, telephone }: {
   nom: string; email: string | null; telephone: string | null
 }) {
   const [trouves, setTrouves] = useState<{ id: string; nom_affiche: string }[] | null>(null)
+  // Contacts fermés à la personne (plan menus par personne) : le lien mènerait à une page fermée.
+  const contactsOuverts = useModuleOuvert('contacts')
   useEffect(() => {
+    if (!contactsOuverts) { setTrouves(null); return }
     if (!email && !telephone) { setTrouves([]); return }
     let vivant = true
     contactsApi.correspondance({ email, telephone })
       .then(cs => { if (vivant) setTrouves(cs) })
       .catch(() => { if (vivant) setTrouves(null) })
     return () => { vivant = false }
-  }, [email, telephone])
+  }, [email, telephone, contactsOuverts])
 
   if (trouves === null || (!email && !telephone)) return null
   const classe = 'flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-md border border-violet-200 bg-violet-50 text-violet-700 hover:bg-violet-100'

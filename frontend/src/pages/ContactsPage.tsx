@@ -25,6 +25,7 @@ import { confirmerTexte } from '../components/common/Confirmation'
 import { champsDepuisInvitation, couleurAvatar, initiales, lienTel, lignes, sousTitre } from '../utils/contacts'
 import { plage } from '../utils/agenda'
 import LiensDuContact from '../components/contacts/LiensDuContact'
+import { useModuleOuvert } from '../hooks/useModuleOuvert'
 
 type Groupe = { raisons: string[]; contacts: Contact[] }
 
@@ -273,11 +274,14 @@ function FicheContact({ c, onModifier, onSupprimer }: { c: Contact; onModifier: 
 /** Les RDV de mes agendas où ce contact figure (par e-mail) ; rien affiché s'il n'y en a aucun. */
 function RendezVousDuContact({ contactId }: { contactId: string }) {
   const [r, setR] = useState<{ a_venir: AgendaEvenement[]; passes: AgendaEvenement[] } | null>(null)
+  // Agenda fermé à la personne (plan menus par personne) : pas de rendez-vous à montrer.
+  const agendaOuvert = useModuleOuvert('agenda')
   useEffect(() => {
+    if (!agendaOuvert) { setR(null); return }
     let vivant = true
     agendaApi.duContact(contactId).then(x => { if (vivant) setR(x) }).catch(() => { if (vivant) setR(null) })
     return () => { vivant = false }
-  }, [contactId])
+  }, [contactId, agendaOuvert])
   if (!r || (r.a_venir.length === 0 && r.passes.length === 0)) return null
   const ligne = (e: AgendaEvenement) => {
     const jour = new Date(e.journee ? `${e.debut.slice(0, 10)}T12:00:00` : e.debut)

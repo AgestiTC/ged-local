@@ -110,15 +110,17 @@ export default function Sidebar({ drawerOpen = false, onClose, tiroirSeulement =
     }
   }, [chargerEnfants])
 
-  useEffect(() => { void chargerRacines(deplies) }, [])
+  // Dossiers fermés à la personne (enfant, ou menu fermé) : /api/dossiers répondrait 403, on ne lit rien.
+  const dossiersOuverts = !ctx.enfant && !(ctx.modulesFermes ?? []).includes('dossiers')
+  useEffect(() => { if (dossiersOuverts) void chargerRacines(deplies) }, [dossiersOuverts])
 
   // « Ajout dynamique » : les pages qui créent ou suppriment un dossier crient, on relit.
   // Elles n'ont pas à connaître la barre latérale (cf. utils/evenements).
   useEffect(() => {
-    const relire = () => void chargerRacines(deplies)
+    const relire = () => { if (dossiersOuverts) void chargerRacines(deplies) }
     window.addEventListener(DOSSIERS_MAJ, relire)
     return () => window.removeEventListener(DOSSIERS_MAJ, relire)
-  }, [chargerRacines, deplies])
+  }, [chargerRacines, deplies, dossiersOuverts])
 
   const basculerDossier = (slug: string) => {
     setDeplies(d => {

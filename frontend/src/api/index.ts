@@ -3415,6 +3415,8 @@ export interface AuthEtat {
   suspension_jusqua?: string
   /** Présent quand l'authentification est éteinte (« authentification éteinte ») : l'API est ouverte sur le réseau. */
   alerte?: string
+  /** Menus fermés à la personne connectée (plan menus par personne) ; vide pour un admin. */
+  modules_fermes?: string[]
 }
 
 export interface PersonneAuth {
@@ -3428,6 +3430,25 @@ export interface PersonneAuth {
   premiere_connexion: string | null
   derniere_connexion: string | null
   sessions: number
+  /** Nombre de menus fermés à la personne (0 pour un admin). */
+  modules_fermes?: number
+}
+
+/** Un menu de la personne, tel que l'écran « Menus et outils » le montre (GET /auth/utilisateurs/{id}/modules). */
+export interface ModulePersonne {
+  id: string
+  libelle: string
+  theme: string
+  ferme: boolean
+  /** Pourquoi la case est grisée (rôle) ; null = réglable. */
+  raison: string | null
+}
+export interface ModulesPersonne {
+  role: 'admin' | 'utilisateur' | 'enfant'
+  /** Faux pour un administrateur : il a toujours tous les menus. */
+  modifiable: boolean
+  fermes: string[]
+  modules: ModulePersonne[]
 }
 
 /** Ce qui est ouvert à une personne non administratrice (plan accès par dossier) : sans ouverture, rien. */
@@ -3505,6 +3526,10 @@ export const authApi = {
     apiClient.post<OuvertureAcces>(`/auth/utilisateurs/${id}/acces`, { type, valeur }).then(r => r.data),
   fermerAcces: (id: string, ouvertureId: string) =>
     apiClient.delete<{ ferme: string }>(`/auth/utilisateurs/${id}/acces/${ouvertureId}`).then(r => r.data),
+  // Menus et outils d'une personne (plan menus par personne, étape 3) : on enregistre ce qui est FERMÉ.
+  modules: (id: string) => apiClient.get<ModulesPersonne>(`/auth/utilisateurs/${id}/modules`).then(r => r.data),
+  reglerModules: (id: string, fermes: string[]) =>
+    apiClient.put<ModulesPersonne>(`/auth/utilisateurs/${id}/modules`, { fermes }).then(r => r.data),
   partages: (documentId: string) =>
     apiClient.get<{ personnes: PartagePersonne[] }>(`/auth/utilisateurs/partages/${documentId}`).then(r => r.data.personnes),
   // Jetons d'automates (étape 4) — le jeton en clair n'est rendu QU'À la création.

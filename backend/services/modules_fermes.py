@@ -26,6 +26,16 @@ async def lire(db: AsyncSession, utilisateur_id: uuid.UUID, role: str) -> frozen
     return frozenset(m for m in lignes if m in fermables)
 
 
+async def par_personne(db: AsyncSession, roles: dict[uuid.UUID, str]) -> dict[uuid.UUID, frozenset[str]]:
+    """Modules fermés de plusieurs personnes en UNE requête (liste des personnes), même filtre que `lire`."""
+    lignes = (await db.execute(select(AccesModuleFerme.utilisateur_id, AccesModuleFerme.module))).all()
+    par: dict[uuid.UUID, set[str]] = {}
+    for uid, mid in lignes:
+        if uid in roles and mid in modules_acces.fermables(roles[uid]):
+            par.setdefault(uid, set()).add(mid)
+    return {uid: frozenset(ms) for uid, ms in par.items()}
+
+
 async def remplacer(db: AsyncSession, utilisateur_id: uuid.UUID, voulus: frozenset[str],
                     auteur: str | None) -> tuple[list[str], list[str]]:
     """

@@ -6,6 +6,32 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.410.0] — 2026-12-26 — Menus par personne, étape 3 : l'écran
+
+### Ajouté
+- **Paramètres › Utilisateurs › « Ce qu'elle voit »** : la fenêtre a deux onglets, **Documents** (l'actuel) et
+  **Menus et outils**. Une case par menu (Créer, GED, Scans, Regroupements, Liens, Mails, Agenda, Tâches,
+  Contacts, Dossiers, Wiki, Administration), groupées par thème ; décocher ferme le menu à cette personne.
+  Chaque clic s'enregistre tout de suite et s'inscrit au journal d'activité. Les cases hors de son rôle sont
+  grisées, avec leur raison (« Déjà fermé par le rôle enfant. »).
+- Dans la liste des personnes, **« N menus fermés »** sous l'état ; un clic ouvre l'onglet.
+- Pour la personne : le menu fermé **disparaît du menu**, sa page affiche « Ce menu n'est pas ouvert pour
+  vous. Demandez à un administrateur. », et les boutons du haut suivent (relevé et ✉ avec Mails ; ☕ briefing
+  seulement si Mails, Agenda et Tâches sont ouverts).
+- Les **boutons d'un menu fermé disparaissent aussi des autres pages** : Wiki et « Publié » dans la fiche
+  d'un document, « Sur le même sujet » (Dossiers), « Documents liés » (Liens), « Regroupement » dans la GED,
+  « Rendez-vous » et « Tâche » dans un mail, le contact de l'expéditeur, les rendez-vous d'un contact,
+  « Wiki » dans Créer.
+
+### Règles assumées
+- **Fermer un menu ne cache aucun document** : c'est dit dans l'onglet ; pour cacher des documents,
+  c'est l'onglet Documents.
+- L'écran de la personne se met à jour à son prochain chargement de page, ou dès que le serveur lui refuse
+  une première demande (le menu se relit alors tout seul).
+
+### Étapes applicatives
+- Aucune.
+
 ## [v1.409.0] — 2026-12-26 — Wiki : les tutos publiés suivent le « Modèle de tuto »
 
 ### Ajouté

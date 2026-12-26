@@ -6,6 +6,8 @@
  * confirmées et journalisées côté serveur :
  *   - « Déconnecter partout » : supprime toutes les sessions de la personne ;
  *   - « Bloquer / Débloquer » : refus même si le SSO accepte (frein d'urgence).
+ * « Ce qu'elle voit » ouvre la fenêtre de la personne : documents ouverts, et menus fermés (plan menus par
+ * personne) — « N menus fermés » sous l'état y mène directement.
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Ban, Eye, LogOut, RefreshCw, ShieldCheck } from 'lucide-react'
@@ -45,7 +47,7 @@ export default function UtilisateursAdmin() {
   const [erreur, setErreur] = useState<string | null>(null)
   const [confirmation, setConfirmation] = useState<Action | null>(null)
   const [enCours, setEnCours] = useState(false)
-  const [voit, setVoit] = useState<PersonneAuth | null>(null)
+  const [voit, setVoit] = useState<{ personne: PersonneAuth; vue: 'documents' | 'menus' } | null>(null)
 
   const charger = useCallback(async () => {
     try {
@@ -153,10 +155,17 @@ export default function UtilisateursAdmin() {
                     {p.bloque
                       ? <span className="text-xs px-2 py-0.5 rounded-full bg-red-100 text-red-700">Bloqué</span>
                       : <span className="text-xs px-2 py-0.5 rounded-full bg-green-100 text-green-700">Actif</span>}
+                    {(p.modules_fermes ?? 0) > 0 && (
+                      <button type="button" onClick={() => setVoit({ personne: p, vue: 'menus' })}
+                        title="Voir et changer ses menus" className="block mt-1 text-xs text-amber-700 hover:underline">
+                        {p.modules_fermes} menu{(p.modules_fermes ?? 0) > 1 ? 's' : ''} fermé{(p.modules_fermes ?? 0) > 1 ? 's' : ''}
+                      </button>
+                    )}
                   </td>
                   <td className="text-right whitespace-nowrap space-x-1.5">
                     {p.role !== 'admin' && (
-                      <button type="button" onClick={() => setVoit(p)} title="Dossiers et catégories ouverts à cette personne"
+                      <button type="button" onClick={() => setVoit({ personne: p, vue: 'documents' })}
+                        title="Documents ouverts à cette personne, et menus qu'elle peut ouvrir"
                         className="inline-flex items-center gap-1 px-2 py-1 text-xs border border-blue-300 text-blue-700 rounded-lg hover:bg-blue-50">
                         <Eye size={12} /> Ce qu'elle voit
                       </button>
@@ -188,7 +197,8 @@ export default function UtilisateursAdmin() {
         </div>
       )}
 
-      {voit && <CeQuElleVoit personneId={voit.id} nom={nomPersonne(voit)} onFermer={() => setVoit(null)} />}
+      {voit && <CeQuElleVoit personneId={voit.personne.id} nom={nomPersonne(voit.personne)} vueInitiale={voit.vue}
+        onFermer={() => setVoit(null)} onModifie={() => void charger()} />}
 
       {confirmation && (
         <Modale titre={confirmation.type === 'deconnecter' ? 'Déconnecter partout ?'

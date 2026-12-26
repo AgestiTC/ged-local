@@ -8,6 +8,8 @@
 > **Étape 2 FAITE le 26/12/2026** : table `acces_modules_fermes`, refus 403 `module_ferme`, routes
 > `GET/PUT /api/auth/utilisateurs/{id}/modules`, `modules_fermes` dans `/api/auth/me`, cloche et briefing
 > (Home Assistant compris) ; `tests/test_modules_fermes.py`. Pas encore d'écran : rien de visible.
+> **Étape 3 FAITE le 26/12/2026** : onglet « Menus et outils », menu, pages, boutons du haut et blocs croisés
+> suivent `modules_fermes` ; « N menus fermés » dans la liste. Reste l'étape 4 (aide, banc, recette).
 
 ## 0. Le besoin, en une phrase
 
@@ -134,7 +136,7 @@ monde. Ces blocs se masquent quand leur module est fermé.
 - **Pour l'étape 3** : la barre latérale lit `/api/dossiers` pour tout le monde. Si Dossiers est fermé, cet
   appel répond 403 : l'écran doit le prévoir, comme les blocs croisés listés plus haut.
 
-### Étape 3 — Écran
+### Étape 3 — Écran — ✅ FAITE le 26/12/2026
 
 - Onglet « Menus et outils » dans la fenêtre de la personne (D6), enregistrement immédiat, message D4
   (« fermer un module ne cache pas de documents »).
@@ -144,6 +146,25 @@ monde. Ces blocs se masquent quand leur module est fermé.
 - Compteur « N modules fermés » dans la liste des personnes.
 - Tests vitest : menu filtré, garde de page, boutons du haut ; contrôle par la route **HTTP**
   (`http://192.168.42.83:3003`) avec le compte de MLB.
+
+**Ce qui a été fait, et les écarts assumés :**
+- La fenêtre de la personne a deux onglets, **Documents** et **Menus et outils** (`MenusEtOutils.tsx`) : une case
+  par menu, groupées par thème, grisées avec leur raison hors du rôle ; chaque clic enregistre (`PUT`) et la liste
+  recompte. Sous « Actif / Bloqué », **« N menus fermés »** ouvre directement l'onglet.
+- `/auth/utilisateurs` rend `modules_fermes` (un nombre), lu en UNE requête pour toute la liste.
+- Menu (`entreesVisibles`), page (`MainLayout` : « Ce menu n'est pas ouvert pour vous. Demandez à un
+  administrateur. »), boutons du haut (D5 : relevé et ✉ → Mails ; ☕ briefing → Mails, Agenda et Tâches).
+  Le module d'une page est déduit du menu (`moduleDuChemin`) : pas de seconde liste à tenir.
+- **Blocs croisés masqués** (`useModuleOuvert`), parce qu'ils répondraient 403 : dans la fiche d'un document,
+  « Wiki » / « Publié » (wiki), « Sur le même sujet » (dossiers), « Documents liés » (liens) ; dans la GED, le
+  bouton « Regroupement » ; dans un mail, « Rendez-vous » (agenda), « Tâche » (tâches) et le contact de
+  l'expéditeur (contacts) ; sur une fiche contact, ses rendez-vous (agenda) ; sur la fiche d'un intervenant
+  Nounou, « Dans vos contacts » ; dans Créer, « Wiki ». La barre latérale ne lit plus `/api/dossiers` si
+  Dossiers est fermé, ni l'aide à la déclaration si Administration l'est.
+- **Prise d'effet sans recharger** (au-delà de D7) : un 403 `module_ferme` relance `/auth/me` (anti-rebond
+  10 s), si bien que le menu se met à jour au premier refus.
+- **Pas fait ici** : le contrôle par la route HTTP avec le compte de MLB — il demande la version en prod, il
+  passe au banc de l'étape 4.
 
 ### Étape 4 — Aide, banc, recette
 
