@@ -418,11 +418,19 @@ GHCR de `.github/` est un vestige : **pousser un tag git ne construit aucune ima
 .\scripts\deployer.ps1                 # build + push + LXC + vérification
 .\scripts\deployer.ps1 -SansCache      # si un build échoue sur des « Invalid character »
 .\scripts\deployer.ps1 -SansDeploiement  # publier sans toucher à la prod
+.\scripts\deployer.ps1 -ForcerVerrou   # reprendre le verrou d'un déploiement PLANTÉ (> 60 min)
 ```
 
 Le script fait, dans l'ordre, ce qui était enchaîné à la main — et chaque étape existe parce
 que son absence a déjà coûté un incident :
 
+0. **un seul déploiement à la fois** : un verrou sur le LXC (`/opt/docflow/.verrou-deploiement`),
+   pris **avant** la construction et rendu à la fin, même en cas d'échec. Un second déploiement
+   est **refusé** et dit qui déploie (poste, arbre, version, heure) ; il refuse aussi si un
+   `docker compose` tourne déjà. Le 26/12/2026, trois sessions ont déployé en même temps : prod
+   coupée quelques minutes, et `latest` désignant une autre version que celle servie. **Sur un
+   refus, on attend la fin de l'autre déploiement et on lit son verdict** — sa version contient
+   souvent déjà la nôtre. `-ForcerVerrou` ne reprend qu'un verrou de plus de 60 min ;
 1. **une seule construction, deux étiquettes** (`X.Y.Z` **et** `latest`). Deux passes de
    `build-push.ps1` produisent deux manifestes différents (buildx rejoint une attestation qui
    change à chaque invocation), et `latest` finit par désigner un autre build que la version ;

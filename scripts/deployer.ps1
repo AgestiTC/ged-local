@@ -32,6 +32,15 @@
 .PARAMETER SansDeploiement
   S'arrête après le push : construit, éprouve et publie, sans toucher à la prod.
 
+.PARAMETER ForcerVerrou
+  Reprend un verrou de déploiement ABANDONNÉ (posé depuis plus de 60 min : déploiement planté). Sans effet
+  sur un verrou récent, ni sur un « docker compose » en cours : ceux-là, on attend.
+
+.NOTES
+  Un seul déploiement à la fois (26/12/2026) : le script prend un verrou sur le LXC AVANT de construire, et le
+  rend à la fin, même en cas d'échec. Un second déploiement est refusé et dit qui déploie (poste, arbre,
+  version, heure). Voir scripts/verrou-deploiement.ps1.
+
 .EXAMPLE
   .\scripts\deployer.ps1
   .\scripts\deployer.ps1 -Version 1.90.0 -SansCache
@@ -43,8 +52,10 @@ param(
     [string]$Hote     = 'root@192.168.42.83',
     [string]$Cle      = "$HOME\.ssh\id_proxmox",
     [string]$Dossier  = '/opt/docflow',
+    [string]$Verrou   = '',
     [switch]$SansCache,
-    [switch]$SansDeploiement
+    [switch]$SansDeploiement,
+    [switch]$ForcerVerrou
 )
 
 $ErrorActionPreference = 'Stop'
@@ -66,84 +77,97 @@ $frontend = "$Registre/$Espace/docflow-frontend"
 # requires 1 argument », 24/11/2026). Toujours un tableau : vide sans l'option.
 $cache    = @(if ($SansCache) { '--no-cache' })
 
-# ── 1. Registre ──────────────────────────────────────────────────────────────
-Etape "Login $Registre"
-docker login $Registre
-if ($LASTEXITCODE -ne 0) { throw "docker login a échoué." }
-
-# ── 2. Backend : une construction, deux étiquettes ───────────────────────────
-# APP_VERSION est lue par config.py → /api/version → numéro affiché dans l'UI. Le fichier
-# VERSION n'est PAS dans le contexte ./backend : sans ce build-arg, l'image dit « dev ».
-Etape "Build backend $Version (+ latest)"
-# Le CHANGELOG (écran « Nouveautés ») est à la racine, hors du contexte ./backend : on le passe par un
-# contexte nommé qui ne contient QUE lui — la racine entière enverrait data/postgres et node_modules.
-$ctxChangelog = Join-Path ([IO.Path]::GetTempPath()) "matotheque-changelog-$PID"
-New-Item -ItemType Directory -Force $ctxChangelog | Out-Null
-Copy-Item "$repo\CHANGELOG.md" "$ctxChangelog\CHANGELOG.md" -Force
-docker build @cache --build-arg APP_VERSION=$Version --build-context "changelog=$ctxChangelog" -t "${backend}:$Version" -t "${backend}:latest" "$repo\backend"
-$codeBuild = $LASTEXITCODE
-Remove-Item -Recurse -Force $ctxChangelog
-if ($codeBuild -ne 0) { throw "build backend a échoué." }
-
-# Recette locale — l'équivalent du job `verify` de Foulée, avant publication et sans
-# base de données : on lit la version embarquée plutôt que de démarrer l'application.
-Etape "Recette de l'image backend"
-$embarquee = (docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "${backend}:$Version" |
-              Select-String '^APP_VERSION=' | ForEach-Object { $_.ToString().Split('=', 2)[1] }).Trim()
-if ($embarquee -ne $Version) {
-    throw "L'image embarque APP_VERSION='$embarquee' au lieu de '$Version' — l'UI afficherait un faux numéro."
-}
-Ok "APP_VERSION=$embarquee embarquée dans l'image."
-docker run --rm --entrypoint sh "${backend}:$Version" -c "test -s /app/CHANGELOG.md"
-if ($LASTEXITCODE -ne 0) { throw "L'image n'embarque pas le CHANGELOG — l'écran « Nouveautés » serait vide." }
-Ok "CHANGELOG embarqué dans l'image."
-
-Etape "Push backend"
-docker push "${backend}:$Version"; if ($LASTEXITCODE -ne 0) { throw "push backend $Version a échoué." }
-docker push "${backend}:latest"; if ($LASTEXITCODE -ne 0) { throw "push backend latest a échoué." }
-
-# ── 3. Frontend ──────────────────────────────────────────────────────────────
-# VITE_API_URL vide → URLs relatives, nginx proxifie /api. Y mettre une IP la figerait
-# dans le bundle et casserait la prod pour tout autre poste.
-Etape "Build frontend $Version (+ latest)"
-docker build @cache --build-arg VITE_API_URL="" -t "${frontend}:$Version" -t "${frontend}:latest" "$repo\frontend"
-if ($LASTEXITCODE -ne 0) { throw "build frontend a échoué (voir « Invalid character » → relancer avec -SansCache)." }
-
-Etape "Push frontend"
-docker push "${frontend}:$Version"; if ($LASTEXITCODE -ne 0) { throw "push frontend $Version a échoué." }
-docker push "${frontend}:latest"; if ($LASTEXITCODE -ne 0) { throw "push frontend latest a échoué." }
-
-if ($SansDeploiement) {
-    Ok "Images publiées. Déploiement non demandé (-SansDeploiement) — la prod n'a PAS bougé."
-    exit 0
-}
-
-# ── 4. Déploiement sur le LXC ────────────────────────────────────────────────
-# `restart frontend` est obligatoire, pas prudentiel : sans lui le nginx du frontend garde
-# l'ANCIENNE IP du backend → « tout rouge », alors que rien n'est perdu.
-#
-# ⚠️ ON NE TIRE QUE `backend` ET `frontend`, et c'est délibéré. Ce sont les SEULES images que
-# ce script publie, et elles viennent de Gitea — un registre du réseau local. Un `pull` nu
-# tire aussi tika, pgvector et clamav depuis Docker Hub : le déploiement dépendait donc d'une
-# sortie Internet et d'une résolution DNS depuis le LXC, pour des images DÉJÀ PRÉSENTES et qui
-# n'ont pas changé. Le 11/09/2026, deux déploiements d'affilée ont échoué sur
-# « lookup auth.docker.io … i/o timeout » alors que les images utiles étaient publiées et que
-# rien, dans l'application, ne clochait.
-#
-# Effet de bord assumé, et souhaitable : une nouvelle version de tika ou de postgres n'arrive
-# plus par surprise à l'occasion d'un déploiement applicatif. Ces images sont épinglées ; les
-# mettre à jour est une décision, et elle se prend à part (`docker compose pull tika`).
-Etape "Déploiement sur ${Hote}:${Dossier}"
+# ── 0. Un seul déploiement à la fois ────────────────────────────────────────
+# Pris AVANT la construction : deux envois de `latest` se percutent aussi (le 26/12/2026, `latest` désignait
+# une autre version que celle servie). Rendu dans le `finally`, même si une étape échoue.
 if (-not (Test-Path $Cle)) {
     throw "Clé SSH introuvable ($Cle). Déployer à la main : ssh $Hote puis cd $Dossier ; docker compose pull backend frontend ; docker compose up -d ; docker compose restart frontend"
 }
-ssh -i $Cle -o BatchMode=yes $Hote "cd $Dossier && docker compose pull backend frontend && docker compose up -d && docker compose restart frontend"
-if ($LASTEXITCODE -ne 0) { throw "Le déploiement distant a échoué — la prod sert probablement encore l'ancienne version." }
+if (-not $Verrou) { $Verrou = "$Dossier/.verrou-deploiement" }
+. "$repo\scripts\verrou-deploiement.ps1"
+Etape "Verrou de déploiement (${Hote}:${Verrou})"
+$jetonVerrou = Get-VerrouDeploiement -Hote $Hote -Cle $Cle -Chemin $Verrou -Version $Version -Arbre $repo -Dossier $Dossier -Forcer:$ForcerVerrou
+Ok "Verrou pris : aucun autre déploiement ne peut démarrer d'ici la fin."
 
-# ── 5. Le seul verdict qui compte ────────────────────────────────────────────
-Etape "Vérification"
-& "$repo\scripts\verifier-deploiement.ps1" -Version $Version
-if ($LASTEXITCODE -ne 0) {
-    throw "Déploiement NON confirmé — voir les lignes KO ci-dessus. Ne pas annoncer la livraison."
+try {
+    # ── 1. Registre ──────────────────────────────────────────────────────────────
+    Etape "Login $Registre"
+    docker login $Registre
+    if ($LASTEXITCODE -ne 0) { throw "docker login a échoué." }
+
+    # ── 2. Backend : une construction, deux étiquettes ───────────────────────────
+    # APP_VERSION est lue par config.py → /api/version → numéro affiché dans l'UI. Le fichier
+    # VERSION n'est PAS dans le contexte ./backend : sans ce build-arg, l'image dit « dev ».
+    Etape "Build backend $Version (+ latest)"
+    # Le CHANGELOG (écran « Nouveautés ») est à la racine, hors du contexte ./backend : on le passe par un
+    # contexte nommé qui ne contient QUE lui — la racine entière enverrait data/postgres et node_modules.
+    $ctxChangelog = Join-Path ([IO.Path]::GetTempPath()) "matotheque-changelog-$PID"
+    New-Item -ItemType Directory -Force $ctxChangelog | Out-Null
+    Copy-Item "$repo\CHANGELOG.md" "$ctxChangelog\CHANGELOG.md" -Force
+    docker build @cache --build-arg APP_VERSION=$Version --build-context "changelog=$ctxChangelog" -t "${backend}:$Version" -t "${backend}:latest" "$repo\backend"
+    $codeBuild = $LASTEXITCODE
+    Remove-Item -Recurse -Force $ctxChangelog
+    if ($codeBuild -ne 0) { throw "build backend a échoué." }
+
+    # Recette locale — l'équivalent du job `verify` de Foulée, avant publication et sans
+    # base de données : on lit la version embarquée plutôt que de démarrer l'application.
+    Etape "Recette de l'image backend"
+    $embarquee = (docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "${backend}:$Version" |
+                  Select-String '^APP_VERSION=' | ForEach-Object { $_.ToString().Split('=', 2)[1] }).Trim()
+    if ($embarquee -ne $Version) {
+        throw "L'image embarque APP_VERSION='$embarquee' au lieu de '$Version' — l'UI afficherait un faux numéro."
+    }
+    Ok "APP_VERSION=$embarquee embarquée dans l'image."
+    docker run --rm --entrypoint sh "${backend}:$Version" -c "test -s /app/CHANGELOG.md"
+    if ($LASTEXITCODE -ne 0) { throw "L'image n'embarque pas le CHANGELOG — l'écran « Nouveautés » serait vide." }
+    Ok "CHANGELOG embarqué dans l'image."
+
+    Etape "Push backend"
+    docker push "${backend}:$Version"; if ($LASTEXITCODE -ne 0) { throw "push backend $Version a échoué." }
+    docker push "${backend}:latest"; if ($LASTEXITCODE -ne 0) { throw "push backend latest a échoué." }
+
+    # ── 3. Frontend ──────────────────────────────────────────────────────────────
+    # VITE_API_URL vide → URLs relatives, nginx proxifie /api. Y mettre une IP la figerait
+    # dans le bundle et casserait la prod pour tout autre poste.
+    Etape "Build frontend $Version (+ latest)"
+    docker build @cache --build-arg VITE_API_URL="" -t "${frontend}:$Version" -t "${frontend}:latest" "$repo\frontend"
+    if ($LASTEXITCODE -ne 0) { throw "build frontend a échoué (voir « Invalid character » → relancer avec -SansCache)." }
+
+    Etape "Push frontend"
+    docker push "${frontend}:$Version"; if ($LASTEXITCODE -ne 0) { throw "push frontend $Version a échoué." }
+    docker push "${frontend}:latest"; if ($LASTEXITCODE -ne 0) { throw "push frontend latest a échoué." }
+
+    if ($SansDeploiement) {
+        Ok "Images publiées. Déploiement non demandé (-SansDeploiement) — la prod n'a PAS bougé."
+        return   # pas `exit` : le `finally` doit rendre le verrou
+    }
+
+    # ── 4. Déploiement sur le LXC ────────────────────────────────────────────────
+    # `restart frontend` est obligatoire, pas prudentiel : sans lui le nginx du frontend garde
+    # l'ANCIENNE IP du backend → « tout rouge », alors que rien n'est perdu.
+    #
+    # ⚠️ ON NE TIRE QUE `backend` ET `frontend`, et c'est délibéré. Ce sont les SEULES images que
+    # ce script publie, et elles viennent de Gitea — un registre du réseau local. Un `pull` nu
+    # tire aussi tika, pgvector et clamav depuis Docker Hub : le déploiement dépendait donc d'une
+    # sortie Internet et d'une résolution DNS depuis le LXC, pour des images DÉJÀ PRÉSENTES et qui
+    # n'ont pas changé. Le 11/09/2026, deux déploiements d'affilée ont échoué sur
+    # « lookup auth.docker.io … i/o timeout » alors que les images utiles étaient publiées et que
+    # rien, dans l'application, ne clochait.
+    #
+    # Effet de bord assumé, et souhaitable : une nouvelle version de tika ou de postgres n'arrive
+    # plus par surprise à l'occasion d'un déploiement applicatif. Ces images sont épinglées ; les
+    # mettre à jour est une décision, et elle se prend à part (`docker compose pull tika`).
+    Etape "Déploiement sur ${Hote}:${Dossier}"
+    ssh -i $Cle -o BatchMode=yes $Hote "cd $Dossier && docker compose pull backend frontend && docker compose up -d && docker compose restart frontend"
+    if ($LASTEXITCODE -ne 0) { throw "Le déploiement distant a échoué — la prod sert probablement encore l'ancienne version." }
+
+    # ── 5. Le seul verdict qui compte ────────────────────────────────────────────
+    Etape "Vérification"
+    & "$repo\scripts\verifier-deploiement.ps1" -Version $Version
+    if ($LASTEXITCODE -ne 0) {
+        throw "Déploiement NON confirmé — voir les lignes KO ci-dessus. Ne pas annoncer la livraison."
+    }
+    Ok "Matothèque $Version est en production, et vérifiée."
+} finally {
+    Remove-VerrouDeploiement -Hote $Hote -Cle $Cle -Chemin $Verrou -Jeton $jetonVerrou
 }
-Ok "Matothèque $Version est en production, et vérifiée."
