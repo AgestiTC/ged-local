@@ -7,7 +7,7 @@ import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { MENU, MODULES, entreesVisibles, moduleDuChemin, moduleOuvert } from '../../components/layout/menuDefinition'
-import { basculer, parTheme } from '../../components/settings/MenusEtOutils'
+import { PAGE_AIDE, basculer, parTheme } from '../../components/settings/MenusEtOutils'
 import type { ModulePersonne } from '../../api'
 
 const base = { admin: false, bookstack: true, huggingface: true, pageAdmin: true }
@@ -86,5 +86,13 @@ describe('écran « Menus et outils »', () => {
     expect(basculer(['scans'], 'mails', false)).toEqual(['mails', 'scans'])
     expect(basculer(['mails', 'scans'], 'mails', true)).toEqual(['scans'])
     expect(basculer(['mails'], 'mails', false)).toEqual(['mails'])
+  })
+})
+
+describe('aide (étape 4)', () => {
+  it('le lien vise le titre exact de la page d\'aide (docs/aide/acces-et-partage.md, page wiki 292)', () => {
+    const md = readFileSync(join(__dirname, '..', '..', '..', '..', 'docs', 'aide', 'acces-et-partage.md'), 'utf-8')
+    expect(md.split('\n')[0]).toBe(`# ${PAGE_AIDE}`)
+    expect(md).toContain('## Fermer des menus à une personne')
   })
 })
