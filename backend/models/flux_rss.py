@@ -75,3 +75,43 @@ class VeilleItem(Base):
     promu: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
 
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class VeilleAbonnement(Base):
+    """
+    Une personne SUIT la veille d'un dossier (plan-veille-thematique, D4) : elle sera prévenue des
+    nouveautés et les retrouvera dans « Ma veille ». Personne n'est abonné d'office.
+    """
+    __tablename__ = "veille_abonnements"
+    __table_args__ = (UniqueConstraint("utilisateur_id", "dossier_id", name="uq_veille_abonnement"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    utilisateur_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("utilisateurs.id", ondelete="CASCADE"), nullable=False
+    )
+    dossier_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("dossiers_thematiques.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class VeilleLecture(Base):
+    """
+    « Lu » d'un article POUR UNE PERSONNE (D5). Sans ligne, c'est `VeilleItem.lu` qui vaut : la
+    colonne commune garde l'état d'avant la mise en service (ce qui était lu le reste pour tous), et
+    sert encore quand l'authentification est éteinte (personne d'identifié).
+    """
+    __tablename__ = "veille_lectures"
+    __table_args__ = (UniqueConstraint("utilisateur_id", "item_id", name="uq_veille_lecture"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    utilisateur_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("utilisateurs.id", ondelete="CASCADE"), nullable=False
+    )
+    item_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("veille_items.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    lu: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )

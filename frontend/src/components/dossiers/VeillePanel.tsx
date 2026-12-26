@@ -10,7 +10,7 @@
  */
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ChevronDown, ExternalLink, Globe, Plus, RefreshCw, Rss, ShieldCheck, Sparkles, Star, Trash2, X } from 'lucide-react'
+import { Bell, BellOff, ChevronDown, ExternalLink, Globe, Plus, RefreshCw, Rss, ShieldCheck, Sparkles, Star, Trash2, X } from 'lucide-react'
 import clsx from 'clsx'
 import { dossiersApi, extractApiError, type FluxRss, type VeilleItem } from '../../api'
 import { useToast } from '../common/Toast'
@@ -41,13 +41,25 @@ export default function VeillePanel({ slug, titreDossier, onPromu }: Props) {
   const [busy, setBusy] = useState(false)          // rafraîchissement réseau en cours
   const [charge, setCharge] = useState(false)      // premier chargement effectué ?
   const [confirmer, setConfirmer] = useState(false) // garde-fou : confirmation avant la sortie réseau
+  // Suivi de cette veille par la personne connectée ; null = pas d'identité (bouton masqué).
+  const [abonne, setAbonne] = useState<boolean | null>(null)
 
   const charger = async () => {
     try {
       const [f, v] = await Promise.all([dossiersApi.listFlux(slug), dossiersApi.listVeille(slug)])
-      setFlux(f.flux); setNonLus(f.non_lus); setItems(v.items)
+      setFlux(f.flux); setNonLus(f.non_lus); setItems(v.items); setAbonne(f.abonne ?? null)
     } catch { /* dossier peut ne pas encore avoir de veille — silencieux */ }
     finally { setCharge(true) }
+  }
+
+  const basculerSuivi = async () => {
+    try {
+      const r = abonne ? await dossiersApi.nePlusSuivreVeille(slug) : await dossiersApi.suivreVeille(slug)
+      setAbonne(r.abonne)
+      toast.success(r.abonne ? 'Vous suivez cette veille.' : 'Vous ne suivez plus cette veille.')
+    } catch (e) {
+      toast.error(`Action impossible : ${extractApiError(e)}`)
+    }
   }
 
   // Charge la veille dès l'ouverture du panneau (et une seule fois).
@@ -144,6 +156,16 @@ export default function VeillePanel({ slug, titreDossier, onPromu }: Props) {
               <RefreshCw size={13} className={clsx(busy && 'animate-spin')} />
               {busy ? 'Rafraîchissement…' : 'Rafraîchir la veille'}
             </button>
+            {abonne !== null && (
+              <button type="button" onClick={basculerSuivi} aria-pressed={abonne}
+                title={abonne ? 'Vous suivez cette veille : elle sera dans « Ma veille ».' : 'Suivre cette veille'}
+                className={clsx('inline-flex items-center gap-1.5 text-xs font-medium rounded-md px-3 py-1.5 border',
+                  abonne ? 'border-orange-300 bg-orange-50 text-orange-800 hover:bg-orange-100'
+                    : 'border-gray-300 text-gray-700 hover:bg-gray-50')}>
+                {abonne ? <BellOff size={13} /> : <Bell size={13} />}
+                {abonne ? 'Ne plus suivre' : 'Suivre cette veille'}
+              </button>
+            )}
             {items.some(i => !i.lu) && (
               <button type="button" onClick={marquerToutLu}
                 className="text-xs text-gray-500 hover:text-gray-700">Tout marquer lu</button>

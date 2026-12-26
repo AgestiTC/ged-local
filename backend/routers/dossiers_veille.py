@@ -6,7 +6,7 @@ Découpé de routers/dossiers.py (plan cohérence-structure, étape 14, lot D) :
 
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
@@ -19,10 +19,27 @@ from models.flux_rss import FluxRss, VeilleItem
 from services.dossier_seed import _cle_ressource
 from services.rss_service import rafraichir_dossier
 from services.dossiers_thematiques import get_dossier as _get_dossier
+from services import veille_lectures as lectures
 
 
 log = get_logger(__name__)
 router = APIRouter()
+
+
+def personne_veille(request: Request):
+    """La personne connectée, ou `None` (authentification éteinte) : le « lu » est alors commun."""
+    return getattr(request.state, "utilisateur", None)
+
+
+def _uid(qui) -> uuid.UUID | None:
+    return getattr(qui, "id", None)
+
+
+def _exiger(qui):
+    """Suivre une veille est personnel : il faut savoir qui suit."""
+    if qui is None:
+        raise HTTPException(status_code=409, detail="Connectez-vous : suivre une veille est personnel.")
+    return qui
 
 
 # ─── Veille RSS ────────────────────────────────────────────────────────────────
@@ -52,12 +69,13 @@ def _serialiser_flux(f: FluxRss, non_lus: int = 0) -> dict:
     }
 
 
-def _serialiser_item(it: VeilleItem, source: str | None = None) -> dict:
+def _serialiser_item(it: VeilleItem, source: str | None = None, lu: bool | None = None) -> dict:
+    """`lu` = le « lu » de la personne qui regarde (par défaut, la colonne commune)."""
     return {
         "id": str(it.id), "flux_id": str(it.flux_id), "source": source,
         "titre": it.titre, "url": it.url, "auteur": it.auteur, "resume": it.resume,
         "date_pub": it.date_pub.isoformat() if it.date_pub else None,
-        "lu": it.lu, "promu": it.promu,
+        "lu": it.lu if lu is None else bool(lu), "promu": it.promu,
     }
 
 
@@ -82,20 +100,19 @@ async def _get_item(db: AsyncSession, item_id: str) -> VeilleItem:
 
 
 @router.get("/dossiers/{ref}/flux", tags=["Dossiers"])
-async def lister_flux(ref: str, db: AsyncSession = Depends(get_db)) -> dict:
-    """Flux abonnés au dossier + nombre d'items non lus par flux."""
+async def lister_flux(ref: str, db: AsyncSession = Depends(get_db), qui=Depends(personne_veille)) -> dict:
+    """Flux abonnés au dossier + articles à lire par flux, POUR LA PERSONNE qui regarde.
+    `abonne` : si elle suit cette veille (`None` sans identité : le bouton « Suivre » est masqué)."""
     d = await _get_dossier(db, ref)
     flux = (await db.execute(
         select(FluxRss).where(FluxRss.dossier_id == d.id).order_by(FluxRss.created_at)
     )).scalars().all()
-    # {flux_id: non_lus} en un seul GROUP BY (items non lus et non promus).
-    non_lus = dict((await db.execute(
-        select(VeilleItem.flux_id, func.count())
-        .where(VeilleItem.dossier_id == d.id, VeilleItem.lu.is_(False), VeilleItem.promu.is_(False))
-        .group_by(VeilleItem.flux_id)
-    )).all())
+    uid = _uid(qui)
+    non_lus = await lectures.non_lus_par_flux(db, uid, d.id)   # un seul GROUP BY
     total = sum(non_lus.values())
-    return {"flux": [_serialiser_flux(f, non_lus.get(f.id, 0)) for f in flux], "non_lus": total}
+    abonne = None if uid is None else await lectures.est_abonne(db, uid, d.id)
+    return {"flux": [_serialiser_flux(f, non_lus.get(f.id, 0)) for f in flux], "non_lus": total,
+            "abonne": abonne}
 
 
 @router.post("/dossiers/{ref}/flux", status_code=201, tags=["Dossiers"])
@@ -140,38 +157,70 @@ async def rafraichir_veille(ref: str, db: AsyncSession = Depends(get_db)) -> dic
 
 @router.get("/dossiers/{ref}/veille", tags=["Dossiers"])
 async def lister_veille(ref: str, non_lus: bool = False, limit: int = 100,
-                        db: AsyncSession = Depends(get_db)) -> dict:
-    """Items de veille du dossier (récents d'abord). `non_lus=true` → seulement à lire."""
+                        db: AsyncSession = Depends(get_db), qui=Depends(personne_veille)) -> dict:
+    """Items de veille du dossier (récents d'abord), lus ou non POUR LA PERSONNE qui regarde.
+    `non_lus=true` → seulement ce qu'elle n'a pas lu."""
     d = await _get_dossier(db, ref)
-    q = (select(VeilleItem, FluxRss.titre)
-         .join(FluxRss, VeilleItem.flux_id == FluxRss.id)
-         .where(VeilleItem.dossier_id == d.id, VeilleItem.promu.is_(False)))
+    uid = _uid(qui)
+    lu = lectures.lu_effectif(uid)
+    q = lectures.joindre(
+        select(VeilleItem, FluxRss.titre, lu).join(FluxRss, VeilleItem.flux_id == FluxRss.id), uid
+    ).where(VeilleItem.dossier_id == d.id, VeilleItem.promu.is_(False))
     if non_lus:
-        q = q.where(VeilleItem.lu.is_(False))
+        q = q.where(lu.is_(False))
     q = q.order_by(VeilleItem.date_pub.desc().nulls_last(), VeilleItem.created_at.desc()).limit(min(limit, 300))
     lignes = (await db.execute(q)).all()
-    return {"items": [_serialiser_item(it, source) for it, source in lignes], "nb": len(lignes)}
+    return {"items": [_serialiser_item(it, source, l) for it, source, l in lignes], "nb": len(lignes)}
 
 
 @router.post("/dossiers/veille/{item_id}/lu", tags=["Dossiers"])
-async def marquer_item_lu(item_id: str, body: ItemLu, db: AsyncSession = Depends(get_db)) -> dict:
+async def marquer_item_lu(item_id: str, body: ItemLu, db: AsyncSession = Depends(get_db),
+                          qui=Depends(personne_veille)) -> dict:
+    """Lu / non lu POUR LA PERSONNE connectée : les autres gardent leur propre état."""
     it = await _get_item(db, item_id)
-    it.lu = body.lu
+    await lectures.marquer(db, _uid(qui), it, body.lu)
     await db.commit()
-    return {"id": item_id, "lu": it.lu}
+    return {"id": item_id, "lu": body.lu}
 
 
 @router.post("/dossiers/{ref}/veille/lu-tout", tags=["Dossiers"])
-async def marquer_tout_lu(ref: str, db: AsyncSession = Depends(get_db)) -> dict:
-    """Marque tous les items non lus du dossier comme lus."""
-    from sqlalchemy import update
+async def marquer_tout_lu(ref: str, db: AsyncSession = Depends(get_db), qui=Depends(personne_veille)) -> dict:
+    """Marque lus, pour la personne connectée, tous les articles qu'elle n'avait pas lus."""
     d = await _get_dossier(db, ref)
-    res = await db.execute(
-        update(VeilleItem).where(VeilleItem.dossier_id == d.id, VeilleItem.lu.is_(False))
-        .values(lu=True)
-    )
+    marques = await lectures.marquer_tout(db, _uid(qui), d.id)
     await db.commit()
-    return {"marques": res.rowcount or 0}
+    return {"marques": marques}
+
+
+# ─── Abonnements : qui suit quelle veille (plan-veille-thematique, D4) ──────────
+
+@router.get("/dossiers/veille/abonnements", tags=["Dossiers"])
+async def lister_mes_abonnements(db: AsyncSession = Depends(get_db), qui=Depends(personne_veille)) -> dict:
+    """Les veilles que suit la personne connectée, avec ses articles à lire."""
+    qui = _exiger(qui)
+    return {"abonnements": await lectures.mes_abonnements(db, qui.id)}
+
+
+@router.post("/dossiers/{ref}/veille/abonnement", tags=["Dossiers"])
+async def suivre_veille(ref: str, db: AsyncSession = Depends(get_db), qui=Depends(personne_veille)) -> dict:
+    """Suivre la veille de ce dossier (idempotent)."""
+    qui = _exiger(qui)
+    d = await _get_dossier(db, ref)
+    cree = await lectures.abonner(db, qui.id, d.id)
+    await db.commit()
+    if cree:
+        log.info("Veille suivie", dossier=d.slug, personne=str(qui.id))
+    return {"abonne": True}
+
+
+@router.delete("/dossiers/{ref}/veille/abonnement", tags=["Dossiers"])
+async def ne_plus_suivre_veille(ref: str, db: AsyncSession = Depends(get_db), qui=Depends(personne_veille)) -> dict:
+    """Ne plus suivre la veille de ce dossier (ses articles lus le restent)."""
+    qui = _exiger(qui)
+    d = await _get_dossier(db, ref)
+    await lectures.desabonner(db, qui.id, d.id)
+    await db.commit()
+    return {"abonne": False}
 
 
 @router.delete("/dossiers/veille/{item_id}", tags=["Dossiers"])

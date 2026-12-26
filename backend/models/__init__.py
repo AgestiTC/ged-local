@@ -31,7 +31,7 @@ from models.publication_wiki import PublicationWiki  # noqa: E402 — page du wi
 from models.dossier import DossierThematique, Ressource
 from models.vecteur_dossier import VecteurDossier  # noqa: E402 — ressources cherchables par le sens (plan GED-dossiers, lot 1)
 from models.episode_podcast import EpisodePodcast, VecteurEpisode  # noqa: E402 — épisodes conservés et cherchables (plan GED-dossiers, lot 2)
-from models.flux_rss import FluxRss, VeilleItem
+from models.flux_rss import FluxRss, VeilleAbonnement, VeilleItem, VeilleLecture
 from models.jalon import Jalon
 from models.emploi_domicile import Contrat, Entretien, Intervenant, MoisTravaille
 from models.scan import Scan, Scanner, ScanProfil
@@ -106,6 +106,7 @@ __all__ = [
     "EpisodePodcast", "VecteurEpisode",
     "FluxRss",
     "VeilleItem",
+    "VeilleAbonnement", "VeilleLecture",
     "Jalon",
     "Scanner",
     "ScanProfil",
