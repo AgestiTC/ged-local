@@ -28,6 +28,7 @@ from models.publieur import ProjetPublieur
 from models.publication import DepotDocEtat, Publication
 from models.proposition_wiki import PropositionWiki
 from models.publication_wiki import PublicationWiki  # noqa: E402 — page du wiki d'un document publié (25/12/2026)
+from models.tiers import Tiers  # noqa: E402 — émetteurs de factures (plan factures-tiers, 26/12/2026)
 from models.dossier import DossierThematique, Ressource
 from models.vecteur_dossier import VecteurDossier  # noqa: E402 — ressources cherchables par le sens (plan GED-dossiers, lot 1)
 from models.episode_podcast import EpisodePodcast, VecteurEpisode  # noqa: E402 — épisodes conservés et cherchables (plan GED-dossiers, lot 2)
@@ -130,6 +131,7 @@ __all__ = [
     "ConsigneVersion",
     "PropositionWiki",
     "PublicationWiki",
+    "Tiers",
     "DavCompte",
     "ContactCache",
     "AgendaSource",

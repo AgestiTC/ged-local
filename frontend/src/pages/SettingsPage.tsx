@@ -4,7 +4,7 @@
  * dont elle a besoin dans `ctx`, et la page lui donne `nav` (ouverture, recherche, section active).
  */
 import { useState } from 'react'
-import { AlertTriangle, Bell, BookOpen, Bot, ChevronLeft, Database, CalendarDays, Inbox, Send, FileText, Globe, HardDrive, Landmark, MessageSquare, Cast, FileSignature, Search, ShieldCheck, UserRound, type LucideIcon, Fingerprint, KeyRound, Mic, Tablet, Users, SquareTerminal, Palette, Download, Network, Images, Wand2 } from 'lucide-react'
+import { AlertTriangle, Bell, BookOpen, Bot, ChevronLeft, Database, CalendarDays, Inbox, Send, FileText, Globe, HardDrive, Landmark, MessageSquare, Cast, FileSignature, Search, ShieldCheck, UserRound, type LucideIcon, Fingerprint, KeyRound, Mic, Tablet, Users, SquareTerminal, Palette, Download, Network, Images, Wand2, Receipt } from 'lucide-react'
 import { PromptsSysteme } from '../components/settings/PromptsSysteme'
 import { clsx } from 'clsx'
 import { ConfirmationSortieInternet } from '../components/common/ConfirmationSortieInternet'
@@ -43,6 +43,7 @@ import TelechargementsReglages from '../components/settings/TelechargementsRegla
 import MediasReglages from '../components/settings/MediasReglages'
 import SynologyPhotosReglage from '../components/settings/SynologyPhotosReglage'
 import NetsightReglages from '../components/settings/NetsightReglages'
+import TiersFactures from '../components/settings/TiersFactures'
 import LogsHistorique from '../components/settings/LogsHistorique'
 import AProposSection from '../components/settings/AProposSection'
 
@@ -82,6 +83,8 @@ const SETTINGS_SECTIONS: { id: string; groupe: ThemeParametres; title: string; I
     mots: 'synology photos images album nas lien adresse dsm' },
   { id: 'set-netsight', groupe: 'integrations', title: 'NetSight (MATO) — comptes et droits du NAS', Icon: Network, color: 'text-cyan-600',
     mots: 'netsight nas synology dsm comptes utilisateurs groupes partages droits acl lecteurs réseau clé lecture relevé rangement' },
+  { id: 'set-tiers', groupe: 'integrations', title: 'Tiers et factures', Icon: Receipt, color: 'text-orange-600',
+    mots: 'factures fournisseurs tiers edf foncia free veolia amazon cdc énergie eau loyer charges télécom expéditeur' },
   { id: 'set-admin', groupe: 'integrations',       title: 'Administration — liens',           Icon: Landmark,      color: 'text-blue-600' },
   { id: 'set-maison', groupe: 'personnel',      title: 'Maison — diffusion',               Icon: Cast,          color: 'text-sky-600',
     mots: 'home assistant enceinte haut-parleur podcast diffuser cast media_player' },
@@ -304,6 +307,10 @@ export default function SettingsPage() {
 
       <CollapsibleSection {...secProps('set-netsight')} id="set-netsight" icon={<Network size={16} className="text-cyan-600" />} title="NetSight (MATO) — comptes et droits du NAS">
         {active === 'set-netsight' && <div className="pt-1"><NetsightReglages /></div>}
+      </CollapsibleSection>
+
+      <CollapsibleSection {...secProps('set-tiers')} id="set-tiers" icon={<Receipt size={16} className="text-orange-600" />} title="Tiers et factures">
+        {active === 'set-tiers' && <div className="pt-1"><TiersFactures /></div>}
       </CollapsibleSection>
 
       <AdministrationLiens ctx={ctx} nav={nav} />
