@@ -23,7 +23,9 @@ from tests.test_mail_deplacement import ServeurEcriture, _jeu, _serveur
 from tests.test_mail_dossiers import LISTE, QUAND
 from tests.test_mail_releve import CAMILLE, DOMINIQUE, _boite, _en_tant_que, client  # noqa: F401 — fixture
 
-MAINTENANT = datetime(2026, 12, 24, 12, tzinfo=timezone.utc)
+# Relatif à l'heure réelle : « vider ce qui a plus d'un jour » compare avec l'horloge du serveur ; une date
+# figée (24/12/2026) faisait échouer le test dès le 26/12.
+MAINTENANT = datetime.now(timezone.utc).replace(microsecond=0) - timedelta(minutes=5)
 
 
 class ServeurCorbeille(ServeurEcriture):
