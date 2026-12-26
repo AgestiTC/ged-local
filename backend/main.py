@@ -79,6 +79,7 @@ from routers import (
     rag,
     rapports,
     regles_classement,
+    tiers,
     regroupements,
     remarkable,
     scan,
@@ -493,6 +494,7 @@ app.include_router(video.router,      prefix=API_PREFIX, tags=["Vidéo"])
 app.include_router(notifications.router, prefix=API_PREFIX, tags=["Notifications"])
 app.include_router(consignes.router, prefix=API_PREFIX, tags=["Consignes"])
 app.include_router(regles_classement.router, prefix=API_PREFIX, tags=["Règles de classement"])
+app.include_router(tiers.router, prefix=API_PREFIX, tags=["Tiers et factures"])
 app.include_router(doc_applications.router, prefix=API_PREFIX, tags=["Doc des applications"])
 app.include_router(journal_questions.router, prefix=API_PREFIX, tags=["Journal des questions"])
 app.include_router(dav_router.router, prefix=API_PREFIX, tags=["Agendas et contacts"])

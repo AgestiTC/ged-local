@@ -6,6 +6,31 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.416.0] — 2026-12-26 — Factures des tiers, étape 1 : le registre des Tiers
+
+### Ajouté
+- **Paramètres › Intégrations › Tiers et factures** : la liste des fournisseurs qui envoient des factures au
+  foyer (EDF, Foncia, Free, Veolia, Amazon…). Pour chacun : catégorie (énergie, eau, logement, télécom,
+  achats, banque et assurance, autre), voies de récupération (mail, dépôt, portail), expéditeurs (adresses
+  ou domaines), dossier de la GED où ranger ses factures, périodicité attendue, propriétaire, et une case
+  **Actif**. Ajouter, modifier, désactiver, supprimer.
+- **Six tiers préremplis et désactivés** : EDF, Foncia, Free, CDC, Veolia, Amazon. Leurs expéditeurs sont
+  vides exprès : une adresse devinée rattacherait de faux mails quand la voie mail arrivera.
+- `/api/tiers` (liste, création, modification, suppression), réservée aux administrateurs.
+
+### Rien de récupéré pour l'instant
+- Cette version ne récupère aucune facture et ne sort pas sur internet. La voie mail (étape 2), le dépôt
+  (étape 3) puis les espaces clients (étape 4) s'appuieront sur ces fiches ([plan](docs/plan-factures-tiers.md)).
+- Règle ajoutée au plan à la demande de Thomas : **jamais deux fois la même facture**. Une facture arrivée par
+  le mail ne sera pas récupérée de nouveau sur le site du fournisseur, et l'inverse : chaque voie vérifiera
+  d'abord qu'elle n'est pas déjà sur le NAS.
+
+### Étapes applicatives
+- Aucune obligatoire. Pour préparer l'étape 2 : compléter les expéditeurs et le dossier de chaque tiers, puis
+  l'activer. « CDC » est rangé en « Autre » en attendant de savoir de quel organisme il s'agit.
+
+---
+
 ## [v1.415.0] — 2026-12-26 — Veille thématique, étape 4 : l'onglet « Ma veille »
 
 ### Ajouté

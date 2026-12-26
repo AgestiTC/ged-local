@@ -233,6 +233,7 @@ REGLES: list[tuple[str, str, str]] = [
     # Doc des applications (plan-reception-doc-applications) : règles = réglage d'admin ; la page
     # « Documentation des applications » = consultation.
     ("*", "/api/regles-classement", ADMIN), ("*", "/api/regles-classement/*", ADMIN),
+    ("*", "/api/tiers", ADMIN), ("*", "/api/tiers/*", ADMIN),   # factures des tiers (étape 1 : registre)
     ("GET", "/api/doc-applications", UTILISATEUR),
     ("*", "/api/rangement/*", ADMIN),
     # Agent de poste : classé admin pour le cas où le contrôle dédié (jeton `agent`) serait contourné.

@@ -5,6 +5,19 @@
 > les paramètres ». **D1 à D6 et D8 validées par Thomas le 26/12/2026, telles que recommandées.**
 > **D7 reste ouverte** : qui est « CDC » (elle n'avait pas de recommandation). Rien n'est codé ; l'étape 1
 > peut commencer, D7 ne la bloque pas (la catégorie d'un tiers prérempli se corrige dans Paramètres).
+>
+> **Étape 1 FAITE le 26/12/2026** (v1.416.0) : `models/tiers.py`, `services/tiers.py`, `routers/tiers.py`
+> (`/api/tiers`, administrateur), migration 0033 (six tiers préremplis, désactivés, sans expéditeurs),
+> section **Paramètres › Intégrations › Tiers et factures** (`TiersFactures.tsx`), `tests/test_tiers.py`.
+> Écarts assumés :
+> - **lecture par le propriétaire reportée à l'étape 5** (fiche du tiers) : avant elle, aucun écran ne la
+>   montre à un non-administrateur ; toutes les routes sont donc réservées aux administrateurs ;
+> - **colonnes du portail non créées** : elles arrivent à l'étape 4, avec leur garde (une colonne de secret
+>   vide en attendant ne sert à rien) ;
+> - **expéditeurs non préremplis** : une adresse devinée rattacherait de faux mails à l'étape 2 ;
+> - la migration 0033 est **PostgreSQL seulement**, comme toutes sauf l'amorçage réseau ; le préremplissage
+>   est essayé directement par les tests.
+> Suivante : étape 2 (voie mail).
 > Format prêt pour `/ecc:plan-orchestrate`. **Un déploiement par étape.**
 
 ## 0. Le besoin, en une phrase
@@ -60,6 +73,25 @@ aller chercher sur les sites des fournisseurs ne vient qu'ensuite, et seulement 
   **mois sans facture** ; une notification (type `facture_manquante`, coupable par personne) seulement
   après un délai de grâce de 10 jours. Pas de lecture du montant à ce stade (idée pour plus tard).
 
+## 2 bis. Règle commune : jamais deux fois la même facture (demande de Thomas, 26/12/2026)
+
+> « Comme il y aura 2 entrées pour les factures, soit par mail soit par récupération, il faudra vérifier si
+> elle n'est pas déjà présente sur le NAS avant de la récupérer. »
+
+Une même facture peut arriver par le mail **et** par le portail (ou le dépôt). Avant de récupérer ou de
+ranger, chaque voie vérifie qu'elle n'est **pas déjà sur le NAS** :
+- **contrôle par contenu** : empreinte SHA-256 du fichier comparée aux fiches de la GED **et** à l'inventaire
+  du NAS (fichiers non indexés compris) — déjà présent → simple rattachement au tiers, aucune copie ;
+- **portail, avant téléchargement** : la liste des factures du site (numéro, date, montant quand il est
+  donné) est comparée aux factures déjà connues du tiers ; seules les manquantes sont téléchargées. Si le site
+  ne donne rien de comparable, le fichier est téléchargé en zone temporaire, comparé par empreinte, puis
+  jeté s'il existe déjà ;
+- **contrôle par sens** : même tiers, même date, même référence lue → « probable doublon », montré, jamais
+  rangé tout seul (un PDF régénéré par le site n'a pas la même empreinte) ;
+- chaque doublon évité est compté dans le journal de la voie.
+
+Cette règle s'applique aux étapes 2, 3 et 4 ; ses tests font partie de leur acceptation.
+
 ## 3. Sécurité : ce que la récupération fait, et ne fait pas
 
 - Voies mail et dépôt : **aucune nouvelle sortie réseau** (la boîte est déjà relevée ; le dépôt est local).
@@ -101,7 +133,8 @@ aller chercher sur les sites des fournisseurs ne vient qu'ensuite, et seulement 
   (`deja`) → simple rattachement.
 
 **Acceptation :** sur 10 mails fictifs (EDF, Free, Veolia, Amazon, un inconnu), les PJ des tiers
-déclarés sont proposées dans leur dossier, bien nommées ; l'inconnu suit le tri habituel.
+déclarés sont proposées dans leur dossier, bien nommées ; l'inconnu suit le tri habituel. Une facture déjà sur le NAS
+(même empreinte, même hors GED) n'est pas recopiée (§ 2 bis).
 
 ## Étape 3 — Voie dépôt : glisser les PDF téléchargés à la main
 
@@ -127,7 +160,8 @@ déclarés sont proposées dans leur dossier, bien nommées ; l'inconnu suit le 
 - Tests : connecteur simulé (succès, mauvais mot de passe, double authentification, portail muet),
   interrupteur coupé = aucun appel, secret absent des journaux.
 
-**Acceptation :** le tiers pilote, autorisé, ramène ses factures du mois ; coupé, il ne sort jamais.
+**Acceptation :** le tiers pilote, autorisé, ramène ses factures du mois ; coupé, il ne sort jamais ;
+une facture déjà arrivée par mail n'est pas téléchargée de nouveau (§ 2 bis).
 
 ## Étape 5 — Fiche du tiers et factures manquantes
 
