@@ -29,6 +29,16 @@ RUN pip install --upgrade pip "setuptools>=84.1.0" && \
 
 
 # ----------------------------------------------------------
+# Stage 1 bis — changelog : le CHANGELOG.md du dépôt, pour l'écran « Nouveautés ».
+#   Il vit à la RACINE du dépôt, hors du contexte ./backend : deployer.ps1 et build-push.ps1 le
+#   passent par `--build-context changelog=<dossier ne contenant que lui>`. Sans ce contexte, ce
+#   stage fournit un fichier vide et l'écran affiche « aucune note » — le build ne casse pas.
+# ----------------------------------------------------------
+FROM python:3.11-slim AS changelog
+RUN touch /CHANGELOG.md
+
+
+# ----------------------------------------------------------
 # Stage 2 — runtime : image finale légère, non-root
 # ----------------------------------------------------------
 FROM python:3.11-slim AS runtime
@@ -89,6 +99,7 @@ COPY --from=builder /opt/venv /opt/venv
 
 # Code source
 COPY . .
+COPY --from=changelog /CHANGELOG.md /app/CHANGELOG.md
 
 # Dossiers de stockage (montés depuis l'hôte au runtime), possédés par appuser
 RUN mkdir -p /app/storage/uploads \

@@ -6,6 +6,27 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.413.0] — 2026-12-26 — Écran « Nouveautés » : le journal des versions dans l'appli
+
+### Ajouté
+- **Un clic sur le numéro de version**, sous « Matothèque » (barre latérale comme barre du haut), ouvre
+  la fenêtre **Nouveautés** : le contenu de ce CHANGELOG, version par version, de la plus récente à la plus
+  ancienne, avec la date et le titre de chaque version. Dix versions à la fois ; « Voir les versions
+  précédentes » charge les suivantes. La version installée porte la mention **installée**.
+- `GET /api/system/nouveautes?depart=&limite=` : ouverte à tout utilisateur connecté (une lecture, rien de
+  sensible), alors que le reste de `/api/system/*` reste réservé aux administrateurs.
+
+### Technique
+- Le CHANGELOG est à la racine du dépôt, hors du contexte de construction `./backend` : `deployer.ps1` et
+  `build-push.ps1` le passent par un contexte nommé (`--build-context changelog=…`) qui ne contient que lui.
+  Sans ce contexte, l'image se construit quand même et l'écran affiche « Aucune note de version ».
+- `deployer.ps1` vérifie, avant de pousser, que l'image embarque un CHANGELOG non vide.
+
+### Étapes applicatives
+- Aucune.
+
+---
+
 ## [v1.412.0] — 2026-12-26 — Veille thématique, étape 2 : le relevé automatique, autorisé et visible
 
 ### Ajouté

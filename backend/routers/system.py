@@ -4,6 +4,7 @@ Router Système — /api/version, configuration éditable (/api/system/config), 
 Endpoints d'exploitation imposés par le modèle docker AgestiTC :
 
   GET /api/version      → version embarquée (source de vérité : fichier VERSION)
+  GET /api/system/nouveautes → le CHANGELOG version par version (écran « Nouveautés »)
 
 Le reste de /api/system/* vit dans routers/system_{ia,modeles,services,internet,logs}.py (plan
 cohérence-structure, étape 14, lot C). Le liveness probe /healthz (sans préfixe) est défini dans main.py.
@@ -32,6 +33,13 @@ router = APIRouter()
 async def get_version() -> dict:
     """Retourne la version de l'application (lue depuis le fichier VERSION racine)."""
     return {"name": settings.app_name, "version": settings.app_version}
+
+
+@router.get("/system/nouveautes", tags=["Système"])
+async def get_nouveautes(depart: int = 0, limite: int = 10) -> dict:
+    """Écran « Nouveautés » : le CHANGELOG, version par version, du plus récent au plus ancien."""
+    from services import nouveautes
+    return nouveautes.page(depart, limite)
 
 
 CLES_AUTH = ("oidc_", "auth_")   # réglages d'authentification : contrôlés et journalisés

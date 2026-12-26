@@ -1897,6 +1897,10 @@ export interface Sauvegarde { fichier: string; taille_octets: number; date: stri
 /** État de la phrase de protection des sauvegardes (aucune clé n'est renvoyée). */
 export interface ProtectionSauvegardes { phrase_definie: boolean; chiffrement_actif: boolean; phrase_min: number }
 
+/** Une version du CHANGELOG (écran « Nouveautés »). */
+export interface NoteVersion { version: string; date: string | null; titre: string | null; contenu: string }
+export interface PageNouveautes { total: number; versions: NoteVersion[] }
+
 export const systemApi = {
   /**
    * Analyse de l'installation IA. **100 % local** : le backend n'interroge que l'API d'Ollama.
@@ -1909,6 +1913,10 @@ export const systemApi = {
   // Version applicative (source de vérité = fichier VERSION côté backend)
   version: () =>
     apiClient.get<{ name: string; version: string }>('/version').then(r => r.data),
+
+  // Écran « Nouveautés » : le CHANGELOG, version par version (le plus récent d'abord)
+  nouveautes: (depart = 0, limite = 10) =>
+    apiClient.get<PageNouveautes>('/system/nouveautes', { params: { depart, limite } }).then(r => r.data),
 
   // Statut live des services (via backend → fiable derrière le proxy)
   services: () =>
