@@ -51,7 +51,7 @@ MODULES: tuple[Module, ...] = (
     Module("contacts", "Contacts", "Communication", True, ("/api/contacts", "/api/contacts/*")),
     Module("dossiers", "Dossiers", "Personnel & foyer", True, (
         "/api/dossiers", "/api/dossiers/*", "/api/emploi-domicile/*", "/api/conges/*",
-    ), ("jalons_echeance",)),
+    ), ("jalons_echeance", "veille_nouveautes")),
     Module("wiki", "Wiki", "Intégrations", False, (
         "/api/wiki/*", "/api/bookstack/*", "/api/doc-applications", "/api/doc-applications/*",
     )),
