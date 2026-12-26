@@ -21,6 +21,7 @@ import { useSuiviIaDestination } from '../../hooks/useSuiviIaDestination'
 import { useRetourFerme } from '../../hooks/useRetourFerme'
 import { useAuthStore } from '../../stores/authStore'
 import { cheminFermeEnfant, cheminReserveAdmin, estAdmin, estEnfant } from '../../utils/acces'
+import { moduleDuChemin } from './menuDefinition'
 
 export default function MainLayout() {
   const [drawerOpen, setDrawerOpen] = useState(false)
@@ -31,6 +32,12 @@ export default function MainLayout() {
   const reservee = useAuthStore(s => !estAdmin(s)) && cheminReserveAdmin(location.pathname)
   // Même confort pour le rôle « enfant » : modules du foyer (le serveur répond 403).
   const fermeeEnfant = useAuthStore(s => estEnfant(s)) && cheminFermeEnfant(location.pathname)
+  // Menu fermé à cette personne (plan menus par personne) : la page ne s'ouvre pas, le serveur répond 403.
+  const moduleFerme = useAuthStore(s => {
+    if (estAdmin(s)) return false
+    const m = moduleDuChemin(location.pathname)
+    return m !== null && s.modulesFermes.includes(m)
+  })
 
   // Referme le tiroir à chaque navigation (sur mobile, on clique un lien → on veut voir la page).
   useEffect(() => { setDrawerOpen(false) }, [location.pathname])
@@ -63,6 +70,8 @@ export default function MainLayout() {
             <p className="p-8 text-sm text-gray-600">Cette page est réservée aux administrateurs.</p>
           ) : fermeeEnfant ? (
             <p className="p-8 text-sm text-gray-600">Cette page est réservée aux adultes du foyer.</p>
+          ) : moduleFerme ? (
+            <p className="p-8 text-sm text-gray-600">Ce menu n'est pas ouvert pour vous. Demandez à un administrateur.</p>
           ) : <Outlet />}
         </main>
       </div>

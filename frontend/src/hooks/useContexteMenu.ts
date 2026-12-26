@@ -14,6 +14,10 @@ export function useContexteMenu() {
   // Confort seulement : le serveur refuse de toute façon (403) ce que le rôle utilisateur n'a pas.
   const admin = useAuthStore(s => estAdmin(s))
   const enfant = useAuthStore(s => estEnfant(s))
+  // Menus fermés à la personne (plan menus par personne) : leurs entrées disparaissent du menu.
+  const modulesFermes = useAuthStore(s => s.modulesFermes)
+  // Administration fermée (ou enfant) : /api/fiscalite répondrait 403, on ne demande pas.
+  const sansAdministration = enfant || modulesFermes.includes('admin')
   const destination = useIaDestinationStore(s => s.destination)
   const [version, setVersion] = useState<string | null>(null)
   // Lien du wiki : donné par /api/auth/me à tous les rôles ; la config (admin) le précise si elle est lue.
@@ -27,8 +31,9 @@ export function useContexteMenu() {
 
   useEffect(() => { systemApi.version().then(v => setVersion(v.version)).catch(() => {}) }, [])
   useEffect(() => {
+    if (sansAdministration) return
     fiscaliteApi.disponible().then(d => setFiscaliteDispo(d.disponible)).catch(() => {})
-  }, [])
+  }, [sansAdministration])
   useEffect(() => {
     if (!admin) return   // /api/system/config est réservé aux admins : pas d'appel voué au 403
     systemApi.getConfig().then(c => {
@@ -40,6 +45,7 @@ export function useContexteMenu() {
 
   const ctx: ContexteMenu = {
     admin, enfant, bookstack: !!bookstackUrl, huggingface: hfConfig, pageAdmin: adminCount > 0 || fiscaliteDispo,
+    modulesFermes: admin ? [] : modulesFermes,
   }
   return { ctx, bookstackUrl, version, destination }
 }

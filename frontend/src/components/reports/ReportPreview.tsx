@@ -19,6 +19,7 @@ import { useDocumentStore } from '../../stores/documentStore'
 import LoadingSpinner from '../common/LoadingSpinner'
 import FileIA from '../common/FileIA'
 import PublishBookStackModal from '../common/PublishBookStackModal'
+import { useModuleOuvert } from '../../hooks/useModuleOuvert'
 import LireVoix from '../ia/LireVoix'
 import ReportHistory from './ReportHistory'
 import { useToast } from '../common/Toast'
@@ -52,6 +53,8 @@ export default function ReportPreview() {
   const [mode, setMode] = useState<Onglet>('apercu')
   const [exporting, setExporting] = useState<'pdf' | 'docx' | 'md' | null>(null)
   const [showPublish, setShowPublish] = useState(false)
+  // Wiki fermé à la personne (plan menus par personne) : pas de bouton de publication.
+  const wikiOuvert = useModuleOuvert('wiki')
   const toast = useToast()
 
   const contenu = rapportEnCours || rapportFinal
@@ -181,11 +184,13 @@ export default function ReportPreview() {
               className="flex items-center gap-1 text-xs px-2 py-1.5 text-gray-600 hover:bg-gray-100 rounded-md disabled:opacity-40">
               {exporting === 'md' ? <LoadingSpinner size={12} /> : <Hash size={12} />} MD
             </button>
+            {wikiOuvert && (
             <button onClick={() => setShowPublish(true)} disabled={isGenerating || !contenu}
               title="Publier comme tuto sur le wiki BookStack"
               className="flex items-center gap-1 text-xs px-2 py-1.5 text-purple-600 hover:bg-purple-50 rounded-md disabled:opacity-40">
               <BookOpen size={12} /> Wiki
             </button>
+            )}
             <button onClick={() => startGeneration([...selectedIds])} disabled={isGenerating || (!docsOptionnels && selectedIds.size === 0)}
               title={!docsOptionnels && selectedIds.size === 0 ? 'Sélectionnez des documents pour régénérer' : 'Régénérer avec la sélection et le prompt actuels'}
               className="flex items-center gap-1 text-xs px-2 py-1.5 text-gray-600 hover:bg-gray-100 rounded-md disabled:opacity-40">

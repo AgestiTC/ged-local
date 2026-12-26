@@ -70,6 +70,12 @@ export default function Header({ onBurger, integre = false, theme }: { onBurger?
   const voirServices = useAuthStore(s => estAdmin(s))
   // Rôle « enfant » : ni mails, ni briefing (agenda, mails, tâches) — le serveur répond 403.
   const enfant = useAuthStore(s => estEnfant(s))
+  // Menus fermés à la personne (plan menus par personne, D5) : les boutons suivent leur module ;
+  // le briefing résume mails, agenda et tâches, il ne s'affiche que si les trois sont ouverts.
+  const modulesFermes = useAuthStore(s => s.modulesFermes)
+  const fermes = voirServices ? [] : modulesFermes   // voirServices = administrateur : il a tous les menus
+  const voirMails = !enfant && !fermes.includes('mails')
+  const voirBriefing = !enfant && !['mails', 'agenda', 'taches'].some(m => fermes.includes(m))
   // Connecté : sous `sm`, le thème se change dans le menu du compte (une icône de moins ici).
   const connecte = useAuthStore(s => s.authActive && !!s.utilisateur)
   const [status, setStatus] = useState<ServiceStatus>({ tika: null, ollama: null, ollamaLibelle: null, clamav: null, transcription: null, transcriptionLibelle: null })
@@ -165,12 +171,12 @@ export default function Header({ onBurger, integre = false, theme }: { onBurger?
         {/* Sous `sm` : « Relever maintenant » est dans la page Mes mails, ouverte par le ✉ voisin. */}
         {/* « Relever maintenant » : dans la page Mes mails sur téléphone et dans la barre du haut, où ce
             second ↻ se confondait avec « Rafraîchir la page » (16/12/2026). */}
-        {!enfant && <span className={clsx('hidden sm:inline-flex', integre && 'md:hidden')}><BoutonReleveMails /></span>}
+        {voirMails && <span className={clsx('hidden sm:inline-flex', integre && 'md:hidden')}><BoutonReleveMails /></span>}
         <JobsIndicator />
         {/* ☕ Briefing du jour (plan mails/agenda, D8) : agenda, tâches, mails prioritaires, échéances. */}
-        {!enfant && <BoutonBriefing />}
+        {voirBriefing && <BoutonBriefing />}
         {/* ✉ Mes mails, avec la pastille des non-lus, juste avant la cloche (25/11/2026). */}
-        {!enfant && <BoutonMails />}
+        {voirMails && <BoutonMails />}
         {/* Cloche entre « Tâches » et « Tika » : bilan « idées d'évolution » (11/10/2026). */}
         <NotificationsBell />
         {voirServices && <VoyantServices services={[

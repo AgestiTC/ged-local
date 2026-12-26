@@ -31,6 +31,7 @@ import { placeDeLaPhoto } from '../utils/synologyPhotos'
 import type { ChoixInfos } from '../utils/filtresInfos'
 import RessourcesTrouvees from '../components/ged/RessourcesTrouvees'
 import EpisodesTrouves from '../components/ged/EpisodesTrouves'
+import { useModuleOuvert } from '../hooks/useModuleOuvert'
 
 const SEARCH_TYPES: { value: SearchType; label: string }[] = [
   { value: 'hybrid', label: 'Hybride' },
@@ -73,6 +74,8 @@ export default function GEDPage() {
   const [creatingPres, setCreatingPres] = useState(false)
   const [presJobId, setPresJobId] = useState<string | null>(null)
   const [regroupNom, setRegroupNom] = useState<string | null>(null)  // null = modale fermée
+  // Regroupements fermés à la personne (plan menus par personne) : le bouton de la sélection disparaît.
+  const regroupementsOuverts = useModuleOuvert('regroupements')
   const [creatingRegroup, setCreatingRegroup] = useState(false)
 
   const creerRegroupement = async () => {
@@ -605,11 +608,13 @@ export default function GEDPage() {
                   {creatingPres ? 'Génération…' : 'Créer une présentation'}
                 </button>
               )}
+              {regroupementsOuverts && (
               <button type="button" onClick={() => setRegroupNom('')}
                 className="flex items-center gap-1.5 text-sm px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700"
                 title="Regrouper ces documents pour une analyse IA réutilisable">
                 <Layers size={15} /> Regroupement
               </button>
+              )}
               <button type="button" onClick={() => setBulkAction('desindexer')}
                 className="flex items-center gap-1.5 text-sm px-2.5 py-1.5 rounded-lg hover:bg-gray-800">
                 <FolderMinus size={15} /> Désindexer

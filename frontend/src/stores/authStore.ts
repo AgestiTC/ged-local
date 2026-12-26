@@ -15,6 +15,8 @@
  *     prend la main (état booléen : une rafale de 401 ne produit ni boucle ni avis en rafale). Pendant un
  *     accès de secours (suspension), un 401 ne verrouille rien : le serveur laisse tout passer.
  *   - 403 « réservé aux administrateurs » → un avis, UNE seule fois par chargement de page.
+ *   - 403 `module_ferme` → un menu vient d'être fermé à la personne : on relit `/me` (anti-rebond), le menu
+ *     et la page se mettent à jour sans recharger (plan menus par personne, D7).
  */
 import { create } from 'zustand'
 import { authApi } from '../api'
@@ -34,6 +36,7 @@ interface AuthState {
   photosUrl: string | null              // idem, Synology Photos (près des photos)
   connexionMail: boolean                // « Recevoir un lien par mail » proposé à l'écran de connexion
   suspensionJusqua: string | null       // accès de secours en cours
+  modulesFermes: string[]               // menus fermés à la personne (plan menus par personne) ; [] pour un admin
   alerte: string | null                 // « authentification éteinte » : bandeau rouge pour tous
   nonConnecte: boolean                  // un 401 a été vu alors que l'authentification est active
   sessionExpiree: boolean               // ce 401 est tombé alors qu'une personne était connectée
@@ -44,6 +47,7 @@ interface AuthState {
   charger: () => Promise<void>
   sur401: () => void
   sur403Admin: () => void
+  sur403Module: () => void
   fermerRefus: () => void
   /** POST logout puis navigation (accueil, ou fin de session SSO si son adresse est en https). */
   deconnecter: (aller?: (url: string) => void) => Promise<void>
@@ -71,6 +75,7 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
   photosUrl: null,
   connexionMail: false,
   suspensionJusqua: null,
+  modulesFermes: [],
   alerte: null,
   nonConnecte: false,
   sessionExpiree: false,
@@ -95,6 +100,7 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
           photosUrl: e.synology_photos_url ?? null,
           connexionMail: e.connexion_mail === true,
           suspensionJusqua: e.suspension_jusqua ?? null,
+          modulesFermes: Array.isArray(e.modules_fermes) ? e.modules_fermes : [],
           alerte: e.alerte ?? null,
           nonConnecte: false,   // `/me` fait foi : un 401 antérieur est levé si la session est bonne
           sessionExpiree: false,
@@ -131,6 +137,11 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
     set({ refus403: true, refus403Montre: true })
   },
 
+  sur403Module: () => {
+    // Le serveur vient de refuser un menu fermé : l'écran le croyait ouvert. Une relecture par fenêtre d'anti-rebond.
+    if (Date.now() - get().derniereVerif >= ANTI_REBOND_MS) void get().charger()
+  },
+
   fermerRefus: () => set({ refus403: false }),
 
   deconnecter: async (aller = (url: string) => window.location.assign(url)) => {
@@ -146,4 +157,5 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
 definirGestionnairesAuth({
   sur401: () => useAuthStore.getState().sur401(),
   sur403Admin: () => useAuthStore.getState().sur403Admin(),
+  sur403Module: () => useAuthStore.getState().sur403Module(),
 })

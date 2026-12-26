@@ -35,6 +35,7 @@ import ArchiverMail, { ArchiveDuMail } from '../components/mails/ArchiverMail'
 import DeplacerMail from '../components/mails/DeplacerMail'
 import { BoutonSupprimer, BoutonsCorbeille, ViderCorbeille, estDansLaCorbeille } from '../components/mails/CorbeilleMails'
 import ExpediteurContact from '../components/mails/ExpediteurContact'
+import { useModuleOuvert } from '../hooks/useModuleOuvert'
 import PiecesARanger, { PiecesDuMail } from '../components/mails/PiecesMail'
 import PucesCategories from '../components/mails/PucesCategories'
 import TriMail from '../components/mails/TriMail'
@@ -677,6 +678,9 @@ function VoletLecture({ m, l, boite, pouvoirs, enCours, erreur, onStatut, onJuge
   const fermerRedaction = () => { setRediger(null); setBrouillon(null) }
   // D5c / D6c : RDV ou tâche depuis ce mail (pré-rempli par l'IA locale, enregistré sur clic).
   const [depuis, setDepuis] = useState<QuoiDepuisMail | null>(null)
+  // « Rendez-vous » et « Tâche » écrivent dans l'agenda et les tâches : cachés si ces menus sont fermés.
+  const agendaOuvert = useModuleOuvert('agenda')
+  const tachesOuvertes = useModuleOuvert('taches')
   // Plan mails-ecrire-boite, étape 2 : archiver le mail (.eml) dans la GED.
   const [archiver, setArchiver] = useState(false)
   // Écrire-boîte, étape 3 : « Déplacer vers… » un dossier du serveur.
@@ -730,16 +734,20 @@ function VoletLecture({ m, l, boite, pouvoirs, enCours, erreur, onStatut, onJuge
             <Forward size={12} /> Transférer
           </button>
           </>)}
+          {agendaOuvert && (
           <button type="button" onClick={() => setDepuis('rdv')}
             title="Ajouter à l'agenda le rendez-vous dont parle ce mail (proposé par l'IA locale, à relire)"
             className="flex items-center gap-1 text-xs px-2 py-1 rounded-md border border-gray-200 text-gray-700 hover:bg-gray-50">
             <CalendarPlus size={12} /> Rendez-vous
           </button>
+          )}
+          {tachesOuvertes && (
           <button type="button" onClick={() => setDepuis('tache')}
             title="Ajouter une tâche d'après ce mail (proposée par l'IA locale, à relire)"
             className="flex items-center gap-1 text-xs px-2 py-1 rounded-md border border-gray-200 text-gray-700 hover:bg-gray-50">
             <ListPlus size={12} /> Tâche
           </button>
+          )}
           {pouvoirs.aMoi && (
           <button type="button" onClick={() => setArchiver(true)}
             title="Garder ce mail dans la GED : le fichier d'origine (.eml) est écrit sur le NAS et indexé, la boîte n'est pas modifiée"
