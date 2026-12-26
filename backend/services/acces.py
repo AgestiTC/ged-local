@@ -295,6 +295,9 @@ REGLES: list[tuple[str, str, str]] = [
 
     # — Dossiers, wiki, liens : « Dossiers » et « wiki » de la décision n° 1 —
     ("POST", "/api/dossiers/seed/{cle}", ADMIN),           # réinstalle des données d'exemple — prudence
+    # Relevé automatique de la veille : une sortie internet SANS CLIC, autorisée par un administrateur (D2).
+    ("*", "/api/dossiers/veille/auto", ADMIN),
+    ("PUT", "/api/dossiers/{ref}/veille/releve-auto", ADMIN),
     ("*", "/api/dossiers", UTILISATEUR), ("*", "/api/dossiers/*", UTILISATEUR),
     ("POST", "/api/wiki/index", ADMIN),                    # indexation du wiki
     ("*", "/api/wiki/propositions", ADMIN), ("*", "/api/wiki/propositions/*", ADMIN),  # valider les propositions

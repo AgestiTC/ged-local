@@ -80,6 +80,11 @@ def _plex_titres():
     return possession.planificateur()
 
 
+def _veille_auto():
+    from services import veille_auto
+    return veille_auto.planificateur()
+
+
 # Même ordre que l'ancien `start()`. Les 5 derniers : import paresseux, là où leur tâche est enregistrée.
 PLANIFICATEURS: tuple[Planificateur, ...] = (
     Planificateur("sauvegarde", sauvegarde._backup_scheduler),                   # sauvegarde auto de la base
@@ -101,6 +106,8 @@ PLANIFICATEURS: tuple[Planificateur, ...] = (
     Planificateur("plaud", _plaud, exige_handler="plaud_synchro"),
     Planificateur("seedmover", _seedmover),                                      # relève SeedMover → cloche
     Planificateur("plex_titres", _plex_titres),                                  # cache des titres Plex (recherche de médias)
+    # Relevé automatique de la veille : sans effet tant que l'interrupteur général est éteint (défaut).
+    Planificateur("veille_auto", _veille_auto),
 )
 
 

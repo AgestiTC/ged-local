@@ -8,6 +8,7 @@ import DiagnosticIA from './DiagnosticIA'
 import { useToast } from '../common/Toast'
 import { EntreeInternetIaGeco } from '../ia/ReglageIaGeco'
 import CollapsibleSection from '../common/CollapsibleSection'
+import VeilleAutoReglage from './VeilleAutoReglage'
 import type { ParametresCtx, ParametresNav } from './useParametres'
 
 export default function DemandesInternet({ ctx, nav }: { ctx: ParametresCtx; nav: ParametresNav }) {
@@ -135,16 +136,8 @@ export default function DemandesInternet({ ctx, nav }: { ctx: ParametresCtx; nav
           </p>
         </div>
 
-        {/* Veille RSS (déclenchée depuis la page Dossiers) */}
-        <div className="px-4 py-3">
-          <p className="text-sm font-medium text-gray-700">Veille RSS (page Dossiers)</p>
-          <p className="text-xs text-gray-400 mt-0.5">
-            Bouton <strong>« Rafraîchir la veille »</strong> dans un dossier : télécharge le contenu des
-            <strong> flux RSS que tu as ajoutés</strong>, sur <strong>confirmation</strong>. Seules les
-            <strong> URLs de ces flux</strong> sont contactées (téléchargement <strong>entrant</strong>) ;
-            aucun document, tag, résumé, chemin ni nom de fichier n'est envoyé. Jamais de récupération automatique.
-          </p>
-        </div>
+        {/* Veille RSS : bouton manuel (page Dossiers) + relevé automatique, coupé par défaut (étape 2) */}
+        <VeilleAutoReglage />
 
         {/* Règles des congés de naissance (déclenchée depuis le panneau Congés du planning) */}
         <div className="px-4 py-3">

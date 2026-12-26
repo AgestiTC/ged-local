@@ -15,6 +15,8 @@ import clsx from 'clsx'
 import { dossiersApi, extractApiError, type FluxRss, type VeilleItem } from '../../api'
 import { useToast } from '../common/Toast'
 import { confirmerTexte } from '../common/Confirmation'
+import { useAuthStore } from '../../stores/authStore'
+import { estAdmin } from '../../utils/acces'
 
 function dateCourte(iso: string | null): string {
   if (!iso) return ''
@@ -43,13 +45,29 @@ export default function VeillePanel({ slug, titreDossier, onPromu }: Props) {
   const [confirmer, setConfirmer] = useState(false) // garde-fou : confirmation avant la sortie réseau
   // Suivi de cette veille par la personne connectée ; null = pas d'identité (bouton masqué).
   const [abonne, setAbonne] = useState<boolean | null>(null)
+  // Relevé automatique autorisé pour ce dossier (étape 2) : seuls les administrateurs le cochent.
+  const [releveAuto, setReleveAuto] = useState(false)
+  const admin = useAuthStore(s => estAdmin(s))
 
   const charger = async () => {
     try {
       const [f, v] = await Promise.all([dossiersApi.listFlux(slug), dossiersApi.listVeille(slug)])
       setFlux(f.flux); setNonLus(f.non_lus); setItems(v.items); setAbonne(f.abonne ?? null)
+      setReleveAuto(!!f.releve_auto)
     } catch { /* dossier peut ne pas encore avoir de veille — silencieux */ }
     finally { setCharge(true) }
+  }
+
+  const basculerReleveAuto = async (actif: boolean) => {
+    try {
+      const r = await dossiersApi.reglerReleveAuto(slug, actif)
+      setReleveAuto(r.releve_auto)
+      if (!r.releve_auto) toast.success('Ce dossier ne sera plus relevé automatiquement.')
+      else if (r.interrupteur) toast.success('Ce dossier sera relevé automatiquement.')
+      else toast.success('Autorisé. Le relevé automatique reste coupé : allumez-le dans Paramètres › Demandes Mise à jour internet.')
+    } catch (e) {
+      toast.error(`Réglage impossible : ${extractApiError(e)}`)
+    }
   }
 
   const basculerSuivi = async () => {
@@ -171,9 +189,23 @@ export default function VeillePanel({ slug, titreDossier, onPromu }: Props) {
                 className="text-xs text-gray-500 hover:text-gray-700">Tout marquer lu</button>
             )}
             <span className="inline-flex items-center gap-1 text-[11px] text-emerald-700">
-              <ShieldCheck size={12} /> Sortie réseau confirmée, jamais automatique.
+              <ShieldCheck size={12} />
+              {releveAuto ? 'Relevé automatique autorisé par un administrateur.' : 'Sortie réseau confirmée, jamais automatique.'}
             </span>
           </div>
+
+          {/* Relevé automatique (étape 2) : une sortie sans clic, autorisée dossier par dossier par un administrateur. */}
+          {admin && (
+            <label className="flex items-start gap-2 text-xs text-gray-700">
+              <input type="checkbox" checked={releveAuto} onChange={e => basculerReleveAuto(e.target.checked)}
+                className="mt-0.5 rounded border-gray-300" />
+              <span>
+                <strong>Relever automatiquement</strong> les flux de ce dossier (toutes les 6 h par défaut), sans
+                confirmation. Sans effet tant que le relevé automatique est coupé dans <em>Paramètres › Demandes
+                Mise à jour internet</em>.
+              </span>
+            </label>
+          )}
 
           {/* Garde-fou 100% local : ce qui sort (et surtout ce qui NE sort PAS) avant tout téléchargement. */}
           {confirmer && (
@@ -207,6 +239,12 @@ export default function VeillePanel({ slug, titreDossier, onPromu }: Props) {
                   {f.non_lus > 0 && <span className="ml-1.5 text-orange-600">· {f.non_lus} à lire</span>}
                   {f.dernier_etat && f.dernier_etat !== 'ok' && (
                     <span className="ml-1.5 text-red-500" title={f.dernier_etat}>· {f.dernier_etat}</span>
+                  )}
+                  {f.en_pause && (
+                    <span className="ml-1.5 text-amber-700"
+                      title="10 erreurs de suite : le relevé automatique saute ce flux. « Rafraîchir la veille » le retente.">
+                      · en pause
+                    </span>
                   )}
                 </span>
                 <button type="button" onClick={() => supprimerFlux(f)} title="Désabonner"

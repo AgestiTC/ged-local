@@ -10,8 +10,10 @@ On extrait par **nom local** de balise (en ignorant les espaces de noms), ce qui
 absorbe les préfixes usuels (`dc:`, `content:`, `media:`…) sans code spécifique.
 
 ⚠️ **Sortie réseau** : `rafraichir_dossier` fait des requêtes HTTP SORTANTES. Elle
-n'est appelée que depuis un endpoint déclenché par l'utilisateur (jamais en tâche
-de fond) — voir le bandeau du modèle `models/flux_rss`.
+est appelée depuis un endpoint déclenché par l'utilisateur, ou par le relevé
+automatique d'un dossier AUTORISÉ (`services/veille_auto.py`) — voir le bandeau du
+modèle `models/flux_rss`. Chaque réponse est lue par morceaux et coupée au-delà d'un
+plafond (`PLAFOND_VEILLE`) : un flux démesuré ou piégé ne remplit pas la mémoire.
 """
 
 import asyncio
@@ -47,6 +49,18 @@ _MAX_ITEMS = 40          # plafond d'items conservés par fetch (les plus récen
 # (Papatriarcat en compte 1 206). Une seule valeur pour l'écran d'un podcast et la relève d'un dossier.
 MAX_EPISODES = 5000
 _MAX_RESUME = 600        # troncature du résumé (on garde une phrase de présentation)
+# Plafond de taille d'une réponse, lue PAR MORCEAUX et coupée au-delà (plan-veille-thematique, sécurité).
+# 5 Mo pour la veille (40 articles au plus : un vrai flux pèse quelques centaines de Ko). Un CATALOGUE de
+# podcast (max_items > _MAX_ITEMS) porte des milliers d'épisodes : garde-fou plus large, pour ne pas couper
+# en silence les émissions longues (même leçon que MAX_EPISODES).
+PLAFOND_VEILLE = 5 * 1024 * 1024
+PLAFOND_CATALOGUE = 50 * 1024 * 1024
+# Relevés en erreur d'affilée au-delà desquels le relevé AUTOMATIQUE laisse un flux en pause.
+PAUSE_APRES = 10
+
+
+class FluxTropVolumineux(Exception):
+    """La réponse dépasse le plafond : lecture coupée, rien n'est gardé."""
 
 
 def _local(tag: str) -> str:
@@ -216,40 +230,60 @@ def parse_feed(contenu: bytes, max_items: int = _MAX_ITEMS) -> tuple[str | None,
     return titre_flux, items[:max_items]
 
 
+async def _lire_plafonne(resp: httpx.Response, plafond: int) -> bytes:
+    """Corps de la réponse, lu par morceaux : coupé (exception) dès qu'il dépasse `plafond`."""
+    annonce = resp.headers.get("content-length", "")
+    if annonce.isdigit() and int(annonce) > plafond:
+        raise FluxTropVolumineux(f"flux trop volumineux (plus de {plafond // (1024 * 1024)} Mo)")
+    lu = bytearray()
+    async for morceau in resp.aiter_bytes():
+        lu.extend(morceau)
+        if len(lu) > plafond:
+            raise FluxTropVolumineux(f"flux trop volumineux (plus de {plafond // (1024 * 1024)} Mo)")
+    return bytes(lu)
+
+
 async def fetch_flux(url: str, max_items: int = _MAX_ITEMS,
-                     _transport: httpx.AsyncBaseTransport | None = None) -> tuple[str | None, list[dict]]:
+                     _transport: httpx.AsyncBaseTransport | None = None,
+                     plafond_octets: int | None = None) -> tuple[str | None, list[dict]]:
     """
     Télécharge et parse un flux. Lève une exception explicite en cas d'échec réseau/format.
 
     Retente jusqu'à 3 fois sur les statuts TRANSITOIRES (404/429/5xx) : les flux YouTube
     renvoient sporadiquement un 404 sans raison, et un simple nouvel essai passe.
+    La réponse est lue par morceaux et coupée au-delà de `plafond_octets` (par défaut :
+    5 Mo pour la veille, 50 Mo pour un catalogue de podcast).
     """
+    plafond = plafond_octets or (PLAFOND_VEILLE if max_items <= _MAX_ITEMS else PLAFOND_CATALOGUE)
     # Garde SSRF : l'URL est libre — chaque requête (redirections comprises) doit viser une
     # adresse PUBLIQUE, jamais le LAN ni le backend lui-même (services/destination_publique).
     async with httpx.AsyncClient(timeout=httpx.Timeout(15.0, connect=8.0),
                                  follow_redirects=True, headers=_HEADERS,
                                  transport=_transport or transport_garde(),
                                  event_hooks={"request": [crochet_requete]}) as client:
-        resp = None
         for tentative in range(3):
-            resp = await client.get(url)
-            if resp.status_code == 200:
-                return parse_feed(resp.content, max_items)
-            if resp.status_code in _STATUTS_RETRY and tentative < 2:
-                await asyncio.sleep(0.8 * (tentative + 1))   # petit backoff
-                continue
-            break
-        resp.raise_for_status()   # statut non-200 définitif → HTTPStatusError (état d'erreur du flux)
-        return parse_feed(resp.content, max_items)
+            async with client.stream("GET", url) as resp:
+                if resp.status_code == 200:
+                    return parse_feed(await _lire_plafonne(resp, plafond), max_items)
+                if resp.status_code in _STATUTS_RETRY and tentative < 2:
+                    await asyncio.sleep(0.8 * (tentative + 1))   # petit backoff
+                    continue
+                # Statut non-200 définitif → HTTPStatusError (état d'erreur du flux). Le corps n'est pas lu.
+                resp.raise_for_status()
+                return parse_feed(await _lire_plafonne(resp, plafond), max_items)   # 2xx autre que 200
+    raise RuntimeError("flux injoignable")   # inatteignable : la 3ᵉ tentative rend ou lève
 
 
-async def rafraichir_dossier(db: AsyncSession, dossier_id) -> dict:
+async def rafraichir_dossier(db: AsyncSession, dossier_id, *, origine: str = "manuel",
+                             _transport: httpx.AsyncBaseTransport | None = None) -> dict:
     """
-    Rafraîchit TOUS les flux actifs d'un dossier (action déclenchée par l'utilisateur).
+    Rafraîchit les flux actifs d'un dossier : sur action de l'utilisateur (`origine="manuel"`),
+    ou par le relevé automatique (`origine="auto"`), qui SAUTE les flux en pause (plus de
+    `PAUSE_APRES` erreurs de suite). Le manuel les retente tous : un succès relance le flux.
     Pour chaque flux : télécharge, parse, insère les items NOUVEAUX (dédup par guid).
     Robuste flux par flux : un flux en erreur n'interrompt pas les autres.
 
-    Returns un récapitulatif : {nouveaux, flux: [{id, titre, url, nouveaux, etat}]}.
+    Returns un récapitulatif : {nouveaux, flux: [{id, titre, url, nouveaux, etat}], en_pause}.
     """
     flux = (await db.execute(
         select(FluxRss).where(FluxRss.dossier_id == dossier_id, FluxRss.actif.is_(True))
@@ -257,12 +291,16 @@ async def rafraichir_dossier(db: AsyncSession, dossier_id) -> dict:
 
     recap_flux: list[dict] = []
     total_nouveaux = 0
+    en_pause = 0
 
     for f in flux:
+        if origine == "auto" and (f.erreurs_suivies or 0) >= PAUSE_APRES:
+            en_pause += 1
+            continue
         etat = "ok"
         nouveaux = 0
         try:
-            titre_flux, items = await fetch_flux(f.url)
+            titre_flux, items = await fetch_flux(f.url, _transport=_transport)
             if titre_flux and not f.titre:
                 f.titre = titre_flux[:300]
             # Guids déjà connus de CE flux (dédup sans lever d'IntegrityError).
@@ -283,16 +321,24 @@ async def rafraichir_dossier(db: AsyncSession, dossier_id) -> dict:
             etat = f"erreur: HTTP {e.response.status_code}"
         except ET.ParseError:
             etat = "erreur: flux illisible (pas du RSS/Atom ?)"
+        except FluxTropVolumineux as e:
+            etat = f"erreur: {e}"
         except Exception as e:  # noqa: BLE001 — réseau/DNS/timeout : on borne l'échec au flux
             etat = f"erreur: {str(e) or type(e).__name__}"[:200]
 
         f.dernier_fetch = datetime.now(timezone.utc)
         f.dernier_etat = etat
+        f.erreurs_suivies = 0 if etat == "ok" else (f.erreurs_suivies or 0) + 1
+        if f.erreurs_suivies == PAUSE_APRES:
+            log.warning("Veille : flux mis en pause pour le relevé automatique", flux=f.url,
+                        erreurs=f.erreurs_suivies, etat=etat)
         total_nouveaux += nouveaux
         recap_flux.append({"id": str(f.id), "titre": f.titre, "url": f.url,
                            "nouveaux": nouveaux, "etat": etat})
 
     await db.commit()
-    log.info("Veille rafraîchie (action utilisateur)", dossier=str(dossier_id),
-             flux=len(flux), nouveaux=total_nouveaux)
-    return {"nouveaux": total_nouveaux, "flux": recap_flux}
+    # Une ligne par relevé, dans les Journaux : quand, quel dossier, quels flux, quel état, combien de nouveaux.
+    log.info("Veille relevée", origine=origine, dossier=str(dossier_id), flux=len(recap_flux),
+             nouveaux=total_nouveaux, en_pause=en_pause,
+             etats=[f"{r['url']} → {r['etat']} (+{r['nouveaux']})" for r in recap_flux])
+    return {"nouveaux": total_nouveaux, "flux": recap_flux, "en_pause": en_pause}

@@ -31,17 +31,18 @@ def faux(monkeypatch):
 
 def test_noms_uniques_et_ordre_historique():
     noms = [p.nom for p in PLANIFICATEURS]
-    assert len(noms) == len(set(noms)) == 18
+    assert len(noms) == len(set(noms)) == 19
     assert noms[:7] == ["sauvegarde", "synchro", "prewarm", "notifications", "echeances", "matryoshka", "requetes"]
-    assert noms[-8:] == ["mail.releve", "contacts.synchro", "agenda.synchro", "taches.synchro", "remarkable", "plaud",
-                         "seedmover", "plex_titres"]
+    assert noms[-9:] == ["mail.releve", "contacts.synchro", "agenda.synchro", "taches.synchro", "remarkable", "plaud",
+                         "seedmover", "plex_titres", "veille_auto"]
     assert [p.nom for p in PLANIFICATEURS if p.apres] == ["requetes"]
 
 
 async def test_sans_handler_neuf_taches(faux):
     taches = scheduler.lancer(set())
     try:
-        assert len(taches) == 9 and "inventaire" not in taches and "seedmover" in taches and "plex_titres" in taches
+        assert len(taches) == 10 and "inventaire" not in taches and "seedmover" in taches and "plex_titres" in taches
+        assert "veille_auto" in taches
     finally:
         await scheduler.arreter(taches)
 
@@ -67,7 +68,7 @@ async def test_arreter_annule_les_dix_huit(faux):
     taches = scheduler.lancer(HANDLERS_TOUS)
     liste = list(taches.values())
     await scheduler.arreter(taches)
-    assert len(liste) == 18 and all(t.cancelled() for t in liste) and not taches
+    assert len(liste) == 19 and all(t.cancelled() for t in liste) and not taches
 
 
 async def test_une_tache_deja_en_echec_n_empeche_pas_l_annulation_des_autres(faux):

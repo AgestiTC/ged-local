@@ -275,6 +275,10 @@ _DEFAULTS = {
     # Réindexation automatique du wiki BookStack (03/12/2026) : chaque nuit à l'heure dite (Paris), si active.
     "wiki_reindex_actif": lambda: "true",
     "wiki_reindex_heure": lambda: "03:30",
+    # VEILLE — relevé automatique des flux (plan-veille-thematique, D2/D3) : interrupteur GÉNÉRAL, éteint par
+    # défaut (sortie internet sans clic), et intervalle en heures. Écrits par `PUT /api/dossiers/veille/auto`.
+    "veille_auto_active": lambda: "false",
+    "veille_auto_heures": lambda: "6",
     "lots_ia_plage_debut": lambda: "",
     "lots_ia_plage_fin": lambda: "",
     # INVENTAIRE (module Rangement, étape 4 du plan rangement + mails) — bornes et lecture dans
