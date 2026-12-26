@@ -156,5 +156,58 @@ async def test_un_article_promu_ne_compte_plus(client, db_session):
 def test_la_veille_reste_fermee_aux_enfants():
     from services.acces import ferme_aux_enfants
     for route in ("/api/dossiers/veille/abonnements", "/api/dossiers/{ref}/veille/abonnement",
-                  "/api/dossiers/veille/{item_id}/lu"):
+                  "/api/dossiers/veille/{item_id}/lu", "/api/dossiers/veille/moi", "/api/dossiers/veille/moi/lu-tout"):
         assert ferme_aux_enfants(route), route
+
+
+# ─── « Ma veille » (étape 4) ───────────────────────────────────────────────────
+
+async def test_ma_veille_seulement_mes_abonnements_et_filtre(client, db_session):
+    app, c = client
+    thomas = await _personne(db_session, "Thomas")
+    info, _ = await _veille(db_session, n=2)
+    eau, _ = await _veille(db_session, n=3)
+    pas_suivie, _ = await _veille(db_session, n=4)
+    _en_tant_que(app, thomas)
+    for d in (info, eau):
+        assert (await c.post(f"/api/dossiers/{d.slug}/veille/abonnement")).status_code == 200
+
+    r = (await c.get("/api/dossiers/veille/moi")).json()
+    assert r["nb"] == 5 and r["non_lus"] == 5
+    assert {v["slug"] for v in r["veilles"]} == {info.slug, eau.slug}
+    assert {it["veille_slug"] for it in r["items"]} == {info.slug, eau.slug}   # jamais la veille non suivie
+    assert all(it["source"] == "Flux fictif" and it["veille_titre"] for it in r["items"])
+
+    r = (await c.get("/api/dossiers/veille/moi", params={"veille": eau.slug})).json()
+    assert r["nb"] == 3 and r["non_lus"] == 3 and len(r["veilles"]) == 2      # le filtre garde la liste complète
+    assert (await c.get("/api/dossiers/veille/moi", params={"veille": pas_suivie.slug})).status_code == 404
+
+
+async def test_ma_veille_le_compteur_suit_mes_lectures(client, db_session):
+    app, c = client
+    thomas, mlb = await _personne(db_session, "Thomas"), await _personne(db_session, "MLB")
+    info, items = await _veille(db_session, n=2)
+    eau, _ = await _veille(db_session, n=3)
+    for qui in (thomas, mlb):
+        _en_tant_que(app, qui)
+        for d in (info, eau):
+            await c.post(f"/api/dossiers/{d.slug}/veille/abonnement")
+
+    _en_tant_que(app, thomas)
+    await c.post(f"/api/dossiers/veille/{items[0].id}/lu", json={"lu": True})
+    assert (await c.get("/api/dossiers/veille/moi")).json()["non_lus"] == 4
+    r = (await c.get("/api/dossiers/veille/moi", params={"non_lus": True})).json()
+    assert r["nb"] == 4
+    # « Tout marquer lu » sur le filtre en cours : seulement cette veille, et seulement pour moi.
+    assert (await c.post("/api/dossiers/veille/moi/lu-tout", params={"veille": eau.slug})).json() == {"marques": 3}
+    assert (await c.get("/api/dossiers/veille/moi")).json()["non_lus"] == 1
+
+    _en_tant_que(app, mlb)
+    assert (await c.get("/api/dossiers/veille/moi")).json()["non_lus"] == 5
+
+
+async def test_ma_veille_sans_identite_409(client):
+    app, c = client
+    _en_tant_que(app, None)
+    assert (await c.get("/api/dossiers/veille/moi")).status_code == 409
+    assert (await c.post("/api/dossiers/veille/moi/lu-tout")).status_code == 409

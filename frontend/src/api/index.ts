@@ -2323,6 +2323,16 @@ export interface VeilleItem {
   date_pub: string | null
   lu: boolean
   promu: boolean
+  veille_slug?: string          // « Ma veille » : la veille (dossier) de l'article
+  veille_titre?: string
+}
+
+/** « Ma veille » (plan-veille-thematique, étape 4). */
+export interface MaVeille {
+  veilles: { dossier_id: string; slug: string; titre: string; non_lus: number }[]
+  items: VeilleItem[]
+  nb: number
+  non_lus: number
 }
 
 export type RessourceInput = {
@@ -2583,6 +2593,13 @@ export const dossiersApi = {
     apiClient.delete<{ message: string }>(`/dossiers/veille/${id}`).then(r => r.data),
   promouvoirItem: (id: string, data: { type?: string; groupe?: string } = {}) =>
     apiClient.post<{ promu: boolean; deja_present: boolean }>(`/dossiers/veille/${id}/promouvoir`, data).then(r => r.data),
+  /** « Ma veille » : les articles de mes veilles suivies (une seule avec `veille`). */
+  maVeille: (params: { veille?: string; non_lus?: boolean } = {}) =>
+    apiClient.get<MaVeille>('/dossiers/veille/moi', { params }).then(r => r.data),
+  /** Tout marquer lu, pour moi, sur le filtre en cours. */
+  maVeilleToutLu: (veille?: string) =>
+    apiClient.post<{ marques: number }>('/dossiers/veille/moi/lu-tout', null, { params: veille ? { veille } : {} })
+      .then(r => r.data),
 
   // ── Rétroplanning ──────────────────────────────────────────────────────────
   // `dateTerme` surcharge ponctuellement l'ancre enregistrée dans les Paramètres

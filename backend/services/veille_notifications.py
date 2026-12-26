@@ -37,6 +37,11 @@ def titre(veille: str, nouveaux: int) -> str:
     return f"Veille « {veille} » : {quoi}"[:200]
 
 
+def lien(slug: str) -> str:
+    """« Ma veille » (onglet de la page Dossiers, étape 4), filtrée sur cette veille."""
+    return f"/dossiers?onglet=ma-veille&veille={slug}"
+
+
 def contenu(total: int) -> str:
     return f"{total} article{'s' if total > 1 else ''} à lire dans cette veille."
 
@@ -73,7 +78,7 @@ async def prevenir_abonnes(db: AsyncSession, dossier_id: uuid.UUID, ids_nouveaux
         if not nouveaux:
             continue
         ev = notifier.Evenement(type=TYPE, cle=f"veille:{dossier_id}", titre=titre(d.titre, nouveaux),
-                                contenu=contenu(await _a_lire(db, u.id, dossier_id)), lien=f"/dossiers/{d.slug}")
+                                contenu=contenu(await _a_lire(db, u.id, dossier_id)), lien=lien(d.slug))
         ecrites += await notifier.notifier_personne(db, ev, u.id, maintenant_local=maintenant_local)
     if ecrites:
         log.info("Veille : abonnés prévenus", dossier=d.slug, nouveaux=len(ids), notifications=ecrites)
