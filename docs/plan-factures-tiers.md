@@ -2,7 +2,9 @@
 
 > **État :** plan écrit le 26/12/2026, à la demande de Thomas : « Dans la GED prévoir le pull des
 > factures de tiers comme EDF, Foncia, free, CDC, Veolia, amazon.... Pouvoir intégrer des Tiers depuis
-> les paramètres ». **D1 à D8 À VALIDER par Thomas** (recommandations ci-dessous). Rien n'est codé.
+> les paramètres ». **D1 à D6 et D8 validées par Thomas le 26/12/2026, telles que recommandées.**
+> **D7 reste ouverte** : qui est « CDC » (elle n'avait pas de recommandation). Rien n'est codé ; l'étape 1
+> peut commencer, D7 ne la bloque pas (la catégorie d'un tiers prérempli se corrige dans Paramètres).
 > Format prêt pour `/ecc:plan-orchestrate`. **Un déploiement par étape.**
 
 ## 0. Le besoin, en une phrase
@@ -150,6 +152,6 @@ déclarés sont proposées dans leur dossier, bien nommées ; l'inconnu suit le 
 
 ## Ce qui reste à Thomas
 
-- Valider ou corriger **D1 à D8**, et répondre à **D7** (qui est « CDC »).
+- Répondre à **D7** (qui est « CDC »). D1 à D6 et D8 sont validées (26/12/2026).
 - Donner, pour chaque tiers, la voie souhaitée et l'adresse d'expédition de ses factures.
 - Choisir le **tiers pilote** du portail (étape 4) après le banc.

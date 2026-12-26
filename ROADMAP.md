@@ -129,7 +129,7 @@ dossiers différents ; cible = la colonne de droite de Rangement › Carte, gén
 
 ### À faire
 
-- [ ] **Factures des tiers — EDF, Foncia, Free, CDC, Veolia, Amazon…** ([docs/plan-factures-tiers.md](docs/plan-factures-tiers.md)) : déclarer les tiers dans **Paramètres › Intégrations › Tiers et factures**, puis récupérer leurs factures dans la GED par trois voies, dans l'ordre — mail (reconnaître l'expéditeur, ranger la PJ), dépôt (glisser les PDF téléchargés), portail (espace client, un connecteur à la fois, autorisation éteinte par défaut) — et signaler les mois manquants. Demande de Thomas le 26/12/2026 ; plan écrit le 26/12 ; **D1 à D8 à valider par Thomas** (dont D7 : qui est « CDC »). Étapes 1 à 6 à faire.
+- [ ] **Factures des tiers — EDF, Foncia, Free, CDC, Veolia, Amazon…** ([docs/plan-factures-tiers.md](docs/plan-factures-tiers.md)) : déclarer les tiers dans **Paramètres › Intégrations › Tiers et factures**, puis récupérer leurs factures dans la GED par trois voies, dans l'ordre — mail (reconnaître l'expéditeur, ranger la PJ), dépôt (glisser les PDF téléchargés), portail (espace client, un connecteur à la fois, autorisation éteinte par défaut) — et signaler les mois manquants. Demande de Thomas le 26/12/2026 ; plan écrit le 26/12 ; **D1 à D6 et D8 validées par Thomas le 26/12** ; D7 ouverte (qui est « CDC »). Étapes 1 à 6 à faire ; suivante : étape 1 (registre des Tiers).
 
 #### 🔍 Épic — Rendre les Dossiers trouvables depuis la GED (3 lots livrés, v1.313.0 à v1.315.0)
 
