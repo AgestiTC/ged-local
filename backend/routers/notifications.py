@@ -57,8 +57,13 @@ def _qui(request: Request):
     return getattr(request.state, "utilisateur", None)
 
 
+def _fermes(request: Request) -> frozenset[str]:
+    """Menus fermés à la personne (posés par le contrôle d'accès)."""
+    return getattr(request.state, "modules_fermes", frozenset())
+
+
 def _visibles(request: Request):
-    return notifier.filtre_visibles(_qui(request), _auth_active())
+    return notifier.filtre_visibles(_qui(request), _auth_active(), modules_fermes=_fermes(request))
 
 
 @router.get("/notifications")
@@ -73,7 +78,7 @@ async def lister(request: Request, limite: int = Query(default=30, ge=1, le=200)
     # une boîte mail est personnelle. `sans_lettres` = la préférence « lettres d'info masquées » de Mes mails.
     qui = _qui(request)
     mails = None
-    if qui is not None:
+    if qui is not None and "mails" not in _fermes(request):
         from services.mail.vues import compteurs_entete
         try:
             mails = await compteurs_entete(db, qui.id, sans_lettres)

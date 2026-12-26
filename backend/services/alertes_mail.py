@@ -62,8 +62,10 @@ async def _comptes(db: AsyncSession, u: Utilisateur, depuis: datetime, maintenan
     """Mes alertes non lues apparues depuis `depuis`, par type. « Apparue » = à la fin du silence si elle l'a attendu."""
     if not db.bind.dialect.name.startswith("postgres"):   # SQLite (tests) compare des dates naïves
         depuis, maintenant = depuis.replace(tzinfo=None), maintenant.replace(tzinfo=None)
+    from services import modules_fermes
+    fermes = await modules_fermes.lire(db, u.id, u.role)   # un menu fermé ne s'annonce pas non plus par mail
     q = (select(Notification.type, func.count())
-         .where(notifier.filtre_visibles(u, True, maintenant), Notification.lu.is_(False),
+         .where(notifier.filtre_visibles(u, True, maintenant, fermes), Notification.lu.is_(False),
                 func.coalesce(Notification.visible_le, Notification.created_at) > depuis)
          .group_by(Notification.type))
     return {t: n for t, n in (await db.execute(q)).all()}
