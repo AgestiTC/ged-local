@@ -6,6 +6,36 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.407.0] — 2026-12-26 — Veille thématique, étape 1 : suivre une veille, et « lu » par personne
+
+### Ajouté
+- **« Suivre cette veille »** dans le panneau Veille RSS d'un dossier : chacun choisit les veilles qu'il suit
+  (personne n'est abonné d'office). C'est la base des notifications et de l'onglet « Ma veille » des étapes
+  suivantes ([plan](docs/plan-veille-thematique.md), décisions D1 à D7 validées le 26/12).
+- Routes `POST`/`DELETE /api/dossiers/{ref}/veille/abonnement` et `GET /api/dossiers/veille/abonnements`
+  (mes veilles, avec mes articles à lire). Tables `veille_abonnements` et `veille_lectures`, créées au démarrage.
+
+### Modifié
+- **« Lu » par personne** : un article marqué lu (ou « Tout marquer lu ») ne l'est plus que pour soi ; le
+  compteur « à lire » est celui de la personne connectée.
+
+### Règles assumées
+- **Aucune recopie** : ce qui était lu avant cette version reste lu pour tout le monde (l'ancien « lu » commun
+  sert de valeur par défaut), et chacun peut remettre un article « à lire » pour lui seul.
+- Authentification éteinte : le « lu » reste commun, comme avant, et le bouton « Suivre » n'apparaît pas.
+- « Garder » (promouvoir en ressource) reste commun : la ressource appartient au dossier.
+- Toujours **aucun relevé automatique** : il arrive à l'étape 2, éteint par défaut.
+
+### Corrigé
+- Test de la corbeille des mails (`test_routes_corbeille`) : sa date figée au 24/12 le faisait échouer à partir
+  du 26/12 (« vider ce qui a plus d'un jour » compare avec l'heure réelle). Date désormais relative. Le code
+  des mails n'est pas touché.
+
+### Étapes applicatives
+- Aucune : les tables se créent seules au démarrage.
+
+---
+
 ## [v1.406.0] — 2026-12-26 — Menus par personne, étape 1 : le catalogue des modules
 
 ### Ajouté

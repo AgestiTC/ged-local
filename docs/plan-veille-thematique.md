@@ -2,8 +2,12 @@
 
 > **État :** plan écrit le 26/12/2026, à la demande de Thomas (relayée par la session NetSight le 25/12,
 > précisée le 26/12 : **« la veille va lire internet »**, sortie seule, personne n'y accède depuis
-> internet). **D1 à D7 à valider par Thomas.** Format prêt pour `/ecc:plan-orchestrate`.
-> **Un déploiement par étape.** Rien n'est codé tant que les décisions ne sont pas validées.
+> internet). **D1 à D7 validées par Thomas le 26/12/2026, telles que recommandées.** Format prêt pour
+> `/ecc:plan-orchestrate`. **Un déploiement par étape.**
+> **Étape 1 FAITE le 26/12/2026** (v1.407.0) : `services/veille_lectures.py`, tables `veille_abonnements` et
+> `veille_lectures`, bouton « Suivre cette veille », `tests/test_veille_par_personne.py`. Écart assumé : pas
+> de recopie de l'ancien « lu » ; la colonne commune sert de valeur par défaut quand une personne n'a pas de
+> ligne (même effet, et une personne arrivée plus tard n'a pas d'anciens articles à lire). Suivante : étape 2.
 
 ## 0. Le besoin, en une phrase
 

@@ -530,7 +530,7 @@ Authentification, rôles, jetons, journaux, sorties Internet confirmées.
 
 - Aucun item ouvert (Lot A de l'épic « Cohérence » livré, voir 9).
 - [~] **Menus et outils par personne** ([docs/plan-menus-par-personne.md](docs/plan-menus-par-personne.md)) : fermer des modules (Mails, GED, Scans…) à une personne précise, sans toucher aux groupes du NAS ; barrière côté serveur, réglage dans la fenêtre « Ce qu'elle voit ». D1 à D7 validées le 26/12/2026. Étape 1 (catalogue des modules, rien de visible) faite le 26/12 ; suivante : étape 2 (stockage + refus serveur).
-- [ ] **Veille thématique — informatique, eau et assainissement** ([docs/plan-veille-thematique.md](docs/plan-veille-thematique.md)) : relevé automatique des flux (autorisation permanente, éteinte par défaut, interrupteur général), abonnements et « lu » par personne, notification résumée aux abonnés, onglet « Ma veille ». Sortie seule, rien n'entre depuis internet. Plan écrit le 26/12/2026 ; **D1 à D7 à valider par Thomas** avant tout code.
+- [~] **Veille thématique — informatique, eau et assainissement** ([docs/plan-veille-thematique.md](docs/plan-veille-thematique.md)) : relevé automatique des flux (autorisation permanente, éteinte par défaut, interrupteur général), abonnements et « lu » par personne, notification résumée aux abonnés, onglet « Ma veille ». Sortie seule, rien n'entre depuis internet. Plan écrit le 26/12/2026 ; D1 à D7 validées le 26/12. Étape 1 (suivre une veille, « lu » par personne) faite en v1.407.0 ; suivante : étape 2 (relevé automatique).
 
 ### Idées
 
