@@ -6,6 +6,32 @@ Versioning : [Semantic Versioning](https://semver.org/lang/fr/)
 
 ---
 
+## [v1.407.0] — 2026-12-26 — Menus par personne, étape 2 : la barrière du serveur
+
+### Ajouté
+- **Fermer un menu à une personne**, côté serveur ([plan](docs/plan-menus-par-personne.md), étape 2) : table
+  `acces_modules_fermes` (créée seule au démarrage) et routes administrateur
+  `GET/PUT /api/auth/utilisateurs/{id}/modules` (catalogue, état, raison des cases grisées). Toute route d'un
+  module fermé répond **403** avec `code: "module_ferme"`. Chaque changement est inscrit au journal d'audit,
+  avec son auteur.
+- `/api/auth/me` rend `modules_fermes`, que l'écran lira à l'étape 3.
+- Les alertes d'un module fermé (tâches, résumé des mails, échéances des dossiers, campagne des impôts) quittent
+  la cloche et le mail d'alertes de la personne ; rouvrir le module les rend.
+- Le briefing est refusé dès que Mails, Agenda ou Tâches est fermé — y compris sa lecture par Home Assistant.
+
+### Règles assumées
+- **Rien de visible** : aucun écran ne permet encore de fermer un menu (étape 3).
+- Jamais appliqué à un administrateur ni à un jeton d'automate ; rien ne se ferme au-delà du rôle (on ne
+  ferme pas à un enfant ce que son rôle ferme déjà).
+- Les routes communes (documents, recherche, envoi…) ne se ferment jamais : ce que la personne voit des
+  documents reste réglé par « Ce qu'elle voit ».
+- Délai : effet immédiat sur le processus qui enregistre, au plus 5 s sur l'autre (même cache que le blocage).
+
+### Étapes applicatives
+- Aucune (la table se crée au démarrage du backend).
+
+---
+
 ## [v1.406.0] — 2026-12-26 — Menus par personne, étape 1 : le catalogue des modules
 
 ### Ajouté

@@ -529,7 +529,7 @@ Authentification, rôles, jetons, journaux, sorties Internet confirmées.
 ### À faire
 
 - Voir l'épic « Cohérence » en 9 (Lot A : trois cases).
-- [~] **Menus et outils par personne** ([docs/plan-menus-par-personne.md](docs/plan-menus-par-personne.md)) : fermer des modules (Mails, GED, Scans…) à une personne précise, sans toucher aux groupes du NAS ; barrière côté serveur, réglage dans la fenêtre « Ce qu'elle voit ». D1 à D7 validées le 26/12/2026. Étape 1 (catalogue des modules, rien de visible) faite le 26/12 ; suivante : étape 2 (stockage + refus serveur).
+- [~] **Menus et outils par personne** ([docs/plan-menus-par-personne.md](docs/plan-menus-par-personne.md)) : fermer des modules (Mails, GED, Scans…) à une personne précise, sans toucher aux groupes du NAS ; barrière côté serveur, réglage dans la fenêtre « Ce qu'elle voit ». D1 à D7 validées le 26/12/2026. Étape 1 (catalogue des modules, rien de visible) faite le 26/12 ; étape 2 (table, refus serveur 403 `module_ferme`, routes admin, cloche, briefing) faite le 26/12 ; suivante : étape 3 (écran).
 
 ### Idées
 

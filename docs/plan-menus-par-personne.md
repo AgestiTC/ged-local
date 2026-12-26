@@ -5,6 +5,9 @@
 > recommandées.** Format prêt pour `/ecc:plan-orchestrate`. **Un déploiement par étape.**
 > **Étape 1 FAITE le 26/12/2026** : `services/modules_acces.py` (12 modules + `FOYER` + `COMMUNES`),
 > `FERME_AUX_ENFANTS` déduit du catalogue (inchangé), `tests/test_modules_acces.py`. Rien de visible.
+> **Étape 2 FAITE le 26/12/2026** : table `acces_modules_fermes`, refus 403 `module_ferme`, routes
+> `GET/PUT /api/auth/utilisateurs/{id}/modules`, `modules_fermes` dans `/api/auth/me`, cloche et briefing
+> (Home Assistant compris) ; `tests/test_modules_fermes.py`. Pas encore d'écran : rien de visible.
 
 ## 0. Le besoin, en une phrase
 
@@ -97,7 +100,7 @@ Présentations ; les Mails appellent Contacts (`ExpediteurContact`), Agenda et T
 Dossiers appelle Contacts (`ContactIntervenant`) ; la barre latérale lit `/api/dossiers` pour tout le
 monde. Ces blocs se masquent quand leur module est fermé.
 
-### Étape 2 — Stockage et barrière serveur
+### Étape 2 — Stockage et barrière serveur — ✅ FAITE le 26/12/2026
 
 - Table `acces_modules_fermes` (`utilisateur_id` → `utilisateurs` en cascade, `module`, `cree_par`,
   `cree_le`, unique sur le couple), créée seule au démarrage.
@@ -111,6 +114,25 @@ monde. Ces blocs se masquent quand leur module est fermé.
 - **À vérifier pendant l'étape** : les notifications et rappels issus d'un module fermé (ex. tâches)
   doivent cesser pour cette personne ; le briefing (D5) refusé si l'un de ses trois modules est fermé.
 - Tests : refus 403 par module, commune toujours ouverte, admin jamais touché, enfant inchangé, journal.
+
+**Ce qui a été fait, et les écarts assumés :**
+- Les fermetures sont lues **avec la session**, puis gardées dans le cache de session de 5 s du contrôle
+  d'accès (une requête de plus seulement quand ce cache est vide ; aucune pour un administrateur). Après un
+  `PUT`, le processus qui l'a traité relit tout de suite ; l'autre processus API (`--workers 2`) au plus
+  5 s plus tard — même délai que pour un blocage.
+- Réponse du refus : `{"detail": "Ce menu n'est pas ouvert à votre compte", "code": "module_ferme",
+  "module": "<id>"}` — l'écran (étape 3) s'appuie sur `code` et `module`.
+- **Cloche** : chaque module déclare ses types d'alerte (`Module.notifications` : `taches_echeance`,
+  `mail_traitement_resume`, `jalons_echeance`, `fiscalite_campagne`). Ils sont **masqués** à la lecture (cloche
+  et mail d'alertes), pas supprimés : rouvrir le module les rend. Le compteur ✉ de l'en-tête est vide si
+  Mails est fermé.
+- **Briefing (D5)** : refusé dès que Mails, Agenda ou Tâches est fermé, y compris `/api/briefing/voix`
+  (Home Assistant, qui passe par son propre jeton et pas par la barrière : la route applique la règle
+  elle-même).
+- **Non couvert** : les rappels vocaux de rendez-vous se jouent dans Home Assistant, d'après une automatisation
+  collée une fois ; fermer l'Agenda ne la retire pas de HA (à dire dans l'aide, étape 4).
+- **Pour l'étape 3** : la barre latérale lit `/api/dossiers` pour tout le monde. Si Dossiers est fermé, cet
+  appel répond 403 : l'écran doit le prévoir, comme les blocs croisés listés plus haut.
 
 ### Étape 3 — Écran
 
